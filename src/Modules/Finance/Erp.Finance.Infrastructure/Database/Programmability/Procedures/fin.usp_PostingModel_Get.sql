@@ -2,7 +2,8 @@ CREATE OR ALTER PROCEDURE fin.usp_PostingModel_Get
     @Id  int
 AS
 BEGIN
-    -- Un model de contare cu toate variantele (si cele oprite) si liniile lor, cu codul contului implicit (macheta c2-03).
+    -- Un model de contare cu toate variantele (si cele oprite) si liniile lor, cu codul contului implicit (macheta c2-03), cheile de cont
+    -- si tipurile de documente.
     SET NOCOUNT ON;
 
     SELECT m.Id, m.EventType, m.Name, j.Code AS JournalCode, j.Name AS JournalName, m.IsSystem, m.IsActive
@@ -20,4 +21,7 @@ BEGIN
     ORDER BY l.VariantId, l.LineNumber;
 
     SELECT Code, Name, Chain FROM fin.AccountKey ORDER BY Code;
+
+    -- Tipurile de documente numerotate, propuse pentru conditia unei variante noi (de exemplu Finance.Receipt = chitanta).
+    SELECT Code, Name FROM core.DocumentType ORDER BY Code;
 END;

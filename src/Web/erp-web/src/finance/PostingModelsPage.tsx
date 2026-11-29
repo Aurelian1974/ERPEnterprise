@@ -1,19 +1,22 @@
 import { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
+import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { formatAmount } from './cashApi';
 import { resolvedFromKey } from './JournalEntriesPage';
+import { cleanLines, commonComponents, linesProblem, newLine, optional, startingLines, todayIso, type LineInput } from './postingModelModel';
 
 type Model = components['schemas']['PostingModelDto'];
 type Variant = components['schemas']['PostingVariantDto'];
-type LineInput = components['schemas']['PostingModelLineInput'];
+type AccountKey = components['schemas']['AccountKeyDto'];
 
 const modelKeys = { all: ['finance', 'posting-models'] as const };
 
@@ -28,19 +31,25 @@ export function dimensionsText(mask: number): string {
 /**
  * Contabilitate › Modele de contare (02.02, C2 3.2, 4.2; macheta c2-03): evenimentele cu model, variantele lor in ordinea incercarii, liniile
  * variantei (componenta, filtrul, partea, cheia, contul implicit, gruparea, dimensiunile), modificarea liniilor si simularea pe o nota reala.
+ * Cu Fin.PostingModel.Manage se creeaza si variante noi (de exemplu „Chitanta” cu tipul de document Finance.Receipt in modelul incasarilor)
+ * si modele noi pentru tipurile de eveniment fara model.
  */
 export function PostingModelsPage() {
   const user = useOutletContext<CurrentUser>();
   const models = useQuery({ queryKey: modelKeys.all, queryFn: async () => unwrap(await api.GET('/api/finance/posting-models')) });
   const [search, setSearch] = useState('');
-  const [picked, setPicked] = useState<number | undefined>();
+  const [picked, setPicked] = useState<number | 'new' | undefined>();
   const list = (models.data ?? []).filter((m) => `${m.name} ${m.eventType}`.toLowerCase().includes(search.trim().toLowerCase()));
   const modelId = picked ?? list[0]?.id;
+  const canManage = user.permissions.includes('Fin.PostingModel.Manage');
 
   return (
     <div className="page wide">
       <div className="crumb">{t('menu.accounting')} › {t('menu.entriesSection')} › {t('menu.postingModels')}</div>
-      <div className="head"><div><h1>{t('models.title')}</h1><div className="sub2">{t('models.subtitle')}</div></div></div>
+      <div className="head">
+        <div><h1>{t('models.title')}</h1><div className="sub2">{t('models.subtitle')}</div></div>
+        {canManage && <div className="actions"><button type="button" className="btn primary" onClick={() => setPicked('new')}><Plus size={16} aria-hidden="true" />{t('models.newModel')}</button></div>}
+      </div>
       <ErrorBanner message={models.isError ? models.error.message : undefined} />
       <div className="split">
         <section className="card" aria-label={t('models.title')}>
@@ -53,7 +62,9 @@ export function PostingModelsPage() {
               </tr>))}</tbody>
           </table>
         </section>
-        {modelId !== undefined && <ModelDetail key={modelId} id={modelId} canManage={user.permissions.includes('Fin.PostingModel.Manage')} />}
+        {modelId === 'new'
+          ? <NewModel templateId={models.data?.[0]?.id} onCancel={() => setPicked(undefined)} onCreated={setPicked} />
+          : modelId !== undefined && <ModelDetail key={modelId} id={modelId} canManage={canManage} />}
       </div>
     </div>
   );
@@ -62,6 +73,7 @@ export function PostingModelsPage() {
 function ModelDetail({ id, canManage }: { readonly id: number; readonly canManage: boolean }) {
   const model = useQuery({ queryKey: [...modelKeys.all, id], queryFn: async () => unwrap(await api.GET('/api/finance/posting-models/{id}', { params: { path: { id } } })) });
   const [variantId, setVariantId] = useState<number | undefined>();
+  const [adding, setAdding] = useState(false);
   const m = model.data;
   if (m === undefined) {
     return <section className="card"><ErrorBanner message={model.isError ? model.error.message : undefined} /></section>;
@@ -76,8 +88,11 @@ function ModelDetail({ id, canManage }: { readonly id: number; readonly canManag
           <button key={v.id} type="button" className={v.id === variant?.id ? 'chip on' : 'chip'} onClick={() => setVariantId(v.id)}>
             {v.priority} · {v.name}{v.isActive ? '' : ` (${t('models.inactive')})`}</button>
         ))}
+        {canManage && !adding && <button type="button" className="chip" onClick={() => setAdding(true)}><Plus size={14} aria-hidden="true" />{t('models.newVariant')}</button>}
       </div>
-      {variant !== undefined && <VariantLines key={`${variant.id}-${variant.rowVersion}`} model={m} variant={variant} canManage={canManage} />}
+      {adding
+        ? <NewVariant model={m} from={variant} onCancel={() => setAdding(false)} onCreated={(id) => { setAdding(false); setVariantId(id); }} />
+        : variant !== undefined && <VariantLines key={`${variant.id}-${variant.rowVersion}`} model={m} variant={variant} canManage={canManage} />}
       <Simulation />
     </section>
   );
@@ -96,11 +111,13 @@ function VariantLines({ model, variant, canManage }: { readonly model: Model; re
   const [editing, setEditing] = useState(false);
   const [lines, setLines] = useState<LineInput[]>(() => variant.lines.map((l) => ({ ...l })));
   const [error, setError] = useState<string | undefined>();
-  const update = (index: number, change: Partial<LineInput>) => setLines((all) => all.map((l, i) => i === index ? { ...l, ...change } : l));
   const save = async () => {
-    setError(undefined);
+    const problem = linesProblem(lines);
+    setError(problem === undefined ? undefined : t(problem));
+    if (problem !== undefined) return;
     try {
-      unwrap(await api.PUT('/api/finance/posting-variants/{id}/lines', { params: { path: { id: variant.id } }, body: { variantId: variant.id, lines, rowVersion: variant.rowVersion } }));
+      unwrap(await api.PUT('/api/finance/posting-variants/{id}/lines', { params: { path: { id: variant.id } },
+        body: { variantId: variant.id, lines: cleanLines(lines), rowVersion: variant.rowVersion } }));
       notify(t('models.saved'));
       setEditing(false);
       await queryClient.invalidateQueries({ queryKey: modelKeys.all });
@@ -111,6 +128,7 @@ function VariantLines({ model, variant, canManage }: { readonly model: Model; re
   return (
     <>
       <p className="small">{t('models.conditions')}: {conditions(variant)}</p>
+      {editing ? <LinesEditor lines={lines} accountKeys={model.accountKeys} onChange={setLines} /> : (
       <table className="partner-list cash-list">
         <thead><tr><th scope="col">#</th><th scope="col">{t('models.component')}</th><th scope="col">{t('models.filter')}</th><th scope="col">{t('manual.side')}</th>
           <th scope="col">{t('models.key')}</th><th scope="col">{t('models.default')}</th><th scope="col">{t('models.grouping')}</th><th scope="col">{t('models.dimensions')}</th></tr></thead>
@@ -120,16 +138,13 @@ function VariantLines({ model, variant, canManage }: { readonly model: Model; re
             <td className="strong">{l.component}{l.sign === -1 ? ' (−)' : ''}</td>
             <td className="small">{l.filterVatCategory ?? l.filterOperationTypeCode ?? '—'}</td>
             <td><span className={l.side === 1 ? 'pill' : 'pill ok'}>{l.side === 1 ? t('entry.debit') : t('entry.credit')}</span></td>
-            <td>{editing ? (
-              <select className="cell-input" aria-label={t('models.key')} value={l.accountKey} onChange={(e) => update(i, { accountKey: e.target.value })}>
-                {model.accountKeys.map((k) => <option key={k.code} value={k.code} title={k.chain}>{k.code}</option>)}</select>
-            ) : <span className="mono strong" title={model.accountKeys.find((k) => k.code === l.accountKey)?.chain}>{l.accountKey}</span>}</td>
-            <td>{editing ? <input className="cell-input mono" aria-label={t('models.default')} value={l.defaultAccountCode ?? ''}
-              onChange={(e) => update(i, { defaultAccountCode: e.target.value.trim() === '' ? null : e.target.value.trim() })} /> : <span className="mono">{l.defaultAccountCode ?? '—'}</span>}</td>
+            <td><span className="mono strong" title={model.accountKeys.find((k) => k.code === l.accountKey)?.chain}>{l.accountKey}</span></td>
+            <td><span className="mono">{l.defaultAccountCode ?? '—'}</span></td>
             <td className="small">{t(`models.group.${String(l.groupBy ?? 1)}` as TextKey)}</td>
             <td className="small">{dimensionsText(l.copyDimensions ?? 63)}</td>
           </tr>))}</tbody>
       </table>
+      )}
       <ErrorBanner message={error} />
       {canManage && (
         <div className="actions">
@@ -141,6 +156,171 @@ function VariantLines({ model, variant, canManage }: { readonly model: Model; re
         </div>
       )}
     </>
+  );
+}
+
+/** Editorul liniilor unei variante: componenta, partea, cheia de cont, contul implicit si textul liniei; linii adaugate sau sterse. */
+function LinesEditor({ lines, accountKeys, onChange }: { readonly lines: readonly LineInput[]; readonly accountKeys: readonly AccountKey[];
+  readonly onChange: (lines: LineInput[]) => void }) {
+  const update = (index: number, change: Partial<LineInput>) => onChange(lines.map((l, i) => i === index ? { ...l, ...change } : l));
+  return (
+    <>
+      <datalist id="posting-components">{commonComponents.map((c) => <option key={c} value={c} />)}</datalist>
+      <table className="partner-list cash-list">
+        <thead><tr><th scope="col">#</th><th scope="col">{t('models.component')}</th><th scope="col">{t('manual.side')}</th><th scope="col">{t('models.key')}</th>
+          <th scope="col">{t('models.default')}</th><th scope="col">{t('models.description')}</th><th scope="col"><span className="sr-only">{t('models.removeLine')}</span></th></tr></thead>
+        <tbody>{lines.map((l, i) => (
+          <tr key={i}>
+            <td>{i + 1}</td>
+            <td><input className="cell-input" list="posting-components" aria-label={t('models.component')} value={l.component} maxLength={40}
+              onChange={(e) => update(i, { component: e.target.value })} /></td>
+            <td><select className="cell-input" aria-label={t('manual.side')} value={l.side} onChange={(e) => update(i, { side: Number(e.target.value) })}>
+              <option value={1}>{t('entry.debit')}</option><option value={2}>{t('entry.credit')}</option></select></td>
+            <td><select className="cell-input" aria-label={t('models.key')} value={l.accountKey} onChange={(e) => update(i, { accountKey: e.target.value })}>
+              {accountKeys.map((k) => <option key={k.code} value={k.code} title={k.chain}>{k.code} · {k.name}</option>)}</select></td>
+            <td><input className="cell-input mono" aria-label={t('models.default')} value={l.defaultAccountCode ?? ''} maxLength={20}
+              onChange={(e) => update(i, { defaultAccountCode: e.target.value })} /></td>
+            <td><input className="cell-input" aria-label={t('models.description')} value={l.descriptionTemplate ?? ''} maxLength={200}
+              onChange={(e) => update(i, { descriptionTemplate: optional(e.target.value) })} /></td>
+            <td><button type="button" className="btn" title={t('models.removeLine')} aria-label={t('models.removeLine')} disabled={lines.length <= 1}
+              onClick={() => onChange(lines.filter((_, j) => j !== i))}><Trash2 size={14} aria-hidden="true" /></button></td>
+          </tr>))}</tbody>
+      </table>
+      <div className="actions">
+        <button type="button" className="btn" onClick={() => onChange([...lines, newLine(1)])}><Plus size={14} aria-hidden="true" />{t('models.addLine')}</button>
+        <span className="muted small">{t('models.linesHint')}</span>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Varianta noua a unui model (C2 3.2): numele, prioritatea (mai mica = incercata prima), conditiile (tipul documentului, tipul partenerului,
+ * flaguri cerute sau excluse), data de la care se aplica si liniile, copiate din varianta aleasa.
+ */
+function NewVariant({ model, from, onCancel, onCreated }: { readonly model: Model; readonly from: Variant | undefined; readonly onCancel: () => void;
+  readonly onCreated: (id: number) => void }) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const [name, setName] = useState('');
+  const [priority, setPriority] = useState('10');
+  const [documentType, setDocumentType] = useState('');
+  const [partnerKind, setPartnerKind] = useState('');
+  const [required, setRequired] = useState('');
+  const [forbidden, setForbidden] = useState('');
+  const [validFrom, setValidFrom] = useState(todayIso);
+  const [lines, setLines] = useState<LineInput[]>(() => startingLines(from?.lines));
+  const [error, setError] = useState<string | undefined>();
+  const taken = model.variants.some((v) => String(v.priority) === priority.trim() && v.validFrom === validFrom);
+  const save = async () => {
+    const problem = linesProblem(lines);
+    setError(problem === undefined ? undefined : t(problem));
+    if (problem !== undefined) return;
+    try {
+      const id = unwrap(await api.POST('/api/finance/posting-models/{id}/variants', {
+        params: { path: { id: model.id } },
+        body: { modelId: model.id, priority: Number(priority), name: name.trim(), requiredFlags: optional(required), forbiddenFlags: optional(forbidden),
+          partnerKind: partnerKind === '' ? null : Number(partnerKind), documentType: optional(documentType), validFrom, validTo: null, lines: cleanLines(lines) },
+      }));
+      notify(t('models.variantCreated'));
+      await queryClient.invalidateQueries({ queryKey: modelKeys.all });
+      onCreated(id);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+    }
+  };
+  return (
+    <div className="settings-form">
+      <h3>{t('models.newVariant')}</h3>
+      <p className="muted small">{t('models.newVariantHint')}</p>
+      <label>{t('models.variantName')}<input className="cell-input wide-input" value={name} maxLength={200} placeholder={t('models.variantNameExample')}
+        onChange={(e) => setName(e.target.value)} /></label>
+      <label>{t('models.priority')}<input className="cell-input" inputMode="numeric" value={priority} onChange={(e) => setPriority(e.target.value)} /></label>
+      <label>{t('models.documentType')}
+        <input className="cell-input mono" list="posting-document-types" value={documentType} maxLength={50} placeholder="Finance.Receipt"
+          onChange={(e) => setDocumentType(e.target.value)} />
+        <datalist id="posting-document-types">{model.documentTypes.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</datalist>
+      </label>
+      <label>{t('models.partnerKind')}
+        <select className="cell-input" value={partnerKind} onChange={(e) => setPartnerKind(e.target.value)}>
+          <option value="">{t('models.anyPartner')}</option>
+          {[1, 2, 3, 4].map((k) => <option key={k} value={k}>{t(`roles.kind.${String(k)}` as TextKey)}</option>)}
+        </select>
+      </label>
+      <label>{t('models.requiredFlags')}<input className="cell-input" value={required} maxLength={200} onChange={(e) => setRequired(e.target.value)} /></label>
+      <label>{t('models.forbiddenFlags')}<input className="cell-input" value={forbidden} maxLength={200} onChange={(e) => setForbidden(e.target.value)} /></label>
+      <label>{t('models.validFrom')}<DateInput value={validFrom} onChange={setValidFrom} /></label>
+      {taken && <p className="muted small">{t('models.priorityTaken')}</p>}
+      <LinesEditor lines={lines} accountKeys={model.accountKeys} onChange={setLines} />
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button type="button" className="btn" onClick={onCancel}>{t('common.cancel')}</button>
+        <button type="button" className="btn primary" disabled={name.trim() === '' || !/^\d{1,3}$/.test(priority.trim()) || Number(priority) < 1 || validFrom === '' || taken}
+          onClick={() => void save()}>{t('models.createVariant')}</button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Model nou pentru un tip de eveniment fara model (C2 3.2: un model pe tip de eveniment), in unul din jurnalele livrate, cu prima varianta
+ * (fara conditii) si liniile ei. Cheile de cont sunt comune; le citeste din fisa unui model existent.
+ */
+function NewModel({ templateId, onCancel, onCreated }: { readonly templateId: number | undefined; readonly onCancel: () => void;
+  readonly onCreated: (id: number) => void }) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const template = useQuery({
+    queryKey: [...modelKeys.all, templateId ?? 0],
+    enabled: templateId !== undefined,
+    queryFn: async () => unwrap(await api.GET('/api/finance/posting-models/{id}', { params: { path: { id: templateId ?? 0 } } })),
+  });
+  const journals = useQuery({ queryKey: ['finance', 'journals'], queryFn: async () => unwrap(await api.GET('/api/finance/journals')) });
+  const shipped = (journals.data ?? []).filter((j) => j.companyId === null && j.isActive);
+  const [eventType, setEventType] = useState('');
+  const [name, setName] = useState('');
+  const [journalCode, setJournalCode] = useState('');
+  const [variantName, setVariantName] = useState(() => t('models.standard'));
+  const [lines, setLines] = useState<LineInput[]>(() => startingLines(undefined));
+  const [error, setError] = useState<string | undefined>();
+  const journal = journalCode === '' ? shipped[0]?.code ?? '' : journalCode;
+  const save = async () => {
+    const problem = linesProblem(lines);
+    setError(problem === undefined ? undefined : t(problem));
+    if (problem !== undefined) return;
+    try {
+      const id = unwrap(await api.POST('/api/finance/posting-models', {
+        body: { eventType: eventType.trim(), name: name.trim(), journalCode: journal, variantName: variantName.trim(), lines: cleanLines(lines) },
+      }));
+      notify(t('models.modelCreated'));
+      await queryClient.invalidateQueries({ queryKey: modelKeys.all });
+      onCreated(id);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+    }
+  };
+  return (
+    <section className="card settings-form" aria-label={t('models.newModel')}>
+      <h2>{t('models.newModel')}</h2>
+      <p className="muted small">{t('models.newModelHint')}</p>
+      <label>{t('models.eventType')}<input className="cell-input mono" value={eventType} maxLength={80} placeholder="IncasareInregistrata"
+        onChange={(e) => setEventType(e.target.value)} /></label>
+      <label>{t('models.modelName')}<input className="cell-input wide-input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></label>
+      <label>{t('models.journalPick')}
+        <select className="cell-input" value={journal} onChange={(e) => setJournalCode(e.target.value)}>
+          {shipped.map((j) => <option key={j.id} value={j.code}>{j.code} · {j.name}</option>)}
+        </select>
+      </label>
+      <label>{t('models.variantName')}<input className="cell-input" value={variantName} maxLength={200} onChange={(e) => setVariantName(e.target.value)} /></label>
+      <ErrorBanner message={template.isError ? template.error.message : journals.isError ? journals.error.message : undefined} />
+      <LinesEditor lines={lines} accountKeys={template.data?.accountKeys ?? []} onChange={setLines} />
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button type="button" className="btn" onClick={onCancel}>{t('common.cancel')}</button>
+        <button type="button" className="btn primary" disabled={!/^[A-Z][A-Za-z0-9]+$/.test(eventType.trim()) || name.trim() === '' || journal === '' || variantName.trim() === ''}
+          onClick={() => void save()}>{t('models.createModel')}</button>
+      </div>
+    </section>
   );
 }
 

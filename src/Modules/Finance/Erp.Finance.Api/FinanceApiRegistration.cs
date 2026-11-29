@@ -476,6 +476,11 @@ public static class FinanceApiRegistration
             .WithName("GetPostingModels").Produces<IReadOnlyList<PostingModelItemDto>>().Problems();
         finance.MapGet("/posting-models/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetPostingModel(id), ct))
             .WithName("GetPostingModel").Produces<PostingModelDto>().Problems();
+        finance.MapPost("/posting-models", (CreatePostingModel body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreatePostingModel").Produces<int>().Problems();
+        finance.MapPost("/posting-models/{id:int}/variants", (int id, CreatePostingVariant body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { ModelId = id }, ct))
+            .WithName("CreatePostingVariant").Produces<int>().Problems();
         finance.MapPut("/posting-variants/{id:int}/lines", (int id, SavePostingVariantLines body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { VariantId = id }, ct))
             .WithName("SavePostingVariantLines").Produces<byte[]>().Problems();

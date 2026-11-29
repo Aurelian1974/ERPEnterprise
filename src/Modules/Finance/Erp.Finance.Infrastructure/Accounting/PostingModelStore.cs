@@ -22,11 +22,29 @@ public sealed class PostingModelStore(IDbSession session) : IPostingModelStore
         var variants = (await grid.ReadAsync<VariantRow>().ConfigureAwait(false)).ToList();
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToLookup(l => l.VariantId);
         var keys = (await grid.ReadAsync<AccountKeyDto>().ConfigureAwait(false)).ToList();
+        var documentTypes = (await grid.ReadAsync<DocumentTypeOptionDto>().ConfigureAwait(false)).ToList();
         return m is null ? null : new PostingModelDto(m.Id, m.EventType, m.Name, m.JournalCode, m.JournalName, m.IsSystem, m.IsActive,
             variants.Select(v => new PostingVariantDto(v.Id, v.Priority, v.Name, v.RequiredFlags, v.ForbiddenFlags, v.PartnerKind, v.DocumentType,
                 DateOnly.FromDateTime(v.ValidFrom), v.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, v.IsActive, v.RowVersion,
                 lines[v.Id].Select(l => new PostingModelLineDto(l.LineNumber, l.Component, l.FilterVatCategory, l.FilterOperationTypeCode, l.Side, l.Sign,
-                    l.AccountKey, l.DefaultAccountCode, l.CopyDimensions, l.GroupBy, l.DescriptionTemplate)).ToList())).ToList(), keys);
+                    l.AccountKey, l.DefaultAccountCode, l.CopyDimensions, l.GroupBy, l.DescriptionTemplate)).ToList())).ToList(), keys, documentTypes);
+    }
+
+    public async Task<int> CreateModelAsync(CreatePostingModel model, int userId, CancellationToken ct) =>
+        await session.Connection.QuerySingleAsync<int>(Command("fin.usp_PostingModel_Create", new
+        {
+            EventType = new DbString { Value = model.EventType, Length = 80, IsAnsi = true }, Name = model.Name.Trim(), JournalCode = model.JournalCode.Trim(), UserId = userId,
+        }, ct)).ConfigureAwait(false);
+
+    public async Task<CreatedVariant> CreateVariantAsync(CreatePostingVariant variant, int userId, CancellationToken ct)
+    {
+        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_PostingModelVariant_Create", new
+        {
+            variant.ModelId, variant.Priority, Name = variant.Name.Trim(), RequiredFlags = variant.RequiredFlags?.Trim(), ForbiddenFlags = variant.ForbiddenFlags?.Trim(),
+            variant.PartnerKind, DocumentType = new DbString { Value = variant.DocumentType?.Trim(), Length = 50, IsAnsi = true }, ValidFrom = variant.ValidFrom.ToDateTime(TimeOnly.MinValue),
+            ValidTo = variant.ValidTo?.ToDateTime(TimeOnly.MinValue), UserId = userId,
+        }, ct)).ConfigureAwait(false);
+        return new CreatedVariant(row.Id, row.RowVersion);
     }
 
     public async Task<byte[]> SaveLinesAsync(int variantId, IReadOnlyList<PostingModelLineInput> lines, byte[] rowVersion, int userId, CancellationToken ct) =>

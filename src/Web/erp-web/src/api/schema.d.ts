@@ -3885,7 +3885,7 @@ export interface paths {
         };
         get: operations["GetPostingModels"];
         put?: never;
-        post?: never;
+        post: operations["CreatePostingModel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6815,6 +6815,22 @@ export interface paths {
         get: operations["GetStockSettings"];
         put: operations["SaveStockSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/posting-models/{id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreatePostingVariant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13141,6 +13157,7 @@ export interface components {
             isActive: boolean;
             variants: components["schemas"]["PostingVariantDto"][];
             accountKeys: components["schemas"]["AccountKeyDto"][];
+            documentTypes: components["schemas"]["DocumentTypeOptionDto"][];
         };
         PostingModelItemDto: {
             /** Format: int32 */
@@ -15434,6 +15451,34 @@ export interface components {
             /** Format: uint8 */
             outcome: number;
             note: null | string;
+        };
+        CreatePostingModel: {
+            eventType: string;
+            name: string;
+            journalCode: string;
+            variantName: string;
+            lines: components["schemas"]["PostingModelLineInput"][];
+        };
+        CreatePostingVariant: {
+            /** Format: int32 */
+            modelId: number;
+            /** Format: int32 */
+            priority: number;
+            name: string;
+            requiredFlags: null | string;
+            forbiddenFlags: null | string;
+            /** Format: uint8 */
+            partnerKind: null | number;
+            documentType: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            lines: components["schemas"]["PostingModelLineInput"][];
+        };
+        DocumentTypeOptionDto: {
+            code: string;
+            name: string;
         };
     };
     responses: never;
@@ -31501,6 +31546,66 @@ export interface operations {
             };
         };
     };
+    CreatePostingModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostingModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetPostingModel: {
         parameters: {
             query?: never;
@@ -43333,6 +43438,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventorySaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreatePostingVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostingVariant"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
                 };
             };
             /** @description Bad Request */

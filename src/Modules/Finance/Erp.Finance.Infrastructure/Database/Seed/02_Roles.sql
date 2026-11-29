@@ -13,7 +13,7 @@ USING (VALUES
     (N'DIRECTOR_FINANCIAR',  N'Director financiar',  N'Consultarea băncilor și aprobarea ordinelor de plată (patru ochi).'),
     (N'CONTABIL_DECONTARI',  N'Contabil clienți / furnizori', N'Soldurile partenerilor, alocări, litigii, compensări, efecte, ajustări sub prag, confirmări de sold și calculul penalităților.'),
     (N'DIRECTOR_GENERAL',    N'Director general',    N'Aprobarea propunerilor de plată de la cel mai înalt nivel și prognoza de cash-flow.'),
-    (N'CONTABIL',            N'Contabil',            N'Notele contabile și consultarea planului de conturi.'),
+    (N'CONTABIL',            N'Contabil',            N'Notele contabile, modelele de contare și consultarea planului de conturi.'),
     (N'CONTROLLER_GRUP',     N'Controller de grup',  N'Planurile de conturi alternative, regulile de mapare și raportarea de grup.'),
     (N'DEBLOCARE_AN',        N'Deblocare an',        N'Doar deblocarea unui an financiar blocat; se atribuie unui utilizator dedicat, fără alt rol.')
 ) AS source (Code, Name, Description)
@@ -113,6 +113,9 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'CONTABIL',            N'Fin.ManualEntry.Create'),
         (N'CONTABIL',            N'Fin.ManualEntry.Validate'),
         (N'CONTABIL',            N'Fin.Posting.Retry'),
+        -- Contabilul vede si creeaza modelele de contare (de exemplu varianta pentru chitanta), la cererea din 29.11.2026.
+        (N'CONTABIL',            N'Fin.PostingModel.View'),
+        (N'CONTABIL',            N'Fin.PostingModel.Manage'),
         (N'AUDITOR',             N'Fin.JournalEntry.View'),
         (N'AUDITOR',             N'Fin.PostingModel.View'),
         (N'DIRECTOR_FINANCIAR',  N'Fin.JournalEntry.View'),
