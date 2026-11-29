@@ -28,7 +28,9 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
 
     public async Task<IReadOnlyList<ExpenseReportItemDto>> ListReportsAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Proc("fin.usp_ExpenseReport_Lookups", new { CompanyId = companyId, Day = D(DateOnly.MinValue) },
+        // Primul set (tipurile in vigoare la @Day) nu trebuie aici: @Day = NULL il lasa gol. DateOnly.MinValue (anul 1) nu incape
+        // in parametrul datetime trimis de Dapper si oprea lista cu eroare 500.
+        using var grid = await session.Connection.QueryMultipleAsync(Proc("fin.usp_ExpenseReport_Lookups", new { CompanyId = companyId, Day = (DateTime?)null },
             ct)).ConfigureAwait(false);
         await grid.ReadAsync<ExpenseTypeRates>().ConfigureAwait(false);
         return (await grid.ReadAsync<ReportItemRow>().ConfigureAwait(false)).Select(r => new ExpenseReportItemDto(r.Id, r.Number,

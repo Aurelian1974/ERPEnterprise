@@ -106,6 +106,8 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
             new ExpenseReportLineInput(types.Cazare, JustificationKind.Receipt, "BF 0231", new DateOnly(2026, 11, 12), null, null, "1190", "190", null, null, null, null),
             new ExpenseReportLineInput(types.Diurna, JustificationKind.PerDiem, null, null, null, null, null, null, null, null, "3", null),
         ], null), Database.AccountantId);
+        // Lista ecranului Deconturi de cheltuieli (o data minima trimisa procedurii o oprea cu eroare 500).
+        Assert.Contains((await Send(new GetExpenseReports(), Database.AccountantId)).Reports, r => r.Id == saved.Id);
         var report = await Send(new GetExpenseReport(saved.Id));
         Assert.Equal(("1340.00", "-160.00"), (report.TotalJustified, report.Difference));
         var perDiem = report.Lines.Single(l => l.IsPerDiem);
