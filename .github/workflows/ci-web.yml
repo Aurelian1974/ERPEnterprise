@@ -1,0 +1,48 @@
+name: CI UI
+
+# Numai interfata React: ruleaza cand se schimba UI-ul sau fisierele citite de testele lui
+# (tests/tema.test.ts citeste si _AccountLayout.cshtml). Backend-ul, installer-ul si integrarea SQL sunt in ci.yml.
+on:
+  push:
+    branches: [main]
+    paths: &ui
+      - 'src/Web/erp-web/**'
+      - 'src/Auth/Erp.Auth/Pages/Account/_AccountLayout.cshtml'
+      - '.nvmrc'
+      - '.github/workflows/ci-web.yml'
+  pull_request:
+    paths: *ui
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Interfata React (src/Web/erp-web): lint, tipuri strict, teste Vitest. E2E Playwright ruleaza local (Host + baza de dezvoltare).
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/Web/erp-web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: src/Web/erp-web/package-lock.json
+
+      - name: Dependențe
+        env:
+          SYNCFUSION_LICENSE: ${{ secrets.SYNCFUSION_LICENSE }}
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tipuri
+        run: npm run typecheck
+
+      - name: Teste
+        run: npm test
