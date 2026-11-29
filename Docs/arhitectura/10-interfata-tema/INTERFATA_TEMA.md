@@ -16,6 +16,7 @@ ori (paginile de autentificare, aplicația React, machetele de ecran), toate por
 | `T-02` | **Nicio suprafață albă.** Fără `#fff`, `white`, `#fefefe`, `rgb(255,255,255)` pe fundaluri, carduri, câmpuri, grile, meniuri, ferestre de dialog sau pagini | Albul rămâne permis numai ca **text sau iconiță** pe zonele închise din secțiunea 3 (`UI-14`) |
 | `T-03` | **Paleta se folosește întreagă**, ca zonele aplicației să se distingă vizual: antet, meniu, canvas, fișă, bară de filtre și fiecare modul au culoarea lor | Harta zonelor din secțiunea 4 și accentele pe module din secțiunea 5 |
 | `T-04` | **Zonele închise rămân**: panoul de brand al autentificării și meniul lateral sunt bleumarin | Contrastul de zonă cel mai puternic din aplicație (14:1); restul e pal |
+| `T-05` | **Antetul și meniul lateral au contrast minim (29.11.2026, înlocuiește `T-04` pentru ele)**: pale, dar distincte de canvas | Tokenii `--shell-*` din secțiunea 3a; bleumarinul rămâne pe panoul de brand `/account/*` și pe marcaje mici (avatar) |
 
 ## 2. Suprafețele pale
 
@@ -36,27 +37,42 @@ deschis, canvasul din spatele fișelor e mai închis.
 | Token | Hex | Unde | Contrast cu alb |
 | --- | --- | --- | --- |
 | `--navy-900` | `#0b1f3a` | panoul de brand al paginilor `/account/*` | 16,5 |
-| `--navy-800` | `#102a4c` | meniul lateral al aplicației | 14,4 |
-| `--navy-700` | `#16375f` | antetul aplicației | 12,0 |
-| `--navy-600` | `#1d4a80` | capătul deschis al degradeului de pe panoul de brand | 9,0 |
+| `--navy-800` | `#102a4c` | banda de brand `/account/*` pe ecran îngust | 14,4 |
+| `--navy-700` | `#16375f` | caroiajul și pașii de pe panoul de brand | 12,0 |
+| `--navy-600` | `#1d4a80` | capătul deschis al degradeului de pe panoul de brand, avatarul din antet | 9,0 |
 
 Pe ele: text alb pentru elementul activ și `--on-dark-muted` `#c8d6ee` pentru cel inactiv (9,8 pe
 `--navy-800`). Culoarea `#9fb2d1`, folosită până acum, nu se mai pune ca text: pe `--navy-600`
 coboară la 4,17.
 
+## 3a. Cadrul aplicației (`T-05`)
+
+Antetul și meniul lateral sunt cu o treaptă mai închise decât canvasul, ca să rămână repere fără
+să domine ecranul. Separarea vine din treaptă plus linia `--shell-line`, nu din contrast mare.
+
+| Token | Hex | Unde | Contrast cu `--surface-app` | `--ink` / `--muted` pe el |
+| --- | --- | --- | --- | --- |
+| `--shell-header` | `#c6d5ee` | antetul aplicației | 1,20 | 10,6 / 4,7 |
+| `--shell-side` | `#d0ddf2` | meniul lateral | 1,11 | 11,5 / 5,1 |
+| `--shell-hover` | `#bccdea` | intrarea de meniu sub cursor (text `--ink`) | 1,30 | 9,8 / — |
+| `--shell-line` | `#b3c5e4` | marginea de jos a antetului, marginea dreaptă a meniului, separatorul din subsolul meniului | — | — |
+
+Intrarea activă din meniu: `--surface-card` cu text `--ink` și banda de accent a modulului.
+Inactivul: `--muted`. Selectorul de firmă din antet: `--surface-input` cu contur `--line-strong`.
+
 ## 4. Harta zonelor
 
 ```
 ┌───────────────────────────────────────────────────────────────┐
-│ antet             --navy-700, text alb, bandă de accent 3 px  │
+│ antet          --shell-header, text ink, bandă de accent 3 px │
 ├────────────┬──────────────────────────────────────────────────┤
 │ meniu      │ canvas                             --surface-app │
-│ --navy-800 │  ┌────────────────────────────────────────────┐  │
-│ text       │  │ fișă / card                  --surface-card│  │
-│ #c8d6ee    │  │  bară de filtre             --surface-muted│  │
+│ --shell-   │  ┌────────────────────────────────────────────┐  │
+│ side       │  │ fișă / card                  --surface-card│  │
+│ text muted │  │  bară de filtre             --surface-muted│  │
 │ activ:     │  │  câmp de introducere        --surface-input│  │
-│ alb pe     │  │  antet de grilă             --surface-muted│  │
-│ --navy-700 │  └────────────────────────────────────────────┘  │
+│ ink pe     │  │  antet de grilă             --surface-muted│  │
+│ surf-card  │  └────────────────────────────────────────────┘  │
 └────────────┴──────────────────────────────────────────────────┘
 ```
 
@@ -66,7 +82,7 @@ Reguli de separare:
   de ea însăși fără linie.
 - Cardurile se delimitează cu `--line` (`#bcccea`), nu cu umbră; umbra rămâne doar pentru elementele
   care plutesc (popup, meniu derulant, toast).
-- Antetul și meniul lateral nu au niciodată fundal pal: ele sunt reperul de orientare în aplicație.
+- Antetul și meniul lateral rămân reperul de orientare: o treaptă sub canvas plus `--shell-line`, niciodată aceeași culoare cu canvasul (`T-05`).
 
 ## 5. Accentele pe module
 

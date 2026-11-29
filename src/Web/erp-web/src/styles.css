@@ -71,8 +71,9 @@ p {
 .top {
   height: 56px;
   flex: 0 0 56px;
-  background: var(--navy-700);
-  color: var(--on-dark);
+  background: var(--shell-header);
+  color: var(--ink);
+  border-bottom: 1px solid var(--shell-line);
   display: flex;
   align-items: center;
   padding: 0 20px;
@@ -95,7 +96,7 @@ p {
   gap: 10px;
   font-weight: 700;
   font-size: 17px;
-  color: var(--on-dark);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -107,6 +108,7 @@ p {
   display: grid;
   place-items: center;
   font-size: 13px;
+  color: var(--on-dark);
 }
 
 .top-right {
@@ -125,10 +127,10 @@ p {
 .node-select {
   max-width: 220px;
   height: 32px;
-  border: 1px solid var(--on-dark-muted);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--on-dark);
+  background: var(--surface-input);
+  color: var(--ink);
   font: inherit;
   padding: 0 8px;
 }
@@ -145,7 +147,7 @@ p {
 
 .company-label {
   font-size: 10px;
-  color: var(--on-dark-muted);
+  color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -156,7 +158,7 @@ p {
   border-radius: 8px;
   border: 0;
   background: transparent;
-  color: var(--on-dark-muted);
+  color: var(--muted);
   font-size: 16px;
   display: grid;
   place-items: center;
@@ -169,7 +171,7 @@ p {
 .e-dropdown-btn.user,
 .e-dropdown-btn.user:hover,
 .e-dropdown-btn.user:focus {
-  color: var(--on-dark);
+  color: var(--ink);
   background: transparent;
   display: flex;
   align-items: center;
@@ -202,8 +204,8 @@ p {
 .side {
   width: 240px;
   flex: 0 0 240px;
-  background: var(--navy-800);
-  border-right: 1px solid var(--navy-900);
+  background: var(--shell-side);
+  border-right: 1px solid var(--shell-line);
   padding: 14px 10px;
   display: flex;
   flex-direction: column;
@@ -223,7 +225,7 @@ p {
 .sec {
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--on-dark-muted);
+  color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.7px;
   padding: 10px 10px 6px;
@@ -235,36 +237,36 @@ p {
   gap: 10px;
   padding: 7px 10px;
   border-radius: 8px;
-  color: var(--on-dark-muted);
+  color: var(--muted);
   text-decoration: none;
 }
 
 .item:hover {
-  background: var(--navy-700);
-  color: var(--on-dark);
+  background: var(--shell-hover);
+  color: var(--ink);
 }
 
 .item .ic {
   width: 18px;
   text-align: center;
-  color: var(--on-dark-muted);
+  color: var(--muted);
 }
 
 .item.active {
-  background: var(--navy-700);
-  color: var(--on-dark);
+  background: var(--surface-card);
+  color: var(--ink);
   font-weight: 600;
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .item.active .ic,
 .item:hover .ic {
-  color: var(--on-dark);
+  color: var(--ink);
 }
 
 .item.open {
   font-weight: 600;
-  color: var(--on-dark);
+  color: var(--ink);
 }
 
 .item.sub {
@@ -275,11 +277,11 @@ p {
 .side-foot {
   margin-top: auto;
   border: 0;
-  border-top: 1px solid var(--navy-900);
+  border-top: 1px solid var(--shell-line);
   background: transparent;
   padding: 10px;
   text-align: left;
-  color: var(--on-dark-muted);
+  color: var(--muted);
   font: inherit;
   cursor: pointer;
 }

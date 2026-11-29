@@ -20,7 +20,13 @@
   --surface-muted: #cfdcf0;
   --surface-sunken: #bcccea;
 
-  /* Zone inchise: reperele de orientare (10, 3) */
+  /* Cadrul aplicatiei: antet si meniu lateral, pale dar distincte de canvas (10, 3a) */
+  --shell-header: #c6d5ee;
+  --shell-side: #d0ddf2;
+  --shell-hover: #bccdea;
+  --shell-line: #b3c5e4;
+
+  /* Zone inchise: panoul de brand /account/* si marcaje mici (10, 3) */
   --navy-900: #0b1f3a;
   --navy-800: #102a4c;
   --navy-700: #16375f;
