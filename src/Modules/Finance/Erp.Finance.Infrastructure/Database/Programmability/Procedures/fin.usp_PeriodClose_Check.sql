@@ -20,7 +20,10 @@ BEGIN
             CAST(o.EventId AS nvarchar(100)) AS DocumentRef, CAST(NULL AS decimal(19,2)) AS Amount
         FROM core.Outbox AS o
         JOIN fin.PostingModel AS m ON m.IsActive = 1 AND o.EventType LIKE N'%.' + m.EventType
-        WHERE o.CompanyId = @CompanyId AND o.ProcessedAt IS NULL;
+        WHERE o.CompanyId = @CompanyId AND o.ProcessedAt IS NULL
+          -- Contat deja cu „Contează acum” (nota exista) sau ajuns in coada: nu mai e in tranzit; coada are pasul ei.
+          AND NOT EXISTS (SELECT 1 FROM fin.JournalEntry AS e WHERE e.SourceEventId = o.EventId)
+          AND NOT EXISTS (SELECT 1 FROM fin.PostingQueue AS q WHERE q.EventId = o.EventId);
     ELSE IF @Code = 'CASH_DAYS'
         SELECT CONCAT(N'Ziua ', CONVERT(char(10), d.[Day], 104), N' a casei ', t.Code, N' nu e închisă.') AS Message, t.Code AS DocumentRef,
             CAST(NULL AS decimal(19,2)) AS Amount

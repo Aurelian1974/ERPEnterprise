@@ -160,3 +160,70 @@ internal sealed class RepostHandlers(IPostingStore store, PostingService posting
         return a.SequenceEqual(b, StringComparer.Ordinal);
     }
 }
+
+// ---------- Documente in asteptarea contarii si „Contează acum” (C2 4.1) ----------
+
+/// <summary>Documentele validate care asteapta contarea: cate sunt si de cand (UTC) asteapta cel mai vechi.</summary>
+public sealed record PostingInTransitDto(int Count, DateTime? OldestAt);
+
+/// <summary>Rezultatul „Contează acum”: note scrise, documente trecute in coada „De contat”, documente ramase pentru o noua apasare.</summary>
+public sealed record PostNowDto(int Posted, int Queued, int Remaining);
+
+/// <summary>Evenimentele contabile din outbox, citite si preluate pe numele consumatorului contabil (fin.usp_PostingInTransit_*).</summary>
+public interface IPostingInTransitStore
+{
+    Task<PostingInTransitDto> SummaryAsync(int companyId, CancellationToken ct);
+
+    /// <summary>Preia cel mult <paramref name="take"/> evenimente in tranzactia curenta; null = evenimentul nu produce nota.</summary>
+    Task<IReadOnlyList<PostingRequest?>> ClaimAsync(int companyId, int take, CancellationToken ct);
+}
+
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.JournalEntryView)]
+public sealed record GetPostingInTransit : IQuery<PostingInTransitDto>;
+
+/// <summary>
+/// „Contează acum” (C2 4.1): conteaza pe loc documentele validate ale firmei pe care serviciul de fundal nu le-a preluat inca, cu aceeasi
+/// functie ca la contarea automata. Evenimentul e notat ca tratat de consumatorul contabil, deci Worker-ul nu il mai conteaza a doua oara;
+/// ceilalti consumatori (registrul partidelor, notificarile) il primesc normal. Esecurile intra in coada „De contat”, ca de obicei.
+/// Contarea evenimentelor Stocurilor ramane la Worker.
+/// </summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.PostingRetry)]
+[Audited("Fin.Posting.PostNow")]
+public sealed record PostInTransitNow : ICommand<PostNowDto>
+{
+    public const int Batch = 200;
+}
+
+internal sealed class PostingInTransitHandlers(IPostingInTransitStore store, PostingService posting, ICurrentContext context)
+    : IQueryHandler<GetPostingInTransit, PostingInTransitDto>, ICommandHandler<PostInTransitNow, PostNowDto>
+{
+    public Task<PostingInTransitDto> Handle(GetPostingInTransit request, CancellationToken cancellationToken) =>
+        store.SummaryAsync(context.CompanyId, cancellationToken);
+
+    public async Task<PostNowDto> Handle(PostInTransitNow request, CancellationToken cancellationToken)
+    {
+        var claimed = await store.ClaimAsync(context.CompanyId, PostInTransitNow.Batch, cancellationToken).ConfigureAwait(false);
+        int posted = 0, queued = 0;
+        foreach (var item in claimed)
+        {
+            if (item is null)
+            {
+                continue;
+            }
+
+            if ((await posting.PostAsync(item, cancellationToken).ConfigureAwait(false)).Posted)
+            {
+                posted++;
+            }
+            else
+            {
+                queued++;
+            }
+        }
+
+        var remaining = (await store.SummaryAsync(context.CompanyId, cancellationToken).ConfigureAwait(false)).Count;
+        return new PostNowDto(posted, queued, remaining);
+    }
+}

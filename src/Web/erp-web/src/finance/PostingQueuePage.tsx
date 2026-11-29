@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Zap } from 'lucide-react';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
@@ -13,6 +14,7 @@ import { isoToRo } from '../partners/partnerModel';
 type QueueItem = components['schemas']['PostingQueueItemDto'];
 
 const queueKeys = { all: ['finance', 'posting-queue'] as const };
+const waitingSince = new Intl.DateTimeFormat('ro-RO', { timeZone: 'Europe/Bucharest', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const reasonKey = (reason: number) => `queue.reason.${reason}` as TextKey;
 
 /** Randurile in asteptare grupate pe motiv, in ordinea motivelor (C2 3.7). */
@@ -26,7 +28,8 @@ export function groupByReason(items: readonly QueueItem[]): [number, QueueItem[]
 
 /**
  * Contabilitate › De contat (02.02, C2 3.7, 4.4; macheta c2-04): documentele care nu au putut fi contate, grupate pe motiv, cu lantul
- * incercat; reincercarea unui rand sau a tuturor, ignorarea cu motiv. Reincercarea automata ruleaza oricum la 15 minute.
+ * incercat; reincercarea unui rand sau a tuturor, ignorarea cu motiv. Reincercarea automata ruleaza oricum la 15 minute. Deasupra, documentele
+ * validate pe care serviciul de fundal nu le-a contat inca, cu „Contează acum” (contarea pe loc, fara a astepta Worker-ul).
  */
 export function PostingQueuePage() {
   const user = useOutletContext<CurrentUser>();
@@ -36,6 +39,13 @@ export function PostingQueuePage() {
   const [selected, setSelected] = useState<number | undefined>();
   const [error, setError] = useState<string | undefined>();
   const queue = useQuery({ queryKey: queueKeys.all, queryFn: async () => unwrap(await api.GET('/api/finance/posting-queue', { params: { query: { status: 1 } } })) });
+  const inTransit = useQuery({
+    queryKey: [...queueKeys.all, 'in-transit'],
+    queryFn: async () => unwrap(await api.GET('/api/finance/posting-queue/in-transit')),
+    refetchInterval: 15_000,
+  });
+  const waiting = inTransit.data?.count ?? 0;
+  const [posting, setPosting] = useState(false);
   const items = queue.data ?? [];
   const current = items.find((i) => i.id === selected);
   const count = (reason: number) => items.filter((i) => i.reason === reason).length;
@@ -51,6 +61,20 @@ export function PostingQueuePage() {
     }
   };
 
+  const postNow = async () => {
+    setError(undefined);
+    setPosting(true);
+    try {
+      const result = unwrap(await api.POST('/api/finance/posting-queue/post-now'));
+      notify(t('queue.postedNow', { posted: result.posted, queued: result.queued, left: result.remaining }));
+      await queryClient.invalidateQueries({ queryKey: queueKeys.all });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+    } finally {
+      setPosting(false);
+    }
+  };
+
   return (
     <div className="page wide">
       <div className="crumb">{t('menu.accounting')} › {t('menu.entriesSection')} › {t('menu.postingQueue')}</div>
@@ -61,11 +85,18 @@ export function PostingQueuePage() {
         </div>
       </div>
       <ErrorBanner message={queue.isError ? queue.error.message : error} />
+      {waiting > 0 && (
+        <div className="banner warn row-between" role="status">
+          <span>{t('queue.inTransit', { count: waiting, since: inTransit.data?.oldestAt == null ? '—' : waitingSince.format(new Date(inTransit.data.oldestAt)) })}</span>
+          {can('Fin.Posting.Retry') && <button type="button" className="btn primary" disabled={posting} onClick={() => void postNow()}>
+            <Zap size={16} aria-hidden="true" />{t('queue.postNow')}</button>}
+        </div>
+      )}
       <div className="kpi-row">
         <div className="kpi"><div className="kpi-label">{t('queue.waiting')}</div><div className={items.length > 0 ? 'kpi-value bad' : 'kpi-value'}>{items.length}</div></div>
         {[1, 3, 4].map((r) => <div key={r} className="kpi"><div className="kpi-label">{t(reasonKey(r))}</div><div className="kpi-value">{count(r)}</div></div>)}
       </div>
-      {items.length === 0 ? <p className="muted">{t('queue.empty')}</p> : (
+      {items.length === 0 ? <p className="muted">{waiting > 0 ? t('queue.emptyButWaiting') : t('queue.empty')}</p> : (
         <div className="split">
           <section className="card" aria-label={t('queue.title')}>
             <table className="partner-list cash-list">

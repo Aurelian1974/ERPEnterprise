@@ -1,11 +1,13 @@
 #Requires -Version 7.4
 <#
 .SYNOPSIS
-    Porneste/opreste manual Erp.Host (BE) si Vite (FE) pentru dezvoltare locala.
+    Porneste/opreste manual Erp.Host (BE), Erp.Worker (serviciul de fundal) si Vite (FE) pentru dezvoltare locala.
 
 .DESCRIPTION
     PID-urile si jurnalele sunt in artifacts/dev-run (ignorat de Git). Oprirea inchide procesul inregistrat si copiii lui, dupa PID.
     BE: https://localhost:7180 (profilul Erp.Host, Development). FE: http://localhost:5173 (proxy catre BE).
+    Worker: fara port; outbox-ul (contarea automata, emailul, consumatorii modulelor) si joburile. Gata cand jurnalul spune „Application started”.
+    In productie Worker-ul e serviciul Windows ErpWorker-<Instanta>, pornit automat de installer.
 
 .EXAMPLE
     ./build/dev-services.ps1 -Action Start -Target Backend
@@ -13,7 +15,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Start', 'Stop')][string]$Action,
-    [Parameter(Mandatory)][ValidateSet('Backend', 'Frontend')][string]$Target
+    [Parameter(Mandatory)][ValidateSet('Backend', 'Worker', 'Frontend')][string]$Target
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -42,8 +44,8 @@ if ($Action -eq 'Stop') {
 
 if ($running) { Write-Host "$Target ruleaza deja (PID $($running.Id))."; return }
 
-$port = if ($Target -eq 'Backend') { 7180 } else { 5173 }
-$owner = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+$port = switch ($Target) { 'Backend' { 7180 } 'Frontend' { 5173 } default { $null } }
+$owner = if ($port) { Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1 }
 if ($owner) {
     $name = (Get-Process -Id $owner.OwningProcess -ErrorAction SilentlyContinue)?.ProcessName
     throw "Portul $port e ocupat de $name (PID $($owner.OwningProcess)); opreste-l sau foloseste dev-stop-*.ps1."
@@ -55,6 +57,12 @@ if ($Target -eq 'Backend') {
     $workDir = $root
     $url = 'https://localhost:7180/health'
 }
+elseif ($Target -eq 'Worker') {
+    $file = 'dotnet'
+    $arguments = 'run --project src/Worker/Erp.Worker/Erp.Worker.csproj --launch-profile Erp.Worker'
+    $workDir = $root
+    $url = $null
+}
 else {
     $file = 'cmd.exe'
     $arguments = '/c npm run dev'
@@ -65,14 +73,19 @@ else {
 $process = Start-Process $file -ArgumentList $arguments -WorkingDirectory $workDir -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $runDir "$Target.log") -RedirectStandardError (Join-Path $runDir "$Target.err.log")
 $process.Id | Set-Content $pidFile
-Write-Host "$Target pornit (PID $($process.Id)); asteptare $url ..."
+Write-Host "$Target pornit (PID $($process.Id)); asteptare $(if ($url) { $url } else { 'pornirea' }) ..."
+$log = Join-Path $runDir "$Target.log"
 
 for ($i = 0; $i -lt 90; $i++) {
     Start-Sleep 1
     if ($process.HasExited) { throw "$Target s-a oprit; vezi artifacts/dev-run/$Target.err.log si $Target.log." }
+    if (-not $url) {
+        if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'Application started' -SimpleMatch -Quiet)) { Write-Host "$Target gata."; return }
+        continue
+    }
     try {
         if ((Invoke-WebRequest $url -SkipCertificateCheck -TimeoutSec 2 -ErrorAction Stop).StatusCode -eq 200) { Write-Host "$Target gata: $url"; return }
     }
     catch { }
 }
-throw "$Target nu raspunde la $url in 90 s; vezi jurnalele din artifacts/dev-run."
+throw "$Target nu e gata in 90 s; vezi jurnalele din artifacts/dev-run."

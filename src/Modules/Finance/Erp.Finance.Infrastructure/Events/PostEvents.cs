@@ -15,24 +15,44 @@ public sealed class PostEvents(PostingService posting) :
     IIntegrationEventHandler<PlataInregistrata>, IIntegrationEventHandler<TvaLaIncasareExigibil>, IIntegrationEventHandler<DiferentaCursInregistrata>,
     IIntegrationEventHandler<CompensareValidata>, IIntegrationEventHandler<DecontCheltuieliValidat>
 {
-    public Task HandleAsync(FacturaEmisa evt, CancellationToken ct) => posting.PostAsync(PostingAdapters.SalesInvoice(evt), ct);
+    /// <summary>
+    /// Traducerea fiecarui eveniment contat de Finante in cererea de contare (null = evenimentul nu produce nota), pe numele complet al tipului
+    /// din outbox. Aceeasi pentru Worker si pentru „Contează acum” (PostingInTransitStore), ca sa nu difere contarea.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<Type, Func<IntegrationEvent, PostingRequest?>> Adapters = new Dictionary<Type, Func<IntegrationEvent, PostingRequest?>>
+    {
+        [typeof(FacturaEmisa)] = e => PostingAdapters.SalesInvoice((FacturaEmisa)e),
+        [typeof(FacturaFurnizorValidata)] = e => PostingAdapters.SupplierInvoice((FacturaFurnizorValidata)e),
+        [typeof(IncasareInregistrata)] = e => PostingAdapters.Receipt((IncasareInregistrata)e),
+        [typeof(PlataInregistrata)] = e => PostingAdapters.Payment((PlataInregistrata)e),
+        [typeof(TvaLaIncasareExigibil)] = e => PostingAdapters.VatOnCollection((TvaLaIncasareExigibil)e),
+        [typeof(DiferentaCursInregistrata)] = e => PostingAdapters.FxDifference((DiferentaCursInregistrata)e),
+        [typeof(CompensareValidata)] = e => PostingAdapters.Compensation((CompensareValidata)e),
+        [typeof(DecontCheltuieliValidat)] = e => PostingAdapters.ExpenseReport((DecontCheltuieliValidat)e, DateOnly.FromDateTime(e.OccurredAtUtc)),
+    };
 
-    public Task HandleAsync(FacturaFurnizorValidata evt, CancellationToken ct) => posting.PostAsync(PostingAdapters.SupplierInvoice(evt), ct);
+    /// <summary>Numele consumatorului in core.InboxProcessed (ca in OutboxDispatcher: numele complet al clasei).</summary>
+    public static string ConsumerName => typeof(PostEvents).FullName!;
 
-    public Task HandleAsync(IncasareInregistrata evt, CancellationToken ct) => posting.PostAsync(PostingAdapters.Receipt(evt), ct);
+    public Task HandleAsync(FacturaEmisa evt, CancellationToken ct) => Post(evt, ct);
 
-    public Task HandleAsync(PlataInregistrata evt, CancellationToken ct) => posting.PostAsync(PostingAdapters.Payment(evt), ct);
+    public Task HandleAsync(FacturaFurnizorValidata evt, CancellationToken ct) => Post(evt, ct);
 
-    public Task HandleAsync(TvaLaIncasareExigibil evt, CancellationToken ct) => posting.PostAsync(PostingAdapters.VatOnCollection(evt), ct);
+    public Task HandleAsync(IncasareInregistrata evt, CancellationToken ct) => Post(evt, ct);
 
-    public Task HandleAsync(DiferentaCursInregistrata evt, CancellationToken ct) =>
-        PostingAdapters.FxDifference(evt) is { } request ? posting.PostAsync(request, ct) : Task.CompletedTask;
+    public Task HandleAsync(PlataInregistrata evt, CancellationToken ct) => Post(evt, ct);
 
-    public Task HandleAsync(CompensareValidata evt, CancellationToken ct) => posting.PostAsync(PostingAdapters.Compensation(evt), ct);
+    public Task HandleAsync(TvaLaIncasareExigibil evt, CancellationToken ct) => Post(evt, ct);
 
-    public Task HandleAsync(DecontCheltuieliValidat evt, CancellationToken ct)
+    public Task HandleAsync(DiferentaCursInregistrata evt, CancellationToken ct) => Post(evt, ct);
+
+    public Task HandleAsync(CompensareValidata evt, CancellationToken ct) => Post(evt, ct);
+
+    public Task HandleAsync(DecontCheltuieliValidat evt, CancellationToken ct) => Post(evt, ct);
+
+    private Task Post(IntegrationEvent evt, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(evt);
-        return posting.PostAsync(PostingAdapters.ExpenseReport(evt, DateOnly.FromDateTime(evt.OccurredAtUtc)), ct);
+        return Adapters[evt.GetType()](evt) is { } request ? posting.PostAsync(request, ct) : Task.CompletedTask;
     }
 }

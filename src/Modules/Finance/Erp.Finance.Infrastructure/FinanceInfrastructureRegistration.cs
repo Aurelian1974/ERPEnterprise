@@ -105,6 +105,7 @@ public static class FinanceInfrastructureRegistration
         services.AddTransient<Accounting.PostingQueueRetry>();
         services.AddScoped<Application.Accounting.IRecurringEntryStore, Accounting.RecurringEntryStore>();
         services.AddScoped<Application.Accounting.IPostingModelStore, Accounting.PostingModelStore>();
+        services.AddScoped<Application.Accounting.IPostingInTransitStore, Accounting.PostingInTransitStore>();
         services.AddScoped<Application.Reporting.IBalanceStore, Reporting.BalanceStore>();
         services.AddScoped<Application.Reporting.BalanceService>();
         services.AddScoped<Application.Reporting.IReportDefinitionStore, Reporting.ReportDefinitionStore>();

@@ -463,6 +463,10 @@ public static class FinanceApiRegistration
             .WithName("GetPostingQueue").Produces<IReadOnlyList<PostingQueueItemDto>>().Problems();
         finance.MapPost("/posting-queue/retry", (RetryPostingQueue body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("RetryPostingQueue").Produces<PostingRetryDto>().Problems();
+        finance.MapGet("/posting-queue/in-transit", (ISender sender, CancellationToken ct) => sender.Send(new GetPostingInTransit(), ct))
+            .WithName("GetPostingInTransit").Produces<PostingInTransitDto>().Problems();
+        finance.MapPost("/posting-queue/post-now", (ISender sender, CancellationToken ct) => sender.Send(new PostInTransitNow(), ct))
+            .WithName("PostInTransitNow").Produces<PostNowDto>().Problems();
         finance.MapPost("/posting-queue/{id:long}/ignore", (long id, IgnorePostingQueueItem body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("IgnorePostingQueueItem").Produces<bool>().Problems();
