@@ -78,7 +78,14 @@ $log = Join-Path $runDir "$Target.log"
 
 for ($i = 0; $i -lt 90; $i++) {
     Start-Sleep 1
-    if ($process.HasExited) { throw "$Target s-a oprit; vezi artifacts/dev-run/$Target.err.log si $Target.log." }
+    if ($process.HasExited) {
+        # Ultimele randuri ale jurnalelor, ca motivul opririi sa se vada direct in consola.
+        foreach ($file in @("$Target.err.log", "$Target.log")) {
+            $path = Join-Path $runDir $file
+            if ((Test-Path $path) -and (Get-Item $path).Length -gt 0) { Write-Host "--- $file ---"; Get-Content $path -Tail 40 | Write-Host }
+        }
+        throw "$Target s-a oprit; jurnalele complete: artifacts/dev-run/$Target.err.log si $Target.log."
+    }
     if (-not $url) {
         if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'Application started' -SimpleMatch -Quiet)) { Write-Host "$Target gata."; return }
         continue
