@@ -110,7 +110,7 @@ Ce a rămas de făcut (ecrane, funcționalități amânate, dependențe de alte 
 
 Machetele sunt grupate pe sub-părți, câte un folder în `ecrane/` (cerut de Aurelian, 15.11.2026): `f1-casierie/`, `f2-banca/`, `f3-decontari/`, `f4-multivaluta/`, `f5-planificare/`, `configurare/`.
 
-Același stil, aceeași bară de sus și aceleași date demo ca machetele Nucleu (Grupul Exemplu, firma curentă Exemplu Distribuție SRL). În meniul din stânga, „Finanțe și contabilitate” are subgrupurile Trezorerie, Bancă, Decontări, Valută, Planificare (și Contabilitate, mai târziu). Date demo noi: casiera Elena Dumitru (rol Casier, vede doar Casa și Registrul de casă), conturile BCR-RON și ING-EUR, casele CASA-SEDIU, CASA-CLUJ, CASA-TM, CASA-EUR, ziua de lucru vineri 13.11.2026, Directorul financiar Victor Marin (aprobă propunerile de plată la nivelul 2).
+Același stil, aceeași bară de sus și aceleași date demo ca machetele Nucleu (Grupul Exemplu, firma curentă Exemplu Distribuție SRL). În meniul din stânga, modulul are două meniuri separate: „Finanțe” (F1–F5: Trezorerie, Bancă, Decontări, Valută, Planificare) și „Contabilitate” (C1–C5: planuri de conturi, note, închideri, rapoarte, declarații, perioade), ca un utilizator cu drepturi numai pe una dintre părți să vadă numai meniul ei. Machetele F, desenate înainte de separare, arată încă un singur grup. Date demo noi: casiera Elena Dumitru (rol Casier, vede doar Casa și Registrul de casă), conturile BCR-RON și ING-EUR, casele CASA-SEDIU, CASA-CLUJ, CASA-TM, CASA-EUR, ziua de lucru vineri 13.11.2026, Directorul financiar Victor Marin (aprobă propunerile de plată la nivelul 2).
 
 | Lot | Ecrane | Stare |
 | --- | --- | --- |

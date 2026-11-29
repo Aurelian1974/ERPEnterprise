@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSee, moduleAccent, moduleForPath, visibleGroups, type MenuGroup } from './menu';
+import { canSee, menuGroups, moduleAccent, moduleForPath, visibleGroups, type MenuGroup } from './menu';
 
 const groups: MenuGroup[] = [
   {
@@ -31,6 +31,16 @@ describe('meniul', () => {
 
   it('un modul nelicențiat nu apare, chiar dacă rolul are permisiunea', () => {
     expect(visibleGroups(groups, { modules: ['Core'], permissions: ['Finance.Journal.View'] })).toEqual([]);
+  });
+});
+
+describe('Finanțe și Contabilitate', () => {
+  const labels = (permissions: string[]) => visibleGroups(menuGroups, { modules: ['Finance'], permissions }).map((g) => g.label);
+
+  it('sunt meniuri separate: fiecare apare numai cu drepturile părții lui', () => {
+    expect(labels(['Fin.Cash.View'])).toEqual(['menu.finance']);
+    expect(labels(['Fin.JournalEntry.View'])).toEqual(['menu.accounting']);
+    expect(labels(['Fin.Cash.View', 'Fin.Account.View'])).toEqual(['menu.finance', 'menu.accounting']);
   });
 });
 

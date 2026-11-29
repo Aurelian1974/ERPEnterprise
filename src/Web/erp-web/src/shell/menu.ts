@@ -47,8 +47,11 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'items', label: 'menu.items', path: '/nomenclatoare/articole', icon: '', module: 'Core', permission: 'Core.Item.View' },
     ],
   },
+  // Finanțe (F1-F5) si Contabilitate (C1-C5) sunt acelasi modul licentiat, dar meniuri separate:
+  // un utilizator cu drepturi numai pe una dintre parti vede numai meniul ei (grupul fara intrari permise dispare).
   {
     module: 'Finance',
+    label: 'menu.finance',
     icon: '▥',
     items: [
       {
@@ -79,6 +82,13 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'fx-revaluation', label: 'menu.fxRevaluation', path: '/finante/valuta/reevaluare', icon: '', module: 'Finance', permission: 'Fin.Fx.View' },
       { id: 'fx-differences', label: 'menu.fxDifferences', path: '/finante/valuta/diferente', icon: '', module: 'Finance', permission: 'Fin.Fx.View' },
       { id: 'fx-exposure', label: 'menu.fxExposure', path: '/finante/valuta/pozitie', icon: '', module: 'Finance', permission: 'Fin.Fx.View' },
+    ],
+  },
+  {
+    module: 'Finance',
+    label: 'menu.accounting',
+    icon: '▧',
+    items: [
       { id: 'journal-entries', label: 'menu.journalEntries', path: '/finante/contabilitate/note', icon: '', module: 'Finance', permission: 'Fin.JournalEntry.View' },
       { id: 'posting-queue', label: 'menu.postingQueue', path: '/finante/contabilitate/de-contat', icon: '', module: 'Finance', permission: 'Fin.JournalEntry.View' },
       { id: 'posting-models', label: 'menu.postingModels', path: '/finante/contabilitate/modele-contare', icon: '', module: 'Finance', permission: 'Fin.PostingModel.View' },
