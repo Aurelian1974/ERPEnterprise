@@ -5,8 +5,9 @@
  * .e-dark-mode (varianta intunecata, nefolosita aici). Fisierul acesta se incarca dupa ea si ii
  * rescrie numai variabilele, deci nu suprascrie clase .e-* si nu are nevoie de !important.
  *
- * Singurul loc din aplicatie unde se temizeaza Syncfusion. Variabilele de tip *-text-* care erau
- * albe raman albe: sunt text pe fundal colorat, nu suprafete.
+ * Singurul loc din aplicatie unde se temizeaza Syncfusion (UI-17). Variabilele de tip *-text-* care erau
+ * albe raman albe: sunt text pe fundal colorat, nu suprafete. Exceptia de la „numai variabile” e la
+ * sfarsit: aspectul selectorului de data, limitat la clasa proprie erp-date (components/DateInput).
  *
  * Selectorul e „html:root”, nu „:root”: tema Syncfusion ajunge intr-un fisier separat la construire,
  * iar ordinea fisierelor o decide impartirea in bucati din vite.config.ts. Cu specificitate mai mare,
@@ -119,4 +120,244 @@ html:root {
   --color-sf-chip-secondary-bg-color-disabled: var(--surface-muted);
   --color-sf-chip-secondary-border-color: var(--line);
   --color-sf-chip-secondary-border-color-disabled: var(--line);
+}
+
+/*
+ * Selectorul de data (components/DateInput). Tema Tailwind 3 nu are variabile pentru forma zilelor, a
+ * antetului sau a subsolului calendarului, deci aici se scriu reguli, toate limitate la clasa erp-date
+ * (campul si popup-ul lui) si numai cu tokeni. „html” in fata ridica specificitatea peste tema, fara !important.
+ */
+
+/* Campul: contur rotunjit, inel de focus moale, iconita care raspunde la mouse */
+html .e-input-group.erp-date {
+  border-radius: var(--radius-sm);
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+html .e-input-group.erp-date.e-input-focus {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--info-bg);
+}
+
+html .e-input-group.erp-date.e-error {
+  border-color: var(--error);
+}
+
+html .e-input-group.erp-date.e-error.e-input-focus {
+  box-shadow: 0 0 0 3px var(--error-bg);
+}
+
+html .e-input-group.erp-date input.e-input {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2px;
+}
+
+html .e-input-group.erp-date .e-input-group-icon.e-date-icon {
+  color: var(--muted);
+  margin: 3px 4px 3px 0;
+  min-width: 26px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+html .e-input-group.erp-date:not(.e-disabled) .e-input-group-icon.e-date-icon:hover,
+html .e-input-group.erp-date .e-input-group-icon.e-date-icon.e-active {
+  color: var(--action);
+  background: var(--info-bg);
+}
+
+/* Popup-ul: card plutitor cu colturi rotunjite */
+html .e-datepicker.e-popup-wrapper.erp-date {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
+  background: var(--surface-card);
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar {
+  background: var(--surface-card);
+  border: 0;
+  padding: 12px 12px 6px;
+  min-width: 276px;
+  max-width: 300px;
+}
+
+/* Antetul: luna si anul, sagetile rotunde */
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header {
+  display: flex;
+  align-items: center;
+  padding: 0 0 8px;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 4px 8px;
+  margin-left: -4px;
+  border-radius: var(--radius-sm);
+  transition: background-color 0.15s ease;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-title:hover {
+  background: var(--surface-muted);
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-icon-container {
+  margin: 0 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  float: none;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-prev,
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-next {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-prev:hover,
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-next:hover {
+  background: var(--surface-muted);
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-prev span,
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-next span {
+  color: var(--ink);
+}
+
+/* Luna precedenta si urmatoare: sagetile temei (sus/jos) rotite spre stanga si dreapta */
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-date-icon-prev,
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-date-icon-next {
+  transform: rotate(-90deg);
+}
+
+/* Zilele saptamanii: mici, cu majuscule, in culoarea secundara */
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content .e-week-header th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Zilele: patrate rotunjite, cifre egale ca latime */
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td {
+  padding: 2px 1px;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content.e-month tbody tr:first-child td {
+  padding-top: 6px;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td span.e-day {
+  width: 34px;
+  height: 34px;
+  line-height: 34px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td.e-other-month span.e-day {
+  /* Zilele lunii vecine: mai discrete, dar tot peste 4,5:1 (UI-16), fiindca se pot alege */
+  color: var(--muted);
+  font-weight: 400;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td:not(.e-selected):not(.e-disabled):hover span.e-day {
+  background: var(--info-bg);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+}
+
+/* Tastatura: ziua cu focus are un contur, nu se confunda cu cea aleasa */
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td.e-focused-date:not(.e-selected) span.e-day {
+  background: var(--surface-muted);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+
+/* Azi: inel in culoarea actiunii */
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td.e-today:not(.e-selected) span.e-day {
+  background: transparent;
+  color: var(--action);
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1.5px var(--action);
+}
+
+/* Ziua aleasa: plina, in culoarea actiunii, si cu focus si sub mouse */
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td.e-selected span.e-day,
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td.e-selected:hover span.e-day,
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td.e-selected.e-focused-date span.e-day {
+  background: var(--action);
+  color: var(--on-dark);
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td.e-selected:hover span.e-day {
+  background: var(--action-hover);
+}
+
+/* Lunile si anii (clic pe titlu): aceeasi forma, mai lata */
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content.e-year td span.e-day,
+html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content.e-decade td span.e-day {
+  width: 58px;
+  height: 40px;
+  line-height: 40px;
+}
+
+/* Subsolul: linie de separare si „Azi” ca buton discret */
+html .e-datepicker.e-popup-wrapper.erp-date .e-footer-container {
+  background: var(--surface-card);
+  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-footer-container .e-btn.e-today {
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  color: var(--action);
+  font-weight: 600;
+  padding: 4px 14px;
+  transition: background-color 0.15s ease;
+}
+
+html .e-datepicker.e-popup-wrapper.erp-date .e-footer-container .e-btn.e-today:hover,
+html .e-datepicker.e-popup-wrapper.erp-date .e-footer-container .e-btn.e-today:focus-visible {
+  background: var(--info-bg);
+  color: var(--action-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .e-input-group.erp-date,
+  html .e-input-group.erp-date .e-input-group-icon.e-date-icon,
+  html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td span.e-day,
+  html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-header .e-title,
+  html .e-datepicker.e-popup-wrapper.erp-date .e-footer-container .e-btn.e-today {
+    transition: none;
+  }
 }

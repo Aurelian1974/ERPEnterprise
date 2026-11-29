@@ -53,7 +53,11 @@ function loadRomanianCulture(): void {
                 timeFormats: { full: 'HH:mm:ss zzzz', long: 'HH:mm:ss z', medium: 'HH:mm:ss', short: 'HH:mm' },
                 dateTimeFormats: {
                   full: '{1}, {0}', long: '{1}, {0}', medium: '{1}, {0}', short: '{1}, {0}',
-                  availableFormats: { d: 'd', Ed: 'E d', MMMd: 'd MMM', MMMMd: 'd MMMM', y: 'y', yMMM: 'MMM y', yMMMM: 'MMMM y', yMMMd: 'd MMM y', yMd: 'dd.MM.y' },
+                  // Sabloanele cerute de calendar (zi, luna, an, deceniu); unul lipsa opreste randarea vederii respective.
+                  availableFormats: {
+                    d: 'd', E: 'ccc', Ed: 'E d', M: 'L', MMM: 'LLL', MMMd: 'd MMM', MMMMd: 'd MMMM', y: 'y', yM: 'MM.y', yMMM: 'MMM y',
+                    yMMMM: 'MMMM y', yMMMd: 'd MMM y', yMd: 'dd.MM.y', GyMMM: 'MMM y G',
+                  },
                 },
               },
             },
