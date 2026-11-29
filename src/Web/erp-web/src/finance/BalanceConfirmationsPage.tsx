@@ -89,7 +89,7 @@ export function BalanceConfirmationsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.settlements')} › {t('menu.balanceConfirmations')}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.settlements')} › {t('menu.balanceConfirmations')}</div>
       <div className="head">
         <div>
           <h1>{t('conf.title')}</h1>

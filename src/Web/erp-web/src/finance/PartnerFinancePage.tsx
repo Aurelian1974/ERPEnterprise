@@ -39,7 +39,7 @@ export function PartnerFinancePage() {
   return (
     <div className="page wide">
       <div className="crumb">
-        {t('module.Finance')} › {t('menu.settlements')} › <Link to="/finante/decontari/solduri">{t('menu.partnerBalances')}</Link> › {partner.data?.name ?? ''}
+        {t('menu.finance')} › {t('menu.settlements')} › <Link to="/finante/decontari/solduri">{t('menu.partnerBalances')}</Link> › {partner.data?.name ?? ''}
       </div>
       <div className="head">
         <div>

@@ -25,7 +25,7 @@ export function ReconciliationPage() {
   const data = rows.data ?? [];
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.closing')} › {t('menu.reconciliation')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.closing')} › {t('menu.reconciliation')}</div>
       <div className="head">
         <div><h1>{t('recon.title')}</h1><div className="sub2">{t('recon.subtitle')}</div></div>
         <div className="actions"><input className="cell-input" type="date" aria-label={t('recon.asOf')} value={asOf} onChange={(e) => setAsOf(e.target.value)} /></div>
@@ -82,7 +82,7 @@ export function ClosingEntriesPage() {
   });
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.closing')} › {t('menu.closingEntries')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.closing')} › {t('menu.closingEntries')}</div>
       <div className="head">
         <div><h1>{t('closingEntries.title')}</h1><div className="sub2">{t('closingEntries.subtitle')}</div></div>
         <div className="actions">{picker}</div>

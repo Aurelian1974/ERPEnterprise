@@ -276,7 +276,7 @@ function CashDocumentForm({ document, lookups, kind: initialKind, accountId, day
   const title = document === undefined ? t('cash.newTitle', { kind: t(cashKindLabel(kind)) }) : `${t(cashKindLabel(document.kind))} ${document.number ?? ''}`.trim();
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.treasury')} › {t('menu.cashDesk')} › {title}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.treasury')} › {t('menu.cashDesk')} › {title}</div>
       <div className="head">
         <div>
           <h1>{title}</h1>

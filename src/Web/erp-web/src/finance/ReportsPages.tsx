@@ -61,7 +61,7 @@ export function FinancialStatementsPage() {
   const path = { params: { path: { year }, query: { kind } } };
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.reports')} › {t('menu.statements')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.reports')} › {t('menu.statements')}</div>
       <div className="head">
         <div><h1>{t('menu.statements')}</h1><div className="sub2">{t('stmt.subtitle')}</div></div>
         {can('Fin.Report.Statements') && s?.status !== 4 && (
@@ -176,7 +176,7 @@ export function GroupBalancePage() {
   const r = run.data;
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.reports')} › {t('menu.groupBalance')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.reports')} › {t('menu.groupBalance')}</div>
       <div className="head"><div><h1>{t('menu.groupBalance')}</h1><div className="sub2">{t('group.subtitle')}</div></div></div>
       <ErrorBanner message={error} />
       <section className="card" aria-label={t('menu.groupBalance')}>
@@ -234,7 +234,7 @@ export function DefinedReportsPage() {
   const current = picked ?? items[0]?.id;
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.reports')} › {t('menu.definedReports')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.reports')} › {t('menu.definedReports')}</div>
       <div className="head">
         <div><h1>{t('menu.definedReports')}</h1><div className="sub2">{t('rep.subtitle')}</div></div>
         {can('Fin.Report.Define') && <button type="button" className="btn primary" onClick={() => setPicked('new')}>{t('rep.new')}</button>}

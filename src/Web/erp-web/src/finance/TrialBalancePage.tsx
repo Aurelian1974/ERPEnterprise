@@ -57,7 +57,7 @@ export function TrialBalancePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.reports')} › {t('menu.trialBalance')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.reports')} › {t('menu.trialBalance')}</div>
       <div className="head"><div><h1>{t('balance.title')}</h1><div className="sub2">{t('balance.subtitle')}</div></div></div>
       <section className="card" aria-label={t('balance.title')}>
         <div className="chips filter-row" role="group" aria-label={t('balance.filters')}>

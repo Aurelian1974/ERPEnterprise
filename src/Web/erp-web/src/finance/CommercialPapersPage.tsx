@@ -70,7 +70,7 @@ export function CommercialPapersPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.settlements')} › {t('menu.commercialPapers')}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.settlements')} › {t('menu.commercialPapers')}</div>
       <div className="head">
         <div>
           <h1>{t('paper.title')}</h1>

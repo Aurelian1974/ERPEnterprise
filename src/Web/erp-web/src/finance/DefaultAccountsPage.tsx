@@ -72,7 +72,7 @@ export function DefaultAccountsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.accounting')} › {t('menu.defaultAccounts')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.defaultAccounts')}</div>
       <div className="head">
         <div><h1>{t('roles.title')}</h1><div className="sub2">{t('roles.subtitle')}</div></div>
         {canManage && rows !== undefined && <div className="actions"><button type="button" className="btn primary" onClick={() => void save()}>{t('common.save')}</button></div>}

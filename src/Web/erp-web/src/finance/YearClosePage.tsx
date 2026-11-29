@@ -24,7 +24,7 @@ export function YearClosePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.closing')} › {t('menu.yearClose')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.closing')} › {t('menu.yearClose')}</div>
       <div className="head"><div><h1>{t('year.title')}</h1><div className="sub2">{t('year.subtitle')}</div></div></div>
       <ErrorBanner message={years.isError ? years.error.message : undefined} />
       {list.length === 0 ? <p className="muted">{t('period.noYears')}</p> : (

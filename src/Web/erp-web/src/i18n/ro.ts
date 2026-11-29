@@ -1770,6 +1770,7 @@ export const ro = {
   'menu.paymentOrders': 'Ordine de plată',
   'menu.matchingRules': 'Reguli de potrivire',
   'menu.settlements': 'Decontări',
+  'menu.fx': 'Valută',
   'menu.partnerBalances': 'Solduri parteneri',
   'menu.allocation': 'Alocare',
   'menu.dueSchedule': 'Scadențar',

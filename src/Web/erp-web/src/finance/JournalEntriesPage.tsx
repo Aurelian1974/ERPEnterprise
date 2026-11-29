@@ -59,7 +59,7 @@ export function JournalEntriesPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.accounting')} › {t('menu.journalEntries')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.journalEntries')}</div>
       <div className="head">
         <div><h1>{t('entry.title')}</h1><div className="sub2">{t('entry.subtitle')}</div></div>
         <div className="actions">

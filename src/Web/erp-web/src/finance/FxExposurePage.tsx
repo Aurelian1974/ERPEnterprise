@@ -28,7 +28,7 @@ export function FxExposurePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.fxExposure')}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.fx')} › {t('menu.fxExposure')}</div>
       <div className="head">
         <div><h1>{t('fx.exp.title')}</h1><div className="sub2">{t('fx.exp.subtitle')}</div></div>
         <div className="actions">

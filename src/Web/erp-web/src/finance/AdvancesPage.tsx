@@ -37,7 +37,7 @@ export function AdvancesPage() {
   }
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.treasury')} › {t('menu.advances')}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.treasury')} › {t('menu.advances')}</div>
       <div className="head">
         <div>
           <h1>{t('advance.title')}</h1>

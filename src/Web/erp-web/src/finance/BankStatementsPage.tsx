@@ -28,7 +28,7 @@ export function BankStatementsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.bank')} › {t('menu.bankStatements')}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.bank')} › {t('menu.bankStatements')}</div>
       <div className="head">
         <div>
           <h1>{t('bank.statements.title')}</h1>

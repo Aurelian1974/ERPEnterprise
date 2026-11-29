@@ -81,7 +81,7 @@ export function PenaltiesPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.settlements')} › {t('menu.penalties')}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.settlements')} › {t('menu.penalties')}</div>
       <div className="head">
         <div>
           <h1>{t('pen.title')}</h1>

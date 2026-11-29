@@ -50,7 +50,7 @@ export function AccountLedgerPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.reports')} › {t('menu.accountLedger')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.reports')} › {t('menu.accountLedger')}</div>
       <div className="head"><div><h1>{t('ledger.title')}{account === '' ? '' : ` ${account}`}</h1><div className="sub2">{l?.accountName ?? t('ledger.subtitle')}</div></div></div>
       <section className="card">
         <div className="chips filter-row" role="group" aria-label={t('balance.filters')}>

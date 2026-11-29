@@ -57,7 +57,7 @@ export function FxRevaluationPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.fxRevaluation')}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.fx')} › {t('menu.fxRevaluation')}</div>
       <div className="head">
         <div>
           <h1>{t('fx.run.title')}</h1>

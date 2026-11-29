@@ -100,7 +100,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.accounting')} › {t('menu.journalEntries')} › {t('manual.title')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.journalEntries')} › {t('manual.title')}</div>
       <div className="head">
         <div><h1>{entry?.displayNumber ?? t('manual.title')}</h1><div className="sub2">{t('manual.subtitle')}</div></div>
       </div>

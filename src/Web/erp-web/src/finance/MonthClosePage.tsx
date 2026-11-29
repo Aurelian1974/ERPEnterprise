@@ -71,7 +71,7 @@ export function MonthClosePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.closing')} › {t('menu.monthClose')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.closing')} › {t('menu.monthClose')}</div>
       <div className="head">
         <div><h1>{t('close.title')}</h1><div className="sub2">{p === undefined ? t('period.noYears') : t(`period.means.${String(p.status)}` as TextKey)}</div></div>
         <div className="actions">

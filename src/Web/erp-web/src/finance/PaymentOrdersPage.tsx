@@ -68,7 +68,7 @@ export function PaymentOrdersPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.bank')} › {t('menu.paymentOrders')}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.bank')} › {t('menu.paymentOrders')}</div>
       <div className="head">
         <div>
           <h1>{t('order.title')}</h1>

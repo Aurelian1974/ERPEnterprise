@@ -133,7 +133,7 @@ export function TaxCalendarPage() {
   const s = calendarSummary(list);
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.declarations')} › {t('menu.taxCalendar')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.declarations')} › {t('menu.taxCalendar')}</div>
       <div className="head">
         <div><h1>{t('menu.taxCalendar')}</h1><div className="sub2">{t('tax.calendarSubtitle')}</div></div>
         {can('Fin.Tax.Prepare') && (
@@ -188,7 +188,7 @@ export function VatReturnPage() {
   const { id, ret, calculate } = useMonthReturn('D300', month);
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.declarations')} › {t('menu.vatReturn')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.declarations')} › {t('menu.vatReturn')}</div>
       <div className="head">
         <div><h1>{t('menu.vatReturn')}</h1><div className="sub2">{t('tax.vatSubtitle')}</div></div>
         {can('Fin.Tax.Prepare') && <button type="button" className="btn" onClick={() => void act(calculate, 'tax.calculated')}>{id === null ? t('tax.calculate') : t('tax.recalculate')}</button>}
@@ -275,7 +275,7 @@ export function VatJournalPage() {
   const j = data.data;
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.declarations')} › {t('menu.vatJournal')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.declarations')} › {t('menu.vatJournal')}</div>
       <div className="head"><div><h1>{t('menu.vatJournal')}</h1><div className="sub2">{t('tax.journalSubtitle')}</div></div></div>
       <ErrorBanner message={data.isError ? data.error.message : undefined} />
       <section className="card" aria-label={t('menu.vatJournal')}>
@@ -321,7 +321,7 @@ export function SaftPage() {
   const issues = checks.data ?? [];
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.declarations')} › {t('menu.saft')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.declarations')} › {t('menu.saft')}</div>
       <div className="head">
         <div><h1>{t('menu.saft')}</h1><div className="sub2">{t('tax.saftSubtitle')}</div></div>
         {can('Fin.Tax.Prepare') && <button type="button" className="btn" onClick={() => void act(calculate, 'tax.calculated')}>{id === null ? t('tax.calculate') : t('tax.recalculate')}</button>}
@@ -365,7 +365,7 @@ export function ProfitTaxPage() {
   const manage = can('Fin.ProfitTax.Manage');
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.declarations')} › {t('menu.profitTax')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.declarations')} › {t('menu.profitTax')}</div>
       <div className="head">
         <div><h1>{t('menu.profitTax')}</h1><div className="sub2">{t('tax.profitSubtitle')}</div></div>
         {manage && <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/profit-tax/{year}/{quarter}/calculate', path)), 'tax.calculated')}>{t('tax.recalculate')}</button>}

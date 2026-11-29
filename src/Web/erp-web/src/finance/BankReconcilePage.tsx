@@ -110,7 +110,7 @@ export function BankReconcilePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.bank')} › {t('menu.bankReconcile')}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.bank')} › {t('menu.bankReconcile')}</div>
       <div className="head">
         <div>
           <h1>{t('bank.reconcile.title')}</h1>

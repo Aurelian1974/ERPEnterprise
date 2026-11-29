@@ -84,7 +84,7 @@ export function CashRegisterPage() {
   const totalOut = day?.totalOut;
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Finance')} › {t('menu.treasury')} › {t('menu.cashRegister')}</div>
+      <div className="crumb">{t('menu.finance')} › {t('menu.treasury')} › {t('menu.cashRegister')}</div>
       <div className="head">
         <div>
           <h1>{t('register.title')}</h1>
