@@ -10,6 +10,7 @@ import {
   useStockDocument, useStockDocuments, type EditorLine, type StockDocument, type VariantOption,
 } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
+import { DateInput } from '../components/DateInput';
 
 /**
  * Stocuri › Documente (02.05, S2 3.3–3.9, 11; machetele s2-01, s2-03, s2-04): lista documentelor de tipurile date (note de predare, incarcari si
@@ -167,7 +168,7 @@ function DocumentEditor({ type, document, user, onSaved }: {
         <div className="grid g3">
           <label className="field">
             <span className="label">{t('inv.doc.date')}</span>
-            <input className="cell-input" placeholder="zz.ll.aaaa" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput format="ro" required value={date} onChange={setDate} />
           </label>
           {info.from && (
             <label className="field">

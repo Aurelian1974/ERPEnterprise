@@ -15,6 +15,7 @@ import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
 import { Role } from './settlementApi';
 import { parseAmount } from './TreasurySettingsTab';
+import { DateInput } from '../components/DateInput';
 
 type Confirmation = components['schemas']['BalanceConfirmationDto'];
 export type ConfirmationFilter = 'all' | 'confirmed' | 'contested' | 'unanswered';
@@ -194,7 +195,7 @@ function GenerateForm({ onDone }: { readonly onDone: (batchId?: number) => void 
 
   return (
     <section className="card order-from-invoices" aria-label={t('conf.newBatch')}>
-      <label>{t('conf.asOf')}<input className="cell-input" type="date" value={draft.asOf} onChange={(e) => setDraft({ ...draft, asOf: e.target.value })} /></label>
+      <label>{t('conf.asOf')}<DateInput value={draft.asOf} onChange={(v) => setDraft({ ...draft, asOf: v })} /></label>
       <label>{t('conf.role')}
         <select className="cell-input" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as '' | '1' | '2' })}>
           <option value="">{t('conf.role.both')}</option>
@@ -278,8 +279,7 @@ function Detail({ confirmation: c, canManage }: { readonly confirmation: Confirm
             ))}
           </div>
           {draft.status !== ConfirmationStatus.NoAnswer && (
-            <label>{t('conf.responseDate')}<input className="cell-input" type="date" value={draft.responseDate}
-              onChange={(e) => setDraft({ ...draft, responseDate: e.target.value })} /></label>
+            <label>{t('conf.responseDate')}<DateInput value={draft.responseDate} onChange={(v) => setDraft({ ...draft, responseDate: v })} /></label>
           )}
           {contested && (
             <label>{t('conf.partnerBalance')}<input className="cell-input num" value={draft.partnerBalance}

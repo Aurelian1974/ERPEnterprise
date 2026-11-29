@@ -7,6 +7,7 @@ import { VariantPicker, WarehouseSelect } from './LotPickers';
 import { quantityForApi, quantityForInput } from './inventoryApi';
 import { lotKeys, lotsApi, qtyToRo, useLotChange, useLotChanges, useLots, type LotChange } from './lotsApi';
 import { valuationStatusLabel, ValuationStatus } from './valuationApi';
+import { DateInput } from '../components/DateInput';
 
 interface LineDraft {
   readonly itemVariantId: number;
@@ -119,7 +120,7 @@ function LotChangeEditor({ document, onSaved }: { readonly document: LotChange |
           </label>
           <label className="field">
             <span className="label">{t('inv.doc.date')}</span>
-            <input className="cell-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput value={date} onChange={setDate} />
           </label>
           <label className="field">
             <span className="label">{t('inv.sl.notes')}</span>
@@ -207,7 +208,7 @@ function LineEditor({ line, warehouse, onChange, onRemove }: {
           <span className="label">{t('inv.sl.newLotCode')}</span>
           <span className="picker">
             <input className="cell-input" aria-label={t('inv.sl.newLotCode')} value={line.newLotCode} onChange={(e) => onChange({ newLotCode: e.target.value })} />
-            <input className="cell-input" type="date" aria-label={t('inv.lot.expiry')} value={line.newExpiryDate} onChange={(e) => onChange({ newExpiryDate: e.target.value })} />
+            <DateInput aria-label={t('inv.lot.expiry')} value={line.newExpiryDate} onChange={(v) => onChange({ newExpiryDate: v })} />
           </span>
         </label>
       ) : <span />}

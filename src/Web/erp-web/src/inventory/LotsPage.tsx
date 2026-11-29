@@ -7,6 +7,7 @@ import { VariantPicker, WarehouseSelect } from './LotPickers';
 import {
   expiryKindLabel, expiryTone, lotKeys, lotsApi, LotStatus, lotStatusLabel, lotStatusTone, lotTotals, qtyToRo, useLot, useLots, type Lot,
 } from './lotsApi';
+import { DateInput } from '../components/DateInput';
 
 /**
  * Stocuri › Stoc › Loturi (02.05, S4 3.1–3.3; macheta s4-01): loturile unei variante pe gestiuni, cu termenul, zilele ramase, starea si cantitatea;
@@ -130,11 +131,11 @@ function LotCard({ lot }: { readonly lot: Lot }) {
           </label>
           <label className="field">
             <span className="label">{t('inv.lot.production')}</span>
-            <input className="cell-input" type="date" value={production} onChange={(e) => setProduction(e.target.value)} />
+            <DateInput value={production} onChange={setProduction} />
           </label>
           <label className="field">
             <span className="label">{t('inv.lot.expiry')}</span>
-            <input className="cell-input" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+            <DateInput value={expiry} onChange={setExpiry} />
           </label>
           <label className="field">
             <span className="label">{t('inv.lot.expiryKind')}</span>

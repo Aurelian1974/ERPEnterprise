@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
+import { DateInput } from '../components/DateInput';
 import { ErrorBanner, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { SearchSelectField } from '../components/SearchSelectField';
@@ -337,8 +338,10 @@ function NewOrder({ accountId, onCreated, onCancel }: { readonly accountId: numb
           <label>{t('order.payerFiscalCode')}<input className="cell-input" {...form.register('beneficiaryFiscalCode')} /></label>
         </>
       )}
-      <label>{t('order.date')}<input className="cell-input" {...form.register('documentDate')} /></label>
-      <label>{t('order.execution')}<input className="cell-input" {...form.register('requestedExecutionDate')} /></label>
+      <label>{t('order.date')}<Controller control={form.control} name="documentDate" render={({ field }) => (
+        <DateInput format="ro" required value={field.value} onChange={field.onChange} onBlur={field.onBlur} />)} /></label>
+      <label>{t('order.execution')}<Controller control={form.control} name="requestedExecutionDate" render={({ field }) => (
+        <DateInput format="ro" required value={field.value} onChange={field.onChange} onBlur={field.onBlur} />)} /></label>
       <label className="check"><input type="checkbox" {...form.register('isUrgent')} />{t('order.urgent')}</label>
       <ErrorBanner message={error} />
       <div className="actions">

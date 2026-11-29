@@ -1407,6 +1407,19 @@ input.search {
   border-color: var(--error);
 }
 
+/* Selectorul de data (components/DateInput): ca .cell-input, ia latimea locului; in barele de filtre, latimea unei date. */
+.filter-row,
+label.inline,
+.actions,
+.toolbar {
+  --date-width: 150px;
+}
+
+.field,
+td {
+  --date-width: 100%;
+}
+
 .cell-input[readonly] {
   background: var(--surface-muted);
 }
@@ -1558,8 +1571,8 @@ a.btn {
   min-width: 150px;
 }
 
-.cell-input.date {
-  width: 110px;
+td.date {
+  min-width: 150px;
 }
 
 /* ---------- Utilizatori si angajati (machetele 06, 06b, 06c) ---------- */

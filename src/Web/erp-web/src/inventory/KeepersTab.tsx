@@ -4,6 +4,7 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { handoverStatusLabel, HandoverStatus, inventoryApi, inventoryKeys, KeeperRole, useWarehouseKeepers } from './inventoryApi';
+import { DateInput } from '../components/DateInput';
 
 /**
  * Tab-ul Gestionari al gestiunii (02.05, S1 3.2 si 4.2; macheta s1-02): titularul si inlocuitorii cu perioadele lor, adaugarea unui
@@ -79,7 +80,7 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
             <option value={KeeperRole.Holder}>{t('inv.keepers.holder')}</option>
             <option value={KeeperRole.Substitute}>{t('inv.keepers.substitute')}</option>
           </select>
-          <input className="cell-input" placeholder="zz.ll.aaaa" aria-label={t('inv.keepers.from')} value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateInput format="ro" aria-label={t('inv.keepers.from')} value={from} onChange={setFrom} />
           <button type="button" className="btn ghost" disabled={employee === '' || fromIso === undefined}
             onClick={() => void run(() => inventoryApi.saveKeeper(warehouseId, {
               id: null, warehouseId, employeeId: Number(employee), role, validFrom: fromIso ?? '', validTo: null, guaranteeNote: null, rowVersion: null,
@@ -122,8 +123,7 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
             <option value="">{t('inv.handover.to')}</option>
             {data.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
-          <input className="cell-input" placeholder="zz.ll.aaaa" aria-label={t('inv.handover.date')} value={handoverDate}
-            onChange={(e) => setHandoverDate(e.target.value)} />
+          <DateInput format="ro" aria-label={t('inv.handover.date')} value={handoverDate} onChange={setHandoverDate} />
           <input className="cell-input" placeholder={t('inv.handover.notes')} aria-label={t('inv.handover.notes')} value={notes}
             onChange={(e) => setNotes(e.target.value)} />
           <button type="button" className="btn ghost" disabled={toEmployee === '' || handoverIso === undefined}

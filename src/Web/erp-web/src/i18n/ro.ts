@@ -364,6 +364,8 @@ export const ro = {
   'partner.action.Core.PartnerContact.Save': 'Persoană de contact salvată',
   'validation.number': 'Introduceți un număr (cel mult 6 zecimale).',
   'validation.date': 'Data are forma zz.ll.aaaa.',
+  'date.placeholder': 'zz.ll.aaaa',
+  'date.today': 'Azi',
   'validation.partnerCode': 'Codul are 1–30 caractere: litere, cifre, „.”, „_”, „/” sau „-”.',
   'validation.role': 'Bifați cel puțin un rol: client sau furnizor.',
   'validation.personalId': 'CNP-ul are 13 cifre.',

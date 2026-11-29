@@ -8,6 +8,7 @@ import {
   groupCustomers, lotKeys, lotsApi, lotStatusLabel, lotStatusTone, qtyToRo, recallOutcomeLabel, RecallStatus, recallStatusLabel, useLots, useRecall, useRecalls,
   type Recall,
 } from './lotsApi';
+import { DateInput } from '../components/DateInput';
 
 /** Stocuri › Stoc › Retrageri (02.05, S4 3.6; macheta s4-05): retragerile de lot, validarea care blocheaza loturile, clientii si inchiderea. */
 export function RecallsPage() {
@@ -102,7 +103,7 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
         <div className="grid g3">
           <label className="field">
             <span className="label">{t('inv.doc.date')}</span>
-            <input className="cell-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput value={date} onChange={setDate} />
           </label>
           <label className="field">
             <span className="label">{t('inv.recall.source')}</span>

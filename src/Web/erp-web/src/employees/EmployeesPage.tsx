@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import { z } from 'zod';
 import type { CurrentUser } from '../api/session';
-import { ErrorBanner, SelectField, SwitchField, TextField, type Option } from '../components/Field';
+import { DateField, type Option, ErrorBanner, SelectField, SwitchField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required } from '../components/forms';
@@ -335,8 +335,8 @@ function EmployeeForm({ employee, lookups, canManage, onSaved, onCancel }: {
           <TextField control={form.control} name="jobTitle" label={t('employee.field.jobTitle')} />
           <TextField control={form.control} name="workEmail" label={t('employee.field.workEmail')} />
           <TextField control={form.control} name="phone" label={t('field.phone')} />
-          <TextField control={form.control} name="hireDate" label={t('employee.field.hireDate')} />
-          <TextField control={form.control} name="leaveDate" label={t('employee.field.leaveDate')} />
+          <DateField control={form.control} name="hireDate" label={t('employee.field.hireDate')} />
+          <DateField control={form.control} name="leaveDate" label={t('employee.field.leaveDate')} />
           <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
         </div>
         <p className="muted small">{t('employee.hint')}</p>

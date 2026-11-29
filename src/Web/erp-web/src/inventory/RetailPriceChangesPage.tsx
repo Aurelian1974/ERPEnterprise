@@ -8,6 +8,7 @@ import { quantityForApi, useWarehouses, ValuationBasis } from './inventoryApi';
 import {
   moneyToRo, useRetailPriceChange, useRetailPriceChanges, valuationApi, valuationKeys, valuationStatusLabel, ValuationStatus, type RetailPriceChange,
 } from './valuationApi';
+import { DateInput } from '../components/DateInput';
 
 /**
  * Stocuri › Evaluare › Modificari de pret (02.05, S3 3.7; macheta s3-04): documentele MP ale gestiunilor la pret cu amanuntul; variantele cu
@@ -114,7 +115,7 @@ function PriceChangeEditor({ document, stores, onSaved }: {
           </label>
           <label className="field">
             <span className="label">{t('inv.doc.date')}</span>
-            <input className="cell-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput value={date} onChange={setDate} />
           </label>
         </div>
       </fieldset>

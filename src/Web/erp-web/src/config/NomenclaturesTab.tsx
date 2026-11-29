@@ -14,6 +14,7 @@ import { t } from '../i18n';
 import { groupPath, itemKeys, toRo, useItemLookups, type ItemGroup, type ItemLookups, type UnitOfMeasure, type UomSet, type VatRate } from '../items/itemApi';
 import { usePartnerLookups } from '../partners/partnerApi';
 import { isoToRo, roToIso } from '../partners/partnerModel';
+import { DateInput } from '../components/DateInput';
 
 type List = 'vat' | 'units' | 'sets' | 'groups';
 
@@ -100,7 +101,7 @@ interface VatRow {
   readonly rowVersion: string | null;
 }
 
-// Datele in tabel sunt zz.ll.aaaa (UI-04), nu campuri native de data, care urmeaza limba browserului.
+// Datele in tabel sunt zz.ll.aaaa (UI-04), prin DateInput, nu campuri native de data, care urmeaza limba browserului.
 const toVatRow = (v: VatRate): VatRow => ({
   key: `v${v.id}`, id: v.id, code: v.code, name: v.name, percent: toRo(v.percent) ?? '', category: v.category, validFrom: isoToRo(v.validFrom),
   validTo: v.validTo == null ? '' : isoToRo(v.validTo), usageCount: v.usageCount, rowVersion: v.rowVersion,
@@ -204,10 +205,10 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
                     {categories.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </td>
-                <td><input className="cell-input date" placeholder="zz.ll.aaaa" aria-label={`${t('nom.vat.validFrom')} ${r.code}`} value={r.validFrom} disabled={locked}
-                  onChange={(e) => update(r.key, { validFrom: e.target.value })} /></td>
-                <td><input className="cell-input date" placeholder="zz.ll.aaaa" aria-label={`${t('nom.vat.validTo')} ${r.code}`} value={r.validTo}
-                  onChange={(e) => update(r.key, { validTo: e.target.value })} /></td>
+                <td className="date"><DateInput format="ro" required aria-label={`${t('nom.vat.validFrom')} ${r.code}`} value={r.validFrom} disabled={locked}
+                  onChange={(v) => update(r.key, { validFrom: v })} /></td>
+                <td className="date"><DateInput format="ro" aria-label={`${t('nom.vat.validTo')} ${r.code}`} value={r.validTo}
+                  onChange={(v) => update(r.key, { validTo: v })} /></td>
                 <td className="nowrap">
                   {isNew ? <span className="pill warn">{t('nom.newRow')}</span>
                     : dirty ? <span className="pill warn">{t('nom.changedRow')}</span>

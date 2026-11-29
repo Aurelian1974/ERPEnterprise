@@ -14,6 +14,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { addDays } from './DueSchedulePage';
+import { DateInput } from '../components/DateInput';
 
 type Calculation = components['schemas']['PenaltyCalculationDto'];
 type Line = components['schemas']['PenaltyLineDto'];
@@ -159,8 +160,8 @@ function CalculateForm({ onSaved }: { readonly onSaved: (id: number) => void }) 
     <div className="settings-form">
       <h2>{t('pen.new')}</h2>
       <div className="row-between">
-        <label>{t('pen.from')}<input className="cell-input" type="date" value={period.from} onChange={(e) => setPeriod({ ...period, from: e.target.value })} /></label>
-        <label>{t('pen.to')}<input className="cell-input" type="date" value={period.to} onChange={(e) => setPeriod({ ...period, to: e.target.value })} /></label>
+        <label>{t('pen.from')}<DateInput value={period.from} onChange={(v) => setPeriod({ ...period, from: v })} /></label>
+        <label>{t('pen.to')}<DateInput value={period.to} onChange={(v) => setPeriod({ ...period, to: v })} /></label>
       </div>
       <SearchSelectField control={form.control} name="partnerId" label={t('pen.partner')} current={undefined} search={searchPartners} />
       <ErrorBanner message={error} />

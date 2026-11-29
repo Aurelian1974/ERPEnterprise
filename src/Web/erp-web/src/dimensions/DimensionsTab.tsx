@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { shortDay } from '../rates/ratesModel';
 import { DimensionCombinations, DimensionTypeForm } from './DimensionSettings';
 import { dimensionKeys, dimensionsApi, parentOptions, useDimensions, type DimensionPage, type DimensionValue } from './dimensionsApi';
+import { DateInput } from '../components/DateInput';
 
 function problem(error: unknown): string {
   if (!(error instanceof ApiError)) {
@@ -208,11 +209,11 @@ function DimensionForm({ page, type, value, defaultCompany, onDone }: {
       <div className="grid g2">
         <label className="field">
           <span className="label">{t('dim.validFrom')}</span>
-          <input className="cell-input" type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
+          <DateInput value={validFrom} onChange={setValidFrom} />
         </label>
         <label className="field">
           <span className="label">{t('dim.validTo')}</span>
-          <input className="cell-input" type="date" value={validTo} onChange={(e) => setValidTo(e.target.value)} />
+          <DateInput value={validTo} onChange={setValidTo} />
         </label>
       </div>
       {value?.validFrom != null && (

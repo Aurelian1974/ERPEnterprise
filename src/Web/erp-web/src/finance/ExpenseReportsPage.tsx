@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { CurrentUser } from '../api/session';
-import { ErrorBanner, SelectField, TextField, type Option } from '../components/Field';
+import { DateField, type Option, ErrorBanner, SelectField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors } from '../components/forms';
@@ -206,7 +206,7 @@ function ReportForm({ report, page, onSaved }: { readonly report: ExpenseReportD
         <div className="grid g3">
           <SelectField control={form.control} name="employeeId" label={`${t('cash.field.employee')} *`} options={employees} numeric />
           <SelectField control={form.control} name="cashAdvanceId" label={t('report.field.advance')} options={advances} allowEmpty={t('report.noAdvance')} numeric />
-          <TextField control={form.control} name="documentDate" label={`${t('cash.field.date')} *`} />
+          <DateField control={form.control} name="documentDate" label={`${t('cash.field.date')} *`} required />
           <TextField control={form.control} name="description" label={t('cash.field.description')} className="span3" />
         </div>
         <h3 className="section">{t('report.lines')}</h3>

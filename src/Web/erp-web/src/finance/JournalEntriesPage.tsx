@@ -11,6 +11,7 @@ import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount, monthRange } from './cashApi';
 import { formula } from './entryModel';
+import { DateInput } from '../components/DateInput';
 
 type Entry = components['schemas']['JournalEntryDto'];
 
@@ -188,7 +189,7 @@ function ReverseForm({ entry, onDone, run }: {
     <div className="settings-form">
       <h3>{t('entry.reverseTitle')}</h3>
       <div className="row-between">
-        <label>{t('entry.reverseDate')}<input className="cell-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label>{t('entry.reverseDate')}<DateInput value={date} onChange={setDate} /></label>
         <label>{t('period.reason')}<input className="cell-input wide-input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
       </div>
       <div className="actions">

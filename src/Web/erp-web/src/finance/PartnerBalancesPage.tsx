@@ -5,6 +5,7 @@ import { t, type TextKey } from '../i18n';
 import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { agingShares, Role, usePartnerBalances, type BalanceFilter, type PartnerBalanceRow } from './settlementApi';
+import { DateInput } from '../components/DateInput';
 
 const filters: readonly { readonly value: BalanceFilter; readonly label: TextKey }[] = [
   { value: 'customers', label: 'settle.filter.customers' },
@@ -56,7 +57,7 @@ export function PartnerBalancesPage() {
             ))}
           </div>
           <label className="inline-field">{t('settle.asOf')}
-            <input type="date" className="cell-input" value={asOf} onChange={(e) => e.target.value !== '' && setAsOf(e.target.value)} />
+            <DateInput value={asOf} onChange={(v) => v !== '' && setAsOf(v)} required />
           </label>
         </div>
         {list.isError && <ErrorBanner message={list.error.message} />}

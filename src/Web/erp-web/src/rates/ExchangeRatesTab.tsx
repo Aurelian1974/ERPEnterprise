@@ -8,6 +8,7 @@ import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { ratesApi, rateKeys, useExchangeRates, type Currency, type ManualRate } from './ratesApi';
 import { addDays, dayLabel, formatRate, importTime, nextBankingDay, rateRows, shortDay } from './ratesModel';
+import { DateInput } from '../components/DateInput';
 
 function problem(error: unknown): string {
   if (!(error instanceof ApiError)) {
@@ -264,7 +265,7 @@ function ManualRateForm({ rate, currencies, onDone }: {
         </label>
         <label className="field">
           <span className="label">{t('rates.col.date')}</span>
-          <input className="cell-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput value={date} onChange={setDate} />
         </label>
         <label className="field">
           <span className="label">{t('rates.col.rate')}</span>

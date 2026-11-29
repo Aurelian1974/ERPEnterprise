@@ -12,6 +12,7 @@ import { t } from '../i18n';
 import { formatAmount } from './cashApi';
 import { balance, formula, fromCents, toCents } from './entryModel';
 import { entryKeys } from './JournalEntriesPage';
+import { DateInput } from '../components/DateInput';
 
 type Entry = components['schemas']['JournalEntryDto'];
 
@@ -111,7 +112,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
               {(journals.data ?? []).map((j) => <option key={j.id} value={j.id}>{j.code} · {j.name}</option>)}
             </select>
           </label>
-          <label>{t('manual.date')}<input className="cell-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          <label>{t('manual.date')}<DateInput value={date} onChange={setDate} /></label>
           <label>{t('manual.documentRef')}<input className="cell-input" maxLength={50} value={documentRef} onChange={(e) => setDocumentRef(e.target.value)} /></label>
         </div>
         <label>{t('manual.description')}<input className="cell-input wide-input" maxLength={400} value={description} onChange={(e) => setDescription(e.target.value)} /></label>

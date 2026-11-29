@@ -12,6 +12,7 @@ import { t } from '../i18n';
 import { CityField } from './CityField';
 import { orgApi, orgKeys, type CompanyDetail, type OrgLookups, type Saved } from './orgApi';
 import type { OrgTree } from './orgTree';
+import { DateInput } from '../components/DateInput';
 
 type Lookups = OrgLookups;
 
@@ -269,7 +270,7 @@ export function CompanyForm({ company, lookups, tree, groupId, onSaved, onCancel
         <div className="banner dashed small effective-from">
           <label>
             {t('company.effectiveFrom')}{' '}
-            <input className="cell-input" type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} aria-label={t('company.effectiveFrom')} />
+            <DateInput value={effectiveFrom} onChange={setEffectiveFrom} aria-label={t('company.effectiveFrom')} />
           </label>
           <span>{effectiveFrom > todayIso() ? t('company.effectiveLater') : t('company.effectiveHint')}</span>
         </div>

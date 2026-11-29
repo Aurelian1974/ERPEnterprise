@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { percent } from './PenaltiesPage';
+import { DateInput } from '../components/DateInput';
 
 /**
  * Configurare › Finanțe › Rate de referință BNR (02.02, F3 3.10 regula 2, OG 13/2011): rata valabilă de la fiecare dată, din care se
@@ -49,7 +50,7 @@ export function ReferenceRatesTab() {
         </tbody>
       </table>
       <div className="order-from-invoices">
-        <label>{t('pen.rateFrom')}<input className="cell-input" type="date" value={draft.validFrom} onChange={(e) => setDraft({ ...draft, validFrom: e.target.value })} /></label>
+        <label>{t('pen.rateFrom')}<DateInput value={draft.validFrom} onChange={(v) => setDraft({ ...draft, validFrom: v })} /></label>
         <label>{t('pen.rateValue')}<input className="cell-input num" value={draft.rate} onChange={(e) => setDraft({ ...draft, rate: e.target.value })} /></label>
         <button type="button" className="btn primary" disabled={draft.rate.trim() === ''} onClick={() => void save(draft.validFrom, draft.rate, false)}>{t('pen.rateAdd')}</button>
       </div>

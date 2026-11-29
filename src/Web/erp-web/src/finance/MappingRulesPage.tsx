@@ -13,6 +13,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { chartKeys, useAltCharts } from './AltChartsPage';
 import { conditionParts, moveRule, sourceText, targetText, type MappingRule } from './mappingModel';
+import { DateInput } from '../components/DateInput';
 
 type Simulation = components['schemas']['SimulationDto'];
 
@@ -259,8 +260,8 @@ function RuleForm({ chartId, rule, canManage, nextPriority, onSaved }: {
         {canManage && <button type="button" className="link" onClick={() => setTargets([...targets, { accountId: '', percent: '' }])}>{t('map.addTarget')}</button>}
       </fieldset>
       <div className="row-between">
-        <label>{t('chart.validFrom')}<input className="cell-input" type="date" value={validFrom} disabled={!canManage} onChange={(e) => setValidFrom(e.target.value)} /></label>
-        <label>{t('chart.validTo')}<input className="cell-input" type="date" value={validTo} disabled={!canManage} onChange={(e) => setValidTo(e.target.value)} /></label>
+        <label>{t('chart.validFrom')}<DateInput value={validFrom} disabled={!canManage} onChange={setValidFrom} /></label>
+        <label>{t('chart.validTo')}<DateInput value={validTo} disabled={!canManage} onChange={setValidTo} /></label>
       </div>
       <label>{t('map.note')}<input className="cell-input wide-input" value={note} maxLength={500} disabled={!canManage} onChange={(e) => setNote(e.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={active} disabled={!canManage} onChange={(e) => setActive(e.target.checked)} />{t('common.activeF')}</label>
@@ -306,7 +307,7 @@ function Simulator({ chartId }: { readonly chartId: number }) {
             <option value={0}>{t('map.any')}</option><option value={1}>{t('map.cond.side.1')}</option><option value={2}>{t('map.cond.side.2')}</option>
           </select>
         </label>
-        <label>{t('map.date')}<input className="cell-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label>{t('map.date')}<DateInput value={date} onChange={setDate} /></label>
       </div>
       <div className="actions"><button type="button" className="btn" disabled={code.trim() === ''} onClick={() => void run()}>{t('map.simulate')}</button></div>
       <ErrorBanner message={error} />

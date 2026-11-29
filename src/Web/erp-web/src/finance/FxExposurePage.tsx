@@ -8,6 +8,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { rateText, signClass, signed } from './fxModel';
+import { DateInput } from '../components/DateInput';
 
 /**
  * Valută › Poziția valutară (02.02, F4 10; macheta f4-03): pe monedă conturile și casele, creanțele, efectele, datoriile, poziția netă,
@@ -32,7 +33,7 @@ export function FxExposurePage() {
       <div className="head">
         <div><h1>{t('fx.exp.title')}</h1><div className="sub2">{t('fx.exp.subtitle')}</div></div>
         <div className="actions">
-          <label className="inline">{t('fx.exp.asOf')} <input className="cell-input" type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>
+          <label className="inline">{t('fx.exp.asOf')} <DateInput value={asOf} onChange={setAsOf} /></label>
           <label className="check"><input type="checkbox" checked={advances} onChange={(e) => setAdvances(e.target.checked)} />{t('fx.exp.advances')}</label>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from './LotPickers';
 import { quantityForApi } from './inventoryApi';
 import { LotStatus, lotStatusLabel, lotStatusTone, qtyToRo, useLotProposal, useLots, type LotAllocation, type LotItem } from './lotsApi';
+import { DateInput } from '../components/DateInput';
 
 /** De ce un lot din gestiune nu e in propunere (macheta s4-03): starea, termenul depasit sau durata minima a clientului; altfel nu a mai fost nevoie de el. */
 export function exclusionReason(lot: Pick<LotItem, 'status' | 'daysLeft'>, proposal: readonly LotAllocation[], lotId: number): TextKey | undefined {
@@ -53,7 +54,7 @@ export function LotProposalPage() {
           <PartnerPicker value={customer} onChange={setCustomer} placeholder={t('inv.prop.customer')} />
           <label className="picker">
             <span className="muted small">{t('inv.prop.delivery')}</span>
-            <input className="cell-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput value={date} onChange={setDate} />
           </label>
         </div>
         {proposal.isError && <p role="alert">{proposal.error.message}</p>}

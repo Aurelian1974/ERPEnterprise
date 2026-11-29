@@ -9,6 +9,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { signClass, signed } from './fxModel';
+import { DateInput } from '../components/DateInput';
 
 type Difference = components['schemas']['FxDifferenceDto'];
 const sources: readonly { readonly value: number | undefined; readonly label: TextKey }[] = [
@@ -65,8 +66,8 @@ export function FxDifferencesPage() {
       <section className="card" aria-label={t('fx.diff.title')}>
         <div className="toolbar-row">
           <input className="cell-input search" type="search" placeholder={t('fx.diff.search')} aria-label={t('fx.diff.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <label className="inline">{t('fx.diff.from')} <input className="cell-input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label className="inline">{t('fx.diff.to')} <input className="cell-input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          <label className="inline">{t('fx.diff.from')} <DateInput value={from} onChange={setFrom} /></label>
+          <label className="inline">{t('fx.diff.to')} <DateInput value={to} onChange={setTo} /></label>
           <label className="inline">{t('fx.diff.currency')} <input className="cell-input" maxLength={3} size={4} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></label>
         </div>
         <div className="chips-row" role="group" aria-label={t('fx.diff.col.source')}>

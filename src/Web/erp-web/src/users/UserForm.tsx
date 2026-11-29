@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
-import { ErrorBanner, SelectField, SwitchField, TextField, type Option } from '../components/Field';
+import { DateField, type Option, ErrorBanner, SelectField, SwitchField, TextField } from '../components/Field';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
@@ -267,8 +267,8 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
               <SearchSelectField control={form.control} name="externalPartnerId" label={`${t('user.field.organization')} *`} className="span2"
                 current={partnerCurrent} search={searchPartners} />
               <SelectField control={form.control} name="sponsorUserId" label={`${t('user.field.sponsor')} *`} options={sponsors} numeric />
-              <TextField control={form.control} name="validFrom" label={`${t('user.field.validFrom')} *`} />
-              <TextField control={form.control} name="validUntil" label={`${t('user.field.validUntil')} *`} />
+              <DateField control={form.control} name="validFrom" label={`${t('user.field.validFrom')} *`} required />
+              <DateField control={form.control} name="validUntil" label={`${t('user.field.validUntil')} *`} required />
               <div className="field">
                 <span className="label">{t('user.field.twoFactor')}</span>
                 <span className="readonly">{t(accessType === 'TECHNICAL' ? 'user.twoFactor.technical' : 'user.twoFactor.requiredExternal')}</span>

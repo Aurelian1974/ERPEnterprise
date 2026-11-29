@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
-import { ErrorBanner, SelectField, TextField, type Option } from '../components/Field';
+import { DateField, type Option, ErrorBanner, SelectField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
@@ -349,7 +349,7 @@ function CashDocumentForm({ document, lookups, kind: initialKind, accountId, day
                     label={document?.hasPersonId === true ? t('cash.field.personIdKept') : t('cash.field.personId')} />
                 </>
               )}
-              <TextField control={form.control} name="documentDate" label={`${t('cash.field.date')} *`} />
+              <DateField control={form.control} name="documentDate" label={`${t('cash.field.date')} *`} required />
               {kind === CashKind.OpeningBalance && (
                 <TextField control={form.control} name="openingAmount" label={`${t('cash.field.openingAmount')} *`} />
               )}

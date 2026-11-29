@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ApiError } from '../api/problem';
-import { ErrorBanner, MultiSelectField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
+import { DateField, ErrorBanner, MultiSelectField, type Option, SelectField, SwitchField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, optionalText, required } from '../components/forms';
@@ -419,7 +419,7 @@ function ItemProperties({ control, definitions, lookups }: {
                 case DataType.User:
                   return <SelectField key={definition.id} control={control} name={name as never} label={label} options={users} allowEmpty={t('common.none')} />;
                 case DataType.Date:
-                  return <TextField key={definition.id} control={control} name={name as never} label={`${label} (zz.ll.aaaa)`} />;
+                  return <DateField key={definition.id} control={control} name={name as never} label={label} />;
                 default:
                   return <TextField key={definition.id} control={control} name={name as never} label={label} />;
               }

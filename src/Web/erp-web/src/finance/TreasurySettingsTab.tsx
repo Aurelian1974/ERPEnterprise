@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { BankProfiles, CardAcquirers } from './BankConfigSections';
+import { DateInput } from '../components/DateInput';
 
 type OperationType = components['schemas']['OperationTypeDto'];
 type ExpenseType = components['schemas']['ExpenseTypeDto'];
@@ -257,8 +258,8 @@ function ExpenseTypes() {
           <label>{t('treasury.field.code')}<input className="cell-input" value={draft.code} disabled={draft.id !== 0}
             onChange={(e) => setDraft({ ...draft, code: e.target.value.toUpperCase() })} /></label>
           <label>{t('treasury.field.name')}<input className="cell-input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-          <label>{t('settings.validFrom')}<input className="cell-input" value={draft.fromText} disabled={draft.id !== 0} placeholder="zz.ll.aaaa"
-            onChange={(e) => setDraft({ ...draft, fromText: e.target.value })} /></label>
+          <label>{t('settings.validFrom')}<DateInput format="ro" required value={draft.fromText} disabled={draft.id !== 0}
+            onChange={(v) => setDraft({ ...draft, fromText: v })} /></label>
           <label className="check"><input type="checkbox" checked={draft.isPerDiem} disabled={draft.id !== 0}
             onChange={(e) => setDraft({ ...draft, isPerDiem: e.target.checked })} />{t('settings.perDiem')}</label>
           {draft.isPerDiem && (
@@ -339,8 +340,8 @@ function CashLimits() {
           <label>{t('settings.amount')}<input className="cell-input" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
           <label>{t('settings.action')}<select className="cell-input" value={draft.action} onChange={(e) => setDraft({ ...draft, action: Number(e.target.value) })}>
             <option value={1}>{t('settings.block')}</option><option value={2}>{t('settings.warn')}</option></select></label>
-          <label>{t('settings.validFrom')}<input className="cell-input" value={draft.from} placeholder="zz.ll.aaaa" onChange={(e) => setDraft({ ...draft, from: e.target.value })} /></label>
-          <label>{t('settings.validTo')}<input className="cell-input" value={draft.to} placeholder="zz.ll.aaaa" onChange={(e) => setDraft({ ...draft, to: e.target.value })} /></label>
+          <label>{t('settings.validFrom')}<DateInput format="ro" required value={draft.from} onChange={(v) => setDraft({ ...draft, from: v })} /></label>
+          <label>{t('settings.validTo')}<DateInput format="ro" value={draft.to} onChange={(v) => setDraft({ ...draft, to: v })} /></label>
           <div className="actions">
             <button type="button" className="btn ghost" onClick={() => setDraft(undefined)}>{t('common.cancel')}</button>
             <button type="button" className="btn primary" onClick={() => void submit()}>{t('common.save')}</button>

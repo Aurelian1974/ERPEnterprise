@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import { z } from 'zod';
 import type { CurrentUser } from '../api/session';
-import { ErrorBanner, SelectField, SwitchField, TextField, type Option } from '../components/Field';
+import { DateField, type Option, ErrorBanner, SelectField, SwitchField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, money, moneyForInput, required } from '../components/forms';
@@ -19,6 +19,7 @@ import {
   CloseMode, groupAccounts, groupLabel, isCash, kindLabel, proposedGlAccount, requiresBankAccount, treasuryApi, treasuryKeys, TreasuryKind,
   treasuryKinds, useTreasuryAccount, useTreasuryAccounts, useTreasuryHistory, type TreasuryDetail, type TreasuryFilter, type TreasuryLookups,
 } from './treasuryApi';
+import { DateInput } from '../components/DateInput';
 
 const ManagePermission = 'Fin.TreasuryAccount.Manage';
 
@@ -395,7 +396,7 @@ function TreasuryForm({ account, lookups, canManage, onSaved, onCancel }: {
                   </div>
                 )}
               />
-              <TextField control={form.control} name="openingDate" label={t('treasury.field.openingDate')} />
+              <DateField control={form.control} name="openingDate" label={t('treasury.field.openingDate')} />
             </div>
             <h3 className="section">{t('treasury.section.limitSeries')}</h3>
             <div className="grid g3">
@@ -468,14 +469,14 @@ function CashiersEditor({ control, users, disabled }: { readonly control: Contro
                 </td>
                 <td>
                   <Controller control={control} name={`cashiers.${index}.validFrom`} render={({ field, fieldState }) => (
-                    <input className="cell-input" value={field.value} disabled={disabled} placeholder="zz.ll.aaaa" aria-label={t('treasury.cashiers.validFrom')}
-                      aria-invalid={fieldState.error !== undefined} onChange={(e) => field.onChange(e.target.value)} />
+                    <DateInput format="ro" value={field.value} disabled={disabled} aria-label={t('treasury.cashiers.validFrom')}
+                      invalid={fieldState.error !== undefined} onChange={field.onChange} onBlur={field.onBlur} />
                   )} />
                 </td>
                 <td>
                   <Controller control={control} name={`cashiers.${index}.validTo`} render={({ field, fieldState }) => (
-                    <input className="cell-input" value={field.value} disabled={disabled} placeholder="zz.ll.aaaa" aria-label={t('treasury.cashiers.validTo')}
-                      aria-invalid={fieldState.error !== undefined} onChange={(e) => field.onChange(e.target.value)} />
+                    <DateInput format="ro" value={field.value} disabled={disabled} aria-label={t('treasury.cashiers.validTo')}
+                      invalid={fieldState.error !== undefined} onChange={field.onChange} onBlur={field.onBlur} />
                   )} />
                 </td>
                 <td>

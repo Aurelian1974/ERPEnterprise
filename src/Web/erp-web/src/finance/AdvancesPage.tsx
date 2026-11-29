@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ApiError } from '../api/problem';
 import type { CurrentUser } from '../api/session';
-import { ErrorBanner, SelectField, TextField, type Option } from '../components/Field';
+import { DateField, type Option, ErrorBanner, SelectField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { applyServerErrors, money } from '../components/forms';
 import { t } from '../i18n';
@@ -168,11 +168,11 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
         <SelectField control={form.control} name="purpose" label={t('advance.col.purpose')} options={purposeOptions} numeric />
         <TextField control={form.control} name="amount" label={`${t('advance.col.amount')} *`} />
         <SelectField control={form.control} name="treasuryAccountId" label={`${t('advance.field.cash')} *`} options={accounts} numeric />
-        <TextField control={form.control} name="documentDate" label={`${t('cash.field.date')} *`} />
+        <DateField control={form.control} name="documentDate" label={`${t('cash.field.date')} *`} required />
         {isTrip(purpose) && (
           <>
-            <TextField control={form.control} name="tripStartDate" label={t('advance.field.tripStart')} />
-            <TextField control={form.control} name="tripEndDate" label={`${t('advance.field.tripEnd')} *`} />
+            <DateField control={form.control} name="tripStartDate" label={t('advance.field.tripStart')} />
+            <DateField control={form.control} name="tripEndDate" label={`${t('advance.field.tripEnd')} *`} required />
           </>
         )}
         <TextField control={form.control} name="description" label={t('cash.field.description')} />

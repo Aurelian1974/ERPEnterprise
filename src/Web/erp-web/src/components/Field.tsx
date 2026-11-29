@@ -4,6 +4,7 @@ import { NumericTextBoxComponent, TextBoxComponent } from '@syncfusion/ej2-react
 import { DropDownListComponent, MultiSelectComponent } from '@syncfusion/ej2-react-dropdowns';
 import { SwitchComponent } from '@syncfusion/ej2-react-buttons';
 import { t } from '../i18n';
+import { DateInput, type DateValueFormat } from './DateInput';
 
 // Campurile comune ale formularelor ERP (ST4: componente Syncfusion folosite prin componente proprii): eticheta,
 // mesajul de eroare legat prin aria-describedby, starea dezactivata. Valorile sunt cele ale formularului (React Hook Form).
@@ -75,6 +76,36 @@ export function TextField<T extends FieldValues>({ control, name, label, disable
             />
             {hint}
           </div>
+        </Shell>
+      )}
+    />
+  );
+}
+
+/** Data din formular (DateInput): textul ramane „zz.ll.aaaa”, ca in schemele Zod ale formularelor. */
+export function DateField<T extends FieldValues>({ control, name, label, disabled, className, required, format = 'ro' }: FieldProps<T> & {
+  readonly required?: boolean;
+  readonly format?: DateValueFormat;
+}) {
+  const id = useFieldId(name);
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => (
+        <Shell id={id} label={label} error={fieldState.error?.message} className={className}>
+          <DateInput
+            id={id}
+            format={format}
+            value={field.value as string | null | undefined}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            {...(disabled === undefined ? {} : { disabled })}
+            {...(required === undefined ? {} : { required })}
+            invalid={fieldState.error !== undefined}
+            aria-labelledby={`${id}-label`}
+            {...(fieldState.error === undefined ? {} : { 'aria-describedby': `${id}-error` })}
+          />
         </Shell>
       )}
     />

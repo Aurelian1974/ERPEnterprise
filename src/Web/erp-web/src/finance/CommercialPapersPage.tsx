@@ -18,6 +18,7 @@ import { addDays } from './DueSchedulePage';
 import { invoiceChoices, invoiceText } from './InvoicePicker';
 import { Role, useOpenItems } from './settlementApi';
 import { parseAmount } from './TreasurySettingsTab';
+import { DateInput } from '../components/DateInput';
 
 type Paper = components['schemas']['CommercialPaperDetailDto'];
 type PaperItem = components['schemas']['CommercialPaperItemDto'];
@@ -305,8 +306,8 @@ function RegisterForm({ direction, onSaved }: { readonly direction: 1 | 2; reado
       <label>{t('settle.col.amount')}<input className="cell-input num" value={draft.amount} aria-invalid={draft.amount !== '' && amount === null}
         onChange={(e) => set({ amount: e.target.value })} /></label>
       <div className="row-between">
-        <label>{t('paper.issueDate')}<input className="cell-input" type="date" value={draft.issueDate} onChange={(e) => set({ issueDate: e.target.value })} /></label>
-        <label>{t('paper.maturityDate')}<input className="cell-input" type="date" value={draft.maturityDate} onChange={(e) => set({ maturityDate: e.target.value })} /></label>
+        <label>{t('paper.issueDate')}<DateInput value={draft.issueDate} onChange={(v) => set({ issueDate: v })} /></label>
+        <label>{t('paper.maturityDate')}<DateInput value={draft.maturityDate} onChange={(v) => set({ maturityDate: v })} /></label>
       </div>
       {partnerId !== undefined && (
         <>

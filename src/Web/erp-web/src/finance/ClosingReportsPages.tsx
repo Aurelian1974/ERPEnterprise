@@ -9,6 +9,7 @@ import { formatAmount } from './cashApi';
 import { previousMonthEnd } from './closingModel';
 import { usePeriodPicker } from './MonthClosePage';
 import { reasonKey } from './PostingQueuePage';
+import { DateInput } from '../components/DateInput';
 
 type ClosingLine = components['schemas']['ClosingLineDto'];
 
@@ -28,7 +29,7 @@ export function ReconciliationPage() {
       <div className="crumb">{t('menu.accounting')} › {t('menu.closing')} › {t('menu.reconciliation')}</div>
       <div className="head">
         <div><h1>{t('recon.title')}</h1><div className="sub2">{t('recon.subtitle')}</div></div>
-        <div className="actions"><input className="cell-input" type="date" aria-label={t('recon.asOf')} value={asOf} onChange={(e) => setAsOf(e.target.value)} /></div>
+        <div className="actions"><DateInput aria-label={t('recon.asOf')} value={asOf} onChange={setAsOf} /></div>
       </div>
       <ErrorBanner message={rows.isError ? rows.error.message : undefined} />
       <section className="card" aria-label={t('recon.title')}>

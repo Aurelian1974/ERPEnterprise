@@ -4,6 +4,7 @@ import type { CurrentUser } from '../api/session';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { amountColumns, CashKind, cashKindLabel, filterDay, formatAmount, statusLabel, useCashDesk, type DayFilter } from './cashApi';
+import { DateInput } from '../components/DateInput';
 
 const dayFilters: readonly { readonly value: DayFilter; readonly label: Parameters<typeof t>[0] }[] = [
   { value: 'all', label: 'cash.filter.all' },
@@ -106,7 +107,7 @@ export function CashDeskPage() {
             </div>
             <div className="cash-pick">
               <label className="label" htmlFor="cash-day">{t('cash.day')}</label>
-              <input id="cash-day" type="date" className="cell-input" value={day.day} onChange={(e) => e.target.value !== '' && select({ zi: e.target.value })} />
+              <DateInput id="cash-day" value={day.day} onChange={(v) => v !== '' && select({ zi: v })} required />
               <span className={day.isClosed ? 'pill off' : 'pill info'}>{t(day.isClosed ? 'cash.dayClosed' : 'cash.dayOpen')}</span>
             </div>
             <Stat label={t('cash.opening')} value={formatAmount(day.openingBalance)} />

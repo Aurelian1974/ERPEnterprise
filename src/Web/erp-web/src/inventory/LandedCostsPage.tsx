@@ -8,6 +8,7 @@ import {
   allocationBasisLabel, landedSourceLabel, moneyForApi, moneyToRo, useLandedCost, useLandedCosts, valuationApi, valuationKeys, valuationStatusLabel,
   ValuationStatus, type LandedCost,
 } from './valuationApi';
+import { DateInput } from '../components/DateInput';
 
 /**
  * Stocuri › Evaluare › Costuri adaugate (02.05, S3 3.3; macheta s3-01): documentele CA; documentul cu tipul, baza de repartizare si intrarile
@@ -139,7 +140,7 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
           </label>
           <label className="field">
             <span className="label">{t('inv.landed.accountingDate')}</span>
-            <input className="cell-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput value={date} onChange={setDate} />
           </label>
           <label className="field">
             <span className="label">{t('inv.landed.amount')}</span>
