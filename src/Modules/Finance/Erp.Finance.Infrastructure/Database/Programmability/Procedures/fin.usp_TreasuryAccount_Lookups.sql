@@ -3,7 +3,8 @@ CREATE OR ALTER PROCEDURE fin.usp_TreasuryAccount_Lookups
 AS
 BEGIN
     -- Listele fisei contului de trezorerie (macheta f1-01), din Nucleu: punctele de lucru active ale firmei, conturile bancare active,
-    -- valutele active, utilizatorii activi (fara cei de sistem) si seriile deschise ale documentelor de casa.
+    -- valutele active, utilizatorii activi si seriile deschise ale documentelor de casa. Utilizatorii includ conturile de sistem
+    -- (administratorul creat la instalare are IsSystem = 1, 02.01 3.4); se exclude doar contul tehnic „system” (Id = 1).
     SET NOCOUNT ON;
 
     SELECT b.Id, b.Code, b.Name
@@ -23,7 +24,7 @@ BEGIN
 
     SELECT u.Id, u.UserName AS Code, u.DisplayName AS Name
     FROM core.[User] AS u
-    WHERE u.IsActive = 1 AND u.IsSystem = 0
+    WHERE u.IsActive = 1 AND u.Id <> 1
     ORDER BY u.DisplayName;
 
     SELECT s.Id, t.Code AS DocumentType, s.Prefix, s.[Year], s.BranchId

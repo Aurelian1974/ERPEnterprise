@@ -41,6 +41,10 @@ public sealed class TreasuryAccountIntegrationTests(FinanceDatabase database) : 
         Assert.Contains(page.Lookups.Branches, b => b.Id == Database.ClujId);
         Assert.Contains(page.Lookups.BankAccounts, b => b.Id == Database.BcrRonId && b.CurrencyCode == "RON");
         Assert.Contains("RON", page.Lookups.Currencies);
+        // Casierii se aleg si dintre conturile de sistem (administratorul instalarii), nu numai dintre angajati.
+        Assert.Contains(page.Lookups.Users, u => u.Id == Database.AdminId);
+        Assert.Contains(page.Lookups.Users, u => u.Id == Database.CashierId);
+        Assert.DoesNotContain(page.Lookups.Users, u => u.Id == 1);
     }
 
     [Fact]
@@ -62,6 +66,21 @@ public sealed class TreasuryAccountIntegrationTests(FinanceDatabase database) : 
         // Campurile de casa nu se pastreaza pe banca.
         Assert.Equal(("5121", (int?)null, (string?)null, CashCloseMode.OnDemand, 0), (detail.GlAccountCode, detail.ResponsibleUserId,
             detail.MaxClosingBalance, detail.CloseMode, detail.Cashiers.Count));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F1-3.1")]
+    public async Task A_system_account_can_be_cashier_and_responsible_but_the_technical_account_cannot()
+    {
+        // Administratorul instalarii e cont de sistem (IsSystem = 1): poate fi casier si gestionar; contul tehnic „system” (Id = 1) nu.
+        var saved = await Send(Cash(Unique("CASA-"), Database.ClujId, [new TreasuryCashierInput(Database.AdminId, true, null, null)])
+            with { ResponsibleUserId = Database.AdminId });
+        var detail = await Send(new GetTreasuryAccount(saved.Id));
+        Assert.Equal(Database.AdminId, Assert.Single(detail.Cashiers).UserId);
+        Assert.Equal(Database.AdminId, detail.ResponsibleUserId);
+
+        var technical = await Assert.ThrowsAsync<ErpException>(() => Send(Cash(Unique("CASA-"), Database.ClujId, [new TreasuryCashierInput(1, true, null, null)])));
+        Assert.Equal("FIN_INVALID_REFERENCE", technical.Code);
     }
 
     [Fact]

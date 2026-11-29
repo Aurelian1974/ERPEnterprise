@@ -1521,6 +1521,7 @@ export const ro = {
   'treasury.cashiers.remove': 'Elimină',
   'treasury.cashiers.add': 'Adaugă casier',
   'treasury.cashiers.choose': 'Alegeți utilizatorul…',
+  'treasury.cashiers.noUsers': 'Nu mai sunt utilizatori activi de adăugat. Utilizatorii noi se creează în Administrare › Utilizatori.',
   'treasury.cashiers.empty': 'Niciun casier atribuit. Fără atribuire, casa se vede doar cu dreptul „Toate casele firmei”.',
   'treasury.cashiers.hint': 'Casierul lucrează doar pe casele la care e atribuit; validează documente numai dacă are „Poate valida”.',
 

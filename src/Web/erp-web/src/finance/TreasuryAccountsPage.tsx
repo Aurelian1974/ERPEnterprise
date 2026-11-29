@@ -505,6 +505,7 @@ function CashiersEditor({ control, users, disabled }: { readonly control: Contro
           </button>
         </div>
       )}
+      {!disabled && available.length === 0 && <p className="muted">{t('treasury.cashiers.noUsers')}</p>}
       <p className="muted small">{t('treasury.cashiers.hint')}</p>
     </div>
   );

@@ -47,7 +47,7 @@ BEGIN
     IF @Kind IN (1, 3) AND NOT EXISTS (SELECT 1 FROM core.CompanyBankAccount
                                       WHERE Id = @CompanyBankAccountId AND CompanyId = @CompanyId AND IsActive = 1 AND Currency = @CurrencyCode)
         THROW 51021, N'Contul bancar trebuie să fie al firmei, activ și în moneda contului de trezorerie.', 1;
-    IF @ResponsibleUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.[User] WHERE Id = @ResponsibleUserId AND IsActive = 1 AND IsSystem = 0)
+    IF @ResponsibleUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.[User] WHERE Id = @ResponsibleUserId AND IsActive = 1 AND Id <> 1)
         THROW 51021, N'Gestionarul ales nu există sau este inactiv.', 1;
     IF EXISTS (SELECT 1
                FROM (VALUES (@ReceiptSeriesId, N'Finance.Receipt'), (@CashInSeriesId, N'Finance.CashIn'), (@CashOutSeriesId, N'Finance.Payment'))
@@ -57,7 +57,7 @@ BEGIN
                                  WHERE s.Id = v.SeriesId AND s.CompanyId = @CompanyId AND t.Code = v.DocumentType))
         THROW 51021, N'Seriile trebuie să fie ale firmei și ale tipului de document potrivit.', 1;
     IF EXISTS (SELECT 1 FROM @Cashiers AS c
-               WHERE NOT EXISTS (SELECT 1 FROM core.[User] AS u WHERE u.Id = c.UserId AND u.IsActive = 1 AND u.IsSystem = 0))
+               WHERE NOT EXISTS (SELECT 1 FROM core.[User] AS u WHERE u.Id = c.UserId AND u.IsActive = 1 AND u.Id <> 1))
         THROW 51021, N'Un casier ales nu există sau este inactiv.', 1;
 
     IF EXISTS (SELECT 1 FROM fin.TreasuryAccount WITH (UPDLOCK, HOLDLOCK)

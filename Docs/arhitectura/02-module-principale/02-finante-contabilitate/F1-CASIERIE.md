@@ -66,7 +66,7 @@ Convenții pentru toate tabelele (02.01, secțiunea 3): coloane de audit `Create
 | `OpeningDate` | `date` | Prima zi de lucru în sistem; soldul inițial vine printr-un document de sold inițial (3.3) |
 | `IsActive` | `bit` | Un cont cu sold diferit de zero nu se poate dezactiva |
 
-Atribuirea casierilor: `TreasuryAccountUser` (`TreasuryAccountId`, `UserId`, `CanValidate`, `ValidFrom`, `ValidTo`). Un utilizator fără atribuire vede casa doar dacă are `Fin.Cash.ViewAll`.
+Atribuirea casierilor: `TreasuryAccountUser` (`TreasuryAccountId`, `UserId`, `CanValidate`, `ValidFrom`, `ValidTo`). Un utilizator fără atribuire vede casa doar dacă are `Fin.Cash.ViewAll`. Casier sau gestionar poate fi orice utilizator activ: angajat, extern sau cont de sistem (inclusiv administratorul creat la instalare); este exclus doar contul tehnic `system` (`Id = 1`) (corectat pe 29.11.2026).
 
 ### 3.2 Tip de operațiune de trezorerie (`TreasuryOperationType`)
 
