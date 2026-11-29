@@ -53,7 +53,7 @@ Acest document strânge într-un singur loc tehnologiile folosite de ERP. Nu int
 | Teste .NET | xUnit v3 pe Microsoft.Testing.Platform; Testcontainers cu SQL Server real; NetArchTest (fork-ul întreținut `NetArchTest.eNhancedEdition`, același API; originalul nu mai e actualizat din 2021) | `TST-02`–`TST-04`; `global.json` | Validat |
 | Teste end-to-end | Playwright, doar pentru fluxurile critice ale fiecărui modul | `TST-08` | Recomandat. Implementat (etapa 3): rulează local pe Host și baza de dezvoltare (`npm run e2e`), nu în CI (CI-ul nu are încă Host + SQL Server pe Windows) |
 | Teste de componente UI | Vitest + Testing Library (jsdom), în CI (workflow separat `ci-web.yml`, jobul `web`) | Planul Nucleului, aprobat 15.11.2026 | Validat |
-| Construire și CI | GitHub Actions: `ci.yml` (compilare, installer/kit de test, teste unitare, integrare SQL) nu rulează la modificările numai de UI (`src/Web/erp-web`); `ci-web.yml` (lint, tipuri, Vitest) rulează numai la ele (decizia lui Aurelian, 29.11.2026). Kit construit cu `build/package-kit.ps1`; teste Pester pentru scripturile de build | 08, secțiunile 4 și 5 | Validat |
+| Construire și CI | GitHub Actions: `ci.yml` (compilare, installer/kit de test, teste unitare, integrare SQL) nu rulează la modificările numai de UI (`src/Web/erp-web`) sau numai de documentație (`Docs/**`, `*.md`); `ci-web.yml` (lint, tipuri, Vitest) rulează numai la ele (decizia lui Aurelian, 29.11.2026). Kit construit cu `build/package-kit.ps1`; teste Pester pentru scripturile de build | 08, secțiunile 4 și 5 | Validat |
 
 ---
 

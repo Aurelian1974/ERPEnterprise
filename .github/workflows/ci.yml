@@ -1,14 +1,17 @@
 name: CI
 
-# Backend + installer + integrare SQL. Modificarile numai de UI ruleaza doar ci-web.yml.
+# Backend + installer + integrare SQL. Modificarile numai de UI ruleaza doar ci-web.yml;
+# cele numai de documentatie (Docs, fisiere .md, inclusiv imaginile din Docs) nu ruleaza CI.
 on:
   push:
     branches: [main]
-    paths-ignore: &ui-only
+    paths-ignore: &ui-or-docs-only
       - 'src/Web/erp-web/**'
       - '.github/workflows/ci-web.yml'
+      - 'Docs/**'
+      - '**/*.md'
   pull_request:
-    paths-ignore: *ui-only
+    paths-ignore: *ui-or-docs-only
   workflow_dispatch:
 
 permissions:
