@@ -108,6 +108,12 @@ builder.Services.AddHostedService(sp => new BackgroundProcessingLifecycle(
     sp.GetRequiredService<ILogger<BackgroundProcessingLifecycle>>(),
     TimeProvider.System));
 
+// Validarea la constructie (implicita in Development) ar cere serviciile tuturor comenzilor inregistrate de AddErpMediator, inclusiv ale celor
+// care ruleaza numai in Erp.Host (conturile Identity, protectia datelor personale, profilul utilizatorului curent); Worker-ul trimite doar
+// comenzile joburilor lui. Ca in productie, ramane doar verificarea scope-urilor (in Development).
+builder.ConfigureContainer(new Microsoft.Extensions.DependencyInjection.DefaultServiceProviderFactory(
+    new ServiceProviderOptions { ValidateScopes = development, ValidateOnBuild = false }));
+
 builder.Build().Run();
 
 internal sealed class HangfireProcessingFactory(JobStorage storage, string instance, IServiceScopeFactory scopes, OutboxProcessorLoop outbox)
