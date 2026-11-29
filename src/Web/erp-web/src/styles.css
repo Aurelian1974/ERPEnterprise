@@ -737,6 +737,12 @@ p {
   margin-bottom: 4px;
 }
 
+.config-nav-top .btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+}
+
 .config-search {
   flex: 1;
   min-width: 0;
@@ -771,9 +777,8 @@ p {
 }
 
 .config-family-head .chev {
-  width: 10px;
+  flex: none;
   color: var(--muted);
-  font-size: 10px;
 }
 
 .config-family-head .count {
@@ -800,10 +805,12 @@ p {
 }
 
 .config-link .ic {
-  width: 22px;
+  flex: none;
   color: var(--muted);
-  text-align: center;
-  font-size: 12px;
+}
+
+.config-link.active .ic {
+  color: var(--action);
 }
 
 .config-link:hover {
@@ -818,6 +825,9 @@ p {
 
 .config-nav-show {
   justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 1px solid var(--line);
   background: var(--surface-card);
   color: var(--ink);

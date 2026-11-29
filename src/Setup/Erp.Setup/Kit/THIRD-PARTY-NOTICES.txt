@@ -20,5 +20,5 @@ FluentValidation                                         Apache-2.0          htt
 QRCoder                                                  MIT                 https://github.com/codebude/QRCoder
 Microsoft.Web.Administration                             licența pachetului  https://www.nuget.org/packages/Microsoft.Web.Administration
 
-Interfața web folosește React (MIT) și alte biblioteci npm open source, precum și Syncfusion Essential Studio,
+Interfața web folosește React (MIT), Lucide (ISC, https://github.com/lucide-icons/lucide) și alte biblioteci npm open source, precum și Syncfusion Essential Studio,
 sub licența comercială a furnizorului ERP.

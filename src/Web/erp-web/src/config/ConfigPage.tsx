@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Navigate, NavLink, useLocation, useOutletContext } from 'react-router';
 import type { CurrentUser } from '../api/session';
 import { t } from '../i18n';
@@ -68,7 +69,9 @@ function ConfigLayout({ tabs, current, user }: { readonly tabs: readonly ConfigT
     <div className={hidden ? 'config-layout nav-hidden' : 'config-layout'}>
       {hidden ? (
         <button type="button" className="config-nav-show" onClick={toggle} title={t('config.nav.show')} aria-label={t('config.nav.show')}>
-          <span aria-hidden="true">»</span> {current.icon} {t(current.label)}
+          <PanelLeftOpen size={16} aria-hidden="true" />
+          <current.icon size={16} aria-hidden="true" />
+          {t(current.label)}
         </button>
       ) : (
         <ConfigNav tabs={tabs} current={current} onHide={toggle} />
@@ -101,7 +104,7 @@ export function ConfigNav({ tabs, current, onHide }: { readonly tabs: readonly C
         />
         {onHide !== undefined && (
           <button type="button" className="btn ghost" onClick={onHide} title={t('config.nav.hide')} aria-label={t('config.nav.hide')}>
-            «
+            <PanelLeftClose size={16} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -118,7 +121,7 @@ export function ConfigNav({ tabs, current, onHide }: { readonly tabs: readonly C
               aria-controls={id}
               onClick={() => setOpen({ ...open, [family]: !expanded })}
             >
-              <span className="chev" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+              {expanded ? <ChevronDown className="chev" size={14} aria-hidden="true" /> : <ChevronRight className="chev" size={14} aria-hidden="true" />}
               <span className="family-name">{t(`config.family.${family}`)}</span>
               <span className="count">{items.length}</span>
             </button>
@@ -126,7 +129,7 @@ export function ConfigNav({ tabs, current, onHide }: { readonly tabs: readonly C
               <div id={id} className="config-family-items">
                 {items.map((tab) => (
                   <NavLink key={tab.slug} to={`/admin/config/${tab.slug}`} className="config-link">
-                    <span className="ic" aria-hidden="true">{tab.icon}</span>
+                    <tab.icon className="ic" size={16} strokeWidth={1.75} aria-hidden="true" />
                     {t(tab.label)}
                   </NavLink>
                 ))}
