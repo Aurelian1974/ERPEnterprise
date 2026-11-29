@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Download } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -77,7 +78,7 @@ export function PaymentOrdersPage() {
         </div>
         <div className="actions">
           {openBatch !== undefined && openBatch.orderCount > 0 && can('Fin.PaymentOrder.Export') && (
-            <button type="button" className="btn ghost" onClick={() => void exportBatch()}>{t('order.exportBatch', { batch: openBatch.number ?? '' })}</button>
+            <button type="button" className="btn ghost" onClick={() => void exportBatch()}><Download size={14} aria-hidden="true" /> {t('order.exportBatch', { batch: openBatch.number ?? '' })}</button>
           )}
           {can('Fin.PaymentOrder.Create') && <button type="button" className="btn primary" onClick={() => setSelected('new')}>{t('order.new')}</button>}
         </div>

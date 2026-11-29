@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Power } from 'lucide-react';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import type { CurrentUser } from '../api/session';
 import { t } from '../i18n';
@@ -135,7 +136,7 @@ export function CashDeskPage() {
               {canClose && (
                 <button type="button" className="cash-action close" disabled={day.isClosed} onClick={() => void navigate(
                   `/finante/trezorerie/registru?casa=${day.treasuryAccountId}&luna=${day.day.slice(0, 7)}&zi=${day.day}`)}>
-                  <span className="ic" aria-hidden="true">⏻</span>
+                  <span className="ic" aria-hidden="true"><Power size={18} /></span>
                   <span><strong>{t('cash.action.close')}</strong><span className="muted small">{t('cash.action.closeHint')}</span></span>
                   <kbd>F10</kbd>
                 </button>

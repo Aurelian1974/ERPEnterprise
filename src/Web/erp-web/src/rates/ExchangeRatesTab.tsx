@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Lock, RefreshCw, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import type { CurrentUser } from '../api/session';
@@ -127,7 +128,7 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
                   })}
                   <td className="muted">
                     {row.rates.size > 0
-                      ? <span title={t('rates.locked')}>🔒 {t('rates.bnrAt', { time: row.importedAt === undefined ? '' : importTime(row.importedAt) })}</span>
+                      ? <span title={t('rates.locked')}><Lock size={13} aria-hidden="true" /> {t('rates.bnrAt', { time: row.importedAt === undefined ? '' : importTime(row.importedAt) })}</span>
                       : t('rates.noBnrRate')}
                   </td>
                   <td className="muted">
@@ -149,7 +150,7 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
               })}
           </span>
           {canManual && (
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => void importBnr()}>⟳ {t('rates.importNow')}</button>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => void importBnr()}><RefreshCw size={14} aria-hidden="true" /> {t('rates.importNow')}</button>
           )}
         </div>
       </section>
@@ -198,7 +199,7 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
                 {c.code === 'RON' ? t('rates.currencies.base') : c.code}
                 {canCurrencies && c.code !== 'RON' && (
                   <button type="button" className="chip-remove" aria-label={t('rates.currencies.deactivate', { code: c.code })}
-                    onClick={() => void setActive(c, false)}>✕</button>
+                    onClick={() => void setActive(c, false)}><X size={14} aria-hidden="true" /></button>
                 )}
               </span>
             ))}

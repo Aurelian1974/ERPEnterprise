@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
@@ -103,7 +104,7 @@ export function AuditTab() {
           </button>
           {record !== undefined && !logins && (
             <button type="button" className="chip on" onClick={() => reset(setRecord)(undefined)} title={t('audit.clearRecord')}>
-              {t('audit.recordFilter', { entity: entityName(record.type), id: record.id })} ✕
+              {t('audit.recordFilter', { entity: entityName(record.type), id: record.id })} <X size={14} aria-hidden="true" />
             </button>
           )}
         </div>

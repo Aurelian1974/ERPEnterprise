@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
 import { OWNER_COMPANY, ownerFields, ownerLabel } from '../org/owner';
 import { OwnerDisplay, type NewOwner } from '../org/OwnerFilter';
 import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
@@ -302,7 +303,7 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
                     </td>
                   ))}
                   <td>
-                    <button type="button" className="icon-link" onClick={() => exceptions.remove(index)} aria-label={`${t('item.uom.remove')} ${index + 1}`}>✕</button>
+                    <button type="button" className="icon-link" onClick={() => exceptions.remove(index)} aria-label={`${t('item.uom.remove')} ${index + 1}`}><X size={14} aria-hidden="true" /></button>
                   </td>
                 </tr>
               ))}

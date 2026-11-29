@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { t } from '../i18n';
 import { searchVariants, type VariantOption } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
@@ -12,7 +13,7 @@ export function VariantPicker({ value, onChange }: {
   const [options, setOptions] = useState<VariantOption[]>([]);
   if (value !== undefined) {
     return (
-      <button type="button" className="chip on" title={t('inv.lot.clearVariant')} onClick={() => onChange(undefined)}>{`${value.label} ✕`}</button>
+      <button type="button" className="chip on" title={t('inv.lot.clearVariant')} onClick={() => onChange(undefined)}>{value.label} <X size={14} aria-hidden="true" /></button>
     );
   }
   return (
@@ -55,7 +56,7 @@ export function PartnerPicker({ value, onChange, placeholder }: {
   const [search, setSearch] = useState('');
   const [options, setOptions] = useState<PartnerOption[]>([]);
   if (value !== undefined) {
-    return <button type="button" className="chip on" onClick={() => onChange(undefined)}>{`${value.name} ✕`}</button>;
+    return <button type="button" className="chip on" onClick={() => onChange(undefined)}>{value.name} <X size={14} aria-hidden="true" /></button>;
   }
   const find = () => void searchPartners(search).then(setOptions, () => setOptions([]));
   return (

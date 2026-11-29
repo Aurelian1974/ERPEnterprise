@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
 import { Controller, useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -397,7 +398,7 @@ function RoleRow({ index, form, roleOptions, nodeOptions, onRemove }: {
       <td className="muted">{scopeText(node)}</td>
       <td>
         <button type="button" className="btn ghost small" onClick={onRemove} aria-label={t('user.roles.remove')}>
-          ✕
+          <X size={14} aria-hidden="true" />
         </button>
       </td>
     </tr>

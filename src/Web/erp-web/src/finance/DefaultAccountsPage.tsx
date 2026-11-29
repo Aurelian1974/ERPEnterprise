@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { X } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -120,7 +121,7 @@ export function DefaultAccountsPage() {
                 <td><input className="cell-input mono" list="role-accounts" aria-label={t('entry.account')} disabled={!canManage} value={r.accountCode}
                   onChange={(e) => update(r.key, { accountCode: e.target.value })} />
                   <div className="muted small">{postable.get(r.accountCode.trim())?.name ?? (r.accountCode.trim() === '' ? '' : t('manual.unknownAccount'))}</div></td>
-                <td>{canManage && <button type="button" className="btn small" aria-label={t('entry.delete')} onClick={() => setRows(own.filter((x) => x.key !== r.key))}>✕</button>}</td>
+                <td>{canManage && <button type="button" className="btn small" aria-label={t('entry.delete')} onClick={() => setRows(own.filter((x) => x.key !== r.key))}><X size={14} aria-hidden="true" /></button>}</td>
               </tr>))}</tbody>
           </table>
           {canManage && (

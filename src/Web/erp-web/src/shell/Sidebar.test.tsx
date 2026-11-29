@@ -1,3 +1,4 @@
+import { BookOpen, Wallet } from 'lucide-react';
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -6,13 +7,13 @@ import type { MenuGroup } from './menu';
 import { Sidebar } from './Sidebar';
 
 const groups: readonly MenuGroup[] = [
-  { module: 'Core', label: 'menu.nomenclatures', icon: '▤', items: [{ id: 'p', label: 'menu.partners', path: '/nomenclatoare/parteneri', icon: '' }] },
+  { module: 'Core', label: 'menu.nomenclatures', icon: BookOpen, items: [{ id: 'p', label: 'menu.partners', path: '/nomenclatoare/parteneri' }] },
   {
     module: 'Finance',
-    icon: '▥',
+    icon: Wallet,
     items: [
-      { id: 'c', label: 'menu.cashDesk', path: '/finante/trezorerie/casa', icon: '', section: 'menu.treasury' },
-      { id: 'b', label: 'menu.bankStatements', path: '/finante/banca/extrase', icon: '', section: 'menu.bank' },
+      { id: 'c', label: 'menu.cashDesk', path: '/finante/trezorerie/casa', section: 'menu.treasury' },
+      { id: 'b', label: 'menu.bankStatements', path: '/finante/banca/extrase', section: 'menu.bank' },
     ],
   },
 ];

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
@@ -173,7 +174,7 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
               )}
               <td className="num">{moneyToRo(x.allocated)}</td>
               {draft && (
-                <td><button type="button" className="btn ghost small" onClick={() => setTargets(targets.filter((_, i) => i !== index))}>✕</button></td>
+                <td><button type="button" className="btn ghost small" onClick={() => setTargets(targets.filter((_, i) => i !== index))}><X size={14} aria-hidden="true" /></button></td>
               )}
             </tr>
           ))}

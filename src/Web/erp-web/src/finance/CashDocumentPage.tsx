@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { Controller, useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -283,7 +284,7 @@ function CashDocumentForm({ document, lookups, kind: initialKind, accountId, day
           <div className="sub2">{t('cash.documentSubtitle', { account: accountLabel })}</div>
         </div>
         <div className="actions">
-          <Link to={`/finante/trezorerie/casa?casa=${accountId}&zi=${document?.documentDate ?? day}`} className="btn ghost">{t('cash.back')}</Link>
+          <Link to={`/finante/trezorerie/casa?casa=${accountId}&zi=${document?.documentDate ?? day}`} className="btn ghost"><ArrowLeft size={14} aria-hidden="true" /> {t('cash.back')}</Link>
         </div>
       </div>
 

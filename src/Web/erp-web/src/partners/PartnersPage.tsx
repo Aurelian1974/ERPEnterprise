@@ -1,4 +1,5 @@
 import { contextName, contextOwner, useContextNode } from '../app/node';
+import { Download, Upload } from 'lucide-react';
 import { OwnerFilter } from '../org/OwnerFilter';
 import { ownerLabel, useOwnerOptions } from '../org/owner';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -124,11 +125,11 @@ export function PartnersPage() {
         </div>
         <div className="actions">
           <button type="button" className="btn ghost" disabled={exporting} onClick={() => void exportExcel()}>
-            {t('partner.export')}
+            <Download size={14} aria-hidden="true" /> {t('partner.export')}
           </button>
           {canImport && (
             <Link to="/admin/config/import" className="btn ghost">
-              {t('partner.import')}
+              <Upload size={14} aria-hidden="true" /> {t('partner.import')}
             </Link>
           )}
           {canManage && (

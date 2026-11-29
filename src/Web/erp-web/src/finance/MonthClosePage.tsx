@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CircleAlert, CircleCheck, CircleX, Ellipsis, Redo2 } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -31,7 +32,10 @@ export function usePeriodPicker() {
   return { years, period, picker };
 }
 
-const icon = (s: Step) => (s.outcome === 1 ? '✓' : s.outcome === 3 ? '…' : s.overrideReason != null ? '↷' : s.severity === 2 ? '!' : '✗');
+const StepIcon = ({ step: s }: { readonly step: Step }) => {
+  const Icon = s.outcome === 1 ? CircleCheck : s.outcome === 3 ? Ellipsis : s.overrideReason != null ? Redo2 : s.severity === 2 ? CircleAlert : CircleX;
+  return <Icon size={16} aria-hidden="true" />;
+};
 const iconClass = (s: Step) => (s.outcome === 1 ? 'check-ok' : blocks(s) ? 'check-bad' : '');
 
 /**
@@ -106,7 +110,7 @@ export function MonthClosePage() {
               <table className="partner-list cash-list">
                 <tbody>{steps.map((s) => (
                   <tr key={s.stepCode} className={s.stepCode === current?.stepCode ? 'picked' : undefined} onClick={() => setSelected(s.stepCode)}>
-                    <td className={iconClass(s)}>{icon(s)}</td>
+                    <td className={iconClass(s)}><StepIcon step={s} /></td>
                     <td><span className="strong">{s.name}</span><div className="muted small">{s.summary}</div></td>
                     <td className="small muted">{s.severity === 2 ? t('close.warning') : s.allowOverride ? t('close.blockingStep') : t('close.noOverride')}</td>
                   </tr>))}</tbody>

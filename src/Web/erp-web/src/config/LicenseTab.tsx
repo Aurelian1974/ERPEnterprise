@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Upload } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
@@ -108,7 +109,7 @@ function CurrentLicense({ license }: { readonly license: License }) {
       <div className="actions">
         <input ref={input} type="file" accept=".lic" hidden aria-label={t('license.file')} onChange={(e) => void upload(e.target.files?.[0])} />
         <button type="button" className="btn primary" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? t('app.loading') : t('license.upload')}
+          {busy ? t('app.loading') : <><Upload size={14} aria-hidden="true" /> {t('license.upload')}</>}
         </button>
       </div>
       {license.history.length > 0 && (

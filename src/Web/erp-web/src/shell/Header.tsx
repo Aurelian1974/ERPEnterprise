@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Bell } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { DropDownListComponent } from '@syncfusion/ej2-react-dropdowns';
 import { useQueryClient } from '@tanstack/react-query';
@@ -168,7 +169,7 @@ export function Header({ user }: { readonly user: CurrentUser }) {
           )}
         </div>
         <button type="button" className="icon-btn" aria-label={t('header.notifications')} title={t('header.notificationsPending')} disabled>
-          <span aria-hidden="true">🔔</span>
+          <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
         </button>
         <DropDownButtonComponent
           cssClass="user e-flat"

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -90,7 +91,7 @@ export function ChartOfAccountsPage() {
                   <td style={{ paddingLeft: `${8 + depth * 16}px` }}>
                     {hasChildren ? (
                       <button type="button" className="link tree-toggle" aria-expanded={open} aria-label={open ? t('chart.collapse') : t('chart.expand')}
-                        onClick={(e) => { e.stopPropagation(); toggle(a.id); }}>{open ? '▾' : '▸'}</button>
+                        onClick={(e) => { e.stopPropagation(); toggle(a.id); }}>{open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}</button>
                     ) : <span className="tree-toggle" />}
                     <span className={a.level <= 2 ? 'strong' : a.isSystem ? 'mono' : 'mono analytic'}>{a.code}</span> {a.name}
                     {a.companyId !== null && <span className="pill small">{t('chart.oneCompany')}</span>}

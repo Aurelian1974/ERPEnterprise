@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CircleCheck, CircleX } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -108,7 +109,7 @@ export function TrialBalancePage() {
         </div>
         {b !== undefined && (
           <p className="small">{b.checks.map((c) => (
-            <span key={c.name} className={c.passed ? 'check-ok' : 'check-bad'}>{c.passed ? '✓' : '✗'} {t(`balance.check.${c.name}` as TextKey)}{c.passed ? '' : ` (${formatAmount(c.difference)})`} · </span>
+            <span key={c.name} className={c.passed ? 'check-ok' : 'check-bad'}>{c.passed ? <CircleCheck size={15} aria-hidden="true" /> : <CircleX size={15} aria-hidden="true" />} {t(`balance.check.${c.name}` as TextKey)}{c.passed ? '' : ` (${formatAmount(c.difference)})`} · </span>
           ))}</p>
         )}
       </section>

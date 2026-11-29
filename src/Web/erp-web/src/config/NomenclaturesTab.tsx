@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Lock, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -213,7 +214,7 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
                   {isNew ? <span className="pill warn">{t('nom.newRow')}</span>
                     : dirty ? <span className="pill warn">{t('nom.changedRow')}</span>
                       : <span className={state(r) === 'closed' ? 'pill off' : 'pill ok'}>{t(state(r) === 'closed' ? 'nom.vat.closed' : state(r) === 'future' ? 'nom.vat.future' : 'nom.vat.active')}</span>}
-                  {locked && <span className="muted small"> 🔒 {t('nom.used')}</span>}
+                  {locked && <span className="muted small"> <Lock size={13} aria-hidden="true" /> {t('nom.used')}</span>}
                 </td>
               </tr>
             );
@@ -311,7 +312,7 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
                 <td><input className="cell-input mono" aria-label={`${t('nom.unit.unece')} ${r.code}`} value={r.uneceCode} disabled={locked} maxLength={3}
                   onChange={(e) => update(r.key, { uneceCode: e.target.value.toUpperCase() })} /></td>
                 <td><input type="checkbox" aria-label={`${t('common.active')} ${r.code}`} checked={r.isActive} onChange={(e) => update(r.key, { isActive: e.target.checked })} /></td>
-                <td className="nowrap">{locked && <span className="muted small">🔒 {t('nom.usedM')}</span>}</td>
+                <td className="nowrap">{locked && <span className="muted small"><Lock size={13} aria-hidden="true" /> {t('nom.usedM')}</span>}</td>
               </tr>
             );
           })}
@@ -500,7 +501,7 @@ function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; 
                       onChange={(e) => exclusive(index, flag, e.target.checked)} />
                   </td>
                 ))}
-                <td><button type="button" className="icon-link" aria-label={`${t('item.uom.remove')} ${index + 1}`} onClick={() => lines.remove(index)}>✕</button></td>
+                <td><button type="button" className="icon-link" aria-label={`${t('item.uom.remove')} ${index + 1}`} onClick={() => lines.remove(index)}><X size={14} aria-hidden="true" /></button></td>
               </tr>
             ))}
           </tbody>

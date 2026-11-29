@@ -62,7 +62,7 @@ describe('importul de parteneri (macheta 07g)', () => {
   it('fără import în URL: șablonul, fișierul și verificarea ANAF; validarea cere un fișier', async () => {
     renderTab('/admin/config/import');
 
-    expect(await screen.findByRole('button', { name: '⇩ Descarcă șablonul Excel' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Descarcă șablonul Excel' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Verificare ANAF/ })).toBeChecked();
     expect(screen.getByRole('button', { name: 'Validează fișierul' })).toBeDisabled();
   });

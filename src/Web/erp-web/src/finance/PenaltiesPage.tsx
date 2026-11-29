@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Check } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useOutletContext } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -253,7 +254,7 @@ function Detail({ id, canCalculate, canApprove }: { readonly id: number; readonl
           {canCalculate && <button type="button" className="btn ghost" onClick={() => void run(async () => unwrap(await api.POST('/api/finance/penalties/{id}/cancel',
             { params: { path: { id } }, body })), 'pen.cancelled')}>{t('pen.cancel')}</button>}
           {canApprove && <button type="button" className="btn primary" disabled={c.lines.length === 0} onClick={() => void run(async () => unwrap(await api.POST(
-            '/api/finance/penalties/{id}/approve', { params: { path: { id } }, body })), 'pen.approved')}>✓ {t('pen.approve')}</button>}
+            '/api/finance/penalties/{id}/approve', { params: { path: { id } }, body })), 'pen.approved')}><Check size={14} aria-hidden="true" /> {t('pen.approve')}</button>}
         </div>
       )}
     </div>

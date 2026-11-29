@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
@@ -132,7 +133,7 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
                 const saved = document?.items.find((x) => x.itemId === i.id);
                 return saved === undefined ? '—' : `${t(methodLabel(saved.oldMethod))} → ${t(methodLabel(method))}`;
               })()}</td>
-              {draft && <td><button type="button" className="btn ghost small" onClick={() => setItems(items.filter((x) => x.id !== i.id))}>✕</button></td>}
+              {draft && <td><button type="button" className="btn ghost small" onClick={() => setItems(items.filter((x) => x.id !== i.id))}><X size={14} aria-hidden="true" /></button></td>}
             </tr>
           ))}
         </tbody>

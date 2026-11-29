@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Check, RefreshCw } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -98,7 +99,7 @@ export function FxRevaluationPage() {
                     onKeyDown={(e) => e.key === 'Enter' && setSelected(r.id)}>
                     <td><div className="strong">{r.number}</div><div className="muted small">{monthLabel(r.periodYear, r.periodMonth)} · {t('fx.run.rateFrom', { date: isoToRo(r.rateDate) })}</div></td>
                     <td className={signClass(r.netRon)}>{signed(r.netRon)}</td>
-                    <td><span className={statusPills[r.status] ?? 'pill'}>{t(statusLabel(r.status))}</span>{r.isStale && <span className="pill warn">⟳</span>}</td>
+                    <td><span className={statusPills[r.status] ?? 'pill'}>{t(statusLabel(r.status))}</span>{r.isStale && <span className="pill warn"><RefreshCw size={11} aria-hidden="true" /></span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -198,9 +199,9 @@ function Detail({ id, stale, canRevalue, canReverse, onRegenerate, onDeleted }: 
           <>
             <button type="button" className="btn ghost" onClick={() => void run(async () => unwrap(await api.POST('/api/finance/fx/revaluations/{id}/delete',
               { params: { path: { id } }, body })), 'fx.run.deleted', onDeleted)}>{t('fx.run.delete')}</button>
-            <button type="button" className="btn ghost" onClick={() => onRegenerate(r.periodYear, r.periodMonth)}>⟳ {t('fx.run.regenerate')}</button>
+            <button type="button" className="btn ghost" onClick={() => onRegenerate(r.periodYear, r.periodMonth)}><RefreshCw size={14} aria-hidden="true" /> {t('fx.run.regenerate')}</button>
             <button type="button" className="btn primary" onClick={() => void run(async () => unwrap(await api.POST('/api/finance/fx/revaluations/{id}/validate',
-              { params: { path: { id } }, body })), 'fx.run.validated')}>✓ {t('fx.run.validate')}</button>
+              { params: { path: { id } }, body })), 'fx.run.validated')}><Check size={14} aria-hidden="true" /> {t('fx.run.validate')}</button>
           </>
         )}
         {canReverse && r.status === 2 && (

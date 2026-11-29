@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import type { CurrentUser } from '../api/session';
@@ -554,7 +555,7 @@ export function RolesByUser({ matrix, companyId, onCompany, currentUserId, readO
                             }
                             return next;
                           })}>
-                          {open ? '▾' : '▸'}
+                          {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
                         </button>
                         {role.name}
                         <span className="pill">{role.isSystem ? t('role.systemUsers', { count: role.userCount }) : t('role.userCount', { count: role.userCount })}</span>

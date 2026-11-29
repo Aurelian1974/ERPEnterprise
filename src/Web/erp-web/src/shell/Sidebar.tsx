@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router';
 import type { CurrentUser } from '../api/session';
 import { moduleName, t } from '../i18n';
@@ -37,7 +38,7 @@ export function Sidebar({ user, groups = menuGroups }: { readonly user: CurrentU
   return (
     <nav className={collapsed ? 'side collapsed' : 'side'} aria-label={t('menu.label')}>
       <NavLink to={homeItem.path} end className="item">
-        <span className="ic" aria-hidden="true">{homeItem.icon}</span>
+        {homeItem.icon !== undefined && <homeItem.icon className="ic" size={18} strokeWidth={1.75} aria-hidden="true" />}
         <span className="text">{t(homeItem.label)}</span>
       </NavLink>
 
@@ -57,7 +58,7 @@ export function Sidebar({ user, groups = menuGroups }: { readonly user: CurrentU
               title={collapsed ? name : undefined}
               onClick={() => setExpanded({ ...expanded, [key]: !open })}
             >
-              <span className="ic" aria-hidden="true">{group.icon}</span>
+              <group.icon className="ic" size={18} strokeWidth={1.75} aria-hidden="true" />
               <span className="text">{name}</span>
               <span className="chev text" aria-hidden="true" />
             </button>
@@ -95,7 +96,7 @@ export function Sidebar({ user, groups = menuGroups }: { readonly user: CurrentU
       })}
 
       <button type="button" className="side-foot" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-        {collapsed ? '»' : `« ${t('menu.collapse')}`}
+        {collapsed ? <PanelLeftOpen size={16} aria-hidden="true" /> : <><PanelLeftClose size={16} aria-hidden="true" /> {t('menu.collapse')}</>}
         {collapsed && <span className="sr-only">{t('menu.expand')}</span>}
       </button>
     </nav>

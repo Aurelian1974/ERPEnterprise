@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CircleCheck } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -33,7 +34,7 @@ export function ReconciliationPage() {
       </div>
       <ErrorBanner message={rows.isError ? rows.error.message : undefined} />
       <section className="card" aria-label={t('recon.title')}>
-        {rows.data !== undefined && data.length === 0 ? <p className="check-ok">✓ {t('recon.none')}</p> : (
+        {rows.data !== undefined && data.length === 0 ? <p className="check-ok"><CircleCheck size={16} aria-hidden="true" /> {t('recon.none')}</p> : (
           <table className="partner-list cash-list">
             <thead><tr><th scope="col">{t('recon.area')}</th><th scope="col">{t('recon.key')}</th><th scope="col" className="num">{t('recon.ledger')}</th>
               <th scope="col" className="num">{t('recon.subledger')}</th><th scope="col" className="num">{t('recon.difference')}</th><th scope="col">{t('recon.explained')}</th></tr></thead>

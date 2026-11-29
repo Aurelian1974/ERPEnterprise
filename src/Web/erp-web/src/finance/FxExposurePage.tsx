@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -54,7 +55,7 @@ export function FxExposurePage() {
               {(r?.currencies ?? []).map((c) => (
                 <tr key={c.currencyCode} className={c.currencyCode === expanded ? 'clickable picked' : 'clickable'} tabIndex={0} onClick={() => setOpen(c.currencyCode)}
                   onKeyDown={(e) => e.key === 'Enter' && setOpen(c.currencyCode)}>
-                  <td className="strong">{c.currencyCode} {c.currencyCode === expanded ? '▾' : '›'}</td>
+                  <td className="strong">{c.currencyCode} {c.currencyCode === expanded ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}</td>
                   <td className="num">{formatAmount(c.treasury)}</td><td className="num">{formatAmount(c.receivables)}</td>
                   <td className="num">{formatAmount(c.papers)}</td><td className="num">{formatAmount(c.payables)}</td>
                   <td className="num strong">{formatAmount(c.net)}</td><td className="num">{c.rate == null ? t('fx.exp.noRate') : rateText(c.rate)}</td>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Lock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
@@ -130,7 +131,7 @@ function PolicyForm({ page, policy, onSaved }: {
           {digits(t('precision.quantity'), quantity, setQuantity)}
           <div className="field">
             <span className="label">{t('precision.amount')}</span>
-            <span className="readonly-value">2 🔒 {t('precision.amountFixed')}</span>
+            <span className="readonly-value">2 <Lock size={13} aria-hidden="true" /> {t('precision.amountFixed')}</span>
           </div>
           <label className="field">
             <span className="label">{t('precision.rounding')}</span>

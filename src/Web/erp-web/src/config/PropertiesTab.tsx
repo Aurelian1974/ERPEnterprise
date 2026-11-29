@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, Check } from 'lucide-react';
 import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -141,7 +142,7 @@ export function PropertiesTab() {
                       <td><span className="tag type">{t(typeKey(d.dataType))}</span></td>
                       <td>{t(appliesKey(d.appliesTo))}</td>
                       <td>{d.isRequired && <span className="pill warn">{t('property.required')}</span>}</td>
-                      <td>{d.isFilterable ? '✓' : ''}</td>
+                      <td>{d.isFilterable && <Check size={16} aria-label={t('property.col.filter')} />}</td>
                       <td>{d.companyId == null ? t('property.scope.groupShort') : (companies.get(d.companyId) ?? String(d.companyId))}</td>
                     </tr>
                   );
@@ -247,9 +248,9 @@ function DefinitionForm({ entity, definition, sections, companies, onDone }: {
       <ErrorBanner message={error} />
       <div className="form-body">
         <div className="grid g2">
-          <TextField control={form.control} name="code" label={definition === undefined ? t('property.field.code') : `${t('property.field.code')} 🔒`}
+          <TextField control={form.control} name="code" label={definition === undefined ? t('property.field.code') : t('property.field.code')}
             upper disabled={definition !== undefined} />
-          <SelectField control={form.control} name="dataType" label={used ? `${t('property.field.dataType')} 🔒 ${t('property.locked')}` : t('property.field.dataType')}
+          <SelectField control={form.control} name="dataType" label={used ? `${t('property.field.dataType')} · ${t('property.locked')}` : t('property.field.dataType')}
             options={typeOptions} numeric disabled={used} />
           <TextField control={form.control} name="name" label={t('property.field.name')} className="span2" />
           <TextField control={form.control} name="section" label={t('property.field.section')} />
@@ -284,9 +285,9 @@ function DefinitionForm({ entity, definition, sections, companies, onDone }: {
                     <tr key={field.id}>
                       <td className="order">
                         <button type="button" className="icon-link" aria-label={`${t('property.option.up')} (${index + 1})`} disabled={index === 0}
-                          onClick={() => options.move(index, index - 1)}>▲</button>
+                          onClick={() => options.move(index, index - 1)}><ArrowUp size={14} aria-hidden="true" /></button>
                         <button type="button" className="icon-link" aria-label={`${t('property.option.down')} (${index + 1})`}
-                          disabled={index === options.fields.length - 1} onClick={() => options.move(index, index + 1)}>▼</button>
+                          disabled={index === options.fields.length - 1} onClick={() => options.move(index, index + 1)}><ArrowDown size={14} aria-hidden="true" /></button>
                       </td>
                       <td>
                         <input className="cell-input mono" aria-label={`${t('property.option.code')} ${index + 1}`} {...form.register(`options.${index}.code`)}

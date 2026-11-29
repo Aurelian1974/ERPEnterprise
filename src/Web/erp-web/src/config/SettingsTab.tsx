@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Mail } from 'lucide-react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -182,7 +183,7 @@ function SmtpForm({ value }: { readonly value: Smtp }) {
           <span className="test-email">
             <input className="cell-input" type="email" value={testTo} placeholder={t('settings.smtp.testTo')} aria-label={t('settings.smtp.testTo')}
               onChange={(e) => setTestTo(e.target.value)} />
-            <button type="button" className="btn ghost" disabled={testTo.trim() === ''} onClick={() => void test()}>{t('settings.smtp.test')}</button>
+            <button type="button" className="btn ghost" disabled={testTo.trim() === ''} onClick={() => void test()}><Mail size={14} aria-hidden="true" /> {t('settings.smtp.test')}</button>
           </span>
           <div className="actions"><button type="button" className="btn primary" onClick={() => void save()}>{t('common.save')}</button></div>
         </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
@@ -216,7 +217,7 @@ function LineEditor({ line, warehouse, onChange, onRemove }: {
         <span className="label">{t('inv.serial.pieces')}</span>
         <span className="picker">
           <input className="cell-input num" aria-label={t('inv.serial.pieces')} value={line.qty} onChange={(e) => onChange({ qty: e.target.value })} />
-          <button type="button" className="btn ghost" aria-label={t('inv.sl.removeLine')} onClick={onRemove}>✕</button>
+          <button type="button" className="btn ghost" aria-label={t('inv.sl.removeLine')} onClick={onRemove}><X size={14} aria-hidden="true" /></button>
         </span>
       </label>
     </div>

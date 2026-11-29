@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -118,7 +119,7 @@ export function BankReconcilePage() {
         </div>
         <div className="actions">
           {user.permissions.includes('Fin.BankStatement.Reconcile') &&
-            <button type="button" className="btn ghost" onClick={() => void match()}>{t('bank.runMatching')}</button>}
+            <button type="button" className="btn ghost" onClick={() => void match()}><RefreshCw size={14} aria-hidden="true" /> {t('bank.runMatching')}</button>}
         </div>
       </div>
       {bankAccounts.length === 0 && accounts.data !== undefined ? <p className="muted">{t('bank.noAccounts')}</p> : (

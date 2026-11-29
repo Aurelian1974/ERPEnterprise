@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { OWNER_COMPANY, ownerFields, ownerLabel } from '../org/owner';
 import { OwnerDisplay, type NewOwner } from '../org/OwnerFilter';
 import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
@@ -285,7 +286,7 @@ export function PartnerForm({ partner, lookups, orgLookups, section, canManage, 
               hint={partnerType === PartnerType.LegalRomania && canManage ? (
                 <button type="button" className="btn ghost small anaf-fetch" disabled={anafBusy} onClick={() => void fetchAnaf()}
                   title={t('partner.anaf.fetch')} aria-label={t('partner.anaf.fetch')}>
-                  {anafBusy ? '…' : 'ANAF ⟳'}
+                  ANAF {anafBusy ? '…' : <RefreshCw size={14} aria-hidden="true" />}
                 </button>
               ) : undefined} />
           )}

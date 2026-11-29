@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -128,14 +129,14 @@ export function MatchingRulesPage() {
                     onDragOver={(e) => { if (canReorder && dragged !== undefined) e.preventDefault(); }}
                     onDrop={(e) => { e.preventDefault(); if (dragged !== undefined && dragged !== r.id) void reorder(moveRule(ids, dragged, r.id)); setDragged(undefined); }}>
                     <td className="num rule-priority">
-                      {canReorder && <span className="drag-handle" aria-hidden="true" title={t('rules.drag')}>⋮⋮</span>}
+                      {canReorder && <span className="drag-handle" aria-hidden="true" title={t('rules.drag')}><GripVertical size={14} /></span>}
                       {r.priority}
                       {canReorder && (
                         <span className="rule-steps">
                           <button type="button" className="btn ghost small" aria-label={t('rules.up', { name: r.name })} disabled={ids.indexOf(r.id) === 0}
-                            onClick={(e) => { e.stopPropagation(); step(r.id, -1); }}>↑</button>
+                            onClick={(e) => { e.stopPropagation(); step(r.id, -1); }}><ArrowUp size={14} aria-hidden="true" /></button>
                           <button type="button" className="btn ghost small" aria-label={t('rules.down', { name: r.name })} disabled={ids.indexOf(r.id) === ids.length - 1}
-                            onClick={(e) => { e.stopPropagation(); step(r.id, 1); }}>↓</button>
+                            onClick={(e) => { e.stopPropagation(); step(r.id, 1); }}><ArrowDown size={14} aria-hidden="true" /></button>
                         </span>
                       )}
                     </td>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -97,9 +98,9 @@ export function MappingRulesPage() {
                       <td>{targetText(r)}<div className="muted small">{t('map.from', { date: isoToRo(r.validFrom) })}{r.isActive ? '' : ` · ${t('common.inactiveF')}`}</div></td>
                       {canManage && (
                         <td className="nowrap">
-                          <button type="button" className="link" disabled={i === 0} aria-label={t('map.up')} onClick={(e) => { e.stopPropagation(); void move(r.id, -1); }}>▲</button>
+                          <button type="button" className="link" disabled={i === 0} aria-label={t('map.up')} onClick={(e) => { e.stopPropagation(); void move(r.id, -1); }}><ArrowUp size={14} aria-hidden="true" /></button>
                           <button type="button" className="link" disabled={i === list.length - 1} aria-label={t('map.down')}
-                            onClick={(e) => { e.stopPropagation(); void move(r.id, 1); }}>▼</button>
+                            onClick={(e) => { e.stopPropagation(); void move(r.id, 1); }}><ArrowDown size={14} aria-hidden="true" /></button>
                         </td>
                       )}
                     </tr>

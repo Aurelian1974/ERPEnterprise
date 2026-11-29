@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Check, Download } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -94,7 +95,7 @@ function Steps({ current, entity }: { readonly current: number; readonly entity:
         const state = number < current || (current === 1 && number <= 3) ? 'done' : number === current ? 'current' : 'todo';
         return (
           <li key={key} className={`step ${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-            <span className="step-mark" aria-hidden="true">{state === 'done' && current > 1 ? '✓' : number}</span>
+            <span className="step-mark" aria-hidden="true">{state === 'done' && current > 1 ? <Check size={14} strokeWidth={2.5} /> : number}</span>
             {key === 'import.step.entity' ? t(key, { entity: t(entity === 'Item' ? 'import.entity.Item' : 'import.entity.Partner') }) : t(key)}
           </li>
         );
@@ -161,7 +162,7 @@ function UploadStep({ entity, onEntity, onValidated }: {
       <p className="muted">{t(entity === 'Item' ? 'import.itemTemplateHint' : 'import.templateHint')}</p>
       <div>
         <button type="button" className="btn ghost" onClick={() => void template()}>
-          {t('import.template')}
+          <Download size={14} aria-hidden="true" /> {t('import.template')}
         </button>
       </div>
       <div className="field">
@@ -314,7 +315,7 @@ function Report({ job, onChanged }: { readonly job: ImportJob; readonly onChange
         </dl>
         {job.errorRows > 0 && (
           <button type="button" className="btn ghost wide" onClick={() => void errorsFile()}>
-            {t('import.downloadErrors', { count: job.errorRows.toLocaleString('ro-RO') })}
+            <Download size={14} aria-hidden="true" /> {t('import.downloadErrors', { count: job.errorRows.toLocaleString('ro-RO') })}
           </button>
         )}
         {pending && (

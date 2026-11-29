@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { useNotifier } from '../components/Notifier';
@@ -122,7 +123,7 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
       <h3 className="section-title">{t('inv.recall.lots')}</h3>
       {draft ? (
         <div className="chips-row">
-          {lots.map((l) => <button key={l.id} type="button" className="chip on" onClick={() => setLots(lots.filter((x) => x.id !== l.id))}>{`${l.label} ✕`}</button>)}
+          {lots.map((l) => <button key={l.id} type="button" className="chip on" onClick={() => setLots(lots.filter((x) => x.id !== l.id))}>{l.label} <X size={14} aria-hidden="true" /></button>)}
           <input className="cell-input" placeholder={t('inv.lot.search')} aria-label={t('inv.lot.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
           {options.map((l) => (
             <button key={l.lotId} type="button" className="chip" onClick={() => { setLots([...lots, { id: l.lotId, label: l.ckuCode }]); setSearch(''); }}>{`+ ${l.ckuCode}`}</button>

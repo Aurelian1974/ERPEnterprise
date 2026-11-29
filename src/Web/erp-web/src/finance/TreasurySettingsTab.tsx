@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Lock } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
@@ -323,7 +324,7 @@ function CashLimits() {
               <td className="num">{formatAmount(l.amount)}</td>
               <td className="small">{t(l.action === 1 ? 'settings.block' : 'settings.warn')}</td>
               <td className="small">{isoToRo(l.validFrom)}{l.validTo == null ? '' : ` – ${isoToRo(l.validTo)}`}</td>
-              <td className="small">{l.isLegal ? `🔒 ${l.legalReference ?? t('settings.legal')}` : t('settings.own')}</td>
+              <td className="small">{l.isLegal ? <><Lock size={13} aria-hidden="true" /> {l.legalReference ?? t('settings.legal')}</> : t('settings.own')}</td>
             </tr>
           ))}
         </tbody>

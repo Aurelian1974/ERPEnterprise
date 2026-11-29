@@ -1,19 +1,20 @@
+import { BookOpen, Settings } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { canSee, menuGroups, menuSections, moduleAccent, moduleForPath, visibleGroups, type MenuGroup } from './menu';
 
 const groups: MenuGroup[] = [
   {
     module: 'Core',
-    icon: '⛭',
+    icon: Settings,
     items: [
-      { id: 'partners', label: 'menu.home', path: '/parteneri', icon: '', module: 'Core', permission: 'Core.Partner.View' },
-      { id: 'users', label: 'menu.home', path: '/utilizatori', icon: '', module: 'Core', permission: 'Core.User.Manage' },
+      { id: 'partners', label: 'menu.home', path: '/parteneri', module: 'Core', permission: 'Core.Partner.View' },
+      { id: 'users', label: 'menu.home', path: '/utilizatori', module: 'Core', permission: 'Core.User.Manage' },
     ],
   },
   {
     module: 'Finance',
-    icon: '▤',
-    items: [{ id: 'notes', label: 'menu.home', path: '/note', icon: '', module: 'Finance', permission: 'Finance.Journal.View' }],
+    icon: BookOpen,
+    items: [{ id: 'notes', label: 'menu.home', path: '/note', module: 'Finance', permission: 'Finance.Journal.View' }],
   },
 ];
 
@@ -47,9 +48,9 @@ describe('Finanțe și Contabilitate', () => {
 describe('submeniurile', () => {
   it('grupează intrările pe submeniu, în ordinea primei apariții', () => {
     const items = [
-      { id: 'a', label: 'menu.home', path: '/a', icon: '', section: 'menu.bank' },
-      { id: 'b', label: 'menu.home', path: '/b', icon: '', section: 'menu.treasury' },
-      { id: 'c', label: 'menu.home', path: '/c', icon: '', section: 'menu.bank' },
+      { id: 'a', label: 'menu.home', path: '/a', section: 'menu.bank' },
+      { id: 'b', label: 'menu.home', path: '/b', section: 'menu.treasury' },
+      { id: 'c', label: 'menu.home', path: '/c', section: 'menu.bank' },
     ] as const;
     expect(menuSections(items).map((s) => [s.section, s.items.map((i) => i.id)])).toEqual([
       ['menu.bank', ['a', 'c']],
@@ -82,7 +83,7 @@ describe('accentul modulului (10 Interfață și temă vizuală)', () => {
   });
 
   it('o intrare cu mai multe permisiuni apare cu oricare dintre ele (Configurare pentru auditor)', () => {
-    const config = { id: 'config', label: 'menu.home', path: '/admin/config', icon: '', module: 'Core', permission: ['Core.NumberSeries.Manage', 'Core.Audit.View'] } as const;
+    const config = { id: 'config', label: 'menu.home', path: '/admin/config', module: 'Core', permission: ['Core.NumberSeries.Manage', 'Core.Audit.View'] } as const;
     expect(canSee(config, { modules: ['Core'], permissions: ['Core.Audit.View'] })).toBe(true);
     expect(canSee(config, { modules: ['Core'], permissions: ['Core.Partner.View'] })).toBe(false);
   });

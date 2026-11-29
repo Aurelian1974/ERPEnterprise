@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { searchVariants, useStockMovements, type VariantOption } from './documentsApi';
@@ -46,7 +47,7 @@ export function MovementsPage() {
               setVariant(undefined);
               setAfter(undefined);
             }}>
-              {`${variant.code} ✕`}
+              {variant.code} <X size={14} aria-hidden="true" />
             </button>
           )}
           {options.map((o) => (

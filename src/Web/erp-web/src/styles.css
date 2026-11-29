@@ -154,6 +154,12 @@ p {
   letter-spacing: 0.5px;
 }
 
+/* Iconitele Lucide (ST6) stau pe linia textului; culoarea vine din text (currentColor). */
+svg.lucide {
+  flex: none;
+  vertical-align: -0.15em;
+}
+
 .icon-btn {
   width: 34px;
   height: 34px;
@@ -332,6 +338,9 @@ p {
 
 .side-foot {
   margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   border: 0;
   border-top: 1px solid var(--shell-line);
   background: transparent;

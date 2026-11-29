@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { Check, Upload } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
@@ -155,7 +156,7 @@ function ImportPanel({ accounts, onImported }: { readonly accounts: readonly { i
     <div className="bank-import">
       <h2>{t('bank.import.title')}</h2>
       <label className="drop-zone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(e.dataTransfer.files[0]); }}>
-        <span>⇧</span>
+        <Upload size={28} strokeWidth={1.5} aria-hidden="true" />
         <strong>{t('bank.import.drop')}</strong>
         <span className="muted small">{t('bank.import.formats')}</span>
         <input ref={input} type="file" accept=".xml,.sta,.txt,.940,.csv" className="sr-only" disabled={busy}
@@ -184,7 +185,7 @@ function LastImport({ result }: { readonly result: BankImportResult }) {
           <dt>{t('bank.import.skipped')}</dt>
           <dd>{s.skippedCount}</dd>
           <dt>{t('bank.col.continuity')}</dt>
-          <dd>{s.continuityStatus === Continuity.Gap ? <span className="pill bad">{t('bank.continuity.gap')}</span> : '✓'}</dd>
+          <dd>{s.continuityStatus === Continuity.Gap ? <span className="pill bad">{t('bank.continuity.gap')}</span> : <Check size={16} className="check-ok" aria-label={t('bank.continuity.ok')} />}</dd>
         </dl>
       ))}
       <Link to={`/finante/banca/extras-de-cont?cont=${result.statements[0]?.treasuryAccountId ?? ''}`} className="btn primary">{t('bank.openReconcile')}</Link>

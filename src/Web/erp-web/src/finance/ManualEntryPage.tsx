@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { X } from 'lucide-react';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -141,7 +142,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
                   <option value="" />{(projects.data?.values ?? []).map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}</select></td>
                 <td><input className="cell-input" aria-label={t('manual.lineText')} maxLength={400} value={r.description}
                   onChange={(e) => update(r.key, { description: e.target.value })} /></td>
-                <td><button type="button" className="btn small" aria-label={t('entry.delete')} onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}>✕</button></td>
+                <td><button type="button" className="btn small" aria-label={t('entry.delete')} onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}><X size={14} aria-hidden="true" /></button></td>
               </tr>
             );
           })}</tbody>
