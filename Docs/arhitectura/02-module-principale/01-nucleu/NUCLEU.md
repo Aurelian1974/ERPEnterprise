@@ -1168,6 +1168,7 @@ La cererea lui Aurelian, ecranele de administrare rămase sunt tab-uri ale unui 
 | Regulă | Detaliu |
 | --- | --- |
 | Vizibilitate | Fiecare tab apare doar dacă utilizatorul are permisiunea lui (de ex. `Core.Role.Manage`, `Core.Audit.View`, `Core.License.Manage`); un utilizator fără niciuna nu vede intrarea „Configurare” (`UI-07`) |
+| Navigare (29.11.2026) | Familiile nu mai stau pe coloane deasupra tab-ului (nu încap pe măsură ce modulele își adaugă familiile). Ecranul are un meniu propriu în stânga: căutare fără diacritice peste numele tab-urilor și ale familiilor, familii pliabile cu numărul de tab-uri, deschisă implicit doar familia tab-ului curent; meniul se poate ascunde, ca tab-ul să aibă toată lățimea (preferință ținută în browser). Tab-urile sunt declarate într-un registru unic (`config/configTabs.tsx`): un tab nou este o intrare acolo plus ruta lui |
 | Adresă proprie | Fiecare tab are URL propriu (`/admin/config/serii`), deci se poate deschide din căutarea globală Ctrl+K, din favorite sau dintr-un link de notificare |
 | Tipar | În interiorul tab-ului se păstrează tiparul P10: listă sau tabel în stânga, detaliu în dreapta, istoric în Audit (`UI-08`) |
 | Contor | Tab-ul Integrări arată numărul mesajelor eșuate |
