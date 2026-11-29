@@ -269,9 +269,24 @@ p {
   color: var(--ink);
 }
 
-.item.open {
+.item.open,
+.item.group-head {
   font-weight: 600;
   color: var(--ink);
+}
+
+.group-head {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-head .chev {
+  margin-left: auto;
+  font-size: 10px;
 }
 
 .item.sub {
