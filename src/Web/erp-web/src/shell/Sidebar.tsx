@@ -51,7 +51,7 @@ export function Sidebar({ user, groups = menuGroups }: { readonly user: CurrentU
             >
               <span className="ic" aria-hidden="true">{group.icon}</span>
               <span className="text">{name}</span>
-              <span className="chev text" aria-hidden="true">{open ? '▾' : '▸'}</span>
+              <span className="chev text" aria-hidden="true" />
             </button>
             <div id={listId} hidden={!open}>
               {group.items.map((item) => (

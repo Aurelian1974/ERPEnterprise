@@ -284,9 +284,29 @@ p {
   cursor: pointer;
 }
 
+/* Sageata grupului: un chevron din doua borduri, rotit la deschidere. */
 .group-head .chev {
   margin-left: auto;
-  font-size: 10px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateX(-2px) rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.group-head.open .chev {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.group-head:hover .chev {
+  border-color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-head .chev {
+    transition: none;
+  }
 }
 
 .item.sub {
