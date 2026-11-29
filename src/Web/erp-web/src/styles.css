@@ -18,8 +18,10 @@ body {
   min-height: 100vh;
 }
 
+/* Cadrul ocupa exact fereastra: meniul si zona de lucru deruleaza separat (.side, .main). */
 #root {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -199,6 +201,7 @@ p {
   flex: 1;
   display: flex;
   min-height: 0;
+  overflow: hidden;
 }
 
 .side {
@@ -210,6 +213,8 @@ p {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .side.collapsed {
@@ -291,6 +296,7 @@ p {
   min-width: 0;
   padding: 18px 24px;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .page {
