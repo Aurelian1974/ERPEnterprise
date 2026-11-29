@@ -38,7 +38,7 @@ export function AltChartsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.altCharts')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.chartsSection')} › {t('menu.altCharts')}</div>
       <div className="head">
         <div><h1>{t('alt.title')}</h1><div className="sub2">{t('alt.subtitle')}</div></div>
         {canManage && <div className="actions"><button type="button" className="btn primary" onClick={() => setSelected('new')}>{t('alt.new')}</button></div>}

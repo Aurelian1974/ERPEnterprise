@@ -275,7 +275,8 @@ p {
   color: var(--ink);
 }
 
-.group-head {
+.group-head,
+.section-head {
   width: 100%;
   border: 0;
   background: transparent;
@@ -284,8 +285,16 @@ p {
   cursor: pointer;
 }
 
-/* Sageata grupului: un chevron din doua borduri, rotit la deschidere. */
-.group-head .chev {
+/* Submeniul din grup (Trezorerie, Banca...): sub titlul modulului, deasupra ecranelor lui. */
+.item.section-head {
+  padding-left: 38px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Sageata grupului si a submeniului: un chevron din doua borduri, rotit la deschidere. */
+.group-head .chev,
+.section-head .chev {
   margin-left: auto;
   width: 6px;
   height: 6px;
@@ -295,16 +304,19 @@ p {
   transition: transform 0.15s ease;
 }
 
-.group-head.open .chev {
+.group-head.open .chev,
+.section-head.open .chev {
   transform: translateY(-2px) rotate(45deg);
 }
 
-.group-head:hover .chev {
+.group-head:hover .chev,
+.section-head:hover .chev {
   border-color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .group-head .chev {
+  .group-head .chev,
+  .section-head .chev {
     transition: none;
   }
 }
@@ -312,6 +324,10 @@ p {
 .item.sub {
   padding-left: 38px;
   font-size: 12.5px;
+}
+
+.item.sub.nested {
+  padding-left: 52px;
 }
 
 .side-foot {

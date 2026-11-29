@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSee, menuGroups, moduleAccent, moduleForPath, visibleGroups, type MenuGroup } from './menu';
+import { canSee, menuGroups, menuSections, moduleAccent, moduleForPath, visibleGroups, type MenuGroup } from './menu';
 
 const groups: MenuGroup[] = [
   {
@@ -41,6 +41,25 @@ describe('Finanțe și Contabilitate', () => {
     expect(labels(['Fin.Cash.View'])).toEqual(['menu.finance']);
     expect(labels(['Fin.JournalEntry.View'])).toEqual(['menu.accounting']);
     expect(labels(['Fin.Cash.View', 'Fin.Account.View'])).toEqual(['menu.finance', 'menu.accounting']);
+  });
+});
+
+describe('submeniurile', () => {
+  it('grupează intrările pe submeniu, în ordinea primei apariții', () => {
+    const items = [
+      { id: 'a', label: 'menu.home', path: '/a', icon: '', section: 'menu.bank' },
+      { id: 'b', label: 'menu.home', path: '/b', icon: '', section: 'menu.treasury' },
+      { id: 'c', label: 'menu.home', path: '/c', icon: '', section: 'menu.bank' },
+    ] as const;
+    expect(menuSections(items).map((s) => [s.section, s.items.map((i) => i.id)])).toEqual([
+      ['menu.bank', ['a', 'c']],
+      ['menu.treasury', ['b']],
+    ]);
+  });
+
+  it('fiecare ecran din Finanțe și Contabilitate are submeniul lui', () => {
+    const finance = menuGroups.filter((g) => g.module === 'Finance').flatMap((g) => g.items);
+    expect(finance.filter((i) => i.section === undefined).map((i) => i.id)).toEqual([]);
   });
 });
 

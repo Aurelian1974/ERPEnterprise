@@ -59,7 +59,7 @@ export function ChartOfAccountsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.chartOfAccounts')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.chartsSection')} › {t('menu.chartOfAccounts')}</div>
       <div className="head">
         <div><h1>{t('chart.title')}</h1><div className="sub2">{t('chart.subtitle')}</div></div>
         {canManage && (

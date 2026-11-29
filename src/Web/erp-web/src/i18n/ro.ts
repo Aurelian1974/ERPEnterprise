@@ -2584,6 +2584,8 @@ export const ro = {
   'fx.set.fixed': 'Cursul de reevaluare e cel din ultima zi bancară a lunii, iar diferențele de curs nu se facturează (768 / 668). Schimbarea unei setări se aplică de la salvare; rulările validate nu se recalculează.',
   'fx.set.saved': 'Setările multivalută au fost salvate.',
   'menu.accounting': 'Contabilitate',
+  'menu.chartsSection': 'Planuri de conturi',
+  'menu.entriesSection': 'Note contabile',
   'menu.finance': 'Finanțe',
   'menu.chartOfAccounts': 'Plan de conturi',
   'chart.title': 'Plan de conturi',

@@ -8,6 +8,8 @@ export interface MenuItem {
   readonly icon: string;
   /** Codul modulului din licenta; lipsa = disponibila oricarui utilizator autentificat. */
   readonly module?: string;
+  /** Submeniul din grup (de ex. Trezorerie); lipsa = intrarea sta direct in grup. */
+  readonly section?: TextKey;
   /** Permisiunea de vizualizare a ecranului (o lista = oricare dintre ele); lipsa = fara permisiune speciala. */
   readonly permission?: string | readonly string[];
 }
@@ -55,33 +57,33 @@ export const menuGroups: readonly MenuGroup[] = [
     icon: '▥',
     items: [
       {
-        id: 'treasury-accounts', label: 'menu.treasuryAccounts', path: '/finante/trezorerie/conturi', icon: '', module: 'Finance',
+        id: 'treasury-accounts', label: 'menu.treasuryAccounts', path: '/finante/trezorerie/conturi', icon: '', section: 'menu.treasury', module: 'Finance',
         permission: 'Fin.TreasuryAccount.View',
       },
-      { id: 'cash-desk', label: 'menu.cashDesk', path: '/finante/trezorerie/casa', icon: '', module: 'Finance', permission: 'Fin.Cash.View' },
-      { id: 'cash-register', label: 'menu.cashRegister', path: '/finante/trezorerie/registru', icon: '', module: 'Finance', permission: 'Fin.Cash.View' },
-      { id: 'advances', label: 'menu.advances', path: '/finante/trezorerie/avansuri', icon: '', module: 'Finance', permission: 'Fin.Advance.Manage' },
+      { id: 'cash-desk', label: 'menu.cashDesk', path: '/finante/trezorerie/casa', icon: '', section: 'menu.treasury', module: 'Finance', permission: 'Fin.Cash.View' },
+      { id: 'cash-register', label: 'menu.cashRegister', path: '/finante/trezorerie/registru', icon: '', section: 'menu.treasury', module: 'Finance', permission: 'Fin.Cash.View' },
+      { id: 'advances', label: 'menu.advances', path: '/finante/trezorerie/avansuri', icon: '', section: 'menu.treasury', module: 'Finance', permission: 'Fin.Advance.Manage' },
       {
-        id: 'expense-reports', label: 'menu.expenseReports', path: '/finante/trezorerie/deconturi', icon: '', module: 'Finance',
+        id: 'expense-reports', label: 'menu.expenseReports', path: '/finante/trezorerie/deconturi', icon: '', section: 'menu.treasury', module: 'Finance',
         permission: 'Fin.ExpenseReport.Create',
       },
-      { id: 'bank-statements', label: 'menu.bankStatements', path: '/finante/banca/extrase', icon: '', module: 'Finance', permission: 'Fin.Bank.View' },
-      { id: 'bank-reconcile', label: 'menu.bankReconcile', path: '/finante/banca/extras-de-cont', icon: '', module: 'Finance', permission: 'Fin.Bank.View' },
-      { id: 'payment-orders', label: 'menu.paymentOrders', path: '/finante/banca/ordine-de-plata', icon: '', module: 'Finance', permission: 'Fin.Bank.View' },
-      { id: 'matching-rules', label: 'menu.matchingRules', path: '/finante/banca/reguli', icon: '', module: 'Finance', permission: 'Fin.Bank.View' },
+      { id: 'bank-statements', label: 'menu.bankStatements', path: '/finante/banca/extrase', icon: '', section: 'menu.bank', module: 'Finance', permission: 'Fin.Bank.View' },
+      { id: 'bank-reconcile', label: 'menu.bankReconcile', path: '/finante/banca/extras-de-cont', icon: '', section: 'menu.bank', module: 'Finance', permission: 'Fin.Bank.View' },
+      { id: 'payment-orders', label: 'menu.paymentOrders', path: '/finante/banca/ordine-de-plata', icon: '', section: 'menu.bank', module: 'Finance', permission: 'Fin.Bank.View' },
+      { id: 'matching-rules', label: 'menu.matchingRules', path: '/finante/banca/reguli', icon: '', section: 'menu.bank', module: 'Finance', permission: 'Fin.Bank.View' },
       {
-        id: 'partner-balances', label: 'menu.partnerBalances', path: '/finante/decontari/solduri', icon: '', module: 'Finance',
+        id: 'partner-balances', label: 'menu.partnerBalances', path: '/finante/decontari/solduri', icon: '', section: 'menu.settlements', module: 'Finance',
         permission: 'Fin.PartnerBalance.View',
       },
-      { id: 'allocation', label: 'menu.allocation', path: '/finante/decontari/alocare', icon: '', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
-      { id: 'due-schedule', label: 'menu.dueSchedule', path: '/finante/decontari/scadentar', icon: '', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
-      { id: 'compensations', label: 'menu.compensations', path: '/finante/decontari/compensari', icon: '', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
-      { id: 'commercial-papers', label: 'menu.commercialPapers', path: '/finante/decontari/efecte', icon: '', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
-      { id: 'balance-confirmations', label: 'menu.balanceConfirmations', path: '/finante/decontari/confirmari', icon: '', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
-      { id: 'penalties', label: 'menu.penalties', path: '/finante/decontari/penalitati', icon: '', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
-      { id: 'fx-revaluation', label: 'menu.fxRevaluation', path: '/finante/valuta/reevaluare', icon: '', module: 'Finance', permission: 'Fin.Fx.View' },
-      { id: 'fx-differences', label: 'menu.fxDifferences', path: '/finante/valuta/diferente', icon: '', module: 'Finance', permission: 'Fin.Fx.View' },
-      { id: 'fx-exposure', label: 'menu.fxExposure', path: '/finante/valuta/pozitie', icon: '', module: 'Finance', permission: 'Fin.Fx.View' },
+      { id: 'allocation', label: 'menu.allocation', path: '/finante/decontari/alocare', icon: '', section: 'menu.settlements', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
+      { id: 'due-schedule', label: 'menu.dueSchedule', path: '/finante/decontari/scadentar', icon: '', section: 'menu.settlements', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
+      { id: 'compensations', label: 'menu.compensations', path: '/finante/decontari/compensari', icon: '', section: 'menu.settlements', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
+      { id: 'commercial-papers', label: 'menu.commercialPapers', path: '/finante/decontari/efecte', icon: '', section: 'menu.settlements', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
+      { id: 'balance-confirmations', label: 'menu.balanceConfirmations', path: '/finante/decontari/confirmari', icon: '', section: 'menu.settlements', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
+      { id: 'penalties', label: 'menu.penalties', path: '/finante/decontari/penalitati', icon: '', section: 'menu.settlements', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
+      { id: 'fx-revaluation', label: 'menu.fxRevaluation', path: '/finante/valuta/reevaluare', icon: '', section: 'menu.fx', module: 'Finance', permission: 'Fin.Fx.View' },
+      { id: 'fx-differences', label: 'menu.fxDifferences', path: '/finante/valuta/diferente', icon: '', section: 'menu.fx', module: 'Finance', permission: 'Fin.Fx.View' },
+      { id: 'fx-exposure', label: 'menu.fxExposure', path: '/finante/valuta/pozitie', icon: '', section: 'menu.fx', module: 'Finance', permission: 'Fin.Fx.View' },
     ],
   },
   {
@@ -89,29 +91,29 @@ export const menuGroups: readonly MenuGroup[] = [
     label: 'menu.accounting',
     icon: '▧',
     items: [
-      { id: 'journal-entries', label: 'menu.journalEntries', path: '/finante/contabilitate/note', icon: '', module: 'Finance', permission: 'Fin.JournalEntry.View' },
-      { id: 'posting-queue', label: 'menu.postingQueue', path: '/finante/contabilitate/de-contat', icon: '', module: 'Finance', permission: 'Fin.JournalEntry.View' },
-      { id: 'posting-models', label: 'menu.postingModels', path: '/finante/contabilitate/modele-contare', icon: '', module: 'Finance', permission: 'Fin.PostingModel.View' },
-      { id: 'default-accounts', label: 'menu.defaultAccounts', path: '/finante/contabilitate/conturi-implicite', icon: '', module: 'Finance', permission: 'Fin.Account.View' },
-      { id: 'chart-of-accounts', label: 'menu.chartOfAccounts', path: '/finante/contabilitate/plan-de-conturi', icon: '', module: 'Finance', permission: 'Fin.Account.View' },
-      { id: 'alt-charts', label: 'menu.altCharts', path: '/finante/contabilitate/planuri-alternative', icon: '', module: 'Finance', permission: 'Fin.Account.View' },
-      { id: 'mapping-rules', label: 'menu.mappingRules', path: '/finante/contabilitate/reguli-mapare', icon: '', module: 'Finance', permission: 'Fin.Account.View' },
-      { id: 'mapping-check', label: 'menu.mappingCheck', path: '/finante/contabilitate/verificare-mapare', icon: '', module: 'Finance', permission: 'Fin.Account.View' },
-      { id: 'month-close', label: 'menu.monthClose', path: '/finante/inchideri/luna', icon: '', module: 'Finance', permission: 'Fin.Period.View' },
-      { id: 'reconciliation', label: 'menu.reconciliation', path: '/finante/inchideri/concordante', icon: '', module: 'Finance', permission: 'Fin.Period.View' },
-      { id: 'closing-entries', label: 'menu.closingEntries', path: '/finante/inchideri/note', icon: '', module: 'Finance', permission: 'Fin.Period.View' },
-      { id: 'year-close', label: 'menu.yearClose', path: '/finante/inchideri/anul', icon: '', module: 'Finance', permission: 'Fin.Period.View' },
-      { id: 'trial-balance', label: 'menu.trialBalance', path: '/finante/rapoarte/balanta', icon: '', module: 'Finance', permission: 'Fin.Report.TrialBalance' },
-      { id: 'account-ledger', label: 'menu.accountLedger', path: '/finante/rapoarte/fisa-contului', icon: '', module: 'Finance', permission: 'Fin.Report.TrialBalance' },
-      { id: 'statements', label: 'menu.statements', path: '/finante/rapoarte/situatii-financiare', icon: '', module: 'Finance', permission: 'Fin.Report.Statements' },
-      { id: 'group-balance', label: 'menu.groupBalance', path: '/finante/rapoarte/balanta-de-grup', icon: '', module: 'Finance', permission: 'Fin.Report.Group' },
-      { id: 'defined-reports', label: 'menu.definedReports', path: '/finante/rapoarte/rapoarte-definite', icon: '', module: 'Finance', permission: 'Fin.Report.TrialBalance' },
-      { id: 'tax-calendar', label: 'menu.taxCalendar', path: '/finante/declaratii/calendar', icon: '', module: 'Finance', permission: 'Fin.Tax.View' },
-      { id: 'vat-return', label: 'menu.vatReturn', path: '/finante/declaratii/decont-tva', icon: '', module: 'Finance', permission: 'Fin.Tax.View' },
-      { id: 'vat-journal', label: 'menu.vatJournal', path: '/finante/declaratii/jurnale-tva', icon: '', module: 'Finance', permission: 'Fin.Tax.View' },
-      { id: 'saft', label: 'menu.saft', path: '/finante/declaratii/saf-t', icon: '', module: 'Finance', permission: 'Fin.Tax.View' },
-      { id: 'profit-tax', label: 'menu.profitTax', path: '/finante/declaratii/impozit-profit', icon: '', module: 'Finance', permission: 'Fin.Tax.View' },
-      { id: 'periods', label: 'menu.periods', path: '/finante/contabilitate/perioade', icon: '', module: 'Finance', permission: 'Fin.Period.View' },
+      { id: 'chart-of-accounts', label: 'menu.chartOfAccounts', path: '/finante/contabilitate/plan-de-conturi', icon: '', section: 'menu.chartsSection', module: 'Finance', permission: 'Fin.Account.View' },
+      { id: 'alt-charts', label: 'menu.altCharts', path: '/finante/contabilitate/planuri-alternative', icon: '', section: 'menu.chartsSection', module: 'Finance', permission: 'Fin.Account.View' },
+      { id: 'mapping-rules', label: 'menu.mappingRules', path: '/finante/contabilitate/reguli-mapare', icon: '', section: 'menu.chartsSection', module: 'Finance', permission: 'Fin.Account.View' },
+      { id: 'mapping-check', label: 'menu.mappingCheck', path: '/finante/contabilitate/verificare-mapare', icon: '', section: 'menu.chartsSection', module: 'Finance', permission: 'Fin.Account.View' },
+      { id: 'journal-entries', label: 'menu.journalEntries', path: '/finante/contabilitate/note', icon: '', section: 'menu.entriesSection', module: 'Finance', permission: 'Fin.JournalEntry.View' },
+      { id: 'posting-models', label: 'menu.postingModels', path: '/finante/contabilitate/modele-contare', icon: '', section: 'menu.entriesSection', module: 'Finance', permission: 'Fin.PostingModel.View' },
+      { id: 'posting-queue', label: 'menu.postingQueue', path: '/finante/contabilitate/de-contat', icon: '', section: 'menu.entriesSection', module: 'Finance', permission: 'Fin.JournalEntry.View' },
+      { id: 'default-accounts', label: 'menu.defaultAccounts', path: '/finante/contabilitate/conturi-implicite', icon: '', section: 'menu.entriesSection', module: 'Finance', permission: 'Fin.Account.View' },
+      { id: 'periods', label: 'menu.periods', path: '/finante/contabilitate/perioade', icon: '', section: 'menu.closing', module: 'Finance', permission: 'Fin.Period.View' },
+      { id: 'month-close', label: 'menu.monthClose', path: '/finante/inchideri/luna', icon: '', section: 'menu.closing', module: 'Finance', permission: 'Fin.Period.View' },
+      { id: 'reconciliation', label: 'menu.reconciliation', path: '/finante/inchideri/concordante', icon: '', section: 'menu.closing', module: 'Finance', permission: 'Fin.Period.View' },
+      { id: 'closing-entries', label: 'menu.closingEntries', path: '/finante/inchideri/note', icon: '', section: 'menu.closing', module: 'Finance', permission: 'Fin.Period.View' },
+      { id: 'year-close', label: 'menu.yearClose', path: '/finante/inchideri/anul', icon: '', section: 'menu.closing', module: 'Finance', permission: 'Fin.Period.View' },
+      { id: 'trial-balance', label: 'menu.trialBalance', path: '/finante/rapoarte/balanta', icon: '', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.TrialBalance' },
+      { id: 'account-ledger', label: 'menu.accountLedger', path: '/finante/rapoarte/fisa-contului', icon: '', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.TrialBalance' },
+      { id: 'statements', label: 'menu.statements', path: '/finante/rapoarte/situatii-financiare', icon: '', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.Statements' },
+      { id: 'group-balance', label: 'menu.groupBalance', path: '/finante/rapoarte/balanta-de-grup', icon: '', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.Group' },
+      { id: 'defined-reports', label: 'menu.definedReports', path: '/finante/rapoarte/rapoarte-definite', icon: '', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.TrialBalance' },
+      { id: 'tax-calendar', label: 'menu.taxCalendar', path: '/finante/declaratii/calendar', icon: '', section: 'menu.declarations', module: 'Finance', permission: 'Fin.Tax.View' },
+      { id: 'vat-return', label: 'menu.vatReturn', path: '/finante/declaratii/decont-tva', icon: '', section: 'menu.declarations', module: 'Finance', permission: 'Fin.Tax.View' },
+      { id: 'vat-journal', label: 'menu.vatJournal', path: '/finante/declaratii/jurnale-tva', icon: '', section: 'menu.declarations', module: 'Finance', permission: 'Fin.Tax.View' },
+      { id: 'saft', label: 'menu.saft', path: '/finante/declaratii/saf-t', icon: '', section: 'menu.declarations', module: 'Finance', permission: 'Fin.Tax.View' },
+      { id: 'profit-tax', label: 'menu.profitTax', path: '/finante/declaratii/impozit-profit', icon: '', section: 'menu.declarations', module: 'Finance', permission: 'Fin.Tax.View' },
     ],
   },
   {
@@ -195,6 +197,20 @@ export function moduleForPath(groups: readonly MenuGroup[], pathname: string): s
     }
   }
   return bestModule ?? 'Core';
+}
+
+/** Intrarile grupului pe submeniuri, in ordinea primei aparitii; `section` lipsa = intrari directe in grup. */
+export function menuSections(items: readonly MenuItem[]): { readonly section: TextKey | undefined; readonly items: MenuItem[] }[] {
+  const result: { section: TextKey | undefined; items: MenuItem[] }[] = [];
+  for (const item of items) {
+    const existing = result.find((entry) => entry.section === item.section);
+    if (existing === undefined) {
+      result.push({ section: item.section, items: [item] });
+    } else {
+      existing.items.push(item);
+    }
+  }
+  return result;
 }
 
 export function canSee(item: MenuItem, access: MenuAccess): boolean {

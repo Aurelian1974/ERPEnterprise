@@ -26,7 +26,7 @@ export function MappingCheckPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.mappingCheck')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.chartsSection')} › {t('menu.mappingCheck')}</div>
       <div className="head">
         <div><h1>{t('check.title')}</h1><div className="sub2">{t('check.subtitle')}</div></div>
         <div className="actions"><ChartPicker value={chartId} onChange={setPicked} /></div>

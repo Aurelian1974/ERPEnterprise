@@ -39,7 +39,7 @@ export function PostingModelsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.postingModels')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.entriesSection')} › {t('menu.postingModels')}</div>
       <div className="head"><div><h1>{t('models.title')}</h1><div className="sub2">{t('models.subtitle')}</div></div></div>
       <ErrorBanner message={models.isError ? models.error.message : undefined} />
       <div className="split">

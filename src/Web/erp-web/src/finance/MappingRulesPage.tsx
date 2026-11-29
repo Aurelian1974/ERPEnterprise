@@ -70,7 +70,7 @@ export function MappingRulesPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.mappingRules')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.chartsSection')} › {t('menu.mappingRules')}</div>
       <div className="head">
         <div><h1>{t('map.title')}</h1><div className="sub2">{t('map.subtitle')}</div></div>
         <div className="actions">

@@ -7,12 +7,19 @@ import { Sidebar } from './Sidebar';
 
 const groups: readonly MenuGroup[] = [
   { module: 'Core', label: 'menu.nomenclatures', icon: '▤', items: [{ id: 'p', label: 'menu.partners', path: '/nomenclatoare/parteneri', icon: '' }] },
-  { module: 'Finance', icon: '▥', items: [{ id: 'c', label: 'menu.cashDesk', path: '/finante/trezorerie/casa', icon: '' }] },
+  {
+    module: 'Finance',
+    icon: '▥',
+    items: [
+      { id: 'c', label: 'menu.cashDesk', path: '/finante/trezorerie/casa', icon: '', section: 'menu.treasury' },
+      { id: 'b', label: 'menu.bankStatements', path: '/finante/banca/extrase', icon: '', section: 'menu.bank' },
+    ],
+  },
 ];
 
 const user = { modules: ['Core', 'Finance'], permissions: [] } as unknown as CurrentUser;
 
-const moduleButtons = () => screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-controls'));
+const moduleButtons = () => screen.getAllByRole('button').filter((b) => b.classList.contains('group-head'));
 
 function renderAt(path: string) {
   render(
@@ -45,5 +52,20 @@ describe('meniul lateral', () => {
 
     act(() => core.click());
     expect(core).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('submeniurile modulului se extind separat; e deschis numai cel al ecranului curent', () => {
+    renderAt('/finante/trezorerie/casa');
+
+    const treasury = screen.getByRole('button', { name: 'Trezorerie' });
+    const bank = screen.getByRole('button', { name: 'Bancă' });
+    expect(treasury).toHaveAttribute('aria-expanded', 'true');
+    expect(bank).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('link', { name: 'Casa' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Extrase bancare' })).toBeNull();
+
+    act(() => bank.click());
+    expect(bank).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Extrase bancare' })).toBeVisible();
   });
 });

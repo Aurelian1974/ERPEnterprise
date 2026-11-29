@@ -39,7 +39,7 @@ export function AccountingPeriodsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.periods')}</div>
+      <div className="crumb">{t('menu.accounting')} › {t('menu.closing')} › {t('menu.periods')}</div>
       <div className="head">
         <div><h1>{t('period.title')}</h1><div className="sub2">{t('period.subtitle')}</div></div>
         <div className="actions">

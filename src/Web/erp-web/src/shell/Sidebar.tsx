@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import type { CurrentUser } from '../api/session';
 import { moduleName, t } from '../i18n';
-import { homeItem, menuGroups, moduleAccent, visibleGroups, type MenuGroup } from './menu';
+import { homeItem, menuGroups, menuSections, moduleAccent, visibleGroups, type MenuGroup, type MenuItem } from './menu';
 
 /** Accentul modulului, pus pe grup: intrarea activa il arata ca banda (10, secțiunea 5). */
 function accentStyle(module: string): CSSProperties {
@@ -13,15 +13,23 @@ function groupKey(group: MenuGroup): string {
   return `${group.module}-${group.label ?? ''}`;
 }
 
-/** Ruta curenta e un ecran al grupului (sau o subruta a lui). */
-function containsPath(group: MenuGroup, pathname: string): boolean {
-  return group.items.some((item) => pathname === item.path || pathname.startsWith(`${item.path}/`));
+/** Ruta curenta e unul dintre ecrane (sau o subruta a lui). */
+function containsPath(items: readonly MenuItem[], pathname: string): boolean {
+  return items.some((item) => pathname === item.path || pathname.startsWith(`${item.path}/`));
+}
+
+function MenuLink({ item, nested = false }: { readonly item: MenuItem; readonly nested?: boolean }) {
+  return (
+    <NavLink to={item.path} className={nested ? 'item sub nested' : 'item sub'}>
+      <span className="text">{t(item.label)}</span>
+    </NavLink>
+  );
 }
 
 /** Meniul lateral (macheta 02): Acasa, apoi modulele active cu ecranele permise. */
 export function Sidebar({ user, groups = menuGroups }: { readonly user: CurrentUser; readonly groups?: readonly MenuGroup[] }) {
   const [collapsed, setCollapsed] = useState(false);
-  // Alegerile explicite ale utilizatorului; fara alegere, e deschis numai grupul ecranului curent.
+  // Alegerile explicite ale utilizatorului (grupuri si submeniuri); fara alegere, e deschis numai ce contine ecranul curent.
   const [expanded, setExpanded] = useState<Readonly<Record<string, boolean>>>({});
   const { pathname } = useLocation();
   const visible = visibleGroups(groups, user);
@@ -37,7 +45,7 @@ export function Sidebar({ user, groups = menuGroups }: { readonly user: CurrentU
       {visible.map((group) => {
         const key = groupKey(group);
         const name = group.label === undefined ? moduleName(group.module) : t(group.label);
-        const open = expanded[key] ?? containsPath(group, pathname);
+        const open = expanded[key] ?? containsPath(group.items, pathname);
         const listId = `menu-group-${key}`;
         return (
           <div key={key} className="group" role="group" style={accentStyle(group.module)} aria-label={name}>
@@ -54,11 +62,33 @@ export function Sidebar({ user, groups = menuGroups }: { readonly user: CurrentU
               <span className="chev text" aria-hidden="true" />
             </button>
             <div id={listId} hidden={!open}>
-              {group.items.map((item) => (
-                <NavLink key={item.id} to={item.path} className="item sub">
-                  <span className="text">{t(item.label)}</span>
-                </NavLink>
-              ))}
+              {menuSections(group.items).map(({ section, items }) => {
+                if (section === undefined) {
+                  return items.map((item) => <MenuLink key={item.id} item={item} />);
+                }
+                const sectionKey = `${key}-${section}`;
+                const sectionOpen = expanded[sectionKey] ?? containsPath(items, pathname);
+                const sectionId = `menu-section-${sectionKey.replace(/[^A-Za-z0-9-]/g, '-')}`;
+                return (
+                  <div key={section} role="group" aria-label={t(section)}>
+                    <button
+                      type="button"
+                      className={sectionOpen ? 'item section-head open' : 'item section-head'}
+                      aria-expanded={sectionOpen}
+                      aria-controls={sectionId}
+                      onClick={() => setExpanded({ ...expanded, [sectionKey]: !sectionOpen })}
+                    >
+                      <span className="text">{t(section)}</span>
+                      <span className="chev text" aria-hidden="true" />
+                    </button>
+                    <div id={sectionId} hidden={!sectionOpen}>
+                      {items.map((item) => (
+                        <MenuLink key={item.id} item={item} nested />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         );
