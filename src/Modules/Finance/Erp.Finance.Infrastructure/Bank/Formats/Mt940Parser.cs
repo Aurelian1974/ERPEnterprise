@@ -26,19 +26,28 @@ public sealed partial class Mt940Parser : IStatementParser
             switch (tag)
             {
                 case "20":
+                    // Un extras lung vine pe mai multe pagini (mesaje), cu aceeasi referinta :20: si soldurile intermediare :62M: / :60M:
+                    // (de exemplu Banca Transilvania, :28C: 00041/00001 si 00041/00002): paginile se unesc intr-un singur extras.
+                    var reference = value.Trim();
+                    if (current is not null && current.Reference == reference && current.Intermediate)
+                    {
+                        break;
+                    }
+
                     if (current is not null)
                     {
                         statements.Add(current.Build());
                     }
 
-                    current = new Builder(line);
+                    current = new Builder(line, reference);
                     break;
                 case "25":
                     Require(current, line).Account(value);
                     break;
                 case "28C":
                 case "28":
-                    Require(current, line).StatementNo = Cut(value.Trim(), 35);
+                    // :28C: = numarul extrasului[/numarul paginii]; se pastreaza numarul extrasului.
+                    Require(current, line).StatementNo = Cut(value.Trim().Split('/')[0], 35);
                     break;
                 case "60F":
                 case "60M":
@@ -63,6 +72,7 @@ public sealed partial class Mt940Parser : IStatementParser
                     b.Closing = Balance(value, line, out var date);
                     b.ClosingDate = date;
                     b.Currency ??= value.Trim().Length >= 10 ? value.Trim().Substring(7, 3) : null;
+                    b.Intermediate = tag == "62M";
                     break;
             }
         }
@@ -282,16 +292,47 @@ public sealed partial class Mt940Parser : IStatementParser
         }
         else
         {
-            remittance = flat.Trim();
-            iban = RomanianIban().Match(remittance) is { Success: true } m ? m.Value : null;
+            // Text liber: randurile de 65 de caractere se rup intre cuvinte, deci se lipesc cu spatiu („ANCRI KRON” + „SRL”).
+            remittance = Spaces().Replace(info, " ").Trim();
+            (name, iban, bic) = FreeTextParty(remittance);
         }
 
         return (Cut(name?.Trim(), 200), BankStatementRules.NormalizeIban(iban), Cut(bic?.Trim(), 11), Cut(remittance?.Trim(), 500),
             endToEnd is null or "NOTPROVIDED" ? null : Cut(endToEnd.Trim(), 35));
     }
 
-    [GeneratedRegex(@"^(\{[0-9]:[^}]*\})*\{4:")]
+    /// <summary>
+    /// Contrapartida din textul liber: IBAN-ul gasit in text, BIC-ul care il urmeaza si numele dinaintea lui. Bancile romanesti scriu
+    /// „… &lt;numarul OP-ului, 4 cifre&gt; NUME IBAN BIC  REF: …” (Banca Transilvania); numele e textul dintre ultimul numar de 4 cifre si IBAN.
+    /// </summary>
+    internal static (string? Name, string? Iban, string? Bic) FreeTextParty(string text)
+    {
+        var match = RomanianIban().Match(text);
+        if (!match.Success)
+        {
+            return (null, null, null);
+        }
+
+        var after = text[(match.Index + match.Length)..].TrimStart();
+        var bic = BicToken().Match(after) is { Success: true } b ? b.Groups[1].Value : null;
+        var before = text[..match.Index].TrimEnd();
+        var number = OrderNumber().Matches(before).LastOrDefault();
+        var name = number is null ? null : before[(number.Index + number.Length)..].Trim();
+        return (name is { Length: > 1 and <= 140 } && name.Any(char.IsLetter) ? name : null, match.Value, bic);
+    }
+
+    // Blocurile antetului SWIFT, inclusiv cele imbricate („{3:{108:…}}”), pana la „{4:”.
+    [GeneratedRegex(@"^(\{[0-9A-Z]:(?:[^{}]|\{[^{}]*\})*\})*\{4:")]
     private static partial Regex HeaderPrefix();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+
+    [GeneratedRegex(@"(?<=^|\s)[0-9]{4}(?=\s)")]
+    private static partial Regex OrderNumber();
+
+    [GeneratedRegex(@"^([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)(?:\s|$)")]
+    private static partial Regex BicToken();
 
     [GeneratedRegex(@"^:([0-9]{2}[A-Z]?):")]
     private static partial Regex Tag();
@@ -314,8 +355,13 @@ public sealed partial class Mt940Parser : IStatementParser
     private sealed record Line(DateOnly BookingDate, DateOnly ValueDate, decimal Amount, string Type, string? BankReference, string? CustomerReference,
         string? Info);
 
-    private sealed class Builder(int line)
+    private sealed class Builder(int line, string reference)
     {
+        public string Reference { get; } = reference;
+
+        /// <summary>Pagina curenta s-a incheiat cu un sold intermediar (:62M:): urmeaza o pagina a aceluiasi extras.</summary>
+        public bool Intermediate { get; set; }
+
         public string? Iban { get; private set; }
 
         public string? Currency { get; set; }

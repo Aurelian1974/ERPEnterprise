@@ -96,7 +96,7 @@ public sealed class StatementParserTests
         var statement = Assert.Single(new Mt940Parser().Parse(StatementFiles.Mt940(Iban, "RON", 10_000m, Entries, "245"), null));
 
         Assert.Equal(Iban, statement.AccountIban);
-        Assert.Equal(("RON", "245/1"), (statement.CurrencyCode, statement.StatementNo));
+        Assert.Equal(("RON", "245"), (statement.CurrencyCode, statement.StatementNo));
         Assert.Equal((10_000m, 10_938.10m), (statement.OpeningBalance, statement.ClosingBalance));
         Assert.Equal([1250.50m, -300m, -12.40m], statement.Lines.Select(l => l.Amount));
         var incoming = statement.Lines[0];
@@ -139,6 +139,56 @@ public sealed class StatementParserTests
         var free = Assert.Single(statements[1].Lines);
         Assert.Equal((-5m, ClientIban), (free.Amount, free.CounterpartyIban));
         Assert.Equal("RON", statements[1].CurrencyCode);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F2-A1")]
+    public void Mt940_in_the_banca_transilvania_layout_is_one_statement_over_its_pages_with_the_counterparty_from_the_free_text()
+    {
+        // Forma extraselor BT (anonimizata): antet SWIFT cu bloc imbricat {3:{108:…}}, extrasul pe doua pagini (:28C: 00041/00001, /00002)
+        // legate prin :62M: / :60M:, comisionul si plata cu aceeasi referinta, detaliile :86: text liber rupt pe randuri.
+        var text = $$$"""
+            {1:F01BTRLRO22AXXX00000000000}{2:I940BTRLRO22XXXXN}{3:{108:008MSOG2611900002}}{4:
+            :20:008RONCRT0T05F91202
+            :25:{{{Iban}}}
+            :28C:00041/00001
+            :60F:C260326RON1000,00
+            :61:2603260326D5,00NCHGNONREF//008ZEXA26085030K
+            :86:Comision plata OP
+            REF: 008ZEXA26085030K
+            :61:2603260326D180,00NTRFNONREF//008ZEXA26085030K
+            :86:Plata OP inter - canal electronic /ROC/FF 8181 5213 FURNIZOR
+            TEST S.R.L. {{{ClientIban}}} BTRLRO22  REF: 008ZEXA26085030K
+            :62M:C260326RON815,00
+            -}
+            {1:F01BTRLRO22AXXX00000000000}{2:I940BTRLRO22XXXXN}{3:{108:008MSOG2611900002}}{4:
+            :20:008RONCRT0T05F91202
+            :25:{{{Iban}}}
+            :28C:00041/00002
+            :60M:C260326RON815,00
+            :61:2603260326D15,00NTRFNONREF//008ZEXA2608502KO
+            :86:Plata Instant AVANS SPRE DECONTARE 5211 POPESCU ION
+            {{{ClientIban}}} BTRLRO22  REF: 008ZEXA2608502KO
+            :62F:C260326RON800,00
+            :64:C260326RON800,00
+            -}
+            """;
+
+        var statement = Assert.Single(new Mt940Parser().Parse(Encoding.UTF8.GetBytes(text), null));
+
+        Assert.Equal((Iban, "00041", "RON"), (statement.AccountIban, statement.StatementNo, statement.CurrencyCode));
+        Assert.Equal((1000m, 800m), (statement.OpeningBalance, statement.ClosingBalance));
+        Assert.Equal([-5m, -180m, -15m], statement.Lines.Select(l => l.Amount));
+        var fee = statement.Lines[0];
+        Assert.Equal(("NCHG", "008ZEXA26085030K", (string?)null), (fee.BankTransactionCode, fee.BankReference, fee.CounterpartyIban));
+        var payment = statement.Lines[1];
+        Assert.Equal(("FURNIZOR TEST S.R.L.", ClientIban, "BTRLRO22"), (payment.CounterpartyName, payment.CounterpartyIban, payment.CounterpartyBic));
+        Assert.Contains("5213 FURNIZOR TEST S.R.L.", payment.RemittanceInfo, StringComparison.Ordinal);
+        Assert.Equal("POPESCU ION", statement.Lines[2].CounterpartyName);
+        // Referinta repetata (comision + plata) primeste la import o referinta calculata, stabila la reimport.
+        var references = BankStatementRules.References(1, statement.Lines);
+        Assert.Equal(3, references.Distinct().Count());
+        Assert.Equal(references, BankStatementRules.References(1, statement.Lines));
     }
 
     [Fact]
