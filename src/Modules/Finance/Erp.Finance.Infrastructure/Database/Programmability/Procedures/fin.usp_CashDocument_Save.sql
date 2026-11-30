@@ -142,8 +142,9 @@ BEGIN
     END;
 
     INSERT INTO fin.CashDocumentLine (CashDocumentId, LineNumber, TreasuryOperationTypeId, Amount, AmountRon, CounterTreasuryAccountId, SettlementRef,
-        CostCenterId, ProjectId, Note)
-    SELECT @Id, LineNumber, TreasuryOperationTypeId, Amount, AmountRon, CounterTreasuryAccountId, SettlementRef, CostCenterId, ProjectId, Note
+        CostCenterId, ProjectId, Note, GlAccountCode)
+    SELECT @Id, LineNumber, TreasuryOperationTypeId, Amount, AmountRon, CounterTreasuryAccountId, SettlementRef, CostCenterId, ProjectId, Note,
+        GlAccountCode
     FROM @Lines;
 
     SELECT Id, RowVersion FROM fin.CashDocument WHERE Id = @Id;

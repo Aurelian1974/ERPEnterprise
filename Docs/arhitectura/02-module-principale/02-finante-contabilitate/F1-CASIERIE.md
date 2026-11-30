@@ -106,7 +106,7 @@ Formularele tipizate și conținutul lor minim urmează OMFP 2634/2015 privind d
 
 **Antet** (`CashDocument`): `CompanyId`, `TreasuryAccountId`, `Kind`, `Number` (alocat la validare), `DocumentDate`, `AccountingDate` (egală cu data documentului; casa nu acceptă date contabile diferite), `PartnerId` sau `EmployeeId` sau `PersonName` + `PersonIdDocument` (pentru persoane fără fișă de partener; datele de identitate se criptează, `SP-20`), `CurrencyCode` (moneda casei), `ExchangeRate` și `RateDate` (BNR din ziua documentului, 02.01 fluxul 4.3; 1 pentru lei), `TotalAmount`, `TotalAmountRon`, `Description`, `Status`, `CashRegisterDayId`, `ReversalOfId` / `ReversedById`, `ExpenseReportId`, `CashAdvanceId`, `PublicId`, `IdempotencyKey`.
 
-**Linie** (`CashDocumentLine`, `bigint`): `TreasuryOperationTypeId`, `Amount`, `AmountRon`, `CounterTreasuryAccountId` (la depuneri și ridicări), `SettlementRef` (referința facturii indicate de utilizator: tip document + id + număr, folosită de F3 la alocare), `CostCenterId`, `ProjectId` (dimensiuni din Nucleu), `Note`.
+**Linie** (`CashDocumentLine`, `bigint`): `TreasuryOperationTypeId`, `Amount`, `AmountRon`, `CounterTreasuryAccountId` (la depuneri și ridicări), `SettlementRef` (referința facturii indicate de utilizator: tip document + id + număr, folosită de F3 la alocare), `CostCenterId`, `ProjectId` (dimensiuni din Nucleu, transmise pe nota contabilă), `Note`, `GlAccountCode` (contul contabil corespondent ales pe linie, primul nivel din lanțul de rezolvare, `GlAccountOverride` din C2 3.3; obligatoriu la validare când tipul de operațiune nu are cont corespondent, de exemplu `INC-DIVERSE` și `PLATA-DIVERSE`, altfel `FIN_CASH_LINE_ACCOUNT_REQUIRED`; adăugat pe 30.11.2026).
 
 Reguli:
 
@@ -272,7 +272,7 @@ Toate moștenesc `IntegrationEvent` din `Erp.Core.Contracts` (02.01, secțiunea 
 
 | Eveniment | Când | Conținut (pe lângă anvelop) | Consumatori |
 | --- | --- | --- | --- |
-| `IncasareInregistrata` v1 | Validarea unei chitanțe sau dispoziții de încasare (în F2: și a unei încasări bancare) | `TreasuryAccountId`, `TreasuryKind`, `DocumentType`, `DocumentId`, `Number`, `DocumentDate`, `PartnerId`, `EmployeeId`, `CurrencyCode`, `ExchangeRate`, `TotalAmount`, `TotalAmountRon`, lista `{LineId, OperationTypeCode, Amount, AmountRon, SettlementRef, CounterTreasuryAccountId}` | Vânzări, CRM, partea contabilă (alocarea F3 se face sincron, în aceeași tranzacție) |
+| `IncasareInregistrata` v1 | Validarea unei chitanțe sau dispoziții de încasare (în F2: și a unei încasări bancare) | `TreasuryAccountId`, `TreasuryKind`, `DocumentType`, `DocumentId`, `Number`, `DocumentDate`, `PartnerId`, `EmployeeId`, `CurrencyCode`, `ExchangeRate`, `TotalAmount`, `TotalAmountRon`, lista `{LineId, OperationTypeCode, Amount, AmountRon, SettlementRef, CounterTreasuryAccountId, CostCenterId, ProjectId, GlAccountCode}` (ultimele trei adăugate pe 30.11.2026, opționale) | Vânzări, CRM, partea contabilă (alocarea F3 se face sincron, în aceeași tranzacție) |
 | `PlataInregistrata` v1 | Validarea unei dispoziții de plată (în F2: și a unei plăți bancare) | Idem | F3, Achiziții, partea contabilă |
 | `DocumentTrezorerieStornat` v1 | Validarea unui storno | `OriginalDocumentId`, `ReversalDocumentId`, `DocumentDate` | F3, partea contabilă |
 | `RegistruCasaInchis` v1 | Închiderea unei zile | `TreasuryAccountId`, `Day`, `OpeningBalance`, `TotalIn`, `TotalOut`, `ClosingBalance` | Raportare, partea contabilă |
@@ -572,6 +572,7 @@ Coduri de eroare. Plaja modulului e `51000–51999` (`SP-04`); o împart pe sub-
 | 51018 | `FIN_ADVANCE_OVERDUE_UNCONFIRMED` | 409 | Angajatul are un avans nedecontat după termen, iar avertizarea nu a fost confirmată |
 | 51019 | `FIN_EXPENSE_REPORT_SELF_APPROVAL` | 403 | Aprobarea propriului decont, cu separarea sarcinilor activă |
 | 51020 | `FIN_EXPENSE_REPORT_ADVANCE_MISMATCH` | 409 | Decontul referă un avans al altui angajat sau deja decontat |
+| — | `FIN_CASH_LINE_ACCOUNT_REQUIRED` | 409 | Validarea unei linii fără cont contabil, pe un tip de operațiune fără cont corespondent (din C#, 30.11.2026) |
 
 Conformitate: schema și procedurile respectă `SQL-01`–`SQL-25`, `SP-01`–`SP-21` și `MIG-01`–`MIG-07`. `CashDocument` folosește `int` (antet), liniile și jurnalul de verificări `bigint` (`SQL-13`). Abateri: niciuna.
 

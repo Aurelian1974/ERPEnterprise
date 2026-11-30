@@ -26,7 +26,7 @@ BEGIN
 
     SELECT l.Id, l.LineNumber, l.TreasuryOperationTypeId, t.Code AS OperationTypeCode, t.Name AS OperationTypeName, t.Direction,
            t.CashLimitCategory, l.Amount, l.AmountRon, l.CounterTreasuryAccountId, ca.Code AS CounterTreasuryAccountCode, l.SettlementRef,
-           l.CostCenterId, l.ProjectId, l.Note
+           l.CostCenterId, l.ProjectId, l.Note, l.GlAccountCode, t.CounterGlAccountCode AS OperationCounterGlAccountCode
     FROM fin.CashDocumentLine AS l
     JOIN fin.CashDocument AS d ON d.Id = l.CashDocumentId
     JOIN fin.TreasuryOperationType AS t ON t.Id = l.TreasuryOperationTypeId

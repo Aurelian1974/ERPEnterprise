@@ -36,8 +36,9 @@ BEGIN
     SET @ReversalId = SCOPE_IDENTITY();
 
     INSERT INTO fin.CashDocumentLine (CashDocumentId, LineNumber, TreasuryOperationTypeId, Amount, AmountRon, CounterTreasuryAccountId, SettlementRef,
-        CostCenterId, ProjectId, Note)
-    SELECT @ReversalId, LineNumber, TreasuryOperationTypeId, -Amount, -AmountRon, CounterTreasuryAccountId, SettlementRef, CostCenterId, ProjectId, Note
+        CostCenterId, ProjectId, Note, GlAccountCode)
+    SELECT @ReversalId, LineNumber, TreasuryOperationTypeId, -Amount, -AmountRon, CounterTreasuryAccountId, SettlementRef, CostCenterId, ProjectId, Note,
+        GlAccountCode
     FROM fin.CashDocumentLine WHERE CashDocumentId = @CashDocumentId;
 
     DECLARE @ReversalVersion binary(8) = (SELECT RowVersion FROM fin.CashDocument WHERE Id = @ReversalId);

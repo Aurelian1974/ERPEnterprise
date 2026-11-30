@@ -140,7 +140,8 @@ public static class PostingAdapters
     {
         var components = lines.Select(l => new AccountingComponent("Amount", l.Amount, l.AmountRon)
         {
-            TreasuryAccountId = treasuryAccountId, OperationTypeCode = l.OperationTypeCode,
+            TreasuryAccountId = treasuryAccountId, OperationTypeCode = l.OperationTypeCode, GlAccountOverride = l.GlAccountCode,
+            CostCenterId = l.CostCenterId, ProjectId = l.ProjectId,
             SourceLineRef = l.LineId.ToString(System.Globalization.CultureInfo.InvariantCulture),
         }).ToList();
         var payload = new AccountingPayload(documentType, number, date, date, currency, rate, [], components)

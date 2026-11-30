@@ -479,7 +479,7 @@ Tiparul comun: listă cu filtre → fișă cu tab-uri → istoric (`UI-08`). Mac
 | Notă manuală | Editor de linii cu verificarea echilibrului și a dimensiunilor în timp real, justificativ, efectul în planurile alternative | `c2-02-nota-manuala` |
 | Modele de contare | Evenimentele cu variantele lor; liniile variantei (componentă, parte, cheie, grupare); simulare pe un document real | `c2-03-modele-de-contare` |
 | De contat | Coada de contare grupată pe motiv, cu lanțul încercat și linkul spre configurarea care lipsește | `c2-04-de-contat` |
-| Conturi implicite | Rolurile conturilor pe firmă, cu condițiile lor (`401.01` interni, `401.02` UE...) și conturile pe grupe de articole | `c2-05-conturi-implicite` |
+| Conturi implicite | Rolurile conturilor pe firmă, cu condițiile lor (`401.01` interni, `401.02` UE...) și conturile pe grupe de articole; centrul de cost implicit al firmei (`Fin.Posting.DefaultCostCenterId`, API `/api/finance/posting-defaults`, adăugat pe 30.11.2026) | `c2-05-conturi-implicite` |
 
 ## 12. Criterii de acceptare și teste cheie
 

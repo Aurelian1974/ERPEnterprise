@@ -42,7 +42,7 @@ public sealed class CashDocumentIntegrationTests : FinanceTestBase, IClassFixtur
     private async Task<FinanceSaved> Draft(int account, CashDocumentKind kind, DateOnly day, string operation, string amount, int? partnerId = null,
         int? employeeId = null, string? personName = null, int? counterAccount = null, int? companyId = null) =>
         await Send(new SaveCashDocument(null, account, kind, day, partnerId, employeeId, personName, personName is null ? null : "CI XB 123456", null, null,
-            [new CashLineInput(await OperationType(operation), amount, counterAccount, null, null, null, null)], null), Cashier, companyId);
+            [new CashLineInput(await OperationType(operation), amount, counterAccount, null, null, null, null, DiverseAccount(operation))], null), Cashier, companyId);
 
     private async Task<CashValidatedDto> Validate(FinanceSaved draft, bool confirm = false, int? companyId = null) =>
         await Send(new ValidateCashDocument(draft.Id, draft.RowVersion, confirm), Cashier, companyId);
@@ -229,6 +229,40 @@ public sealed class CashDocumentIntegrationTests : FinanceTestBase, IClassFixtur
         Assert.Equal(("Finance.Receipt", validated.Number, 123.45m, Database.LegalPartnerId), (root.GetProperty("documentType").GetString(),
             root.GetProperty("number").GetString(), root.GetProperty("totalAmountRon").GetDecimal(), root.GetProperty("partnerId").GetInt32()));
         Assert.Equal("INC-CLIENT", root.GetProperty("lines")[0].GetProperty("operationTypeCode").GetString());
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F1-3.3")]
+    public async Task Other_receipts_need_the_account_on_the_line_and_carry_it_with_the_cost_center_to_the_event()
+    {
+        var account = await NewCash();
+        var type = await OperationType("INC-DIVERSE");
+        var center = await Query<int>("""
+            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@Company, 'COST_CENTER', @Code, N'Sediu', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Company = Database.CompanyId, Code = Unique("CC") });
+
+        // Fara cont pe linie, tipul fara cont corespondent nu se valideaza (nota nu s-ar putea genera).
+        var bare = await Send(new SaveCashDocument(null, account, CashDocumentKind.CashIn, Day1, null, null, null, null, null, null,
+            [new CashLineInput(type, "40", null, null, null, null, null)], null), Cashier);
+        var refused = await Assert.ThrowsAsync<ErpException>(() => Validate(bare));
+        Assert.Equal("FIN_CASH_LINE_ACCOUNT_REQUIRED", refused.Code);
+
+        // Un cont inexistent in plan e refuzat la salvare.
+        await Assert.ThrowsAsync<ErpException>(async () => await Send(new SaveCashDocument(null, account, CashDocumentKind.CashIn, Day1, null, null, null,
+            null, null, null, [new CashLineInput(type, "40", null, null, center, null, null, "999999")], null), Cashier));
+
+        var draft = await Send(new SaveCashDocument(null, account, CashDocumentKind.CashIn, Day1, null, null, null, null, null, null,
+            [new CashLineInput(type, "40", null, null, center, null, null, "7588")], null), Cashier);
+        var line = Assert.Single((await Send(new GetCashDocument(draft.Id), Cashier)).Lines);
+        Assert.Equal(("7588", (int?)center), (line.GlAccountCode, line.CostCenterId));
+
+        var validated = await Validate(draft);
+        var payload = await Query<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%IncasareInregistrata' AND Payload LIKE @Pattern",
+            new { Pattern = $"%\"documentId\":{validated.CashDocumentId},%" });
+        using var json = JsonDocument.Parse(payload);
+        var eventLine = json.RootElement.GetProperty("lines")[0];
+        Assert.Equal(("7588", center), (eventLine.GetProperty("glAccountCode").GetString(), eventLine.GetProperty("costCenterId").GetInt32()));
     }
 
     [Fact]

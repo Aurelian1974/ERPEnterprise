@@ -40,11 +40,13 @@ describe('casa (machetele f1-02, f1-03)', () => {
     const values = {
       kind: CashKind.Receipt, treasuryAccountId: 3, documentDate: '13.11.2026', payer: 'person' as const, partnerId: 12, employeeId: null,
       personName: 'Popescu Maria', personIdDocument: 'CI XB 123456', description: '', openingAmount: '',
-      lines: [{ operationTypeId: 1, amount: '412.50', counterTreasuryAccountId: null, settlementRef: 'FV EXD 10244', note: '' }],
+      lines: [{ operationTypeId: 1, amount: '412.50', counterTreasuryAccountId: null, settlementRef: 'FV EXD 10244', note: '', glAccountCode: '7588',
+        costCenterId: 5, projectId: null }],
     };
     expect(toCashBody(values, undefined)).toMatchObject({
       id: null, documentDate: '2026-11-13', partnerId: null, personName: 'Popescu Maria', personIdDocument: 'CI XB 123456', description: null,
-      openingAmount: null, lines: [{ operationTypeId: 1, amount: '412.50', settlementRef: 'FV EXD 10244', note: null }],
+      openingAmount: null, lines: [{ operationTypeId: 1, amount: '412.50', settlementRef: 'FV EXD 10244', note: null, glAccountCode: '7588', costCenterId: 5,
+        projectId: null }],
     });
     expect(toCashBody({ ...values, kind: CashKind.OpeningBalance, payer: 'none', openingAmount: '1500,5' }, undefined)).toMatchObject({
       personName: null, openingAmount: '1500.5', lines: [],

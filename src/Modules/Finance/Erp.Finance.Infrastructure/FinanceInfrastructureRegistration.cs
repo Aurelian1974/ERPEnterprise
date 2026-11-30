@@ -100,6 +100,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Periods.AccountingPeriodGuard>();
         services.AddScoped<Application.Accounting.IJournalEntryStore, Accounting.JournalEntryStore>();
         services.AddScoped<Application.Accounting.IPostingStore, Accounting.PostingStore>();
+        services.AddScoped<Application.Accounting.IPostingDefaultsStore, Accounting.PostingDefaultsStore>();
         services.AddScoped<Application.Accounting.PostingService>();
         services.AddScoped<Contracts.Accounting.IEventAccountingPort, Application.Accounting.EventAccountingPort>();
         services.AddTransient<Accounting.PostingQueueRetry>();

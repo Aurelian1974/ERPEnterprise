@@ -35,7 +35,7 @@ public sealed class CashRegisterIntegrationTests : FinanceTestBase, IClassFixtur
     {
         var type = await Query<int>("SELECT Id FROM fin.TreasuryOperationType WHERE Code = @Code", new { Code = operation });
         return await Send(new SaveCashDocument(null, account, kind, day, null, null, null, null, null, null,
-            [new CashLineInput(type, amount, null, null, null, null, null)], null), Database.CashierId);
+            [new CashLineInput(type, amount, null, null, null, null, null, DiverseAccount(operation))], null), Database.CashierId);
     }
 
     private async Task Validated(int account, DateOnly day, CashDocumentKind kind, string operation, string amount)

@@ -32,7 +32,7 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
             [new TreasuryCashierInput(Database.CashierId, true, null, null)], null))).Id;
         var type = await Query<int>("SELECT Id FROM fin.TreasuryOperationType WHERE Code = N'INC-DIVERSE'");
         var draft = await Send(new SaveCashDocument(null, account, CashDocumentKind.CashIn, new DateOnly(2026, 11, 2), null, null, null, null, null, null,
-            [new CashLineInput(type, "10000", null, null, null, null, null)], null), Database.CashierId);
+            [new CashLineInput(type, "10000", null, null, null, null, null, "7588")], null), Database.CashierId);
         await Send(new ValidateCashDocument(draft.Id, draft.RowVersion), Database.CashierId);
         return account;
     }

@@ -4,6 +4,39 @@
  */
 
 export interface paths {
+    "/api/antiforgery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/me": {
         parameters: {
             query?: never;
@@ -3620,6 +3653,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/posting-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPostingDefaults"];
+        put: operations["SavePostingDefaults"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/periods": {
         parameters: {
             query?: never;
@@ -3828,6 +3877,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/posting-queue/in-transit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPostingInTransit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/posting-queue/post-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PostInTransitNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/posting-queue/{id}/ignore": {
         parameters: {
             query?: never;
@@ -3902,6 +3983,22 @@ export interface paths {
         get: operations["GetPostingModel"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/posting-models/{id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreatePostingVariant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5556,87 +5653,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/antiforgery": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/account/two-factor": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetTwoFactorStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/account/two-factor/enable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["EnableTwoFactor"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/account/two-factor/disable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["DisableTwoFactor"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/inventory/warehouses": {
         parameters: {
             query?: never;
@@ -6821,30 +6837,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/finance/posting-models/{id}/variants": {
+    "/api/account/two-factor": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post: operations["CreatePostingVariant"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/finance/posting-queue/in-transit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetPostingInTransit"];
+        get: operations["GetTwoFactorStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6853,7 +6853,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/finance/posting-queue/post-now": {
+    "/api/account/two-factor/enable": {
         parameters: {
             query?: never;
             header?: never;
@@ -6862,7 +6862,23 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["PostInTransitNow"];
+        post: operations["EnableTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/two-factor/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DisableTwoFactor"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6873,6 +6889,79 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptGapBody: {
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AccountDimensionDto: {
+            dimensionType: string;
+            dimensionName: string;
+            /** Format: uint8 */
+            mode: number;
+            fromCode: string;
+            isInherited: boolean;
+        };
+        AccountingPeriodDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            periodNo: number;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            status: components["schemas"]["PeriodState"];
+            isImported: boolean;
+            /** Format: date-time */
+            softClosedAt: null | string;
+            softClosedByName: null | string;
+            /** Format: date-time */
+            closedAt: null | string;
+            closedByName: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AccountKeyDto: {
+            code: string;
+            name: string;
+            chain: string;
+        };
+        AccountLedgerDto: {
+            accountCode: string;
+            accountName: null | string;
+            /** Format: uint8 */
+            accountType: null | number;
+            opening: string;
+            periodDebit: string;
+            periodCredit: string;
+            closing: string;
+            /** Format: int32 */
+            lineCount: number;
+            lines: components["schemas"]["LedgerLineDto"][];
+        };
+        AccountNameHistoryDto: {
+            name: string;
+            /** Format: date-time */
+            validFrom: string;
+            /** Format: date-time */
+            validTo: string;
+            changedByName: null | string;
+        };
+        AccountRoleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: null | number;
+            role: string;
+            /** Format: uint8 */
+            partnerKind: null | number;
+            currencyCode: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+        };
         AddressTypeDto: {
             /** Format: int32 */
             id: number;
@@ -6884,6 +6973,565 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: string;
+        };
+        AdvanceLookupsDto: {
+            employees: components["schemas"]["CashEmployeeOptionDto"][];
+            cashAccounts: components["schemas"]["CashAccountOptionDto"][];
+            expenseTypes: components["schemas"]["ExpenseTypeOptionDto"][];
+        };
+        AdvancePurpose: number;
+        AdvanceStatus: number;
+        AllocateManually: {
+            /** Format: int32 */
+            partnerId: number;
+            role: components["schemas"]["PartnerRole"];
+            pairs: components["schemas"]["AllocationPairInput"][];
+            /** @default false */
+            confirmWarnings: boolean;
+        };
+        AllocationPairInput: {
+            /** Format: int64 */
+            debitOpenItemId: number;
+            /** Format: int64 */
+            creditOpenItemId: number;
+            amount: string;
+            crossRate?: null | string;
+        };
+        AllocationsCreatedDto: {
+            allocationIds: number[];
+            closedOpenItemIds: number[];
+        };
+        AllocationSource: number;
+        AltAccountRefDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
+        AltChartCompanyDto: {
+            /** Format: int32 */
+            companyId: number;
+            companyName: string;
+        };
+        AltChartDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: uint8 */
+            purpose: null | number;
+            languageCode: string;
+            requireCompleteMapping: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            accountCount: number;
+            /** Format: int32 */
+            ruleCount: number;
+            companies: components["schemas"]["AltChartCompanyDto"][];
+        };
+        AltMonthDto: {
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+            /** Format: int32 */
+            lineCount: number;
+            isFrozen: boolean;
+        };
+        AltMonthResultDto: {
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: int32 */
+            unmappedCount: number;
+        };
+        AltRecalculationDto: {
+            recalculated: components["schemas"]["AltMonthResultDto"][];
+            skippedFrozen: components["schemas"]["AltMonthDto"][];
+        };
+        AnafCompanyDto: {
+            fiscalCode: string;
+            name: string;
+            tradeRegisterNo: null | string;
+            vatPayer: boolean;
+            vatOnCollection: boolean;
+            anafInactive: boolean;
+            splitVat: boolean;
+            eInvoiceRegistered: boolean;
+            registrationState: null | string;
+            address: null | string;
+            city: null | string;
+            countyCode: null | string;
+            postalCode: null | string;
+            phone: null | string;
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        ApprovalDecision: number;
+        ApprovalRuleDto: {
+            /** Format: int32 */
+            level: number;
+            thresholdRon: string;
+            /** Format: uint8 */
+            basis: number;
+            /** Format: int32 */
+            approverRoleId: number;
+            approverRoleCode: string;
+            approverRoleName: string;
+        };
+        ApprovalRuleInput: {
+            /** Format: int32 */
+            level: number;
+            thresholdRon: string;
+            /** Format: uint8 */
+            basis: number;
+            /** Format: int32 */
+            approverRoleId: number;
+        };
+        ApprovalRulesDto: {
+            rules: components["schemas"]["ApprovalRuleDto"][];
+            roles: components["schemas"]["RoleOptionDto"][];
+        };
+        ApprovePaymentOrders: {
+            orders: components["schemas"]["PaymentOrderVersion"][];
+        };
+        ApprovePenaltyCalculation: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ApproveStockDocument: {
+            /** Format: int32 */
+            id: number;
+            approve: boolean;
+            note: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AttachCompensationScan: {
+            /** Format: int32 */
+            id: number;
+            fileName: string;
+            /** Format: byte */
+            content: string;
+        };
+        AuditEntryDetailDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: int32 */
+            userId: number;
+            userName: string;
+            login: string;
+            /** Format: int32 */
+            companyId: null | number;
+            companyName: null | string;
+            action: string;
+            entityType: string;
+            /** Format: int64 */
+            entityId: null | number;
+            recordLabel: null | string;
+            changes: null | string;
+            previousChanges: null | string;
+            /** Format: date-time */
+            previousAt: null | string;
+            ipAddress: null | string;
+            /** Format: uuid */
+            correlationId: string;
+        };
+        AuditEntryItemDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: int32 */
+            userId: number;
+            userName: string;
+            action: string;
+            entityType: string;
+            /** Format: int64 */
+            entityId: null | number;
+            recordLabel: null | string;
+            companyName: null | string;
+            isFirst: boolean;
+        };
+        AuditPageDto: {
+            entries: components["schemas"]["AuditEntryItemDto"][];
+            /** Format: int32 */
+            total: number;
+            allCompanies: boolean;
+            users: components["schemas"]["UserOptionDto"][];
+            entityTypes: string[];
+            actions: string[];
+        };
+        AutoAllocationMode: number;
+        BalanceCheckDto: {
+            name: string;
+            passed: boolean;
+            difference: string;
+        };
+        BalanceConfirmationBatchDto: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            /** Format: date */
+            asOfDate: string;
+            role: null | components["schemas"]["PartnerRole"];
+            minBalance: string;
+            /** Format: date-time */
+            sentAt: null | string;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            confirmed: number;
+            /** Format: int32 */
+            contested: number;
+            /** Format: int32 */
+            unanswered: number;
+        };
+        BalanceConfirmationDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            batchId: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            fiscalCode: null | string;
+            role: components["schemas"]["PartnerRole"];
+            number: string;
+            /** Format: date */
+            asOfDate: string;
+            ourBalance: string;
+            /** Format: int32 */
+            generatedAttachmentId: null | number;
+            /** Format: date-time */
+            sentAt: null | string;
+            sentTo: null | string;
+            status: components["schemas"]["ConfirmationStatus"];
+            /** Format: date */
+            responseDate: null | string;
+            partnerBalance: null | string;
+            difference: null | string;
+            responseNote: null | string;
+            /** Format: int32 */
+            responseAttachmentId: null | number;
+            isResolved: boolean;
+            email: null | string;
+            /** Format: uint8 */
+            emailStatus: null | number;
+            emailError: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        BalanceConfirmationsDto: {
+            batches: components["schemas"]["BalanceConfirmationBatchDto"][];
+            items: components["schemas"]["BalanceConfirmationDto"][];
+        };
+        BalanceConfirmationsSent: {
+            /** Format: int32 */
+            sent: number;
+            withoutEmail: string[];
+        };
+        BankAccountLookupDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            kind: number;
+            currencyCode: string;
+            /** Format: int32 */
+            bankFormatProfileId?: null | number;
+            importFolder?: null | string;
+        };
+        BankAccountOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
+        BankFormatBody: {
+            /** Format: int32 */
+            bankFormatProfileId: null | number;
+            importFolder: null | string;
+        };
+        BankFormatProfileDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            bankBic: null | string;
+            statementFormat: components["schemas"]["StatementFormat"];
+            csvMapping: null | string;
+            paymentFormat: components["schemas"]["PaymentFileFormat"];
+            paymentMapping: null | string;
+            /** Format: int16 */
+            maxRemittanceLength: number;
+            isSystem: boolean;
+            isActive: boolean;
+            /** Format: int32 */
+            accountCount: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        BankImportResultDto: {
+            statements: components["schemas"]["ImportedStatementDto"][];
+        };
+        BankLineDetailDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            bankStatementId: number;
+            statementNo: null | string;
+            /** Format: int32 */
+            lineNumber: number;
+            /** Format: date */
+            bookingDate: string;
+            /** Format: date */
+            valueDate: null | string;
+            amount: string;
+            counterpartyName: null | string;
+            counterpartyIban: null | string;
+            remittanceInfo: null | string;
+            endToEndId: null | string;
+            bankReference: string;
+            matchStatus: components["schemas"]["BankLineMatchStatus"];
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            currencyCode: string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            parts: components["schemas"]["BankLinePartDto"][];
+            /** Format: byte */
+            rowVersion: string;
+            suggestions?: components["schemas"]["BankSuggestionDto"][];
+        };
+        BankLineMatchStatus: number;
+        BankLinePartDto: {
+            /** Format: int16 */
+            partNumber: number;
+            /** Format: int32 */
+            operationTypeId: number;
+            operationTypeCode: string;
+            operationTypeName: string;
+            amount: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: int32 */
+            employeeId: null | number;
+            settlementRef: null | string;
+            /** Format: int32 */
+            paymentOrderId: null | number;
+            /** Format: int32 */
+            cashDocumentId: null | number;
+            /** Format: int32 */
+            counterTreasuryAccountId: null | number;
+            budgetObligationRef: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            note: null | string;
+        };
+        BankLinePartInput: {
+            /** Format: int32 */
+            operationTypeId: number;
+            amount: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            employeeId: null | number;
+            settlementRef: null | string;
+            /** Format: int32 */
+            cashDocumentId: null | number;
+            /** Format: int32 */
+            counterTreasuryAccountId: null | number;
+            budgetObligationRef: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            note: null | string;
+            /** Format: int32 */
+            paymentOrderId?: null | number;
+            /** Format: int32 */
+            cardSettlementExpectedId?: null | number;
+        };
+        BankLineSaved: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        BankLineValidationResult: {
+            /** Format: int64 */
+            id: number;
+            validated: boolean;
+            errorCode: null | string;
+            message: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        BankLineVersion: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        BankLookupsDto: {
+            operationTypes: components["schemas"]["BankOperationTypeDto"][];
+            accounts: components["schemas"]["BankAccountLookupDto"][];
+        };
+        BankOperationTypeDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            direction: number;
+            requiresPartner: boolean;
+            requiresEmployee: boolean;
+            requiresCounterAccount: boolean;
+        };
+        BankReconciliationDto: {
+            /** Format: int32 */
+            treasuryAccountId: number;
+            accountCode: string;
+            accountName: string;
+            currencyCode: string;
+            /** Format: int32 */
+            bankStatementId: null | number;
+            statementNo: null | string;
+            /** Format: date */
+            statementDate: null | string;
+            statementBalance: null | string;
+            unconfirmedAmount: string;
+            bookBalance: null | string;
+            /** Format: int32 */
+            openLineCount: number;
+            lines: components["schemas"]["ReconciliationLineDto"][];
+            unconfirmedOrders: components["schemas"]["UnconfirmedOrderDto"][];
+            operationTypes: components["schemas"]["BankOperationTypeDto"][];
+            accounts: components["schemas"]["BankAccountOptionDto"][];
+        };
+        BankStatementDetailDto: {
+            statement: components["schemas"]["BankStatementItemDto"];
+            fileName: null | string;
+            gapReason: null | string;
+            /** Format: date-time */
+            gapAcceptedAt: null | string;
+            gapAcceptedByName: null | string;
+            previousClosingBalance: null | string;
+            lines: components["schemas"]["BankStatementLineDto"][];
+        };
+        BankStatementItemDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            accountCode: string;
+            accountName: string;
+            statementNo: null | string;
+            /** Format: date */
+            statementDate: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            currencyCode: string;
+            openingBalance: string;
+            closingBalance: string;
+            source: components["schemas"]["StatementSource"];
+            status: components["schemas"]["BankStatementStatus"];
+            continuityStatus: components["schemas"]["ContinuityStatus"];
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: int32 */
+            validatedCount: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        BankStatementLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            lineNumber: number;
+            /** Format: date */
+            bookingDate: string;
+            /** Format: date */
+            valueDate: null | string;
+            amount: string;
+            counterpartyName: null | string;
+            counterpartyIban: null | string;
+            counterpartyBic: null | string;
+            remittanceInfo: null | string;
+            endToEndId: null | string;
+            bankReference: string;
+            bankTransactionCode: null | string;
+            foreignAmount: null | string;
+            foreignCurrency: null | string;
+            matchStatus: components["schemas"]["BankLineMatchStatus"];
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        BankStatementStatus: number;
+        BankSuggestionDto: {
+            /** Format: uint8 */
+            kind: number;
+            /** Format: int32 */
+            paymentOrderId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            amount: string;
+            /** Format: uint8 */
+            score: number;
+            description: string;
+        };
+        BlockWarehouse: {
+            /** Format: int32 */
+            id: number;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        BnrImportResultDto: {
+            /** Format: int32 */
+            days: number;
+            /** Format: int32 */
+            added: number;
+            /** Format: date */
+            lastRateDate: null | string;
+        };
+        BnrRateDto: {
+            currencyCode: string;
+            /** Format: date */
+            rateDate: string;
+            rate: string;
+            /** Format: int32 */
+            multiplier: number;
+            /** Format: date-time */
+            importedAt: string;
         };
         BranchNode: {
             /** Format: int32 */
@@ -6905,9 +7553,734 @@ export interface components {
             phone: null | string;
             email: null | string;
         };
+        BranchOptionDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: number;
+            name: string;
+        };
+        BuildPaymentProposal: {
+            name: null | string;
+            /** Format: date */
+            plannedPaymentDate: string;
+            /** Format: date */
+            dueDateUntil: string;
+            /** Format: int32 */
+            defaultTreasuryAccountId: number;
+            partnerIds?: null | number[];
+            currencies?: null | string[];
+            /** Format: uint8 */
+            maxPriority?: null | number;
+            minAmountRon?: null | string;
+            /** @default false */
+            limitToAvailableFunds: boolean;
+        };
+        CalculatePenalties: {
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: int32 */
+            partnerId: null | number;
+        };
+        CalculateTaxReturn: {
+            formCode: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+        };
+        CancelPenaltyCalculation: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CardAcquirerDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            counterpartyIban: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CardSettlementDto: {
+            /** Format: int32 */
+            id: number;
+            acquirerCode: string;
+            /** Format: date */
+            salesDate: string;
+            grossAmount: string;
+            /** Format: date */
+            expectedSettlementDate: string;
+            sourceModule: string;
+            sourceRef: string;
+            settledAmount: null | string;
+            feeAmount: null | string;
+            status: components["schemas"]["CardSettlementStatus"];
+            /** Format: int64 */
+            bankStatementLineId: null | number;
+            note: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CardSettlementStatus: number;
+        CashAccountOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            currencyCode: string;
+            canValidate: boolean;
+        };
+        CashAdvanceCreatedDto: {
+            /** Format: int32 */
+            cashAdvanceId: number;
+            /** Format: int32 */
+            cashDocumentId: number;
+            /** Format: date */
+            settlementDueDate: string;
+        };
+        CashAdvanceItemDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            employeeId: number;
+            employeeName: string;
+            purpose: components["schemas"]["AdvancePurpose"];
+            currencyCode: string;
+            amount: string;
+            settledAmount: string;
+            returnedAmount: string;
+            paidDifference: string;
+            balance: string;
+            /** Format: date */
+            settlementDueDate: string;
+            /** Format: date */
+            tripStartDate: null | string;
+            /** Format: date */
+            tripEndDate: null | string;
+            status: components["schemas"]["AdvanceStatus"];
+            description: null | string;
+            grantedByNumber: null | string;
+            /** Format: int32 */
+            expenseReportId: null | number;
+            expenseReportNumber: null | string;
+            /** Format: int32 */
+            daysOverdue: number;
+        };
+        CashAdvancePageDto: {
+            advances: components["schemas"]["CashAdvanceItemDto"][];
+            lookups: components["schemas"]["AdvanceLookupsDto"];
+        };
+        CashCloseMode: number;
+        CashDayClosedDto: {
+            /** Format: date */
+            day: string;
+            closingBalance: string;
+            /** Format: int32 */
+            firstPageNo: null | number;
+            /** Format: int32 */
+            lastPageNo: null | number;
+            balanceWarning: null | string;
+        };
+        CashDayDocumentDto: {
+            /** Format: int32 */
+            id: number;
+            kind: components["schemas"]["CashDocumentKind"];
+            number: null | string;
+            status: components["schemas"]["CashDocumentStatus"];
+            personName: null | string;
+            operationName: null | string;
+            totalAmount: string;
+            description: null | string;
+            /** Format: int32 */
+            reversalOfId: null | number;
+            /** Format: int32 */
+            reversedById: null | number;
+            /** Format: date-time */
+            validatedAt: null | string;
+        };
+        CashDaySummaryDto: {
+            /** Format: int32 */
+            treasuryAccountId: number;
+            code: string;
+            name: string;
+            currencyCode: string;
+            /** Format: date */
+            day: string;
+            openingBalance: string;
+            totalIn: string;
+            totalOut: string;
+            closingBalance: string;
+            isClosed: boolean;
+            /** Format: date */
+            firstOpenDay: null | string;
+            /** Format: date */
+            lastClosedDay: null | string;
+            maxClosingBalance: null | string;
+        };
+        CashDeskDto: {
+            lookups: components["schemas"]["CashDeskLookupsDto"];
+            day: null | components["schemas"]["CashDaySummaryDto"];
+            documents: components["schemas"]["CashDayDocumentDto"][];
+        };
+        CashDeskLookupsDto: {
+            accounts: components["schemas"]["CashAccountOptionDto"][];
+            operationTypes: components["schemas"]["CashOperationTypeDto"][];
+            counterAccounts: components["schemas"]["TreasuryOptionDto"][];
+            employees: components["schemas"]["CashEmployeeOptionDto"][];
+            dimensions: components["schemas"]["CashDimensionOptionDto"][];
+        };
+        CashDimensionOptionDto: {
+            /** Format: int32 */
+            id: number;
+            dimensionType: string;
+            code: string;
+            name: string;
+        };
+        CashDirection: number;
+        CashDocumentDetailDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            treasuryAccountCode: string;
+            treasuryAccountName: string;
+            kind: components["schemas"]["CashDocumentKind"];
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            status: components["schemas"]["CashDocumentStatus"];
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: int32 */
+            employeeId: null | number;
+            employeeName: null | string;
+            personName: null | string;
+            hasPersonId: boolean;
+            currencyCode: string;
+            exchangeRate: string;
+            /** Format: date */
+            rateDate: string;
+            totalAmount: string;
+            totalAmountRon: string;
+            description: null | string;
+            /** Format: int32 */
+            reversalOfId: null | number;
+            reversalOfNumber: null | string;
+            /** Format: int32 */
+            reversedById: null | number;
+            reversedByNumber: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            validatedByName: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            modifiedAt: null | string;
+            modifiedByName: null | string;
+            lines: components["schemas"]["CashDocumentLineDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CashDocumentKind: number;
+        CashDocumentLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int32 */
+            operationTypeId: number;
+            operationTypeCode: string;
+            operationTypeName: string;
+            direction: components["schemas"]["CashDirection"];
+            amount: string;
+            amountRon: string;
+            /** Format: int32 */
+            counterTreasuryAccountId: null | number;
+            counterTreasuryAccountCode: null | string;
+            settlementRef: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            note: null | string;
+            glAccountCode?: null | string;
+        };
+        CashDocumentStatus: number;
+        CashEmployeeOptionDto: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            employeeNo: string;
+        };
+        CashFlowAccountDto: {
+            /** Format: int32 */
+            treasuryAccountId: number;
+            code: string;
+            name: string;
+            currencyCode: string;
+            balance: string;
+            balanceRon: string;
+        };
+        CashFlowAlertRuleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            treasuryAccountCode: null | string;
+            minBalanceRon: string;
+            /** Format: int16 */
+            horizonDays: number;
+            /** Format: int32 */
+            notifyRoleId: null | number;
+            notifyRoleName: null | string;
+            isActive: boolean;
+            /** Format: date */
+            lastAlertedOn: null | string;
+        };
+        CashFlowAlertRuleInput: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            minBalanceRon: string;
+            /** Format: int16 */
+            horizonDays: number;
+            /** Format: int32 */
+            notifyRoleId: null | number;
+            isActive: boolean;
+        };
+        CashFlowCategoryDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            direction: number;
+            /** Format: int16 */
+            sortOrder: number;
+            /** Format: int32 */
+            parentId: null | number;
+            isSystem: boolean;
+            isActive: boolean;
+        };
+        CashFlowForecastDto: {
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            granularity: components["schemas"]["Granularity"];
+            openingBalanceRon: string;
+            accounts: components["schemas"]["CashFlowAccountDto"][];
+            base: components["schemas"]["CashFlowScenarioDto"];
+            prudent: null | components["schemas"]["CashFlowScenarioDto"];
+            emptyCategories: string[];
+        };
+        CashFlowPeriodDto: {
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            openingRon: string;
+            inflowsRon: string;
+            outflowsRon: string;
+            closingRon: string;
+        };
+        CashFlowPlanItemDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            categoryId: number;
+            categoryCode: string;
+            categoryName: string;
+            /** Format: uint8 */
+            direction: number;
+            description: string;
+            currencyCode: string;
+            amount: string;
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            treasuryAccountCode: null | string;
+            /** Format: date */
+            firstDate: string;
+            recurrence: components["schemas"]["Recurrence"];
+            /** Format: uint8 */
+            recurrenceDay: null | number;
+            /** Format: date */
+            endDate: null | string;
+            isActive: boolean;
+            /** Format: uint8 */
+            probability: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CashFlowRowDto: {
+            /** Format: int32 */
+            categoryId: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            direction: number;
+            amountsRon: string[];
+            totalRon: string;
+        };
+        CashFlowScenarioDto: {
+            periods: components["schemas"]["CashFlowPeriodDto"][];
+            rows: components["schemas"]["CashFlowRowDto"][];
+            uncertainRon: string[];
+            minimumBalanceRon: string;
+            /** Format: date */
+            minimumBalanceDate: null | string;
+        };
+        CashFlowSnapshotItemDto: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** Format: date-time */
+            takenAt: string;
+            takenByName: null | string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            horizonFrom: string;
+            /** Format: date */
+            horizonTo: string;
+            granularity: components["schemas"]["Granularity"];
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            treasuryAccountCode: null | string;
+            currencyCode: null | string;
+            isAutomatic: boolean;
+            openingBalanceRon: string;
+        };
+        CashFlowVsActualDto: {
+            /** Format: int32 */
+            snapshotId: number;
+            name: string;
+            /** Format: date-time */
+            takenAt: string;
+            granularity: components["schemas"]["Granularity"];
+            periods: components["schemas"]["VsActualPeriodDto"][];
+            rows: components["schemas"]["VsActualRowDto"][];
+            netForecastRon: string[];
+            netActualRon: string[];
+        };
+        CashLimitAction: number;
+        CashLimitRuleDto: {
+            /** Format: int32 */
+            id: number;
+            category: string;
+            amount: string;
+            action: components["schemas"]["CashLimitAction"];
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            legalReference: null | string;
+            isLegal: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CashLineInput: {
+            /** Format: int32 */
+            operationTypeId: number;
+            amount: string;
+            /** Format: int32 */
+            counterTreasuryAccountId: null | number;
+            settlementRef: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            note: null | string;
+            glAccountCode?: null | string;
+        };
+        CashOperationTypeDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            direction: components["schemas"]["CashDirection"];
+            requiresPartner: boolean;
+            requiresEmployee: boolean;
+            requiresCounterAccount: boolean;
+            cashLimitCategory: null | string;
+            /** Format: uint8 */
+            settlementKind?: number;
+            counterGlAccountCode?: null | string;
+        };
+        CashRegisterDayDto: {
+            /** Format: date */
+            day: string;
+            openingBalance: string;
+            totalIn: string;
+            totalOut: string;
+            closingBalance: string;
+            isClosed: boolean;
+            /** Format: int32 */
+            firstPageNo: null | number;
+            /** Format: int32 */
+            lastPageNo: null | number;
+            /** Format: date-time */
+            closedAt: null | string;
+            closedByName: null | string;
+            /** Format: date-time */
+            reopenedAt: null | string;
+            reopenedByName: null | string;
+            reopenReason: null | string;
+            /** Format: int32 */
+            draftCount: number;
+        };
+        CashRegisterDto: {
+            /** Format: int32 */
+            treasuryAccountId: number;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: components["schemas"]["CashRegisterDayDto"][];
+            entries: components["schemas"]["CashRegisterEntryDto"][];
+        };
+        CashRegisterEntryDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            day: string;
+            kind: components["schemas"]["CashDocumentKind"];
+            number: null | string;
+            personName: null | string;
+            description: null | string;
+            cashIn: null | string;
+            cashOut: null | string;
+            balance: string;
+            status: components["schemas"]["CashDocumentStatus"];
+            isReversal: boolean;
+            /** Format: date-time */
+            validatedAt: null | string;
+        };
+        CashValidatedDto: {
+            /** Format: int32 */
+            cashDocumentId: number;
+            number: null | string;
+            dayClosingBalance: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ChangeCommercialPaperStatus: {
+            /** Format: int32 */
+            id: number;
+            status: components["schemas"]["PaperStatus"];
+            /** Format: date */
+            eventDate: null | string;
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            /** Format: int64 */
+            bankStatementLineId: null | number;
+            /** Format: int32 */
+            endorsedToPartnerId: null | number;
+            endorsedInvoiceIds: null | number[];
+            note: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            /** @default false */
+            confirmWarnings: boolean;
+        };
+        ChangeLotStatus: {
+            /** Format: int32 */
+            id: number;
+            toStatus: components["schemas"]["LotStatus"];
+            reason: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ChartDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: uint8 */
+            purpose: null | number;
+            languageCode: string;
+            requireCompleteMapping: boolean;
+            isActive: boolean;
+            /** Format: int32 */
+            accountCount: number;
+            /** Format: int32 */
+            ruleCount: number;
+            /** Format: int32 */
+            companyCount: number;
+        };
+        CityOptionDto: {
+            /** Format: int32 */
+            sirutaCode: number;
+            name: string;
+            /** Format: uint8 */
+            kind: number;
+            parentName: null | string;
+            /** Format: uint8 */
+            parentKind: null | number;
+            postalCode: null | string;
+        };
+        CloseCashDay: {
+            /** Format: int32 */
+            treasuryAccountId: number;
+            /** Format: date */
+            day: string;
+        };
+        CloseCheckIssue: {
+            message: string;
+            documentRef: null | string;
+            /** Format: double */
+            amount: null | number;
+        };
+        CloseCheckOutcome: number;
+        CloseCheckSeverity: number;
         CloseNumberSeriesBody: {
             /** Format: byte */
             rowVersion: string;
+        };
+        ClosePeriod: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CloseRunDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            periodId: number;
+            canClose: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            startedByName: null | string;
+            steps: components["schemas"]["CloseStepDto"][];
+        };
+        CloseStepDto: {
+            stepCode: string;
+            name: string;
+            severity: components["schemas"]["CloseCheckSeverity"];
+            allowOverride: boolean;
+            outcome: components["schemas"]["CloseCheckOutcome"];
+            summary: string;
+            issues: components["schemas"]["CloseCheckIssue"][];
+            overrideReason: null | string;
+            overriddenByName: null | string;
+            /** Format: date-time */
+            overriddenAt: null | string;
+        };
+        ClosingLineDto: {
+            accountCode: string;
+            accountName: string;
+            /** Format: uint8 */
+            side: number;
+            amountRon: string;
+        };
+        ClosingPreviewDto: {
+            vatSettlement: components["schemas"]["ClosingLineDto"][];
+            profitAndLoss: components["schemas"]["ClosingLineDto"][];
+        };
+        CommercialPaperDetailDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            direction: components["schemas"]["PaperDirection"];
+            kind: components["schemas"]["PaperKind"];
+            series: string;
+            number: string;
+            issuerBank: null | string;
+            issuerAccount: null | string;
+            amount: string;
+            currencyCode: string;
+            /** Format: date */
+            issueDate: string;
+            /** Format: date */
+            maturityDate: string;
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            treasuryAccountCode: null | string;
+            status: components["schemas"]["PaperStatus"];
+            glAccountCode: null | string;
+            /** Format: int64 */
+            openItemId: null | number;
+            /** Format: int32 */
+            endorsedToPartnerId: null | number;
+            endorsedToPartnerName: null | string;
+            note: null | string;
+            events: components["schemas"]["CommercialPaperEventDto"][];
+            invoices: components["schemas"]["CommercialPaperInvoiceDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CommercialPaperEventDto: {
+            status: components["schemas"]["PaperStatus"];
+            /** Format: date */
+            eventDate: string;
+            treasuryAccountCode: null | string;
+            /** Format: int64 */
+            bankStatementLineId: null | number;
+            note: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: null | string;
+        };
+        CommercialPaperInvoiceDto: {
+            /** Format: int64 */
+            openItemId: number;
+            documentNo: string;
+            /** Format: date */
+            documentDate: string;
+            amount: string;
+            isActive: boolean;
+        };
+        CommercialPaperItemDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            direction: components["schemas"]["PaperDirection"];
+            kind: components["schemas"]["PaperKind"];
+            series: string;
+            number: string;
+            amount: string;
+            currencyCode: string;
+            /** Format: date */
+            issueDate: string;
+            /** Format: date */
+            maturityDate: string;
+            status: components["schemas"]["PaperStatus"];
+            treasuryAccountCode: null | string;
+        };
+        CommercialPaperListDto: {
+            totals: components["schemas"]["CommercialPaperTotalsDto"];
+            items: components["schemas"]["CommercialPaperItemDto"][];
+        };
+        CommercialPaperTotalsDto: {
+            inPortfolio: string;
+            /** Format: int32 */
+            inPortfolioCount: number;
+            deposited: string;
+            /** Format: int32 */
+            depositedCount: number;
+            issuedToPay: string;
+            /** Format: int32 */
+            issuedToPayCount: number;
+            refused: string;
+            /** Format: int32 */
+            refusedCount: number;
         };
         CompanyAddressDto: {
             /** Format: int32 */
@@ -7021,11 +8394,190 @@ export interface components {
             vatPayer: boolean;
             isActive: boolean;
         };
+        CompanyOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
         CompanySummaryDto: {
             /** Format: int32 */
             id: number;
             code: string;
             name: string;
+        };
+        CompanyVersionDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            name: string;
+            vatPayer: boolean;
+            vatOnCollection: boolean;
+            tradeRegisterNo: string;
+            shareCapital: null | string;
+            address: string;
+            city: string;
+            countyCode: null | string;
+            countryCode: string;
+            postalCode: null | string;
+            modifiedByName: string;
+            /** Format: date-time */
+            modifiedAt: string;
+        };
+        CompensationDetailDto: {
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            kind: components["schemas"]["CompensationKind"];
+            externalRef: null | string;
+            currencyCode: string;
+            totalAmount: string;
+            status: components["schemas"]["CompensationStatus"];
+            /** Format: int32 */
+            signedAttachmentId: null | number;
+            note: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date-time */
+            reversedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: null | string;
+            lines: components["schemas"]["CompensationLineDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CompensationItemDto: {
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            kind: components["schemas"]["CompensationKind"];
+            currencyCode: string;
+            totalAmount: string;
+            status: components["schemas"]["CompensationStatus"];
+            hasSignedScan: boolean;
+            partners: null | string;
+        };
+        CompensationKind: number;
+        CompensationLineDto: {
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int64 */
+            openItemId: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            role: components["schemas"]["PartnerRole"];
+            kind: components["schemas"]["OpenItemKind"];
+            documentNo: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            dueDate: string;
+            itemAmount: string;
+            openAmount: string;
+            amount: string;
+            isVatOnCollection: boolean;
+        };
+        CompensationLineInput: {
+            /** Format: int64 */
+            openItemId: number;
+            amount: string;
+        };
+        CompensationProposalDto: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            currencyCode: string;
+            amount: string;
+        };
+        CompensationStatus: number;
+        ConfirmationStatus: number;
+        ContextNodeDto: {
+            /** Format: int32 */
+            branchId: null | number;
+            /** Format: int32 */
+            locationId: null | number;
+            /** Format: int32 */
+            parentBranchId: null | number;
+            name: string;
+        };
+        ContinuityStatus: number;
+        CostAdjustmentDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: date */
+            accountingDate: string;
+            warehouseCode: string;
+            variantCode: string;
+            /** Format: int64 */
+            movementId: null | number;
+            sourceDocumentType: null | string;
+            /** Format: int64 */
+            sourceDocumentId: null | number;
+            amount: string;
+            inStock: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CostConsumptionDto: {
+            /** Format: date */
+            movementDate: string;
+            outbound: string;
+            qty: string;
+            layerDocument: string;
+            unitCost: string;
+            value: string;
+        };
+        CostLayerDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            depotCode: null | string;
+            /** Format: int32 */
+            lotId: null | number;
+            sourceDocument: string;
+            originDocument: null | string;
+            /** Format: date */
+            layerDate: string;
+            qtyIn: string;
+            qtyRemaining: string;
+            unitCost: string;
+            valueRemaining: string;
+            isNegative: boolean;
+        };
+        CostLayersDto: {
+            layers: components["schemas"]["CostLayerDto"][];
+            consumptions: components["schemas"]["CostConsumptionDto"][];
+        };
+        CostRecalcQueueItemDto: {
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            /** Format: int32 */
+            lotId: null | number;
+            /** Format: date */
+            fromDate: string;
+            /** Format: date-time */
+            enqueuedAt: string;
         };
         CountryDto: {
             code: string;
@@ -7035,6 +8587,114 @@ export interface components {
             code: string;
             countryCode: string;
             name: string;
+        };
+        CreateCashAdvance: {
+            /** Format: int32 */
+            employeeId: number;
+            purpose: components["schemas"]["AdvancePurpose"];
+            amount: string;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            tripStartDate: null | string;
+            /** Format: date */
+            tripEndDate: null | string;
+            description: null | string;
+            /** @default false */
+            confirmOverdue: boolean;
+            /** Format: date */
+            accountingDate?: string;
+        };
+        CreateFiscalYear: {
+            /** Format: int32 */
+            year: number;
+            /** Format: date */
+            startDate?: null | string;
+            /** Format: date */
+            endDate?: null | string;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            vatPeriodicity: number;
+        };
+        CreatePaymentOrderFromStatementLine: {
+            /** Format: int64 */
+            bankStatementLineId: number;
+            /** Format: byte */
+            lineRowVersion: string;
+            purpose: components["schemas"]["PaymentPurpose"];
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            employeeId: null | number;
+            /** Format: int32 */
+            partnerBankAccountId: null | number;
+            beneficiaryFiscalCode: null | string;
+            budgetObligationRef: null | string;
+            lines: components["schemas"]["PaymentOrderLineInput"][];
+            /** @default false */
+            confirmAnafInactive: boolean;
+            /** @default false */
+            confirmWarnings: boolean;
+        };
+        CreatePaymentOrdersFromInvoices: {
+            /** Format: int32 */
+            treasuryAccountId: number;
+            openItemIds: number[];
+        };
+        CreatePostingModel: {
+            eventType: string;
+            name: string;
+            journalCode: string;
+            variantName: string;
+            lines: components["schemas"]["PostingModelLineInput"][];
+        };
+        CreatePostingVariant: {
+            /** Format: int32 */
+            modelId: number;
+            /** Format: int32 */
+            priority: number;
+            name: string;
+            requiredFlags: null | string;
+            forbiddenFlags: null | string;
+            /** Format: uint8 */
+            partnerKind: null | number;
+            documentType: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            lines: components["schemas"]["PostingModelLineInput"][];
+        };
+        CreateReceiptFromShipment: {
+            /** Format: int32 */
+            shipmentId: number;
+            /** Format: date */
+            documentDate: string;
+        };
+        CreateWriteOffs: {
+            items: components["schemas"]["WriteOffInput"][];
+            reason: components["schemas"]["WriteOffReason"];
+            note?: null | string;
+            /** Format: date */
+            documentDate?: null | string;
+        };
+        CrossRateRule: number;
+        CurrencyDto: {
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            decimals: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CurrencyTotalDto: {
+            currencyCode: string;
+            total: string;
         };
         CurrentUserDto: {
             /** Format: int32 */
@@ -7051,6 +8711,177 @@ export interface components {
             wholeCompany: boolean;
             nodes: components["schemas"]["ContextNodeDto"][];
         };
+        DecidePaymentProposal: {
+            /** Format: int32 */
+            id: number;
+            decision: components["schemas"]["ApprovalDecision"];
+            comment: null | string;
+            rejectedLineIds: null | number[];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DefaultDimensionInput: {
+            dimensionType: string;
+            /** Format: int32 */
+            dimensionValueId: null | number;
+            /** Format: uint8 */
+            valuePosting: number;
+        };
+        DefaultDimensionPageDto: {
+            rows: components["schemas"]["DefaultDimensionRowDto"][];
+            values: components["schemas"]["DimensionValueOptionDto"][];
+        };
+        DefaultDimensionRowDto: {
+            dimensionType: string;
+            typeName: string;
+            /** Format: int32 */
+            dimensionValueId: null | number;
+            /** Format: uint8 */
+            valuePosting: null | number;
+        };
+        DelayBucketDto: {
+            code: string;
+            name: string;
+            /** Format: int32 */
+            daysFrom: null | number;
+            /** Format: int32 */
+            daysTo: null | number;
+            isUncollectible: boolean;
+        };
+        DeleteCompensation: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeleteFxRevaluationDraft: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeletePaymentProposal: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeleteRoleBody: {
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DepotItemDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            locationId: number;
+            locationName: string;
+            /** Format: int32 */
+            defaultWarehouseId: null | number;
+            /** Format: int32 */
+            dimensionValueId: number;
+            isBlocked: boolean;
+            blockReason: null | string;
+            isActive: boolean;
+            warehouses: components["schemas"]["WarehouseOptionDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DepotPageDto: {
+            companyLevel: components["schemas"]["StockKeepingLevel"];
+            overrides: components["schemas"]["StockLevelOverrideDto"][];
+            locations: components["schemas"]["LocationLevelDto"][];
+            depots: components["schemas"]["DepotItemDto"][];
+            rules: components["schemas"]["DepotRuleDto"][];
+        };
+        DepotRuleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            depotId: number;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            itemGroupName: null | string;
+            /** Format: int32 */
+            itemId: null | number;
+            itemName: null | string;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+        };
+        DimensionCombinationDto: {
+            /** Format: int32 */
+            id: number;
+            typeA: string;
+            typeAName: string;
+            /** Format: int32 */
+            valueAId: null | number;
+            valueACode: null | string;
+            typeB: string;
+            typeBName: string;
+            /** Format: int32 */
+            valueBId: null | number;
+            valueBCode: null | string;
+            note: null | string;
+        };
+        DimensionPageDto: {
+            types: components["schemas"]["DimensionTypeDto"][];
+            values: components["schemas"]["DimensionValueItemDto"][];
+            companies: components["schemas"]["CompanyOptionDto"][];
+            users: components["schemas"]["UserOptionDto"][];
+        };
+        DimensionRuleInput: {
+            dimensionType: string;
+            /** Format: uint8 */
+            mode: number;
+        };
+        DimensionTypeDto: {
+            code: string;
+            name: string;
+            /** Format: int32 */
+            valueCount: number;
+            /** Format: int32 */
+            sortOrder: number;
+            isSystem: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DimensionValueItemDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: number;
+            companyName: string;
+            dimensionType: string;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            parentId: null | number;
+            parentCode: null | string;
+            parentName: null | string;
+            /** Format: int32 */
+            responsibleUserId: null | number;
+            responsibleName: null | string;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+            isActive: boolean;
+            /** Format: int32 */
+            activeChildren: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DimensionValueOptionDto: {
+            /** Format: int32 */
+            id: number;
+            dimensionType: string;
+            code: string;
+            name: string;
+        };
         DisableTwoFactorRequest: {
             password: string;
         };
@@ -7060,1054 +8891,77 @@ export interface components {
             name: string;
             isFiscalDefault: boolean;
         };
-        EnableTwoFactorRequest: {
-            password: string;
-            code: string;
-        };
-        HttpValidationProblemDetails: {
-            type?: null | string;
-            title?: null | string;
-            /** Format: int32 */
-            status?: null | number;
-            detail?: null | string;
-            instance?: null | string;
-            errors?: {
-                [key: string]: string[];
-            };
-        };
-        LicenseDto: {
-            hasLicense: boolean;
-            licenseId: null | string;
-            keyId: null | string;
-            customerName: null | string;
-            fiscalCodes: string[];
-            modules: string[];
-            /** Format: int32 */
-            users: number;
-            /** Format: int32 */
-            payrollEmployees: number;
-            /** Format: int32 */
-            posTerminals: number;
-            /** Format: date */
-            issuedAt: null | string;
-            /** Format: date */
-            validUntil: null | string;
-            /** Format: date */
-            updatesUntil: null | string;
-            state: string;
-            clockBehind: boolean;
-            history: components["schemas"]["LicenseHistoryItem"][];
-        };
-        LicenseHistoryItem: {
-            licenseId: string;
-            keyId: string;
-            customerName: string;
-            /** Format: int32 */
-            companies: number;
-            /** Format: date */
-            issuedAt: string;
-            /** Format: date */
-            validUntil: null | string;
-            /** Format: date */
-            updatesUntil: null | string;
-            isCurrent: boolean;
-            /** Format: date-time */
-            loadedAt: string;
-        };
-        LocationNode: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            branchId: null | number;
+        DocumentTypeOptionDto: {
             code: string;
             name: string;
-            /** Format: uint8 */
-            locationType: number;
-            address: null | string;
-            city: null | string;
-            /** Format: int32 */
-            citySirutaCode: null | number;
-            countyCode: null | string;
-            countryCode: null | string;
-            postalCode: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-            phone: null | string;
-            email: null | string;
         };
-        NumberSeriesDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            branchId: null | number;
-            branchCode: null | string;
-            branchName: null | string;
-            documentTypeCode: string;
-            documentTypeName: string;
-            prefix: string;
-            /** Format: int16 */
-            year: number;
+        DownloadedFile: {
+            fileName: string;
+            contentType: string;
+            /** Format: byte */
+            content: string;
+        };
+        DueItemDto: {
             /** Format: int64 */
-            nextNumber: number;
-            /** Format: int64 */
-            firstNumber: number;
-            /** Format: int64 */
-            usedCount: number;
-            /** Format: uint8 */
-            padding: number;
-            isFiscal: boolean;
-            isDefault: boolean;
-            autoRollover: boolean;
-            /** Format: date-time */
-            lastUsedAt: null | string;
-            /** Format: date-time */
-            closedAt: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        OrgLookupsDto: {
-            countries: components["schemas"]["CountryDto"][];
-            counties: components["schemas"]["CountyDto"][];
-            precisionPolicies: components["schemas"]["PrecisionPolicyDto"][];
-            documentTypes: components["schemas"]["DocumentTypeDto"][];
-            addressTypes: components["schemas"]["AddressTypeDto"][];
-        };
-        OrgTreeDto: {
-            groups: components["schemas"]["CompanyGroupNode"][];
-            companies: components["schemas"]["CompanyNode"][];
-            branches: components["schemas"]["BranchNode"][];
-            locations: components["schemas"]["LocationNode"][];
-            contacts: components["schemas"]["CompanyContactDto"][];
-        };
-        PrecisionPolicyDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-        };
-        ProblemDetails: {
-            type?: null | string;
-            title?: null | string;
-            /** Format: int32 */
-            status?: null | number;
-            detail?: null | string;
-            instance?: null | string;
-        };
-        RecoveryCodesDto: {
-            codes: string[];
-        };
-        SaveAddressType: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveBranch: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            companyId: number;
-            code: string;
-            name: string;
-            address: string;
-            city: string;
-            countyCode: null | string;
-            countryCode: string;
-            postalCode: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            phone?: null | string;
-            email?: null | string;
-            /** Format: int32 */
-            citySirutaCode?: null | number;
-        };
-        SaveCompany: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            groupId: null | number;
-            code: string;
-            name: string;
-            fiscalCode: string;
-            vatPayer: boolean;
-            vatOnCollection: boolean;
-            tradeRegisterNo: string;
-            shareCapital: null | string;
-            address: string;
-            city: string;
-            countyCode: null | string;
-            countryCode: string;
-            postalCode: null | string;
-            /** Format: int32 */
-            defaultPrecisionPolicyId: number;
-            includeInConsolidation: boolean;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            phone?: null | string;
-            email?: null | string;
-            /** Format: int32 */
-            citySirutaCode?: null | number;
-            /** Format: date */
-            effectiveFrom?: null | string;
-        };
-        SaveCompanyAddress: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            addressType: number;
-            name: null | string;
-            address: string;
-            city: string;
-            countyCode: null | string;
-            countryCode: string;
-            postalCode: null | string;
-            isDefault: boolean;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            phone?: null | string;
-            email?: null | string;
-            /** Format: int32 */
-            citySirutaCode?: null | number;
-        };
-        SaveCompanyBankAccount: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            companyId: number;
-            iban: string;
-            bankName: string;
-            currency: string;
-            isDefault: boolean;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveCompanyContact: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            companyId: number;
-            name: string;
-            role: null | string;
-            phone: null | string;
-            email: null | string;
-            notes: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            /** Format: int32 */
-            branchId?: null | number;
-            /** Format: int32 */
-            locationId?: null | number;
-        };
-        SaveCompanyGroup: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            parentGroupId: null | number;
-            /** Format: int32 */
-            parentCompanyId: null | number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SavedEntity: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SaveLocation: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            branchId: null | number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            locationType: number;
-            address: null | string;
-            city: null | string;
-            countyCode: null | string;
-            countryCode: null | string;
-            postalCode: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            phone?: null | string;
-            email?: null | string;
-            /** Format: int32 */
-            citySirutaCode?: null | number;
-        };
-        SaveNumberSeries: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            branchId: null | number;
-            documentTypeCode: string;
-            prefix: string;
-            /** Format: int16 */
-            year: number;
-            /** Format: int64 */
-            nextNumber: number;
-            /** Format: uint8 */
-            padding: number;
-            isFiscal: boolean;
-            isDefault: boolean;
-            autoRollover: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        TwoFactorStatusDto: {
-            enabled: boolean;
-            required: boolean;
-            sharedKey: null | string;
-            qrSvg: null | string;
-        };
-        UploadLicense: {
-            fileBase64: string;
-        };
-        PartnerAddressDto: {
-            /** Format: int32 */
-            id: number;
+            openItemId: number;
             /** Format: int32 */
             partnerId: number;
-            /** Format: int32 */
-            addressType: number;
-            name: null | string;
-            address: string;
-            city: string;
-            /** Format: int32 */
-            citySirutaCode: null | number;
-            countyCode: null | string;
-            countryCode: string;
-            postalCode: null | string;
-            phone: null | string;
-            email: null | string;
-            isDefault: boolean;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PartnerBankAccountDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            partnerId: number;
-            iban: string;
-            bankName: string;
-            currency: string;
-            isDefault: boolean;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PartnerContactDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            partnerId: number;
-            name: string;
-            role: null | string;
-            phone: null | string;
-            email: null | string;
-            notes: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PartnerDetailDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            partnerType: number;
-            fiscalCode: null | string;
-            hasPersonalId: boolean;
-            isCustomer: boolean;
-            isSupplier: boolean;
-            /** Format: int32 */
-            partnerGroupId: null | number;
-            vatPayer: boolean;
-            vatOnCollection: boolean;
+            partnerName: string;
             anafInactive: boolean;
-            /** Format: date-time */
-            anafCheckedAt: null | string;
-            tradeRegisterNo: null | string;
-            address: string;
-            city: string;
-            /** Format: int32 */
-            citySirutaCode: null | number;
-            countyCode: null | string;
-            countryCode: string;
-            postalCode: null | string;
-            phone: null | string;
-            email: null | string;
-            /** Format: int32 */
-            intraGroupCompanyId: null | number;
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            modifiedByName: string;
-            /** Format: date-time */
-            lastChangedAt: string;
-            /** Format: byte */
-            rowVersion: string;
-            addresses: components["schemas"]["PartnerAddressDto"][];
-            bankAccounts: components["schemas"]["PartnerBankAccountDto"][];
-            contacts: components["schemas"]["PartnerContactDto"][];
-            properties: components["schemas"]["PartnerPropertyValue"][];
-            /** Format: uint8 */
-            ownerLevel: number;
-            /** Format: int32 */
-            ownerNodeId: null | number;
-            ownerName: null | string;
-            documentLanguage: null | string;
-        };
-        PartnerGroupDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PartnerHistoryEntryDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: date-time */
-            occurredAt: string;
-            action: string;
-            entityType: string;
-            /** Format: int64 */
-            entityId: null | number;
-            userName: string;
-            changes: null | string;
-        };
-        PartnerListItemDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            partnerType: number;
-            fiscalCode: null | string;
-            isCustomer: boolean;
-            isSupplier: boolean;
-            vatPayer: boolean;
-            vatOnCollection: boolean;
-            anafInactive: boolean;
-            countryCode: string;
-            city: string;
-            isActive: boolean;
-            /** Format: uint8 */
-            ownerLevel: number;
-            ownerName: null | string;
-            /** Format: uint8 */
-            blockedFor: number;
-        };
-        PartnerLookupsDto: {
-            groups: components["schemas"]["PartnerGroupDto"][];
-            properties: components["schemas"]["PropertyDefinitionDto"][];
-            options: components["schemas"]["PropertyOptionDto"][];
-            users: components["schemas"]["UserOptionDto"][];
-            companies: components["schemas"]["CompanySummaryDto"][];
-        };
-        PartnerPageDto: {
-            items: components["schemas"]["PartnerListItemDto"][];
-            /** Format: int32 */
-            total: number;
-            /** Format: int32 */
-            activeCount: number;
-        };
-        PartnerPersonalIdDto: {
-            personalId: null | string;
-        };
-        PartnerPropertyValue: {
-            /** Format: int32 */
-            propertyDefinitionId: number;
-            valueText?: null | string;
-            valueNumber?: null | string;
+            documentNo: string;
             /** Format: date */
-            valueDate?: null | string;
-            valueBool?: null | boolean;
+            documentDate: string;
+            /** Format: date */
+            dueDate: string;
+            currencyCode: string;
+            openAmount: string;
+            openRon: string;
+            isDisputed: boolean;
+            isBlockedForPayment: boolean;
+            partnerBlocked: boolean;
+            eInvoiceStatus: components["schemas"]["EInvoiceStatus"];
+            spvExempt: boolean;
             /** Format: int32 */
-            valueOptionId?: null | number;
-            /** Format: int32 */
-            valueUserId?: null | number;
+            partnerBankAccountId: null | number;
         };
-        PropertyDefinitionDto: {
+        DueScheduleDayDto: {
+            /** Format: date */
+            day: null | string;
             /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            dataType: number;
-            /** Format: uint8 */
-            appliesTo: number;
-            section: string;
+            receivableCount: number;
+            receivableRon: string;
             /** Format: int32 */
-            sortOrder: number;
-            isRequired: boolean;
-            isFilterable: boolean;
+            payableCount: number;
+            payableRon: string;
         };
-        PropertyOptionDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            propertyDefinitionId: number;
-            code: string;
-            label: string;
-            isActive: boolean;
+        DueScheduleDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: components["schemas"]["DueScheduleDayDto"][];
         };
-        SavePartner: {
+        DuplicatePairDto: {
             /** Format: int32 */
-            id: null | number;
-            code: null | string;
-            name: string;
-            /** Format: uint8 */
-            partnerType: number;
-            fiscalCode: null | string;
-            isCustomer: boolean;
-            isSupplier: boolean;
+            firstId: number;
             /** Format: int32 */
-            partnerGroupId: null | number;
-            vatPayer: boolean;
-            vatOnCollection: boolean;
-            anafInactive: boolean;
-            tradeRegisterNo: null | string;
-            address: string;
-            city: string;
-            countyCode: null | string;
-            countryCode: string;
-            postalCode: null | string;
-            phone: null | string;
-            email: null | string;
-            /** Format: int32 */
-            intraGroupCompanyId: null | number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            /** @default false */
-            changePersonalId: boolean;
-            personalId?: null | string;
-            properties?: null | components["schemas"]["PartnerPropertyValue"][];
-            /** Format: date-time */
-            anafCheckedAt?: null | string;
-            /** Format: uint8 */
-            ownerLevel?: null | number;
-            /** Format: int32 */
-            ownerNodeId?: null | number;
-            /** Format: int32 */
-            citySirutaCode?: null | number;
-            documentLanguage?: null | string;
+            secondId: number;
+            reasons: string;
+            firstCode: string;
+            firstName: string;
+            firstFiscalCode: null | string;
+            secondCode: string;
+            secondName: string;
+            secondFiscalCode: null | string;
         };
-        SavePartnerAddress: {
+        EditSerialIdentifier: {
             /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            partnerId: number;
-            /** Format: int32 */
-            addressType: number;
-            name: null | string;
-            address: string;
-            city: string;
-            countyCode: null | string;
-            countryCode: string;
-            postalCode: null | string;
-            phone: null | string;
-            email: null | string;
-            isDefault: boolean;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            /** Format: int32 */
-            citySirutaCode?: null | number;
-        };
-        SavePartnerBankAccount: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            partnerId: number;
-            iban: string;
-            bankName: string;
-            currency: string;
-            isDefault: boolean;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SavePartnerContact: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            partnerId: number;
-            name: string;
-            role: null | string;
-            phone: null | string;
-            email: null | string;
-            notes: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SavePartnerGroup: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        UserOptionDto: {
-            /** Format: int32 */
-            id: number;
-            displayName: string;
-        };
-        AnafCompanyDto: {
-            fiscalCode: string;
-            name: string;
-            tradeRegisterNo: null | string;
-            vatPayer: boolean;
-            vatOnCollection: boolean;
-            anafInactive: boolean;
-            splitVat: boolean;
-            eInvoiceRegistered: boolean;
-            registrationState: null | string;
-            address: null | string;
-            city: null | string;
-            countyCode: null | string;
-            postalCode: null | string;
-            phone: null | string;
-            /** Format: date-time */
-            checkedAt: string;
-        };
-        InstallationSettingsDto: {
-            anafVatRegistryUrl: string;
-            defaultAnafVatRegistryUrl: string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveInstallationSettings: {
-            anafVatRegistryUrl: string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        ImportIssueDto: {
-            /** Format: int32 */
-            row: number;
-            column: string;
+            serialId: number;
+            typeCode: string;
             value: null | string;
-            message: string;
+            reason: string;
         };
-        ImportJobDto: {
-            /** Format: int32 */
-            id: number;
-            entityType: string;
-            fileName: string;
-            /** Format: uint8 */
-            status: number;
-            anafCheck: boolean;
-            /** Format: int32 */
-            totalRows: number;
-            /** Format: int32 */
-            validRows: number;
-            /** Format: int32 */
-            errorRows: number;
-            /** Format: int32 */
-            warningRows: number;
-            /** Format: int32 */
-            importedRows: number;
-            lastError: null | string;
-            /** Format: date-time */
-            createdAt: string;
-            createdByName: string;
-            /** Format: date-time */
-            completedAt: null | string;
-            /** Format: byte */
-            rowVersion: string;
-            errors: components["schemas"]["ImportIssueDto"][];
-            warnings: components["schemas"]["ImportIssueDto"][];
-        };
-        PropertyDefinitionAdminDto: {
-            /** Format: int32 */
-            id: number;
-            entityType: string;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            dataType: number;
-            /** Format: uint8 */
-            appliesTo: number;
-            section: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isRequired: boolean;
-            isFilterable: boolean;
-            /** Format: int32 */
-            companyId: null | number;
-            isActive: boolean;
-            /** Format: int32 */
-            usageCount: number;
-            /** Format: byte */
-            rowVersion: string;
-            options: components["schemas"]["PropertyOptionAdminDto"][];
-        };
-        PropertyOptionAdminDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            propertyDefinitionId: number;
-            code: string;
-            label: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-        };
-        PropertyOptionInput: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            label: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-        };
-        SavePropertyDefinition: {
-            /** Format: int32 */
-            id: null | number;
-            entityType: string;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            dataType: number;
-            /** Format: uint8 */
-            appliesTo: number;
-            section: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isRequired: boolean;
-            isFilterable: boolean;
-            /** Format: int32 */
-            companyId: null | number;
-            isActive: boolean;
-            options: components["schemas"]["PropertyOptionInput"][];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        UploadPartnerImport: {
-            fileName: string;
-            fileBase64: string;
-            anafCheck: boolean;
-        };
-        ItemBarcodeDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            itemId: number;
-            barcode: string;
-            /** Format: uint8 */
-            barcodeType: number;
-            /** Format: int32 */
-            uomId: null | number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-            /** Format: int32 */
-            variantId: null | number;
-        };
-        ItemDetailDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            itemType: number;
-            /** Format: int32 */
-            uomSetId: number;
-            /** Format: int32 */
-            baseUomId: number;
-            /** Format: int32 */
-            defaultVatRateId: number;
-            /** Format: int32 */
-            itemGroupId: null | number;
-            /** Format: uint8 */
-            pricePrecision: null | number;
-            /** Format: uint8 */
-            quantityPrecision: null | number;
-            isStockable: boolean;
-            cnCode: null | string;
-            /** Format: int32 */
-            depositItemId: null | number;
-            depositItemCode: null | string;
-            depositItemName: null | string;
-            netWeightKg: null | string;
-            grossWeightKg: null | string;
-            volumeM3: null | string;
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            modifiedByName: string;
-            /** Format: date-time */
-            lastChangedAt: string;
-            /** Format: byte */
-            rowVersion: string;
-            uoms: components["schemas"]["UomLineDto"][];
-            barcodes: components["schemas"]["ItemBarcodeDto"][];
-            properties: components["schemas"]["PartnerPropertyValue"][];
-            /** Format: uint8 */
-            ownerLevel: number;
-            /** Format: int32 */
-            ownerNodeId: null | number;
-            ownerName: null | string;
-        };
-        ItemGroupDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            parentId: null | number;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-            /** Format: int32 */
-            usageCount: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ItemListItemDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            itemType: number;
-            isStockable: boolean;
-            isActive: boolean;
-            vatRateCode: string;
-            vatPercent: string;
-            baseUomCode: string;
-            groupName: null | string;
-            barcode: null | string;
-            /** Format: uint8 */
-            ownerLevel: number;
-            ownerName: null | string;
-        };
-        ItemLookupsDto: {
-            vatRates: components["schemas"]["VatRateDto"][];
-            units: components["schemas"]["UnitOfMeasureDto"][];
-            uomSets: components["schemas"]["UomSetDto"][];
-            groups: components["schemas"]["ItemGroupDto"][];
-            properties: components["schemas"]["PropertyDefinitionDto"][];
-            options: components["schemas"]["PropertyOptionDto"][];
-            users: components["schemas"]["UserOptionDto"][];
-            propertyLookups?: components["schemas"]["PartnerLookupsDto"];
-        };
-        ItemPageDto: {
-            items: components["schemas"]["ItemListItemDto"][];
-            /** Format: int32 */
-            total: number;
-            /** Format: int32 */
-            activeCount: number;
-        };
-        SaveItem: {
-            /** Format: int32 */
-            id: null | number;
-            code: null | string;
-            name: string;
-            /** Format: uint8 */
-            itemType: number;
-            /** Format: int32 */
-            uomSetId: number;
-            /** Format: int32 */
-            defaultVatRateId: number;
-            /** Format: int32 */
-            itemGroupId: null | number;
-            /** Format: uint8 */
-            pricePrecision: null | number;
-            /** Format: uint8 */
-            quantityPrecision: null | number;
-            isStockable: boolean;
-            cnCode: null | string;
-            /** Format: int32 */
-            depositItemId: null | number;
-            netWeightKg: null | string;
-            grossWeightKg: null | string;
-            volumeM3: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            uoms?: null | components["schemas"]["UomLineDto"][];
-            properties?: null | components["schemas"]["PartnerPropertyValue"][];
-            /** Format: uint8 */
-            ownerLevel?: null | number;
-            /** Format: int32 */
-            ownerNodeId?: null | number;
-        };
-        SaveItemBarcode: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            itemId: number;
-            barcode: string;
-            /** Format: uint8 */
-            barcodeType: number;
-            /** Format: int32 */
-            uomId: null | number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            /** Format: int32 */
-            variantId?: null | number;
-        };
-        SaveItemGroup: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            parentId: null | number;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveUnitsOfMeasure: {
-            rows: components["schemas"]["UnitOfMeasureInput"][];
-        };
-        SaveUomSet: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            isActive: boolean;
-            lines: components["schemas"]["UomLineDto"][];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveVatRates: {
-            rows: components["schemas"]["VatRateInput"][];
-        };
-        UnitOfMeasureDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            uneceCode: string;
-            isActive: boolean;
-            /** Format: int32 */
-            usageCount: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        UnitOfMeasureInput: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            uneceCode: string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        UomLineDto: {
-            /** Format: int32 */
-            uomId: number;
-            factorToBase: string;
-            isBase: boolean;
-            isDefaultSales: boolean;
-            isDefaultPurchase: boolean;
-            isDefaultPos: boolean;
-        };
-        UomSetDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            isActive: boolean;
-            /** Format: int32 */
-            usageCount: number;
-            /** Format: byte */
-            rowVersion: string;
-            lines: components["schemas"]["UomLineDto"][];
-        };
-        UploadItemImport: {
-            fileName: string;
-            fileBase64: string;
-        };
-        VatRateDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            percent: string;
-            category: string;
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
-            /** Format: int32 */
-            usageCount: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        VatRateInput: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            percent: string;
-            category: string;
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        BranchOptionDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            companyId: number;
-            name: string;
-        };
-        CompanyOptionDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-        };
+        EInvoiceStatus: number;
         EmployeeDetailDto: {
             /** Format: int32 */
             id: number;
@@ -8175,444 +9029,17 @@ export interface components {
             /** Format: int32 */
             activeCount: number;
         };
-        IdentityAccountSession: {
-            /** Format: uuid */
-            sessionId: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            lastSeenAt: string;
-            ipAddress: null | string;
-            userAgent: null | string;
-        };
-        RevokeUserSessionsBody: {
-            /** Format: uuid */
-            sessionId: null | string;
-        };
-        RoleOptionDto: {
-            /** Format: int32 */
-            id: number;
+        EnableTwoFactorRequest: {
+            password: string;
             code: string;
-            name: string;
-            isSystem: boolean;
         };
-        SaveEmployee: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            branchId: null | number;
-            employeeNo: string;
-            firstName: string;
-            lastName: string;
-            department: null | string;
-            jobTitle: null | string;
-            workEmail: null | string;
-            phone: null | string;
-            /** Format: date */
-            hireDate: null | string;
-            /** Format: date */
-            leaveDate: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveUser: {
-            /** Format: int32 */
-            id: null | number;
-            userName: string;
-            /** Format: uint8 */
-            kind: number;
-            /** Format: int32 */
-            employeeId: null | number;
-            firstName: null | string;
-            lastName: null | string;
-            email: null | string;
-            phone: null | string;
-            externalAccessType: null | string;
-            /** Format: int32 */
-            externalPartnerId: null | number;
-            /** Format: int32 */
-            sponsorUserId: null | number;
-            accessReason: null | string;
-            /** Format: date */
-            validFrom: null | string;
-            /** Format: date */
-            validUntil: null | string;
-            language: string;
-            /** Format: int32 */
-            lastCompanyId: null | number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            roles?: null | components["schemas"]["UserRoleInput"][];
-            notificationPreferences?: null | components["schemas"]["NotificationPreferenceInput"][];
-        };
-        TemporaryPasswordDto: {
-            temporaryPassword: string;
-        };
-        UserCountersDto: {
-            /** Format: int32 */
-            activeCount: number;
-            /** Format: int32 */
-            licensedUsers: null | number;
-            /** Format: int32 */
-            employeeCount: number;
-            /** Format: int32 */
-            externalCount: number;
-            /** Format: int32 */
-            expiringCount: number;
-            /** Format: int32 */
-            withoutTwoFactorCount: number;
-            /** Format: int32 */
-            inactiveCount: number;
-        };
-        UserDetailDto: {
-            /** Format: int32 */
-            id: number;
-            userName: string;
-            displayName: string;
-            firstName: null | string;
-            lastName: null | string;
-            email: null | string;
-            phone: null | string;
-            isActive: boolean;
-            isSystem: boolean;
-            isEmployee: boolean;
-            /** Format: int32 */
-            employeeId: null | number;
-            employeeNo: null | string;
-            /** Format: int32 */
-            employeeCompanyId: null | number;
-            employeeCompanyName: null | string;
-            employeeBranchName: null | string;
-            employeeDepartment: null | string;
-            employeeJobTitle: null | string;
-            employeePhone: null | string;
-            /** Format: date */
-            employeeHireDate: null | string;
-            /** Format: date */
-            employeeLeaveDate: null | string;
-            employeeIsActive: null | boolean;
-            externalAccessType: null | string;
-            /** Format: int32 */
-            externalPartnerId: null | number;
-            externalPartnerName: null | string;
-            externalPartnerFiscalCode: null | string;
-            /** Format: int32 */
-            sponsorUserId: null | number;
-            sponsorName: null | string;
-            accessReason: null | string;
-            /** Format: date */
-            validFrom: null | string;
-            /** Format: date */
-            validUntil: null | string;
-            language: string;
-            /** Format: int32 */
-            lastCompanyId: null | number;
-            /** Format: date-time */
-            lastLoginAt: null | string;
-            /** Format: date-time */
-            createdAt: string;
-            createdByName: string;
-            /** Format: date-time */
-            lastChangedAt: string;
-            modifiedByName: string;
-            hasAccount: boolean;
-            hasPassword: boolean;
-            /** Format: date-time */
-            passwordChangedAt: null | string;
-            mustChangePassword: boolean;
-            twoFactorEnabled: boolean;
-            twoFactorRequired: boolean;
-            /** Format: date-time */
-            lockedUntil: null | string;
-            /** Format: int32 */
-            activeSessions: number;
-            /** Format: byte */
-            rowVersion: string;
-            roles: components["schemas"]["UserRoleAssignmentDto"][];
-            notificationPreferences: components["schemas"]["NotificationPreferenceDto"][];
-        };
-        UserListItemDto: {
-            /** Format: int32 */
-            id: number;
-            userName: string;
-            displayName: string;
-            email: null | string;
-            isActive: boolean;
-            isSystem: boolean;
-            isEmployee: boolean;
-            employeeNo: null | string;
-            /** Format: date */
-            employeeLeaveDate: null | string;
-            externalAccessType: null | string;
-            organizationName: null | string;
-            /** Format: date */
-            validUntil: null | string;
-            twoFactorEnabled: null | boolean;
-            /** Format: date-time */
-            lastLoginAt: null | string;
-            roles: components["schemas"]["UserRoleSummaryDto"][];
-        };
-        UserLookupsDto: {
-            roles: components["schemas"]["RoleOptionDto"][];
-            companies: components["schemas"]["CompanyOptionDto"][];
-            sponsors: components["schemas"]["UserOptionDto"][];
-            /** Format: int32 */
-            externalAccessMaxMonths: number;
-            notificationTypes: components["schemas"]["NotificationTypeDto"][];
-            groups: components["schemas"]["GroupOptionDto"][];
-            branches: components["schemas"]["BranchOptionDto"][];
-            locations: components["schemas"]["LocationOptionDto"][];
-        };
-        UserPageDto: {
-            items: components["schemas"]["UserListItemDto"][];
-            /** Format: int32 */
-            total: number;
-            counters: components["schemas"]["UserCountersDto"];
-        };
-        UserRoleAssignmentDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            roleId: number;
-            roleCode: string;
-            roleName: string;
-            /** Format: int32 */
-            companyId: null | number;
-            companyName: null | string;
-            dimensionScope: null | string;
-            /** Format: int32 */
-            companyGroupId: null | number;
-            groupName: null | string;
-            /** Format: int32 */
-            branchId: null | number;
-            branchName: null | string;
-            /** Format: int32 */
-            locationId: null | number;
-            locationName: null | string;
-        };
-        UserRoleInput: {
-            /** Format: int32 */
-            roleId: number;
-            /** Format: int32 */
-            companyId: null | number;
-            /** Format: int32 */
-            companyGroupId?: null | number;
-            /** Format: int32 */
-            branchId?: null | number;
-            /** Format: int32 */
-            locationId?: null | number;
-        };
-        UserRoleSummaryDto: {
-            /** Format: int32 */
-            companyId: null | number;
-            companyName: null | string;
-            roleCode: string;
-            roleName: string;
-            /** Format: int32 */
-            companyGroupId: null | number;
-            groupName: null | string;
-            /** Format: int32 */
-            branchId: null | number;
-            branchName: null | string;
-            /** Format: int32 */
-            locationId: null | number;
-            locationName: null | string;
-        };
-        UserSavedDto: {
-            /** Format: int32 */
+        EntrySaved: {
+            /** Format: int64 */
             id: number;
             /** Format: byte */
             rowVersion: string;
-            temporaryPassword: null | string;
         };
-        NotificationPreferenceDto: {
-            code: string;
-            inApp: boolean;
-            email: boolean;
-            emailMode: string;
-            isDefault: boolean;
-        };
-        NotificationPreferenceInput: {
-            code: string;
-            inApp: boolean;
-            email: boolean;
-            emailMode: string;
-        };
-        NotificationTypeDto: {
-            code: string;
-            moduleCode: string;
-            critical: boolean;
-            defaultInApp: boolean;
-            defaultEmail: boolean;
-            defaultEmailMode: string;
-        };
-        DeleteRoleBody: {
-            /** Format: byte */
-            rowVersion: string;
-        };
-        MatrixUserDto: {
-            /** Format: int32 */
-            id: number;
-            displayName: string;
-            userName: string;
-            isActive: boolean;
-            roleIds: number[];
-            assignments: components["schemas"]["MatrixAssignmentDto"][];
-        };
-        PermissionDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            moduleCode: string;
-            description: string;
-        };
-        PermissionOverrideDto: {
-            /** Format: int32 */
-            userId: number;
-            /** Format: int32 */
-            permissionId: number;
-            /** Format: int32 */
-            companyId: null | number;
-            effect: string;
-            reason: null | string;
-        };
-        PermissionOverrideInput: {
-            /** Format: int32 */
-            permissionId: number;
-            effect: string;
-            reason: null | string;
-        };
-        RoleDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            description: null | string;
-            isSystem: boolean;
-            hasAllPermissions: boolean;
-            /** Format: int32 */
-            userCount: number;
-            /** Format: byte */
-            rowVersion: string;
-            permissionIds: number[];
-        };
-        RoleMatrixDto: {
-            /** Format: int32 */
-            companyId: null | number;
-            permissions: components["schemas"]["PermissionDto"][];
-            roles: components["schemas"]["RoleDto"][];
-            companies: components["schemas"]["CompanyOptionDto"][];
-            users: components["schemas"]["MatrixUserDto"][];
-            overrides: components["schemas"]["PermissionOverrideDto"][];
-        };
-        SaveRole: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            description: null | string;
-            permissionIds: number[];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveUserPermissionOverridesBody: {
-            /** Format: int32 */
-            companyId: null | number;
-            overrides: components["schemas"]["PermissionOverrideInput"][];
-        };
-        GroupOptionDto: {
-            /** Format: int32 */
-            id: number;
-            name: string;
-            /** Format: int32 */
-            parentGroupId: null | number;
-        };
-        LocationOptionDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            branchId: null | number;
-            name: string;
-        };
-        MatrixAssignmentDto: {
-            /** Format: int32 */
-            roleId: number;
-            /** Format: int32 */
-            companyGroupId: null | number;
-            groupName: null | string;
-            /** Format: int32 */
-            companyId: null | number;
-            companyName: null | string;
-            /** Format: int32 */
-            branchId: null | number;
-            branchName: null | string;
-            /** Format: int32 */
-            locationId: null | number;
-            locationName: null | string;
-        };
-        OwnerNodeDto: {
-            /** Format: int32 */
-            branchId: null | number;
-            /** Format: int32 */
-            locationId: null | number;
-            /** Format: int32 */
-            parentBranchId: null | number;
-            code: string;
-            name: string;
-            isActive: boolean;
-            canView: boolean;
-            canManage: boolean;
-        };
-        OwnerOptionsDto: {
-            /** Format: int32 */
-            companyId: number;
-            companyName: string;
-            viewWholeCompany: boolean;
-            manageWholeCompany: boolean;
-            nodes: components["schemas"]["OwnerNodeDto"][];
-        };
-        ContextNodeDto: {
-            /** Format: int32 */
-            branchId: null | number;
-            /** Format: int32 */
-            locationId: null | number;
-            /** Format: int32 */
-            parentBranchId: null | number;
-            name: string;
-        };
-        BnrImportResultDto: {
-            /** Format: int32 */
-            days: number;
-            /** Format: int32 */
-            added: number;
-            /** Format: date */
-            lastRateDate: null | string;
-        };
-        BnrRateDto: {
-            currencyCode: string;
-            /** Format: date */
-            rateDate: string;
-            rate: string;
-            /** Format: int32 */
-            multiplier: number;
-            /** Format: date-time */
-            importedAt: string;
-        };
-        CurrencyDto: {
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            decimals: number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
+        EntrySourceKind: number;
         ExchangeRateDto: {
             currency: string;
             /** Format: date */
@@ -8638,1110 +9065,6 @@ export interface components {
             lastImportAt: null | string;
             /** Format: date */
             lastRateDate: null | string;
-        };
-        ManualRateDto: {
-            /** Format: int32 */
-            id: number;
-            currencyCode: string;
-            /** Format: date */
-            rateDate: string;
-            rate: string;
-            /** Format: int32 */
-            multiplier: number;
-            note: string;
-            changedByName: string;
-            /** Format: date-time */
-            changedAt: string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SaveManualExchangeRate: {
-            /** Format: int32 */
-            id: null | number;
-            currencyCode: string;
-            /** Format: date */
-            rateDate: string;
-            rate: string;
-            /** Format: int32 */
-            multiplier: number;
-            note: string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SetCurrencyActiveBody: {
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        DimensionPageDto: {
-            types: components["schemas"]["DimensionTypeDto"][];
-            values: components["schemas"]["DimensionValueItemDto"][];
-            companies: components["schemas"]["CompanyOptionDto"][];
-            users: components["schemas"]["UserOptionDto"][];
-        };
-        DimensionTypeDto: {
-            code: string;
-            name: string;
-            /** Format: int32 */
-            valueCount: number;
-            /** Format: int32 */
-            sortOrder: number;
-            isSystem: boolean;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        DimensionValueItemDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            companyId: number;
-            companyName: string;
-            dimensionType: string;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            parentId: null | number;
-            parentCode: null | string;
-            parentName: null | string;
-            /** Format: int32 */
-            responsibleUserId: null | number;
-            responsibleName: null | string;
-            /** Format: date */
-            validFrom: null | string;
-            /** Format: date */
-            validTo: null | string;
-            isActive: boolean;
-            /** Format: int32 */
-            activeChildren: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SaveDimensionValue: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            companyId: number;
-            dimensionType: string;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            parentId: null | number;
-            /** Format: int32 */
-            responsibleUserId: null | number;
-            /** Format: date */
-            validFrom: null | string;
-            /** Format: date */
-            validTo: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        MidpointRounding: number;
-        PrecisionInfo: {
-            /** Format: uint8 */
-            priceDecimals: number;
-            /** Format: uint8 */
-            quantityDecimals: number;
-            /** Format: uint8 */
-            amountDecimals: number;
-            rounding: components["schemas"]["MidpointRounding"];
-        };
-        PrecisionPageDto: {
-            policies: components["schemas"]["PrecisionPolicyItemDto"][];
-            companies: components["schemas"]["PrecisionUsageDto"][];
-            /** Format: int32 */
-            itemOverrides: number;
-        };
-        PrecisionPolicyItemDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            pricePrecision: number;
-            /** Format: uint8 */
-            quantityPrecision: number;
-            /** Format: uint8 */
-            amountPrecision: number;
-            /** Format: uint8 */
-            roundingMode: number;
-            isActive: boolean;
-            /** Format: int32 */
-            companyCount: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PrecisionUsageDto: {
-            /** Format: int32 */
-            companyId: number;
-            companyName: string;
-            /** Format: int32 */
-            policyId: number;
-        };
-        SavePrecisionPolicy: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            pricePrecision: number;
-            /** Format: uint8 */
-            quantityPrecision: number;
-            /** Format: uint8 */
-            roundingMode: number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        AuditEntryDetailDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: date-time */
-            occurredAt: string;
-            /** Format: int32 */
-            userId: number;
-            userName: string;
-            login: string;
-            /** Format: int32 */
-            companyId: null | number;
-            companyName: null | string;
-            action: string;
-            entityType: string;
-            /** Format: int64 */
-            entityId: null | number;
-            recordLabel: null | string;
-            changes: null | string;
-            previousChanges: null | string;
-            /** Format: date-time */
-            previousAt: null | string;
-            ipAddress: null | string;
-            /** Format: uuid */
-            correlationId: string;
-        };
-        AuditEntryItemDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: date-time */
-            occurredAt: string;
-            /** Format: int32 */
-            userId: number;
-            userName: string;
-            action: string;
-            entityType: string;
-            /** Format: int64 */
-            entityId: null | number;
-            recordLabel: null | string;
-            companyName: null | string;
-            isFirst: boolean;
-        };
-        AuditPageDto: {
-            entries: components["schemas"]["AuditEntryItemDto"][];
-            /** Format: int32 */
-            total: number;
-            allCompanies: boolean;
-            users: components["schemas"]["UserOptionDto"][];
-            entityTypes: string[];
-            actions: string[];
-        };
-        LoginEventDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: date-time */
-            occurredAt: string;
-            userName: string;
-            /** Format: int32 */
-            userId: null | number;
-            displayName: null | string;
-            success: boolean;
-            failureReason: null | string;
-            ipAddress: null | string;
-            userAgent: null | string;
-        };
-        LoginEventPageDto: {
-            events: components["schemas"]["LoginEventDto"][];
-            /** Format: int32 */
-            total: number;
-            allCompanies: boolean;
-        };
-        CityOptionDto: {
-            /** Format: int32 */
-            sirutaCode: number;
-            name: string;
-            /** Format: uint8 */
-            kind: number;
-            parentName: null | string;
-            /** Format: uint8 */
-            parentKind: null | number;
-            postalCode: null | string;
-        };
-        ItemBlockDto: {
-            /** Format: uint8 */
-            blockedFor: number;
-            reason: null | string;
-            /** Format: date-time */
-            blockedAt: null | string;
-            blockedByName: null | string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        PartnerBlockDto: {
-            /** Format: uint8 */
-            blockedFor: number;
-            reason: null | string;
-            /** Format: date-time */
-            blockedAt: null | string;
-            blockedByName: null | string;
-            /** Format: byte */
-            blockRowVersion: null | string;
-            creditLimit: null | string;
-            /** Format: uint8 */
-            overLimitAction: number;
-            /** Format: byte */
-            creditRowVersion: null | string;
-        };
-        SetItemBlock: {
-            /** Format: int32 */
-            itemId: number;
-            /** Format: uint8 */
-            blockedFor: number;
-            reason: null | string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SetPartnerBlock: {
-            /** Format: int32 */
-            partnerId: number;
-            /** Format: uint8 */
-            blockedFor: number;
-            reason: null | string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SetPartnerCreditLimit: {
-            /** Format: int32 */
-            partnerId: number;
-            creditLimit: null | string;
-            /** Format: uint8 */
-            overLimitAction: number;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        ItemReferenceItemDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            itemId: number;
-            /** Format: int32 */
-            partnerId: number;
-            partnerCode: string;
-            partnerName: string;
-            /** Format: uint8 */
-            referenceType: number;
-            code: string;
-            description: null | string;
-            /** Format: int32 */
-            uomId: null | number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ItemTranslationDto: {
-            languageCode: string;
-            name: string;
-        };
-        SaveItemReference: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            itemId: number;
-            /** Format: int32 */
-            partnerId: number;
-            /** Format: uint8 */
-            referenceType: number;
-            code: string;
-            description: null | string;
-            /** Format: int32 */
-            uomId: null | number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveItemTranslations: {
-            /** Format: int32 */
-            itemId: number;
-            translations: components["schemas"]["ItemTranslationDto"][];
-        };
-        NumberSeriesOption: {
-            /** Format: int32 */
-            seriesId: number;
-            prefix: string;
-            /** Format: int32 */
-            year: number;
-            nextFormatted: string;
-            isFiscal: boolean;
-            isDefault: boolean;
-            /** Format: int32 */
-            branchId: null | number;
-        };
-        NumberSeriesOptions: {
-            series: components["schemas"]["NumberSeriesOption"][];
-            /** Format: int32 */
-            proposedSeriesId: null | number;
-        };
-        NumberSeriesRuleDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            companyId: number;
-            documentTypeCode: string;
-            documentTypeName: string;
-            /** Format: int32 */
-            priority: number;
-            /** Format: int32 */
-            userId: null | number;
-            userName: null | string;
-            /** Format: int32 */
-            branchId: null | number;
-            branchName: null | string;
-            /** Format: int32 */
-            locationId: null | number;
-            locationName: null | string;
-            /** Format: uint8 */
-            partnerScope: null | number;
-            prefix: string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        NumberSeriesRulePageDto: {
-            rules: components["schemas"]["NumberSeriesRuleDto"][];
-            users: components["schemas"]["UserOptionDto"][];
-        };
-        SaveNumberSeriesRule: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            companyId: number;
-            documentTypeCode: string;
-            /** Format: int32 */
-            priority: number;
-            /** Format: int32 */
-            userId: null | number;
-            /** Format: int32 */
-            branchId: null | number;
-            /** Format: int32 */
-            locationId: null | number;
-            /** Format: uint8 */
-            partnerScope: null | number;
-            prefix: string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        DefaultDimensionInput: {
-            dimensionType: string;
-            /** Format: int32 */
-            dimensionValueId: null | number;
-            /** Format: uint8 */
-            valuePosting: number;
-        };
-        DefaultDimensionPageDto: {
-            rows: components["schemas"]["DefaultDimensionRowDto"][];
-            values: components["schemas"]["DimensionValueOptionDto"][];
-        };
-        DefaultDimensionRowDto: {
-            dimensionType: string;
-            typeName: string;
-            /** Format: int32 */
-            dimensionValueId: null | number;
-            /** Format: uint8 */
-            valuePosting: null | number;
-        };
-        DimensionCombinationDto: {
-            /** Format: int32 */
-            id: number;
-            typeA: string;
-            typeAName: string;
-            /** Format: int32 */
-            valueAId: null | number;
-            valueACode: null | string;
-            typeB: string;
-            typeBName: string;
-            /** Format: int32 */
-            valueBId: null | number;
-            valueBCode: null | string;
-            note: null | string;
-        };
-        DimensionValueOptionDto: {
-            /** Format: int32 */
-            id: number;
-            dimensionType: string;
-            code: string;
-            name: string;
-        };
-        SaveDefaultDimensions: {
-            /** Format: uint8 */
-            source: number;
-            /** Format: int32 */
-            sourceId: number;
-            rows: components["schemas"]["DefaultDimensionInput"][];
-        };
-        SaveDimensionCombination: {
-            typeA: string;
-            /** Format: int32 */
-            valueAId: null | number;
-            typeB: string;
-            /** Format: int32 */
-            valueBId: null | number;
-            note: null | string;
-        };
-        SaveDimensionType: {
-            code: string;
-            name: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-            isNew: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        CompanyVersionDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
-            name: string;
-            vatPayer: boolean;
-            vatOnCollection: boolean;
-            tradeRegisterNo: string;
-            shareCapital: null | string;
-            address: string;
-            city: string;
-            countyCode: null | string;
-            countryCode: string;
-            postalCode: null | string;
-            modifiedByName: string;
-            /** Format: date-time */
-            modifiedAt: string;
-        };
-        DuplicatePairDto: {
-            /** Format: int32 */
-            firstId: number;
-            /** Format: int32 */
-            secondId: number;
-            reasons: string;
-            firstCode: string;
-            firstName: string;
-            firstFiscalCode: null | string;
-            secondCode: string;
-            secondName: string;
-            secondFiscalCode: null | string;
-        };
-        IgnoreItemDuplicate: {
-            /** Format: int32 */
-            firstId: number;
-            /** Format: int32 */
-            secondId: number;
-        };
-        IgnorePartnerDuplicate: {
-            /** Format: int32 */
-            firstId: number;
-            /** Format: int32 */
-            secondId: number;
-        };
-        MergeItems: {
-            /** Format: int32 */
-            keepId: number;
-            /** Format: int32 */
-            removeId: number;
-        };
-        MergePartners: {
-            /** Format: int32 */
-            keepId: number;
-            /** Format: int32 */
-            removeId: number;
-        };
-        GenerateItemVariants: {
-            /** Format: int32 */
-            itemId: number;
-            valueIds: number[];
-        };
-        ItemAttributeDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ItemAttributePageDto: {
-            attributes: components["schemas"]["ItemAttributeDto"][];
-            values: components["schemas"]["ItemAttributeValueDto"][];
-        };
-        ItemAttributeValueDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            attributeId: number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-        };
-        ItemAttributeValueInput: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-        };
-        ItemVariantItemDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            itemId: number;
-            code: string;
-            name: string;
-            valueIds: string;
-            isActive: boolean;
-            /** Format: int32 */
-            barcodeCount: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ItemVariantPageDto: {
-            variants: components["schemas"]["ItemVariantItemDto"][];
-            attributeIds: number[];
-        };
-        SaveItemAttribute: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-            values: components["schemas"]["ItemAttributeValueInput"][];
-        };
-        SaveItemVariant: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            itemId: number;
-            code: string;
-            name: string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CashCloseMode: number;
-        FinanceSaved: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SaveTreasuryAccount: {
-            /** Format: int32 */
-            id: null | number;
-            kind: components["schemas"]["TreasuryAccountKind"];
-            code: string;
-            name: string;
-            /** Format: int32 */
-            branchId: null | number;
-            currencyCode: string;
-            /** Format: int32 */
-            companyBankAccountId: null | number;
-            glAccountCode: null | string;
-            /** Format: int32 */
-            responsibleUserId: null | number;
-            /** Format: int32 */
-            receiptSeriesId: null | number;
-            /** Format: int32 */
-            cashInSeriesId: null | number;
-            /** Format: int32 */
-            cashOutSeriesId: null | number;
-            maxClosingBalance: null | string;
-            closeMode: components["schemas"]["CashCloseMode"];
-            /** Format: date */
-            openingDate: null | string;
-            isActive: boolean;
-            cashiers: null | components["schemas"]["TreasuryCashierInput"][];
-            /** Format: byte */
-            rowVersion: null | string;
-            /** Format: int32 */
-            locationId?: null | number;
-        };
-        TreasuryAccountDetailDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            companyId: number;
-            kind: components["schemas"]["TreasuryAccountKind"];
-            code: string;
-            name: string;
-            /** Format: int32 */
-            branchId: null | number;
-            currencyCode: string;
-            /** Format: int32 */
-            companyBankAccountId: null | number;
-            glAccountCode: null | string;
-            /** Format: int32 */
-            responsibleUserId: null | number;
-            /** Format: int32 */
-            receiptSeriesId: null | number;
-            /** Format: int32 */
-            cashInSeriesId: null | number;
-            /** Format: int32 */
-            cashOutSeriesId: null | number;
-            maxClosingBalance: null | string;
-            closeMode: components["schemas"]["CashCloseMode"];
-            /** Format: date */
-            openingDate: null | string;
-            isActive: boolean;
-            hasDocuments: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            modifiedAt: null | string;
-            modifiedByName: null | string;
-            cashiers: components["schemas"]["TreasuryCashierDto"][];
-            /** Format: byte */
-            rowVersion: string;
-            /** Format: int32 */
-            locationId?: null | number;
-        };
-        TreasuryAccountItemDto: {
-            /** Format: int32 */
-            id: number;
-            kind: components["schemas"]["TreasuryAccountKind"];
-            code: string;
-            name: string;
-            /** Format: int32 */
-            branchId: null | number;
-            branchName: null | string;
-            currencyCode: string;
-            glAccountCode: null | string;
-            /** Format: int32 */
-            companyBankAccountId: null | number;
-            bankName: null | string;
-            iban: null | string;
-            isActive: boolean;
-            /** Format: int32 */
-            cashierCount: number;
-            /** Format: int32 */
-            locationId?: null | number;
-            locationName?: null | string;
-        };
-        TreasuryAccountKind: number;
-        TreasuryAccountPageDto: {
-            accounts: components["schemas"]["TreasuryAccountItemDto"][];
-            lookups: components["schemas"]["TreasuryLookupsDto"];
-        };
-        TreasuryBankAccountOptionDto: {
-            /** Format: int32 */
-            id: number;
-            iban: string;
-            bankName: string;
-            currencyCode: string;
-        };
-        TreasuryCashierDto: {
-            /** Format: int32 */
-            userId: number;
-            displayName: string;
-            canValidate: boolean;
-            /** Format: date */
-            validFrom: null | string;
-            /** Format: date */
-            validTo: null | string;
-        };
-        TreasuryCashierInput: {
-            /** Format: int32 */
-            userId: number;
-            canValidate: boolean;
-            /** Format: date */
-            validFrom: null | string;
-            /** Format: date */
-            validTo: null | string;
-        };
-        TreasuryLookupsDto: {
-            branches: components["schemas"]["TreasuryOptionDto"][];
-            bankAccounts: components["schemas"]["TreasuryBankAccountOptionDto"][];
-            currencies: string[];
-            users: components["schemas"]["TreasuryOptionDto"][];
-            series: components["schemas"]["TreasurySeriesOptionDto"][];
-            locations: components["schemas"]["TreasuryLocationOptionDto"][];
-        };
-        TreasuryLocationOptionDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            branchId: null | number;
-        };
-        TreasuryOptionDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-        };
-        TreasurySeriesOptionDto: {
-            /** Format: int32 */
-            id: number;
-            documentType: string;
-            prefix: string;
-            /** Format: int16 */
-            year: number;
-            /** Format: int32 */
-            branchId: null | number;
-        };
-        CashAccountOptionDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            currencyCode: string;
-            canValidate: boolean;
-        };
-        CashDayDocumentDto: {
-            /** Format: int32 */
-            id: number;
-            kind: components["schemas"]["CashDocumentKind"];
-            number: null | string;
-            status: components["schemas"]["CashDocumentStatus"];
-            personName: null | string;
-            operationName: null | string;
-            totalAmount: string;
-            description: null | string;
-            /** Format: int32 */
-            reversalOfId: null | number;
-            /** Format: int32 */
-            reversedById: null | number;
-            /** Format: date-time */
-            validatedAt: null | string;
-        };
-        CashDaySummaryDto: {
-            /** Format: int32 */
-            treasuryAccountId: number;
-            code: string;
-            name: string;
-            currencyCode: string;
-            /** Format: date */
-            day: string;
-            openingBalance: string;
-            totalIn: string;
-            totalOut: string;
-            closingBalance: string;
-            isClosed: boolean;
-            /** Format: date */
-            firstOpenDay: null | string;
-            /** Format: date */
-            lastClosedDay: null | string;
-            maxClosingBalance: null | string;
-        };
-        CashDeskDto: {
-            lookups: components["schemas"]["CashDeskLookupsDto"];
-            day: null | components["schemas"]["CashDaySummaryDto"];
-            documents: components["schemas"]["CashDayDocumentDto"][];
-        };
-        CashDeskLookupsDto: {
-            accounts: components["schemas"]["CashAccountOptionDto"][];
-            operationTypes: components["schemas"]["CashOperationTypeDto"][];
-            counterAccounts: components["schemas"]["TreasuryOptionDto"][];
-            employees: components["schemas"]["CashEmployeeOptionDto"][];
-        };
-        CashDirection: number;
-        CashDocumentDetailDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            treasuryAccountCode: string;
-            treasuryAccountName: string;
-            kind: components["schemas"]["CashDocumentKind"];
-            number: null | string;
-            /** Format: date */
-            documentDate: string;
-            status: components["schemas"]["CashDocumentStatus"];
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            /** Format: int32 */
-            employeeId: null | number;
-            employeeName: null | string;
-            personName: null | string;
-            hasPersonId: boolean;
-            currencyCode: string;
-            exchangeRate: string;
-            /** Format: date */
-            rateDate: string;
-            totalAmount: string;
-            totalAmountRon: string;
-            description: null | string;
-            /** Format: int32 */
-            reversalOfId: null | number;
-            reversalOfNumber: null | string;
-            /** Format: int32 */
-            reversedById: null | number;
-            reversedByNumber: null | string;
-            /** Format: date-time */
-            validatedAt: null | string;
-            validatedByName: null | string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            modifiedAt: null | string;
-            modifiedByName: null | string;
-            lines: components["schemas"]["CashDocumentLineDto"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CashDocumentKind: number;
-        CashDocumentLineDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int16 */
-            lineNumber: number;
-            /** Format: int32 */
-            operationTypeId: number;
-            operationTypeCode: string;
-            operationTypeName: string;
-            direction: components["schemas"]["CashDirection"];
-            amount: string;
-            amountRon: string;
-            /** Format: int32 */
-            counterTreasuryAccountId: null | number;
-            counterTreasuryAccountCode: null | string;
-            settlementRef: null | string;
-            /** Format: int32 */
-            costCenterId: null | number;
-            /** Format: int32 */
-            projectId: null | number;
-            note: null | string;
-        };
-        CashDocumentStatus: number;
-        CashEmployeeOptionDto: {
-            /** Format: int32 */
-            id: number;
-            name: string;
-            employeeNo: string;
-        };
-        CashLineInput: {
-            /** Format: int32 */
-            operationTypeId: number;
-            amount: string;
-            /** Format: int32 */
-            counterTreasuryAccountId: null | number;
-            settlementRef: null | string;
-            /** Format: int32 */
-            costCenterId: null | number;
-            /** Format: int32 */
-            projectId: null | number;
-            note: null | string;
-        };
-        CashOperationTypeDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            direction: components["schemas"]["CashDirection"];
-            requiresPartner: boolean;
-            requiresEmployee: boolean;
-            requiresCounterAccount: boolean;
-            cashLimitCategory: null | string;
-            /** Format: uint8 */
-            settlementKind?: number;
-        };
-        CashValidatedDto: {
-            /** Format: int32 */
-            cashDocumentId: number;
-            number: null | string;
-            dayClosingBalance: string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        RowVersionBody: {
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SaveCashDocument: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            kind: components["schemas"]["CashDocumentKind"];
-            /** Format: date */
-            documentDate: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            /** Format: int32 */
-            employeeId: null | number;
-            personName: null | string;
-            personIdDocument: null | string;
-            description: null | string;
-            openingAmount: null | string;
-            lines: components["schemas"]["CashLineInput"][];
-            /** Format: byte */
-            rowVersion: null | string;
-            /** Format: date */
-            accountingDate?: string;
-        };
-        ValidateCashBody: {
-            /** Format: byte */
-            rowVersion: string;
-            confirmWarnings: boolean;
-        };
-        CashDayClosedDto: {
-            /** Format: date */
-            day: string;
-            closingBalance: string;
-            /** Format: int32 */
-            firstPageNo: null | number;
-            /** Format: int32 */
-            lastPageNo: null | number;
-            balanceWarning: null | string;
-        };
-        CashRegisterDayDto: {
-            /** Format: date */
-            day: string;
-            openingBalance: string;
-            totalIn: string;
-            totalOut: string;
-            closingBalance: string;
-            isClosed: boolean;
-            /** Format: int32 */
-            firstPageNo: null | number;
-            /** Format: int32 */
-            lastPageNo: null | number;
-            /** Format: date-time */
-            closedAt: null | string;
-            closedByName: null | string;
-            /** Format: date-time */
-            reopenedAt: null | string;
-            reopenedByName: null | string;
-            reopenReason: null | string;
-            /** Format: int32 */
-            draftCount: number;
-        };
-        CashRegisterDto: {
-            /** Format: int32 */
-            treasuryAccountId: number;
-            /** Format: date */
-            from: string;
-            /** Format: date */
-            to: string;
-            days: components["schemas"]["CashRegisterDayDto"][];
-            entries: components["schemas"]["CashRegisterEntryDto"][];
-        };
-        CashRegisterEntryDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: date */
-            day: string;
-            kind: components["schemas"]["CashDocumentKind"];
-            number: null | string;
-            personName: null | string;
-            description: null | string;
-            cashIn: null | string;
-            cashOut: null | string;
-            balance: string;
-            status: components["schemas"]["CashDocumentStatus"];
-            isReversal: boolean;
-            /** Format: date-time */
-            validatedAt: null | string;
-        };
-        CloseCashDay: {
-            /** Format: int32 */
-            treasuryAccountId: number;
-            /** Format: date */
-            day: string;
-        };
-        ReopenCashDay: {
-            /** Format: int32 */
-            treasuryAccountId: number;
-            /** Format: date */
-            day: string;
-            reason: string;
-            /** Format: date */
-            accountingDate?: string;
-        };
-        AdvanceLookupsDto: {
-            employees: components["schemas"]["CashEmployeeOptionDto"][];
-            cashAccounts: components["schemas"]["CashAccountOptionDto"][];
-            expenseTypes: components["schemas"]["ExpenseTypeOptionDto"][];
-        };
-        AdvancePurpose: number;
-        AdvanceStatus: number;
-        CashAdvanceCreatedDto: {
-            /** Format: int32 */
-            cashAdvanceId: number;
-            /** Format: int32 */
-            cashDocumentId: number;
-            /** Format: date */
-            settlementDueDate: string;
-        };
-        CashAdvanceItemDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            employeeId: number;
-            employeeName: string;
-            purpose: components["schemas"]["AdvancePurpose"];
-            currencyCode: string;
-            amount: string;
-            settledAmount: string;
-            returnedAmount: string;
-            paidDifference: string;
-            balance: string;
-            /** Format: date */
-            settlementDueDate: string;
-            /** Format: date */
-            tripStartDate: null | string;
-            /** Format: date */
-            tripEndDate: null | string;
-            status: components["schemas"]["AdvanceStatus"];
-            description: null | string;
-            grantedByNumber: null | string;
-            /** Format: int32 */
-            expenseReportId: null | number;
-            expenseReportNumber: null | string;
-            /** Format: int32 */
-            daysOverdue: number;
-        };
-        CashAdvancePageDto: {
-            advances: components["schemas"]["CashAdvanceItemDto"][];
-            lookups: components["schemas"]["AdvanceLookupsDto"];
-        };
-        CreateCashAdvance: {
-            /** Format: int32 */
-            employeeId: number;
-            purpose: components["schemas"]["AdvancePurpose"];
-            amount: string;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            tripStartDate: null | string;
-            /** Format: date */
-            tripEndDate: null | string;
-            description: null | string;
-            /** @default false */
-            confirmOverdue: boolean;
-            /** Format: date */
-            accountingDate?: string;
         };
         ExpenseReportDetailDto: {
             /** Format: int32 */
@@ -9859,52 +9182,6 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
-        ExpenseTypeOptionDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            isPerDiem: boolean;
-            dailyAmount: null | string;
-            nonTaxableDailyLimit: null | string;
-        };
-        JustificationKind: number;
-        SaveExpenseReport: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            employeeId: number;
-            /** Format: int32 */
-            cashAdvanceId: null | number;
-            /** Format: date */
-            documentDate: string;
-            description: null | string;
-            lines: components["schemas"]["ExpenseReportLineInput"][];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        ValidateExpenseReportBody: {
-            /** Format: byte */
-            rowVersion: string;
-            /** Format: int32 */
-            settlementTreasuryAccountId: null | number;
-        };
-        CashLimitAction: number;
-        CashLimitRuleDto: {
-            /** Format: int32 */
-            id: number;
-            category: string;
-            amount: string;
-            action: components["schemas"]["CashLimitAction"];
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
-            legalReference: null | string;
-            isLegal: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
         ExpenseTypeDto: {
             /** Format: int32 */
             id: number;
@@ -9924,75 +9201,31 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
-        OperationTypeDto: {
+        ExpenseTypeOptionDto: {
             /** Format: int32 */
             id: number;
-            code: string;
-            name: string;
-            direction: components["schemas"]["CashDirection"];
-            requiresPartner: boolean;
-            requiresEmployee: boolean;
-            requiresCounterAccount: boolean;
-            /** Format: uint8 */
-            settlementKind: number;
-            counterGlAccountCode: null | string;
-            cashLimitCategory: null | string;
-            appliesToCash: boolean;
-            appliesToBank: boolean;
-            isSystem: boolean;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SaveCashLimitRule: {
-            /** Format: int32 */
-            id: null | number;
-            category: string;
-            amount: string;
-            action: components["schemas"]["CashLimitAction"];
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveExpenseType: {
-            /** Format: int32 */
-            id: null | number;
             code: string;
             name: string;
             isPerDiem: boolean;
             dailyAmount: null | string;
             nonTaxableDailyLimit: null | string;
-            vatDeductibleOnReceipt: boolean;
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
-            counterGlAccountCode: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
         };
-        SaveOperationType: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            direction: components["schemas"]["CashDirection"];
-            requiresPartner: boolean;
-            requiresEmployee: boolean;
-            requiresCounterAccount: boolean;
-            /** Format: uint8 */
-            settlementKind: number;
-            counterGlAccountCode: null | string;
-            cashLimitCategory: null | string;
-            appliesToCash: boolean;
-            appliesToBank: boolean;
-            isActive: boolean;
+        ExplainLineBody: {
+            parts: components["schemas"]["BankLinePartInput"][];
             /** Format: byte */
-            rowVersion: null | string;
+            rowVersion: string;
+        };
+        ExplainTaxDifference: {
+            /** Format: int32 */
+            id: number;
+            rowCode: string;
+            columnCode: string;
+            explanation: string;
+        };
+        ExportBatchBody: {
+            /** Format: byte */
+            rowVersion: string;
+            reExportReason?: null | string;
         };
         FinanceHistoryEntryDto: {
             /** Format: int64 */
@@ -10006,770 +9239,11 @@ export interface components {
             userName: string;
             changes: null | string;
         };
-        AcceptGapBody: {
-            reason: string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        BankFormatBody: {
-            /** Format: int32 */
-            bankFormatProfileId: null | number;
-            importFolder: null | string;
-        };
-        BankFormatProfileDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            bankBic: null | string;
-            statementFormat: components["schemas"]["StatementFormat"];
-            csvMapping: null | string;
-            paymentFormat: components["schemas"]["PaymentFileFormat"];
-            paymentMapping: null | string;
-            /** Format: int16 */
-            maxRemittanceLength: number;
-            isSystem: boolean;
-            isActive: boolean;
-            /** Format: int32 */
-            accountCount: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        BankImportResultDto: {
-            statements: components["schemas"]["ImportedStatementDto"][];
-        };
-        BankLineMatchStatus: number;
-        BankStatementDetailDto: {
-            statement: components["schemas"]["BankStatementItemDto"];
-            fileName: null | string;
-            gapReason: null | string;
-            /** Format: date-time */
-            gapAcceptedAt: null | string;
-            gapAcceptedByName: null | string;
-            previousClosingBalance: null | string;
-            lines: components["schemas"]["BankStatementLineDto"][];
-        };
-        BankStatementItemDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            accountCode: string;
-            accountName: string;
-            statementNo: null | string;
-            /** Format: date */
-            statementDate: string;
-            /** Format: date */
-            periodFrom: string;
-            /** Format: date */
-            periodTo: string;
-            currencyCode: string;
-            openingBalance: string;
-            closingBalance: string;
-            source: components["schemas"]["StatementSource"];
-            status: components["schemas"]["BankStatementStatus"];
-            continuityStatus: components["schemas"]["ContinuityStatus"];
-            /** Format: int32 */
-            lineCount: number;
-            /** Format: int32 */
-            validatedCount: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        BankStatementLineDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            lineNumber: number;
-            /** Format: date */
-            bookingDate: string;
-            /** Format: date */
-            valueDate: null | string;
-            amount: string;
-            counterpartyName: null | string;
-            counterpartyIban: null | string;
-            counterpartyBic: null | string;
-            remittanceInfo: null | string;
-            endToEndId: null | string;
-            bankReference: string;
-            bankTransactionCode: null | string;
-            foreignAmount: null | string;
-            foreignCurrency: null | string;
-            matchStatus: components["schemas"]["BankLineMatchStatus"];
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        BankStatementStatus: number;
-        ContinuityStatus: number;
-        ImportBankStatement: {
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            fileName: string;
-            contentBase64: string;
-        };
-        ImportedStatementDto: {
-            /** Format: int32 */
-            bankStatementId: number;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            statementNo: null | string;
-            /** Format: date */
-            statementDate: string;
-            /** Format: int32 */
-            lineCount: number;
-            /** Format: int32 */
-            skippedCount: number;
-            continuityStatus: components["schemas"]["ContinuityStatus"];
-        };
-        PaymentFileFormat: number;
-        SaveBankFormatProfile: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            bankBic: null | string;
-            statementFormat: components["schemas"]["StatementFormat"];
-            csvMapping: null | string;
-            paymentFormat: components["schemas"]["PaymentFileFormat"];
-            paymentMapping: null | string;
-            /** Format: int16 */
-            maxRemittanceLength: number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        StatementFormat: number;
-        StatementSource: number;
-        BankLineDetailDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            bankStatementId: number;
-            statementNo: null | string;
-            /** Format: int32 */
-            lineNumber: number;
-            /** Format: date */
-            bookingDate: string;
-            /** Format: date */
-            valueDate: null | string;
-            amount: string;
-            counterpartyName: null | string;
-            counterpartyIban: null | string;
-            remittanceInfo: null | string;
-            endToEndId: null | string;
-            bankReference: string;
-            matchStatus: components["schemas"]["BankLineMatchStatus"];
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            currencyCode: string;
-            /** Format: date-time */
-            validatedAt: null | string;
-            parts: components["schemas"]["BankLinePartDto"][];
-            /** Format: byte */
-            rowVersion: string;
-            suggestions?: components["schemas"]["BankSuggestionDto"][];
-        };
-        BankLinePartDto: {
-            /** Format: int16 */
-            partNumber: number;
-            /** Format: int32 */
-            operationTypeId: number;
-            operationTypeCode: string;
-            operationTypeName: string;
-            amount: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            /** Format: int32 */
-            employeeId: null | number;
-            settlementRef: null | string;
-            /** Format: int32 */
-            paymentOrderId: null | number;
-            /** Format: int32 */
-            cashDocumentId: null | number;
-            /** Format: int32 */
-            counterTreasuryAccountId: null | number;
-            budgetObligationRef: null | string;
-            /** Format: int32 */
-            costCenterId: null | number;
-            /** Format: int32 */
-            projectId: null | number;
-            note: null | string;
-        };
-        BankLinePartInput: {
-            /** Format: int32 */
-            operationTypeId: number;
-            amount: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            /** Format: int32 */
-            employeeId: null | number;
-            settlementRef: null | string;
-            /** Format: int32 */
-            cashDocumentId: null | number;
-            /** Format: int32 */
-            counterTreasuryAccountId: null | number;
-            budgetObligationRef: null | string;
-            /** Format: int32 */
-            costCenterId: null | number;
-            /** Format: int32 */
-            projectId: null | number;
-            note: null | string;
-            /** Format: int32 */
-            paymentOrderId?: null | number;
-            /** Format: int32 */
-            cardSettlementExpectedId?: null | number;
-        };
-        BankLineSaved: {
-            /** Format: int64 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        BankLineVersion: {
-            /** Format: int64 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ExplainLineBody: {
-            parts: components["schemas"]["BankLinePartInput"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ValidateBankStatementLines: {
-            lines: components["schemas"]["BankLineVersion"][];
-        };
-        ApprovePaymentOrders: {
-            orders: components["schemas"]["PaymentOrderVersion"][];
-        };
-        CreatePaymentOrderFromStatementLine: {
-            /** Format: int64 */
-            bankStatementLineId: number;
-            /** Format: byte */
-            lineRowVersion: string;
-            purpose: components["schemas"]["PaymentPurpose"];
-            /** Format: int32 */
-            partnerId: null | number;
-            /** Format: int32 */
-            employeeId: null | number;
-            /** Format: int32 */
-            partnerBankAccountId: null | number;
-            beneficiaryFiscalCode: null | string;
-            budgetObligationRef: null | string;
-            lines: components["schemas"]["PaymentOrderLineInput"][];
-            /** @default false */
-            confirmAnafInactive: boolean;
-            /** @default false */
-            confirmWarnings: boolean;
-        };
-        PaymentConfirmationStatus: number;
-        PaymentOrderDetailDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            accountCode: string;
-            number: null | string;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            requestedExecutionDate: string;
-            isUrgent: boolean;
-            origin: components["schemas"]["PaymentOrderOrigin"];
-            purpose: components["schemas"]["PaymentPurpose"];
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            partnerAnafInactive: boolean;
-            /** Format: int32 */
-            employeeId: null | number;
-            /** Format: int32 */
-            partnerBankAccountId: null | number;
-            beneficiaryName: string;
-            beneficiaryIban: string;
-            beneficiaryBic: null | string;
-            beneficiaryFiscalCode: null | string;
-            isFreeIban: boolean;
-            currencyCode: string;
-            amount: string;
-            remittanceInfo: null | string;
-            endToEndId: null | string;
-            budgetObligationRef: null | string;
-            status: components["schemas"]["PaymentOrderStatus"];
-            confirmationStatus: null | components["schemas"]["PaymentConfirmationStatus"];
-            /** Format: int64 */
-            bankStatementLineId: null | number;
-            /** Format: int32 */
-            paymentBatchId: null | number;
-            /** Format: date-time */
-            validatedAt: null | string;
-            validatedByName: null | string;
-            /** Format: date-time */
-            approvedAt: null | string;
-            approvedByName: null | string;
-            /** Format: int32 */
-            reversalOfId: null | number;
-            /** Format: int32 */
-            reversedById: null | number;
-            lines: components["schemas"]["PaymentOrderLineDto"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PaymentOrderItemDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            accountCode: string;
-            number: null | string;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            requestedExecutionDate: string;
-            origin: components["schemas"]["PaymentOrderOrigin"];
-            purpose: components["schemas"]["PaymentPurpose"];
-            /** Format: int32 */
-            partnerId: null | number;
-            beneficiaryName: string;
-            beneficiaryIban: string;
-            currencyCode: string;
-            amount: string;
-            remittanceInfo: null | string;
-            status: components["schemas"]["PaymentOrderStatus"];
-            confirmationStatus: null | components["schemas"]["PaymentConfirmationStatus"];
-            isApproved: boolean;
-            /** Format: int32 */
-            paymentBatchId: null | number;
-            /** Format: int32 */
-            reversalOfId: null | number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PaymentOrderLineDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int16 */
-            lineNumber: number;
-            /** Format: int32 */
-            operationTypeId: number;
-            operationTypeCode: string;
-            operationTypeName: string;
-            settlementRef: null | string;
-            amount: string;
-            /** Format: int32 */
-            costCenterId: null | number;
-            /** Format: int32 */
-            projectId: null | number;
-        };
-        PaymentOrderLineInput: {
-            /** Format: int32 */
-            operationTypeId: number;
-            amount: string;
-            settlementRef: null | string;
-            /** Format: int32 */
-            costCenterId: null | number;
-            /** Format: int32 */
-            projectId: null | number;
-        };
-        PaymentOrderOrigin: number;
-        PaymentOrderStatus: number;
-        PaymentOrderVersion: {
+        FinanceSaved: {
             /** Format: int32 */
             id: number;
             /** Format: byte */
             rowVersion: string;
-        };
-        PaymentPurpose: number;
-        SavePaymentOrder: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            requestedExecutionDate: string;
-            isUrgent: boolean;
-            purpose: components["schemas"]["PaymentPurpose"];
-            /** Format: int32 */
-            partnerId: null | number;
-            /** Format: int32 */
-            employeeId: null | number;
-            /** Format: int32 */
-            partnerBankAccountId: null | number;
-            beneficiaryName: null | string;
-            beneficiaryIban: null | string;
-            beneficiaryBic: null | string;
-            beneficiaryFiscalCode: null | string;
-            remittanceInfo: null | string;
-            budgetObligationRef: null | string;
-            lines: components["schemas"]["PaymentOrderLineInput"][];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        UnapprovePaymentOrders: {
-            orders: components["schemas"]["PaymentOrderVersion"][];
-        };
-        ValidateOrderBody: {
-            /** Format: byte */
-            rowVersion: string;
-            /** @default false */
-            confirmAnafInactive: boolean;
-        };
-        ExportBatchBody: {
-            /** Format: byte */
-            rowVersion: string;
-            reExportReason?: null | string;
-        };
-        PaymentBatchDetailDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            accountCode: string;
-            currencyCode: string;
-            number: null | string;
-            format: null | components["schemas"]["PaymentFileFormat"];
-            profileFormat: null | components["schemas"]["PaymentFileFormat"];
-            /** Format: int32 */
-            orderCount: number;
-            totalAmount: string;
-            status: components["schemas"]["PaymentBatchStatus"];
-            /** Format: int32 */
-            exportCount: number;
-            /** Format: date-time */
-            exportedAt: null | string;
-            exportedByName: null | string;
-            fileName: null | string;
-            fileSha256: null | string;
-            lastReExportReason: null | string;
-            /** Format: date-time */
-            cancelledAt: null | string;
-            cancelReason: null | string;
-            orders: components["schemas"]["PaymentBatchOrderDto"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PaymentBatchFileDto: {
-            fileName: string;
-            contentType: string;
-            sha256: string;
-            contentBase64: string;
-        };
-        PaymentBatchItemDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            accountCode: string;
-            number: null | string;
-            format: null | components["schemas"]["PaymentFileFormat"];
-            /** Format: int32 */
-            orderCount: number;
-            totalAmount: string;
-            status: components["schemas"]["PaymentBatchStatus"];
-            /** Format: int32 */
-            exportCount: number;
-            /** Format: date-time */
-            exportedAt: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PaymentBatchOrderDto: {
-            /** Format: int32 */
-            id: number;
-            number: null | string;
-            status: components["schemas"]["PaymentOrderStatus"];
-            confirmationStatus: null | components["schemas"]["PaymentConfirmationStatus"];
-            isApproved: boolean;
-            origin: components["schemas"]["PaymentOrderOrigin"];
-            beneficiaryName: string;
-            beneficiaryIban: string;
-            amount: string;
-            remittanceInfo: null | string;
-            endToEndId: null | string;
-            /** Format: date */
-            requestedExecutionDate: string;
-            isUrgent: boolean;
-        };
-        PaymentBatchStatus: number;
-        SavePaymentBatch: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            orderIds: number[];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        CardAcquirerDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            counterpartyIban: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CardSettlementDto: {
-            /** Format: int32 */
-            id: number;
-            acquirerCode: string;
-            /** Format: date */
-            salesDate: string;
-            grossAmount: string;
-            /** Format: date */
-            expectedSettlementDate: string;
-            sourceModule: string;
-            sourceRef: string;
-            settledAmount: null | string;
-            feeAmount: null | string;
-            status: components["schemas"]["CardSettlementStatus"];
-            /** Format: int64 */
-            bankStatementLineId: null | number;
-            note: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CardSettlementStatus: number;
-        MatchingResultDto: {
-            /** Format: int32 */
-            considered: number;
-            /** Format: int32 */
-            explained: number;
-            /** Format: int32 */
-            proposed: number;
-            /** Format: int32 */
-            autoValidated: number;
-            bySource: {
-                [key: string]: number;
-            };
-        };
-        MatchingRuleDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            priority: number;
-            name: string;
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            /** Format: uint8 */
-            direction: null | number;
-            counterpartyIban: null | string;
-            counterpartyFiscalCode: null | string;
-            remittanceContains: null | string;
-            bankTransactionCode: null | string;
-            amountFrom: null | string;
-            amountTo: null | string;
-            /** Format: int32 */
-            operationTypeId: number;
-            operationTypeCode: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            /** Format: int32 */
-            costCenterId: null | number;
-            /** Format: int32 */
-            projectId: null | number;
-            noteTemplate: null | string;
-            autoValidate: boolean;
-            /** Format: int64 */
-            createdFromLineId: null | number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-            /** Format: int32 */
-            usageCount?: number;
-        };
-        RegisterCardSettlement: {
-            acquirerCode: string;
-            /** Format: date */
-            salesDate: string;
-            grossAmount: string;
-            sourceRef: string;
-        };
-        RememberMatchingRule: {
-            /** Format: int64 */
-            bankStatementLineId: number;
-            remittanceContains?: null | string;
-            /** @default false */
-            autoValidate: boolean;
-        };
-        ResolveCardBody: {
-            note: string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        RunAutoMatching: {
-            /** Format: int32 */
-            bankStatementId: null | number;
-            /** Format: int32 */
-            treasuryAccountId?: null | number;
-        };
-        SaveCardAcquirer: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            counterpartyIban: null | string;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveMatchingRule: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            priority: number;
-            name: string;
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            /** Format: uint8 */
-            direction: null | number;
-            counterpartyIban: null | string;
-            counterpartyFiscalCode: null | string;
-            remittanceContains: null | string;
-            bankTransactionCode: null | string;
-            amountFrom: null | string;
-            amountTo: null | string;
-            /** Format: int32 */
-            operationTypeId: number;
-            /** Format: int32 */
-            partnerId: null | number;
-            /** Format: int32 */
-            costCenterId: null | number;
-            /** Format: int32 */
-            projectId: null | number;
-            noteTemplate: null | string;
-            autoValidate: boolean;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        TransitItemDto: {
-            kind: components["schemas"]["TransitKind"];
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            /** Format: int32 */
-            sourceAccountId: null | number;
-            /** Format: date */
-            itemDate: string;
-            amount: string;
-            reference: null | string;
-            /** Format: int64 */
-            sourceId: number;
-            /** Format: int32 */
-            ageDays: number;
-        };
-        TransitKind: number;
-        BankReconciliationDto: {
-            /** Format: int32 */
-            treasuryAccountId: number;
-            accountCode: string;
-            accountName: string;
-            currencyCode: string;
-            /** Format: int32 */
-            bankStatementId: null | number;
-            statementNo: null | string;
-            /** Format: date */
-            statementDate: null | string;
-            statementBalance: null | string;
-            unconfirmedAmount: string;
-            bookBalance: null | string;
-            /** Format: int32 */
-            openLineCount: number;
-            lines: components["schemas"]["ReconciliationLineDto"][];
-            unconfirmedOrders: components["schemas"]["UnconfirmedOrderDto"][];
-            operationTypes: components["schemas"]["BankOperationTypeDto"][];
-            accounts: components["schemas"]["BankAccountOptionDto"][];
-        };
-        BankSuggestionDto: {
-            /** Format: uint8 */
-            kind: number;
-            /** Format: int32 */
-            paymentOrderId: null | number;
-            /** Format: int32 */
-            partnerId: null | number;
-            amount: string;
-            /** Format: uint8 */
-            score: number;
-            description: string;
-        };
-        ReconciliationLineDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            bankStatementId: number;
-            statementNo: null | string;
-            /** Format: int32 */
-            lineNumber: number;
-            /** Format: date */
-            bookingDate: string;
-            amount: string;
-            counterpartyName: null | string;
-            counterpartyIban: null | string;
-            remittanceInfo: null | string;
-            matchStatus: components["schemas"]["BankLineMatchStatus"];
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            continuityStatus: components["schemas"]["ContinuityStatus"];
-            /** Format: int32 */
-            suggestionCount: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        UnconfirmedOrderDto: {
-            /** Format: int32 */
-            id: number;
-            number: null | string;
-            /** Format: date */
-            documentDate: string;
-            beneficiaryName: string;
-            amount: string;
-            isApproved: boolean;
-            /** Format: int32 */
-            paymentBatchId: null | number;
-            batchNumber: null | string;
-            /** Format: uint8 */
-            batchStatus: null | number;
-        };
-        BankAccountOptionDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-        };
-        BankOperationTypeDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            direction: number;
-            requiresPartner: boolean;
-            requiresEmployee: boolean;
-            requiresCounterAccount: boolean;
-        };
-        BankAccountLookupDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            kind: number;
-            currencyCode: string;
-            /** Format: int32 */
-            bankFormatProfileId?: null | number;
-            importFolder?: null | string;
         };
         FinanceSettingsDto: {
             requireApproval: boolean;
@@ -10782,888 +9256,51 @@ export interface components {
             requireSpvInvoice: number;
             writeOffMaxAmountRon: string;
         };
-        SaveFinanceSettings: {
-            requireApproval: boolean;
+        FinancialStatementDto: {
             /** Format: int32 */
-            autoValidateLevel: number;
-            cardFeeTolerancePercent: string;
-            /** Format: int32 */
-            cardSettlementDays: number;
-            /** Format: int32 */
-            requireSpvInvoice: number;
-            writeOffMaxAmountRon: string;
-        };
-        BankLookupsDto: {
-            operationTypes: components["schemas"]["BankOperationTypeDto"][];
-            accounts: components["schemas"]["BankAccountLookupDto"][];
-        };
-        BankLineValidationResult: {
-            /** Format: int64 */
-            id: number;
-            validated: boolean;
-            errorCode: null | string;
-            message: null | string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        ReorderMatchingRules: {
-            ruleIds: number[];
-        };
-        MatchingRuleTestDto: {
-            /** Format: date */
-            fromDate: string;
-            /** Format: int32 */
-            lines: number;
-            /** Format: int32 */
-            alreadyExplained: number;
-            /** Format: int32 */
-            takenByOtherRule: number;
-            totals: components["schemas"]["MatchingRuleTestTotalDto"][];
-            items: components["schemas"]["MatchingRuleTestLineDto"][];
-        };
-        MatchingRuleTestLineDto: {
-            /** Format: int64 */
             id: number;
             /** Format: int32 */
-            bankStatementId: number;
-            /** Format: date */
-            bookingDate: string;
-            accountCode: string;
-            currencyCode: string;
-            amount: string;
-            counterpartyName: null | string;
-            remittanceInfo: null | string;
-            matchStatus: components["schemas"]["BankLineMatchStatus"];
-            explainedAs: null | string;
-            explainedByRuleName: null | string;
-            takenByRuleName: null | string;
-        };
-        MatchingRuleTestTotalDto: {
-            currencyCode: string;
-            /** Format: int32 */
-            lines: number;
-            totalIn: string;
-            totalOut: string;
-        };
-        TestMatchingRule: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            priority: number;
-            /** Format: int32 */
-            treasuryAccountId: null | number;
+            year: number;
             /** Format: uint8 */
-            direction: null | number;
-            counterpartyIban: null | string;
-            counterpartyFiscalCode: null | string;
-            remittanceContains: null | string;
-            bankTransactionCode: null | string;
-            amountFrom: null | string;
-            amountTo: null | string;
-            /** Format: int32 */
-            operationTypeId: number;
-            /** Format: int32 */
-            partnerId: null | number;
-            noteTemplate: null | string;
-        };
-        AllocateManually: {
-            /** Format: int32 */
-            partnerId: number;
-            role: components["schemas"]["PartnerRole"];
-            pairs: components["schemas"]["AllocationPairInput"][];
-            /** @default false */
-            confirmWarnings: boolean;
-        };
-        AllocationPairInput: {
-            /** Format: int64 */
-            debitOpenItemId: number;
-            /** Format: int64 */
-            creditOpenItemId: number;
-            amount: string;
-            crossRate?: null | string;
-        };
-        AllocationsCreatedDto: {
-            allocationIds: number[];
-            closedOpenItemIds: number[];
-        };
-        AutoAllocationMode: number;
-        EInvoiceStatus: number;
-        OpenItemKind: number;
-        OpenItemListDto: {
-            /** Format: int64 */
-            openItemId: number;
-            role: components["schemas"]["PartnerRole"];
-            kind: components["schemas"]["OpenItemKind"];
-            sourceDocumentType: string;
-            /** Format: int64 */
-            sourceDocumentId: number;
-            documentNo: string;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            dueDate: string;
-            currencyCode: string;
-            amount: string;
-            openAmount: string;
-            isDisputed: boolean;
-            disputeNote: null | string;
-            isBlockedForPayment: boolean;
-            eInvoiceStatus: components["schemas"]["EInvoiceStatus"];
-            isVatOnCollection: boolean;
-            vatAmount: string;
-            vatNonExigibleRon: string;
-            /** Format: date */
-            closedAt: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PartnerBalanceDto: {
-            /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            partnerId: number;
-            role: components["schemas"]["PartnerRole"];
-            currencyCode: string;
-            /** Format: double */
-            balance: number;
-            /** Format: double */
-            balanceRon: number;
-            /** Format: double */
-            overdueRon: number;
-            /** Format: int32 */
-            maxOverdueDays: number;
-            /** Format: double */
-            unallocatedPaymentsRon: number;
-            /** Format: date */
-            asOf: string;
-        };
-        PartnerFinanceProfileDto: {
-            /** Format: int32 */
-            partnerId: number;
-            role: components["schemas"]["PartnerRole"];
-            autoAllocationMode: components["schemas"]["AutoAllocationMode"];
-            penaltyRatePerDay: string;
-            /** Format: int32 */
-            penaltyGraceDays: number;
-            penaltyCapAtPrincipal: boolean;
-            applyFixedRecoveryCost: boolean;
-            isPaymentBlocked: boolean;
-            blockReason: null | string;
-            balanceConfirmationEmail: null | string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        PartnerRole: number;
-        SavePartnerFinanceProfile: {
-            /** Format: int32 */
-            partnerId: number;
-            role: components["schemas"]["PartnerRole"];
-            autoAllocationMode: components["schemas"]["AutoAllocationMode"];
-            penaltyRatePerDay: string;
-            /** Format: int32 */
-            penaltyGraceDays: number;
-            penaltyCapAtPrincipal: boolean;
-            applyFixedRecoveryCost: boolean;
-            isPaymentBlocked: boolean;
-            blockReason: null | string;
-            balanceConfirmationEmail: null | string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SetOpenItemDispute: {
-            /** Format: int64 */
-            openItemId: number;
-            isDisputed: boolean;
-            note: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SetOpenItemPaymentBlock: {
-            /** Format: int64 */
-            openItemId: number;
-            isBlocked: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        UndoAllocation: {
-            /** Format: int64 */
-            allocationId: number;
-            reason: string;
-        };
-        AllocationSource: number;
-        PartnerAllocationDto: {
-            /** Format: int64 */
-            id: number;
-            role: components["schemas"]["PartnerRole"];
-            /** Format: date */
-            allocationDate: string;
-            source: components["schemas"]["AllocationSource"];
+            kind: number;
+            /** Format: uint8 */
+            entityCategory: number;
             /** Format: uint8 */
             status: number;
-            amount: string;
-            currencyCode: string;
-            /** Format: int64 */
-            debitOpenItemId: number;
-            debitDocumentNo: string;
-            debitKind: components["schemas"]["OpenItemKind"];
-            /** Format: int64 */
-            creditOpenItemId: number;
-            creditDocumentNo: string;
-            creditKind: components["schemas"]["OpenItemKind"];
+            isBalanced: boolean;
             /** Format: date-time */
-            undoneAt: null | string;
-            undoReason: null | string;
+            calculatedAt: string;
             /** Format: date-time */
-            createdAt: string;
-            createdByName: null | string;
-        };
-        PartnerBalanceListDto: {
-            /** Format: date */
-            asOf: string;
-            totals: components["schemas"]["PartnerBalanceTotalsDto"];
-            rows: components["schemas"]["PartnerBalanceRowDto"][];
-        };
-        PartnerBalanceRowDto: {
-            /** Format: int32 */
-            partnerId: number;
-            partnerCode: string;
-            partnerName: string;
-            fiscalCode: null | string;
-            role: components["schemas"]["PartnerRole"];
-            hasOtherRole: boolean;
-            balanceRon: string;
-            overdueRon: string;
-            currentRon: string;
-            days30Ron: string;
-            days60Ron: string;
-            over60Ron: string;
-            /** Format: int32 */
-            maxOverdueDays: number;
-            unallocatedRon: string;
-            /** Format: int32 */
-            unallocatedCount: number;
-        };
-        PartnerBalanceTotalsDto: {
-            receivablesRon: string;
-            /** Format: int32 */
-            customersWithBalance: number;
-            overdueReceivablesRon: string;
-            /** Format: int32 */
-            customersOverdue: number;
-            payablesRon: string;
-            /** Format: int32 */
-            suppliersWithBalance: number;
-            unallocatedRon: string;
-            /** Format: int32 */
-            unallocatedCount: number;
-            vatNonExigibleCollectedRon: string;
-            vatNonExigibleDeductibleRon: string;
-        };
-        CreatePaymentOrdersFromInvoices: {
-            /** Format: int32 */
-            treasuryAccountId: number;
-            openItemIds: number[];
-        };
-        DueItemDto: {
-            /** Format: int64 */
-            openItemId: number;
-            /** Format: int32 */
-            partnerId: number;
-            partnerName: string;
-            anafInactive: boolean;
-            documentNo: string;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            dueDate: string;
-            currencyCode: string;
-            openAmount: string;
-            openRon: string;
-            isDisputed: boolean;
-            isBlockedForPayment: boolean;
-            partnerBlocked: boolean;
-            eInvoiceStatus: components["schemas"]["EInvoiceStatus"];
-            spvExempt: boolean;
-            /** Format: int32 */
-            partnerBankAccountId: null | number;
-        };
-        DueScheduleDayDto: {
-            /** Format: date */
-            day: null | string;
-            /** Format: int32 */
-            receivableCount: number;
-            receivableRon: string;
-            /** Format: int32 */
-            payableCount: number;
-            payableRon: string;
-        };
-        DueScheduleDto: {
-            /** Format: date */
-            from: string;
-            /** Format: date */
-            to: string;
-            days: components["schemas"]["DueScheduleDayDto"][];
-        };
-        CreateWriteOffs: {
-            items: components["schemas"]["WriteOffInput"][];
-            reason: components["schemas"]["WriteOffReason"];
-            note?: null | string;
-            /** Format: date */
-            documentDate?: null | string;
-        };
-        WriteOffInput: {
-            /** Format: int64 */
-            openItemId: number;
-            amount: null | string;
-        };
-        WriteOffReason: number;
-        AttachCompensationScan: {
-            /** Format: int32 */
-            id: number;
-            fileName: string;
-            /** Format: byte */
-            content: string;
-        };
-        CompensationDetailDto: {
-            /** Format: int32 */
-            id: number;
-            number: null | string;
-            /** Format: date */
-            documentDate: string;
-            kind: components["schemas"]["CompensationKind"];
-            externalRef: null | string;
-            currencyCode: string;
-            totalAmount: string;
-            status: components["schemas"]["CompensationStatus"];
-            /** Format: int32 */
-            signedAttachmentId: null | number;
-            note: null | string;
+            generatedAt: null | string;
             /** Format: date-time */
-            validatedAt: null | string;
-            /** Format: date-time */
-            reversedAt: null | string;
-            /** Format: date-time */
-            createdAt: string;
-            createdByName: null | string;
-            lines: components["schemas"]["CompensationLineDto"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CompensationItemDto: {
-            /** Format: int32 */
-            id: number;
-            number: null | string;
-            /** Format: date */
-            documentDate: string;
-            kind: components["schemas"]["CompensationKind"];
-            currencyCode: string;
-            totalAmount: string;
-            status: components["schemas"]["CompensationStatus"];
-            hasSignedScan: boolean;
-            partners: null | string;
-        };
-        CompensationKind: number;
-        CompensationLineDto: {
-            /** Format: int16 */
-            lineNumber: number;
-            /** Format: int64 */
-            openItemId: number;
-            /** Format: int32 */
-            partnerId: number;
-            partnerName: string;
-            role: components["schemas"]["PartnerRole"];
-            kind: components["schemas"]["OpenItemKind"];
-            documentNo: string;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            dueDate: string;
-            itemAmount: string;
-            openAmount: string;
-            amount: string;
-            isVatOnCollection: boolean;
-        };
-        CompensationLineInput: {
-            /** Format: int64 */
-            openItemId: number;
-            amount: string;
-        };
-        CompensationProposalDto: {
-            /** Format: int32 */
-            partnerId: number;
-            partnerName: string;
-            currencyCode: string;
-            amount: string;
-        };
-        CompensationStatus: number;
-        DeleteCompensation: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        DownloadedFile: {
-            fileName: string;
-            contentType: string;
-            /** Format: byte */
-            content: string;
-        };
-        ReverseCompensation: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SaveCompensation: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: date */
-            documentDate: string;
-            kind: components["schemas"]["CompensationKind"];
-            externalRef: null | string;
-            currencyCode: string;
-            note: null | string;
-            lines: components["schemas"]["CompensationLineInput"][];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        ValidateCompensation: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ChangeCommercialPaperStatus: {
-            /** Format: int32 */
-            id: number;
-            status: components["schemas"]["PaperStatus"];
-            /** Format: date */
-            eventDate: null | string;
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            /** Format: int64 */
-            bankStatementLineId: null | number;
-            /** Format: int32 */
-            endorsedToPartnerId: null | number;
-            endorsedInvoiceIds: null | number[];
-            note: null | string;
-            /** Format: byte */
-            rowVersion: string;
-            /** @default false */
-            confirmWarnings: boolean;
-        };
-        CommercialPaperDetailDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            partnerId: number;
-            partnerName: string;
-            direction: components["schemas"]["PaperDirection"];
-            kind: components["schemas"]["PaperKind"];
-            series: string;
-            number: string;
-            issuerBank: null | string;
-            issuerAccount: null | string;
-            amount: string;
-            currencyCode: string;
-            /** Format: date */
-            issueDate: string;
-            /** Format: date */
-            maturityDate: string;
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            treasuryAccountCode: null | string;
-            status: components["schemas"]["PaperStatus"];
-            glAccountCode: null | string;
-            /** Format: int64 */
-            openItemId: null | number;
-            /** Format: int32 */
-            endorsedToPartnerId: null | number;
-            endorsedToPartnerName: null | string;
-            note: null | string;
-            events: components["schemas"]["CommercialPaperEventDto"][];
-            invoices: components["schemas"]["CommercialPaperInvoiceDto"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CommercialPaperEventDto: {
-            status: components["schemas"]["PaperStatus"];
-            /** Format: date */
-            eventDate: string;
-            treasuryAccountCode: null | string;
-            /** Format: int64 */
-            bankStatementLineId: null | number;
-            note: null | string;
-            /** Format: date-time */
-            createdAt: string;
-            createdByName: null | string;
-        };
-        CommercialPaperInvoiceDto: {
-            /** Format: int64 */
-            openItemId: number;
-            documentNo: string;
-            /** Format: date */
-            documentDate: string;
-            amount: string;
-            isActive: boolean;
-        };
-        CommercialPaperItemDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            partnerId: number;
-            partnerName: string;
-            direction: components["schemas"]["PaperDirection"];
-            kind: components["schemas"]["PaperKind"];
-            series: string;
-            number: string;
-            amount: string;
-            currencyCode: string;
-            /** Format: date */
-            issueDate: string;
-            /** Format: date */
-            maturityDate: string;
-            status: components["schemas"]["PaperStatus"];
-            treasuryAccountCode: null | string;
-        };
-        CommercialPaperListDto: {
-            totals: components["schemas"]["CommercialPaperTotalsDto"];
-            items: components["schemas"]["CommercialPaperItemDto"][];
-        };
-        CommercialPaperTotalsDto: {
-            inPortfolio: string;
-            /** Format: int32 */
-            inPortfolioCount: number;
-            deposited: string;
-            /** Format: int32 */
-            depositedCount: number;
-            issuedToPay: string;
-            /** Format: int32 */
-            issuedToPayCount: number;
-            refused: string;
-            /** Format: int32 */
-            refusedCount: number;
-        };
-        PaperDirection: number;
-        PaperKind: number;
-        PaperStatus: number;
-        RegisterCommercialPaper: {
-            /** Format: int32 */
-            partnerId: number;
-            direction: components["schemas"]["PaperDirection"];
-            kind: components["schemas"]["PaperKind"];
-            series: string;
-            number: string;
-            issuerBank: null | string;
-            issuerAccount: null | string;
-            amount: string;
-            currencyCode: string;
-            /** Format: date */
-            issueDate: string;
-            /** Format: date */
-            maturityDate: string;
-            note: null | string;
-            invoiceIds: number[];
-        };
-        SaveSmtpSettings: {
-            host: string;
-            /** Format: int32 */
-            port: number;
-            security: components["schemas"]["SmtpSecurity"];
-            userName: null | string;
-            password: null | string;
-            fromAddress: string;
-            fromName: null | string;
-            replyTo: null | string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SendTestEmail: {
-            to: string;
-        };
-        SmtpSecurity: number;
-        SmtpSettingsDto: {
-            host: null | string;
-            /** Format: int32 */
-            port: number;
-            security: components["schemas"]["SmtpSecurity"];
-            userName: null | string;
-            hasPassword: boolean;
-            fromAddress: null | string;
-            fromName: null | string;
-            replyTo: null | string;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SmtpTestResultDto: {
-            to: string;
-            /** Format: int64 */
-            elapsedMilliseconds: number;
-        };
-        BalanceConfirmationBatchDto: {
-            /** Format: int32 */
-            id: number;
-            number: string;
-            /** Format: date */
-            asOfDate: string;
-            role: null | components["schemas"]["PartnerRole"];
-            minBalance: string;
-            /** Format: date-time */
-            sentAt: null | string;
-            /** Format: int32 */
-            total: number;
-            /** Format: int32 */
-            confirmed: number;
-            /** Format: int32 */
-            contested: number;
-            /** Format: int32 */
-            unanswered: number;
-        };
-        BalanceConfirmationDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            batchId: number;
-            /** Format: int32 */
-            partnerId: number;
-            partnerName: string;
-            fiscalCode: null | string;
-            role: components["schemas"]["PartnerRole"];
-            number: string;
-            /** Format: date */
-            asOfDate: string;
-            ourBalance: string;
-            /** Format: int32 */
-            generatedAttachmentId: null | number;
-            /** Format: date-time */
-            sentAt: null | string;
-            sentTo: null | string;
-            status: components["schemas"]["ConfirmationStatus"];
-            /** Format: date */
-            responseDate: null | string;
-            partnerBalance: null | string;
-            difference: null | string;
-            responseNote: null | string;
-            /** Format: int32 */
-            responseAttachmentId: null | number;
-            isResolved: boolean;
-            email: null | string;
-            /** Format: uint8 */
-            emailStatus: null | number;
-            emailError: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        BalanceConfirmationsDto: {
-            batches: components["schemas"]["BalanceConfirmationBatchDto"][];
-            items: components["schemas"]["BalanceConfirmationDto"][];
-        };
-        BalanceConfirmationsSent: {
-            /** Format: int32 */
-            sent: number;
-            withoutEmail: string[];
-        };
-        ConfirmationStatus: number;
-        GenerateBalanceConfirmations: {
-            /** Format: date */
-            asOf: string;
-            role: null | components["schemas"]["PartnerRole"];
-            minBalance: string;
-            partnerIds: null | number[];
-        };
-        RecordBalanceConfirmationResponse: {
-            /** Format: int32 */
-            id: number;
-            status: components["schemas"]["ConfirmationStatus"];
-            /** Format: date */
-            responseDate: null | string;
-            partnerBalance: null | string;
-            note: null | string;
-            isResolved: boolean;
+            submittedAt: null | string;
+            registrationNumber: null | string;
             fileName: null | string;
             /** Format: byte */
-            content: null | string;
-            /** Format: byte */
             rowVersion: string;
+            lines: components["schemas"]["StatementLineDto"][];
         };
-        SendBalanceConfirmations: {
-            /** Format: int32 */
-            batchId: number;
-            onlyUnanswered: boolean;
-            ids?: null | number[];
-        };
-        ApprovePenaltyCalculation: {
+        FiscalYearDto: {
             /** Format: int32 */
             id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CalculatePenalties: {
+            /** Format: int32 */
+            year: number;
             /** Format: date */
-            periodFrom: string;
+            startDate: string;
             /** Format: date */
-            periodTo: string;
-            /** Format: int32 */
-            partnerId: null | number;
-        };
-        CancelPenaltyCalculation: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CurrencyTotalDto: {
-            currencyCode: string;
-            total: string;
-        };
-        PenaltyCalculationDto: {
-            /** Format: int32 */
-            id: number;
-            number: string;
-            /** Format: date */
-            calculationDate: string;
-            /** Format: date */
-            periodFrom: string;
-            /** Format: date */
-            periodTo: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            status: components["schemas"]["PenaltyStatus"];
-            /** Format: int32 */
-            disputedCount: number;
-            /** Format: date-time */
-            approvedAt: null | string;
-            approvedByName: null | string;
-            /** Format: date-time */
-            createdAt: string;
-            createdByName: null | string;
-            totals: components["schemas"]["CurrencyTotalDto"][];
-            lines: components["schemas"]["PenaltyLineDto"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        PenaltyCalculationItemDto: {
-            /** Format: int32 */
-            id: number;
-            number: string;
-            /** Format: date */
-            calculationDate: string;
-            /** Format: date */
-            periodFrom: string;
-            /** Format: date */
-            periodTo: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            status: components["schemas"]["PenaltyStatus"];
-            /** Format: int32 */
-            partnerCount: number;
-            totals: components["schemas"]["CurrencyTotalDto"][];
-        };
-        PenaltyLineDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            lineNumber: number;
-            kind: components["schemas"]["PenaltyLineKind"];
-            /** Format: int32 */
-            partnerId: number;
-            partnerName: string;
-            /** Format: int64 */
-            openItemId: number;
-            documentNo: string;
-            /** Format: date */
-            dueDate: string;
-            /** Format: date */
-            fromDate: null | string;
-            /** Format: date */
-            toDate: null | string;
-            /** Format: int32 */
-            days: number;
-            baseAmount: string;
-            currencyCode: string;
-            ratePerDay: null | string;
-            annualRate: null | string;
-            penaltyAmount: string;
-        };
-        PenaltyLineKind: number;
-        PenaltyStatus: number;
-        RecalculatePenalties: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ReferenceRateDto: {
-            /** Format: date */
-            validFrom: string;
-            rate: string;
-        };
-        RemovePenaltyLines: {
-            /** Format: int32 */
-            id: number;
-            lineIds: number[];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SaveReferenceRate: {
-            /** Format: date */
-            validFrom: string;
-            rate: string;
-            /** @default false */
-            delete: boolean;
-        };
-        OpeningImportDto: {
-            /** Format: int32 */
-            jobId: number;
-            fileName: string;
+            endDate: string;
             /** Format: uint8 */
             status: number;
-            /** Format: int32 */
-            totalRows: number;
-            /** Format: int32 */
-            validRows: number;
-            /** Format: int32 */
-            errorRows: number;
-            /** Format: int32 */
-            existingRows: number;
-            /** Format: int32 */
-            importedRows: number;
-            lastError: null | string;
+            /** Format: uint8 */
+            vatPeriodicity: number;
             /** Format: date-time */
-            createdAt: string;
+            closedAt: null | string;
             /** Format: date-time */
-            completedAt: null | string;
-            errors: components["schemas"]["OpeningIssueDto"][];
-            warnings: components["schemas"]["OpeningIssueDto"][];
-            totals: components["schemas"]["OpeningTotalDto"][];
-        };
-        OpeningIssueDto: {
-            /** Format: int32 */
-            row: number;
-            column: string;
-            value: null | string;
-            message: string;
-        };
-        OpeningTotalDto: {
-            role: components["schemas"]["PartnerRole"];
-            currencyCode: string;
-            /** Format: int32 */
-            rows: number;
-            total: string;
-            totalRon: string;
-        };
-        UploadOpeningBalances: {
-            fileName: string;
-            fileBase64: string;
-        };
-        CrossRateRule: number;
-        DeleteFxRevaluationDraft: {
-            /** Format: int32 */
-            id: number;
+            lockedAt: null | string;
+            lockReason: null | string;
             /** Format: byte */
             rowVersion: string;
+            periods: components["schemas"]["AccountingPeriodDto"][];
         };
         FxAccountTotalDto: {
             glAccountCode: string;
@@ -11848,533 +9485,66 @@ export interface components {
             revalueAdvances: boolean;
             blockAllocationsInRevaluedMonth: boolean;
         };
-        GenerateFxRevaluation: {
-            /** Format: int32 */
-            year: number;
-            /** Format: int32 */
-            month: number;
+        GeneralLedgerAccountDto: {
+            accountCode: string;
+            accountName: string;
+            openingDebit: string;
+            openingCredit: string;
+            moves: components["schemas"]["GeneralLedgerMoveDto"][];
+            periodDebit: string;
+            periodCredit: string;
+            closingDebit: string;
+            closingCredit: string;
         };
-        ReverseFxRevaluation: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
+        GeneralLedgerMoveDto: {
+            counterAccount: string;
+            debit: string;
+            credit: string;
         };
-        SaveFxSettings: {
-            crossCurrencyRule: components["schemas"]["CrossRateRule"];
-            crossCurrencyMarkupPercent: string;
-            revalueAdvances: boolean;
-            blockAllocationsInRevaluedMonth: boolean;
-        };
-        TreasuryRonValueDto: {
-            /** Format: int32 */
-            treasuryAccountId: number;
-            code: string;
-            currencyCode: string;
+        GenerateBalanceConfirmations: {
             /** Format: date */
             asOf: string;
-            balance: string;
-            carryingAmountRon: string;
-            rate: null | string;
-            currentValueRon: null | string;
-            unrealizedRon: null | string;
-        };
-        ValidateFxRevaluation: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ApprovalDecision: number;
-        ApprovalRuleDto: {
-            /** Format: int32 */
-            level: number;
-            thresholdRon: string;
-            /** Format: uint8 */
-            basis: number;
-            /** Format: int32 */
-            approverRoleId: number;
-            approverRoleCode: string;
-            approverRoleName: string;
-        };
-        ApprovalRuleInput: {
-            /** Format: int32 */
-            level: number;
-            thresholdRon: string;
-            /** Format: uint8 */
-            basis: number;
-            /** Format: int32 */
-            approverRoleId: number;
-        };
-        ApprovalRulesDto: {
-            rules: components["schemas"]["ApprovalRuleDto"][];
-            roles: components["schemas"]["RoleOptionDto"][];
-        };
-        BuildPaymentProposal: {
-            name: null | string;
-            /** Format: date */
-            plannedPaymentDate: string;
-            /** Format: date */
-            dueDateUntil: string;
-            /** Format: int32 */
-            defaultTreasuryAccountId: number;
-            partnerIds?: null | number[];
-            currencies?: null | string[];
-            /** Format: uint8 */
-            maxPriority?: null | number;
-            minAmountRon?: null | string;
-            /** @default false */
-            limitToAvailableFunds: boolean;
-        };
-        CashFlowAccountDto: {
-            /** Format: int32 */
-            treasuryAccountId: number;
-            code: string;
-            name: string;
-            currencyCode: string;
-            balance: string;
-            balanceRon: string;
-        };
-        CashFlowCategoryDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            direction: number;
-            /** Format: int16 */
-            sortOrder: number;
-            /** Format: int32 */
-            parentId: null | number;
-            isSystem: boolean;
-            isActive: boolean;
-        };
-        CashFlowForecastDto: {
-            /** Format: date */
-            start: string;
-            /** Format: date */
-            from: string;
-            /** Format: date */
-            to: string;
-            granularity: components["schemas"]["Granularity"];
-            openingBalanceRon: string;
-            accounts: components["schemas"]["CashFlowAccountDto"][];
-            base: components["schemas"]["CashFlowScenarioDto"];
-            prudent: null | components["schemas"]["CashFlowScenarioDto"];
-            emptyCategories: string[];
-        };
-        CashFlowPeriodDto: {
-            /** Format: date */
-            start: string;
-            /** Format: date */
-            end: string;
-            openingRon: string;
-            inflowsRon: string;
-            outflowsRon: string;
-            closingRon: string;
-        };
-        CashFlowPlanItemDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            categoryId: number;
-            categoryCode: string;
-            categoryName: string;
-            /** Format: uint8 */
-            direction: number;
-            description: string;
-            currencyCode: string;
-            amount: string;
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            treasuryAccountCode: null | string;
-            /** Format: date */
-            firstDate: string;
-            recurrence: components["schemas"]["Recurrence"];
-            /** Format: uint8 */
-            recurrenceDay: null | number;
-            /** Format: date */
-            endDate: null | string;
-            isActive: boolean;
-            /** Format: uint8 */
-            probability: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CashFlowRowDto: {
-            /** Format: int32 */
-            categoryId: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            direction: number;
-            amountsRon: string[];
-            totalRon: string;
-        };
-        CashFlowScenarioDto: {
-            periods: components["schemas"]["CashFlowPeriodDto"][];
-            rows: components["schemas"]["CashFlowRowDto"][];
-            uncertainRon: string[];
-            minimumBalanceRon: string;
-            /** Format: date */
-            minimumBalanceDate: null | string;
-        };
-        DecidePaymentProposal: {
-            /** Format: int32 */
-            id: number;
-            decision: components["schemas"]["ApprovalDecision"];
-            comment: null | string;
-            rejectedLineIds: null | number[];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        DelayBucketDto: {
-            code: string;
-            name: string;
-            /** Format: int32 */
-            daysFrom: null | number;
-            /** Format: int32 */
-            daysTo: null | number;
-            isUncollectible: boolean;
-        };
-        DeletePaymentProposal: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
+            role: null | components["schemas"]["PartnerRole"];
+            minBalance: string;
+            partnerIds: null | number[];
         };
         GeneratedOrdersDto: {
             paymentOrderIds: number[];
             skipped: string[];
             approvalSatisfied: boolean;
         };
-        Granularity: number;
-        ProposalApprovalDto: {
-            /** Format: int64 */
-            id: number;
+        GenerateFinancialStatements: {
             /** Format: int32 */
-            submissionNo: number;
-            /** Format: int32 */
-            level: number;
-            /** Format: int32 */
-            userId: number;
-            userName: string;
-            decision: components["schemas"]["ApprovalDecision"];
-            /** Format: date-time */
-            decidedAt: string;
-            comment: null | string;
-        };
-        ProposalDto: {
-            /** Format: int32 */
-            id: number;
-            number: string;
-            name: null | string;
-            /** Format: date */
-            proposalDate: string;
-            /** Format: date */
-            plannedPaymentDate: string;
-            /** Format: date */
-            dueDateUntil: string;
-            /** Format: int32 */
-            defaultTreasuryAccountId: number;
-            defaultTreasuryAccountCode: string;
-            totalAmountRon: string;
-            maxLineRon: string;
-            /** Format: int32 */
-            requiredApprovalLevel: null | number;
-            /** Format: int32 */
-            currentApprovalLevel: number;
-            /** Format: int32 */
-            submissionNo: number;
-            status: components["schemas"]["ProposalStatus"];
-            /** Format: int32 */
-            lastApproverId: null | number;
-            returnReason: null | string;
-            /** Format: date-time */
-            submittedAt: null | string;
-            /** Format: date-time */
-            approvedAt: null | string;
-            /** Format: date-time */
-            generatedAt: null | string;
-            /** Format: int32 */
-            createdBy: number;
-            createdByName: null | string;
-            lines: components["schemas"]["ProposalLineDto"][];
-            approvals: components["schemas"]["ProposalApprovalDto"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ProposalItemDto: {
-            /** Format: int32 */
-            id: number;
-            number: string;
-            name: null | string;
-            /** Format: date */
-            proposalDate: string;
-            /** Format: date */
-            plannedPaymentDate: string;
-            totalAmountRon: string;
-            status: components["schemas"]["ProposalStatus"];
-            /** Format: int32 */
-            requiredApprovalLevel: null | number;
-            /** Format: int32 */
-            currentApprovalLevel: number;
-            createdByName: null | string;
-            /** Format: int32 */
-            lineCount: number;
-            /** Format: int32 */
-            partnerCount: number;
-        };
-        ProposalLineDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            lineNumber: number;
-            /** Format: int64 */
-            openItemId: number;
-            documentNo: string;
-            /** Format: int32 */
-            partnerId: number;
-            partnerName: string;
-            /** Format: date */
-            dueDate: string;
-            currencyCode: string;
-            openAmount: string;
-            proposedAmount: string;
-            proposedAmountRon: string;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            treasuryAccountCode: string;
-            treasuryCurrencyCode: string;
-            /** Format: uint8 */
-            priority: number;
-            warnings: string[];
-            lineStatus: components["schemas"]["ProposalLineStatus"];
-            rejectReason: null | string;
-            /** Format: int32 */
-            paymentOrderId: null | number;
-            paymentOrderNumber: null | string;
-        };
-        ProposalLineInput: {
-            /** Format: int64 */
-            openItemId: number;
-            proposedAmount: string;
-            /** Format: int32 */
-            treasuryAccountId: number;
-            included: boolean;
-        };
-        ProposalLineStatus: number;
-        ProposalStatus: number;
-        Recurrence: number;
-        SaveCashFlowPlanItem: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            categoryId: number;
-            description: string;
-            currencyCode: string;
-            amount: string;
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            /** Format: date */
-            firstDate: string;
-            recurrence: components["schemas"]["Recurrence"];
-            /** Format: uint8 */
-            recurrenceDay: null | number;
-            /** Format: date */
-            endDate: null | string;
-            /** @default true */
-            isActive: boolean;
-            /**
-             * Format: uint8
-             * @default 100
-             */
-            probability: number;
-            /** Format: byte */
-            rowVersion?: null | string;
-        };
-        SavePaymentApprovalRules: {
-            rules: components["schemas"]["ApprovalRuleInput"][];
-        };
-        SavePaymentDelayBuckets: {
-            buckets: components["schemas"]["DelayBucketDto"][];
-        };
-        SavePaymentProposal: {
-            /** Format: int32 */
-            id: number;
-            name: null | string;
-            /** Format: date */
-            plannedPaymentDate: string;
-            /** Format: date */
-            dueDateUntil: string;
-            /** Format: int32 */
-            defaultTreasuryAccountId: number;
-            lines: components["schemas"]["ProposalLineInput"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SubmitPaymentProposal: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        WithdrawPaymentProposal: {
-            /** Format: int32 */
-            id: number;
-            reason: string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CashFlowAlertRuleDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            treasuryAccountCode: null | string;
-            minBalanceRon: string;
-            /** Format: int16 */
-            horizonDays: number;
-            /** Format: int32 */
-            notifyRoleId: null | number;
-            notifyRoleName: null | string;
-            isActive: boolean;
-            /** Format: date */
-            lastAlertedOn: null | string;
-        };
-        CashFlowAlertRuleInput: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            minBalanceRon: string;
-            /** Format: int16 */
-            horizonDays: number;
-            /** Format: int32 */
-            notifyRoleId: null | number;
-            isActive: boolean;
-        };
-        CashFlowSnapshotItemDto: {
-            /** Format: int32 */
-            id: number;
-            name: string;
-            /** Format: date-time */
-            takenAt: string;
-            takenByName: null | string;
-            /** Format: date */
-            startDate: string;
-            /** Format: date */
-            horizonFrom: string;
-            /** Format: date */
-            horizonTo: string;
-            granularity: components["schemas"]["Granularity"];
-            /** Format: int32 */
-            treasuryAccountId: null | number;
-            treasuryAccountCode: null | string;
-            currencyCode: null | string;
-            isAutomatic: boolean;
-            openingBalanceRon: string;
-        };
-        CashFlowVsActualDto: {
-            /** Format: int32 */
-            snapshotId: number;
-            name: string;
-            /** Format: date-time */
-            takenAt: string;
-            granularity: components["schemas"]["Granularity"];
-            periods: components["schemas"]["VsActualPeriodDto"][];
-            rows: components["schemas"]["VsActualRowDto"][];
-            netForecastRon: string[];
-            netActualRon: string[];
-        };
-        SaveCashFlowAlertRules: {
-            rules: components["schemas"]["CashFlowAlertRuleInput"][];
-        };
-        TakeCashFlowSnapshot: {
-            name?: null | string;
-            /** Format: date */
-            from?: null | string;
-            /** Format: date */
-            to?: null | string;
-            granularity?: components["schemas"]["Granularity"];
-            /** Format: int32 */
-            treasuryAccountId?: null | number;
-            currencyCode?: null | string;
-            /** @default false */
-            isAutomatic: boolean;
-        };
-        VsActualPeriodDto: {
-            /** Format: date */
-            start: string;
-            /** Format: date */
-            end: string;
-            hasActuals: boolean;
-        };
-        VsActualRowDto: {
-            /** Format: int32 */
-            categoryId: null | number;
-            code: string;
-            name: string;
-            forecastRon: string[];
-            actualRon: string[];
-            deviationRon: string[];
-            totalForecastRon: string;
-            totalActualRon: string;
-            totalDeviationRon: string;
-        };
-        AccountDimensionDto: {
-            dimensionType: string;
-            dimensionName: string;
-            /** Format: uint8 */
-            mode: number;
-            fromCode: string;
-            isInherited: boolean;
-        };
-        AccountNameHistoryDto: {
-            name: string;
-            /** Format: date-time */
-            validFrom: string;
-            /** Format: date-time */
-            validTo: string;
-            changedByName: null | string;
-        };
-        AccountRoleDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            companyId: null | number;
-            role: string;
-            /** Format: uint8 */
-            partnerKind: null | number;
-            currencyCode: null | string;
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
-        };
-        ChartDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
+            year: number;
             /** Format: uint8 */
             kind: number;
-            /** Format: uint8 */
-            purpose: null | number;
-            languageCode: string;
-            requireCompleteMapping: boolean;
-            isActive: boolean;
-            /** Format: int32 */
-            accountCount: number;
-            /** Format: int32 */
-            ruleCount: number;
-            /** Format: int32 */
-            companyCount: number;
+            /** Format: byte */
+            rowVersion: string;
         };
-        DimensionRuleInput: {
-            dimensionType: string;
-            /** Format: uint8 */
-            mode: number;
+        GenerateFxRevaluation: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+        };
+        GenerateItemVariants: {
+            /** Format: int32 */
+            itemId: number;
+            valueIds: number[];
+        };
+        GenerateRecurringEntries: {
+            /** Format: date */
+            onDate?: null | string;
+        };
+        GenerateTaxCalendar: {
+            /** Format: int32 */
+            year: number;
+        };
+        GenerateTaxReturn: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         GlAccountDetailDto: {
             /** Format: int32 */
@@ -12419,6 +9589,27 @@ export interface components {
             roles: components["schemas"]["AccountRoleDto"][];
             nameHistory: components["schemas"]["AccountNameHistoryDto"][];
         };
+        GlAccountImportDto: {
+            /** Format: int32 */
+            totalRows: number;
+            /** Format: int32 */
+            validRows: number;
+            /** Format: int32 */
+            existingRows: number;
+            /** Format: int32 */
+            errorRows: number;
+            /** Format: int32 */
+            importedRows: number;
+            errors: components["schemas"]["GlAccountImportIssueDto"][];
+            warnings: components["schemas"]["GlAccountImportIssueDto"][];
+            errorFile: null | components["schemas"]["DownloadedFile"];
+        };
+        GlAccountImportIssueDto: {
+            /** Format: int32 */
+            row: number;
+            code: null | string;
+            message: string;
+        };
         GlAccountItemDto: {
             /** Format: int32 */
             id: number;
@@ -12454,136 +9645,96 @@ export interface components {
             isSystem: boolean;
             isActive: boolean;
         };
-        RoleAssignmentDto: {
+        Granularity: number;
+        GroupBalanceDto: {
             /** Format: int32 */
-            id: number;
+            runId: number;
             /** Format: int32 */
-            companyId: null | number;
-            role: string;
+            chartId: number;
+            chartCode: string;
             /** Format: int32 */
-            accountId: number;
+            year: number;
+            /** Format: int32 */
+            month: number;
+            isFinal: boolean;
+            /** Format: date-time */
+            runAt: string;
+            companies: components["schemas"]["GroupCompanyDto"][];
+            rows: components["schemas"]["GroupBalanceRowDto"][];
+        };
+        GroupBalanceRowDto: {
             accountCode: string;
             accountName: string;
-            /** Format: uint8 */
-            partnerKind: null | number;
-            currencyCode: null | string;
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
+            byCompany: {
+                [key: string]: string;
+            };
+            eliminations: string;
+            consolidated: string;
         };
-        RoleAssignmentInput: {
-            role: string;
-            /** Format: int32 */
-            accountId: number;
-            /** Format: uint8 */
-            partnerKind: null | number;
-            currencyCode: null | string;
-            /** Format: date */
-            validFrom: null | string;
-            /** Format: date */
-            validTo: null | string;
-        };
-        SaveGlAccount: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            parentId: null | number;
-            code: string;
-            name: string;
-            onlyThisCompany: boolean;
-            /** Format: uint8 */
-            currencyMode: number;
-            currencyCode: null | string;
-            /** Format: uint8 */
-            partyRequirement: number;
-            /** @default true */
-            statutoryReporting: boolean;
-            /** @default true */
-            manualPosting: boolean;
-            /**
-             * Format: uint8
-             * @default 1
-             */
-            taxTreatment: number;
-            /** Format: date */
-            validFrom?: null | string;
-            /** Format: date */
-            validTo?: null | string;
-            /** Format: byte */
-            rowVersion?: null | string;
-        };
-        SaveGlAccountDimensionRules: {
-            /** Format: int32 */
-            accountId: number;
-            rules: components["schemas"]["DimensionRuleInput"][];
-        };
-        SaveGlAccountRoles: {
-            roles: components["schemas"]["RoleAssignmentInput"][];
-        };
-        SetGlAccountActive: {
-            /** Format: int32 */
-            id: number;
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        GlAccountImportDto: {
-            /** Format: int32 */
-            totalRows: number;
-            /** Format: int32 */
-            validRows: number;
-            /** Format: int32 */
-            existingRows: number;
-            /** Format: int32 */
-            errorRows: number;
-            /** Format: int32 */
-            importedRows: number;
-            errors: components["schemas"]["GlAccountImportIssueDto"][];
-            warnings: components["schemas"]["GlAccountImportIssueDto"][];
-            errorFile: null | components["schemas"]["DownloadedFile"];
-        };
-        GlAccountImportIssueDto: {
-            /** Format: int32 */
-            row: number;
-            code: null | string;
-            message: string;
-        };
-        ImportGlAccounts: {
-            fileName: string;
-            fileBase64: string;
-            confirm: boolean;
-        };
-        AltAccountRefDto: {
+        GroupCompanyDto: {
             /** Format: int32 */
             id: number;
             code: string;
             name: string;
         };
-        AltChartCompanyDto: {
-            /** Format: int32 */
-            companyId: number;
-            companyName: string;
-        };
-        AltChartDto: {
+        GroupOptionDto: {
             /** Format: int32 */
             id: number;
-            code: string;
             name: string;
-            /** Format: uint8 */
-            kind: number;
-            /** Format: uint8 */
-            purpose: null | number;
-            languageCode: string;
-            requireCompleteMapping: boolean;
-            isActive: boolean;
+            /** Format: int32 */
+            parentGroupId: null | number;
+        };
+        Gs1ParseResult: {
+            gtin: null | string;
+            lotCode: null | string;
+            /** Format: date */
+            productionDate: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            serialNo: null | string;
+            /** Format: double */
+            quantity: null | number;
+            errors: string[];
+        };
+        HttpValidationProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
+            errors?: {
+                [key: string]: string[];
+            };
+        };
+        IdentityAccountSession: {
+            /** Format: uuid */
+            sessionId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            ipAddress: null | string;
+            userAgent: null | string;
+        };
+        IgnoreItemDuplicate: {
+            /** Format: int32 */
+            firstId: number;
+            /** Format: int32 */
+            secondId: number;
+        };
+        IgnorePartnerDuplicate: {
+            /** Format: int32 */
+            firstId: number;
+            /** Format: int32 */
+            secondId: number;
+        };
+        IgnorePostingQueueItem: {
+            /** Format: int64 */
+            id: number;
+            reason: string;
             /** Format: byte */
             rowVersion: string;
-            /** Format: int32 */
-            accountCount: number;
-            /** Format: int32 */
-            ruleCount: number;
-            companies: components["schemas"]["AltChartCompanyDto"][];
         };
         ImportAltGlAccounts: {
             /** Format: int32 */
@@ -12592,269 +9743,377 @@ export interface components {
             fileBase64: string;
             confirm: boolean;
         };
-        MappingCheckDto: {
+        ImportBankStatement: {
             /** Format: int32 */
-            chartId: number;
-            overlaps: components["schemas"]["MappingOverlapDto"][];
-            accountsWithoutSource: components["schemas"]["AltAccountRefDto"][];
+            treasuryAccountId: null | number;
+            fileName: string;
+            contentBase64: string;
         };
-        MappingOverlapDto: {
+        ImportedStatementDto: {
             /** Format: int32 */
-            winnerId: number;
+            bankStatementId: number;
             /** Format: int32 */
-            winnerPriority: number;
+            treasuryAccountId: number;
+            statementNo: null | string;
+            /** Format: date */
+            statementDate: string;
             /** Format: int32 */
-            loserId: number;
+            lineCount: number;
             /** Format: int32 */
-            loserPriority: number;
-            isDead: boolean;
-            commonAccounts: string[];
+            skippedCount: number;
+            continuityStatus: components["schemas"]["ContinuityStatus"];
         };
-        MappingRuleDto: {
+        ImportGlAccounts: {
+            fileName: string;
+            fileBase64: string;
+            confirm: boolean;
+        };
+        ImportIssueDto: {
+            /** Format: int32 */
+            row: number;
+            column: string;
+            value: null | string;
+            message: string;
+        };
+        ImportJobDto: {
             /** Format: int32 */
             id: number;
-            /** Format: int32 */
-            priority: number;
+            entityType: string;
+            fileName: string;
             /** Format: uint8 */
-            sourceKind: number;
+            status: number;
+            anafCheck: boolean;
             /** Format: int32 */
-            sourceAccountId: null | number;
-            sourceAccountCode: null | string;
-            sourceFrom: null | string;
-            sourceTo: null | string;
-            sourceAccounts: components["schemas"]["MappingSourceDto"][];
+            totalRows: number;
             /** Format: int32 */
-            companyId: null | number;
-            /** Format: uint8 */
-            side: number;
-            /** Format: uint8 */
-            partnerKind: null | number;
+            validRows: number;
             /** Format: int32 */
-            partnerGroupId: null | number;
+            errorRows: number;
+            /** Format: int32 */
+            warningRows: number;
+            /** Format: int32 */
+            importedRows: number;
+            lastError: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: string;
+            /** Format: date-time */
+            completedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            errors: components["schemas"]["ImportIssueDto"][];
+            warnings: components["schemas"]["ImportIssueDto"][];
+        };
+        ImportOpeningBalances: {
+            /** Format: date */
+            startDate: string;
+            fileName: null | string;
+            rows: components["schemas"]["OpeningBalanceRowInput"][];
+        };
+        ImportPrecompletedVat: {
+            /** Format: int32 */
+            id: number;
+            rows: components["schemas"]["PrecompletedValue"][];
+        };
+        InstallationSettingsDto: {
+            anafVatRegistryUrl: string;
+            defaultAnafVatRegistryUrl: string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        IntercompanyDifferenceDto: {
+            pairName: string;
+            /** Format: int32 */
+            firstCompanyId: number;
+            firstCompanyCode: string;
+            /** Format: int32 */
+            secondCompanyId: number;
+            secondCompanyCode: string;
+            firstAmount: string;
+            secondAmount: string;
+            difference: string;
+        };
+        InventoryHistoryEntryDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            occurredAt: string;
+            action: string;
+            entityType: string;
+            /** Format: int64 */
+            entityId: null | number;
+            userName: string;
+            changes: null | string;
+        };
+        InventoryLineDto: {
+            accountCode: string;
+            accountName: string;
             /** Format: int32 */
             partnerId: null | number;
             partnerName: null | string;
-            dimensionType: null | string;
-            /** Format: uint8 */
-            dimensionCondition: number;
-            /** Format: int32 */
-            dimensionValueId: null | number;
-            dimensionValueCode: null | string;
-            dimensionValueName: null | string;
-            /** Format: int32 */
-            itemGroupId: null | number;
-            currencyCode: null | string;
-            /** Format: uint8 */
-            balanceSign: number;
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
-            isActive: boolean;
-            note: null | string;
-            /** Format: byte */
-            rowVersion: string;
-            targets: components["schemas"]["MappingTargetDto"][];
-        };
-        MappingSourceDto: {
-            /** Format: int32 */
-            accountId: number;
-            code: string;
-        };
-        MappingTargetDto: {
-            /** Format: int32 */
-            accountId: number;
-            code: string;
-            name: string;
-            percent: string;
-        };
-        MappingTargetInput: {
-            /** Format: int32 */
-            accountId: number;
-            percent: string;
-        };
-        ReorderMappingRules: {
-            /** Format: int32 */
-            chartId: number;
-            order: components["schemas"]["RulePriorityInput"][];
-        };
-        RulePriorityInput: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            priority: number;
-        };
-        SaveAltChart: {
-            /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            purpose: number;
-            languageCode: string;
-            requireCompleteMapping: boolean;
-            isActive: boolean;
-            companies: number[];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveAltGlAccount: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            chartId: number;
-            /** Format: int32 */
-            parentId: null | number;
-            code: string;
-            name: string;
-            /** @default true */
-            isActive: boolean;
-            /** Format: byte */
-            rowVersion?: null | string;
-        };
-        SaveMappingRule: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            chartId: number;
-            /** Format: int32 */
-            priority: number;
-            /** Format: uint8 */
-            sourceKind: number;
-            /** Format: int32 */
-            sourceAccountId: null | number;
-            sourceFrom: null | string;
-            sourceTo: null | string;
-            sourceAccounts: null | number[];
-            /** Format: int32 */
-            companyId: null | number;
             /** Format: uint8 */
             side: number;
-            /** Format: uint8 */
-            partnerKind: null | number;
+            bookValue: string;
+            inventoryValue: string;
+            difference: string;
+        };
+        InventoryRegisterDto: {
             /** Format: int32 */
-            partnerGroupId: null | number;
+            id: number;
             /** Format: int32 */
-            partnerId: null | number;
-            dimensionType: null | string;
-            /** Format: uint8 */
-            dimensionCondition: number;
+            year: number;
+            isFinal: boolean;
+            /** Format: date-time */
+            generatedAt: string;
+            lines: components["schemas"]["InventoryLineDto"][];
+        };
+        InventoryRowVersionBody: {
+            /** Format: byte */
+            rowVersion: string;
+        };
+        InventorySaved: {
             /** Format: int32 */
-            dimensionValueId: null | number;
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ItemAttributeDto: {
             /** Format: int32 */
-            itemGroupId: null | number;
-            currencyCode: null | string;
-            /** Format: uint8 */
-            balanceSign: number;
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
             isActive: boolean;
-            note: null | string;
-            targets: components["schemas"]["MappingTargetInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ItemAttributePageDto: {
+            attributes: components["schemas"]["ItemAttributeDto"][];
+            values: components["schemas"]["ItemAttributeValueDto"][];
+        };
+        ItemAttributeValueDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            attributeId: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+        };
+        ItemAttributeValueInput: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+        };
+        ItemBarcodeDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            itemId: number;
+            barcode: string;
+            /** Format: uint8 */
+            barcodeType: number;
+            /** Format: int32 */
+            uomId: null | number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            variantId: null | number;
+        };
+        ItemBlockDto: {
+            /** Format: uint8 */
+            blockedFor: number;
+            reason: null | string;
+            /** Format: date-time */
+            blockedAt: null | string;
+            blockedByName: null | string;
             /** Format: byte */
             rowVersion: null | string;
         };
-        SimulationDto: {
+        ItemCompanyStockDto: {
             /** Format: int32 */
-            ruleId: null | number;
+            id: null | number;
             /** Format: int32 */
-            priority: null | number;
-            note: null | string;
-            targets: components["schemas"]["MappingTargetDto"][];
-        };
-        AccountingPeriodDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            periodNo: number;
-            /** Format: date */
-            startDate: string;
-            /** Format: date */
-            endDate: string;
-            status: components["schemas"]["PeriodState"];
-            isImported: boolean;
-            /** Format: date-time */
-            softClosedAt: null | string;
-            softClosedByName: null | string;
-            /** Format: date-time */
-            closedAt: null | string;
-            closedByName: null | string;
+            defaultWarehouseId: null | number;
+            valuationMethod: components["schemas"]["ValuationMethod"];
+            trackingMode: components["schemas"]["TrackingMode"];
+            minQty: null | string;
+            maxQty: null | string;
+            replenishmentMethod: components["schemas"]["ReplenishmentMethod"];
+            isBlockedForIssue: boolean;
             /** Format: byte */
-            rowVersion: string;
+            rowVersion: null | string;
         };
-        ClosePeriod: {
+        ItemDetailDto: {
             /** Format: int32 */
             id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CreateFiscalYear: {
-            /** Format: int32 */
-            year: number;
-            /** Format: date */
-            startDate?: null | string;
-            /** Format: date */
-            endDate?: null | string;
-            /**
-             * Format: uint8
-             * @default 1
-             */
-            vatPeriodicity: number;
-        };
-        FiscalYearDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            year: number;
-            /** Format: date */
-            startDate: string;
-            /** Format: date */
-            endDate: string;
+            code: string;
+            name: string;
             /** Format: uint8 */
-            status: number;
+            itemType: number;
+            /** Format: int32 */
+            uomSetId: number;
+            /** Format: int32 */
+            baseUomId: number;
+            /** Format: int32 */
+            defaultVatRateId: number;
+            /** Format: int32 */
+            itemGroupId: null | number;
             /** Format: uint8 */
-            vatPeriodicity: number;
+            pricePrecision: null | number;
+            /** Format: uint8 */
+            quantityPrecision: null | number;
+            isStockable: boolean;
+            cnCode: null | string;
+            /** Format: int32 */
+            depositItemId: null | number;
+            depositItemCode: null | string;
+            depositItemName: null | string;
+            netWeightKg: null | string;
+            grossWeightKg: null | string;
+            volumeM3: null | string;
+            isActive: boolean;
             /** Format: date-time */
-            closedAt: null | string;
+            createdAt: string;
+            modifiedByName: string;
             /** Format: date-time */
-            lockedAt: null | string;
-            lockReason: null | string;
+            lastChangedAt: string;
             /** Format: byte */
             rowVersion: string;
-            periods: components["schemas"]["AccountingPeriodDto"][];
+            uoms: components["schemas"]["UomLineDto"][];
+            barcodes: components["schemas"]["ItemBarcodeDto"][];
+            properties: components["schemas"]["PartnerPropertyValue"][];
+            /** Format: uint8 */
+            ownerLevel: number;
+            /** Format: int32 */
+            ownerNodeId: null | number;
+            ownerName: null | string;
         };
-        PeriodHistoryDto: {
-            fromStatus: components["schemas"]["PeriodState"];
-            toStatus: components["schemas"]["PeriodState"];
-            reason: null | string;
-            /** Format: date-time */
-            changedAt: string;
-            changedByName: null | string;
-        };
-        PeriodState: number;
-        ReopenPeriod: {
+        ItemGroupDto: {
             /** Format: int32 */
             id: number;
-            reason: string;
-            toSoftClosed: boolean;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            parentId: null | number;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: int32 */
+            usageCount: number;
             /** Format: byte */
             rowVersion: string;
         };
-        SoftClosePeriod: {
+        ItemListItemDto: {
             /** Format: int32 */
             id: number;
-            /** Format: byte */
-            rowVersion: string;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            itemType: number;
+            isStockable: boolean;
+            isActive: boolean;
+            vatRateCode: string;
+            vatPercent: string;
+            baseUomCode: string;
+            groupName: null | string;
+            barcode: null | string;
+            /** Format: uint8 */
+            ownerLevel: number;
+            ownerName: null | string;
         };
-        EntrySaved: {
-            /** Format: int64 */
+        ItemLookupsDto: {
+            vatRates: components["schemas"]["VatRateDto"][];
+            units: components["schemas"]["UnitOfMeasureDto"][];
+            uomSets: components["schemas"]["UomSetDto"][];
+            groups: components["schemas"]["ItemGroupDto"][];
+            properties: components["schemas"]["PropertyDefinitionDto"][];
+            options: components["schemas"]["PropertyOptionDto"][];
+            users: components["schemas"]["UserOptionDto"][];
+            propertyLookups?: components["schemas"]["PartnerLookupsDto"];
+        };
+        ItemPageDto: {
+            items: components["schemas"]["ItemListItemDto"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            activeCount: number;
+        };
+        ItemReferenceItemDto: {
+            /** Format: int32 */
             id: number;
+            /** Format: int32 */
+            itemId: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerCode: string;
+            partnerName: string;
+            /** Format: uint8 */
+            referenceType: number;
+            code: string;
+            description: null | string;
+            /** Format: int32 */
+            uomId: null | number;
+            isActive: boolean;
             /** Format: byte */
             rowVersion: string;
         };
-        EntrySourceKind: number;
+        ItemStockTabDto: {
+            company: components["schemas"]["ItemCompanyStockDto"];
+            warehouses: components["schemas"]["ItemWarehouseStockDto"][];
+            variants: components["schemas"]["WarehouseOptionDto"][];
+            defaultWarehouses: components["schemas"]["WarehouseOptionDto"][];
+        };
+        ItemTranslationDto: {
+            languageCode: string;
+            name: string;
+        };
+        ItemVariantItemDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            itemId: number;
+            code: string;
+            name: string;
+            valueIds: string;
+            isActive: boolean;
+            /** Format: int32 */
+            barcodeCount: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ItemVariantPageDto: {
+            variants: components["schemas"]["ItemVariantItemDto"][];
+            attributeIds: number[];
+        };
+        ItemWarehouseStockDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            warehouseName: string;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            variantCode: null | string;
+            minQty: null | string;
+            maxQty: null | string;
+            reorderQty: null | string;
+            replenishmentMethod: null | components["schemas"]["ReplenishmentMethod"];
+            isBlockedForIssue: boolean;
+            isBlockedForReceipt: boolean;
+            isListed: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
         JournalDto: {
             /** Format: int32 */
             id: number;
@@ -12984,215 +10243,1563 @@ export interface components {
             siteId?: null | number;
             description?: null | string;
         };
-        ReverseJournalEntry: {
-            /** Format: int64 */
-            id: number;
-            /** Format: date */
-            accountingDate: string;
-            reason: string;
-        };
-        SaveManualEntry: {
-            /** Format: int64 */
-            id: null | number;
+        JustificationKind: number;
+        KeeperEmployeeDto: {
             /** Format: int32 */
-            journalId: number;
+            id: number;
+            name: string;
+            /** Format: date */
+            leaveDate: null | string;
+        };
+        LandedCostDto: {
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
             /** Format: date */
             accountingDate: string;
-            description: null | string;
-            documentRef: null | string;
-            lines: components["schemas"]["JournalLineInput"][];
-            /** @default false */
-            isReclassification: boolean;
-            /** Format: byte */
-            rowVersion?: null | string;
-        };
-        ValidateManualEntry: {
+            /** Format: uint8 */
+            sourceKind: number;
             /** Format: int64 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        IgnorePostingQueueItem: {
-            /** Format: int64 */
-            id: number;
-            reason: string;
+            supplierInvoiceId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            amount: string;
+            /** Format: uint8 */
+            allocationBasis: number;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            stockAmount: null | string;
+            expenseAmount: null | string;
+            lines: components["schemas"]["LandedCostLineDto"][];
             /** Format: byte */
             rowVersion: string;
         };
-        PostingFailureReason: number;
-        PostingQueueItemDto: {
-            /** Format: int64 */
+        LandedCostItemDto: {
+            /** Format: int32 */
             id: number;
-            /** Format: uuid */
-            eventId: string;
-            eventType: string;
-            sourceDocumentType: null | string;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            accountingDate: string;
+            /** Format: uint8 */
+            sourceKind: number;
             /** Format: int64 */
-            sourceDocumentId: null | number;
+            supplierInvoiceId: null | number;
+            partnerName: null | string;
+            amount: string;
+            /** Format: uint8 */
+            allocationBasis: number;
+            /** Format: uint8 */
+            status: number;
+            stockAmount: null | string;
+            expenseAmount: null | string;
+            /** Format: int32 */
+            lineCount: number;
+        };
+        LandedCostLineDto: {
+            /** Format: int32 */
+            lineNo: number;
+            /** Format: int64 */
+            movementId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: date */
+            movementDate: string;
+            sourceDocumentType: string;
             sourceDocumentNumber: null | string;
+            qtyBase: string;
+            costAmount: string;
+            manualAmount: null | string;
+            allocatedAmount: string;
+        };
+        LandedCostLineInput: {
+            /** Format: int64 */
+            movementId: number;
+            manualAmount: null | string;
+        };
+        LedgerLineDto: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int64 */
+            entryId: number;
+            displayNumber: null | string;
             /** Format: date */
             accountingDate: string;
-            reason: components["schemas"]["PostingFailureReason"];
-            details: null | string;
+            accountCode: string;
+            /** Format: uint8 */
+            sourceKind: number;
+            sourceDocumentType: null | string;
+            sourceDocumentNumber: null | string;
+            description: null | string;
+            partnerName: null | string;
+            costCenterCode: null | string;
+            projectCode: null | string;
+            debit: string;
+            credit: string;
+            balance: string;
+        };
+        LicenseDto: {
+            hasLicense: boolean;
+            licenseId: null | string;
+            keyId: null | string;
+            customerName: null | string;
+            fiscalCodes: string[];
+            modules: string[];
+            /** Format: int32 */
+            users: number;
+            /** Format: int32 */
+            payrollEmployees: number;
+            /** Format: int32 */
+            posTerminals: number;
+            /** Format: date */
+            issuedAt: null | string;
+            /** Format: date */
+            validUntil: null | string;
+            /** Format: date */
+            updatesUntil: null | string;
+            state: string;
+            clockBehind: boolean;
+            history: components["schemas"]["LicenseHistoryItem"][];
+        };
+        LicenseHistoryItem: {
+            licenseId: string;
+            keyId: string;
+            customerName: string;
+            /** Format: int32 */
+            companies: number;
+            /** Format: date */
+            issuedAt: string;
+            /** Format: date */
+            validUntil: null | string;
+            /** Format: date */
+            updatesUntil: null | string;
+            isCurrent: boolean;
+            /** Format: date-time */
+            loadedAt: string;
+        };
+        LocationLevelDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            branchId: null | number;
+            level: components["schemas"]["StockKeepingLevel"];
+            /** Format: uint8 */
+            source: number;
+        };
+        LocationNode: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            branchId: null | number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            locationType: number;
+            address: null | string;
+            city: null | string;
+            /** Format: int32 */
+            citySirutaCode: null | number;
+            countyCode: null | string;
+            countryCode: null | string;
+            postalCode: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+            phone: null | string;
+            email: null | string;
+        };
+        LocationOptionDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            branchId: null | number;
+            name: string;
+        };
+        LoginEventDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            occurredAt: string;
+            userName: string;
+            /** Format: int32 */
+            userId: null | number;
+            displayName: null | string;
+            success: boolean;
+            failureReason: null | string;
+            ipAddress: null | string;
+            userAgent: null | string;
+        };
+        LoginEventPageDto: {
+            events: components["schemas"]["LoginEventDto"][];
+            /** Format: int32 */
+            total: number;
+            allCompanies: boolean;
+        };
+        LotAllocationDto: {
+            /** Format: int32 */
+            lotId: number;
+            ckuCode: string;
+            lotCode: string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: int32 */
+            daysLeft: number;
+            isFirstChoice: boolean;
+        };
+        LotChangeDto: {
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            lines: components["schemas"]["LotChangeLineDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        LotChangeItemDto: {
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            /** Format: date */
+            documentDate: string;
             /** Format: uint8 */
             status: number;
             /** Format: int32 */
-            attempts: number;
-            /** Format: date-time */
-            lastAttemptAt: string;
+            lineCount: number;
+        };
+        LotChangeLineDto: {
             /** Format: int64 */
-            resolvedEntryId: null | number;
-            ignoreReason: null | string;
+            lineId: number;
+            /** Format: int32 */
+            lineNumber: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            /** Format: int32 */
+            fromLotId: number;
+            fromCku: string;
+            /** Format: int32 */
+            toLotId: null | number;
+            toCku: null | string;
+            newLotCode: null | string;
+            /** Format: date */
+            newExpiryDate: null | string;
+            qtyBase: string;
+        };
+        LotChangeLineInput: {
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            fromLotId: number;
+            /** Format: int32 */
+            toLotId: null | number;
+            newLotCode: null | string;
+            /** Format: date */
+            newExpiryDate: null | string;
+            qtyBase: string;
+        };
+        LotDto: {
+            /** Format: int32 */
+            lotId: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            lotCode: string;
+            ckuCode: string;
+            /** Format: uuid */
+            ckuUid: string;
+            supplierLotCode: null | string;
+            /** Format: int32 */
+            supplierPartnerId: null | number;
+            supplierName: null | string;
+            /** Format: date */
+            productionDate: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: uint8 */
+            expiryKind: null | number;
+            countryOfOriginCode: null | string;
+            status: components["schemas"]["LotStatus"];
+            statusReason: null | string;
+            isTechnical: boolean;
+            /** Format: date */
+            firstReceiptDate: null | string;
+            history: components["schemas"]["LotHistoryDto"][];
+            stock: components["schemas"]["LotStockDto"][];
             /** Format: byte */
             rowVersion: string;
         };
-        PostingRetryDto: {
-            /** Format: int32 */
-            posted: number;
-            /** Format: int32 */
-            stillQueued: number;
-        };
-        RepostChangeDto: {
+        LotHistoryDto: {
+            fromStatus: null | components["schemas"]["LotStatus"];
+            toStatus: components["schemas"]["LotStatus"];
+            reason: null | string;
+            sourceDocumentType: null | string;
             /** Format: int64 */
-            entryId: number;
-            displayNumber: string;
-            /** Format: date */
-            accountingDate: string;
-            eventType: string;
-            current: components["schemas"]["RepostLineDto"][];
-            proposed: components["schemas"]["RepostLineDto"][];
-            problem: null | string;
+            sourceDocumentId: null | number;
+            /** Format: date-time */
+            changedAt: string;
+            changedByName: null | string;
         };
-        RepostEntries: {
+        LotItemDto: {
+            /** Format: int32 */
+            lotId: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            lotCode: string;
+            ckuCode: string;
+            supplierLotCode: null | string;
             /** Format: date */
-            from: string;
-            /** Format: date */
-            to: string;
-            reason: string;
-            eventType?: null | string;
-        };
-        RepostLineDto: {
-            accountCode: string;
+            expiryDate: null | string;
             /** Format: uint8 */
-            side: number;
-            amountRon: string;
+            expiryKind: null | number;
+            /** Format: int32 */
+            daysLeft: null | number;
+            status: components["schemas"]["LotStatus"];
+            isTechnical: boolean;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            qtyOnHand: string;
+        };
+        LotStatus: number;
+        LotStockDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            qtyOnHand: string;
+        };
+        LotTraceDto: {
+            /** Format: int32 */
+            lotId: number;
+            ckuCode: string;
+            supplierLotCode: null | string;
+            supplierName: null | string;
+            /** Format: date */
+            firstReceiptDate: null | string;
+            receiptDocument: null | string;
+            back: components["schemas"]["LotTraceOriginDto"][];
+            forward: components["schemas"]["LotTraceMovementDto"][];
+            stockNow: components["schemas"]["LotStockDto"][];
+        };
+        LotTraceMovementDto: {
+            /** Format: int32 */
+            depth: number;
+            /** Format: int64 */
+            movementId: number;
+            /** Format: int32 */
+            lotId: number;
+            ckuCode: string;
+            /** Format: date */
+            movementDate: string;
+            movementTypeCode: string;
+            warehouseCode: string;
+            qtyBase: string;
             /** Format: int32 */
             partnerId: null | number;
-            /** Format: int32 */
-            costCenterId: null | number;
-        };
-        RetryPostingQueue: {
+            partnerName: null | string;
+            sourceDocumentType: string;
             /** Format: int64 */
-            id?: null | number;
-            reason?: null | components["schemas"]["PostingFailureReason"];
+            sourceDocumentId: number;
+            sourceDocumentNumber: null | string;
         };
-        GenerateRecurringEntries: {
+        LotTraceOriginDto: {
+            /** Format: int32 */
+            depth: number;
+            /** Format: int32 */
+            lotId: number;
+            ckuCode: string;
+            supplierLotCode: null | string;
+            supplierName: null | string;
             /** Format: date */
-            onDate?: null | string;
+            firstReceiptDate: null | string;
         };
-        RecurringTemplateDto: {
+        ManualRateDto: {
             /** Format: int32 */
             id: number;
-            name: string;
+            currencyCode: string;
+            /** Format: date */
+            rateDate: string;
+            rate: string;
             /** Format: int32 */
-            journalId: number;
-            journalCode: string;
-            /** Format: uint8 */
-            periodicity: number;
-            /** Format: date */
-            nextDate: string;
-            /** Format: date */
-            endDate: null | string;
-            description: null | string;
-            lines: components["schemas"]["JournalLineInput"][];
-            isActive: boolean;
-            /** Format: int64 */
-            lastEntryId: null | number;
+            multiplier: number;
+            note: string;
+            changedByName: string;
+            /** Format: date-time */
+            changedAt: string;
             /** Format: byte */
             rowVersion: string;
         };
-        SaveRecurringTemplate: {
+        MappingCheckDto: {
             /** Format: int32 */
-            id: null | number;
-            name: string;
-            /** Format: int32 */
-            journalId: number;
-            /** Format: uint8 */
-            periodicity: number;
-            /** Format: date */
-            nextDate: string;
-            /** Format: date */
-            endDate: null | string;
-            description: null | string;
-            lines: components["schemas"]["JournalLineInput"][];
-            /** Format: byte */
-            rowVersion?: null | string;
+            chartId: number;
+            overlaps: components["schemas"]["MappingOverlapDto"][];
+            accountsWithoutSource: components["schemas"]["AltAccountRefDto"][];
         };
-        SetRecurringTemplateActive: {
+        MappingOverlapDto: {
+            /** Format: int32 */
+            winnerId: number;
+            /** Format: int32 */
+            winnerPriority: number;
+            /** Format: int32 */
+            loserId: number;
+            /** Format: int32 */
+            loserPriority: number;
+            isDead: boolean;
+            commonAccounts: string[];
+        };
+        MappingRuleDto: {
             /** Format: int32 */
             id: number;
+            /** Format: int32 */
+            priority: number;
+            /** Format: uint8 */
+            sourceKind: number;
+            /** Format: int32 */
+            sourceAccountId: null | number;
+            sourceAccountCode: null | string;
+            sourceFrom: null | string;
+            sourceTo: null | string;
+            sourceAccounts: components["schemas"]["MappingSourceDto"][];
+            /** Format: int32 */
+            companyId: null | number;
+            /** Format: uint8 */
+            side: number;
+            /** Format: uint8 */
+            partnerKind: null | number;
+            /** Format: int32 */
+            partnerGroupId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            dimensionType: null | string;
+            /** Format: uint8 */
+            dimensionCondition: number;
+            /** Format: int32 */
+            dimensionValueId: null | number;
+            dimensionValueCode: null | string;
+            dimensionValueName: null | string;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            currencyCode: null | string;
+            /** Format: uint8 */
+            balanceSign: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
             isActive: boolean;
+            note: null | string;
             /** Format: byte */
             rowVersion: string;
+            targets: components["schemas"]["MappingTargetDto"][];
         };
-        AltMonthDto: {
+        MappingSourceDto: {
             /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            year: number;
-            /** Format: int32 */
-            month: number;
-            /** Format: int32 */
-            lineCount: number;
-            isFrozen: boolean;
+            accountId: number;
+            code: string;
         };
-        AltMonthResultDto: {
-            /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            year: number;
-            /** Format: int32 */
-            month: number;
-            /** Format: int32 */
-            lineCount: number;
-            /** Format: int32 */
-            unmappedCount: number;
-        };
-        AltRecalculationDto: {
-            recalculated: components["schemas"]["AltMonthResultDto"][];
-            skippedFrozen: components["schemas"]["AltMonthDto"][];
-        };
-        RecalculateAltMapping: {
-            /** Format: int32 */
-            chartId: number;
-            /** Format: date */
-            from: string;
-            /** Format: date */
-            to: string;
-        };
-        SetAltPeriodFrozen: {
-            /** Format: int32 */
-            chartId: number;
-            /** Format: int32 */
-            year: number;
-            /** Format: int32 */
-            month: number;
-            frozen: boolean;
-        };
-        UnmappedAccountDto: {
+        MappingTargetDto: {
             /** Format: int32 */
             accountId: number;
             code: string;
             name: string;
-            debit: string;
-            credit: string;
-            /** Format: int32 */
-            lineCount: number;
+            percent: string;
         };
-        AccountKeyDto: {
+        MappingTargetInput: {
+            /** Format: int32 */
+            accountId: number;
+            percent: string;
+        };
+        MatchingResultDto: {
+            /** Format: int32 */
+            considered: number;
+            /** Format: int32 */
+            explained: number;
+            /** Format: int32 */
+            proposed: number;
+            /** Format: int32 */
+            autoValidated: number;
+            bySource: {
+                [key: string]: number;
+            };
+        };
+        MatchingRuleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            priority: number;
+            name: string;
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            /** Format: uint8 */
+            direction: null | number;
+            counterpartyIban: null | string;
+            counterpartyFiscalCode: null | string;
+            remittanceContains: null | string;
+            bankTransactionCode: null | string;
+            amountFrom: null | string;
+            amountTo: null | string;
+            /** Format: int32 */
+            operationTypeId: number;
+            operationTypeCode: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            noteTemplate: null | string;
+            autoValidate: boolean;
+            /** Format: int64 */
+            createdFromLineId: null | number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            usageCount?: number;
+        };
+        MatchingRuleTestDto: {
+            /** Format: date */
+            fromDate: string;
+            /** Format: int32 */
+            lines: number;
+            /** Format: int32 */
+            alreadyExplained: number;
+            /** Format: int32 */
+            takenByOtherRule: number;
+            totals: components["schemas"]["MatchingRuleTestTotalDto"][];
+            items: components["schemas"]["MatchingRuleTestLineDto"][];
+        };
+        MatchingRuleTestLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            bankStatementId: number;
+            /** Format: date */
+            bookingDate: string;
+            accountCode: string;
+            currencyCode: string;
+            amount: string;
+            counterpartyName: null | string;
+            remittanceInfo: null | string;
+            matchStatus: components["schemas"]["BankLineMatchStatus"];
+            explainedAs: null | string;
+            explainedByRuleName: null | string;
+            takenByRuleName: null | string;
+        };
+        MatchingRuleTestTotalDto: {
+            currencyCode: string;
+            /** Format: int32 */
+            lines: number;
+            totalIn: string;
+            totalOut: string;
+        };
+        MatrixAssignmentDto: {
+            /** Format: int32 */
+            roleId: number;
+            /** Format: int32 */
+            companyGroupId: null | number;
+            groupName: null | string;
+            /** Format: int32 */
+            companyId: null | number;
+            companyName: null | string;
+            /** Format: int32 */
+            branchId: null | number;
+            branchName: null | string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+        };
+        MatrixUserDto: {
+            /** Format: int32 */
+            id: number;
+            displayName: string;
+            userName: string;
+            isActive: boolean;
+            roleIds: number[];
+            assignments: components["schemas"]["MatrixAssignmentDto"][];
+        };
+        MergeItems: {
+            /** Format: int32 */
+            keepId: number;
+            /** Format: int32 */
+            removeId: number;
+        };
+        MergePartners: {
+            /** Format: int32 */
+            keepId: number;
+            /** Format: int32 */
+            removeId: number;
+        };
+        MidpointRounding: number;
+        MovementReasonDto: {
+            /** Format: int32 */
+            id: number;
             code: string;
             name: string;
-            chain: string;
+            /** Format: int16 */
+            direction: number;
+            /** Format: uint8 */
+            vatTreatment: number;
+            isDeductible: boolean;
+            requiresAttachment: boolean;
+            approvalThreshold: null | string;
+            approverRoleCode: null | string;
+            noPosting: boolean;
+            /** Format: uint8 */
+            costSource: number;
+            isSystem: boolean;
+            isActive: boolean;
+        };
+        NegativeStockPolicy: number;
+        NotificationPreferenceDto: {
+            code: string;
+            inApp: boolean;
+            email: boolean;
+            emailMode: string;
+            isDefault: boolean;
+        };
+        NotificationPreferenceInput: {
+            code: string;
+            inApp: boolean;
+            email: boolean;
+            emailMode: string;
+        };
+        NotificationTypeDto: {
+            code: string;
+            moduleCode: string;
+            critical: boolean;
+            defaultInApp: boolean;
+            defaultEmail: boolean;
+            defaultEmailMode: string;
+        };
+        NumberSeriesDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            branchId: null | number;
+            branchCode: null | string;
+            branchName: null | string;
+            documentTypeCode: string;
+            documentTypeName: string;
+            prefix: string;
+            /** Format: int16 */
+            year: number;
+            /** Format: int64 */
+            nextNumber: number;
+            /** Format: int64 */
+            firstNumber: number;
+            /** Format: int64 */
+            usedCount: number;
+            /** Format: uint8 */
+            padding: number;
+            isFiscal: boolean;
+            isDefault: boolean;
+            autoRollover: boolean;
+            /** Format: date-time */
+            lastUsedAt: null | string;
+            /** Format: date-time */
+            closedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        NumberSeriesOption: {
+            /** Format: int32 */
+            seriesId: number;
+            prefix: string;
+            /** Format: int32 */
+            year: number;
+            nextFormatted: string;
+            isFiscal: boolean;
+            isDefault: boolean;
+            /** Format: int32 */
+            branchId: null | number;
+        };
+        NumberSeriesOptions: {
+            series: components["schemas"]["NumberSeriesOption"][];
+            /** Format: int32 */
+            proposedSeriesId: null | number;
+        };
+        NumberSeriesRuleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: number;
+            documentTypeCode: string;
+            documentTypeName: string;
+            /** Format: int32 */
+            priority: number;
+            /** Format: int32 */
+            userId: null | number;
+            userName: null | string;
+            /** Format: int32 */
+            branchId: null | number;
+            branchName: null | string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            /** Format: uint8 */
+            partnerScope: null | number;
+            prefix: string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        NumberSeriesRulePageDto: {
+            rules: components["schemas"]["NumberSeriesRuleDto"][];
+            users: components["schemas"]["UserOptionDto"][];
+        };
+        OpeningBalanceImportDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            startDate: string;
+            /** Format: uint8 */
+            status: number;
+            fileName: null | string;
+            /** Format: int64 */
+            openingEntryId: null | number;
+            /** Format: int64 */
+            turnoverEntryId: null | number;
+            /** Format: date-time */
+            validatedAt: null | string;
+            rows: components["schemas"]["OpeningBalanceRowDto"][];
+        };
+        OpeningBalanceRowDto: {
+            /** Format: int32 */
+            rowNumber: number;
+            accountCode: string;
+            accountName: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            currencyCode: null | string;
+            openingDebit: string;
+            openingCredit: string;
+            turnoverDebit: string;
+            turnoverCredit: string;
+            closingDebit: string;
+            closingCredit: string;
+        };
+        OpeningBalanceRowInput: {
+            /** Format: int32 */
+            rowNumber: number;
+            accountCode: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            currencyCode: null | string;
+            amountCurrency: null | string;
+            openingDebit: string;
+            openingCredit: string;
+            turnoverDebit: string;
+            turnoverCredit: string;
+            closingDebit: string;
+            closingCredit: string;
+        };
+        OpeningImportDto: {
+            /** Format: int32 */
+            jobId: number;
+            fileName: string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            totalRows: number;
+            /** Format: int32 */
+            validRows: number;
+            /** Format: int32 */
+            errorRows: number;
+            /** Format: int32 */
+            existingRows: number;
+            /** Format: int32 */
+            importedRows: number;
+            lastError: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt: null | string;
+            errors: components["schemas"]["OpeningIssueDto"][];
+            warnings: components["schemas"]["OpeningIssueDto"][];
+            totals: components["schemas"]["OpeningTotalDto"][];
+        };
+        OpeningIssueDto: {
+            /** Format: int32 */
+            row: number;
+            column: string;
+            value: null | string;
+            message: string;
+        };
+        OpeningTotalDto: {
+            role: components["schemas"]["PartnerRole"];
+            currencyCode: string;
+            /** Format: int32 */
+            rows: number;
+            total: string;
+            totalRon: string;
+        };
+        OpenItemKind: number;
+        OpenItemListDto: {
+            /** Format: int64 */
+            openItemId: number;
+            role: components["schemas"]["PartnerRole"];
+            kind: components["schemas"]["OpenItemKind"];
+            sourceDocumentType: string;
+            /** Format: int64 */
+            sourceDocumentId: number;
+            documentNo: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            dueDate: string;
+            currencyCode: string;
+            amount: string;
+            openAmount: string;
+            isDisputed: boolean;
+            disputeNote: null | string;
+            isBlockedForPayment: boolean;
+            eInvoiceStatus: components["schemas"]["EInvoiceStatus"];
+            isVatOnCollection: boolean;
+            vatAmount: string;
+            vatNonExigibleRon: string;
+            /** Format: date */
+            closedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        OperationTypeDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            direction: components["schemas"]["CashDirection"];
+            requiresPartner: boolean;
+            requiresEmployee: boolean;
+            requiresCounterAccount: boolean;
+            /** Format: uint8 */
+            settlementKind: number;
+            counterGlAccountCode: null | string;
+            cashLimitCategory: null | string;
+            appliesToCash: boolean;
+            appliesToBank: boolean;
+            isSystem: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        OrgLookupsDto: {
+            countries: components["schemas"]["CountryDto"][];
+            counties: components["schemas"]["CountyDto"][];
+            precisionPolicies: components["schemas"]["PrecisionPolicyDto"][];
+            documentTypes: components["schemas"]["DocumentTypeDto"][];
+            addressTypes: components["schemas"]["AddressTypeDto"][];
+        };
+        OrgTreeDto: {
+            groups: components["schemas"]["CompanyGroupNode"][];
+            companies: components["schemas"]["CompanyNode"][];
+            branches: components["schemas"]["BranchNode"][];
+            locations: components["schemas"]["LocationNode"][];
+            contacts: components["schemas"]["CompanyContactDto"][];
+        };
+        OverrideCloseStep: {
+            /** Format: int64 */
+            runId: number;
+            stepCode: string;
+            reason: string;
+        };
+        OwnerNodeDto: {
+            /** Format: int32 */
+            branchId: null | number;
+            /** Format: int32 */
+            locationId: null | number;
+            /** Format: int32 */
+            parentBranchId: null | number;
+            code: string;
+            name: string;
+            isActive: boolean;
+            canView: boolean;
+            canManage: boolean;
+        };
+        OwnerOptionsDto: {
+            /** Format: int32 */
+            companyId: number;
+            companyName: string;
+            viewWholeCompany: boolean;
+            manageWholeCompany: boolean;
+            nodes: components["schemas"]["OwnerNodeDto"][];
+        };
+        PaperDirection: number;
+        PaperKind: number;
+        PaperStatus: number;
+        PartnerAddressDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            addressType: number;
+            name: null | string;
+            address: string;
+            city: string;
+            /** Format: int32 */
+            citySirutaCode: null | number;
+            countyCode: null | string;
+            countryCode: string;
+            postalCode: null | string;
+            phone: null | string;
+            email: null | string;
+            isDefault: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PartnerAllocationDto: {
+            /** Format: int64 */
+            id: number;
+            role: components["schemas"]["PartnerRole"];
+            /** Format: date */
+            allocationDate: string;
+            source: components["schemas"]["AllocationSource"];
+            /** Format: uint8 */
+            status: number;
+            amount: string;
+            currencyCode: string;
+            /** Format: int64 */
+            debitOpenItemId: number;
+            debitDocumentNo: string;
+            debitKind: components["schemas"]["OpenItemKind"];
+            /** Format: int64 */
+            creditOpenItemId: number;
+            creditDocumentNo: string;
+            creditKind: components["schemas"]["OpenItemKind"];
+            /** Format: date-time */
+            undoneAt: null | string;
+            undoReason: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: null | string;
+        };
+        PartnerBalanceDto: {
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            partnerId: number;
+            role: components["schemas"]["PartnerRole"];
+            currencyCode: string;
+            /** Format: double */
+            balance: number;
+            /** Format: double */
+            balanceRon: number;
+            /** Format: double */
+            overdueRon: number;
+            /** Format: int32 */
+            maxOverdueDays: number;
+            /** Format: double */
+            unallocatedPaymentsRon: number;
+            /** Format: date */
+            asOf: string;
+        };
+        PartnerBalanceListDto: {
+            /** Format: date */
+            asOf: string;
+            totals: components["schemas"]["PartnerBalanceTotalsDto"];
+            rows: components["schemas"]["PartnerBalanceRowDto"][];
+        };
+        PartnerBalanceRowDto: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerCode: string;
+            partnerName: string;
+            fiscalCode: null | string;
+            role: components["schemas"]["PartnerRole"];
+            hasOtherRole: boolean;
+            balanceRon: string;
+            overdueRon: string;
+            currentRon: string;
+            days30Ron: string;
+            days60Ron: string;
+            over60Ron: string;
+            /** Format: int32 */
+            maxOverdueDays: number;
+            unallocatedRon: string;
+            /** Format: int32 */
+            unallocatedCount: number;
+        };
+        PartnerBalanceTotalsDto: {
+            receivablesRon: string;
+            /** Format: int32 */
+            customersWithBalance: number;
+            overdueReceivablesRon: string;
+            /** Format: int32 */
+            customersOverdue: number;
+            payablesRon: string;
+            /** Format: int32 */
+            suppliersWithBalance: number;
+            unallocatedRon: string;
+            /** Format: int32 */
+            unallocatedCount: number;
+            vatNonExigibleCollectedRon: string;
+            vatNonExigibleDeductibleRon: string;
+        };
+        PartnerBankAccountDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            iban: string;
+            bankName: string;
+            currency: string;
+            isDefault: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PartnerBlockDto: {
+            /** Format: uint8 */
+            blockedFor: number;
+            reason: null | string;
+            /** Format: date-time */
+            blockedAt: null | string;
+            blockedByName: null | string;
+            /** Format: byte */
+            blockRowVersion: null | string;
+            creditLimit: null | string;
+            /** Format: uint8 */
+            overLimitAction: number;
+            /** Format: byte */
+            creditRowVersion: null | string;
+        };
+        PartnerContactDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            name: string;
+            role: null | string;
+            phone: null | string;
+            email: null | string;
+            notes: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PartnerDetailDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            partnerType: number;
+            fiscalCode: null | string;
+            hasPersonalId: boolean;
+            isCustomer: boolean;
+            isSupplier: boolean;
+            /** Format: int32 */
+            partnerGroupId: null | number;
+            vatPayer: boolean;
+            vatOnCollection: boolean;
+            anafInactive: boolean;
+            /** Format: date-time */
+            anafCheckedAt: null | string;
+            tradeRegisterNo: null | string;
+            address: string;
+            city: string;
+            /** Format: int32 */
+            citySirutaCode: null | number;
+            countyCode: null | string;
+            countryCode: string;
+            postalCode: null | string;
+            phone: null | string;
+            email: null | string;
+            /** Format: int32 */
+            intraGroupCompanyId: null | number;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            modifiedByName: string;
+            /** Format: date-time */
+            lastChangedAt: string;
+            /** Format: byte */
+            rowVersion: string;
+            addresses: components["schemas"]["PartnerAddressDto"][];
+            bankAccounts: components["schemas"]["PartnerBankAccountDto"][];
+            contacts: components["schemas"]["PartnerContactDto"][];
+            properties: components["schemas"]["PartnerPropertyValue"][];
+            /** Format: uint8 */
+            ownerLevel: number;
+            /** Format: int32 */
+            ownerNodeId: null | number;
+            ownerName: null | string;
+            documentLanguage: null | string;
+        };
+        PartnerFinanceProfileDto: {
+            /** Format: int32 */
+            partnerId: number;
+            role: components["schemas"]["PartnerRole"];
+            autoAllocationMode: components["schemas"]["AutoAllocationMode"];
+            penaltyRatePerDay: string;
+            /** Format: int32 */
+            penaltyGraceDays: number;
+            penaltyCapAtPrincipal: boolean;
+            applyFixedRecoveryCost: boolean;
+            isPaymentBlocked: boolean;
+            blockReason: null | string;
+            balanceConfirmationEmail: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        PartnerGroupDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PartnerHistoryEntryDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            occurredAt: string;
+            action: string;
+            entityType: string;
+            /** Format: int64 */
+            entityId: null | number;
+            userName: string;
+            changes: null | string;
+        };
+        PartnerLineDto: {
+            section: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerFiscalCode: null | string;
+            partnerCountryCode: null | string;
+            partnerName: null | string;
+            /** Format: double */
+            vatRatePercent: number;
+            /** Format: int32 */
+            documents: number;
+            baseRon: string;
+            vatRon: string;
+            issue: null | string;
+        };
+        PartnerListItemDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            partnerType: number;
+            fiscalCode: null | string;
+            isCustomer: boolean;
+            isSupplier: boolean;
+            vatPayer: boolean;
+            vatOnCollection: boolean;
+            anafInactive: boolean;
+            countryCode: string;
+            city: string;
+            isActive: boolean;
+            /** Format: uint8 */
+            ownerLevel: number;
+            ownerName: null | string;
+            /** Format: uint8 */
+            blockedFor: number;
+        };
+        PartnerLookupsDto: {
+            groups: components["schemas"]["PartnerGroupDto"][];
+            properties: components["schemas"]["PropertyDefinitionDto"][];
+            options: components["schemas"]["PropertyOptionDto"][];
+            users: components["schemas"]["UserOptionDto"][];
+            companies: components["schemas"]["CompanySummaryDto"][];
+        };
+        PartnerPageDto: {
+            items: components["schemas"]["PartnerListItemDto"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            activeCount: number;
+        };
+        PartnerPersonalIdDto: {
+            personalId: null | string;
+        };
+        PartnerPropertyValue: {
+            /** Format: int32 */
+            propertyDefinitionId: number;
+            valueText?: null | string;
+            valueNumber?: null | string;
+            /** Format: date */
+            valueDate?: null | string;
+            valueBool?: null | boolean;
+            /** Format: int32 */
+            valueOptionId?: null | number;
+            /** Format: int32 */
+            valueUserId?: null | number;
+        };
+        PartnerRole: number;
+        PartnerShelfLifeRuleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            itemId: null | number;
+            itemName: null | string;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            itemGroupName: null | string;
+            /** Format: int32 */
+            minRemainingDays: number;
+        };
+        PaymentBatchDetailDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            accountCode: string;
+            currencyCode: string;
+            number: null | string;
+            format: null | components["schemas"]["PaymentFileFormat"];
+            profileFormat: null | components["schemas"]["PaymentFileFormat"];
+            /** Format: int32 */
+            orderCount: number;
+            totalAmount: string;
+            status: components["schemas"]["PaymentBatchStatus"];
+            /** Format: int32 */
+            exportCount: number;
+            /** Format: date-time */
+            exportedAt: null | string;
+            exportedByName: null | string;
+            fileName: null | string;
+            fileSha256: null | string;
+            lastReExportReason: null | string;
+            /** Format: date-time */
+            cancelledAt: null | string;
+            cancelReason: null | string;
+            orders: components["schemas"]["PaymentBatchOrderDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PaymentBatchFileDto: {
+            fileName: string;
+            contentType: string;
+            sha256: string;
+            contentBase64: string;
+        };
+        PaymentBatchItemDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            accountCode: string;
+            number: null | string;
+            format: null | components["schemas"]["PaymentFileFormat"];
+            /** Format: int32 */
+            orderCount: number;
+            totalAmount: string;
+            status: components["schemas"]["PaymentBatchStatus"];
+            /** Format: int32 */
+            exportCount: number;
+            /** Format: date-time */
+            exportedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PaymentBatchOrderDto: {
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            status: components["schemas"]["PaymentOrderStatus"];
+            confirmationStatus: null | components["schemas"]["PaymentConfirmationStatus"];
+            isApproved: boolean;
+            origin: components["schemas"]["PaymentOrderOrigin"];
+            beneficiaryName: string;
+            beneficiaryIban: string;
+            amount: string;
+            remittanceInfo: null | string;
+            endToEndId: null | string;
+            /** Format: date */
+            requestedExecutionDate: string;
+            isUrgent: boolean;
+        };
+        PaymentBatchStatus: number;
+        PaymentConfirmationStatus: number;
+        PaymentFileFormat: number;
+        PaymentOrderDetailDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            accountCode: string;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            requestedExecutionDate: string;
+            isUrgent: boolean;
+            origin: components["schemas"]["PaymentOrderOrigin"];
+            purpose: components["schemas"]["PaymentPurpose"];
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            partnerAnafInactive: boolean;
+            /** Format: int32 */
+            employeeId: null | number;
+            /** Format: int32 */
+            partnerBankAccountId: null | number;
+            beneficiaryName: string;
+            beneficiaryIban: string;
+            beneficiaryBic: null | string;
+            beneficiaryFiscalCode: null | string;
+            isFreeIban: boolean;
+            currencyCode: string;
+            amount: string;
+            remittanceInfo: null | string;
+            endToEndId: null | string;
+            budgetObligationRef: null | string;
+            status: components["schemas"]["PaymentOrderStatus"];
+            confirmationStatus: null | components["schemas"]["PaymentConfirmationStatus"];
+            /** Format: int64 */
+            bankStatementLineId: null | number;
+            /** Format: int32 */
+            paymentBatchId: null | number;
+            /** Format: date-time */
+            validatedAt: null | string;
+            validatedByName: null | string;
+            /** Format: date-time */
+            approvedAt: null | string;
+            approvedByName: null | string;
+            /** Format: int32 */
+            reversalOfId: null | number;
+            /** Format: int32 */
+            reversedById: null | number;
+            lines: components["schemas"]["PaymentOrderLineDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PaymentOrderItemDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            accountCode: string;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            requestedExecutionDate: string;
+            origin: components["schemas"]["PaymentOrderOrigin"];
+            purpose: components["schemas"]["PaymentPurpose"];
+            /** Format: int32 */
+            partnerId: null | number;
+            beneficiaryName: string;
+            beneficiaryIban: string;
+            currencyCode: string;
+            amount: string;
+            remittanceInfo: null | string;
+            status: components["schemas"]["PaymentOrderStatus"];
+            confirmationStatus: null | components["schemas"]["PaymentConfirmationStatus"];
+            isApproved: boolean;
+            /** Format: int32 */
+            paymentBatchId: null | number;
+            /** Format: int32 */
+            reversalOfId: null | number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PaymentOrderLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int32 */
+            operationTypeId: number;
+            operationTypeCode: string;
+            operationTypeName: string;
+            settlementRef: null | string;
+            amount: string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+        };
+        PaymentOrderLineInput: {
+            /** Format: int32 */
+            operationTypeId: number;
+            amount: string;
+            settlementRef: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+        };
+        PaymentOrderOrigin: number;
+        PaymentOrderStatus: number;
+        PaymentOrderVersion: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PaymentPurpose: number;
+        PenaltyCalculationDto: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            /** Format: date */
+            calculationDate: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            status: components["schemas"]["PenaltyStatus"];
+            /** Format: int32 */
+            disputedCount: number;
+            /** Format: date-time */
+            approvedAt: null | string;
+            approvedByName: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: null | string;
+            totals: components["schemas"]["CurrencyTotalDto"][];
+            lines: components["schemas"]["PenaltyLineDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PenaltyCalculationItemDto: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            /** Format: date */
+            calculationDate: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            status: components["schemas"]["PenaltyStatus"];
+            /** Format: int32 */
+            partnerCount: number;
+            totals: components["schemas"]["CurrencyTotalDto"][];
+        };
+        PenaltyLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            lineNumber: number;
+            kind: components["schemas"]["PenaltyLineKind"];
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int64 */
+            openItemId: number;
+            documentNo: string;
+            /** Format: date */
+            dueDate: string;
+            /** Format: date */
+            fromDate: null | string;
+            /** Format: date */
+            toDate: null | string;
+            /** Format: int32 */
+            days: number;
+            baseAmount: string;
+            currencyCode: string;
+            ratePerDay: null | string;
+            annualRate: null | string;
+            penaltyAmount: string;
+        };
+        PenaltyLineKind: number;
+        PenaltyStatus: number;
+        PeriodHistoryDto: {
+            fromStatus: components["schemas"]["PeriodState"];
+            toStatus: components["schemas"]["PeriodState"];
+            reason: null | string;
+            /** Format: date-time */
+            changedAt: string;
+            changedByName: null | string;
+        };
+        PeriodState: number;
+        PermissionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            moduleCode: string;
+            description: string;
+        };
+        PermissionOverrideDto: {
+            /** Format: int32 */
+            userId: number;
+            /** Format: int32 */
+            permissionId: number;
+            /** Format: int32 */
+            companyId: null | number;
+            effect: string;
+            reason: null | string;
+        };
+        PermissionOverrideInput: {
+            /** Format: int32 */
+            permissionId: number;
+            effect: string;
+            reason: null | string;
+        };
+        PostingCostCenterOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
+        PostingDefaultsDto: {
+            /** Format: int32 */
+            defaultCostCenterId: null | number;
+            costCenters: components["schemas"]["PostingCostCenterOptionDto"][];
+        };
+        PostingFailureReason: number;
+        PostingInTransitDto: {
+            /** Format: int32 */
+            count: number;
+            /** Format: date-time */
+            oldestAt: null | string;
         };
         PostingModelDto: {
             /** Format: int32 */
@@ -13258,6 +11865,38 @@ export interface components {
             groupBy: number;
             descriptionTemplate?: null | string;
         };
+        PostingQueueItemDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            eventId: string;
+            eventType: string;
+            sourceDocumentType: null | string;
+            /** Format: int64 */
+            sourceDocumentId: null | number;
+            sourceDocumentNumber: null | string;
+            /** Format: date */
+            accountingDate: string;
+            reason: components["schemas"]["PostingFailureReason"];
+            details: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            lastAttemptAt: string;
+            /** Format: int64 */
+            resolvedEntryId: null | number;
+            ignoreReason: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PostingRetryDto: {
+            /** Format: int32 */
+            posted: number;
+            /** Format: int32 */
+            stillQueued: number;
+        };
         PostingSimulationDto: {
             eventType: string;
             /** Format: int32 */
@@ -13286,446 +11925,79 @@ export interface components {
             rowVersion: string;
             lines: components["schemas"]["PostingModelLineDto"][];
         };
-        ResolvedFrom: number;
-        SavePostingVariantLines: {
-            /** Format: int32 */
-            variantId: number;
-            lines: components["schemas"]["PostingModelLineInput"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SimulatedLineDto: {
-            accountCode: string;
-            /** Format: uint8 */
-            side: number;
-            amountRon: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            /** Format: int32 */
-            costCenterId: null | number;
-            resolvedFrom: components["schemas"]["ResolvedFrom"];
-        };
-        AccountLedgerDto: {
-            accountCode: string;
-            accountName: null | string;
-            /** Format: uint8 */
-            accountType: null | number;
-            opening: string;
-            periodDebit: string;
-            periodCredit: string;
-            closing: string;
-            /** Format: int32 */
-            lineCount: number;
-            lines: components["schemas"]["LedgerLineDto"][];
-        };
-        BalanceCheckDto: {
-            name: string;
-            passed: boolean;
-            difference: string;
-        };
-        GeneralLedgerAccountDto: {
-            accountCode: string;
-            accountName: string;
-            openingDebit: string;
-            openingCredit: string;
-            moves: components["schemas"]["GeneralLedgerMoveDto"][];
-            periodDebit: string;
-            periodCredit: string;
-            closingDebit: string;
-            closingCredit: string;
-        };
-        GeneralLedgerMoveDto: {
-            counterAccount: string;
-            debit: string;
-            credit: string;
-        };
-        LedgerLineDto: {
-            /** Format: int64 */
-            lineId: number;
-            /** Format: int64 */
-            entryId: number;
-            displayNumber: null | string;
-            /** Format: date */
-            accountingDate: string;
-            accountCode: string;
-            /** Format: uint8 */
-            sourceKind: number;
-            sourceDocumentType: null | string;
-            sourceDocumentNumber: null | string;
-            description: null | string;
-            partnerName: null | string;
-            costCenterCode: null | string;
-            projectCode: null | string;
-            debit: string;
-            credit: string;
-            balance: string;
-        };
-        TrialBalanceDto: {
-            /** Format: date */
-            yearStart: string;
-            /** Format: date */
-            from: string;
-            /** Format: date */
-            to: string;
-            rows: components["schemas"]["TrialBalanceRowDto"][];
-            total: components["schemas"]["TrialBalanceRowDto"];
-            checks: components["schemas"]["BalanceCheckDto"][];
-        };
-        TrialBalanceRowDto: {
-            accountCode: string;
-            accountName: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            /** Format: int32 */
-            costCenterId: null | number;
-            /** Format: int32 */
-            projectId: null | number;
-            openingDebit: string;
-            openingCredit: string;
-            priorDebit: string;
-            priorCredit: string;
-            periodDebit: string;
-            periodCredit: string;
-            totalDebit: string;
-            totalCredit: string;
-            closingDebit: string;
-            closingCredit: string;
-        };
-        CloseCheckIssue: {
-            message: string;
-            documentRef: null | string;
-            /** Format: double */
-            amount: null | number;
-        };
-        CloseCheckOutcome: number;
-        CloseCheckSeverity: number;
-        CloseRunDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            periodId: number;
-            canClose: boolean;
-            /** Format: date-time */
-            startedAt: string;
-            startedByName: null | string;
-            steps: components["schemas"]["CloseStepDto"][];
-        };
-        CloseStepDto: {
-            stepCode: string;
-            name: string;
-            severity: components["schemas"]["CloseCheckSeverity"];
-            allowOverride: boolean;
-            outcome: components["schemas"]["CloseCheckOutcome"];
-            summary: string;
-            issues: components["schemas"]["CloseCheckIssue"][];
-            overrideReason: null | string;
-            overriddenByName: null | string;
-            /** Format: date-time */
-            overriddenAt: null | string;
-        };
-        OverrideCloseStep: {
-            /** Format: int64 */
-            runId: number;
-            stepCode: string;
-            reason: string;
-        };
-        ReconciliationExplanationDto: {
-            /** Format: int64 */
-            queueId: number;
-            documentNo: string;
-            /** Format: uint8 */
-            reason: number;
-            amount: string;
-        };
-        ReconciliationRowDto: {
-            /** Format: uint8 */
-            area: number;
-            /** Format: int32 */
-            keyId: number;
-            keyName: null | string;
-            ledger: string;
-            subledger: string;
-            difference: string;
-            explanations: components["schemas"]["ReconciliationExplanationDto"][];
-        };
-        ClosingLineDto: {
-            accountCode: string;
-            accountName: string;
-            /** Format: uint8 */
-            side: number;
-            amountRon: string;
-        };
-        ClosingPreviewDto: {
-            vatSettlement: components["schemas"]["ClosingLineDto"][];
-            profitAndLoss: components["schemas"]["ClosingLineDto"][];
-        };
         PostLegalReserve: {
             /** Format: int32 */
             year: number;
             amount: string;
             reason?: null | string;
         };
-        UnlockFiscalYear: {
+        PostNowDto: {
             /** Format: int32 */
-            year: number;
-            reason: string;
+            posted: number;
+            /** Format: int32 */
+            queued: number;
+            /** Format: int32 */
+            remaining: number;
         };
-        YearCloseDto: {
-            /** Format: int32 */
-            year: number;
+        PrecisionInfo: {
             /** Format: uint8 */
-            status: number;
+            priceDecimals: number;
+            /** Format: uint8 */
+            quantityDecimals: number;
+            /** Format: uint8 */
+            amountDecimals: number;
+            rounding: components["schemas"]["MidpointRounding"];
+        };
+        PrecisionPageDto: {
+            policies: components["schemas"]["PrecisionPolicyItemDto"][];
+            companies: components["schemas"]["PrecisionUsageDto"][];
             /** Format: int32 */
-            openMonths: number;
-            nextYearExists: boolean;
-            grossProfit: string;
-            shareCapital: string;
-            existingReserve: string;
-            proposedReserve: string;
-            entryIds: number[];
+            itemOverrides: number;
         };
-        ImportOpeningBalances: {
-            /** Format: date */
-            startDate: string;
-            fileName: null | string;
-            rows: components["schemas"]["OpeningBalanceRowInput"][];
-        };
-        OpeningBalanceImportDto: {
+        PrecisionPolicyDto: {
             /** Format: int32 */
             id: number;
-            /** Format: date */
-            startDate: string;
-            /** Format: uint8 */
-            status: number;
-            fileName: null | string;
-            /** Format: int64 */
-            openingEntryId: null | number;
-            /** Format: int64 */
-            turnoverEntryId: null | number;
-            /** Format: date-time */
-            validatedAt: null | string;
-            rows: components["schemas"]["OpeningBalanceRowDto"][];
-        };
-        OpeningBalanceRowDto: {
-            /** Format: int32 */
-            rowNumber: number;
-            accountCode: string;
-            accountName: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            currencyCode: null | string;
-            openingDebit: string;
-            openingCredit: string;
-            turnoverDebit: string;
-            turnoverCredit: string;
-            closingDebit: string;
-            closingCredit: string;
-        };
-        OpeningBalanceRowInput: {
-            /** Format: int32 */
-            rowNumber: number;
-            accountCode: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            currencyCode: null | string;
-            amountCurrency: null | string;
-            openingDebit: string;
-            openingCredit: string;
-            turnoverDebit: string;
-            turnoverCredit: string;
-            closingDebit: string;
-            closingCredit: string;
-        };
-        VatJournalDto: {
-            /** Format: int32 */
-            year: number;
-            /** Format: int32 */
-            month: number;
-            /** Format: uint8 */
-            direction: number;
-            rows: components["schemas"]["VatJournalRowDto"][];
-            totals: components["schemas"]["VatJournalTotalDto"][];
-        };
-        VatJournalRowDto: {
-            /** Format: int64 */
-            id: number;
-            documentNumber: string;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            exigibilityDate: null | string;
-            partnerName: null | string;
-            partnerFiscalCode: null | string;
-            partnerCountryCode: null | string;
-            operationTypeCode: string;
-            vatRateCode: string;
-            /** Format: double */
-            vatRatePercent: number;
-            baseRon: string;
-            vatRon: string;
-            isVatOnCollection: boolean;
-            isReversal: boolean;
-            /** Format: int64 */
-            entryId: number;
-        };
-        VatJournalTotalDto: {
-            operationTypeCode: string;
+            code: string;
             name: string;
-            baseRon: string;
-            vatRon: string;
-            /** Format: int32 */
-            rows: number;
         };
-        CalculateTaxReturn: {
-            formCode: string;
-            /** Format: date */
-            periodFrom: string;
-            /** Format: date */
-            periodTo: string;
-        };
-        GenerateTaxCalendar: {
-            /** Format: int32 */
-            year: number;
-        };
-        GenerateTaxReturn: {
+        PrecisionPolicyItemDto: {
             /** Format: int32 */
             id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            pricePrecision: number;
+            /** Format: uint8 */
+            quantityPrecision: number;
+            /** Format: uint8 */
+            amountPrecision: number;
+            /** Format: uint8 */
+            roundingMode: number;
+            isActive: boolean;
+            /** Format: int32 */
+            companyCount: number;
             /** Format: byte */
             rowVersion: string;
         };
-        SubmitTaxReturn: {
+        PrecisionUsageDto: {
             /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-            registrationNumber: string;
-            receiptFileName?: null | string;
-            receiptBase64?: null | string;
-        };
-        TaxCalendarItemDto: {
-            formCode: string;
-            formName: string;
-            /** Format: date */
-            periodFrom: string;
-            /** Format: date */
-            periodTo: string;
-            /** Format: date */
-            dueDate: string;
+            companyId: number;
+            companyName: string;
             /** Format: int32 */
-            returnId: null | number;
-            /** Format: uint8 */
-            status: null | number;
-            needsReview: boolean;
-            amountDue: null | string;
-        };
-        TaxReturnDto: {
-            /** Format: int32 */
-            id: number;
-            formCode: string;
-            formName: string;
-            /** Format: date */
-            periodFrom: string;
-            /** Format: date */
-            periodTo: string;
-            /** Format: uint8 */
-            kind: number;
-            /** Format: uint8 */
-            status: number;
-            needsReview: boolean;
-            /** Format: date */
-            dueDate: null | string;
-            /** Format: date-time */
-            calculatedAt: null | string;
-            /** Format: date-time */
-            generatedAt: null | string;
-            /** Format: date-time */
-            submittedAt: null | string;
-            registrationNumber: null | string;
-            amountDue: string;
-            amountRefundable: string;
-            /** Format: date-time */
-            precompletedAt: null | string;
-            /** Format: byte */
-            rowVersion: string;
-            lines: components["schemas"]["TaxReturnLineDto"][];
-            files: components["schemas"]["TaxReturnFileDto"][];
-            comparison: components["schemas"]["TaxComparisonDto"][];
-            partnerLines: components["schemas"]["PartnerLineDto"][];
-        };
-        TaxReturnFileDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: uint8 */
-            kind: number;
-            fileName: string;
-            /** Format: int64 */
-            size: number;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        TaxReturnLineDto: {
-            rowCode: string;
-            columnCode: string;
-            label: string;
-            isManual: boolean;
-            calculatedValue: string;
-            manualValue: null | string;
-            manualReason: null | string;
-        };
-        VerifyTaxReturn: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ExplainTaxDifference: {
-            /** Format: int32 */
-            id: number;
-            rowCode: string;
-            columnCode: string;
-            explanation: string;
-        };
-        ImportPrecompletedVat: {
-            /** Format: int32 */
-            id: number;
-            rows: components["schemas"]["PrecompletedValue"][];
+            policyId: number;
         };
         PrecompletedValue: {
             rowCode: string;
             columnCode: string;
             value: string;
         };
-        TaxComparisonDto: {
-            rowCode: string;
-            columnCode: string;
-            declared: string;
-            precompleted: string;
-            difference: string;
-            isOverThreshold: boolean;
-            explanation: null | string;
-        };
-        PartnerLineDto: {
-            section: string;
+        ProblemDetails: {
+            type?: null | string;
+            title?: null | string;
             /** Format: int32 */
-            partnerId: null | number;
-            partnerFiscalCode: null | string;
-            partnerCountryCode: null | string;
-            partnerName: null | string;
-            /** Format: double */
-            vatRatePercent: number;
-            /** Format: int32 */
-            documents: number;
-            baseRon: string;
-            vatRon: string;
-            issue: null | string;
-        };
-        SaftIssueDto: {
-            /** Format: uint8 */
-            category: number;
-            code: string;
-            message: string;
-            reference: string;
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
         };
         ProfitTaxDto: {
             /** Format: int32 */
@@ -13759,15 +12031,443 @@ export interface components {
             amount: string;
             reason: null | string;
         };
-        SetProfitTaxManualRow: {
+        PropertyDefinitionAdminDto: {
             /** Format: int32 */
-            year: number;
+            id: number;
+            entityType: string;
+            code: string;
+            name: string;
             /** Format: uint8 */
-            quarter: number;
-            rowCode: string;
-            amount: string;
-            reason: string;
+            dataType: number;
+            /** Format: uint8 */
+            appliesTo: number;
+            section: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isRequired: boolean;
+            isFilterable: boolean;
+            /** Format: int32 */
+            companyId: null | number;
+            isActive: boolean;
+            /** Format: int32 */
+            usageCount: number;
+            /** Format: byte */
+            rowVersion: string;
+            options: components["schemas"]["PropertyOptionAdminDto"][];
         };
+        PropertyDefinitionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            dataType: number;
+            /** Format: uint8 */
+            appliesTo: number;
+            section: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isRequired: boolean;
+            isFilterable: boolean;
+        };
+        PropertyOptionAdminDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            propertyDefinitionId: number;
+            code: string;
+            label: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+        };
+        PropertyOptionDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            propertyDefinitionId: number;
+            code: string;
+            label: string;
+            isActive: boolean;
+        };
+        PropertyOptionInput: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            label: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+        };
+        ProposalApprovalDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            submissionNo: number;
+            /** Format: int32 */
+            level: number;
+            /** Format: int32 */
+            userId: number;
+            userName: string;
+            decision: components["schemas"]["ApprovalDecision"];
+            /** Format: date-time */
+            decidedAt: string;
+            comment: null | string;
+        };
+        ProposalDto: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            name: null | string;
+            /** Format: date */
+            proposalDate: string;
+            /** Format: date */
+            plannedPaymentDate: string;
+            /** Format: date */
+            dueDateUntil: string;
+            /** Format: int32 */
+            defaultTreasuryAccountId: number;
+            defaultTreasuryAccountCode: string;
+            totalAmountRon: string;
+            maxLineRon: string;
+            /** Format: int32 */
+            requiredApprovalLevel: null | number;
+            /** Format: int32 */
+            currentApprovalLevel: number;
+            /** Format: int32 */
+            submissionNo: number;
+            status: components["schemas"]["ProposalStatus"];
+            /** Format: int32 */
+            lastApproverId: null | number;
+            returnReason: null | string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            /** Format: date-time */
+            approvedAt: null | string;
+            /** Format: date-time */
+            generatedAt: null | string;
+            /** Format: int32 */
+            createdBy: number;
+            createdByName: null | string;
+            lines: components["schemas"]["ProposalLineDto"][];
+            approvals: components["schemas"]["ProposalApprovalDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ProposalItemDto: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            name: null | string;
+            /** Format: date */
+            proposalDate: string;
+            /** Format: date */
+            plannedPaymentDate: string;
+            totalAmountRon: string;
+            status: components["schemas"]["ProposalStatus"];
+            /** Format: int32 */
+            requiredApprovalLevel: null | number;
+            /** Format: int32 */
+            currentApprovalLevel: number;
+            createdByName: null | string;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: int32 */
+            partnerCount: number;
+        };
+        ProposalLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            lineNumber: number;
+            /** Format: int64 */
+            openItemId: number;
+            documentNo: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: date */
+            dueDate: string;
+            currencyCode: string;
+            openAmount: string;
+            proposedAmount: string;
+            proposedAmountRon: string;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            treasuryAccountCode: string;
+            treasuryCurrencyCode: string;
+            /** Format: uint8 */
+            priority: number;
+            warnings: string[];
+            lineStatus: components["schemas"]["ProposalLineStatus"];
+            rejectReason: null | string;
+            /** Format: int32 */
+            paymentOrderId: null | number;
+            paymentOrderNumber: null | string;
+        };
+        ProposalLineInput: {
+            /** Format: int64 */
+            openItemId: number;
+            proposedAmount: string;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            included: boolean;
+        };
+        ProposalLineStatus: number;
+        ProposalStatus: number;
+        RecalculateAltMapping: {
+            /** Format: int32 */
+            chartId: number;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+        };
+        RecalculateCost: {
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            lotId: null | number;
+        };
+        RecalculatePenalties: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        RecallCustomerDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            lotId: number;
+            ckuCode: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            sourceDocumentType: string;
+            /** Format: int64 */
+            sourceDocumentId: number;
+            sourceDocumentNumber: null | string;
+            /** Format: date */
+            movementDate: string;
+            qtyBase: string;
+            /** Format: uint8 */
+            outcome: null | number;
+            outcomeNote: null | string;
+        };
+        RecallDto: {
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: uint8 */
+            sourceKind: number;
+            reason: string;
+            /** Format: int32 */
+            supplierPartnerId: null | number;
+            supplierName: null | string;
+            supplierLotCode: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date-time */
+            closedAt: null | string;
+            lots: components["schemas"]["RecallLotDto"][];
+            customers: components["schemas"]["RecallCustomerDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        RecallItemDto: {
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: uint8 */
+            sourceKind: number;
+            supplierLotCode: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            lotCount: number;
+            /** Format: int32 */
+            customerCount: number;
+        };
+        RecallLotDto: {
+            /** Format: int32 */
+            lotId: number;
+            ckuCode: string;
+            lotCode: string;
+            supplierLotCode: null | string;
+            status: components["schemas"]["LotStatus"];
+            qtyOnHand: string;
+        };
+        ReceiptLineInput: {
+            /** Format: int64 */
+            lineId: number;
+            receivedQtyBase: string;
+            /** Format: uint8 */
+            resolution: null | number;
+        };
+        ReconciliationExplanationDto: {
+            /** Format: int64 */
+            queueId: number;
+            documentNo: string;
+            /** Format: uint8 */
+            reason: number;
+            amount: string;
+        };
+        ReconciliationLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            bankStatementId: number;
+            statementNo: null | string;
+            /** Format: int32 */
+            lineNumber: number;
+            /** Format: date */
+            bookingDate: string;
+            amount: string;
+            counterpartyName: null | string;
+            counterpartyIban: null | string;
+            remittanceInfo: null | string;
+            matchStatus: components["schemas"]["BankLineMatchStatus"];
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            continuityStatus: components["schemas"]["ContinuityStatus"];
+            /** Format: int32 */
+            suggestionCount: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReconciliationRowDto: {
+            /** Format: uint8 */
+            area: number;
+            /** Format: int32 */
+            keyId: number;
+            keyName: null | string;
+            ledger: string;
+            subledger: string;
+            difference: string;
+            explanations: components["schemas"]["ReconciliationExplanationDto"][];
+        };
+        RecordBalanceConfirmationResponse: {
+            /** Format: int32 */
+            id: number;
+            status: components["schemas"]["ConfirmationStatus"];
+            /** Format: date */
+            responseDate: null | string;
+            partnerBalance: null | string;
+            note: null | string;
+            isResolved: boolean;
+            fileName: null | string;
+            /** Format: byte */
+            content: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        RecoveryCodesDto: {
+            codes: string[];
+        };
+        Recurrence: number;
+        RecurringTemplateDto: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** Format: int32 */
+            journalId: number;
+            journalCode: string;
+            /** Format: uint8 */
+            periodicity: number;
+            /** Format: date */
+            nextDate: string;
+            /** Format: date */
+            endDate: null | string;
+            description: null | string;
+            lines: components["schemas"]["JournalLineInput"][];
+            isActive: boolean;
+            /** Format: int64 */
+            lastEntryId: null | number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReferenceRateDto: {
+            /** Format: date */
+            validFrom: string;
+            rate: string;
+        };
+        RegisterCardSettlement: {
+            acquirerCode: string;
+            /** Format: date */
+            salesDate: string;
+            grossAmount: string;
+            sourceRef: string;
+        };
+        RegisterCommercialPaper: {
+            /** Format: int32 */
+            partnerId: number;
+            direction: components["schemas"]["PaperDirection"];
+            kind: components["schemas"]["PaperKind"];
+            series: string;
+            number: string;
+            issuerBank: null | string;
+            issuerAccount: null | string;
+            amount: string;
+            currencyCode: string;
+            /** Format: date */
+            issueDate: string;
+            /** Format: date */
+            maturityDate: string;
+            note: null | string;
+            invoiceIds: number[];
+        };
+        RememberMatchingRule: {
+            /** Format: int64 */
+            bankStatementLineId: number;
+            remittanceContains?: null | string;
+            /** @default false */
+            autoValidate: boolean;
+        };
+        RemovePenaltyLines: {
+            /** Format: int32 */
+            id: number;
+            lineIds: number[];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReopenCashDay: {
+            /** Format: int32 */
+            treasuryAccountId: number;
+            /** Format: date */
+            day: string;
+            reason: string;
+            /** Format: date */
+            accountingDate?: string;
+        };
+        ReopenPeriod: {
+            /** Format: int32 */
+            id: number;
+            reason: string;
+            toSoftClosed: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReorderMappingRules: {
+            /** Format: int32 */
+            chartId: number;
+            order: components["schemas"]["RulePriorityInput"][];
+        };
+        ReorderMatchingRules: {
+            ruleIds: number[];
+        };
+        ReplenishmentMethod: number;
         ReportDefinitionDto: {
             /** Format: int32 */
             id: number;
@@ -13835,130 +12535,228 @@ export interface components {
             /** Format: uint8 */
             indent: number;
         };
-        SaveReportDefinition: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: byte */
-            rowVersion: null | string;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            chartId: null | number;
-            rows: components["schemas"]["ReportRowDto"][];
+        RepostChangeDto: {
+            /** Format: int64 */
+            entryId: number;
+            displayNumber: string;
+            /** Format: date */
+            accountingDate: string;
+            eventType: string;
+            current: components["schemas"]["RepostLineDto"][];
+            proposed: components["schemas"]["RepostLineDto"][];
+            problem: null | string;
         };
-        FinancialStatementDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            year: number;
-            /** Format: uint8 */
-            kind: number;
-            /** Format: uint8 */
-            entityCategory: number;
-            /** Format: uint8 */
-            status: number;
-            isBalanced: boolean;
-            /** Format: date-time */
-            calculatedAt: string;
-            /** Format: date-time */
-            generatedAt: null | string;
-            /** Format: date-time */
-            submittedAt: null | string;
-            registrationNumber: null | string;
-            fileName: null | string;
-            /** Format: byte */
-            rowVersion: string;
-            lines: components["schemas"]["StatementLineDto"][];
+        RepostEntries: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            reason: string;
+            eventType?: null | string;
         };
-        GenerateFinancialStatements: {
-            /** Format: int32 */
-            year: number;
-            /** Format: uint8 */
-            kind: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        StatementLineDto: {
-            formCode: string;
-            rowCode: string;
-            label: string;
-            isTotal: boolean;
-            currentYear: null | string;
-            priorYear: null | string;
-        };
-        SubmitFinancialStatements: {
-            /** Format: int32 */
-            year: number;
-            /** Format: uint8 */
-            kind: number;
-            /** Format: byte */
-            rowVersion: string;
-            registrationNumber: string;
-        };
-        InventoryLineDto: {
+        RepostLineDto: {
             accountCode: string;
-            accountName: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
             /** Format: uint8 */
             side: number;
-            bookValue: string;
-            inventoryValue: string;
-            difference: string;
+            amountRon: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
         };
-        InventoryRegisterDto: {
+        ResolveCardBody: {
+            note: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ResolvedFrom: number;
+        RetailDischargeDto: {
+            /** Format: int32 */
+            id: null | number;
+            number: null | string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date */
+            periodStart: string;
+            openingRetail: string;
+            retailIn: string;
+            retailOut: string;
+            openingMarkup: string;
+            markupIn: string;
+            openingVat: string;
+            vatIn: string;
+            salesVat: string;
+            salesNet: string;
+            /** Format: double */
+            k: number;
+            markup: string;
+            cost: string;
+        };
+        RetailPriceChangeDto: {
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            diffAmount: null | string;
+            diffVatAmount: null | string;
+            lines: components["schemas"]["RetailPriceChangeLineDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        RetailPriceChangeItemDto: {
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: uint8 */
+            status: number;
+            diffAmount: null | string;
+            diffVatAmount: null | string;
+            /** Format: int32 */
+            lineCount: number;
+        };
+        RetailPriceChangeLineDto: {
+            /** Format: int32 */
+            lineNo: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            newPrice: string;
+            oldPrice: null | string;
+            qty: null | string;
+            /** Format: double */
+            vatPercent: null | number;
+            diffAmount: null | string;
+            diffVatAmount: null | string;
+        };
+        RetailPriceChangeLineInput: {
+            /** Format: int32 */
+            itemVariantId: number;
+            newPrice: string;
+        };
+        RetryPostingQueue: {
+            /** Format: int64 */
+            id?: null | number;
+            reason?: null | components["schemas"]["PostingFailureReason"];
+        };
+        ReverseCompensation: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReverseFxRevaluation: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReverseJournalEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            accountingDate: string;
+            reason: string;
+        };
+        ReverseStockDocument: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            documentDate: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        RevokeUserSessionsBody: {
+            /** Format: uuid */
+            sessionId: null | string;
+        };
+        RoleAssignmentDto: {
             /** Format: int32 */
             id: number;
             /** Format: int32 */
-            year: number;
-            isFinal: boolean;
-            /** Format: date-time */
-            generatedAt: string;
-            lines: components["schemas"]["InventoryLineDto"][];
-        };
-        GroupBalanceDto: {
+            companyId: null | number;
+            role: string;
             /** Format: int32 */
-            runId: number;
-            /** Format: int32 */
-            chartId: number;
-            chartCode: string;
-            /** Format: int32 */
-            year: number;
-            /** Format: int32 */
-            month: number;
-            isFinal: boolean;
-            /** Format: date-time */
-            runAt: string;
-            companies: components["schemas"]["GroupCompanyDto"][];
-            rows: components["schemas"]["GroupBalanceRowDto"][];
-        };
-        GroupBalanceRowDto: {
+            accountId: number;
             accountCode: string;
             accountName: string;
-            byCompany: {
-                [key: string]: string;
-            };
-            eliminations: string;
-            consolidated: string;
+            /** Format: uint8 */
+            partnerKind: null | number;
+            currencyCode: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
         };
-        GroupCompanyDto: {
+        RoleAssignmentInput: {
+            role: string;
+            /** Format: int32 */
+            accountId: number;
+            /** Format: uint8 */
+            partnerKind: null | number;
+            currencyCode: null | string;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+        };
+        RoleDto: {
             /** Format: int32 */
             id: number;
             code: string;
             name: string;
+            description: null | string;
+            isSystem: boolean;
+            hasAllPermissions: boolean;
+            /** Format: int32 */
+            userCount: number;
+            /** Format: byte */
+            rowVersion: string;
+            permissionIds: number[];
         };
-        IntercompanyDifferenceDto: {
-            pairName: string;
+        RoleMatrixDto: {
             /** Format: int32 */
-            firstCompanyId: number;
-            firstCompanyCode: string;
+            companyId: null | number;
+            permissions: components["schemas"]["PermissionDto"][];
+            roles: components["schemas"]["RoleDto"][];
+            companies: components["schemas"]["CompanyOptionDto"][];
+            users: components["schemas"]["MatrixUserDto"][];
+            overrides: components["schemas"]["PermissionOverrideDto"][];
+        };
+        RoleOptionDto: {
             /** Format: int32 */
-            secondCompanyId: number;
-            secondCompanyCode: string;
-            firstAmount: string;
-            secondAmount: string;
-            difference: string;
+            id: number;
+            code: string;
+            name: string;
+            isSystem: boolean;
+        };
+        RowVersionBody: {
+            /** Format: byte */
+            rowVersion: string;
+        };
+        RulePriorityInput: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            priority: number;
+        };
+        RunAutoMatching: {
+            /** Format: int32 */
+            bankStatementId: null | number;
+            /** Format: int32 */
+            treasuryAccountId?: null | number;
         };
         RunGroupBalance: {
             /** Format: int32 */
@@ -13969,145 +12767,285 @@ export interface components {
             month: number;
             final: boolean;
         };
-        SaveIntercompanyPair: {
-            /** Format: int32 */
-            chartId: number;
-            name: string;
-            /** Format: int32 */
-            firstAccountId: number;
-            /** Format: int32 */
-            secondAccountId: number;
+        SaftIssueDto: {
+            /** Format: uint8 */
+            category: number;
+            code: string;
+            message: string;
+            reference: string;
         };
-        BlockWarehouse: {
+        SaveAddressType: {
             /** Format: int32 */
-            id: number;
-            reason: string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        DepotItemDto: {
-            /** Format: int32 */
-            id: number;
+            id: null | number;
             code: string;
             name: string;
             /** Format: int32 */
-            locationId: number;
-            locationName: string;
-            /** Format: int32 */
-            defaultWarehouseId: null | number;
-            /** Format: int32 */
-            dimensionValueId: number;
-            isBlocked: boolean;
-            blockReason: null | string;
+            sortOrder: number;
             isActive: boolean;
-            warehouses: components["schemas"]["WarehouseOptionDto"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        DepotPageDto: {
-            companyLevel: components["schemas"]["StockKeepingLevel"];
-            overrides: components["schemas"]["StockLevelOverrideDto"][];
-            locations: components["schemas"]["LocationLevelDto"][];
-            depots: components["schemas"]["DepotItemDto"][];
-            rules: components["schemas"]["DepotRuleDto"][];
-        };
-        DepotRuleDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            depotId: number;
-            /** Format: int32 */
-            itemGroupId: null | number;
-            itemGroupName: null | string;
-            /** Format: int32 */
-            itemId: null | number;
-            itemName: null | string;
-            /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
-        };
-        InventoryHistoryEntryDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: date-time */
-            occurredAt: string;
-            action: string;
-            entityType: string;
-            /** Format: int64 */
-            entityId: null | number;
-            userName: string;
-            changes: null | string;
-        };
-        InventoryRowVersionBody: {
-            /** Format: byte */
-            rowVersion: string;
-        };
-        InventorySaved: {
-            /** Format: int32 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        ItemCompanyStockDto: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            defaultWarehouseId: null | number;
-            valuationMethod: components["schemas"]["ValuationMethod"];
-            trackingMode: components["schemas"]["TrackingMode"];
-            minQty: null | string;
-            maxQty: null | string;
-            replenishmentMethod: components["schemas"]["ReplenishmentMethod"];
-            isBlockedForIssue: boolean;
             /** Format: byte */
             rowVersion: null | string;
         };
-        ItemStockTabDto: {
-            company: components["schemas"]["ItemCompanyStockDto"];
-            warehouses: components["schemas"]["ItemWarehouseStockDto"][];
-            variants: components["schemas"]["WarehouseOptionDto"][];
-            defaultWarehouses: components["schemas"]["WarehouseOptionDto"][];
-        };
-        ItemWarehouseStockDto: {
+        SaveAltChart: {
             /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
-            warehouseName: string;
-            /** Format: int32 */
-            itemVariantId: null | number;
-            variantCode: null | string;
-            minQty: null | string;
-            maxQty: null | string;
-            reorderQty: null | string;
-            replenishmentMethod: null | components["schemas"]["ReplenishmentMethod"];
-            isBlockedForIssue: boolean;
-            isBlockedForReceipt: boolean;
-            isListed: boolean;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        KeeperEmployeeDto: {
-            /** Format: int32 */
-            id: number;
+            id: null | number;
+            code: string;
             name: string;
-            /** Format: date */
-            leaveDate: null | string;
+            /** Format: uint8 */
+            purpose: number;
+            languageCode: string;
+            requireCompleteMapping: boolean;
+            isActive: boolean;
+            companies: number[];
+            /** Format: byte */
+            rowVersion: null | string;
         };
-        LocationLevelDto: {
+        SaveAltGlAccount: {
             /** Format: int32 */
-            id: number;
+            id: null | number;
+            /** Format: int32 */
+            chartId: number;
+            /** Format: int32 */
+            parentId: null | number;
+            code: string;
+            name: string;
+            /** @default true */
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
+        SaveBankFormatProfile: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            bankBic: null | string;
+            statementFormat: components["schemas"]["StatementFormat"];
+            csvMapping: null | string;
+            paymentFormat: components["schemas"]["PaymentFileFormat"];
+            paymentMapping: null | string;
+            /** Format: int16 */
+            maxRemittanceLength: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveBranch: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            companyId: number;
+            code: string;
+            name: string;
+            address: string;
+            city: string;
+            countyCode: null | string;
+            countryCode: string;
+            postalCode: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            phone?: null | string;
+            email?: null | string;
+            /** Format: int32 */
+            citySirutaCode?: null | number;
+        };
+        SaveCardAcquirer: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            counterpartyIban: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveCashDocument: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            kind: components["schemas"]["CashDocumentKind"];
+            /** Format: date */
+            documentDate: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            employeeId: null | number;
+            personName: null | string;
+            personIdDocument: null | string;
+            description: null | string;
+            openingAmount: null | string;
+            lines: components["schemas"]["CashLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+            /** Format: date */
+            accountingDate?: string;
+        };
+        SaveCashFlowAlertRules: {
+            rules: components["schemas"]["CashFlowAlertRuleInput"][];
+        };
+        SaveCashFlowPlanItem: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            categoryId: number;
+            description: string;
+            currencyCode: string;
+            amount: string;
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            /** Format: date */
+            firstDate: string;
+            recurrence: components["schemas"]["Recurrence"];
+            /** Format: uint8 */
+            recurrenceDay: null | number;
+            /** Format: date */
+            endDate: null | string;
+            /** @default true */
+            isActive: boolean;
+            /**
+             * Format: uint8
+             * @default 100
+             */
+            probability: number;
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
+        SaveCashLimitRule: {
+            /** Format: int32 */
+            id: null | number;
+            category: string;
+            amount: string;
+            action: components["schemas"]["CashLimitAction"];
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveCompany: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            groupId: null | number;
+            code: string;
+            name: string;
+            fiscalCode: string;
+            vatPayer: boolean;
+            vatOnCollection: boolean;
+            tradeRegisterNo: string;
+            shareCapital: null | string;
+            address: string;
+            city: string;
+            countyCode: null | string;
+            countryCode: string;
+            postalCode: null | string;
+            /** Format: int32 */
+            defaultPrecisionPolicyId: number;
+            includeInConsolidation: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            phone?: null | string;
+            email?: null | string;
+            /** Format: int32 */
+            citySirutaCode?: null | number;
+            /** Format: date */
+            effectiveFrom?: null | string;
+        };
+        SaveCompanyAddress: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            addressType: number;
+            name: null | string;
+            address: string;
+            city: string;
+            countyCode: null | string;
+            countryCode: string;
+            postalCode: null | string;
+            isDefault: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            phone?: null | string;
+            email?: null | string;
+            /** Format: int32 */
+            citySirutaCode?: null | number;
+        };
+        SaveCompanyBankAccount: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            companyId: number;
+            iban: string;
+            bankName: string;
+            currency: string;
+            isDefault: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveCompanyContact: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            companyId: number;
+            name: string;
+            role: null | string;
+            phone: null | string;
+            email: null | string;
+            notes: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            /** Format: int32 */
+            branchId?: null | number;
+            /** Format: int32 */
+            locationId?: null | number;
+        };
+        SaveCompanyGroup: {
+            /** Format: int32 */
+            id: null | number;
             code: string;
             name: string;
             /** Format: int32 */
-            branchId: null | number;
-            level: components["schemas"]["StockKeepingLevel"];
+            parentGroupId: null | number;
+            /** Format: int32 */
+            parentCompanyId: null | number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveCompensation: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: date */
+            documentDate: string;
+            kind: components["schemas"]["CompensationKind"];
+            externalRef: null | string;
+            currencyCode: string;
+            note: null | string;
+            lines: components["schemas"]["CompensationLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveDefaultDimensions: {
             /** Format: uint8 */
             source: number;
+            /** Format: int32 */
+            sourceId: number;
+            rows: components["schemas"]["DefaultDimensionInput"][];
         };
-        NegativeStockPolicy: number;
-        ReplenishmentMethod: number;
+        SavedEntity: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveDepot: {
             /** Format: int32 */
             id: null | number;
@@ -14131,6 +13069,259 @@ export interface components {
             /** Format: int32 */
             warehouseId: null | number;
         };
+        SaveDimensionCombination: {
+            typeA: string;
+            /** Format: int32 */
+            valueAId: null | number;
+            typeB: string;
+            /** Format: int32 */
+            valueBId: null | number;
+            note: null | string;
+        };
+        SaveDimensionType: {
+            code: string;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            isNew: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveDimensionValue: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            companyId: number;
+            dimensionType: string;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            parentId: null | number;
+            /** Format: int32 */
+            responsibleUserId: null | number;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveEmployee: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            branchId: null | number;
+            employeeNo: string;
+            firstName: string;
+            lastName: string;
+            department: null | string;
+            jobTitle: null | string;
+            workEmail: null | string;
+            phone: null | string;
+            /** Format: date */
+            hireDate: null | string;
+            /** Format: date */
+            leaveDate: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveExpenseReport: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            employeeId: number;
+            /** Format: int32 */
+            cashAdvanceId: null | number;
+            /** Format: date */
+            documentDate: string;
+            description: null | string;
+            lines: components["schemas"]["ExpenseReportLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveExpenseType: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            isPerDiem: boolean;
+            dailyAmount: null | string;
+            nonTaxableDailyLimit: null | string;
+            vatDeductibleOnReceipt: boolean;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            counterGlAccountCode: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveFinanceSettings: {
+            requireApproval: boolean;
+            /** Format: int32 */
+            autoValidateLevel: number;
+            cardFeeTolerancePercent: string;
+            /** Format: int32 */
+            cardSettlementDays: number;
+            /** Format: int32 */
+            requireSpvInvoice: number;
+            writeOffMaxAmountRon: string;
+        };
+        SaveFxSettings: {
+            crossCurrencyRule: components["schemas"]["CrossRateRule"];
+            crossCurrencyMarkupPercent: string;
+            revalueAdvances: boolean;
+            blockAllocationsInRevaluedMonth: boolean;
+        };
+        SaveGlAccount: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            parentId: null | number;
+            code: string;
+            name: string;
+            onlyThisCompany: boolean;
+            /** Format: uint8 */
+            currencyMode: number;
+            currencyCode: null | string;
+            /** Format: uint8 */
+            partyRequirement: number;
+            /** @default true */
+            statutoryReporting: boolean;
+            /** @default true */
+            manualPosting: boolean;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            taxTreatment: number;
+            /** Format: date */
+            validFrom?: null | string;
+            /** Format: date */
+            validTo?: null | string;
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
+        SaveGlAccountDimensionRules: {
+            /** Format: int32 */
+            accountId: number;
+            rules: components["schemas"]["DimensionRuleInput"][];
+        };
+        SaveGlAccountRoles: {
+            roles: components["schemas"]["RoleAssignmentInput"][];
+        };
+        SaveInstallationSettings: {
+            anafVatRegistryUrl: string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveIntercompanyPair: {
+            /** Format: int32 */
+            chartId: number;
+            name: string;
+            /** Format: int32 */
+            firstAccountId: number;
+            /** Format: int32 */
+            secondAccountId: number;
+        };
+        SaveItem: {
+            /** Format: int32 */
+            id: null | number;
+            code: null | string;
+            name: string;
+            /** Format: uint8 */
+            itemType: number;
+            /** Format: int32 */
+            uomSetId: number;
+            /** Format: int32 */
+            defaultVatRateId: number;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            /** Format: uint8 */
+            pricePrecision: null | number;
+            /** Format: uint8 */
+            quantityPrecision: null | number;
+            isStockable: boolean;
+            cnCode: null | string;
+            /** Format: int32 */
+            depositItemId: null | number;
+            netWeightKg: null | string;
+            grossWeightKg: null | string;
+            volumeM3: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            uoms?: null | components["schemas"]["UomLineDto"][];
+            properties?: null | components["schemas"]["PartnerPropertyValue"][];
+            /** Format: uint8 */
+            ownerLevel?: null | number;
+            /** Format: int32 */
+            ownerNodeId?: null | number;
+        };
+        SaveItemAttribute: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            values: components["schemas"]["ItemAttributeValueInput"][];
+        };
+        SaveItemBarcode: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            itemId: number;
+            barcode: string;
+            /** Format: uint8 */
+            barcodeType: number;
+            /** Format: int32 */
+            uomId: null | number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            /** Format: int32 */
+            variantId?: null | number;
+        };
+        SaveItemGroup: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            parentId: null | number;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveItemReference: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            itemId: number;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: uint8 */
+            referenceType: number;
+            code: string;
+            description: null | string;
+            /** Format: int32 */
+            uomId: null | number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveItemStockSettings: {
             /** Format: int32 */
             itemId: number;
@@ -14144,6 +13335,22 @@ export interface components {
             isBlockedForIssue: boolean;
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SaveItemTranslations: {
+            /** Format: int32 */
+            itemId: number;
+            translations: components["schemas"]["ItemTranslationDto"][];
+        };
+        SaveItemVariant: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            itemId: number;
+            code: string;
+            name: string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
         };
         SaveItemWarehouseSettings: {
             /** Format: int32 */
@@ -14161,6 +13368,598 @@ export interface components {
             isBlockedForIssue: boolean;
             isBlockedForReceipt: boolean;
             isListed: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveLandedCost: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            accountingDate: null | string;
+            /** Format: uint8 */
+            sourceKind: number;
+            /** Format: int64 */
+            supplierInvoiceId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            amount: string;
+            /** Format: uint8 */
+            allocationBasis: number;
+            notes: null | string;
+            lines: components["schemas"]["LandedCostLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveLocation: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            branchId: null | number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            locationType: number;
+            address: null | string;
+            city: null | string;
+            countyCode: null | string;
+            countryCode: null | string;
+            postalCode: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            phone?: null | string;
+            email?: null | string;
+            /** Format: int32 */
+            citySirutaCode?: null | number;
+        };
+        SaveLotChange: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: date */
+            documentDate: string;
+            notes: null | string;
+            lines: components["schemas"]["LotChangeLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveManualEntry: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            journalId: number;
+            /** Format: date */
+            accountingDate: string;
+            description: null | string;
+            documentRef: null | string;
+            lines: components["schemas"]["JournalLineInput"][];
+            /** @default false */
+            isReclassification: boolean;
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
+        SaveManualExchangeRate: {
+            /** Format: int32 */
+            id: null | number;
+            currencyCode: string;
+            /** Format: date */
+            rateDate: string;
+            rate: string;
+            /** Format: int32 */
+            multiplier: number;
+            note: string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveMappingRule: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            chartId: number;
+            /** Format: int32 */
+            priority: number;
+            /** Format: uint8 */
+            sourceKind: number;
+            /** Format: int32 */
+            sourceAccountId: null | number;
+            sourceFrom: null | string;
+            sourceTo: null | string;
+            sourceAccounts: null | number[];
+            /** Format: int32 */
+            companyId: null | number;
+            /** Format: uint8 */
+            side: number;
+            /** Format: uint8 */
+            partnerKind: null | number;
+            /** Format: int32 */
+            partnerGroupId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            dimensionType: null | string;
+            /** Format: uint8 */
+            dimensionCondition: number;
+            /** Format: int32 */
+            dimensionValueId: null | number;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            currencyCode: null | string;
+            /** Format: uint8 */
+            balanceSign: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            isActive: boolean;
+            note: null | string;
+            targets: components["schemas"]["MappingTargetInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveMatchingRule: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            priority: number;
+            name: string;
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            /** Format: uint8 */
+            direction: null | number;
+            counterpartyIban: null | string;
+            counterpartyFiscalCode: null | string;
+            remittanceContains: null | string;
+            bankTransactionCode: null | string;
+            amountFrom: null | string;
+            amountTo: null | string;
+            /** Format: int32 */
+            operationTypeId: number;
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            noteTemplate: null | string;
+            autoValidate: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveNumberSeries: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            companyId: number;
+            /** Format: int32 */
+            branchId: null | number;
+            documentTypeCode: string;
+            prefix: string;
+            /** Format: int16 */
+            year: number;
+            /** Format: int64 */
+            nextNumber: number;
+            /** Format: uint8 */
+            padding: number;
+            isFiscal: boolean;
+            isDefault: boolean;
+            autoRollover: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveNumberSeriesRule: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            companyId: number;
+            documentTypeCode: string;
+            /** Format: int32 */
+            priority: number;
+            /** Format: int32 */
+            userId: null | number;
+            /** Format: int32 */
+            branchId: null | number;
+            /** Format: int32 */
+            locationId: null | number;
+            /** Format: uint8 */
+            partnerScope: null | number;
+            prefix: string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveOperationType: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            direction: components["schemas"]["CashDirection"];
+            requiresPartner: boolean;
+            requiresEmployee: boolean;
+            requiresCounterAccount: boolean;
+            /** Format: uint8 */
+            settlementKind: number;
+            counterGlAccountCode: null | string;
+            cashLimitCategory: null | string;
+            appliesToCash: boolean;
+            appliesToBank: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SavePartner: {
+            /** Format: int32 */
+            id: null | number;
+            code: null | string;
+            name: string;
+            /** Format: uint8 */
+            partnerType: number;
+            fiscalCode: null | string;
+            isCustomer: boolean;
+            isSupplier: boolean;
+            /** Format: int32 */
+            partnerGroupId: null | number;
+            vatPayer: boolean;
+            vatOnCollection: boolean;
+            anafInactive: boolean;
+            tradeRegisterNo: null | string;
+            address: string;
+            city: string;
+            countyCode: null | string;
+            countryCode: string;
+            postalCode: null | string;
+            phone: null | string;
+            email: null | string;
+            /** Format: int32 */
+            intraGroupCompanyId: null | number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            /** @default false */
+            changePersonalId: boolean;
+            personalId?: null | string;
+            properties?: null | components["schemas"]["PartnerPropertyValue"][];
+            /** Format: date-time */
+            anafCheckedAt?: null | string;
+            /** Format: uint8 */
+            ownerLevel?: null | number;
+            /** Format: int32 */
+            ownerNodeId?: null | number;
+            /** Format: int32 */
+            citySirutaCode?: null | number;
+            documentLanguage?: null | string;
+        };
+        SavePartnerAddress: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            addressType: number;
+            name: null | string;
+            address: string;
+            city: string;
+            countyCode: null | string;
+            countryCode: string;
+            postalCode: null | string;
+            phone: null | string;
+            email: null | string;
+            isDefault: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            /** Format: int32 */
+            citySirutaCode?: null | number;
+        };
+        SavePartnerBankAccount: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            iban: string;
+            bankName: string;
+            currency: string;
+            isDefault: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SavePartnerContact: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            name: string;
+            role: null | string;
+            phone: null | string;
+            email: null | string;
+            notes: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SavePartnerFinanceProfile: {
+            /** Format: int32 */
+            partnerId: number;
+            role: components["schemas"]["PartnerRole"];
+            autoAllocationMode: components["schemas"]["AutoAllocationMode"];
+            penaltyRatePerDay: string;
+            /** Format: int32 */
+            penaltyGraceDays: number;
+            penaltyCapAtPrincipal: boolean;
+            applyFixedRecoveryCost: boolean;
+            isPaymentBlocked: boolean;
+            blockReason: null | string;
+            balanceConfirmationEmail: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SavePartnerGroup: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SavePartnerShelfLifeRule: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            itemId: null | number;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            /** Format: int32 */
+            minRemainingDays: null | number;
+        };
+        SavePaymentApprovalRules: {
+            rules: components["schemas"]["ApprovalRuleInput"][];
+        };
+        SavePaymentBatch: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            orderIds: number[];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SavePaymentDelayBuckets: {
+            buckets: components["schemas"]["DelayBucketDto"][];
+        };
+        SavePaymentOrder: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            treasuryAccountId: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            requestedExecutionDate: string;
+            isUrgent: boolean;
+            purpose: components["schemas"]["PaymentPurpose"];
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            employeeId: null | number;
+            /** Format: int32 */
+            partnerBankAccountId: null | number;
+            beneficiaryName: null | string;
+            beneficiaryIban: null | string;
+            beneficiaryBic: null | string;
+            beneficiaryFiscalCode: null | string;
+            remittanceInfo: null | string;
+            budgetObligationRef: null | string;
+            lines: components["schemas"]["PaymentOrderLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SavePaymentProposal: {
+            /** Format: int32 */
+            id: number;
+            name: null | string;
+            /** Format: date */
+            plannedPaymentDate: string;
+            /** Format: date */
+            dueDateUntil: string;
+            /** Format: int32 */
+            defaultTreasuryAccountId: number;
+            lines: components["schemas"]["ProposalLineInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SavePostingDefaults: {
+            /** Format: int32 */
+            defaultCostCenterId: null | number;
+        };
+        SavePostingVariantLines: {
+            /** Format: int32 */
+            variantId: number;
+            lines: components["schemas"]["PostingModelLineInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SavePrecisionPolicy: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            pricePrecision: number;
+            /** Format: uint8 */
+            quantityPrecision: number;
+            /** Format: uint8 */
+            roundingMode: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SavePropertyDefinition: {
+            /** Format: int32 */
+            id: null | number;
+            entityType: string;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            dataType: number;
+            /** Format: uint8 */
+            appliesTo: number;
+            section: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isRequired: boolean;
+            isFilterable: boolean;
+            /** Format: int32 */
+            companyId: null | number;
+            isActive: boolean;
+            options: components["schemas"]["PropertyOptionInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveRecall: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: uint8 */
+            sourceKind: number;
+            reason: string;
+            /** Format: int32 */
+            supplierPartnerId: null | number;
+            supplierLotCode: null | string;
+            lotIds: number[];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveReceipt: {
+            /** Format: int32 */
+            id: number;
+            notes: null | string;
+            lines: components["schemas"]["ReceiptLineInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SaveRecurringTemplate: {
+            /** Format: int32 */
+            id: null | number;
+            name: string;
+            /** Format: int32 */
+            journalId: number;
+            /** Format: uint8 */
+            periodicity: number;
+            /** Format: date */
+            nextDate: string;
+            /** Format: date */
+            endDate: null | string;
+            description: null | string;
+            lines: components["schemas"]["JournalLineInput"][];
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
+        SaveReferenceRate: {
+            /** Format: date */
+            validFrom: string;
+            rate: string;
+            /** @default false */
+            delete: boolean;
+        };
+        SaveReportDefinition: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: byte */
+            rowVersion: null | string;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            chartId: null | number;
+            rows: components["schemas"]["ReportRowDto"][];
+        };
+        SaveRetailPriceChange: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date */
+            documentDate: string;
+            notes: null | string;
+            lines: components["schemas"]["RetailPriceChangeLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveRole: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            description: null | string;
+            permissionIds: number[];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveSerialIdentifierRule: {
+            /** Format: int32 */
+            itemId: null | number;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            typeCode: string;
+            /** Format: int32 */
+            sortOrder: number;
+            requiredAtReceipt: boolean;
+            requiredAtIssue: boolean;
+            isUnique: boolean;
+            onDocuments: boolean;
+            delete: boolean;
+        };
+        SaveSmtpSettings: {
+            host: string;
+            /** Format: int32 */
+            port: number;
+            security: components["schemas"]["SmtpSecurity"];
+            userName: null | string;
+            password: null | string;
+            fromAddress: string;
+            fromName: null | string;
+            replyTo: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveStockDocument: {
+            /** Format: int32 */
+            id: null | number;
+            documentType: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            accountingDate: null | string;
+            /** Format: int32 */
+            fromDepotId: null | number;
+            /** Format: int32 */
+            fromWarehouseId: null | number;
+            /** Format: int32 */
+            toDepotId: null | number;
+            /** Format: int32 */
+            toWarehouseId: null | number;
+            /** Format: int32 */
+            reasonId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            /** Format: int32 */
+            employeeId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["StockDocumentLineInput"][];
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -14187,6 +13986,100 @@ export interface components {
             countFreezeMode: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        SaveTreasuryAccount: {
+            /** Format: int32 */
+            id: null | number;
+            kind: components["schemas"]["TreasuryAccountKind"];
+            code: string;
+            name: string;
+            /** Format: int32 */
+            branchId: null | number;
+            currencyCode: string;
+            /** Format: int32 */
+            companyBankAccountId: null | number;
+            glAccountCode: null | string;
+            /** Format: int32 */
+            responsibleUserId: null | number;
+            /** Format: int32 */
+            receiptSeriesId: null | number;
+            /** Format: int32 */
+            cashInSeriesId: null | number;
+            /** Format: int32 */
+            cashOutSeriesId: null | number;
+            maxClosingBalance: null | string;
+            closeMode: components["schemas"]["CashCloseMode"];
+            /** Format: date */
+            openingDate: null | string;
+            isActive: boolean;
+            cashiers: null | components["schemas"]["TreasuryCashierInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+            /** Format: int32 */
+            locationId?: null | number;
+        };
+        SaveUnitsOfMeasure: {
+            rows: components["schemas"]["UnitOfMeasureInput"][];
+        };
+        SaveUomSet: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            isActive: boolean;
+            lines: components["schemas"]["UomLineDto"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveUser: {
+            /** Format: int32 */
+            id: null | number;
+            userName: string;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: int32 */
+            employeeId: null | number;
+            firstName: null | string;
+            lastName: null | string;
+            email: null | string;
+            phone: null | string;
+            externalAccessType: null | string;
+            /** Format: int32 */
+            externalPartnerId: null | number;
+            /** Format: int32 */
+            sponsorUserId: null | number;
+            accessReason: null | string;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validUntil: null | string;
+            language: string;
+            /** Format: int32 */
+            lastCompanyId: null | number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            roles?: null | components["schemas"]["UserRoleInput"][];
+            notificationPreferences?: null | components["schemas"]["NotificationPreferenceInput"][];
+        };
+        SaveUserPermissionOverridesBody: {
+            /** Format: int32 */
+            companyId: null | number;
+            overrides: components["schemas"]["PermissionOverrideInput"][];
+        };
+        SaveValuationChange: {
+            /** Format: int32 */
+            id: null | number;
+            newMethod: components["schemas"]["ValuationMethod"];
+            /** Format: date */
+            effectiveDate: string;
+            reason: string;
+            itemIds: number[];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveVatRates: {
+            rows: components["schemas"]["VatRateInput"][];
         };
         SaveWarehouse: {
             /** Format: int32 */
@@ -14229,6 +14122,92 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SendBalanceConfirmations: {
+            /** Format: int32 */
+            batchId: number;
+            onlyUnanswered: boolean;
+            ids?: null | number[];
+        };
+        SendTestEmail: {
+            to: string;
+        };
+        SerialDto: {
+            serial: components["schemas"]["SerialItemDto"];
+            identifiers: components["schemas"]["SerialIdentifierDto"][];
+            movements: components["schemas"]["SerialMovementDto"][];
+        };
+        SerialIdentifierDto: {
+            typeCode: string;
+            typeName: string;
+            value: string;
+        };
+        SerialIdentifierRuleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            itemId: null | number;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            typeCode: string;
+            /** Format: int32 */
+            sortOrder: number;
+            requiredAtReceipt: boolean;
+            requiredAtIssue: boolean;
+            isUnique: boolean;
+            onDocuments: boolean;
+        };
+        SerialItemDto: {
+            /** Format: int32 */
+            serialId: number;
+            serialNo: string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            status: components["schemas"]["SerialStatus"];
+            /** Format: int32 */
+            warehouseId: null | number;
+            warehouseCode: null | string;
+            /** Format: int32 */
+            lotId: null | number;
+            lotCode: null | string;
+            /** Format: date */
+            soldAt: null | string;
+            /** Format: int32 */
+            soldToPartnerId: null | number;
+            soldToName: null | string;
+            /** Format: date */
+            warrantyUntil: null | string;
+            isCapturedAtIssue: boolean;
+        };
+        SerialMovementDto: {
+            /** Format: int64 */
+            movementId: number;
+            /** Format: date */
+            movementDate: string;
+            movementTypeCode: string;
+            warehouseCode: string;
+            qtyBase: string;
+            sourceDocumentType: string;
+            sourceDocumentNumber: null | string;
+            /** Format: int32 */
+            partnerId: null | number;
+        };
+        SerialStatus: number;
+        SetAltPeriodFrozen: {
+            /** Format: int32 */
+            chartId: number;
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+            frozen: boolean;
+        };
+        SetCurrencyActiveBody: {
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SetDepotBlocked: {
             /** Format: int32 */
             id: number;
@@ -14244,12 +14223,134 @@ export interface components {
             warehouseId: number;
             isActive: boolean;
         };
+        SetGlAccountActive: {
+            /** Format: int32 */
+            id: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SetItemBlock: {
+            /** Format: int32 */
+            itemId: number;
+            /** Format: uint8 */
+            blockedFor: number;
+            reason: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SetOpenItemDispute: {
+            /** Format: int64 */
+            openItemId: number;
+            isDisputed: boolean;
+            note: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SetOpenItemPaymentBlock: {
+            /** Format: int64 */
+            openItemId: number;
+            isBlocked: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SetPartnerBlock: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: uint8 */
+            blockedFor: number;
+            reason: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SetPartnerCreditLimit: {
+            /** Format: int32 */
+            partnerId: number;
+            creditLimit: null | string;
+            /** Format: uint8 */
+            overLimitAction: number;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SetProfitTaxManualRow: {
+            /** Format: int32 */
+            year: number;
+            /** Format: uint8 */
+            quarter: number;
+            rowCode: string;
+            amount: string;
+            reason: string;
+        };
+        SetRecallOutcome: {
+            /** Format: int64 */
+            customerLineId: number;
+            /** Format: uint8 */
+            outcome: number;
+            note: null | string;
+        };
+        SetRecurringTemplateActive: {
+            /** Format: int32 */
+            id: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SetRetailDischargeMethod: {
+            /** Format: int32 */
+            warehouseId: null | number;
+            /** Format: uint8 */
+            method: null | number;
+        };
         SetStockLevel: {
             /** Format: int32 */
             branchId: null | number;
             /** Format: int32 */
             locationId: null | number;
             level: null | components["schemas"]["StockKeepingLevel"];
+        };
+        SimulatedLineDto: {
+            accountCode: string;
+            /** Format: uint8 */
+            side: number;
+            amountRon: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            resolvedFrom: components["schemas"]["ResolvedFrom"];
+        };
+        SimulationDto: {
+            /** Format: int32 */
+            ruleId: null | number;
+            /** Format: int32 */
+            priority: null | number;
+            note: null | string;
+            targets: components["schemas"]["MappingTargetDto"][];
+        };
+        SmtpSecurity: number;
+        SmtpSettingsDto: {
+            host: null | string;
+            /** Format: int32 */
+            port: number;
+            security: components["schemas"]["SmtpSecurity"];
+            userName: null | string;
+            hasPassword: boolean;
+            fromAddress: null | string;
+            fromName: null | string;
+            replyTo: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SmtpTestResultDto: {
+            to: string;
+            /** Format: int64 */
+            elapsedMilliseconds: number;
+        };
+        SoftClosePeriod: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         StartHandover: {
             /** Format: int32 */
@@ -14260,267 +14361,16 @@ export interface components {
             toEmployeeId: number;
             notes: null | string;
         };
-        StockKeepingLevel: number;
-        StockLevelOverrideDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            branchId: null | number;
-            branchName: null | string;
-            /** Format: int32 */
-            locationId: null | number;
-            locationName: null | string;
-            level: components["schemas"]["StockKeepingLevel"];
+        StatementFormat: number;
+        StatementLineDto: {
+            formCode: string;
+            rowCode: string;
+            label: string;
+            isTotal: boolean;
+            currentYear: null | string;
+            priorYear: null | string;
         };
-        StockSettingsDto: {
-            defaultValuationMethod: components["schemas"]["ValuationMethod"];
-            stockKeepingLevel: components["schemas"]["StockKeepingLevel"];
-            defaultNegativeStockPolicy: components["schemas"]["NegativeStockPolicy"];
-            requireCountOnHandover: boolean;
-            /** Format: int16 */
-            backdatingDays: number;
-            backdatingWithRight: boolean;
-            /** Format: uint8 */
-            transferMode: number;
-            /** Format: uint8 */
-            costRecalcScope: number;
-            /** Format: uint8 */
-            landedCostAllocation: number;
-            /** Format: uint8 */
-            expiryPickRule: number;
-            /** Format: int16 */
-            expiryWarningDays: number;
-            /** Format: int16 */
-            reservationExpiryDays: number;
-            /** Format: uint8 */
-            countFreezeMode: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        TrackingMode: number;
-        ValuationBasis: number;
-        ValuationMethod: number;
-        WarehouseDetailDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            companyId: number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            locationId: null | number;
-            locationName: null | string;
-            kind: components["schemas"]["WarehouseKind"];
-            valuationBasis: components["schemas"]["ValuationBasis"];
-            /** Format: int32 */
-            retailPriceListId: null | number;
-            isOwnGoods: boolean;
-            /** Format: int32 */
-            thirdPartyId: null | number;
-            thirdPartyName: null | string;
-            negativeStockPolicy: components["schemas"]["NegativeStockPolicy"];
-            /** Format: int32 */
-            dimensionValueId: number;
-            /** Format: int32 */
-            defaultCostCenterId: null | number;
-            isBlocked: boolean;
-            blockReason: null | string;
-            /** Format: date-time */
-            blockedAt: null | string;
-            /** Format: uint8 */
-            deliveryOrderMode: number;
-            /** Format: int32 */
-            returnWarehouseId: null | number;
-            purpose: components["schemas"]["WarehousePurpose"];
-            isActive: boolean;
-            hasMovements: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            modifiedAt: null | string;
-            modifiedByName: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        WarehouseHandoverDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: date */
-            handoverDate: string;
-            /** Format: int32 */
-            fromEmployeeId: null | number;
-            fromEmployeeName: null | string;
-            /** Format: int32 */
-            toEmployeeId: number;
-            toEmployeeName: string;
-            requiresCount: boolean;
-            /** Format: int32 */
-            inventoryCountId: null | number;
-            /** Format: uint8 */
-            status: number;
-            notes: null | string;
-            /** Format: date-time */
-            completedAt: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        WarehouseItemDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            kind: components["schemas"]["WarehouseKind"];
-            valuationBasis: components["schemas"]["ValuationBasis"];
-            /** Format: int32 */
-            locationId: null | number;
-            locationName: null | string;
-            /** Format: int32 */
-            thirdPartyId: null | number;
-            thirdPartyName: null | string;
-            negativeStockPolicy: components["schemas"]["NegativeStockPolicy"];
-            purpose: components["schemas"]["WarehousePurpose"];
-            /** Format: int32 */
-            dimensionValueId: number;
-            isBlocked: boolean;
-            isActive: boolean;
-        };
-        WarehouseKeeperDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            employeeId: number;
-            employeeName: string;
-            /** Format: uint8 */
-            role: number;
-            /** Format: date */
-            validFrom: string;
-            /** Format: date */
-            validTo: null | string;
-            guaranteeNote: null | string;
-            /** Format: int32 */
-            handoverId: null | number;
-            /** Format: date */
-            leaveDate: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        WarehouseKeepersDto: {
-            keepers: components["schemas"]["WarehouseKeeperDto"][];
-            handovers: components["schemas"]["WarehouseHandoverDto"][];
-            employees: components["schemas"]["KeeperEmployeeDto"][];
-        };
-        WarehouseKind: number;
-        WarehouseLocationDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: uint8 */
-            locationType: number;
-        };
-        WarehouseLookupsDto: {
-            locations: components["schemas"]["WarehouseLocationDto"][];
-            costCenters: components["schemas"]["WarehouseOptionDto"][];
-            returnWarehouses: components["schemas"]["WarehouseOptionDto"][];
-        };
-        WarehouseOptionDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-        };
-        WarehousePageDto: {
-            warehouses: components["schemas"]["WarehouseItemDto"][];
-            lookups: components["schemas"]["WarehouseLookupsDto"];
-        };
-        WarehousePurpose: number;
-        ApproveStockDocument: {
-            /** Format: int32 */
-            id: number;
-            approve: boolean;
-            note: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        CreateReceiptFromShipment: {
-            /** Format: int32 */
-            shipmentId: number;
-            /** Format: date */
-            documentDate: string;
-        };
-        MovementReasonDto: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: int16 */
-            direction: number;
-            /** Format: uint8 */
-            vatTreatment: number;
-            isDeductible: boolean;
-            requiresAttachment: boolean;
-            approvalThreshold: null | string;
-            approverRoleCode: null | string;
-            noPosting: boolean;
-            /** Format: uint8 */
-            costSource: number;
-            isSystem: boolean;
-            isActive: boolean;
-        };
-        ReceiptLineInput: {
-            /** Format: int64 */
-            lineId: number;
-            receivedQtyBase: string;
-            /** Format: uint8 */
-            resolution: null | number;
-        };
-        ReverseStockDocument: {
-            /** Format: int32 */
-            id: number;
-            /** Format: date */
-            documentDate: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SaveReceipt: {
-            /** Format: int32 */
-            id: number;
-            notes: null | string;
-            lines: components["schemas"]["ReceiptLineInput"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        SaveStockDocument: {
-            /** Format: int32 */
-            id: null | number;
-            documentType: string;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            accountingDate: null | string;
-            /** Format: int32 */
-            fromDepotId: null | number;
-            /** Format: int32 */
-            fromWarehouseId: null | number;
-            /** Format: int32 */
-            toDepotId: null | number;
-            /** Format: int32 */
-            toWarehouseId: null | number;
-            /** Format: int32 */
-            reasonId: null | number;
-            /** Format: int32 */
-            partnerId: null | number;
-            /** Format: int32 */
-            costCenterId: null | number;
-            /** Format: int32 */
-            projectId: null | number;
-            /** Format: int32 */
-            employeeId: null | number;
-            notes: null | string;
-            lines: components["schemas"]["StockDocumentLineInput"][];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
+        StatementSource: number;
         StockDocumentDto: {
             /** Format: int32 */
             id: number;
@@ -14664,6 +14514,18 @@ export interface components {
             /** Format: int32 */
             projectId: null | number;
         };
+        StockKeepingLevel: number;
+        StockLevelOverrideDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            branchId: null | number;
+            branchName: null | string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            level: components["schemas"]["StockKeepingLevel"];
+        };
         StockMovementDto: {
             /** Format: int64 */
             id: number;
@@ -14694,6 +14556,31 @@ export interface components {
             /** Format: int64 */
             reversalOfId: null | number;
         };
+        StockSettingsDto: {
+            defaultValuationMethod: components["schemas"]["ValuationMethod"];
+            stockKeepingLevel: components["schemas"]["StockKeepingLevel"];
+            defaultNegativeStockPolicy: components["schemas"]["NegativeStockPolicy"];
+            requireCountOnHandover: boolean;
+            /** Format: int16 */
+            backdatingDays: number;
+            backdatingWithRight: boolean;
+            /** Format: uint8 */
+            transferMode: number;
+            /** Format: uint8 */
+            costRecalcScope: number;
+            /** Format: uint8 */
+            landedCostAllocation: number;
+            /** Format: uint8 */
+            expiryPickRule: number;
+            /** Format: int16 */
+            expiryWarningDays: number;
+            /** Format: int16 */
+            reservationExpiryDays: number;
+            /** Format: uint8 */
+            countFreezeMode: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         StockVariantOptionDto: {
             /** Format: int32 */
             id: number;
@@ -14704,6 +14591,163 @@ export interface components {
             baseUomCode: string;
             onHand: null | string;
         };
+        SubmitFinancialStatements: {
+            /** Format: int32 */
+            year: number;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: byte */
+            rowVersion: string;
+            registrationNumber: string;
+        };
+        SubmitPaymentProposal: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SubmitTaxReturn: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            registrationNumber: string;
+            receiptFileName?: null | string;
+            receiptBase64?: null | string;
+        };
+        TakeCashFlowSnapshot: {
+            name?: null | string;
+            /** Format: date */
+            from?: null | string;
+            /** Format: date */
+            to?: null | string;
+            granularity?: components["schemas"]["Granularity"];
+            /** Format: int32 */
+            treasuryAccountId?: null | number;
+            currencyCode?: null | string;
+            /** @default false */
+            isAutomatic: boolean;
+        };
+        TaxCalendarItemDto: {
+            formCode: string;
+            formName: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: date */
+            dueDate: string;
+            /** Format: int32 */
+            returnId: null | number;
+            /** Format: uint8 */
+            status: null | number;
+            needsReview: boolean;
+            amountDue: null | string;
+        };
+        TaxComparisonDto: {
+            rowCode: string;
+            columnCode: string;
+            declared: string;
+            precompleted: string;
+            difference: string;
+            isOverThreshold: boolean;
+            explanation: null | string;
+        };
+        TaxReturnDto: {
+            /** Format: int32 */
+            id: number;
+            formCode: string;
+            formName: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: uint8 */
+            status: number;
+            needsReview: boolean;
+            /** Format: date */
+            dueDate: null | string;
+            /** Format: date-time */
+            calculatedAt: null | string;
+            /** Format: date-time */
+            generatedAt: null | string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            registrationNumber: null | string;
+            amountDue: string;
+            amountRefundable: string;
+            /** Format: date-time */
+            precompletedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            lines: components["schemas"]["TaxReturnLineDto"][];
+            files: components["schemas"]["TaxReturnFileDto"][];
+            comparison: components["schemas"]["TaxComparisonDto"][];
+            partnerLines: components["schemas"]["PartnerLineDto"][];
+        };
+        TaxReturnFileDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: uint8 */
+            kind: number;
+            fileName: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        TaxReturnLineDto: {
+            rowCode: string;
+            columnCode: string;
+            label: string;
+            isManual: boolean;
+            calculatedValue: string;
+            manualValue: null | string;
+            manualReason: null | string;
+        };
+        TemporaryPasswordDto: {
+            temporaryPassword: string;
+        };
+        TestMatchingRule: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            priority: number;
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            /** Format: uint8 */
+            direction: null | number;
+            counterpartyIban: null | string;
+            counterpartyFiscalCode: null | string;
+            remittanceContains: null | string;
+            bankTransactionCode: null | string;
+            amountFrom: null | string;
+            amountTo: null | string;
+            /** Format: int32 */
+            operationTypeId: number;
+            /** Format: int32 */
+            partnerId: null | number;
+            noteTemplate: null | string;
+        };
+        TrackingMode: number;
+        TransitItemDto: {
+            kind: components["schemas"]["TransitKind"];
+            /** Format: int32 */
+            treasuryAccountId: null | number;
+            /** Format: int32 */
+            sourceAccountId: null | number;
+            /** Format: date */
+            itemDate: string;
+            amount: string;
+            reference: null | string;
+            /** Format: int64 */
+            sourceId: number;
+            /** Format: int32 */
+            ageDays: number;
+        };
+        TransitKind: number;
         TransitShipmentDto: {
             /** Format: int32 */
             id: number;
@@ -14723,196 +14767,509 @@ export interface components {
             /** Format: int32 */
             ageDays: number;
         };
-        LandedCostDto: {
+        TreasuryAccountDetailDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: number;
+            kind: components["schemas"]["TreasuryAccountKind"];
+            code: string;
+            name: string;
+            /** Format: int32 */
+            branchId: null | number;
+            currencyCode: string;
+            /** Format: int32 */
+            companyBankAccountId: null | number;
+            glAccountCode: null | string;
+            /** Format: int32 */
+            responsibleUserId: null | number;
+            /** Format: int32 */
+            receiptSeriesId: null | number;
+            /** Format: int32 */
+            cashInSeriesId: null | number;
+            /** Format: int32 */
+            cashOutSeriesId: null | number;
+            maxClosingBalance: null | string;
+            closeMode: components["schemas"]["CashCloseMode"];
+            /** Format: date */
+            openingDate: null | string;
+            isActive: boolean;
+            hasDocuments: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            modifiedAt: null | string;
+            modifiedByName: null | string;
+            cashiers: components["schemas"]["TreasuryCashierDto"][];
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            locationId?: null | number;
+        };
+        TreasuryAccountItemDto: {
+            /** Format: int32 */
+            id: number;
+            kind: components["schemas"]["TreasuryAccountKind"];
+            code: string;
+            name: string;
+            /** Format: int32 */
+            branchId: null | number;
+            branchName: null | string;
+            currencyCode: string;
+            glAccountCode: null | string;
+            /** Format: int32 */
+            companyBankAccountId: null | number;
+            bankName: null | string;
+            iban: null | string;
+            isActive: boolean;
+            /** Format: int32 */
+            cashierCount: number;
+            /** Format: int32 */
+            locationId?: null | number;
+            locationName?: null | string;
+        };
+        TreasuryAccountKind: number;
+        TreasuryAccountPageDto: {
+            accounts: components["schemas"]["TreasuryAccountItemDto"][];
+            lookups: components["schemas"]["TreasuryLookupsDto"];
+        };
+        TreasuryBankAccountOptionDto: {
+            /** Format: int32 */
+            id: number;
+            iban: string;
+            bankName: string;
+            currencyCode: string;
+        };
+        TreasuryCashierDto: {
+            /** Format: int32 */
+            userId: number;
+            displayName: string;
+            canValidate: boolean;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+        };
+        TreasuryCashierInput: {
+            /** Format: int32 */
+            userId: number;
+            canValidate: boolean;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+        };
+        TreasuryLocationOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            branchId: null | number;
+        };
+        TreasuryLookupsDto: {
+            branches: components["schemas"]["TreasuryOptionDto"][];
+            bankAccounts: components["schemas"]["TreasuryBankAccountOptionDto"][];
+            currencies: string[];
+            users: components["schemas"]["TreasuryOptionDto"][];
+            series: components["schemas"]["TreasurySeriesOptionDto"][];
+            locations: components["schemas"]["TreasuryLocationOptionDto"][];
+        };
+        TreasuryOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
+        TreasuryRonValueDto: {
+            /** Format: int32 */
+            treasuryAccountId: number;
+            code: string;
+            currencyCode: string;
+            /** Format: date */
+            asOf: string;
+            balance: string;
+            carryingAmountRon: string;
+            rate: null | string;
+            currentValueRon: null | string;
+            unrealizedRon: null | string;
+        };
+        TreasurySeriesOptionDto: {
+            /** Format: int32 */
+            id: number;
+            documentType: string;
+            prefix: string;
+            /** Format: int16 */
+            year: number;
+            /** Format: int32 */
+            branchId: null | number;
+        };
+        TrialBalanceDto: {
+            /** Format: date */
+            yearStart: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            rows: components["schemas"]["TrialBalanceRowDto"][];
+            total: components["schemas"]["TrialBalanceRowDto"];
+            checks: components["schemas"]["BalanceCheckDto"][];
+        };
+        TrialBalanceRowDto: {
+            accountCode: string;
+            accountName: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            openingDebit: string;
+            openingCredit: string;
+            priorDebit: string;
+            priorCredit: string;
+            periodDebit: string;
+            periodCredit: string;
+            totalDebit: string;
+            totalCredit: string;
+            closingDebit: string;
+            closingCredit: string;
+        };
+        TwoFactorStatusDto: {
+            enabled: boolean;
+            required: boolean;
+            sharedKey: null | string;
+            qrSvg: null | string;
+        };
+        UnapprovePaymentOrders: {
+            orders: components["schemas"]["PaymentOrderVersion"][];
+        };
+        UnconfirmedOrderDto: {
             /** Format: int32 */
             id: number;
             number: null | string;
             /** Format: date */
             documentDate: string;
-            /** Format: date */
-            accountingDate: string;
-            /** Format: uint8 */
-            sourceKind: number;
-            /** Format: int64 */
-            supplierInvoiceId: null | number;
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
+            beneficiaryName: string;
             amount: string;
+            isApproved: boolean;
+            /** Format: int32 */
+            paymentBatchId: null | number;
+            batchNumber: null | string;
             /** Format: uint8 */
-            allocationBasis: number;
-            /** Format: uint8 */
-            status: number;
-            notes: null | string;
-            stockAmount: null | string;
-            expenseAmount: null | string;
-            lines: components["schemas"]["LandedCostLineDto"][];
+            batchStatus: null | number;
+        };
+        UndoAllocation: {
+            /** Format: int64 */
+            allocationId: number;
+            reason: string;
+        };
+        UnitOfMeasureDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            uneceCode: string;
+            isActive: boolean;
+            /** Format: int32 */
+            usageCount: number;
             /** Format: byte */
             rowVersion: string;
         };
-        LandedCostItemDto: {
-            /** Format: int32 */
-            id: number;
-            number: null | string;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            accountingDate: string;
-            /** Format: uint8 */
-            sourceKind: number;
-            /** Format: int64 */
-            supplierInvoiceId: null | number;
-            partnerName: null | string;
-            amount: string;
-            /** Format: uint8 */
-            allocationBasis: number;
-            /** Format: uint8 */
-            status: number;
-            stockAmount: null | string;
-            expenseAmount: null | string;
-            /** Format: int32 */
-            lineCount: number;
-        };
-        LandedCostLineDto: {
-            /** Format: int32 */
-            lineNo: number;
-            /** Format: int64 */
-            movementId: number;
-            /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
-            /** Format: int32 */
-            itemVariantId: number;
-            variantCode: string;
-            variantName: string;
-            /** Format: date */
-            movementDate: string;
-            sourceDocumentType: string;
-            sourceDocumentNumber: null | string;
-            qtyBase: string;
-            costAmount: string;
-            manualAmount: null | string;
-            allocatedAmount: string;
-        };
-        LandedCostLineInput: {
-            /** Format: int64 */
-            movementId: number;
-            manualAmount: null | string;
-        };
-        SaveLandedCost: {
+        UnitOfMeasureInput: {
             /** Format: int32 */
             id: null | number;
-            /** Format: date */
-            documentDate: string;
-            /** Format: date */
-            accountingDate: null | string;
-            /** Format: uint8 */
-            sourceKind: number;
-            /** Format: int64 */
-            supplierInvoiceId: null | number;
-            /** Format: int32 */
-            partnerId: null | number;
-            amount: string;
-            /** Format: uint8 */
-            allocationBasis: number;
-            notes: null | string;
-            lines: components["schemas"]["LandedCostLineInput"][];
+            code: string;
+            name: string;
+            uneceCode: string;
+            isActive: boolean;
             /** Format: byte */
             rowVersion: null | string;
         };
-        RetailDischargeDto: {
+        UnlockFiscalYear: {
             /** Format: int32 */
-            id: null | number;
-            number: null | string;
-            /** Format: int32 */
-            warehouseId: number;
-            /** Format: date */
-            periodStart: string;
-            openingRetail: string;
-            retailIn: string;
-            retailOut: string;
-            openingMarkup: string;
-            markupIn: string;
-            openingVat: string;
-            vatIn: string;
-            salesVat: string;
-            salesNet: string;
-            /** Format: double */
-            k: number;
-            markup: string;
-            cost: string;
+            year: number;
+            reason: string;
         };
-        RetailPriceChangeDto: {
+        UnmappedAccountDto: {
+            /** Format: int32 */
+            accountId: number;
+            code: string;
+            name: string;
+            debit: string;
+            credit: string;
+            /** Format: int32 */
+            lineCount: number;
+        };
+        UomLineDto: {
+            /** Format: int32 */
+            uomId: number;
+            factorToBase: string;
+            isBase: boolean;
+            isDefaultSales: boolean;
+            isDefaultPurchase: boolean;
+            isDefaultPos: boolean;
+        };
+        UomSetDto: {
             /** Format: int32 */
             id: number;
-            number: null | string;
+            code: string;
+            name: string;
+            isActive: boolean;
             /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
+            usageCount: number;
+            /** Format: byte */
+            rowVersion: string;
+            lines: components["schemas"]["UomLineDto"][];
+        };
+        UpdateLot: {
+            /** Format: int32 */
+            id: number;
+            supplierLotCode: null | string;
+            countryOfOriginCode: null | string;
             /** Format: date */
-            documentDate: string;
-            /** Format: uint8 */
-            status: number;
-            notes: null | string;
-            diffAmount: null | string;
-            diffVatAmount: null | string;
-            lines: components["schemas"]["RetailPriceChangeLineDto"][];
+            productionDate: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            reason: string;
             /** Format: byte */
             rowVersion: string;
         };
-        RetailPriceChangeItemDto: {
+        UploadItemImport: {
+            fileName: string;
+            fileBase64: string;
+        };
+        UploadLicense: {
+            fileBase64: string;
+        };
+        UploadOpeningBalances: {
+            fileName: string;
+            fileBase64: string;
+        };
+        UploadPartnerImport: {
+            fileName: string;
+            fileBase64: string;
+            anafCheck: boolean;
+        };
+        UserCountersDto: {
+            /** Format: int32 */
+            activeCount: number;
+            /** Format: int32 */
+            licensedUsers: null | number;
+            /** Format: int32 */
+            employeeCount: number;
+            /** Format: int32 */
+            externalCount: number;
+            /** Format: int32 */
+            expiringCount: number;
+            /** Format: int32 */
+            withoutTwoFactorCount: number;
+            /** Format: int32 */
+            inactiveCount: number;
+        };
+        UserDetailDto: {
             /** Format: int32 */
             id: number;
-            number: null | string;
+            userName: string;
+            displayName: string;
+            firstName: null | string;
+            lastName: null | string;
+            email: null | string;
+            phone: null | string;
+            isActive: boolean;
+            isSystem: boolean;
+            isEmployee: boolean;
             /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
+            employeeId: null | number;
+            employeeNo: null | string;
+            /** Format: int32 */
+            employeeCompanyId: null | number;
+            employeeCompanyName: null | string;
+            employeeBranchName: null | string;
+            employeeDepartment: null | string;
+            employeeJobTitle: null | string;
+            employeePhone: null | string;
             /** Format: date */
-            documentDate: string;
-            /** Format: uint8 */
-            status: number;
-            diffAmount: null | string;
-            diffVatAmount: null | string;
-            /** Format: int32 */
-            lineCount: number;
-        };
-        RetailPriceChangeLineDto: {
-            /** Format: int32 */
-            lineNo: number;
-            /** Format: int32 */
-            itemVariantId: number;
-            variantCode: string;
-            variantName: string;
-            newPrice: string;
-            oldPrice: null | string;
-            qty: null | string;
-            /** Format: double */
-            vatPercent: null | number;
-            diffAmount: null | string;
-            diffVatAmount: null | string;
-        };
-        RetailPriceChangeLineInput: {
-            /** Format: int32 */
-            itemVariantId: number;
-            newPrice: string;
-        };
-        SaveRetailPriceChange: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            warehouseId: number;
+            employeeHireDate: null | string;
             /** Format: date */
-            documentDate: string;
-            notes: null | string;
-            lines: components["schemas"]["RetailPriceChangeLineInput"][];
+            employeeLeaveDate: null | string;
+            employeeIsActive: null | boolean;
+            externalAccessType: null | string;
+            /** Format: int32 */
+            externalPartnerId: null | number;
+            externalPartnerName: null | string;
+            externalPartnerFiscalCode: null | string;
+            /** Format: int32 */
+            sponsorUserId: null | number;
+            sponsorName: null | string;
+            accessReason: null | string;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validUntil: null | string;
+            language: string;
+            /** Format: int32 */
+            lastCompanyId: null | number;
+            /** Format: date-time */
+            lastLoginAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: string;
+            /** Format: date-time */
+            lastChangedAt: string;
+            modifiedByName: string;
+            hasAccount: boolean;
+            hasPassword: boolean;
+            /** Format: date-time */
+            passwordChangedAt: null | string;
+            mustChangePassword: boolean;
+            twoFactorEnabled: boolean;
+            twoFactorRequired: boolean;
+            /** Format: date-time */
+            lockedUntil: null | string;
+            /** Format: int32 */
+            activeSessions: number;
             /** Format: byte */
-            rowVersion: null | string;
+            rowVersion: string;
+            roles: components["schemas"]["UserRoleAssignmentDto"][];
+            notificationPreferences: components["schemas"]["NotificationPreferenceDto"][];
         };
-        SetRetailDischargeMethod: {
+        UserListItemDto: {
             /** Format: int32 */
-            warehouseId: null | number;
-            /** Format: uint8 */
-            method: null | number;
+            id: number;
+            userName: string;
+            displayName: string;
+            email: null | string;
+            isActive: boolean;
+            isSystem: boolean;
+            isEmployee: boolean;
+            employeeNo: null | string;
+            /** Format: date */
+            employeeLeaveDate: null | string;
+            externalAccessType: null | string;
+            organizationName: null | string;
+            /** Format: date */
+            validUntil: null | string;
+            twoFactorEnabled: null | boolean;
+            /** Format: date-time */
+            lastLoginAt: null | string;
+            roles: components["schemas"]["UserRoleSummaryDto"][];
+        };
+        UserLookupsDto: {
+            roles: components["schemas"]["RoleOptionDto"][];
+            companies: components["schemas"]["CompanyOptionDto"][];
+            sponsors: components["schemas"]["UserOptionDto"][];
+            /** Format: int32 */
+            externalAccessMaxMonths: number;
+            notificationTypes: components["schemas"]["NotificationTypeDto"][];
+            groups: components["schemas"]["GroupOptionDto"][];
+            branches: components["schemas"]["BranchOptionDto"][];
+            locations: components["schemas"]["LocationOptionDto"][];
+        };
+        UserOptionDto: {
+            /** Format: int32 */
+            id: number;
+            displayName: string;
+        };
+        UserPageDto: {
+            items: components["schemas"]["UserListItemDto"][];
+            /** Format: int32 */
+            total: number;
+            counters: components["schemas"]["UserCountersDto"];
+        };
+        UserRoleAssignmentDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            roleId: number;
+            roleCode: string;
+            roleName: string;
+            /** Format: int32 */
+            companyId: null | number;
+            companyName: null | string;
+            dimensionScope: null | string;
+            /** Format: int32 */
+            companyGroupId: null | number;
+            groupName: null | string;
+            /** Format: int32 */
+            branchId: null | number;
+            branchName: null | string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+        };
+        UserRoleInput: {
+            /** Format: int32 */
+            roleId: number;
+            /** Format: int32 */
+            companyId: null | number;
+            /** Format: int32 */
+            companyGroupId?: null | number;
+            /** Format: int32 */
+            branchId?: null | number;
+            /** Format: int32 */
+            locationId?: null | number;
+        };
+        UserRoleSummaryDto: {
+            /** Format: int32 */
+            companyId: null | number;
+            companyName: null | string;
+            roleCode: string;
+            roleName: string;
+            /** Format: int32 */
+            companyGroupId: null | number;
+            groupName: null | string;
+            /** Format: int32 */
+            branchId: null | number;
+            branchName: null | string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+        };
+        UserSavedDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            temporaryPassword: null | string;
+        };
+        ValidateBankStatementLines: {
+            lines: components["schemas"]["BankLineVersion"][];
+        };
+        ValidateCashBody: {
+            /** Format: byte */
+            rowVersion: string;
+            confirmWarnings: boolean;
+        };
+        ValidateCompensation: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValidateExpenseReportBody: {
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            settlementTreasuryAccountId: null | number;
+        };
+        ValidateFxRevaluation: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValidateManualEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValidateOrderBody: {
+            /** Format: byte */
+            rowVersion: string;
+            /** @default false */
+            confirmAnafInactive: boolean;
         };
         ValidateRetailDischarge: {
             /** Format: int32 */
@@ -14920,96 +15277,7 @@ export interface components {
             /** Format: date */
             periodStart: string;
         };
-        CostAdjustmentDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: uint8 */
-            kind: number;
-            /** Format: date */
-            accountingDate: string;
-            warehouseCode: string;
-            variantCode: string;
-            /** Format: int64 */
-            movementId: null | number;
-            sourceDocumentType: null | string;
-            /** Format: int64 */
-            sourceDocumentId: null | number;
-            amount: string;
-            inStock: boolean;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        CostConsumptionDto: {
-            /** Format: date */
-            movementDate: string;
-            outbound: string;
-            qty: string;
-            layerDocument: string;
-            unitCost: string;
-            value: string;
-        };
-        CostLayerDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
-            depotCode: null | string;
-            /** Format: int32 */
-            lotId: null | number;
-            sourceDocument: string;
-            originDocument: null | string;
-            /** Format: date */
-            layerDate: string;
-            qtyIn: string;
-            qtyRemaining: string;
-            unitCost: string;
-            valueRemaining: string;
-            isNegative: boolean;
-        };
-        CostLayersDto: {
-            layers: components["schemas"]["CostLayerDto"][];
-            consumptions: components["schemas"]["CostConsumptionDto"][];
-        };
-        CostRecalcQueueItemDto: {
-            /** Format: int32 */
-            companyId: number;
-            /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
-            /** Format: int32 */
-            depotId: null | number;
-            /** Format: int32 */
-            itemVariantId: number;
-            variantCode: string;
-            /** Format: int32 */
-            lotId: null | number;
-            /** Format: date */
-            fromDate: string;
-            /** Format: date-time */
-            enqueuedAt: string;
-        };
-        RecalculateCost: {
-            /** Format: int32 */
-            warehouseId: number;
-            /** Format: int32 */
-            depotId: null | number;
-            /** Format: int32 */
-            itemVariantId: number;
-            /** Format: int32 */
-            lotId: null | number;
-        };
-        SaveValuationChange: {
-            /** Format: int32 */
-            id: null | number;
-            newMethod: components["schemas"]["ValuationMethod"];
-            /** Format: date */
-            effectiveDate: string;
-            reason: string;
-            itemIds: number[];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
+        ValuationBasis: number;
         ValuationChangeDto: {
             /** Format: int32 */
             id: number;
@@ -15059,488 +15327,262 @@ export interface components {
             value: string;
             averageCost: null | string;
         };
-        ChangeLotStatus: {
+        ValuationMethod: number;
+        VatJournalDto: {
             /** Format: int32 */
-            id: number;
-            toStatus: components["schemas"]["LotStatus"];
-            reason: null | string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        LotAllocationDto: {
+            year: number;
             /** Format: int32 */
-            lotId: number;
-            ckuCode: string;
-            lotCode: string;
-            /** Format: date */
-            expiryDate: null | string;
-            /** Format: double */
-            qtyBase: number;
-            /** Format: int32 */
-            daysLeft: number;
-            isFirstChoice: boolean;
-        };
-        LotDto: {
-            /** Format: int32 */
-            lotId: number;
-            /** Format: int32 */
-            itemVariantId: number;
-            variantCode: string;
-            variantName: string;
-            lotCode: string;
-            ckuCode: string;
-            /** Format: uuid */
-            ckuUid: string;
-            supplierLotCode: null | string;
-            /** Format: int32 */
-            supplierPartnerId: null | number;
-            supplierName: null | string;
-            /** Format: date */
-            productionDate: null | string;
-            /** Format: date */
-            expiryDate: null | string;
+            month: number;
             /** Format: uint8 */
-            expiryKind: null | number;
-            countryOfOriginCode: null | string;
-            status: components["schemas"]["LotStatus"];
-            statusReason: null | string;
-            isTechnical: boolean;
-            /** Format: date */
-            firstReceiptDate: null | string;
-            history: components["schemas"]["LotHistoryDto"][];
-            stock: components["schemas"]["LotStockDto"][];
-            /** Format: byte */
-            rowVersion: string;
+            direction: number;
+            rows: components["schemas"]["VatJournalRowDto"][];
+            totals: components["schemas"]["VatJournalTotalDto"][];
         };
-        LotHistoryDto: {
-            fromStatus: null | components["schemas"]["LotStatus"];
-            toStatus: components["schemas"]["LotStatus"];
-            reason: null | string;
-            sourceDocumentType: null | string;
+        VatJournalRowDto: {
             /** Format: int64 */
-            sourceDocumentId: null | number;
-            /** Format: date-time */
-            changedAt: string;
-            changedByName: null | string;
-        };
-        LotItemDto: {
-            /** Format: int32 */
-            lotId: number;
-            /** Format: int32 */
-            itemVariantId: number;
-            variantCode: string;
-            variantName: string;
-            lotCode: string;
-            ckuCode: string;
-            supplierLotCode: null | string;
-            /** Format: date */
-            expiryDate: null | string;
-            /** Format: uint8 */
-            expiryKind: null | number;
-            /** Format: int32 */
-            daysLeft: null | number;
-            status: components["schemas"]["LotStatus"];
-            isTechnical: boolean;
-            /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
-            qtyOnHand: string;
-        };
-        LotStatus: number;
-        LotStockDto: {
-            /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
-            qtyOnHand: string;
-        };
-        PartnerShelfLifeRuleDto: {
-            /** Format: int32 */
             id: number;
-            /** Format: int32 */
-            partnerId: number;
-            partnerName: string;
-            /** Format: int32 */
-            itemId: null | number;
-            itemName: null | string;
-            /** Format: int32 */
-            itemGroupId: null | number;
-            itemGroupName: null | string;
-            /** Format: int32 */
-            minRemainingDays: number;
-        };
-        SavePartnerShelfLifeRule: {
-            /** Format: int32 */
-            partnerId: number;
-            /** Format: int32 */
-            itemId: null | number;
-            /** Format: int32 */
-            itemGroupId: null | number;
-            /** Format: int32 */
-            minRemainingDays: null | number;
-        };
-        UpdateLot: {
-            /** Format: int32 */
-            id: number;
-            supplierLotCode: null | string;
-            countryOfOriginCode: null | string;
-            /** Format: date */
-            productionDate: null | string;
-            /** Format: date */
-            expiryDate: null | string;
-            reason: string;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        EditSerialIdentifier: {
-            /** Format: int32 */
-            serialId: number;
-            typeCode: string;
-            value: null | string;
-            reason: string;
-        };
-        SaveSerialIdentifierRule: {
-            /** Format: int32 */
-            itemId: null | number;
-            /** Format: int32 */
-            itemGroupId: null | number;
-            typeCode: string;
-            /** Format: int32 */
-            sortOrder: number;
-            requiredAtReceipt: boolean;
-            requiredAtIssue: boolean;
-            isUnique: boolean;
-            onDocuments: boolean;
-            delete: boolean;
-        };
-        SerialDto: {
-            serial: components["schemas"]["SerialItemDto"];
-            identifiers: components["schemas"]["SerialIdentifierDto"][];
-            movements: components["schemas"]["SerialMovementDto"][];
-        };
-        SerialIdentifierDto: {
-            typeCode: string;
-            typeName: string;
-            value: string;
-        };
-        SerialIdentifierRuleDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            itemId: null | number;
-            /** Format: int32 */
-            itemGroupId: null | number;
-            typeCode: string;
-            /** Format: int32 */
-            sortOrder: number;
-            requiredAtReceipt: boolean;
-            requiredAtIssue: boolean;
-            isUnique: boolean;
-            onDocuments: boolean;
-        };
-        SerialItemDto: {
-            /** Format: int32 */
-            serialId: number;
-            serialNo: string;
-            /** Format: int32 */
-            itemVariantId: number;
-            variantCode: string;
-            variantName: string;
-            status: components["schemas"]["SerialStatus"];
-            /** Format: int32 */
-            warehouseId: null | number;
-            warehouseCode: null | string;
-            /** Format: int32 */
-            lotId: null | number;
-            lotCode: null | string;
-            /** Format: date */
-            soldAt: null | string;
-            /** Format: int32 */
-            soldToPartnerId: null | number;
-            soldToName: null | string;
-            /** Format: date */
-            warrantyUntil: null | string;
-            isCapturedAtIssue: boolean;
-        };
-        SerialMovementDto: {
-            /** Format: int64 */
-            movementId: number;
-            /** Format: date */
-            movementDate: string;
-            movementTypeCode: string;
-            warehouseCode: string;
-            qtyBase: string;
-            sourceDocumentType: string;
-            sourceDocumentNumber: null | string;
-            /** Format: int32 */
-            partnerId: null | number;
-        };
-        SerialStatus: number;
-        Gs1ParseResult: {
-            gtin: null | string;
-            lotCode: null | string;
-            /** Format: date */
-            productionDate: null | string;
-            /** Format: date */
-            expiryDate: null | string;
-            serialNo: null | string;
-            /** Format: double */
-            quantity: null | number;
-            errors: string[];
-        };
-        LotChangeDto: {
-            /** Format: int32 */
-            id: number;
-            number: null | string;
-            /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
-            /** Format: int32 */
-            depotId: null | number;
+            documentNumber: string;
             /** Format: date */
             documentDate: string;
-            /** Format: uint8 */
-            status: number;
-            notes: null | string;
-            lines: components["schemas"]["LotChangeLineDto"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        LotChangeItemDto: {
-            /** Format: int32 */
-            id: number;
-            number: null | string;
-            /** Format: int32 */
-            warehouseId: number;
-            warehouseCode: string;
             /** Format: date */
-            documentDate: string;
-            /** Format: uint8 */
-            status: number;
-            /** Format: int32 */
-            lineCount: number;
-        };
-        LotChangeLineDto: {
-            /** Format: int64 */
-            lineId: number;
-            /** Format: int32 */
-            lineNumber: number;
-            /** Format: int32 */
-            itemVariantId: number;
-            variantCode: string;
-            /** Format: int32 */
-            fromLotId: number;
-            fromCku: string;
-            /** Format: int32 */
-            toLotId: null | number;
-            toCku: null | string;
-            newLotCode: null | string;
-            /** Format: date */
-            newExpiryDate: null | string;
-            qtyBase: string;
-        };
-        LotChangeLineInput: {
-            /** Format: int32 */
-            itemVariantId: number;
-            /** Format: int32 */
-            fromLotId: number;
-            /** Format: int32 */
-            toLotId: null | number;
-            newLotCode: null | string;
-            /** Format: date */
-            newExpiryDate: null | string;
-            qtyBase: string;
-        };
-        LotTraceDto: {
-            /** Format: int32 */
-            lotId: number;
-            ckuCode: string;
-            supplierLotCode: null | string;
-            supplierName: null | string;
-            /** Format: date */
-            firstReceiptDate: null | string;
-            receiptDocument: null | string;
-            back: components["schemas"]["LotTraceOriginDto"][];
-            forward: components["schemas"]["LotTraceMovementDto"][];
-            stockNow: components["schemas"]["LotStockDto"][];
-        };
-        LotTraceMovementDto: {
-            /** Format: int32 */
-            depth: number;
-            /** Format: int64 */
-            movementId: number;
-            /** Format: int32 */
-            lotId: number;
-            ckuCode: string;
-            /** Format: date */
-            movementDate: string;
-            movementTypeCode: string;
-            warehouseCode: string;
-            qtyBase: string;
-            /** Format: int32 */
-            partnerId: null | number;
+            exigibilityDate: null | string;
             partnerName: null | string;
-            sourceDocumentType: string;
+            partnerFiscalCode: null | string;
+            partnerCountryCode: null | string;
+            operationTypeCode: string;
+            vatRateCode: string;
+            /** Format: double */
+            vatRatePercent: number;
+            baseRon: string;
+            vatRon: string;
+            isVatOnCollection: boolean;
+            isReversal: boolean;
             /** Format: int64 */
-            sourceDocumentId: number;
-            sourceDocumentNumber: null | string;
+            entryId: number;
         };
-        LotTraceOriginDto: {
-            /** Format: int32 */
-            depth: number;
-            /** Format: int32 */
-            lotId: number;
-            ckuCode: string;
-            supplierLotCode: null | string;
-            supplierName: null | string;
-            /** Format: date */
-            firstReceiptDate: null | string;
-        };
-        RecallCustomerDto: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            lotId: number;
-            ckuCode: string;
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            sourceDocumentType: string;
-            /** Format: int64 */
-            sourceDocumentId: number;
-            sourceDocumentNumber: null | string;
-            /** Format: date */
-            movementDate: string;
-            qtyBase: string;
-            /** Format: uint8 */
-            outcome: null | number;
-            outcomeNote: null | string;
-        };
-        RecallDto: {
-            /** Format: int32 */
-            id: number;
-            number: null | string;
-            /** Format: date */
-            documentDate: string;
-            /** Format: uint8 */
-            sourceKind: number;
-            reason: string;
-            /** Format: int32 */
-            supplierPartnerId: null | number;
-            supplierName: null | string;
-            supplierLotCode: null | string;
-            /** Format: uint8 */
-            status: number;
-            /** Format: date-time */
-            validatedAt: null | string;
-            /** Format: date-time */
-            closedAt: null | string;
-            lots: components["schemas"]["RecallLotDto"][];
-            customers: components["schemas"]["RecallCustomerDto"][];
-            /** Format: byte */
-            rowVersion: string;
-        };
-        RecallItemDto: {
-            /** Format: int32 */
-            id: number;
-            number: null | string;
-            /** Format: date */
-            documentDate: string;
-            /** Format: uint8 */
-            sourceKind: number;
-            supplierLotCode: null | string;
-            /** Format: uint8 */
-            status: number;
-            /** Format: int32 */
-            lotCount: number;
-            /** Format: int32 */
-            customerCount: number;
-        };
-        RecallLotDto: {
-            /** Format: int32 */
-            lotId: number;
-            ckuCode: string;
-            lotCode: string;
-            supplierLotCode: null | string;
-            status: components["schemas"]["LotStatus"];
-            qtyOnHand: string;
-        };
-        SaveLotChange: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: int32 */
-            warehouseId: number;
-            /** Format: int32 */
-            depotId: null | number;
-            /** Format: date */
-            documentDate: string;
-            notes: null | string;
-            lines: components["schemas"]["LotChangeLineInput"][];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SaveRecall: {
-            /** Format: int32 */
-            id: null | number;
-            /** Format: date */
-            documentDate: string;
-            /** Format: uint8 */
-            sourceKind: number;
-            reason: string;
-            /** Format: int32 */
-            supplierPartnerId: null | number;
-            supplierLotCode: null | string;
-            lotIds: number[];
-            /** Format: byte */
-            rowVersion: null | string;
-        };
-        SetRecallOutcome: {
-            /** Format: int64 */
-            customerLineId: number;
-            /** Format: uint8 */
-            outcome: number;
-            note: null | string;
-        };
-        CreatePostingModel: {
-            eventType: string;
+        VatJournalTotalDto: {
+            operationTypeCode: string;
             name: string;
-            journalCode: string;
-            variantName: string;
-            lines: components["schemas"]["PostingModelLineInput"][];
+            baseRon: string;
+            vatRon: string;
+            /** Format: int32 */
+            rows: number;
         };
-        CreatePostingVariant: {
+        VatRateDto: {
             /** Format: int32 */
-            modelId: number;
-            /** Format: int32 */
-            priority: number;
+            id: number;
+            code: string;
             name: string;
-            requiredFlags: null | string;
-            forbiddenFlags: null | string;
-            /** Format: uint8 */
-            partnerKind: null | number;
-            documentType: null | string;
+            percent: string;
+            category: string;
             /** Format: date */
             validFrom: string;
             /** Format: date */
             validTo: null | string;
-            lines: components["schemas"]["PostingModelLineInput"][];
+            /** Format: int32 */
+            usageCount: number;
+            /** Format: byte */
+            rowVersion: string;
         };
-        DocumentTypeOptionDto: {
+        VatRateInput: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            percent: string;
+            category: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        VerifyTaxReturn: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        VsActualPeriodDto: {
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            hasActuals: boolean;
+        };
+        VsActualRowDto: {
+            /** Format: int32 */
+            categoryId: null | number;
+            code: string;
+            name: string;
+            forecastRon: string[];
+            actualRon: string[];
+            deviationRon: string[];
+            totalForecastRon: string;
+            totalActualRon: string;
+            totalDeviationRon: string;
+        };
+        WarehouseDetailDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            kind: components["schemas"]["WarehouseKind"];
+            valuationBasis: components["schemas"]["ValuationBasis"];
+            /** Format: int32 */
+            retailPriceListId: null | number;
+            isOwnGoods: boolean;
+            /** Format: int32 */
+            thirdPartyId: null | number;
+            thirdPartyName: null | string;
+            negativeStockPolicy: components["schemas"]["NegativeStockPolicy"];
+            /** Format: int32 */
+            dimensionValueId: number;
+            /** Format: int32 */
+            defaultCostCenterId: null | number;
+            isBlocked: boolean;
+            blockReason: null | string;
+            /** Format: date-time */
+            blockedAt: null | string;
+            /** Format: uint8 */
+            deliveryOrderMode: number;
+            /** Format: int32 */
+            returnWarehouseId: null | number;
+            purpose: components["schemas"]["WarehousePurpose"];
+            isActive: boolean;
+            hasMovements: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            modifiedAt: null | string;
+            modifiedByName: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        WarehouseHandoverDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            handoverDate: string;
+            /** Format: int32 */
+            fromEmployeeId: null | number;
+            fromEmployeeName: null | string;
+            /** Format: int32 */
+            toEmployeeId: number;
+            toEmployeeName: string;
+            requiresCount: boolean;
+            /** Format: int32 */
+            inventoryCountId: null | number;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date-time */
+            completedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        WarehouseItemDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            kind: components["schemas"]["WarehouseKind"];
+            valuationBasis: components["schemas"]["ValuationBasis"];
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            /** Format: int32 */
+            thirdPartyId: null | number;
+            thirdPartyName: null | string;
+            negativeStockPolicy: components["schemas"]["NegativeStockPolicy"];
+            purpose: components["schemas"]["WarehousePurpose"];
+            /** Format: int32 */
+            dimensionValueId: number;
+            isBlocked: boolean;
+            isActive: boolean;
+        };
+        WarehouseKeeperDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            employeeId: number;
+            employeeName: string;
+            /** Format: uint8 */
+            role: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            guaranteeNote: null | string;
+            /** Format: int32 */
+            handoverId: null | number;
+            /** Format: date */
+            leaveDate: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        WarehouseKeepersDto: {
+            keepers: components["schemas"]["WarehouseKeeperDto"][];
+            handovers: components["schemas"]["WarehouseHandoverDto"][];
+            employees: components["schemas"]["KeeperEmployeeDto"][];
+        };
+        WarehouseKind: number;
+        WarehouseLocationDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            locationType: number;
+        };
+        WarehouseLookupsDto: {
+            locations: components["schemas"]["WarehouseLocationDto"][];
+            costCenters: components["schemas"]["WarehouseOptionDto"][];
+            returnWarehouses: components["schemas"]["WarehouseOptionDto"][];
+        };
+        WarehouseOptionDto: {
+            /** Format: int32 */
+            id: number;
             code: string;
             name: string;
         };
-        PostingInTransitDto: {
-            /** Format: int32 */
-            count: number;
-            /** Format: date-time */
-            oldestAt: null | string;
+        WarehousePageDto: {
+            warehouses: components["schemas"]["WarehouseItemDto"][];
+            lookups: components["schemas"]["WarehouseLookupsDto"];
         };
-        PostNowDto: {
+        WarehousePurpose: number;
+        WithdrawPaymentProposal: {
             /** Format: int32 */
-            posted: number;
+            id: number;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        WriteOffInput: {
+            /** Format: int64 */
+            openItemId: number;
+            amount: null | string;
+        };
+        WriteOffReason: number;
+        YearCloseDto: {
             /** Format: int32 */
-            queued: number;
+            year: number;
+            /** Format: uint8 */
+            status: number;
             /** Format: int32 */
-            remaining: number;
+            openMonths: number;
+            nextYearExists: boolean;
+            grossProfit: string;
+            shareCapital: string;
+            existingReserve: string;
+            proposedReserve: string;
+            entryIds: number[];
         };
     };
     responses: never;
@@ -30408,6 +30450,122 @@ export interface operations {
             };
         };
     };
+    GetPostingDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingDefaultsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SavePostingDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePostingDefaults"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingDefaultsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetAccountingPeriods: {
         parameters: {
             query?: never;
@@ -31370,6 +31528,118 @@ export interface operations {
             };
         };
     };
+    GetPostingInTransit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingInTransitDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PostInTransitNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostNowDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     IgnorePostingQueueItem: {
         parameters: {
             query?: never;
@@ -31686,6 +31956,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PostingModelDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreatePostingVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostingVariant"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
                 };
             };
             /** @description Bad Request */
@@ -39163,72 +39495,6 @@ export interface operations {
             };
         };
     };
-    GetTwoFactorStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TwoFactorStatusDto"];
-                };
-            };
-        };
-    };
-    EnableTwoFactor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EnableTwoFactorRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecoveryCodesDto"];
-                };
-            };
-        };
-    };
-    DisableTwoFactor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DisableTwoFactorRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     GetWarehouses: {
         parameters: {
             query?: {
@@ -43540,18 +43806,36 @@ export interface operations {
             };
         };
     };
-    CreatePostingVariant: {
+    GetTwoFactorStatus: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: number;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorStatusDto"];
+                };
             };
+        };
+    };
+    EnableTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreatePostingVariant"];
+                "application/json": components["schemas"]["EnableTwoFactorRequest"];
             };
         };
         responses: {
@@ -43561,156 +43845,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": number;
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["RecoveryCodesDto"];
                 };
             };
         };
     };
-    GetPostingInTransit: {
+    DisableTwoFactor: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisableTwoFactorRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["PostingInTransitDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    PostInTransitNow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PostNowDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
+                content?: never;
             };
         };
     };

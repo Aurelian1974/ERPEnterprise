@@ -220,6 +220,9 @@ public abstract class FinanceTestBase(FinanceDatabase database)
 
     protected static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
 
+    /// <summary>Contul ales pe linie pentru alte incasari / plati (tipuri fara cont corespondent, cerut la validare).</summary>
+    protected static string? DiverseAccount(string operation) => operation switch { "INC-DIVERSE" => "7588", "PLATA-DIVERSE" => "628", _ => null };
+
     private ServiceProvider Services(int? userId, int? companyId)
     {
         var services = new ServiceCollection();

@@ -424,6 +424,11 @@ public static class FinanceApiRegistration
             .WithName("GetGlAccountRoles").Produces<IReadOnlyList<RoleAssignmentDto>>().Problems();
         finance.MapPut("/gl-account-roles", (SaveGlAccountRoles body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveGlAccountRoles").Produces<IReadOnlyList<RoleAssignmentDto>>().Problems();
+        // Valorile implicite ale contarii (C1 3.2): centrul de cost implicit al firmei.
+        finance.MapGet("/posting-defaults", (ISender sender, CancellationToken ct) => sender.Send(new GetPostingDefaults(), ct))
+            .WithName("GetPostingDefaults").Produces<PostingDefaultsDto>().Problems();
+        finance.MapPut("/posting-defaults", (SavePostingDefaults body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SavePostingDefaults").Produces<PostingDefaultsDto>().Problems();
         // Perioadele contabile (C3 3.1, 3.2; macheta c3-01).
         finance.MapGet("/periods", (ISender sender, CancellationToken ct) => sender.Send(new GetAccountingPeriods(), ct))
             .WithName("GetAccountingPeriods").Produces<IReadOnlyList<FiscalYearDto>>().Problems();

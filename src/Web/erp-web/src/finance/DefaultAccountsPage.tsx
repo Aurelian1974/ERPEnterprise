@@ -80,6 +80,7 @@ export function DefaultAccountsPage() {
       </div>
       <p className="muted small">{t('roles.chain')}</p>
       <ErrorBanner message={roles.isError ? roles.error.message : error} />
+      <DefaultCostCenter canManage={canManage} />
       <div className="split">
         <section className="card" aria-label={t('roles.effective')}>
           <h2>{t('roles.effective')}</h2>
@@ -133,5 +134,43 @@ export function DefaultAccountsPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** Centrul de cost implicit al firmei (C1 3.2, setarea Fin.Posting.DefaultCostCenterId): pus pe clasele 6 și 7 când documentul nu îl dă. */
+function DefaultCostCenter({ canManage }: { readonly canManage: boolean }) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const defaults = useQuery({ queryKey: ['finance', 'posting-defaults'], queryFn: async () => unwrap(await api.GET('/api/finance/posting-defaults')) });
+  const [choice, setChoice] = useState<string | undefined>();
+  const [error, setError] = useState<string | undefined>();
+  if (defaults.data === undefined) {
+    return null;
+  }
+  const value = choice ?? (defaults.data.defaultCostCenterId == null ? '' : String(defaults.data.defaultCostCenterId));
+  const save = async () => {
+    setError(undefined);
+    try {
+      unwrap(await api.PUT('/api/finance/posting-defaults', { body: { defaultCostCenterId: value === '' ? null : Number(value) } }));
+      notify(t('roles.costCenterSaved'));
+      setChoice(undefined);
+      await queryClient.invalidateQueries({ queryKey: ['finance', 'posting-defaults'] });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+    }
+  };
+  return (
+    <section className="card" aria-label={t('roles.costCenter')}>
+      <h2>{t('roles.costCenter')}</h2>
+      <p className="muted small">{t('roles.costCenterHint')}</p>
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <select className="cell-input" aria-label={t('roles.costCenter')} disabled={!canManage} value={value} onChange={(e) => setChoice(e.target.value)}>
+          <option value="">{t('common.none')}</option>
+          {defaults.data.costCenters.map((c) => <option key={c.id} value={String(c.id)}>{`${c.code} · ${c.name}`}</option>)}
+        </select>
+        {canManage && choice !== undefined && <button type="button" className="btn primary" onClick={() => void save()}>{t('common.save')}</button>}
+      </div>
+    </section>
   );
 }

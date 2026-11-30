@@ -29,9 +29,12 @@ public interface ITreasuryAccountQueries
     Task<TreasuryBalanceDto> GetBalanceAsync(int treasuryAccountId, DateOnly day, CancellationToken ct);
 }
 
-/// <summary>O linie a unei incasari sau plati de trezorerie (F1 5.1).</summary>
+/// <summary>
+/// O linie a unei incasari sau plati de trezorerie (F1 5.1). Contul contabil ales pe linie devine GlAccountOverride la contare (C2 3.3);
+/// centrul de cost si proiectul trec pe nota.
+/// </summary>
 public sealed record TreasuryMovementLine(long LineId, string OperationTypeCode, decimal Amount, decimal AmountRon, string? SettlementRef,
-    int? CounterTreasuryAccountId);
+    int? CounterTreasuryAccountId, int? CostCenterId = null, int? ProjectId = null, string? GlAccountCode = null);
 
 /// <summary>
 /// Validarea unei chitante sau dispozitii de incasare (F1 5.1; in F2 si a unei incasari bancare). Consumatori: Vanzari, CRM, partea

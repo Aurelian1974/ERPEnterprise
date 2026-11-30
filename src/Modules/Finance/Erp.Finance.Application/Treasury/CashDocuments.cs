@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Finance.Application.Accounts;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Domain;
 using Erp.Finance.Domain.Treasury;
@@ -11,7 +12,7 @@ namespace Erp.Finance.Application.Treasury;
 /// <summary>O linie a documentului de casa (macheta f1-03). Sumele circula ca text.</summary>
 public sealed record CashDocumentLineDto(long Id, short LineNumber, int OperationTypeId, string OperationTypeCode, string OperationTypeName,
     CashDirection Direction, string Amount, string AmountRon, int? CounterTreasuryAccountId, string? CounterTreasuryAccountCode, string? SettlementRef,
-    int? CostCenterId, int? ProjectId, string? Note);
+    int? CostCenterId, int? ProjectId, string? Note, string? GlAccountCode = null);
 
 /// <summary>Documentul de casa (macheta f1-03), cu starea si legaturile de storno.</summary>
 public sealed record CashDocumentDetailDto(int Id, int TreasuryAccountId, string TreasuryAccountCode, string TreasuryAccountName, CashDocumentKind Kind,
@@ -38,14 +39,20 @@ public sealed record CashOperationTypeDto(int Id, string Code, string Name, Cash
 {
     /// <summary>Decontarea (F1 3.2, F3 4.2): 1 facturi client, 2 facturi furnizor, 5 / 6 avans; ecranul ofera facturile deschise la 1 si 2.</summary>
     public byte SettlementKind { get; init; }
+
+    /// <summary>Contul corespondent al tipului; fara el (alte incasari / plati) linia cere contul contabil la validare.</summary>
+    public string? CounterGlAccountCode { get; init; }
 }
 
 /// <summary>Un angajat al firmei, pentru documentele de casa ale angajatilor (avansuri, salarii, restituiri).</summary>
 public sealed record CashEmployeeOptionDto(int Id, string Name, string EmployeeNo);
 
-/// <summary>Listele ecranului Casa: casele vizibile, tipurile de operatiuni, conturile corespondente, angajatii.</summary>
+/// <summary>Un centru de cost sau un proiect activ al firmei (core.DimensionValue), pentru liniile documentului.</summary>
+public sealed record CashDimensionOptionDto(int Id, string DimensionType, string Code, string Name);
+
+/// <summary>Listele ecranului Casa: casele vizibile, tipurile de operatiuni, conturile corespondente, angajatii, centrele de cost si proiectele.</summary>
 public sealed record CashDeskLookupsDto(IReadOnlyList<CashAccountOptionDto> Accounts, IReadOnlyList<CashOperationTypeDto> OperationTypes,
-    IReadOnlyList<TreasuryOptionDto> CounterAccounts, IReadOnlyList<CashEmployeeOptionDto> Employees);
+    IReadOnlyList<TreasuryOptionDto> CounterAccounts, IReadOnlyList<CashEmployeeOptionDto> Employees, IReadOnlyList<CashDimensionOptionDto> Dimensions);
 
 /// <summary>Ecranul Casa (macheta f1-02): listele, ziua aleasa a casei alese si documentele ei.</summary>
 public sealed record CashDeskDto(CashDeskLookupsDto Lookups, CashDaySummaryDto? Day, IReadOnlyList<CashDayDocumentDto> Documents);
@@ -53,11 +60,12 @@ public sealed record CashDeskDto(CashDeskLookupsDto Lookups, CashDaySummaryDto? 
 /// <summary>Rezultatul validarii sau stornarii: documentul validat, numarul si soldul zilei lui.</summary>
 public sealed record CashValidatedDto(int CashDocumentId, string? Number, string DayClosingBalance, byte[] RowVersion);
 
+/// <param name="GlAccountCode">Contul contabil corespondent ales pe linie (C2 3.3); obligatoriu la validare cand tipul nu are cont corespondent.</param>
 public sealed record CashLineInput(int OperationTypeId, string Amount, int? CounterTreasuryAccountId, string? SettlementRef, int? CostCenterId,
-    int? ProjectId, string? Note);
+    int? ProjectId, string? Note, string? GlAccountCode = null);
 
 public sealed record CashLineRecord(short LineNumber, int OperationTypeId, decimal Amount, decimal AmountRon, int? CounterTreasuryAccountId,
-    string? SettlementRef, int? CostCenterId, int? ProjectId, string? Note);
+    string? SettlementRef, int? CostCenterId, int? ProjectId, string? Note, string? GlAccountCode = null);
 
 public sealed record CashDocumentRecord(int? Id, int CompanyId, int TreasuryAccountId, CashDocumentKind Kind, DateOnly DocumentDate, int? PartnerId,
     int? EmployeeId, string? PersonName, byte[]? PersonIdEncrypted, bool KeepPersonId, decimal ExchangeRate, DateOnly RateDate, decimal TotalAmount,
@@ -70,7 +78,8 @@ public sealed record CashDocumentState(CashDocumentDetailDto Document, int? Bran
     int? ExpenseReportId = null);
 
 public sealed record CashLineState(long Id, string OperationTypeCode, string? CashLimitCategory, decimal Amount, decimal AmountRon, string? SettlementRef,
-    int? CounterTreasuryAccountId);
+    int? CounterTreasuryAccountId, int? CostCenterId = null, int? ProjectId = null, string? GlAccountCode = null,
+    string? OperationCounterGlAccountCode = null);
 
 public sealed record CashValidation(int CashDocumentId, string? Number, decimal DayClosingBalance, byte[] RowVersion);
 
@@ -236,13 +245,16 @@ internal sealed class SaveCashDocumentValidator : AbstractValidator<SaveCashDocu
                 .WithMessage("Suma este pozitivă, cu cel mult două zecimale.");
             line.RuleFor(l => l.SettlementRef).MaximumLength(100);
             line.RuleFor(l => l.Note).MaximumLength(500);
+            line.RuleFor(l => l.GlAccountCode).Matches("^[0-9]{3,6}(\\.[0-9A-Za-z]{1,10})?$").When(l => !string.IsNullOrWhiteSpace(l.GlAccountCode))
+                .WithMessage("Simbolul contului contabil are 3–6 cifre, opțional cu analitic (de exemplu 7588 sau 7588.01).");
         });
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
     }
 }
 
 internal sealed class SaveCashDocumentHandler(ICashDocumentStore store, ITreasuryAccountStore accounts, IExchangeRateProvider rates,
-    IPrecisionService precision, IPersonIdProtector personIds, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveCashDocument, FinanceSaved>
+    IPrecisionService precision, IPersonIdProtector personIds, Contracts.Accounts.IGlAccountValidator glAccounts, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<SaveCashDocument, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(SaveCashDocument request, CancellationToken cancellationToken)
     {
@@ -265,7 +277,13 @@ internal sealed class SaveCashDocumentHandler(ICashDocumentStore store, ITreasur
             var amounts = request.Lines.Select(l => Money.ParseOptional(l.Amount) ?? 0).ToList();
             var (lineRon, documentRon) = CashDocumentRules.ToRon(amounts, rate.PerUnit, ron);
             lines = request.Lines.Select((l, i) => new CashLineRecord((short)(i + 1), l.OperationTypeId, amounts[i], lineRon[i], l.CounterTreasuryAccountId,
-                Clean(l.SettlementRef), l.CostCenterId, l.ProjectId, Clean(l.Note))).ToList();
+                Clean(l.SettlementRef), l.CostCenterId, l.ProjectId, Clean(l.Note), Clean(l.GlAccountCode))).ToList();
+            // Contul ales pe linie e o frunza activa a planului, permisa firmei (C1 4.1 pasul 3).
+            foreach (var gl in lines.Select(l => l.GlAccountCode).OfType<string>().Distinct(StringComparer.Ordinal))
+            {
+                await glAccounts.EnsurePostableAsync(context.CompanyId, gl, request.DocumentDate, cancellationToken).ConfigureAwait(false);
+            }
+
             total = amounts.Sum();
             totalRon = documentRon;
         }
@@ -280,7 +298,10 @@ internal sealed class SaveCashDocumentHandler(ICashDocumentStore store, ITreasur
         audit.Describe("Fin.CashDocument", saved.Id, new
         {
             record.TreasuryAccountId, record.Kind, record.DocumentDate, record.PartnerId, record.EmployeeId, HasPersonName = personName is not null,
-            record.TotalAmount, record.TotalAmountRon, Lines = lines.Select(l => new { l.OperationTypeId, l.Amount, l.CounterTreasuryAccountId, l.SettlementRef }),
+            record.TotalAmount, record.TotalAmountRon, Lines = lines.Select(l => new
+            {
+                l.OperationTypeId, l.Amount, l.CounterTreasuryAccountId, l.SettlementRef, l.GlAccountCode, l.CostCenterId, l.ProjectId,
+            }),
         });
         return saved;
     }
@@ -338,6 +359,13 @@ internal sealed class ValidateCashDocumentHandler(ICashDocumentStore store, ICas
         }
 
         await CashAccess.EnsureOpenPeriodAsync(periods, context.CompanyId, doc.DocumentDate, cancellationToken).ConfigureAwait(false);
+        // Alte incasari / plati (tip fara cont corespondent): contul contabil se alege pe linie, altfel nota nu se poate genera (C2 3.3).
+        if (state.Lines.FirstOrDefault(l => l.GlAccountCode is null && l.OperationCounterGlAccountCode is null && l.CounterTreasuryAccountId is null)
+            is { } missing)
+        {
+            throw ErpException.Conflict(FinanceErrorCodes.CashLineAccountRequired,
+                $"Linia cu tipul {missing.OperationTypeCode} cere contul contabil corespondent: tipul de operațiune nu are unul.");
+        }
 
         var confirmed = await CheckLimitsAsync(state, request.ConfirmWarnings, cancellationToken).ConfigureAwait(false);
 
@@ -437,7 +465,7 @@ internal sealed class ValidateCashDocumentHandler(ICashDocumentStore store, ICas
     {
         var doc = state.Document;
         var lines = state.Lines.Select(l => new TreasuryMovementLine(l.Id, l.OperationTypeCode, l.Amount, l.AmountRon, l.SettlementRef,
-            l.CounterTreasuryAccountId)).ToList();
+            l.CounterTreasuryAccountId, l.CostCenterId, l.ProjectId, l.GlAccountCode)).ToList();
         var total = Money.ParseOptional(doc.TotalAmount) ?? 0;
         var totalRon = Money.ParseOptional(doc.TotalAmountRon) ?? 0;
         var rate = decimal.Parse(doc.ExchangeRate, System.Globalization.CultureInfo.InvariantCulture);

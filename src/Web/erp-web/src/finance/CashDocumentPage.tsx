@@ -38,6 +38,9 @@ const lineSchema = z.object({
   counterTreasuryAccountId: z.number().nullable(),
   settlementRef: z.string().trim(),
   note: z.string().trim(),
+  glAccountCode: z.string().trim().refine((v) => v === '' || /^[0-9]{3,6}(\.[0-9A-Za-z]{1,10})?$/.test(v), t('treasury.validation.gl')),
+  costCenterId: z.number().nullable(),
+  projectId: z.number().nullable(),
 });
 
 const documentSchema = z
@@ -73,7 +76,8 @@ type DocumentValues = z.output<typeof documentSchema>;
 
 const fields = ['kind', 'documentDate', 'partnerId', 'employeeId', 'personName', 'personIdDocument', 'description', 'openingAmount'];
 
-const emptyLine = { operationTypeId: null, amount: '', counterTreasuryAccountId: null, settlementRef: '', note: '' };
+const emptyLine = { operationTypeId: null, amount: '', counterTreasuryAccountId: null, settlementRef: '', note: '', glAccountCode: '', costCenterId: null,
+  projectId: null };
 
 function defaultsFor(document: CashDocumentDetail | undefined, kind: number, accountId: number, day: string): DocumentInput {
   if (document === undefined) {
@@ -87,7 +91,8 @@ function defaultsFor(document: CashDocumentDetail | undefined, kind: number, acc
     partnerId: document.partnerId ?? null, employeeId: document.employeeId ?? null, personName: document.personName ?? '', personIdDocument: '',
     description: document.description ?? '', openingAmount: document.kind === CashKind.OpeningBalance ? document.totalAmount.replace('.', ',') : '',
     lines: document.lines.map((l) => ({ operationTypeId: l.operationTypeId, amount: l.amount.replace('.', ','),
-      counterTreasuryAccountId: l.counterTreasuryAccountId ?? null, settlementRef: l.settlementRef ?? '', note: l.note ?? '' })),
+      counterTreasuryAccountId: l.counterTreasuryAccountId ?? null, settlementRef: l.settlementRef ?? '', note: l.note ?? '',
+      glAccountCode: l.glAccountCode ?? '', costCenterId: l.costCenterId ?? null, projectId: l.projectId ?? null })),
   };
 }
 
@@ -107,8 +112,8 @@ export function toCashBody(values: DocumentValues, document: CashDocumentDetail 
     description: values.description === '' ? null : values.description,
     openingAmount: opening ? values.openingAmount.replace(',', '.') : null,
     lines: opening ? [] : values.lines.map((l) => ({ operationTypeId: l.operationTypeId ?? 0, amount: l.amount,
-      counterTreasuryAccountId: l.counterTreasuryAccountId, settlementRef: l.settlementRef === '' ? null : l.settlementRef, costCenterId: null,
-      projectId: null, note: l.note === '' ? null : l.note })),
+      counterTreasuryAccountId: l.counterTreasuryAccountId, settlementRef: l.settlementRef === '' ? null : l.settlementRef, costCenterId: l.costCenterId,
+      projectId: l.projectId, note: l.note === '' ? null : l.note, glAccountCode: l.glAccountCode === '' ? null : l.glAccountCode })),
   };
 }
 
@@ -186,6 +191,12 @@ function CashDocumentForm({ document, lookups, kind: initialKind, accountId, day
     return payer === 'partner' && watchedPartner != null && (kindOf === 1 || kindOf === 2) ? kindOf : undefined;
   };
   const needsCounter = (index: number) => lookups.operationTypes.find((o) => o.id === watchedLines[index]?.operationTypeId)?.requiresCounterAccount === true;
+  // Contul contabil pe linie (C2 3.3): obligatoriu cand tipul nu are cont corespondent (alte incasari / plati); altfel il inlocuieste pe al tipului.
+  const typeAccount = (index: number) => lookups.operationTypes.find((o) => o.id === watchedLines[index]?.operationTypeId)?.counterGlAccountCode ?? undefined;
+  const dimensionOptions = (type: string): Option[] => lookups.dimensions.filter((d) => d.dimensionType === type)
+    .map((d) => ({ value: String(d.id), text: `${d.code} · ${d.name}` }));
+  const costCenters = useMemo(() => dimensionOptions('COST_CENTER'), [lookups.dimensions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const projects = useMemo(() => dimensionOptions('PROJECT'), [lookups.dimensions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: cashKeys.all });
@@ -366,6 +377,8 @@ function CashDocumentForm({ document, lookups, kind: initialKind, accountId, day
                       <th scope="col">{t('cash.line.operation')}</th>
                       <th scope="col">{t('cash.line.counter')}</th>
                       <th scope="col">{t('cash.line.settlement')}</th>
+                      <th scope="col">{t('cash.line.costCenter')}</th>
+                      <th scope="col">{t('cash.line.project')}</th>
                       <th scope="col" className="num">{t('cash.line.amount')}</th>
                       <th scope="col"><span className="sr-only">{t('treasury.cashiers.remove')}</span></th>
                     </tr>
@@ -381,12 +394,23 @@ function CashDocumentForm({ document, lookups, kind: initialKind, accountId, day
                           {needsCounter(index) ? (
                             <SelectField control={form.control} name={`lines.${index}.counterTreasuryAccountId`} label={t('cash.line.counter')}
                               options={counterAccounts} numeric className="compact" />
-                          ) : <span className="muted">{t('common.none')}</span>}
+                          ) : (
+                            <>
+                              <TextField control={form.control} name={`lines.${index}.glAccountCode`}
+                                label={typeAccount(index) === undefined && watchedLines[index]?.operationTypeId != null ? `${t('cash.line.gl')} *` : t('cash.line.gl')}
+                                className="compact" />
+                              {typeAccount(index) !== undefined && <span className="muted small">{t('cash.line.glDefault', { symbol: typeAccount(index) ?? '' })}</span>}
+                            </>
+                          )}
                         </td>
                         <td>{invoiceRole(index) !== undefined && watchedPartner != null
                           ? <InvoicePicker control={form.control} name={`lines.${index}.settlementRef`} partnerId={watchedPartner} role={invoiceRole(index) ?? 1}
                             label={t('cash.line.settlement')} className="compact" />
                           : <TextField control={form.control} name={`lines.${index}.settlementRef`} label={t('cash.line.settlement')} className="compact" />}</td>
+                        <td><SelectField control={form.control} name={`lines.${index}.costCenterId`} label={t('cash.line.costCenter')} options={costCenters}
+                          allowEmpty={t('common.none')} numeric className="compact" /></td>
+                        <td><SelectField control={form.control} name={`lines.${index}.projectId`} label={t('cash.line.project')} options={projects}
+                          allowEmpty={t('common.none')} numeric className="compact" /></td>
                         <td><TextField control={form.control} name={`lines.${index}.amount`} label={t('cash.line.amount')} className="compact num" /></td>
                         <td>{canEdit && lines.length > 1 && (
                           <button type="button" className="btn ghost small" onClick={() => remove(index)}>{t('treasury.cashiers.remove')}</button>)}</td>

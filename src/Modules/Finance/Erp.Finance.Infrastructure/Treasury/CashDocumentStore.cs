@@ -23,10 +23,11 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
             .Select(a => new CashAccountOptionDto(a.Id, a.Code, a.Name, a.CurrencyCode.Trim(), a.CanValidate)).ToList();
         var types = (await grid.ReadAsync<OperationRow>().ConfigureAwait(false))
             .Select(t => new CashOperationTypeDto(t.Id, t.Code, t.Name, (CashDirection)t.Direction, t.RequiresPartner, t.RequiresEmployee,
-                t.RequiresCounterAccount, t.CashLimitCategory) { SettlementKind = t.SettlementKind }).ToList();
+                t.RequiresCounterAccount, t.CashLimitCategory) { SettlementKind = t.SettlementKind, CounterGlAccountCode = t.CounterGlAccountCode }).ToList();
         var counter = (await grid.ReadAsync<TreasuryOptionDto>().ConfigureAwait(false)).ToList();
         var employees = (await grid.ReadAsync<CashEmployeeOptionDto>().ConfigureAwait(false)).ToList();
-        return new CashDeskLookupsDto(accounts, types, counter, employees);
+        var dimensions = (await grid.ReadAsync<CashDimensionOptionDto>().ConfigureAwait(false)).ToList();
+        return new CashDeskLookupsDto(accounts, types, counter, employees, dimensions);
     }
 
     public async Task<(CashDaySummaryDto? Day, IReadOnlyList<CashDayDocumentDto> Documents)> GetDayAsync(int companyId, int treasuryAccountId, DateOnly day,
@@ -74,11 +75,11 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
             h.ReversedByNumber, h.ValidatedAt, h.ValidatedByName, h.CreatedAt, h.ModifiedAt, h.ModifiedByName,
             lines.Select(l => new CashDocumentLineDto(l.Id, l.LineNumber, l.TreasuryOperationTypeId, l.OperationTypeCode, l.OperationTypeName,
                 (CashDirection)l.Direction, Money.Format(l.Amount), Money.Format(l.AmountRon), l.CounterTreasuryAccountId, l.CounterTreasuryAccountCode,
-                l.SettlementRef, l.CostCenterId, l.ProjectId, l.Note)).ToList(),
+                l.SettlementRef, l.CostCenterId, l.ProjectId, l.Note, l.GlAccountCode)).ToList(),
             h.RowVersion);
         return new CashDocumentState(document, h.BranchId, h.ReceiptSeriesId, h.CashInSeriesId, h.CashOutSeriesId, h.PartnerType,
             lines.Select(l => new CashLineState(l.Id, l.OperationTypeCode, l.CashLimitCategory, l.Amount, l.AmountRon, l.SettlementRef,
-                l.CounterTreasuryAccountId)).ToList(), h.CashAdvanceId, h.AdvancePurpose, Day(h.AdvanceDueDate), h.ExpenseReportId);
+                l.CounterTreasuryAccountId, l.CostCenterId, l.ProjectId, l.GlAccountCode, l.OperationCounterGlAccountCode)).ToList(), h.CashAdvanceId, h.AdvancePurpose, Day(h.AdvanceDueDate), h.ExpenseReportId);
     }
 
     public Task<bool> IsAssignedAsync(int treasuryAccountId, int userId, DateOnly day, bool forValidation, CancellationToken ct) =>
@@ -99,11 +100,12 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
         lines.Columns.Add("CostCenterId", typeof(int));
         lines.Columns.Add("ProjectId", typeof(int));
         lines.Columns.Add("Note", typeof(string));
+        lines.Columns.Add("GlAccountCode", typeof(string));
         foreach (var l in document.Lines)
         {
             lines.Rows.Add(l.LineNumber, l.OperationTypeId, l.Amount, l.AmountRon, (object?)l.CounterTreasuryAccountId ?? DBNull.Value,
                 (object?)l.SettlementRef ?? DBNull.Value, (object?)l.CostCenterId ?? DBNull.Value, (object?)l.ProjectId ?? DBNull.Value,
-                (object?)l.Note ?? DBNull.Value);
+                (object?)l.Note ?? DBNull.Value, (object?)l.GlAccountCode ?? DBNull.Value);
         }
 
         return session.Connection.QuerySingleAsync<FinanceSaved>(Proc("fin.usp_CashDocument_Save", new
@@ -157,7 +159,7 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
     private sealed record AccountRow(int Id, string Code, string Name, string CurrencyCode, bool CanValidate);
 
     private sealed record OperationRow(int Id, string Code, string Name, byte Direction, bool RequiresPartner, bool RequiresEmployee,
-        bool RequiresCounterAccount, string? CashLimitCategory, byte SettlementKind);
+        bool RequiresCounterAccount, string? CashLimitCategory, byte SettlementKind, string? CounterGlAccountCode);
 
     private sealed record DayRow(int TreasuryAccountId, string Code, string Name, string CurrencyCode, decimal? MaxClosingBalance, DateTime Day,
         decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance, byte DayStatus, DateTime? ClosedAt, DateTime? FirstOpenDay,
@@ -176,7 +178,7 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
 
     private sealed record LineRow(long Id, short LineNumber, int TreasuryOperationTypeId, string OperationTypeCode, string OperationTypeName, byte Direction,
         string? CashLimitCategory, decimal Amount, decimal AmountRon, int? CounterTreasuryAccountId, string? CounterTreasuryAccountCode,
-        string? SettlementRef, int? CostCenterId, int? ProjectId, string? Note);
+        string? SettlementRef, int? CostCenterId, int? ProjectId, string? Note, string? GlAccountCode, string? OperationCounterGlAccountCode);
 }
 
 /// <summary>

@@ -83,6 +83,28 @@ public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Equal(PostingFailureReason.ClosedPeriod, late.Reason);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C2-3.3")]
+    public async Task A_cash_line_brings_its_own_account_and_cost_center_to_the_entry()
+    {
+        // Alte incasari (tip fara cont corespondent): contul ales pe linie e primul nivel din lant, iar centrul de cost al liniei trece pe nota.
+        var center = await CostCenter();
+        var cash = await Query<int>("""
+            INSERT INTO fin.TreasuryAccount (CompanyId, Code, Name, Kind, CurrencyCode, GlAccountCode, CreatedBy)
+            VALUES (@Company, @Code, N'Casa diverse', 2, 'RON', '5311', 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Company = Database.CompanyId, Code = Unique("CASA-") });
+        var receipt = new IncasareInregistrata(cash, TreasuryAccountKind.Cash, "Finance.CashIn", 1, "DI 1", Day, null, null, "RON", 1m, 100m, 100m,
+            [new TreasuryMovementLine(1, "INC-DIVERSE", 100m, 100m, null, null, center, null, "7588")]) { CompanyId = Database.CompanyId };
+
+        var posted = await Post(PostingAdapters.Receipt(receipt));
+
+        Assert.True(posted.Posted, posted.Details);
+        var lines = await Lines(posted.EntryId!.Value);
+        Assert.Contains(("5311", (byte)1, 100m, (int?)null, (int?)null), lines);
+        Assert.Contains(("7588", (byte)2, 100m, (int?)null, (int?)center), lines);
+    }
+
     private Task<PostingOutcome> Post(PostingRequest request) => InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(request, Ct));
 
     private async Task<List<(string, byte, decimal, int?, int?)>> Lines(long entryId)
