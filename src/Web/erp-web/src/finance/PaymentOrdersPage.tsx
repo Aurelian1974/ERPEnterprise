@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import { useOutletContext } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -80,9 +80,15 @@ export function PaymentOrdersPage() {
           {openBatch !== undefined && openBatch.orderCount > 0 && can('Fin.PaymentOrder.Export') && (
             <button type="button" className="btn ghost" onClick={() => void exportBatch()}><Download size={14} aria-hidden="true" /> {t('order.exportBatch', { batch: openBatch.number ?? '' })}</button>
           )}
-          {can('Fin.PaymentOrder.Create') && <button type="button" className="btn primary" onClick={() => setSelected('new')}>{t('order.new')}</button>}
+          {can('Fin.PaymentOrder.Create') && (
+            <button type="button" className="btn primary" disabled={account === undefined} onClick={() => setSelected('new')}>{t('order.new')}</button>
+          )}
         </div>
       </div>
+      {/* Ordinul se emite dintr-un cont de trezorerie de tip Bancă (F2 3.1); fără el, formularul nu are din ce cont să plece. */}
+      {accounts.data !== undefined && bankAccounts.length === 0 && (
+        <div className="banner warn">{t('order.noBankAccount')} <Link to="/finante/trezorerie/conturi">{t('order.noBankAccountLink')}</Link></div>
+      )}
       <div className="split cash-document bank-split">
         <section className="card" aria-label={t('order.title')}>
           <div className="chips-row" role="group" aria-label={t('order.filter.label')}>
@@ -132,7 +138,7 @@ export function PaymentOrdersPage() {
         </section>
         <aside className="card cash-side">
           {selected === 'new' && account !== undefined
-            ? <NewOrder accountId={account} onCreated={(id) => setSelected(id)} onCancel={() => setSelected(undefined)} />
+            ? <OrderForm accountId={account} onSaved={(id) => setSelected(id)} onCancel={() => setSelected(undefined)} />
             : typeof current === 'number' ? <OrderPanel key={current} id={current} accountId={account ?? 0} openBatch={openBatch} can={can} />
               : <p className="muted">{t('order.pick')}</p>}
         </aside>
@@ -146,9 +152,14 @@ function OrderPanel({ id, accountId, openBatch, can }: { readonly id: number; re
   const query = usePaymentOrder(id);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
+  const [editing, setEditing] = useState(false);
   const order = query.data;
   if (order === undefined) {
     return <p role="status" className="muted">{query.isError ? query.error.message : t('app.loading')}</p>;
+  }
+  // Ciorna se modifica (F2 3.4); dupa validare OP-ul e doar citire si se corecteaza prin storno.
+  if (editing && order.status === OrderStatus.Draft) {
+    return <OrderForm accountId={accountId} order={order} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />;
   }
 
   const run = async (action: () => Promise<unknown>, done: Parameters<typeof t>[0]) => {
@@ -212,6 +223,9 @@ function OrderPanel({ id, accountId, openBatch, can }: { readonly id: number; re
           <button type="button" className="btn ghost" onClick={() => { if (window.confirm(t('order.confirmDelete'))) void run(() => orderApi.remove(order.id, order.rowVersion), 'order.deleted'); }}>
             {t('order.delete')}</button>
         )}
+        {order.status === OrderStatus.Draft && can('Fin.PaymentOrder.Create') && (
+          <button type="button" className="btn" onClick={() => setEditing(true)}>{t('order.edit')}</button>
+        )}
         {validated && unconfirmed && can('Fin.PaymentOrder.Reverse') && (
           <button type="button" className="btn ghost" onClick={() => { if (window.confirm(t('order.confirmReverse'))) void run(() => orderApi.reverse(order.id, order.rowVersion), 'order.reversed'); }}>
             {t('order.reverse')}</button>
@@ -261,14 +275,33 @@ interface NewOrderForm {
   beneficiaryFiscalCode: string;
 }
 
-function NewOrder({ accountId, onCreated, onCancel }: { readonly accountId: number; readonly onCreated: (id: number) => void; readonly onCancel: () => void }) {
+/** Valorile formularului: din ciorna modificată (prima linie) sau goale pentru un OP nou. */
+function orderDefaults(order: PaymentOrderDetail | undefined): NewOrderForm {
+  const today = isoToRo(new Date().toISOString().slice(0, 10));
+  if (order === undefined) {
+    return { partnerId: null, partnerBankAccountId: null, purpose: 1, documentDate: today, requestedExecutionDate: today, isUrgent: false, operationTypeId: 0,
+      amount: '', settlementRef: '', budgetObligationRef: '', beneficiaryFiscalCode: '' };
+  }
+  const first = order.lines[0];
+  return { partnerId: order.partnerId ?? null, partnerBankAccountId: order.partnerBankAccountId ?? null, purpose: order.purpose,
+    documentDate: isoToRo(order.documentDate), requestedExecutionDate: isoToRo(order.requestedExecutionDate), isUrgent: order.isUrgent,
+    operationTypeId: first?.operationTypeId ?? 0, amount: (first?.amount ?? '').replace('.', ','), settlementRef: first?.settlementRef ?? '',
+    budgetObligationRef: order.budgetObligationRef ?? '', beneficiaryFiscalCode: order.beneficiaryFiscalCode ?? '' };
+}
+
+/**
+ * OP nou sau ciorna modificată (F2 3.4). Formularul editează beneficiarul-partener și prima linie; la modificare, celelalte linii, beneficiarul
+ * cu IBAN liber (fără partener), angajatul și informațiile de plată rămân cum erau.
+ */
+function OrderForm({ accountId, order, onSaved, onCancel }: { readonly accountId: number; readonly order?: PaymentOrderDetail;
+  readonly onSaved: (id: number) => void; readonly onCancel: () => void }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const lookups = useBankReconciliation(accountId);
   const types = (lookups.data?.operationTypes ?? []).filter((ty) => ty.direction === 2 || ty.direction === 3);
-  const today = isoToRo(new Date().toISOString().slice(0, 10));
-  const form = useForm<NewOrderForm>({ defaultValues: { partnerId: null, partnerBankAccountId: null, purpose: 1, documentDate: today, requestedExecutionDate: today,
-    isUrgent: false, operationTypeId: 0, amount: '', settlementRef: '', budgetObligationRef: '', beneficiaryFiscalCode: '' } });
+  const form = useForm<NewOrderForm>({ defaultValues: orderDefaults(order) });
+  const partnerCurrent = useMemo<Option | undefined>(() => order?.partnerId == null ? undefined
+    : { value: String(order.partnerId), text: order.partnerName ?? order.beneficiaryName }, [order]);
   const partnerId = useWatch({ control: form.control, name: 'partnerId' });
   const partner = useQuery({
     queryKey: ['core', 'partners', 'detail', partnerId ?? 0],
@@ -290,18 +323,28 @@ function NewOrder({ accountId, onCreated, onCancel }: { readonly accountId: numb
       setError(t('order.invalidForm'));
       return;
     }
+    // Contul ales trebuie să fie al partenerului curent (la schimbarea partenerului se ia contul lui implicit).
+    const chosen = bankAccounts.some((b) => b.id === v.partnerBankAccountId) ? v.partnerBankAccountId : null;
+    const partnerBankAccountId = v.partnerId === null ? null : chosen ?? bankAccounts.find((b) => b.isDefault)?.id ?? bankAccounts[0]?.id ?? null;
+    // Beneficiarul fără fișă (IBAN liber) se păstrează la modificare dacă nu s-a ales un partener.
+    const free = v.partnerId === null && order !== undefined && order.isFreeIban;
+    const first = order?.lines[0];
+    const rest = (order?.lines ?? []).slice(1).map((l) => ({ operationTypeId: l.operationTypeId, amount: l.amount, settlementRef: l.settlementRef ?? null,
+      costCenterId: l.costCenterId ?? null, projectId: l.projectId ?? null }));
     try {
       const saved = await orderApi.save({
-        id: null, treasuryAccountId: accountId, documentDate, requestedExecutionDate: execution, isUrgent: v.isUrgent, purpose: v.purpose,
-        partnerId: v.partnerId, employeeId: null, partnerBankAccountId: v.partnerBankAccountId ?? bankAccounts.find((b) => b.isDefault)?.id ?? bankAccounts[0]?.id ?? null,
-        beneficiaryName: null, beneficiaryIban: null, beneficiaryBic: null, beneficiaryFiscalCode: v.beneficiaryFiscalCode.trim() === '' ? null : v.beneficiaryFiscalCode.trim(),
-        remittanceInfo: null, budgetObligationRef: v.budgetObligationRef.trim() === '' ? null : v.budgetObligationRef.trim(),
-        lines: [{ operationTypeId: typeId, amount, settlementRef: v.settlementRef.trim() === '' ? null : v.settlementRef.trim(), costCenterId: null, projectId: null }],
-        rowVersion: null,
+        id: order?.id ?? null, treasuryAccountId: accountId, documentDate, requestedExecutionDate: execution, isUrgent: v.isUrgent, purpose: v.purpose,
+        partnerId: v.partnerId, employeeId: v.partnerId === null ? order?.employeeId ?? null : null, partnerBankAccountId,
+        beneficiaryName: free ? order.beneficiaryName : null, beneficiaryIban: free ? order.beneficiaryIban : null, beneficiaryBic: free ? order.beneficiaryBic ?? null : null,
+        beneficiaryFiscalCode: v.beneficiaryFiscalCode.trim() === '' ? null : v.beneficiaryFiscalCode.trim(),
+        remittanceInfo: order?.remittanceInfo ?? null, budgetObligationRef: v.budgetObligationRef.trim() === '' ? null : v.budgetObligationRef.trim(),
+        lines: [{ operationTypeId: typeId, amount, settlementRef: v.settlementRef.trim() === '' ? null : v.settlementRef.trim(),
+          costCenterId: first?.costCenterId ?? null, projectId: first?.projectId ?? null }, ...rest],
+        rowVersion: order?.rowVersion ?? null,
       });
       notify(t('order.saved'));
       await queryClient.invalidateQueries({ queryKey: orderKeys.all });
-      onCreated(saved.id);
+      onSaved(saved.id);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -309,8 +352,9 @@ function NewOrder({ accountId, onCreated, onCancel }: { readonly accountId: numb
 
   return (
     <form className="bank-line settings-form" onSubmit={(e) => void submit(e)}>
-      <h2>{t('order.newTitle')}</h2>
-      <SearchSelectField control={form.control} name="partnerId" label={t('order.beneficiary')} current={undefined} search={searchPartners} />
+      <h2>{order === undefined ? t('order.newTitle') : t('order.editTitle', { number: order.number ?? t('order.noNumber') })}</h2>
+      <SearchSelectField control={form.control} name="partnerId" label={t('order.beneficiary')} current={partnerCurrent} search={searchPartners} />
+      {order !== undefined && order.lines.length > 1 && <p className="muted small">{t('order.editMoreLines', { count: order.lines.length - 1 })}</p>}
       <label>{t('order.iban')}
         <select className="cell-input" value={values.partnerBankAccountId ?? ''} disabled={bankAccounts.length === 0}
           onChange={(e) => form.setValue('partnerBankAccountId', e.target.value === '' ? null : Number(e.target.value))}>
