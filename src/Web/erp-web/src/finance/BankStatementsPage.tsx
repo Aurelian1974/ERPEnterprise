@@ -7,8 +7,8 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
-import { bankApi, bankKeys, Continuity, sourceLabel, StatementStatus, statementStatusLabel, useBankAccounts, useBankStatements, type BankImportResult,
-  type BankStatementItem } from './bankApi';
+import { bankApi, bankKeys, Continuity, lineStatusLabel, lineStatusPill, sourceLabel, StatementStatus, statementStatusLabel, useBankAccounts, useBankStatement,
+  useBankStatements, type BankImportResult, type BankStatementItem } from './bankApi';
 import { formatAmount } from './cashApi';
 
 /**
@@ -23,6 +23,7 @@ export function BankStatementsPage() {
   const list = useBankStatements(account);
   const bankAccounts = useMemo(() => accounts.data ?? [], [accounts.data]);
   const [last, setLast] = useState<BankImportResult | undefined>();
+  const [selected, setSelected] = useState<number | undefined>();
   const statements = (list.data ?? []).filter((s) => !openOnly || s.lineCount > s.validatedCount);
   const gaps = statements.filter((s) => s.continuityStatus === Continuity.Gap);
   const canImport = user.permissions.includes('Fin.BankStatement.Import');
@@ -67,7 +68,8 @@ export function BankStatementsPage() {
                 </tr>
               </thead>
               <tbody>
-                {statements.map((s) => <StatementRow key={s.id} statement={s} canAccept={user.permissions.includes('Fin.BankStatement.AcceptGap')} />)}
+                {statements.map((s) => <StatementRow key={s.id} statement={s} canAccept={user.permissions.includes('Fin.BankStatement.AcceptGap')}
+                  current={s.id === selected} onSelect={() => setSelected(s.id === selected ? undefined : s.id)} />)}
               </tbody>
             </table>
           )}
@@ -80,11 +82,64 @@ export function BankStatementsPage() {
           {last !== undefined && <LastImport result={last} />}
         </aside>
       </div>
+      {selected !== undefined && <StatementDetail key={selected} id={selected} onClose={() => setSelected(undefined)} />}
     </div>
   );
 }
 
-function StatementRow({ statement: s, canAccept }: { readonly statement: BankStatementItem; readonly canAccept: boolean }) {
+/** Detaliul unui extras importat: datele fișierului și toate liniile, validate sau nu (datele băncii sunt doar citire, F2 2 regula 1). */
+function StatementDetail({ id, onClose }: { readonly id: number; readonly onClose: () => void }) {
+  const query = useBankStatement(id);
+  const data = query.data;
+  if (data === undefined) {
+    return <section className="card"><p role="status" className="muted">{query.isError ? query.error.message : t('app.loading')}</p></section>;
+  }
+  const s = data.statement;
+  return (
+    <section className="card" aria-label={t('bank.detail.title')}>
+      <div className="panel-head">
+        <div>
+          <h2>{t('bank.detail.heading', { account: s.accountCode, number: s.statementNo ?? String(s.id), date: isoToRo(s.statementDate) })}</h2>
+          <div className="muted small">{[data.fileName, `${formatAmount(s.openingBalance)} → ${formatAmount(s.closingBalance)} ${s.currencyCode}`]
+            .filter(Boolean).join(' · ')}</div>
+        </div>
+        <div className="actions">
+          <Link to={`/finante/banca/extras-de-cont?cont=${s.treasuryAccountId}`} className="btn ghost">{t('bank.openReconcile')}</Link>
+          <button type="button" className="btn ghost" onClick={onClose}>{t('bank.detail.close')}</button>
+        </div>
+      </div>
+      {data.lines.length === 0 ? <p className="muted">{t('bank.detail.noLines')}</p> : (
+        <table className="partner-list cash-list">
+          <thead>
+            <tr>
+              <th scope="col">{t('bank.col.date')}</th>
+              <th scope="col">{t('bank.detail.counterparty')}</th>
+              <th scope="col">{t('bank.detail.details')}</th>
+              <th scope="col" className="num">{t('bank.col.amount')}</th>
+              <th scope="col">{t('bank.col.status')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.lines.map((l) => (
+              <tr key={l.id}>
+                <td className="small">{isoToRo(l.bookingDate)}</td>
+                <td>{l.partnerName ?? l.counterpartyName ?? '—'}
+                  {l.counterpartyIban != null && <div className="muted small mono">{l.counterpartyIban}</div>}</td>
+                <td className="small">{l.remittanceInfo ?? '—'}
+                  <div className="muted small mono">{[l.bankReference, l.endToEndId].filter((x) => x != null && x !== '').join(' · ')}</div></td>
+                <td className={Number(l.amount) < 0 ? 'num neg' : 'num'}>{formatAmount(l.amount)}</td>
+                <td><span className={lineStatusPill(l.matchStatus)}>{t(lineStatusLabel(l.matchStatus))}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+function StatementRow({ statement: s, canAccept, current, onSelect }: { readonly statement: BankStatementItem; readonly canAccept: boolean;
+  readonly current: boolean; readonly onSelect: () => void }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const open = s.lineCount - s.validatedCount;
@@ -102,9 +157,10 @@ function StatementRow({ statement: s, canAccept }: { readonly statement: BankSta
     }
   };
   return (
-    <tr>
+    <tr className={current ? 'current' : undefined} onClick={onSelect}>
       <td>
-        <strong>{s.accountCode}</strong>
+        <button type="button" className="row-link" aria-current={current ? 'true' : undefined} aria-expanded={current}
+          onClick={(e) => { e.stopPropagation(); onSelect(); }}>{s.accountCode}</button>
         <div className="muted small">{[s.statementNo === null || s.statementNo === undefined ? undefined : `nr. ${s.statementNo}`, sourceLabel(s.source)]
           .filter(Boolean).join(' · ')}</div>
       </td>

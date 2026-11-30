@@ -98,6 +98,7 @@ export const bankKeys = {
   statements: (accountId: number | undefined) => ['finance', 'bank', 'statements', accountId ?? 0] as const,
   reconciliation: (accountId: number) => ['finance', 'bank', 'reconciliation', accountId] as const,
   line: (id: number) => ['finance', 'bank', 'line', id] as const,
+  statement: (id: number) => ['finance', 'bank', 'statement', id] as const,
 };
 
 export type BankAccountOption = components['schemas']['BankAccountLookupDto'];
@@ -118,6 +119,15 @@ export function useBankStatements(accountId: number | undefined) {
       signal,
     })),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Un extras importat, cu toate liniile lui (validate sau nu), pentru vizualizare (F2 3.3). */
+export function useBankStatement(id: number | undefined) {
+  return useQuery({
+    queryKey: bankKeys.statement(id ?? 0),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/bank-statements/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+    enabled: id !== undefined,
   });
 }
 
