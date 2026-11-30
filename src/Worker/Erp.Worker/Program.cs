@@ -13,6 +13,10 @@ using Microsoft.Data.SqlClient;
 // In mediul Development, fara --instance-dir, configurarea vine din appsettings.Development.json / user-secrets.
 var builder = Host.CreateApplicationBuilder(args);
 var development = builder.Environment.IsDevelopment();
+// AddErpMediator inregistreaza toti handlerii modulelor, dar Worker-ul trimite doar comenzile joburilor. Handlerii ecranelor depind de servicii
+// care exista doar in Erp.Host (Identity, profilul utilizatorului, protectia datelor personale din straturile Api), deci validarea la pornire
+// (implicita in Development) ar opri Worker-ul pentru handleri pe care nu ii ruleaza; scope-urile raman verificate.
+builder.ConfigureContainer(new DefaultServiceProviderFactory(new ServiceProviderOptions { ValidateScopes = development, ValidateOnBuild = false }));
 var instanceDirectory = builder.Configuration["instance-dir"];
 if (instanceDirectory is not null)
 {

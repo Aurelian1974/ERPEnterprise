@@ -40,5 +40,8 @@ export default defineConfig({
     // tests/ pastreaza verificarile care citesc fisiere (tema, UI-14): au nevoie de API-ul Node, nu de DOM.
     include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.ts'],
     css: false,
+    // Pe Windows cu Node 26, pool-ul implicit (forks, izolat) pica intermitent la incarcarea fisierului de test („reading 'config'” in
+    // describe); vmThreads pastreaza izolarea pe fisier si e stabil.
+    pool: 'vmThreads',
   },
 });
