@@ -6,7 +6,7 @@ BEGIN
     -- Fisa unui cont de trezorerie al firmei (macheta f1-01) si casierii lui. Un cont al altei firme nu se intoarce.
     SET NOCOUNT ON;
 
-    SELECT a.Id, a.CompanyId, a.Kind, a.Code, a.Name, a.BranchId, a.CurrencyCode, a.CompanyBankAccountId, a.GlAccountCode, a.ResponsibleUserId,
+    SELECT a.Id, a.CompanyId, a.Kind, a.Code, a.Name, a.BranchId, a.LocationId, a.CurrencyCode, a.CompanyBankAccountId, a.GlAccountCode, a.ResponsibleUserId,
            a.ReceiptSeriesId, a.CashInSeriesId, a.CashOutSeriesId, a.MaxClosingBalance, a.CloseMode, a.OpeningDate, a.IsActive,
            CAST(CASE WHEN EXISTS (SELECT 1 FROM fin.CashDocument AS d WHERE d.TreasuryAccountId = a.Id) THEN 1 ELSE 0 END AS bit) AS HasDocuments, a.CreatedAt, a.ModifiedAt, m.DisplayName AS ModifiedByName, a.RowVersion
     FROM fin.TreasuryAccount AS a

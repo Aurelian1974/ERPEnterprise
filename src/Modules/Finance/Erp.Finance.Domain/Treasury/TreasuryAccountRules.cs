@@ -34,9 +34,6 @@ public static class TreasuryAccountRules
     /// <summary>Banca si cardul cer contul bancar al firmei (IBAN-ul vine din Nucleu, nu se copiaza).</summary>
     public static bool RequiresBankAccount(TreasuryAccountKind kind) => kind is TreasuryAccountKind.Bank or TreasuryAccountKind.CompanyCard;
 
-    /// <summary>Casa cere punctul de lucru.</summary>
-    public static bool RequiresBranch(TreasuryAccountKind kind) => kind == TreasuryAccountKind.Cash;
-
     /// <summary>Doar casele au casieri, gestionar, serii de documente, plafon propriu si mod de inchidere a zilei.</summary>
     public static bool IsCash(TreasuryAccountKind kind) => kind == TreasuryAccountKind.Cash;
 }

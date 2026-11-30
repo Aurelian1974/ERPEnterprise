@@ -17,7 +17,7 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
             new { CompanyId = companyId, Search = search, IncludeInactive = includeInactive }, session.Transaction,
             commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
         .Select(r => new TreasuryAccountItemDto(r.Id, (TreasuryAccountKind)r.Kind, r.Code, r.Name, r.BranchId, r.BranchName, r.CurrencyCode.Trim(),
-            r.GlAccountCode, r.CompanyBankAccountId, r.BankName, r.Iban, r.IsActive, r.CashierCount))
+            r.GlAccountCode, r.CompanyBankAccountId, r.BankName, r.Iban, r.IsActive, r.CashierCount, r.LocationId, r.LocationName))
         .ToList();
 
     public async Task<TreasuryLookupsDto> GetLookupsAsync(int companyId, CancellationToken ct)
@@ -25,12 +25,13 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
         using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fin.usp_TreasuryAccount_Lookups",
             new { CompanyId = companyId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
         var branches = (await grid.ReadAsync<TreasuryOptionDto>().ConfigureAwait(false)).ToList();
+        var locations = (await grid.ReadAsync<TreasuryLocationOptionDto>().ConfigureAwait(false)).ToList();
         var banks = (await grid.ReadAsync<BankRow>().ConfigureAwait(false)).Select(b => new TreasuryBankAccountOptionDto(b.Id, b.Iban, b.BankName,
             b.CurrencyCode.Trim())).ToList();
         var currencies = (await grid.ReadAsync<string>().ConfigureAwait(false)).Select(c => c.Trim()).ToList();
         var users = (await grid.ReadAsync<TreasuryOptionDto>().ConfigureAwait(false)).ToList();
         var series = (await grid.ReadAsync<TreasurySeriesOptionDto>().ConfigureAwait(false)).ToList();
-        return new TreasuryLookupsDto(branches, banks, currencies, users, series);
+        return new TreasuryLookupsDto(branches, banks, currencies, users, series, locations);
     }
 
     public async Task<TreasuryAccountDetailDto?> GetAsync(int companyId, int id, CancellationToken ct)
@@ -49,7 +50,7 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
         return new TreasuryAccountDetailDto(row.Id, row.CompanyId, (TreasuryAccountKind)row.Kind, row.Code, row.Name, row.BranchId,
             row.CurrencyCode.Trim(), row.CompanyBankAccountId, row.GlAccountCode, row.ResponsibleUserId, row.ReceiptSeriesId, row.CashInSeriesId,
             row.CashOutSeriesId, Money.Format(row.MaxClosingBalance), (CashCloseMode)row.CloseMode, Date(row.OpeningDate), row.IsActive, row.HasDocuments,
-            row.CreatedAt, row.ModifiedAt, row.ModifiedByName, cashiers, row.RowVersion);
+            row.CreatedAt, row.ModifiedAt, row.ModifiedByName, cashiers, row.RowVersion, row.LocationId);
     }
 
     public Task<FinanceSaved> SaveAsync(TreasuryAccountRecord account, int userId, CancellationToken ct)
@@ -66,7 +67,7 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
 
         return session.Connection.QuerySingleAsync<FinanceSaved>(new CommandDefinition("fin.usp_TreasuryAccount_Save", new
         {
-            account.Id, account.CompanyId, Kind = (byte)account.Kind, account.Code, account.Name, account.BranchId,
+            account.Id, account.CompanyId, Kind = (byte)account.Kind, account.Code, account.Name, account.BranchId, account.LocationId,
             CurrencyCode = new DbString { Value = account.CurrencyCode, Length = 3, IsAnsi = true, IsFixedLength = true },
             account.CompanyBankAccountId, account.GlAccountCode, account.ResponsibleUserId, account.ReceiptSeriesId, account.CashInSeriesId,
             account.CashOutSeriesId, account.MaxClosingBalance, CloseMode = (byte)account.CloseMode, OpeningDate = DateTime(account.OpeningDate),
@@ -83,12 +84,12 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
 
     internal static DateTime? DateTime(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);
 
-    private sealed record ItemRow(int Id, byte Kind, string Code, string Name, int? BranchId, string? BranchName, string CurrencyCode,
-        string? GlAccountCode, int? CompanyBankAccountId, string? BankName, string? Iban, bool IsActive, int CashierCount);
+    private sealed record ItemRow(int Id, byte Kind, string Code, string Name, int? BranchId, string? BranchName, int? LocationId, string? LocationName,
+        string CurrencyCode, string? GlAccountCode, int? CompanyBankAccountId, string? BankName, string? Iban, bool IsActive, int CashierCount);
 
     private sealed record BankRow(int Id, string Iban, string BankName, string CurrencyCode);
 
-    private sealed record DetailRow(int Id, int CompanyId, byte Kind, string Code, string Name, int? BranchId, string CurrencyCode,
+    private sealed record DetailRow(int Id, int CompanyId, byte Kind, string Code, string Name, int? BranchId, int? LocationId, string CurrencyCode,
         int? CompanyBankAccountId, string? GlAccountCode, int? ResponsibleUserId, int? ReceiptSeriesId, int? CashInSeriesId, int? CashOutSeriesId,
         decimal? MaxClosingBalance, byte CloseMode, DateTime? OpeningDate, bool IsActive, bool HasDocuments, DateTime CreatedAt, DateTime? ModifiedAt,
         string? ModifiedByName, byte[] RowVersion);

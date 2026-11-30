@@ -53,7 +53,8 @@ Convenții pentru toate tabelele (02.01, secțiunea 3): coloane de audit `Create
 
 | Câmp | Tip | Reguli |
 | --- | --- | --- |
-| `CompanyId`, `BranchId` | FK | Firma obligatorie; punctul de lucru opțional (obligatoriu pentru case) |
+| `CompanyId`, `BranchId` | FK | Firma obligatorie; punctul de lucru opțional, și pentru case: o firmă fără puncte de lucru își are casa direct pe firmă (corectat pe 30.11.2026; inițial obligatoriu pentru case) |
+| `LocationId` | FK `core.Location` | Opțional (adăugat pe 30.11.2026): casa unei locații (magazin, depozit, șantier) a firmei. Cu locație, `BranchId` este punctul de lucru al locației (null dacă locația ține direct de firmă) |
 | `Code`, `Name` | text | Cod unic pe firmă, fără diferență de majuscule (`SQL-24`): `CASA-SEDIU`, `BT-RON` |
 | `Kind` | `tinyint` | 1 Bancă, 2 Casă, 3 Card de firmă, 4 Viramente interne (tranzit), 5 Acreditiv / depozit |
 | `CurrencyCode` | `char(3)` | O singură monedă; nu se schimbă după primul document |
@@ -386,7 +387,7 @@ internal sealed class ValidateCashDocumentHandler(
 
 | Tabel | Cheie primară | Chei unice / străine principale | Indecși suplimentari |
 | --- | --- | --- | --- |
-| `fin.TreasuryAccount` | `Id int` | UX `(CompanyId, CodeKey)`; FK `CompanyId`, `BranchId`, `CompanyBankAccountId`, `ResponsibleUserId`, cele trei serii | `(CompanyId, Kind, IsActive)` |
+| `fin.TreasuryAccount` | `Id int` | UX `(CompanyId, CodeKey)`; FK `CompanyId`, `BranchId`, `LocationId`, `CompanyBankAccountId`, `ResponsibleUserId`, cele trei serii | `(CompanyId, Kind, IsActive)` |
 | `fin.TreasuryAccountUser` | `Id int` | UQ `(TreasuryAccountId, UserId)`; FK | `UserId` |
 | `fin.TreasuryOperationType` | `Id int` | UX `CodeKey` | — |
 | `fin.CashDocument` | `Id int` | UX filtrat `(TreasuryAccountId, Kind, Number) WHERE Number IS NOT NULL`; UQ `PublicId`; FK `TreasuryAccountId`, `PartnerId`, `EmployeeId`, `CashRegisterDayId`, `ReversalOfId`, `CashAdvanceId`, `ExpenseReportId` | `(CompanyId, DocumentDate)` (`SQL-18`); `(PartnerId, DocumentDate)` INCLUDE `(TotalAmountRon, Status)` pentru plafoane; `(TreasuryAccountId, DocumentDate, Status)` |

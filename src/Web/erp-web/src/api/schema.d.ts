@@ -9280,6 +9280,8 @@ export interface components {
             cashiers: null | components["schemas"]["TreasuryCashierInput"][];
             /** Format: byte */
             rowVersion: null | string;
+            /** Format: int32 */
+            locationId?: null | number;
         };
         TreasuryAccountDetailDto: {
             /** Format: int32 */
@@ -9317,6 +9319,8 @@ export interface components {
             cashiers: components["schemas"]["TreasuryCashierDto"][];
             /** Format: byte */
             rowVersion: string;
+            /** Format: int32 */
+            locationId?: null | number;
         };
         TreasuryAccountItemDto: {
             /** Format: int32 */
@@ -9336,6 +9340,9 @@ export interface components {
             isActive: boolean;
             /** Format: int32 */
             cashierCount: number;
+            /** Format: int32 */
+            locationId?: null | number;
+            locationName?: null | string;
         };
         TreasuryAccountKind: number;
         TreasuryAccountPageDto: {
@@ -9374,6 +9381,15 @@ export interface components {
             currencies: string[];
             users: components["schemas"]["TreasuryOptionDto"][];
             series: components["schemas"]["TreasurySeriesOptionDto"][];
+            locations: components["schemas"]["TreasuryLocationOptionDto"][];
+        };
+        TreasuryLocationOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            branchId: null | number;
         };
         TreasuryOptionDto: {
             /** Format: int32 */

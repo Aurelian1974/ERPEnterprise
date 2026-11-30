@@ -8,10 +8,11 @@ BEGIN
     -- codului, pe denumire sau pe IBAN (sirul vine cu caracterele LIKE deja protejate).
     SET NOCOUNT ON;
 
-    SELECT a.Id, a.Kind, a.Code, a.Name, a.BranchId, b.Name AS BranchName, a.CurrencyCode, a.GlAccountCode, a.CompanyBankAccountId, ba.BankName, ba.Iban, a.IsActive,
+    SELECT a.Id, a.Kind, a.Code, a.Name, a.BranchId, b.Name AS BranchName, a.LocationId, l.Name AS LocationName, a.CurrencyCode, a.GlAccountCode, a.CompanyBankAccountId, ba.BankName, ba.Iban, a.IsActive,
            (SELECT COUNT(*) FROM fin.TreasuryAccountUser AS u WHERE u.TreasuryAccountId = a.Id) AS CashierCount
     FROM fin.TreasuryAccount AS a
     LEFT JOIN core.Branch AS b ON b.Id = a.BranchId
+    LEFT JOIN core.Location AS l ON l.Id = a.LocationId
     LEFT JOIN core.CompanyBankAccount AS ba ON ba.Id = a.CompanyBankAccountId
     WHERE a.CompanyId = @CompanyId
       AND (@IncludeInactive = 1 OR a.IsActive = 1)

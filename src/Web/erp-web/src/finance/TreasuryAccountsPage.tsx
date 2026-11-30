@@ -122,7 +122,7 @@ export function TreasuryAccountsPage() {
                           </button>
                           <div className="muted small">{item.iban == null ? item.name : `${item.bankName ?? ''} · ${item.iban}`}</div>
                         </td>
-                        <td className="small">{[item.glAccountCode, item.branchName].filter(Boolean).join(' · ') || t('common.none')}</td>
+                        <td className="small">{[item.glAccountCode, item.locationName ?? item.branchName].filter(Boolean).join(' · ') || t('common.none')}</td>
                         <td className="small">{item.currencyCode}</td>
                         <td>
                           <span className={item.isActive ? 'pill ok' : 'pill off'}>{item.isActive ? t('common.active') : t('common.inactive')}</span>
@@ -159,6 +159,7 @@ function TreasuryPanel({ accountId, lookups, canManage }: { readonly accountId: 
   }
   const data = account.data;
   const branch = lookups.branches.find((b) => b.id === data.branchId)?.name;
+  const location = lookups.locations.find((l) => l.id === data.locationId)?.name;
   return (
     <div className="company-panel">
       <div className="panel-head">
@@ -168,7 +169,7 @@ function TreasuryPanel({ accountId, lookups, canManage }: { readonly accountId: 
             <span className={data.isActive ? 'pill ok' : 'pill off'}>{data.isActive ? t('common.active') : t('common.inactive')}</span>
           </h2>
           <div className="muted">
-            {[`${t(kindLabel(data.kind))} ${data.currencyCode}`, branch, data.openingDate == null ? undefined
+            {[`${t(kindLabel(data.kind))} ${data.currencyCode}`, branch, location, data.openingDate == null ? undefined
               : t('treasury.since', { date: isoToRo(data.openingDate) })].filter(Boolean).join(' · ')}
           </div>
           {isCash(data.kind) && (
@@ -200,6 +201,7 @@ const treasurySchema = z
     code: required.max(30).regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,29}$/, t('treasury.validation.code')),
     name: required.max(200),
     branchId: z.number().nullable(),
+    locationId: z.number().nullable(),
     currencyCode: required,
     companyBankAccountId: z.number().nullable(),
     glAccountCode: z.string().trim().refine((v) => v === '' || /^[0-9]{3,6}(\.[0-9A-Za-z]{1,10})?$/.test(v), t('treasury.validation.gl')),
@@ -214,9 +216,6 @@ const treasurySchema = z
     cashiers: z.array(cashierSchema),
   })
   .superRefine((v, ctx) => {
-    if (isCash(v.kind) && v.branchId === null) {
-      ctx.addIssue({ code: 'custom', path: ['branchId'], message: t('treasury.validation.branch') });
-    }
     if (requiresBankAccount(v.kind) && v.companyBankAccountId === null) {
       ctx.addIssue({ code: 'custom', path: ['companyBankAccountId'], message: t('treasury.validation.bankAccount') });
     }
@@ -224,15 +223,16 @@ const treasurySchema = z
 type TreasuryInput = z.input<typeof treasurySchema>;
 type TreasuryValues = z.output<typeof treasurySchema>;
 
-const fields = ['kind', 'code', 'name', 'branchId', 'currencyCode', 'companyBankAccountId', 'glAccountCode', 'responsibleUserId', 'receiptSeriesId',
+const fields = ['kind', 'code', 'name', 'branchId', 'locationId', 'currencyCode', 'companyBankAccountId', 'glAccountCode', 'responsibleUserId', 'receiptSeriesId',
   'cashInSeriesId', 'cashOutSeriesId', 'maxClosingBalance', 'closeMode', 'openingDate', 'isActive'];
 
 function defaultsFor(account: TreasuryDetail | undefined): TreasuryInput {
   return account === undefined
-    ? { kind: TreasuryKind.Cash, code: '', name: '', branchId: null, currencyCode: 'RON', companyBankAccountId: null, glAccountCode: '',
+    ? { kind: TreasuryKind.Cash, code: '', name: '', branchId: null, locationId: null, currencyCode: 'RON', companyBankAccountId: null, glAccountCode: '',
         responsibleUserId: null, receiptSeriesId: null, cashInSeriesId: null, cashOutSeriesId: null, maxClosingBalance: '',
         closeMode: CloseMode.OnDemand, openingDate: '', isActive: true, cashiers: [] }
-    : { kind: account.kind, code: account.code, name: account.name, branchId: account.branchId ?? null, currencyCode: account.currencyCode,
+    : { kind: account.kind, code: account.code, name: account.name, branchId: account.branchId ?? null,
+        locationId: account.locationId ?? null, currencyCode: account.currencyCode,
         companyBankAccountId: account.companyBankAccountId ?? null, glAccountCode: account.glAccountCode ?? '',
         responsibleUserId: account.responsibleUserId ?? null, receiptSeriesId: account.receiptSeriesId ?? null,
         cashInSeriesId: account.cashInSeriesId ?? null, cashOutSeriesId: account.cashOutSeriesId ?? null,
@@ -252,6 +252,7 @@ export function toSaveBody(values: TreasuryValues, account: TreasuryDetail | und
     code: values.code,
     name: values.name,
     branchId: values.branchId,
+    locationId: values.locationId,
     currencyCode: values.currencyCode,
     companyBankAccountId: requiresBankAccount(values.kind) ? values.companyBankAccountId : null,
     glAccountCode: values.glAccountCode === '' ? null : values.glAccountCode,
@@ -290,10 +291,22 @@ function TreasuryForm({ account, lookups, canManage, onSaved, onCancel }: {
   const history = useTreasuryHistory(account?.id, tab === 'history');
   const kind = useWatch({ control: form.control, name: 'kind' });
   const currency = useWatch({ control: form.control, name: 'currencyCode' });
+  const locationId = useWatch({ control: form.control, name: 'locationId' });
   const cash = isCash(kind);
   const tabs = [...(['general'] as const), ...(cash ? (['cashiers'] as const) : []), ...(account === undefined ? [] : (['history'] as const))];
 
   const branches = useMemo<Option[]>(() => lookups.branches.map((b) => ({ value: String(b.id), text: b.name })), [lookups.branches]);
+  const locations = useMemo<Option[]>(() => lookups.locations.map((l) => ({ value: String(l.id),
+    text: [l.name, lookups.branches.find((b) => b.id === l.branchId)?.name].filter(Boolean).join(' · ') })), [lookups.locations, lookups.branches]);
+  // Casa apartine firmei, unui punct de lucru sau unei locatii (F1 3.1); cu locatie, punctul de lucru este cel al locatiei.
+  useEffect(() => {
+    if (locationId !== null) {
+      const branchId = lookups.locations.find((l) => l.id === locationId)?.branchId ?? null;
+      if (form.getValues('branchId') !== branchId) {
+        form.setValue('branchId', branchId, { shouldDirty: true });
+      }
+    }
+  }, [locationId, lookups.locations, form]);
   const currencies = useMemo<Option[]>(() => lookups.currencies.map((c) => ({ value: c, text: c })), [lookups.currencies]);
   const users = useMemo<Option[]>(() => lookups.users.map((u) => ({ value: String(u.id), text: u.name })), [lookups.users]);
   const bankAccounts = useMemo<Option[]>(
@@ -360,8 +373,10 @@ function TreasuryForm({ account, lookups, canManage, onSaved, onCancel }: {
         <div className="grid g3">
           <TextField control={form.control} name="code" label={`${t('treasury.field.code')} *`} upper />
           <TextField control={form.control} name="name" label={`${t('treasury.field.name')} *`} className="span2" />
-          <SelectField control={form.control} name="branchId" label={cash ? `${t('field.branch')} *` : t('field.branch')} options={branches}
-            allowEmpty={t('common.none')} numeric />
+          <SelectField control={form.control} name="branchId" label={t('field.branch')} options={branches} allowEmpty={t('common.none')} numeric
+            disabled={locationId !== null} />
+          <SelectField control={form.control} name="locationId" label={t('treasury.field.location')} options={locations} allowEmpty={t('common.none')}
+            numeric />
           <SelectField control={form.control} name="currencyCode" label={`${t('treasury.field.currency')} *`} options={currencies}
             disabled={account?.hasDocuments === true} />
           <div>

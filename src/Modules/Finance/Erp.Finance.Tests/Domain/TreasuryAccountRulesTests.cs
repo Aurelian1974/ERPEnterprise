@@ -20,13 +20,11 @@ public sealed class TreasuryAccountRulesTests
 
     [Fact]
     [Trait("Criteriu", "02.02-F1-3.1")]
-    public void Bank_and_card_need_a_bank_account_and_cash_needs_a_branch()
+    public void Bank_and_card_need_a_bank_account()
     {
         Assert.True(TreasuryAccountRules.RequiresBankAccount(TreasuryAccountKind.Bank));
         Assert.True(TreasuryAccountRules.RequiresBankAccount(TreasuryAccountKind.CompanyCard));
         Assert.False(TreasuryAccountRules.RequiresBankAccount(TreasuryAccountKind.Cash));
-        Assert.True(TreasuryAccountRules.RequiresBranch(TreasuryAccountKind.Cash));
-        Assert.False(TreasuryAccountRules.RequiresBranch(TreasuryAccountKind.Transit));
     }
 }
 

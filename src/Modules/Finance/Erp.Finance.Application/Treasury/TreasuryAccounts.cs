@@ -10,7 +10,8 @@ namespace Erp.Finance.Application.Treasury;
 
 /// <summary>Un cont in lista ecranului Conturi de trezorerie (macheta f1-01), grupata pe tip.</summary>
 public sealed record TreasuryAccountItemDto(int Id, TreasuryAccountKind Kind, string Code, string Name, int? BranchId, string? BranchName,
-    string CurrencyCode, string? GlAccountCode, int? CompanyBankAccountId, string? BankName, string? Iban, bool IsActive, int CashierCount);
+    string CurrencyCode, string? GlAccountCode, int? CompanyBankAccountId, string? BankName, string? Iban, bool IsActive, int CashierCount,
+    int? LocationId = null, string? LocationName = null);
 
 /// <summary>Un casier atribuit casei (F1 3.1, TreasuryAccountUser).</summary>
 public sealed record TreasuryCashierDto(int UserId, string DisplayName, bool CanValidate, DateOnly? ValidFrom, DateOnly? ValidTo);
@@ -19,7 +20,7 @@ public sealed record TreasuryCashierDto(int UserId, string DisplayName, bool Can
 public sealed record TreasuryAccountDetailDto(int Id, int CompanyId, TreasuryAccountKind Kind, string Code, string Name, int? BranchId, string CurrencyCode,
     int? CompanyBankAccountId, string? GlAccountCode, int? ResponsibleUserId, int? ReceiptSeriesId, int? CashInSeriesId, int? CashOutSeriesId,
     string? MaxClosingBalance, CashCloseMode CloseMode, DateOnly? OpeningDate, bool IsActive, bool HasDocuments, DateTime CreatedAt,
-    DateTime? ModifiedAt, string? ModifiedByName, IReadOnlyList<TreasuryCashierDto> Cashiers, byte[] RowVersion);
+    DateTime? ModifiedAt, string? ModifiedByName, IReadOnlyList<TreasuryCashierDto> Cashiers, byte[] RowVersion, int? LocationId = null);
 
 /// <summary>O optiune simpla de lista (punct de lucru, utilizator).</summary>
 public sealed record TreasuryOptionDto(int Id, string Code, string Name);
@@ -30,9 +31,13 @@ public sealed record TreasuryBankAccountOptionDto(int Id, string Iban, string Ba
 /// <summary>O serie de numerotare a firmei pentru documentele de casa (chitanta, dispozitie de incasare, dispozitie de plata).</summary>
 public sealed record TreasurySeriesOptionDto(int Id, string DocumentType, string Prefix, short Year, int? BranchId);
 
-/// <summary>Listele fisei: puncte de lucru, conturi bancare, valute active, utilizatori, serii.</summary>
+/// <summary>O locatie a firmei (Nucleu, core.Location), cu punctul ei de lucru (null = direct pe firma).</summary>
+public sealed record TreasuryLocationOptionDto(int Id, string Code, string Name, int? BranchId);
+
+/// <summary>Listele fisei: puncte de lucru, locatii, conturi bancare, valute active, utilizatori, serii.</summary>
 public sealed record TreasuryLookupsDto(IReadOnlyList<TreasuryOptionDto> Branches, IReadOnlyList<TreasuryBankAccountOptionDto> BankAccounts,
-    IReadOnlyList<string> Currencies, IReadOnlyList<TreasuryOptionDto> Users, IReadOnlyList<TreasurySeriesOptionDto> Series);
+    IReadOnlyList<string> Currencies, IReadOnlyList<TreasuryOptionDto> Users, IReadOnlyList<TreasurySeriesOptionDto> Series,
+    IReadOnlyList<TreasuryLocationOptionDto> Locations);
 
 public sealed record TreasuryAccountPageDto(IReadOnlyList<TreasuryAccountItemDto> Accounts, TreasuryLookupsDto Lookups);
 
@@ -41,7 +46,7 @@ public sealed record TreasuryCashierInput(int UserId, bool CanValidate, DateOnly
 public sealed record TreasuryAccountRecord(int? Id, int CompanyId, TreasuryAccountKind Kind, string Code, string Name, int? BranchId, string CurrencyCode,
     int? CompanyBankAccountId, string? GlAccountCode, int? ResponsibleUserId, int? ReceiptSeriesId, int? CashInSeriesId, int? CashOutSeriesId,
     decimal? MaxClosingBalance, CashCloseMode CloseMode, DateOnly? OpeningDate, bool IsActive, IReadOnlyList<TreasuryCashierInput>? Cashiers,
-    byte[]? RowVersion);
+    byte[]? RowVersion, int? LocationId = null);
 
 /// <summary>Accesul la date pentru conturile de trezorerie (fin.usp_TreasuryAccount_*, NET-06).</summary>
 public interface ITreasuryAccountStore
@@ -83,7 +88,8 @@ public sealed record GetTreasuryAccounts(string? Search = null, bool IncludeInac
 public sealed record GetTreasuryAccount(int Id) : IQuery<TreasuryAccountDetailDto>;
 
 /// <summary>
-/// Creeaza sau modifica un cont de trezorerie al firmei curente (F1 3.1), cu casierii lui (lista inlocuieste atribuirile). Moneda nu se
+/// Creeaza sau modifica un cont de trezorerie al firmei curente (F1 3.1), cu casierii lui. Casa apartine firmei, unui punct de lucru sau unei
+/// locatii (ambele optionale; cu locatie, punctul de lucru se ia din locatie) (lista inlocuieste atribuirile). Moneda nu se
 /// schimba dupa primul document (51015); un cont cu sold diferit de zero nu se dezactiveaza (51016).
 /// </summary>
 [Module(FinanceModule.Code)]
@@ -92,7 +98,7 @@ public sealed record GetTreasuryAccount(int Id) : IQuery<TreasuryAccountDetailDt
 public sealed record SaveTreasuryAccount(int? Id, TreasuryAccountKind Kind, string Code, string Name, int? BranchId, string CurrencyCode,
     int? CompanyBankAccountId, string? GlAccountCode, int? ResponsibleUserId, int? ReceiptSeriesId, int? CashInSeriesId, int? CashOutSeriesId,
     string? MaxClosingBalance, CashCloseMode CloseMode, DateOnly? OpeningDate, bool IsActive, IReadOnlyList<TreasuryCashierInput>? Cashiers,
-    byte[]? RowVersion) : ICommand<FinanceSaved>;
+    byte[]? RowVersion, int? LocationId = null) : ICommand<FinanceSaved>;
 
 internal sealed class SaveTreasuryAccountValidator : AbstractValidator<SaveTreasuryAccount>
 {
@@ -105,7 +111,6 @@ internal sealed class SaveTreasuryAccountValidator : AbstractValidator<SaveTreas
         RuleFor(x => x.CurrencyCode).Matches("^[A-Z]{3}$").WithMessage("Alegeți moneda.");
         RuleFor(x => x.GlAccountCode).Matches("^[0-9]{3,6}(\\.[0-9A-Za-z]{1,10})?$").When(x => !string.IsNullOrWhiteSpace(x.GlAccountCode))
             .WithMessage("Simbolul contului contabil are 3–6 cifre, opțional cu analitic (de exemplu 5311 sau 5311.01).");
-        RuleFor(x => x.BranchId).NotNull().When(x => TreasuryAccountRules.RequiresBranch(x.Kind)).WithMessage("Casa cere punctul de lucru.");
         RuleFor(x => x.CompanyBankAccountId).NotNull().When(x => TreasuryAccountRules.RequiresBankAccount(x.Kind))
             .WithMessage("Alegeți contul bancar al firmei (IBAN-ul vine din Nucleu).");
         RuleFor(x => x.MaxClosingBalance).Must(v => Money.TryParse(v, out var amount) && amount > 0).When(x => !string.IsNullOrWhiteSpace(x.MaxClosingBalance))
@@ -157,11 +162,11 @@ internal sealed class SaveTreasuryAccountHandler(ITreasuryAccountStore store, IG
             request.CurrencyCode, TreasuryAccountRules.RequiresBankAccount(request.Kind) ? request.CompanyBankAccountId : null, gl,
             cash ? request.ResponsibleUserId : null, cash ? request.ReceiptSeriesId : null, cash ? request.CashInSeriesId : null,
             cash ? request.CashOutSeriesId : null, cash ? Money.ParseOptional(request.MaxClosingBalance) : null, cash ? request.CloseMode : CashCloseMode.OnDemand,
-            request.OpeningDate, request.IsActive, cash ? request.Cashiers ?? [] : [], request.RowVersion);
+            request.OpeningDate, request.IsActive, cash ? request.Cashiers ?? [] : [], request.RowVersion, request.LocationId);
         var saved = await store.SaveAsync(record, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.TreasuryAccount", saved.Id, new
         {
-            record.Kind, record.Code, record.Name, record.BranchId, record.CurrencyCode, record.CompanyBankAccountId, record.GlAccountCode,
+            record.Kind, record.Code, record.Name, record.BranchId, record.LocationId, record.CurrencyCode, record.CompanyBankAccountId, record.GlAccountCode,
             record.ResponsibleUserId, record.ReceiptSeriesId, record.CashInSeriesId, record.CashOutSeriesId, record.MaxClosingBalance, record.CloseMode,
             record.OpeningDate, record.IsActive, Cashiers = record.Cashiers?.Select(c => new { c.UserId, c.CanValidate, c.ValidFrom, c.ValidTo }),
         });

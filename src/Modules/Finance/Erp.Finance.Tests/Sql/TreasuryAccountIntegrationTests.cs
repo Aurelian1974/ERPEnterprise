@@ -18,6 +18,34 @@ public sealed class TreasuryAccountIntegrationTests(FinanceDatabase database) : 
             null, "40000", CashCloseMode.AutomaticAtMidnight, new DateOnly(2026, 1, 1), true, cashiers, null);
 
     [Fact]
+    [Trait("Criteriu", "02.02-F1-3.1")]
+    public async Task A_cash_account_belongs_to_the_company_a_branch_or_a_location()
+    {
+        // Firma fara punct de lucru: casa se creeaza direct pe firma (corectat pe 30.11.2026).
+        var company = await Send(Cash(Unique("CASA-F-")) with { BranchId = null });
+        var onCompany = await Send(new GetTreasuryAccount(company.Id));
+        Assert.Equal<(int?, int?)>((null, null), (onCompany.BranchId, onCompany.LocationId));
+
+        // Cu locatie, punctul de lucru al casei este cel al locatiei, nu cel trimis.
+        var location = await Query<int>("""
+            INSERT INTO core.Location (CompanyId, BranchId, Code, Name, LocationType, CreatedBy)
+            VALUES (@CompanyId, @BranchId, @Code, N'Magazin Cluj', 3, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Database.CompanyId, BranchId = Database.ClujId, Code = Unique("MAG-") });
+        var saved = await Send(Cash(Unique("CASA-L-")) with { LocationId = location });
+        var onLocation = await Send(new GetTreasuryAccount(saved.Id));
+        Assert.Equal<(int?, int?)>((Database.ClujId, location), (onLocation.BranchId, onLocation.LocationId));
+        var page = await Send(new GetTreasuryAccounts(onLocation.Code));
+        Assert.Equal("Magazin Cluj", Assert.Single(page.Accounts).LocationName);
+        Assert.Contains(page.Lookups.Locations, l => l.Id == location && l.BranchId == Database.ClujId);
+
+        // Locatia altei firme e refuzata.
+        var foreign = await Assert.ThrowsAsync<ErpException>(() => Send(Cash(Unique("CASA-X-")) with { BranchId = null, LocationId = location },
+            companyId: Database.OtherCompanyId));
+        Assert.Contains("Locația", foreign.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-F1-A16")]
     public async Task A_cash_account_gets_the_proposed_gl_account_its_cashiers_and_a_company_unique_code()
     {

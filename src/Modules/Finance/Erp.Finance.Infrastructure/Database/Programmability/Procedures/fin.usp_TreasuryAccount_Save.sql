@@ -5,6 +5,7 @@ CREATE OR ALTER PROCEDURE fin.usp_TreasuryAccount_Save
     @Code                 nvarchar(30),
     @Name                 nvarchar(200),
     @BranchId             int = NULL,
+    @LocationId           int = NULL,
     @CurrencyCode         char(3),
     @CompanyBankAccountId int = NULL,
     @GlAccountCode        nvarchar(20) = NULL,
@@ -22,7 +23,8 @@ CREATE OR ALTER PROCEDURE fin.usp_TreasuryAccount_Save
 AS
 BEGIN
     -- Contul de trezorerie al firmei curente (02.02, F1 3.1; macheta f1-01) si casierii lui (lista inlocuieste atribuirile).
-    -- Firma si tipul nu se schimba dupa creare. Referintele (punct de lucru, cont bancar, gestionar, serii, casieri) trebuie sa fie ale
+    -- Firma si tipul nu se schimba dupa creare. Casa apartine firmei, unui punct de lucru sau unei locatii (corectat pe 30.11.2026);
+    -- cu locatie, punctul de lucru este cel al locatiei. Referintele (punct de lucru, locatie, cont bancar, gestionar, serii, casieri) trebuie sa fie ale
     -- firmei si active: 51021. Cod duplicat pe firma: 51022. Contul altei firme sau inexistent: 51023. Versiune diferita: 51002.
     -- Moneda se blocheaza dupa primul document (51015); un cont cu sold diferit de zero nu se dezactiveaza (51016).
     SET NOCOUNT ON;
@@ -44,6 +46,12 @@ BEGIN
         THROW 51021, N'Moneda nu există sau nu este activă.', 1;
     IF @BranchId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Branch WHERE Id = @BranchId AND CompanyId = @CompanyId AND IsActive = 1)
         THROW 51021, N'Punctul de lucru nu aparține firmei sau este inactiv.', 1;
+    IF @LocationId IS NOT NULL
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM core.Location WHERE Id = @LocationId AND CompanyId = @CompanyId AND IsActive = 1)
+            THROW 51021, N'Locația nu aparține firmei sau este inactivă.', 1;
+        SELECT @BranchId = BranchId FROM core.Location WHERE Id = @LocationId;
+    END;
     IF @Kind IN (1, 3) AND NOT EXISTS (SELECT 1 FROM core.CompanyBankAccount
                                       WHERE Id = @CompanyBankAccountId AND CompanyId = @CompanyId AND IsActive = 1 AND Currency = @CurrencyCode)
         THROW 51021, N'Contul bancar trebuie să fie al firmei, activ și în moneda contului de trezorerie.', 1;
@@ -66,9 +74,9 @@ BEGIN
 
     IF @Id IS NULL
     BEGIN
-        INSERT INTO fin.TreasuryAccount (CompanyId, BranchId, Code, Name, Kind, CurrencyCode, CompanyBankAccountId, GlAccountCode, ResponsibleUserId,
+        INSERT INTO fin.TreasuryAccount (CompanyId, BranchId, LocationId, Code, Name, Kind, CurrencyCode, CompanyBankAccountId, GlAccountCode, ResponsibleUserId,
             ReceiptSeriesId, CashInSeriesId, CashOutSeriesId, MaxClosingBalance, CloseMode, OpeningDate, IsActive, CreatedBy)
-        VALUES (@CompanyId, @BranchId, @Code, @Name, @Kind, @CurrencyCode, @CompanyBankAccountId, @GlAccountCode, @ResponsibleUserId,
+        VALUES (@CompanyId, @BranchId, @LocationId, @Code, @Name, @Kind, @CurrencyCode, @CompanyBankAccountId, @GlAccountCode, @ResponsibleUserId,
             @ReceiptSeriesId, @CashInSeriesId, @CashOutSeriesId, @MaxClosingBalance, @CloseMode, @OpeningDate, @IsActive, @UserId);
         SET @Id = SCOPE_IDENTITY();
     END
@@ -82,7 +90,7 @@ BEGIN
             THROW 51016, N'Un cont cu sold diferit de zero nu se poate dezactiva.', 1;
 
         UPDATE fin.TreasuryAccount
-        SET BranchId = @BranchId, Code = @Code, Name = @Name, CurrencyCode = @CurrencyCode, CompanyBankAccountId = @CompanyBankAccountId,
+        SET BranchId = @BranchId, LocationId = @LocationId, Code = @Code, Name = @Name, CurrencyCode = @CurrencyCode, CompanyBankAccountId = @CompanyBankAccountId,
             GlAccountCode = @GlAccountCode, ResponsibleUserId = @ResponsibleUserId, ReceiptSeriesId = @ReceiptSeriesId,
             CashInSeriesId = @CashInSeriesId, CashOutSeriesId = @CashOutSeriesId, MaxClosingBalance = @MaxClosingBalance, CloseMode = @CloseMode,
             OpeningDate = @OpeningDate, IsActive = @IsActive, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
