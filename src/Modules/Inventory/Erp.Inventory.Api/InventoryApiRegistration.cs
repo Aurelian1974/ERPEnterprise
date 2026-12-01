@@ -5,6 +5,7 @@ using Erp.Inventory.Application.Movements;
 using Erp.Inventory.Contracts;
 using Erp.Inventory.Application.Items;
 using Erp.Inventory.Application.Lots;
+using Erp.Inventory.Application.Reservations;
 using Erp.Inventory.Application.Settings;
 using Erp.Inventory.Application.Warehouses;
 using MediatR;
@@ -28,6 +29,7 @@ public static class InventoryApiRegistration
         MapRetail(inventory);
         MapValuation(inventory);
         MapLots(inventory);
+        MapReservations(inventory);
         MapItemSettings(inventory);
         MapSettings(inventory);
         return endpoints;
@@ -219,6 +221,38 @@ public static class InventoryApiRegistration
         inventory.MapPost("/cost-recalc", (RecalculateCost body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("RecalculateCost").Produces<int>().ProducesProblem(StatusCodes.Status403Forbidden);
     }
+
+    // Stocuri › Stoc: disponibilul pe gestiuni, rezervarile si cererile in asteptare, comenzile interne (02.05, S5; s5-01…s5-05).
+    private static void MapReservations(RouteGroupBuilder inventory)
+    {
+        inventory.MapGet("/availability", ([AsParameters] GetAvailability query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetAvailability").Produces<IReadOnlyList<AvailabilityRowDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapGet("/reservations", ([AsParameters] GetReservations query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetReservations").Produces<IReadOnlyList<ReservationItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapGet("/reservations/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetReservation(id), ct))
+            .WithName("GetReservation").Produces<ReservationDetailDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        inventory.MapPost("/reservations", (CreateManualReservation body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateManualReservation").Reservation();
+        inventory.MapPost("/reservations/{id:long}/extend", (long id, ExtendReservation body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ExtendReservation").Reservation();
+        inventory.MapPost("/reservations/{id:long}/priority", (long id, ChangeReservationPriority body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ChangeReservationPriority").Reservation();
+        inventory.MapPost("/reservations/{id:long}/cancel", (long id, CancelReservation body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CancelReservation").Reservation();
+        inventory.MapPost("/reservations/{id:long}/allocate", (long id, ISender sender, CancellationToken ct) =>
+                sender.Send(new AllocateWaitingReservation(id), ct))
+            .WithName("AllocateWaitingReservation").Reservation();
+        inventory.MapPost("/reservations/{id:long}/take-over", (long id, TakeOverReservation body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { TargetId = id }, ct))
+            .WithName("TakeOverReservation").Reservation();
+    }
+
+    private static RouteHandlerBuilder Reservation(this RouteHandlerBuilder builder) =>
+        builder.Produces<ReservationDetailDto>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
     // Stocuri › Loturi: lista, fisa, starea, atributele, propunerea FEFO, durata minima pe client (02.05, S4; s4-01…s4-03).
     private static void MapLots(RouteGroupBuilder inventory)

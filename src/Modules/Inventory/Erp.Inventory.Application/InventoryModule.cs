@@ -56,6 +56,13 @@ public static class InventoryPermissions
     public const string RecallEdit = "Inv.Recall.Edit";
     public const string RecallValidate = "Inv.Recall.Validate";
     public const string RecallClose = "Inv.Recall.Close";
+    public const string AvailabilityView = "Inv.Availability.View";
+    public const string ReservationView = "Inv.Reservation.View";
+    public const string ReservationManual = "Inv.Reservation.Manual";
+    public const string ReservationExtend = "Inv.Reservation.Extend";
+    public const string ReservationPriority = "Inv.Reservation.Priority";
+    public const string ReservationOverride = "Inv.Reservation.Override";
+    public const string ReservationAllocateManual = "Inv.Reservation.AllocateManual";
 }
 
 /// <summary>Codurile API ale Stocurilor ridicate din C# (NET-09). Cele din SQL sunt in InventorySqlErrors.</summary>

@@ -34,3 +34,11 @@ public sealed record ReservationExpiryLine(long ReservationId, string SourceModu
 /// (notifica agentul comenzii, care o poate prelungi), Notificari.
 /// </summary>
 public sealed record RezervariAproapeDeExpirare(IReadOnlyList<ReservationExpiryLine> Reservations) : IntegrationEvent;
+
+/// <summary>
+/// Preluarea unei rezervari pentru alta comanda (02.05, S5 3.5; decizia 5): rezervarea sursa (care trece in asteptare pentru cantitatea pierduta),
+/// destinatia, cine a preluat si de ce. Consumatori: Vanzari (notifica agentul comenzii sursa), Notificari.
+/// </summary>
+public sealed record RezervarePreluata(long SourceReservationId, string SourceModule, string SourceDocumentType, long SourceDocumentId, long SourceLineId,
+    long TargetReservationId, string TargetModule, string TargetDocumentType, long TargetDocumentId, int WarehouseId, int ItemVariantId, decimal Qty,
+    int TakenByUserId, string TakenByName, string Reason) : IntegrationEvent;

@@ -89,7 +89,7 @@ public sealed class ReservationService(IReservationStore store, IOutbox outbox, 
         var changes = await store.UpsertAsync(request, reason, context.UserId, ct).ConfigureAwait(false);
         foreach (var change in changes)
         {
-            await PublishAsync(request.CompanyId, change, reason, ct).ConfigureAwait(false);
+            await PublishChangeAsync(request.CompanyId, change, reason, ct).ConfigureAwait(false);
         }
 
         await AllocateFreedAsync(request.CompanyId, changes, new AllocationTrigger(request.SourceDocumentType, request.SourceDocumentId,
@@ -104,7 +104,7 @@ public sealed class ReservationService(IReservationStore store, IOutbox outbox, 
         var changes = await store.ReleaseAsync(companyId, sourceModule, sourceLineId, reason, note, context.UserId, ct).ConfigureAwait(false);
         foreach (var change in changes)
         {
-            await PublishAsync(companyId, change, note, ct).ConfigureAwait(false);
+            await PublishChangeAsync(companyId, change, note, ct).ConfigureAwait(false);
         }
 
         await AllocateFreedAsync(companyId, changes, new AllocationTrigger("RELEASE", sourceLineId, "Eliberarea altei rezervări"), ct).ConfigureAwait(false);
@@ -174,7 +174,7 @@ public sealed class ReservationService(IReservationStore store, IOutbox outbox, 
         var (expired, warnings) = await store.ExpireScanAsync(companyId, nowUtc, context.UserId, ct).ConfigureAwait(false);
         foreach (var change in expired)
         {
-            await PublishAsync(companyId, change, "Rezervarea a expirat.", ct).ConfigureAwait(false);
+            await PublishChangeAsync(companyId, change, "Rezervarea a expirat.", ct).ConfigureAwait(false);
         }
 
         await AllocateFreedAsync(companyId, expired, new AllocationTrigger("EXPIRY", null, "Expirarea altei rezervări"), ct).ConfigureAwait(false);
@@ -233,7 +233,7 @@ public sealed class ReservationService(IReservationStore store, IOutbox outbox, 
         _ => "retras",
     };
 
-    private Task PublishAsync(int companyId, ReservationChange c, string? reason, CancellationToken ct) =>
+    public Task PublishChangeAsync(int companyId, ReservationChange c, string? reason, CancellationToken ct) =>
         outbox.EnqueueAsync(new RezervareModificata(c.ReservationId, c.SourceModule, c.SourceDocumentType, c.SourceDocumentId, c.SourceLineId, c.WarehouseId,
             c.DepotId, c.ItemVariantId, c.LotId, c.SerialId, (ReservationKind)c.Kind, c.QtyRequested, c.QtyReserved, c.QtyWaiting, c.QtyConsumed,
             (ReservationStatus)c.Status, reason)

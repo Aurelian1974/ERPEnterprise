@@ -8,7 +8,9 @@ USING (VALUES
     (N'SEF_DEPOZIT',      N'Șef depozit',      N'Gestiunile, blocarea lor, gestionarii și predarea, setările de stoc ale articolelor.'),
     (N'GESTIONAR',        N'Gestionar',        N'Consultarea gestiunilor, de obicei limitată la gestiunea proprie.'),
     (N'CONTABIL_STOCURI', N'Contabil stocuri', N'Toate permisiunile Stocurilor, fără schimbarea metodei de evaluare.'),
-    (N'RESP_CALITATE',    N'Responsabil calitate', N'Loturile: carantina și eliberarea, blocarea, atributele, retragerile.')
+    (N'RESP_CALITATE',    N'Responsabil calitate', N'Loturile: carantina și eliberarea, blocarea, atributele, retragerile.'),
+    (N'SEF_VANZARI',      N'Șef vânzări',      N'Disponibilul și rezervările: prelungirea, prioritatea, preluarea de la altă comandă.'),
+    (N'AGENT_VANZARI',    N'Agent vânzări',    N'Disponibilul și rezervările, prelungirea rezervărilor.')
 ) AS source (Code, Name, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR ISNULL(target.Description, N'') <> source.Description) THEN
@@ -63,7 +65,24 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'SEF_DEPOZIT', N'Inv.LotChange.Edit'),
         (N'RESP_CALITATE', N'Inv.Recall.Edit'),
         (N'RESP_CALITATE', N'Inv.Recall.Validate'),
-        (N'RESP_CALITATE', N'Inv.Recall.Close')
+        (N'RESP_CALITATE', N'Inv.Recall.Close'),
+        (N'AGENT_VANZARI', N'Inv.Availability.View'),
+        (N'AGENT_VANZARI', N'Inv.Reservation.View'),
+        (N'AGENT_VANZARI', N'Inv.Reservation.Extend'),
+        (N'AGENT_VANZARI', N'Inv.Lot.View'),
+        (N'SEF_VANZARI',   N'Inv.Availability.View'),
+        (N'SEF_VANZARI',   N'Inv.Reservation.View'),
+        (N'SEF_VANZARI',   N'Inv.Reservation.Manual'),
+        (N'SEF_VANZARI',   N'Inv.Reservation.Extend'),
+        (N'SEF_VANZARI',   N'Inv.Reservation.Priority'),
+        (N'SEF_VANZARI',   N'Inv.Reservation.Override'),
+        (N'SEF_VANZARI',   N'Inv.Reservation.AllocateManual'),
+        (N'SEF_DEPOZIT',   N'Inv.Availability.View'),
+        (N'SEF_DEPOZIT',   N'Inv.Reservation.View'),
+        (N'SEF_DEPOZIT',   N'Inv.Reservation.Manual'),
+        (N'SEF_DEPOZIT',   N'Inv.Reservation.AllocateManual'),
+        (N'GESTIONAR',     N'Inv.Availability.View'),
+        (N'GESTIONAR',     N'Inv.Reservation.View')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

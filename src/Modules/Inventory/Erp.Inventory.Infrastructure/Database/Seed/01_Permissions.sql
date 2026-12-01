@@ -48,7 +48,14 @@ USING (VALUES
     (N'Inv.LotChange.Validate',     N'Validarea schimbării lotului'),
     (N'Inv.Recall.Edit',            N'Retragerile de lot în ciornă'),
     (N'Inv.Recall.Validate',        N'Validarea retragerii (blocarea loturilor)'),
-    (N'Inv.Recall.Close',           N'Închiderea retragerii')
+    (N'Inv.Recall.Close',           N'Închiderea retragerii'),
+    (N'Inv.Availability.View',      N'Disponibilul și disponibilul proiectat'),
+    (N'Inv.Reservation.View',       N'Rezervările și cererile în așteptare'),
+    (N'Inv.Reservation.Manual',     N'Rezervările manuale și anularea rezervărilor'),
+    (N'Inv.Reservation.Extend',     N'Prelungirea unei rezervări'),
+    (N'Inv.Reservation.Priority',   N'Schimbarea priorității unei rezervări'),
+    (N'Inv.Reservation.Override',   N'Preluarea unei rezervări de la altă comandă, cu motiv'),
+    (N'Inv.Reservation.AllocateManual', N'Alocarea manuală a cererilor în așteptare')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

@@ -34,6 +34,7 @@ public static class InventoryInfrastructureRegistration
         services.AddScoped<Application.Lots.ILotDocumentStore, Lots.LotDocumentStore>();
         services.AddScoped<Application.Reservations.IReservationStore, Reservations.ReservationStore>();
         services.AddScoped<Application.Reservations.ReservationService>();
+        services.AddScoped<Application.Reservations.IReservationQueries, Reservations.ReservationQueries>();
         services.AddTransient<Reservations.ReservationExpiryJob>();
         services.AddSingleton<Contracts.IGs1BarcodeParser, Domain.Lots.Gs1BarcodeParser>();
         services.AddTransient<Lots.LotExpiryJob>();
