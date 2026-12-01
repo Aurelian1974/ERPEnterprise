@@ -114,8 +114,6 @@ Procedura e aceeași pentru prima versiune și pentru orice versiune ulterioară
 
 ### 3.5 Kit și tag la fiecare commit trimis pe GitHub (`GIT-06`)
 
-> **Suspendat temporar (Aurelian, 29.11.2026).** Installer-ul nu funcționează corect și se caută o soluție mai eficientă. Până la reactivare, commitul se trimite simplu cu `git push`: fără kit, fără tag și fără `build/eod.ps1`. Procedura de mai jos rămâne ca referință.
-
 Decizia lui Aurelian (20.11.2026): după fiecare commit trimis pe GitHub se construiește un kit nou și commitul primește tag.
 
 1. După `git push`, alegeți versiunea următoare după ultimul tag (`git describe --tags --abbrev=0`): creșteți `ServicePack` (`2026.11.8.2.3` → `2026.11.8.2.4`); `AAAA.LL` urmează data, iar `Major` și `Release` se schimbă manual, la decizia utilizatorului (`GIT-05`). Regula e validată de Aurelian. În .NET, `Version` primește primele 4 componente, iar versiunea completă merge în `ErpVersion` (`-p:ErpProductVersion`).
