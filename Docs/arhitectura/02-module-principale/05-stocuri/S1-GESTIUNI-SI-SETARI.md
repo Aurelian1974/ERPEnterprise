@@ -76,7 +76,7 @@ Convențiile comune tuturor tabelelor `inv`: cheie `Id` `int IDENTITY` pentru no
 | --- | --- | --- |
 | `CompanyId` | `int` | Firma; nu se schimbă |
 | `Code`, `Name` | `nvarchar(20)`, `nvarchar(200)` | Cod unic pe firmă prin `CodeKey` (`SQL-24`); căutarea după denumire prin `NameSearch` (`SQL-25`). Codul nu se schimbă după prima mișcare |
-| `LocationId` | `int NULL` | `core.Location` a aceleiași firme. Obligatoriu pentru tipurile 1, 2 și 4; gol pentru 3 și 5 |
+| `LocationId` | `int NULL` | `core.Location` a aceleiași firme. Obligatoriu pentru tipurile 1, 2 și 4; gol pentru 3 și 5. Firma fără locații active (fără puncte de lucru sau locații definite) își ține gestiunile fără locație; transferul între două astfel de gestiuni e „aceeași locație” (precizare din 01.12.2026) |
 | `Kind` | `tinyint` | 1 **Depozit** (marfă, materii prime, materiale, produse finite, la cost) · 2 **Magazin** (vânzare cu amănuntul) · 3 **Tranzit** (marfă pe drum între locații, una pe firmă, creată automat) · 4 **Custodie** (bunuri ale altora, păstrate de noi) · 5 **La terți** (bunuri proprii aflate la alții: depozit logistic, consignație la client, prelucrare la terți) |
 | `ValuationBasis` | `tinyint` | 1 **Cost** (FIFO sau CMP, după articol) · 2 **Preț de vânzare cu amănuntul** (doar pentru `Kind` = 2). Nu se schimbă după prima mișcare |
 | `RetailPriceListId` | `int NULL` | Lista de prețuri cu amănuntul (Vânzări 02.03) din care se ia prețul de intrare. Obligatorie pentru `ValuationBasis` = 2. Trebuie să fie o listă cu amănuntul (`Kind` = 2, RON, cu TVA; Vânzări V2 §3.1, `52107`; precizare din V2, 27.11.2026) |

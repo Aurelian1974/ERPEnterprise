@@ -81,6 +81,20 @@ public sealed class WarehouseIntegrationTests(InventoryDatabase database) : Inve
 
     [Fact]
     [Trait("Criteriu", "02.05-S1-3.1")]
+    public async Task A_company_without_locations_adds_warehouses_without_location_while_one_with_locations_still_needs_it()
+    {
+        var company = Database.NoLocationCompanyId;
+        var depot = await Send(Depot(Unique("ML-")) with { LocationId = null }, companyId: company);
+        var store = await Send(Depot(Unique("MS-")) with { LocationId = null, Kind = WarehouseKind.Store }, companyId: company);
+        Assert.Equal((null, null), ((await Send(new GetWarehouse(depot.Id), companyId: company)).LocationId,
+            (await Send(new GetWarehouse(store.Id), companyId: company)).LocationId));
+
+        var refused = await Assert.ThrowsAsync<ErpException>(() => Send(Depot(Unique("NL-")) with { LocationId = null }));
+        Assert.Equal("INV_WAREHOUSE_LOCATION_INVALID", refused.Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S1-3.1")]
     public async Task Kind_rules_location_third_party_and_negative_policy_are_checked()
     {
         var closed = await Assert.ThrowsAsync<ErpException>(() => Send(Depot(Unique("V-"), Database.InactiveLocationId)));

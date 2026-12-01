@@ -25,7 +25,10 @@ BEGIN
         THROW 54106, N'Predarea cere două gestiuni (sau două depozite) diferite; custodia se mută doar între gestiuni de custodie.', 1;
 
     DECLARE @Setting tinyint = ISNULL((SELECT TransferMode FROM inv.StockSettings WHERE CompanyId = @CompanyId), 1);
-    DECLARE @SameLocation bit = CASE WHEN @FromLocation IS NOT NULL AND @FromLocation = @ToLocation THEN 1 ELSE 0 END;
+    -- Doua gestiuni fara locatie (firma fara locatii) sunt in acelasi loc; tranzitul si gestiunile la terti nu au locatie si nu intra aici.
+    DECLARE @SameLocation bit = CASE WHEN @FromLocation IS NOT NULL AND @FromLocation = @ToLocation THEN 1
+        WHEN @FromLocation IS NULL AND @ToLocation IS NULL AND @FromKind IN (1, 2, 4) AND @ToKind IN (1, 2, 4)
+             AND NOT EXISTS (SELECT 1 FROM core.Location WHERE CompanyId = @CompanyId AND IsActive = 1) THEN 1 ELSE 0 END;
 
     SELECT CAST(CASE @Setting WHEN 2 THEN 2 WHEN 3 THEN 1 ELSE CASE WHEN @SameLocation = 1 THEN 1 ELSE 2 END END AS tinyint) AS TransferMode,
         (SELECT Id FROM inv.Warehouse WHERE CompanyId = @CompanyId AND Kind = 3) AS TransitWarehouseId;

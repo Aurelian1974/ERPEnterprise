@@ -58,8 +58,10 @@ BEGIN
 
     IF @Kind IN (1, 2, 4) AND @LocationId IS NULL
     BEGIN
-        -- La nivelul „depozit” gestiunea nu sta direct in locatie, ci in depozite (S1 3.8).
+        -- La nivelul „depozit” gestiunea nu sta direct in locatie, ci in depozite (S1 3.8). Firma fara locatii active (fara puncte de lucru
+        -- sau locatii definite) isi tine gestiunile fara locatie.
         IF NOT EXISTS (SELECT 1 FROM inv.ufn_LocationStockLevel(@CompanyId) WHERE StockKeepingLevel = 2)
+           AND EXISTS (SELECT 1 FROM core.Location WHERE CompanyId = @CompanyId AND IsActive = 1)
             THROW 54003, N'Gestiunea cere o locație activă a firmei.', 1;
     END
     ELSE IF @Kind IN (1, 2, 4)

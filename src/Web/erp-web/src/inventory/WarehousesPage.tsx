@@ -397,7 +397,7 @@ function WarehouseForm({ warehouse, lookups, canManage, onSaved, onCancel }: {
           <TextField control={form.control} name="name" label={`${t('inv.field.name')} *`} className="span2" />
           {usesLocation(kind) && (
             <SelectField control={form.control} name="locationId" label={t('inv.field.location')} options={locations}
-              allowEmpty={t('inv.field.locationInDepots')} numeric className="span2" />
+              allowEmpty={t(locations.length === 0 ? 'inv.field.noLocations' : 'inv.field.locationInDepots')} numeric className="span2" />
           )}
           {usesThirdParty(kind) && (
             <SearchSelectField control={form.control} name="thirdPartyId" label={`${t('inv.field.thirdParty')} *`} className="span2" current={thirdParty}

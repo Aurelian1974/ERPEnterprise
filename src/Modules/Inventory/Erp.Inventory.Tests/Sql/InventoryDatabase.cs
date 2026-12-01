@@ -50,6 +50,9 @@ public sealed class InventoryDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public int OtherCompanyLocationId { get; private set; }
 
+    /// <summary>O firma fara puncte de lucru si fara locatii: gestiunile ei nu au locatie.</summary>
+    public int NoLocationCompanyId { get; private set; }
+
     public int InactiveLocationId { get; private set; }
 
     public int LogisticPartnerId { get; private set; }
@@ -60,6 +63,7 @@ public sealed class InventoryDatabase(SqlServerFixture sql) : IAsyncLifetime
         await using var connection = new SqlConnection(ConnectionString);
         CompanyId = await NewCompany(connection, "EXDIST", "Exemplu Distribuție SRL", "18547290");
         OtherCompanyId = await NewCompany(connection, "EXPROD", "Exemplu Producție SRL", "14399840");
+        NoLocationCompanyId = await NewCompany(connection, "EXMIC", "Exemplu Micro SRL", "31415926");
         AdminId = await connection.ExecuteScalarAsync<int>("""
             INSERT INTO core.[User] (SubjectId, UserName, DisplayName, IsActive, IsSystem, IsEmployee, CreatedBy)
             VALUES (NEWID(), N'administrator', N'Administrator', 1, 1, 0, 1);

@@ -3413,6 +3413,7 @@ export const ro = {
   'inv.field.name': 'Denumire',
   'inv.field.location': 'Locație',
   'inv.field.locationInDepots': 'În depozitele locației (nivel „depozit”)',
+  'inv.field.noLocations': 'Fără locație (firma nu are locații)',
   'inv.field.thirdParty': 'Partenerul (proprietar sau păstrător)',
   'inv.field.basis': 'Bază de evaluare',
   'inv.field.priceList': 'Lista de prețuri cu amănuntul (id)',
