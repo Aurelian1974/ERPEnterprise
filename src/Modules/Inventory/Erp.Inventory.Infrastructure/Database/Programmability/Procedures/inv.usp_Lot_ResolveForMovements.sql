@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE inv.usp_Lot_ResolveForMovements
     @PartnerId           int = NULL,
     @AllowExpiredReceipt bit = 0,
     @Lines               inv.tt_LotRequest READONLY,
+    @OwnReservationLines inv.BigIdList READONLY,
     @UserId              int
 AS
 BEGIN
@@ -14,7 +15,8 @@ BEGIN
     --   2. intrarile modelelor urmarite pe lot: lotul dat (Id sau CkuUid), gasit dupa cod si termen sau creat (CKU nou: carantina la receptie,
     --      expirat doar cu dreptul), codul generat la LotNumbering = 2, lotul tehnic NEIDENTIFICAT pentru faptele din afara ERP;
     --   3. iesirile: lotul dat se verifica; celelalte se aloca de apelant (LotAllocator, FEFO) din loturile cheii, cu disponibilul la data
-    --      miscarii si la toate datele ulterioare; pentru faptele din afara ERP, lotul tehnic primeste ce nu ajunge.
+    --      miscarii si la toate datele ulterioare, fara rezervarile specifice ale altor linii (S5 regula 3; liniile @OwnReservationLines isi
+    --      consuma rezervarea); pentru faptele din afara ERP, lotul tehnic primeste ce nu ajunge, iar rezervarile nu se scad (decizia 7).
     -- Coduri: 54451, 54452, 54453, 54454, 54457.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -160,10 +162,17 @@ BEGIN
     INSERT INTO @Keys SELECT DISTINCT WarehouseId, ISNULL(DepotId, 0), ItemVariantId FROM @Rows WHERE Kind = 2;
 
     SELECT k.WarehouseId, NULLIF(k.DepotKey, 0) AS DepotId, k.ItemVariantId, x.Id AS LotId, x.CkuCode, x.LotCode, x.Status, x.ExpiryDate, x.ExpiryKind,
-        x.FirstReceiptDate, x.IsTechnical, a.Available
+        x.FirstReceiptDate, x.IsTechnical, CAST(a.Available - CASE WHEN @IsExternalFact = 1 THEN 0 ELSE ISNULL(res.Qty, 0) END AS decimal(19,6)) AS Available
     FROM @Keys AS k
     CROSS APPLY inv.ufn_LotAvailability(k.WarehouseId, k.DepotKey, k.ItemVariantId, @MovementDate) AS a
-    JOIN inv.Lot AS x ON x.Id = a.LotId;
+    JOIN inv.Lot AS x ON x.Id = a.LotId
+    OUTER APPLY (SELECT s.ReservedQty - ISNULL((SELECT SUM(r.QtyReserved - r.QtyConsumed - r.QtyReleased) FROM inv.Reservation AS r
+                                               WHERE r.SourceModule = @SourceModule AND r.SourceLineId IN (SELECT Id FROM @OwnReservationLines)
+                                                 AND r.Kind = 1 AND r.Status IN (1, 2, 3, 7) AND r.WarehouseId = k.WarehouseId AND r.DepotKey = k.DepotKey
+                                                 AND r.ItemVariantId = k.ItemVariantId AND r.LotId = x.Id), 0) AS Qty
+                 FROM inv.Stock AS s
+                 WHERE s.WarehouseId = k.WarehouseId AND s.DepotKey = k.DepotKey AND s.ItemVariantId = k.ItemVariantId AND s.LotKey = x.Id
+                   AND s.ReservedQty > 0) AS res;
 
     -- Lotul tehnic al variantelor cu iesiri din afara ERP.
     SELECT x.ItemVariantId, x.Id AS LotId

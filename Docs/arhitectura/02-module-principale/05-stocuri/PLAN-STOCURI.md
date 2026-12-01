@@ -55,4 +55,17 @@ se leagă de inventarul din S6; până atunci predarea fără inventar obligator
 | S4.4 | Documentul `SL` (schimbarea lotului), retragerea `RL`, trasabilitatea și genealogia, pasul de închidere `UNIDENTIFIED_LOT`, parserul GS1 | S4-A9, A10, A11, A12 |
 | S4.5 | Ecranele s4-01…s4-05 | — |
 
-Pașii părților S5–S7 se detaliază la începutul fiecărei părți.
+## 6. Pașii părții S5
+
+Vânzările, Achizițiile și Producția nu există încă: rezervările vin prin port (`IStockLedger.ReserveAsync`) și din ecranul de rezervări manuale; intrările
+așteptate ale proiectatului sunt deocamdată transferurile în tranzit, iar `ISalesOrderDemand` și `IPurchaseOrderSupply` se adaugă cu modulele lor.
+
+| Pas | Conținut | Criterii |
+| --- | --- | --- |
+| S5.1 | Schema (`inv.Reservation`, `ReservationLog`, `ReservationBalance`, `Stock.ReservedQty`, setările noi, `PartnerReservationRule`), disponibilul (`inv.usp_Availability_Get`, `GetAvailabilityAsync` cu nedisponibilul, rezervatul, așteptarea și tranzitul), `ReserveAsync` și `ReleaseAsync` (fermă și provizorie, generică și specifică, `UPDLOCK` pe cheie, restul în așteptare), consumul la livrare (`ConsumesReservationOfSourceLineId`), refuzul ieșirii care ia marfa rezervată (`54552`), faptul POS care face rezervările Neacoperite, FEFO fără loturile rezervate specific pentru alții, `RezervareModificata` și `RezervareNeacoperita`, gestiunea cu rezervări nu se dezactivează | S5-A1, A2, A3, A8, A10 (disponibilul de azi) |
+| S5.2 | Alocarea automată a cererilor în așteptare la intrări, la eliberarea lotului și la eliberarea altor rezervări (`AutoAllocateWaiting`, `RezervareAlocata`); lotul specific nedisponibil face rezervarea Neacoperită; eligibilitatea pe client (durata minimă); jobul orar de expirare cu avertizarea; regulile pe client (`PartnerReservationRule`) și setările noi în ecranul de configurare | S5-A4, A5, A6 |
+| S5.3 | Comenzile interne: rezervarea manuală, prelungirea, prioritatea, anularea, alocarea manuală, preluarea cu drept și motiv (notificarea agentului); permisiunile `Inv.Availability.*`, `Inv.Reservation.*` și rolurile; API | S5-A7 |
+| S5.4 | Disponibilul proiectat (`inv.usp_Availability_Projected`, `GetProjectedAvailabilityAsync`), `DisponibilModificat` grupat la 5 minute | S5-A9, A10 (proiectatul) |
+| S5.5 | Ecranele s5-01…s5-05: Disponibil, Rezervări, Cereri în așteptare, Disponibil proiectat, Preluarea unei rezervări | — |
+
+Pașii părților S6–S7 se detaliază la începutul fiecărei părți.

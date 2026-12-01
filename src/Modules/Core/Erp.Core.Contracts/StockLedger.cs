@@ -36,7 +36,54 @@ public interface IStockLedger
 
     /// <summary>Bucatile gasite dupa serie sau dupa un identificator (IMEI, MAC, VIN), optional doar pe un tip (S4 3.4, 6).</summary>
     Task<IReadOnlyList<SerialInfoDto>> FindSerialByIdentifierAsync(string value, string? identifierTypeCode, CancellationToken ct);
+
+    /// <summary>
+    /// Rezervarea unei linii (02.05, S5 3.2, 6), in tranzactia documentului apelantului: o creeaza sau o ajusteaza la cantitatea totala a liniei.
+    /// Rezervarea ferma blocheaza cat e disponibil, restul ramane in asteptare (sau, fara AllowWaiting, e refuzat: INV_RESERVATION_EXCEEDS_AVAILABLE).
+    /// </summary>
+    Task<ReservationResult> ReserveAsync(ReservationRequest request, CancellationToken ct);
+
+    /// <summary>Eliberarea rezervarilor unei linii (anulare, reducere, manual, expirare); idempotenta pentru rezervarile deja inchise (S5 6).</summary>
+    Task ReleaseAsync(int companyId, string sourceModule, long sourceLineId, ReleaseReason reason, CancellationToken ct);
 }
+
+/// <summary>Felul rezervarii (02.05, S5 3.2): ferma blocheaza cantitatea; provizorie apare doar in disponibilul proiectat.</summary>
+public enum ReservationKind : byte
+{
+    Firm = 1,
+    Tentative = 2,
+}
+
+/// <summary>Starea rezervarii (02.05, S5 3.2).</summary>
+public enum ReservationStatus : byte
+{
+    Active = 1,
+    Waiting = 2,
+    PartiallyDelivered = 3,
+    Delivered = 4,
+    Expired = 5,
+    Cancelled = 6,
+    Uncovered = 7,
+}
+
+public enum ReleaseReason : byte
+{
+    LineCancelled = 1,
+    LineReduced = 2,
+    Manual = 3,
+    Expired = 4,
+}
+
+/// <summary>
+/// Cererea de rezervare a unei linii: sursa, cheia (lotul sau seria doar la rezervarea specifica), cantitatea totala a liniei in UM de baza,
+/// clientul si data ceruta; prioritatea (1–9) si expirarea, implicit din regula clientului sau din setarile firmei.
+/// </summary>
+public sealed record ReservationRequest(int CompanyId, string SourceModule, string SourceDocumentType, long SourceDocumentId, long SourceLineId,
+    int? DepotId, int WarehouseId, int ItemVariantId, int? LotId, int? SerialId, decimal QtyBase, ReservationKind Kind, int? PartnerId, DateOnly RequiredDate,
+    byte? Priority, DateTime? ExpiresAt, bool AllowWaiting);
+
+/// <summary>Rezultatul rezervarii: cantitatea blocata acum (nelivrata), cea in asteptare si starea.</summary>
+public sealed record ReservationResult(long ReservationId, decimal QtyReserved, decimal QtyWaiting, ReservationStatus Status);
 
 /// <summary>Cererea de propunere a loturilor: cheia, cantitatea, clientul (durata minima) si data livrarii.</summary>
 public sealed record LotProposalRequest(int CompanyId, int WarehouseId, int? DepotId, int ItemVariantId, decimal QtyBase, int? CustomerPartnerId,
@@ -103,6 +150,9 @@ public sealed record StockMovementRequest(long SourceLineId, byte SourceRole, st
     public string? NewSerialNo { get; init; }
 
     public IReadOnlyList<SerialIdentifierValue>? SerialIdentifiers { get; init; }
+
+    /// <summary>Livrarea consuma rezervarea ferma a acestei linii sursa (de exemplu linia comenzii), din acelasi modul (S5 3.2, 6).</summary>
+    public long? ConsumesReservationOfSourceLineId { get; init; }
 }
 
 /// <summary>Un identificator al bucatii: tipul (IMEI, MAC, VIN...) si valoarea.</summary>
@@ -140,7 +190,12 @@ public sealed record PostedMovementDto(long MovementId, long SourceLineId, decim
 
 public sealed record StockPostingResult(IReadOnlyList<PostedMovementDto> Movements);
 
-public sealed record StockAvailabilityDto(int ItemVariantId, int WarehouseId, int? DepotId, decimal OnHand, decimal Reserved, decimal Available);
+/// <summary>
+/// Disponibilul unei chei (S2 6, completat de S5 3.1): stocul la data ceruta, rezervatul ferm, disponibilul (in stoc − nedisponibil − rezervat),
+/// nedisponibilul (loturi si gestiuni neutilizabile), cererile in asteptare si marfa in tranzit spre gestiune.
+/// </summary>
+public sealed record StockAvailabilityDto(int ItemVariantId, int WarehouseId, int? DepotId, decimal OnHand, decimal Reserved, decimal Available,
+    decimal Unavailable = 0, decimal Waiting = 0, decimal InTransitIn = 0);
 
 /// <summary>Portul fara Stocuri licentiat: nu scrie nimic si nu refuza nimic.</summary>
 public sealed class NoStockLedger : IStockLedger
@@ -169,4 +224,9 @@ public sealed class NoStockLedger : IStockLedger
 
     public Task<IReadOnlyList<SerialInfoDto>> FindSerialByIdentifierAsync(string value, string? identifierTypeCode, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<SerialInfoDto>>([]);
+
+    public Task<ReservationResult> ReserveAsync(ReservationRequest request, CancellationToken ct) =>
+        Task.FromResult(new ReservationResult(0, 0, 0, ReservationStatus.Active));
+
+    public Task ReleaseAsync(int companyId, string sourceModule, long sourceLineId, ReleaseReason reason, CancellationToken ct) => Task.CompletedTask;
 }

@@ -4,18 +4,21 @@ CREATE OR ALTER PROCEDURE inv.usp_Lot_Propose
     @DepotId       int = NULL,
     @ItemVariantId int,
     @PartnerId     int = NULL,
-    @OnDate        date
+    @OnDate        date,
+    @ExcludeReservationsOfSourceLineId bigint = NULL
 AS
 BEGIN
     -- Propunerea de loturi (02.05, S4 3.5, 6; portul ProposeLotsAsync, macheta s4-03): loturile cheii cu disponibilul la data livrarii, durata
-    -- minima a clientului si regula de alegere. Ordinea si excluderile le aplica apelantul (LotAllocator), ca la validare.
+    -- minima a clientului si regula de alegere. Ordinea si excluderile le aplica apelantul (LotAllocator), ca la validare. Disponibilul lotului
+    -- nu cuprinde rezervarile specifice ale altor linii (S5 regula 3); ale liniei @ExcludeReservationsOfSourceLineId raman ale ei.
     SET NOCOUNT ON;
 
     SELECT @WarehouseId AS WarehouseId, @DepotId AS DepotId, @ItemVariantId AS ItemVariantId, x.Id AS LotId, x.CkuCode, x.LotCode, x.Status, x.ExpiryDate,
-        x.ExpiryKind, x.FirstReceiptDate, x.IsTechnical, a.Available
+        x.ExpiryKind, x.FirstReceiptDate, x.IsTechnical, CAST(a.Available - ISNULL(res.Qty, 0) AS decimal(19,6)) AS Available
     FROM inv.ufn_LotAvailability(@WarehouseId, ISNULL(@DepotId, 0), @ItemVariantId, @OnDate) AS a
     JOIN inv.Lot AS x ON x.Id = a.LotId AND x.CompanyId = @CompanyId
-    WHERE a.Available > 0;
+    OUTER APPLY inv.ufn_LotReservedByOthers(@WarehouseId, ISNULL(@DepotId, 0), @ItemVariantId, x.Id, NULL, @ExcludeReservationsOfSourceLineId) AS res
+    WHERE a.Available - ISNULL(res.Qty, 0) > 0;
 
     SELECT COALESCE(pi.MinRemainingDays, pg.MinRemainingDays, s.MinRemainingShelfLifeDays, 0) AS MinRemainingDays,
         CAST(ISNULL(ss.ExpiryPickRule, 1) AS tinyint) AS PickRule

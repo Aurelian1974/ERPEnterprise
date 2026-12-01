@@ -131,12 +131,19 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
         }
 
         // Erorile SQL apar la citirea rezultatelor, deci toata citirea e in traducere (NET-09).
+        var own = Table(("Id", typeof(long)));
+        foreach (var id in lines.Select(l => l.Request.ConsumesReservationOfSourceLineId).OfType<long>().Distinct())
+        {
+            own.Rows.Add(id);
+        }
+
         return Translated(async () =>
         {
             using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("inv.usp_Lot_ResolveForMovements", new
             {
                 request.CompanyId, request.SourceModule, MovementDate = request.MovementDate.ToDateTime(TimeOnly.MinValue), request.IsExternalFact,
-                request.PartnerId, AllowExpiredReceipt = allowExpiredReceipt, Lines = table.AsTableValuedParameter("inv.tt_LotRequest"), UserId = userId,
+                request.PartnerId, AllowExpiredReceipt = allowExpiredReceipt, Lines = table.AsTableValuedParameter("inv.tt_LotRequest"),
+                OwnReservationLines = own.AsTableValuedParameter("inv.BigIdList"), UserId = userId,
             }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
             if (await grid.ReadSingleAsync<bool>().ConfigureAwait(false))
             {

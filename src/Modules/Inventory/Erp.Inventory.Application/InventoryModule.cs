@@ -63,6 +63,9 @@ public static class InventoryErrorCodes
 {
     public const string WarehouseNotFound = "INV_WAREHOUSE_NOT_FOUND";
     public const string BackdateNotAllowed = "INV_BACKDATE_NOT_ALLOWED";
+    public const string LineQtyInvalid = "INV_LINE_QTY_INVALID";
+    public const string ReservationSerialQty = "INV_RESERVATION_SERIAL_QTY";
+    public const string ReservationInvalid = "INV_RESERVATION_INVALID";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

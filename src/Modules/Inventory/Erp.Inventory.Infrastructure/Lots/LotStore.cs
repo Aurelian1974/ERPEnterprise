@@ -102,12 +102,12 @@ public sealed class LotStore(IDbSession session) : ILotStore
     }
 
     public async Task<(IReadOnlyList<LotCandidate> Lots, int MinRemainingDays, byte PickRule)> ProposeAsync(int companyId, int warehouseId, int? depotId,
-        int itemVariantId, int? partnerId, DateOnly onDate, CancellationToken ct)
+        int itemVariantId, int? partnerId, DateOnly onDate, long? excludeReservationsOfSourceLineId, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Lot_Propose", new
         {
             CompanyId = companyId, WarehouseId = warehouseId, DepotId = depotId, ItemVariantId = itemVariantId, PartnerId = partnerId,
-            OnDate = onDate.ToDateTime(TimeOnly.MinValue),
+            OnDate = onDate.ToDateTime(TimeOnly.MinValue), ExcludeReservationsOfSourceLineId = excludeReservationsOfSourceLineId,
         }, ct)).ConfigureAwait(false);
         var lots = (await grid.ReadAsync<CandidateRow>().ConfigureAwait(false))
             .Select(c => new LotCandidate(c.WarehouseId, c.DepotId, c.ItemVariantId, c.LotId, c.LotCode, c.Status, Date(c.ExpiryDate), c.ExpiryKind,

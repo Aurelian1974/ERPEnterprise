@@ -32,6 +32,8 @@ public static class InventoryInfrastructureRegistration
         services.AddScoped<Application.Lots.LotService>();
         services.AddScoped<Application.Lots.ISerialStore, Lots.SerialStore>();
         services.AddScoped<Application.Lots.ILotDocumentStore, Lots.LotDocumentStore>();
+        services.AddScoped<Application.Reservations.IReservationStore, Reservations.ReservationStore>();
+        services.AddScoped<Application.Reservations.ReservationService>();
         services.AddSingleton<Contracts.IGs1BarcodeParser, Domain.Lots.Gs1BarcodeParser>();
         services.AddTransient<Lots.LotExpiryJob>();
         // Lista de inchidere si concordanta C3 (S3 3.5–3.7): pasii Stocurilor si evidenta operativa a stocului.
@@ -130,6 +132,14 @@ public sealed class InventorySqlErrors : ISqlErrorMap
         [54471] = (ErpErrorKind.Validation, "INV_SERIAL_IDENTIFIER_INVALID"),
         [54472] = (ErpErrorKind.Conflict, "INV_SERIAL_IDENTIFIER_DUPLICATE"),
         [54473] = (ErpErrorKind.Validation, "INV_SERIAL_IDENTIFIER_REQUIRED"),
+        [54551] = (ErpErrorKind.Conflict, "INV_RESERVATION_EXCEEDS_AVAILABLE"),
+        [54552] = (ErpErrorKind.Conflict, "INV_ISSUE_TAKES_RESERVED_STOCK"),
+        [54553] = (ErpErrorKind.Validation, "INV_RESERVATION_WAREHOUSE_INVALID"),
+        [54554] = (ErpErrorKind.Conflict, "INV_RESERVATION_LOT_UNAVAILABLE"),
+        [54555] = (ErpErrorKind.NotFound, "INV_RESERVATION_NOT_FOUND"),
+        [54556] = (ErpErrorKind.Conflict, "INV_RESERVATION_TAKEOVER_FORBIDDEN"),
+        [54557] = (ErpErrorKind.Conflict, "INV_RESERVATION_STATUS_INVALID"),
+        [54558] = (ErpErrorKind.Validation, "INV_RESERVATION_SERIAL_QTY"),
         [54311] = (ErpErrorKind.Validation, "INV_RETAIL_PRICE_MISSING"),
         [54312] = (ErpErrorKind.Validation, "INV_RETAIL_WAREHOUSE_REQUIRED"),
         [54313] = (ErpErrorKind.Conflict, "INV_RETAIL_PRICE_CHANGE_BACKDATED"),

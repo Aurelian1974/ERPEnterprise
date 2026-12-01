@@ -55,7 +55,7 @@ public interface ILotStore
     Task<LotExpiryScan> ExpiryScanAsync(int companyId, DateOnly today, int userId, CancellationToken ct);
 
     Task<(IReadOnlyList<LotCandidate> Lots, int MinRemainingDays, byte PickRule)> ProposeAsync(int companyId, int warehouseId, int? depotId, int itemVariantId,
-        int? partnerId, DateOnly onDate, CancellationToken ct);
+        int? partnerId, DateOnly onDate, long? excludeReservationsOfSourceLineId, CancellationToken ct);
 
     Task<IReadOnlyList<PartnerShelfLifeRuleDto>> SaveShelfLifeRuleAsync(int companyId, int partnerId, int? itemId, int? itemGroupId, int? minRemainingDays,
         int userId, CancellationToken ct);
@@ -81,7 +81,7 @@ public sealed class LotService(ILotStore store, IOutbox outbox, ICurrentContext 
     {
         ArgumentNullException.ThrowIfNull(request);
         var (lots, minDays, pickRule) = await store.ProposeAsync(request.CompanyId, request.WarehouseId, request.DepotId, request.ItemVariantId,
-            request.CustomerPartnerId, request.DeliveryDate, ct).ConfigureAwait(false);
+            request.CustomerPartnerId, request.DeliveryDate, request.ExcludeReservationsOfSourceLineId, ct).ConfigureAwait(false);
         var type = request.CustomerPartnerId is null ? "UNLOAD" : "ISSUE_SALE";
         var demand = new LotDemand(1, request.WarehouseId, request.DepotId, request.ItemVariantId, request.QtyBase, null, type, minDays);
         var rights = new LotRights(context.HasPermission(InventoryPermissions.LotSellAfterBestBefore), false);

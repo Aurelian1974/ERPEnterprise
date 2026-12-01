@@ -76,11 +76,12 @@ public interface IStockMovementStore
 /// <summary>
 /// Portul de stoc implementat de Stocuri (02.05, S2 4.1 si 6): data miscarii (BackdatingDays, dreptul Inv.Movement.Backdate, 54103), luna
 /// deschisa (Nucleu, IPeriodLock), inregistrarea in tranzactia apelantului si evenimentele MiscareStocValidata si StocNegativFortat in
-/// outbox, oricare ar fi sursa. Faptele din afara ERP (POS) nu trec prin verificarea datei. Fara modulul Stocuri licentiat nu scrie nimic.
+/// outbox, oricare ar fi sursa. Faptele din afara ERP (POS) nu trec prin verificarea datei. Rezervarile (S5) se tin in aceeasi tranzactie: consumul
+/// la livrare, refuzul iesirii din marfa rezervata pentru alta linie, Neacoperita dupa faptele POS. Fara modulul Stocuri licentiat nu scrie nimic.
 /// </summary>
 public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license, IPeriodLock periods, ICurrentContext context, IOutbox outbox,
     TimeProvider time, CostRecalculator recalculator, Costing.LandedCostService landedCosts, Lots.LotService lots, Lots.ILotStore lotStore,
-    Lots.ISerialStore serialStore) : IStockLedger
+    Lots.ISerialStore serialStore, Reservations.ReservationService reservations) : IStockLedger
 {
     public bool IsEnabled => license.IsModuleActive(InventoryModule.Code);
 
@@ -171,6 +172,18 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
         return saved.Id;
     }
 
+    /// <summary>Rezervarea unei linii (S5 3.2, 6); fara Stocuri licentiat nu rezerva nimic.</summary>
+    public Task<ReservationResult> ReserveAsync(ReservationRequest request, CancellationToken ct) =>
+        IsEnabled ? reservations.ReserveAsync(request, null, ct) : Task.FromResult(new ReservationResult(0, 0, 0, ReservationStatus.Active));
+
+    public async Task ReleaseAsync(int companyId, string sourceModule, long sourceLineId, ReleaseReason reason, CancellationToken ct)
+    {
+        if (IsEnabled)
+        {
+            await reservations.ReleaseAsync(companyId, sourceModule, sourceLineId, reason, null, ct).ConfigureAwait(false);
+        }
+    }
+
     public Task<IReadOnlyList<LotAllocationDto>> ProposeLotsAsync(LotProposalRequest request, CancellationToken ct) =>
         IsEnabled ? lots.ProposeAsync(request, ct) : Task.FromResult<IReadOnlyList<LotAllocationDto>>([]);
 
@@ -208,6 +221,13 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
         }
 
         var outcome = await store.PostAsync(request, costed, employeeId, context.UserId, ct).ConfigureAwait(false);
+        if (!outcome.Replayed)
+        {
+            // Rezervarile (S5 3.2, 3.6): consumul liniilor livrate, refuzul iesirii din marfa rezervata (54552), Neacoperita la POS.
+            await reservations.AfterPostingAsync(request, lines.Select(l => new Reservations.ReservationMove(l.Request.WarehouseId, l.Request.DepotId,
+                l.Request.ItemVariantId, l.Request.LotId, l.Request.SerialId, l.Request.QtyBase, l.ReversalOfId is not null,
+                l.Request.ConsumesReservationOfSourceLineId)).ToList(), ct).ConfigureAwait(false);
+        }
         if (!outcome.Replayed && costed.Adjustments.Count > 0)
         {
             // Regularizarea iesirilor pe minus (S3 3.4) schimba valoarea stocului: 371 fata de costul vanzarilor, pe iesirea regularizata.
