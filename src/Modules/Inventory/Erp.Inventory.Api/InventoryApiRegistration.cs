@@ -391,6 +391,32 @@ public static class InventoryApiRegistration
         inventory.MapPost("/reconciliation/lines/{id:long}/explain", (long id, ExplainReconciliationDifference body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { LineId = id }, ct))
             .WithName("ExplainReconciliationDifference").Count<StockReconciliationDto>().ProducesProblem(StatusCodes.Status409Conflict);
+        // Vechimea stocului, deprecierea, stocul sub minim, rotatia (S7 3.4, 3.5; macheta s7-02).
+        inventory.MapGet("/reports/stock-aging", ([AsParameters] GetStockAging query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetStockAging").Produces<StockAgingDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapGet("/aging-buckets", (ISender sender, CancellationToken ct) => sender.Send(new GetAgingBuckets(), ct))
+            .WithName("GetAgingBuckets").Produces<IReadOnlyList<AgingBucketDto>>();
+        inventory.MapPut("/aging-buckets", (SaveAgingBuckets body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveAgingBuckets").Count<IReadOnlyList<AgingBucketDto>>();
+        inventory.MapGet("/depreciation-proposals", ([AsParameters] GetDepreciationProposals query, ISender sender, CancellationToken ct) =>
+                sender.Send(query, ct))
+            .WithName("GetDepreciationProposals").Produces<IReadOnlyList<DepreciationProposalDto>>();
+        inventory.MapGet("/depreciation-proposals/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetDepreciationProposal(id), ct))
+            .WithName("GetDepreciationProposal").Produces<DepreciationProposalDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        inventory.MapPost("/depreciation-proposals", (CreateDepreciationProposal body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateDepreciationProposal").Count<DepreciationProposalDto>();
+        inventory.MapPost("/depreciation-proposals/{id:int}/approve", (int id, ApproveDepreciationProposal body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ApproveDepreciationProposal").Count<DepreciationProposalDto>().ProducesProblem(StatusCodes.Status409Conflict);
+        inventory.MapPost("/depreciation-proposals/{id:int}/cancel", (int id, CancelDepreciationProposal body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CancelDepreciationProposal").Count<DepreciationProposalDto>().ProducesProblem(StatusCodes.Status409Conflict);
+        inventory.MapGet("/reports/stock-below-min", ([AsParameters] GetStockBelowMin query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetStockBelowMin").Produces<IReadOnlyList<StockBelowMinRowDto>>().ProducesValidationProblem();
+        inventory.MapPost("/replenishment-proposals", (SendReplenishmentProposal body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SendReplenishmentProposal").Count<int>();
+        inventory.MapGet("/reports/stock-rotation", ([AsParameters] GetStockRotation query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetStockRotation").Produces<IReadOnlyList<StockRotationRowDto>>().ProducesValidationProblem();
     }
 
     // Stocuri › Loturi: lista, fisa, starea, atributele, propunerea FEFO, durata minima pe client (02.05, S4; s4-01…s4-03).

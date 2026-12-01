@@ -71,6 +71,7 @@ public static class InventoryInfrastructureRegistration
         services.AddScoped<Application.Reports.StockReconciliationService>();
         services.Replace(ServiceDescriptor.Scoped<IStockReportQuery, Reports.StockReportQuery>());
         services.AddTransient<Reports.StockReconciliationJob>();
+        services.AddScoped<Application.Reports.IStockAnalysisStore, Reports.StockAnalysisStore>();
         return services;
     }
 }
@@ -177,6 +178,8 @@ public sealed class InventorySqlErrors : ISqlErrorMap
         [54666] = (ErpErrorKind.Conflict, "INV_COUNT_ITEM_FROZEN"),
         [54667] = (ErpErrorKind.Conflict, "INV_SHRINKAGE_NORM_EXISTS"),
         [54668] = (ErpErrorKind.Conflict, "INV_CONFUSABLE_GROUP_CODE_EXISTS"),
+        [54809] = (ErpErrorKind.Validation, "INV_AGING_BUCKETS_INVALID"),
+        [54811] = (ErpErrorKind.Conflict, "INV_DEPRECIATION_ALREADY_DECIDED"),
         [54311] = (ErpErrorKind.Validation, "INV_RETAIL_PRICE_MISSING"),
         [54312] = (ErpErrorKind.Validation, "INV_RETAIL_WAREHOUSE_REQUIRED"),
         [54313] = (ErpErrorKind.Conflict, "INV_RETAIL_PRICE_CHANGE_BACKDATED"),

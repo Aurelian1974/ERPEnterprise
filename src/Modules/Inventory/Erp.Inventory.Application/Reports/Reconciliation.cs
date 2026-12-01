@@ -172,7 +172,7 @@ internal sealed class StockReconciliationHandler(StockReconciliationService serv
 
     public async Task<StockReconciliationDto> Handle(RunStockReconciliation request, CancellationToken cancellationToken)
     {
-        var atDate = request.AtDate ?? DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var atDate = request.AtDate ?? BusinessDay.Today(time);
         var runId = await service.RunAsync(context.CompanyId, atDate, request.RunKind, context.UserId, cancellationToken).ConfigureAwait(false);
         return (await LoadAsync(null, runId, cancellationToken).ConfigureAwait(false))!;
     }

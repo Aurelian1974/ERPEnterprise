@@ -218,7 +218,7 @@ La inventarul din `DEP-CJ` se scanează dozatorul `DZ20-260655`, care în eviden
 | `InventarPornit` v1 | Pornirea inventarului | `InventoryCountId`, `WarehouseId`, `CountType`, `ReferenceAt`, `FreezeMode`, perimetrul | WMS (blochează celulele), POS (avertizare), Notificări |
 | `InventarFinalizat` v1 | Finalizarea | `InventoryCountId`, totalurile pe moduri (plus, minus, perisabilitate, compensare, imputabil, neimputabil), `DifferenceDocumentId` | C3 (registrul-inventar), Raportare, S1 (predarea) |
 | `ImputareInventar` v1 | Finalizarea, câte unul pe persoană | `InventoryCountId`, `EmployeeId` sau `PartnerId`, valoarea fără TVA, TVA, motivul | Finanțe (creanța `4282`), HR (reținerea) |
-| `PropunereDepreciere` v1 | Finalizarea, dacă există linii marcate | Liniile cu SKU, CKU, valoare, procent propus, motiv | C2 (ajustarea `397`) |
+| `PropunereDepreciere` v1 | Finalizarea, dacă există linii marcate | Sursa (1 inventarul, 2 vechimea stocului din S7), liniile cu SKU, CKU, valoare, procent propus, motiv | C2 (ajustarea `397`) |
 
 Mișcările `COUNT_PLUS` și `COUNT_MINUS` publică evenimentele obișnuite ale S2 (`MiscareStocValidata`), din care C2 face nota.
 

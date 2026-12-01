@@ -7541,6 +7541,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/reports/stock-aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockAging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/aging-buckets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAgingBuckets"];
+        put: operations["SaveAgingBuckets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/depreciation-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDepreciationProposals"];
+        put?: never;
+        post: operations["CreateDepreciationProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/depreciation-proposals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDepreciationProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/depreciation-proposals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApproveDepreciationProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/depreciation-proposals/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelDepreciationProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/reports/stock-below-min": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockBelowMin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/replenishment-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SendReplenishmentProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/reports/stock-rotation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockRotation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/items/{itemId}/stock-settings": {
         parameters: {
             query?: never;
@@ -7765,6 +7909,20 @@ export interface components {
         };
         AdvancePurpose: number;
         AdvanceStatus: number;
+        AgingBucketDto: {
+            /** Format: int16 */
+            fromDays: number;
+            /** Format: int16 */
+            toDays: null | number;
+            /** Format: double */
+            depreciationPct: number;
+        };
+        AgingBucketInput: {
+            /** Format: int16 */
+            fromDays: number;
+            /** Format: double */
+            depreciationPct: number;
+        };
         AllocateManually: {
             /** Format: int32 */
             partnerId: number;
@@ -7886,6 +8044,12 @@ export interface components {
         ApprovalRulesDto: {
             rules: components["schemas"]["ApprovalRuleDto"][];
             roles: components["schemas"]["RoleOptionDto"][];
+        };
+        ApproveDepreciationProposal: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         ApproveInventoryCount: {
             /** Format: int64 */
@@ -8408,6 +8572,12 @@ export interface components {
             periodFrom: string;
             /** Format: date */
             periodTo: string;
+        };
+        CancelDepreciationProposal: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         CancelInventoryCount: {
             /** Format: int64 */
@@ -9559,6 +9729,10 @@ export interface components {
             /** Format: date */
             accountingDate?: string;
         };
+        CreateDepreciationProposal: {
+            /** Format: int32 */
+            warehouseId: number;
+        };
         CreateFiscalYear: {
             /** Format: int32 */
             year: number;
@@ -9785,6 +9959,48 @@ export interface components {
             /** Format: int32 */
             warehouseId: number;
             warehouseCode: string;
+        };
+        DepreciationProposalDto: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            warehouseName: string;
+            /** Format: date */
+            atDate: string;
+            /** Format: uint8 */
+            status: number;
+            totalValue: string;
+            totalDepreciation: string;
+            createdByName: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            decidedByName: null | string;
+            /** Format: date-time */
+            decidedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            lines: components["schemas"]["DepreciationProposalLineDto"][];
+        };
+        DepreciationProposalLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: int32 */
+            lotId: null | number;
+            lotCode: null | string;
+            /** Format: int16 */
+            fromDays: number;
+            qty: string;
+            value: string;
+            percent: string;
+            amount: string;
+            reason: string;
         };
         DifferenceSettled: {
             /** Format: int64 */
@@ -13795,6 +14011,15 @@ export interface components {
             ruleIds: number[];
         };
         ReplenishmentMethod: number;
+        ReplenishmentProposalInput: {
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            qty: string;
+            /** Format: date */
+            neededDate: string;
+        };
         ReportDefinitionDto: {
             /** Format: int32 */
             id: number;
@@ -14207,6 +14432,9 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SaveAgingBuckets: {
+            buckets: components["schemas"]["AgingBucketInput"][];
         };
         SaveAltChart: {
             /** Format: int32 */
@@ -15642,6 +15870,9 @@ export interface components {
             onlyUnanswered: boolean;
             ids?: null | number[];
         };
+        SendReplenishmentProposal: {
+            lines: components["schemas"]["ReplenishmentProposalInput"][];
+        };
         SendTestEmail: {
             to: string;
         };
@@ -16043,6 +16274,44 @@ export interface components {
             absDiffValue: string;
             netDiffValue: string;
         };
+        StockAgingBucketDto: {
+            /** Format: int16 */
+            fromDays: number;
+            qty: string;
+            value: null | string;
+        };
+        StockAgingDto: {
+            /** Format: date */
+            atDate: string;
+            /** Format: int16 */
+            noMovementDays: number;
+            buckets: components["schemas"]["AgingBucketDto"][];
+            rows: components["schemas"]["StockAgingRowDto"][];
+        };
+        StockAgingRowDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            warehouseName: string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            baseUomCode: null | string;
+            /** Format: int32 */
+            lotId: null | number;
+            lotCode: null | string;
+            valuationMethod: null | components["schemas"]["ValuationMethod"];
+            qty: string;
+            value: null | string;
+            buckets: components["schemas"]["StockAgingBucketDto"][];
+            /** Format: date */
+            oldestDate: null | string;
+            /** Format: date */
+            lastIssueDate: null | string;
+            isNoMovement: boolean;
+            proposedDepreciation: null | string;
+        };
         StockAtDateRowDto: {
             /** Format: int32 */
             warehouseId: number;
@@ -16062,6 +16331,25 @@ export interface components {
             qty: string;
             value: null | string;
             unitCost: null | string;
+        };
+        StockBelowMinRowDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            warehouseName: string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            baseUomCode: null | string;
+            onHand: string;
+            available: string;
+            lowestProjected: string;
+            minQty: string;
+            maxQty: null | string;
+            proposedQty: string;
+            /** Format: date */
+            neededDate: string;
         };
         StockCardDto: {
             /** Format: int32 */
@@ -16349,6 +16637,21 @@ export interface components {
             explainedAt: null | string;
             /** Format: byte */
             rowVersion: string;
+        };
+        StockRotationRowDto: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            baseUomCode: null | string;
+            averageQty: null | string;
+            consumedQty: null | string;
+            openingValue: string;
+            closingValue: string;
+            averageValue: string;
+            consumedValue: string;
+            rotations: null | string;
+            daysOfStock: null | string;
         };
         StockSettingsDto: {
             defaultValuationMethod: components["schemas"]["ValuationMethod"];
@@ -47974,6 +48277,485 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockAging: {
+        parameters: {
+            query?: {
+                WarehouseId?: number;
+                ItemVariantId?: number;
+                NoMovementOnly?: boolean;
+                NoMovementDays?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAgingDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAgingBuckets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgingBucketDto"][];
+                };
+            };
+        };
+    };
+    SaveAgingBuckets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAgingBuckets"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgingBucketDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDepreciationProposals: {
+        parameters: {
+            query?: {
+                WarehouseId?: number;
+                Status?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationProposalDto"][];
+                };
+            };
+        };
+    };
+    CreateDepreciationProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDepreciationProposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationProposalDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDepreciationProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationProposalDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApproveDepreciationProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveDepreciationProposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationProposalDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelDepreciationProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelDepreciationProposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationProposalDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockBelowMin: {
+        parameters: {
+            query?: {
+                WarehouseId?: number;
+                ItemVariantId?: number;
+                Days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockBelowMinRowDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SendReplenishmentProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendReplenishmentProposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockRotation: {
+        parameters: {
+            query: {
+                From: string;
+                To: string;
+                GroupBy?: number;
+                WarehouseId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRotationRowDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

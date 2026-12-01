@@ -25,4 +25,6 @@ public sealed record DepreciationProposalLine(int ItemVariantId, string VariantC
     decimal Percent, string Reason);
 
 /// <summary>Propunerile de depreciere ale comisiei (02.05, S6 3.8, 5.1), fara miscare de stoc. Consumator: C2 (ajustarea 397).</summary>
-public sealed record PropunereDepreciere(long InventoryCountId, string Number, int WarehouseId, IReadOnlyList<DepreciationProposalLine> Lines) : IntegrationEvent;
+/// <remarks>SourceKind 1 inventarul (SourceId = inventarul), 2 vechimea stocului (SourceId = propunerea aprobata, S7 3.4).</remarks>
+public sealed record PropunereDepreciere(byte SourceKind, long SourceId, string Number, int WarehouseId, IReadOnlyList<DepreciationProposalLine> Lines)
+    : IntegrationEvent;

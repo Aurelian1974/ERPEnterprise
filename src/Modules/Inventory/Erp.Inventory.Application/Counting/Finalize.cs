@@ -260,7 +260,7 @@ internal sealed class InventoryFinalizeHandler(IInventoryFinalizeStore store, II
 
         if (result.Depreciation.Count > 0)
         {
-            await outbox.EnqueueAsync(new PropunereDepreciere(header.Id, header.Number, header.WarehouseId, result.Depreciation) { CompanyId = context.CompanyId },
+            await outbox.EnqueueAsync(new PropunereDepreciere(1, header.Id, header.Number, header.WarehouseId, result.Depreciation) { CompanyId = context.CompanyId },
                 ct).ConfigureAwait(false);
         }
     }
