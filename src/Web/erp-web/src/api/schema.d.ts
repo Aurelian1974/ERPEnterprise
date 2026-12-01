@@ -7109,6 +7109,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/counts/{id}/settlement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInventorySettlement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/settlement/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ProposeSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/differences/{differenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SettleDifference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/settlement/pairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SaveSettlementPair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/settlement/pairs/{pairId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteSettlementPair"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/settlement/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CompleteSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/settlement/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReopenSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApproveInventoryCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/shrinkage-norms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetShrinkageNorms"];
+        put?: never;
+        post: operations["SaveShrinkageNorm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/confusable-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConfusableGroups"];
+        put?: never;
+        post: operations["SaveConfusableGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/items/{itemId}/stock-settings": {
         parameters: {
             query?: never;
@@ -7454,6 +7614,12 @@ export interface components {
         ApprovalRulesDto: {
             rules: components["schemas"]["ApprovalRuleDto"][];
             roles: components["schemas"]["RoleOptionDto"][];
+        };
+        ApproveInventoryCount: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         ApprovePaymentOrders: {
             orders: components["schemas"]["PaymentOrderVersion"][];
@@ -8907,7 +9073,35 @@ export interface components {
             amount: string;
         };
         CompensationStatus: number;
+        CompleteSettlement: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ConfirmationStatus: number;
+        ConfusableGroupDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            decisionNo: null | string;
+            /** Format: date */
+            decisionDate: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            items: components["schemas"]["ConfusableGroupItemDto"][];
+        };
+        ConfusableGroupItemDto: {
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+        };
         ContextNodeDto: {
             /** Format: int32 */
             branchId: null | number;
@@ -9294,6 +9488,12 @@ export interface components {
             /** Format: int32 */
             warehouseId: number;
             warehouseCode: string;
+        };
+        DifferenceSettled: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         DimensionCombinationDto: {
             /** Format: int32 */
@@ -10307,6 +10507,30 @@ export interface components {
             id: number;
             rows: components["schemas"]["PrecompletedValue"][];
         };
+        ImputationDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int64 */
+            inventoryDifferenceId: null | number;
+            /** Format: int32 */
+            inventoryCompensationId: null | number;
+            /** Format: int32 */
+            employeeId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            personName: null | string;
+            sharePct: string;
+            amount: string;
+            vatPercent: string;
+            vatAmount: string;
+        };
+        ImputationInput: {
+            /** Format: int32 */
+            employeeId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            sharePct: string;
+        };
         InstallationSettingsDto: {
             anafVatRegistryUrl: string;
             defaultAnafVatRegistryUrl: string;
@@ -10428,6 +10652,8 @@ export interface components {
             chargeableQty: string;
             nonChargeableQty: string;
             nonChargeableReason: null | string;
+            replacementPrice: string;
+            unsettledQty: string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -10537,6 +10763,12 @@ export interface components {
             /** Format: int32 */
             itemVariantId: null | number;
             binPrefix: null | string;
+        };
+        InventorySettlementDto: {
+            summary: components["schemas"]["SettlementSummaryDto"];
+            shrinkage: components["schemas"]["ShrinkageRowDto"][];
+            pairs: components["schemas"]["SettlementPairDto"][];
+            imputations: components["schemas"]["ImputationDto"][];
         };
         ItemAttributeDto: {
             /** Format: int32 */
@@ -13185,6 +13417,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ReopenSettlement: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ReorderMappingRules: {
             /** Format: int32 */
             chartId: number;
@@ -13843,6 +14081,22 @@ export interface components {
             currencyCode: string;
             note: null | string;
             lines: components["schemas"]["CompensationLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveConfusableGroup: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            decisionNo: null | string;
+            /** Format: date */
+            decisionDate: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            itemVariantIds: number[];
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -14767,6 +15021,39 @@ export interface components {
             onDocuments: boolean;
             delete: boolean;
         };
+        SaveSettlementPair: {
+            /** Format: int64 */
+            inventoryCountId: number;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: int64 */
+            minusDifferenceId: number;
+            /** Format: int64 */
+            plusDifferenceId: number;
+            qty: string;
+            /** Format: int32 */
+            employeeId?: null | number;
+        };
+        SaveShrinkageNorm: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            /** Format: int32 */
+            itemId: null | number;
+            /** Format: uint8 */
+            warehouseKind: null | number;
+            percent: string;
+            /** Format: uint8 */
+            base: number;
+            legalReference: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveSmtpSettings: {
             host: string;
             /** Format: int32 */
@@ -15163,12 +15450,131 @@ export interface components {
             locationId: null | number;
             level: null | components["schemas"]["StockKeepingLevel"];
         };
+        SettleDifference: {
+            /** Format: int64 */
+            inventoryCountId: number;
+            /** Format: int64 */
+            id: number;
+            shrinkageQty: string;
+            chargeableQty: string;
+            nonChargeableQty: string;
+            nonChargeableReason: null | string;
+            replacementPrice: null | string;
+            imputations: components["schemas"]["ImputationInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SettlementChanged: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: byte */
+            rowVersion: string;
+            status: components["schemas"]["InventoryCountStatus"];
+            needsApproval: boolean;
+            isApproved: boolean;
+        };
+        SettlementPairDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: int64 */
+            minusDifferenceId: number;
+            minusVariantCode: string;
+            minusLotCode: null | string;
+            /** Format: int64 */
+            plusDifferenceId: number;
+            plusVariantCode: string;
+            plusLotCode: null | string;
+            confusableGroupCode: null | string;
+            qty: string;
+            minusUnitCost: string;
+            plusUnitCost: string;
+            valueDiff: string;
+            isProposed: boolean;
+        };
+        SettlementProposed: {
+            /** Format: int32 */
+            lotCorrections: number;
+            /** Format: int32 */
+            compensations: number;
+            /** Format: int32 */
+            shrinkageLines: number;
+            /** Format: int32 */
+            unsettledLines: number;
+        };
+        SettlementSummaryDto: {
+            /** Format: int64 */
+            id: number;
+            status: components["schemas"]["InventoryCountStatus"];
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: date-time */
+            settledAt: null | string;
+            /** Format: date-time */
+            approvedAt: null | string;
+            plusValue: string;
+            minusValue: string;
+            netMinusValue: string;
+            shrinkageValue: string;
+            compensatedValue: string;
+            lotCorrectionValue: string;
+            chargeableValue: string;
+            nonChargeableValue: string;
+            unsettledValue: string;
+            /** Format: int32 */
+            unsettledLines: number;
+            approvalThreshold: null | string;
+            needsApproval: boolean;
+        };
         SetWarehousePublishesAvailability: {
             /** Format: int32 */
             id: number;
             publishesAvailability: boolean;
             /** Format: byte */
             rowVersion: string;
+        };
+        ShrinkageNormDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            itemGroupName: null | string;
+            /** Format: int32 */
+            itemId: null | number;
+            itemCode: null | string;
+            itemName: null | string;
+            /** Format: uint8 */
+            warehouseKind: null | number;
+            percent: string;
+            /** Format: uint8 */
+            base: number;
+            legalReference: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ShrinkageRowDto: {
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: int32 */
+            shrinkageNormId: null | number;
+            percent: null | string;
+            /** Format: uint8 */
+            base: null | number;
+            legalReference: null | string;
+            /** Format: date */
+            fromDate: null | string;
+            baseQty: string;
+            admittedQty: string;
+            minusQty: string;
+            shrinkageQty: string;
         };
         SimulatedLineDto: {
             accountCode: string;
@@ -45515,6 +45921,643 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryCountSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInventorySettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySettlementDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ProposeSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementProposed"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SettleDifference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                differenceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleDifference"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DifferenceSettled"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveSettlementPair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSettlementPair"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteSettlementPair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                pairId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CompleteSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteSettlement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementChanged"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReopenSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReopenSettlement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementChanged"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApproveInventoryCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveInventoryCount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementChanged"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetShrinkageNorms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShrinkageNormDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveShrinkageNorm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveShrinkageNorm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConfusableGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfusableGroupDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveConfusableGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveConfusableGroup"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySaved"];
                 };
             };
             /** @description Bad Request */

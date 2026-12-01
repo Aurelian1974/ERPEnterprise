@@ -172,7 +172,8 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
         .Select(d => new InventoryDifferenceDto(d.Id, d.ItemVariantId, d.VariantCode, d.VariantName, d.LotId, d.LotCode, Date(d.ExpiryDate), d.NewLotCode,
             Date(d.NewExpiryDate), d.SerialId, d.SerialNo, d.BinCode, Quantity.Format(d.BookQty), Quantity.Format(d.CountedQty), Quantity.Format(d.DiffQty),
             Quantity.Format(d.UnitCost), Quantity.Format(d.DiffValue), d.IsForeignSerial, Quantity.Format(d.ShrinkageQty), Quantity.Format(d.CompensatedQty),
-            Quantity.Format(d.LotCorrectionQty), Quantity.Format(d.ChargeableQty), Quantity.Format(d.NonChargeableQty), d.NonChargeableReason, d.RowVersion))
+            Quantity.Format(d.LotCorrectionQty), Quantity.Format(d.ChargeableQty), Quantity.Format(d.NonChargeableQty), d.NonChargeableReason,
+            Quantity.Format(d.ReplacementPrice), Quantity.Format(d.UnsettledQty), d.RowVersion))
         .ToList();
 
     public Task<bool> IsKeyFrozenAsync(int warehouseId, int itemVariantId, CancellationToken ct) =>
@@ -208,5 +209,5 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
     private sealed record DifferenceRow(long Id, int ItemVariantId, string VariantCode, string VariantName, int? LotId, string? LotCode, DateTime? ExpiryDate,
         string? NewLotCode, DateTime? NewExpiryDate, int? SerialId, string? SerialNo, string? BinCode, decimal BookQty, decimal CountedQty, decimal DiffQty,
         decimal UnitCost, decimal DiffValue, bool IsForeignSerial, decimal ShrinkageQty, decimal CompensatedQty, decimal LotCorrectionQty, decimal ChargeableQty,
-        decimal NonChargeableQty, string? NonChargeableReason, byte[] RowVersion);
+        decimal NonChargeableQty, string? NonChargeableReason, decimal ReplacementPrice, decimal UnsettledQty, byte[] RowVersion);
 }

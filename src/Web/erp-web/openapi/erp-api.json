@@ -38028,6 +38028,815 @@
         }
       }
     },
+    "/api/inventory/counts/{id}/settlement": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetInventorySettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventorySettlementDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/counts/{id}/settlement/propose": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "ProposeSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementProposed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/counts/{id}/differences/{differenceId}": {
+      "put": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "SettleDifference",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "differenceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleDifference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DifferenceSettled"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/counts/{id}/settlement/pairs": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "SaveSettlementPair",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSettlementPair"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/counts/{id}/settlement/pairs/{pairId}": {
+      "delete": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "DeleteSettlementPair",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "pairId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/counts/{id}/settlement/complete": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "CompleteSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteSettlement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/counts/{id}/settlement/reopen": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "ReopenSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenSettlement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/counts/{id}/approve": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "ApproveInventoryCount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveInventoryCount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/shrinkage-norms": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetShrinkageNorms",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShrinkageNormDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "SaveShrinkageNorm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveShrinkageNorm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventorySaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/confusable-groups": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetConfusableGroups",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfusableGroupDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "SaveConfusableGroup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveConfusableGroup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventorySaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/inventory/items/{itemId}/stock-settings": {
       "get": {
         "tags": [
@@ -39320,6 +40129,23 @@
             "items": {
               "$ref": "#/components/schemas/RoleOptionDto"
             }
+          }
+        }
+      },
+      "ApproveInventoryCount": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -44881,8 +45707,105 @@
       "CompensationStatus": {
         "type": "integer"
       },
+      "CompleteSettlement": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "ConfirmationStatus": {
         "type": "integer"
+      },
+      "ConfusableGroupDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "decisionNo",
+          "decisionDate",
+          "validFrom",
+          "validTo",
+          "rowVersion",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "decisionNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfusableGroupItemDto"
+            }
+          }
+        }
+      },
+      "ConfusableGroupItemDto": {
+        "required": [
+          "itemVariantId",
+          "variantCode",
+          "variantName"
+        ],
+        "type": "object",
+        "properties": {
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          }
+        }
       },
       "ContextNodeDto": {
         "required": [
@@ -46278,6 +47201,23 @@
           },
           "warehouseCode": {
             "type": "string"
+          }
+        }
+      },
+      "DifferenceSettled": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -50118,6 +51058,100 @@
           }
         }
       },
+      "ImputationDto": {
+        "required": [
+          "id",
+          "inventoryDifferenceId",
+          "inventoryCompensationId",
+          "employeeId",
+          "partnerId",
+          "personName",
+          "sharePct",
+          "amount",
+          "vatPercent",
+          "vatAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inventoryDifferenceId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "inventoryCompensationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "personName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sharePct": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "vatPercent": {
+            "type": "string"
+          },
+          "vatAmount": {
+            "type": "string"
+          }
+        }
+      },
+      "ImputationInput": {
+        "required": [
+          "employeeId",
+          "partnerId",
+          "sharePct"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "sharePct": {
+            "type": "string"
+          }
+        }
+      },
       "InstallationSettingsDto": {
         "required": [
           "anafVatRegistryUrl",
@@ -50467,6 +51501,8 @@
           "chargeableQty",
           "nonChargeableQty",
           "nonChargeableReason",
+          "replacementPrice",
+          "unsettledQty",
           "rowVersion"
         ],
         "type": "object",
@@ -50575,6 +51611,12 @@
               "null",
               "string"
             ]
+          },
+          "replacementPrice": {
+            "type": "string"
+          },
+          "unsettledQty": {
+            "type": "string"
           },
           "rowVersion": {
             "type": "string",
@@ -51010,6 +52052,38 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "InventorySettlementDto": {
+        "required": [
+          "summary",
+          "shrinkage",
+          "pairs",
+          "imputations"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/SettlementSummaryDto"
+          },
+          "shrinkage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShrinkageRowDto"
+            }
+          },
+          "pairs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementPairDto"
+            }
+          },
+          "imputations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImputationDto"
+            }
           }
         }
       },
@@ -61011,6 +62085,23 @@
           }
         }
       },
+      "ReopenSettlement": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "ReorderMappingRules": {
         "required": [
           "chartId",
@@ -63509,6 +64600,73 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CompensationLineInput"
+            }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
+      "SaveConfusableGroup": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "decisionNo",
+          "decisionDate",
+          "validFrom",
+          "validTo",
+          "itemVariantIds",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "decisionNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "itemVariantIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
             }
           },
           "rowVersion": {
@@ -67134,6 +68292,120 @@
           }
         }
       },
+      "SaveSettlementPair": {
+        "required": [
+          "inventoryCountId",
+          "kind",
+          "minusDifferenceId",
+          "plusDifferenceId",
+          "qty"
+        ],
+        "type": "object",
+        "properties": {
+          "inventoryCountId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "minusDifferenceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "plusDifferenceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "qty": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SaveShrinkageNorm": {
+        "required": [
+          "id",
+          "itemGroupId",
+          "itemId",
+          "warehouseKind",
+          "percent",
+          "base",
+          "legalReference",
+          "validFrom",
+          "validTo",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "itemGroupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "warehouseKind": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "percent": {
+            "type": "string"
+          },
+          "base": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "legalReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "SaveSmtpSettings": {
         "required": [
           "host",
@@ -68643,6 +69915,286 @@
           }
         }
       },
+      "SettleDifference": {
+        "required": [
+          "inventoryCountId",
+          "id",
+          "shrinkageQty",
+          "chargeableQty",
+          "nonChargeableQty",
+          "nonChargeableReason",
+          "replacementPrice",
+          "imputations",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "inventoryCountId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "shrinkageQty": {
+            "type": "string"
+          },
+          "chargeableQty": {
+            "type": "string"
+          },
+          "nonChargeableQty": {
+            "type": "string"
+          },
+          "nonChargeableReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replacementPrice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imputations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImputationInput"
+            }
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "SettlementChanged": {
+        "required": [
+          "id",
+          "number",
+          "rowVersion",
+          "status",
+          "needsApproval",
+          "isApproved"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InventoryCountStatus"
+          },
+          "needsApproval": {
+            "type": "boolean"
+          },
+          "isApproved": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SettlementPairDto": {
+        "required": [
+          "id",
+          "kind",
+          "minusDifferenceId",
+          "minusVariantCode",
+          "minusLotCode",
+          "plusDifferenceId",
+          "plusVariantCode",
+          "plusLotCode",
+          "confusableGroupCode",
+          "qty",
+          "minusUnitCost",
+          "plusUnitCost",
+          "valueDiff",
+          "isProposed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "minusDifferenceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "minusVariantCode": {
+            "type": "string"
+          },
+          "minusLotCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plusDifferenceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "plusVariantCode": {
+            "type": "string"
+          },
+          "plusLotCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confusableGroupCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "qty": {
+            "type": "string"
+          },
+          "minusUnitCost": {
+            "type": "string"
+          },
+          "plusUnitCost": {
+            "type": "string"
+          },
+          "valueDiff": {
+            "type": "string"
+          },
+          "isProposed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SettlementProposed": {
+        "required": [
+          "lotCorrections",
+          "compensations",
+          "shrinkageLines",
+          "unsettledLines"
+        ],
+        "type": "object",
+        "properties": {
+          "lotCorrections": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "compensations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shrinkageLines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unsettledLines": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SettlementSummaryDto": {
+        "required": [
+          "id",
+          "status",
+          "rowVersion",
+          "settledAt",
+          "approvedAt",
+          "plusValue",
+          "minusValue",
+          "netMinusValue",
+          "shrinkageValue",
+          "compensatedValue",
+          "lotCorrectionValue",
+          "chargeableValue",
+          "nonChargeableValue",
+          "unsettledValue",
+          "unsettledLines",
+          "approvalThreshold",
+          "needsApproval"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InventoryCountStatus"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "settledAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "plusValue": {
+            "type": "string"
+          },
+          "minusValue": {
+            "type": "string"
+          },
+          "netMinusValue": {
+            "type": "string"
+          },
+          "shrinkageValue": {
+            "type": "string"
+          },
+          "compensatedValue": {
+            "type": "string"
+          },
+          "lotCorrectionValue": {
+            "type": "string"
+          },
+          "chargeableValue": {
+            "type": "string"
+          },
+          "nonChargeableValue": {
+            "type": "string"
+          },
+          "unsettledValue": {
+            "type": "string"
+          },
+          "unsettledLines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approvalThreshold": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "needsApproval": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetWarehousePublishesAvailability": {
         "required": [
           "id",
@@ -68661,6 +70213,171 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "ShrinkageNormDto": {
+        "required": [
+          "id",
+          "itemGroupId",
+          "itemGroupName",
+          "itemId",
+          "itemCode",
+          "itemName",
+          "warehouseKind",
+          "percent",
+          "base",
+          "legalReference",
+          "validFrom",
+          "validTo",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemGroupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "itemGroupName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "itemCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warehouseKind": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "percent": {
+            "type": "string"
+          },
+          "base": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "legalReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "ShrinkageRowDto": {
+        "required": [
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "shrinkageNormId",
+          "percent",
+          "base",
+          "legalReference",
+          "fromDate",
+          "baseQty",
+          "admittedQty",
+          "minusQty",
+          "shrinkageQty"
+        ],
+        "type": "object",
+        "properties": {
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "shrinkageNormId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "percent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "base": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "legalReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "baseQty": {
+            "type": "string"
+          },
+          "admittedQty": {
+            "type": "string"
+          },
+          "minusQty": {
+            "type": "string"
+          },
+          "shrinkageQty": {
+            "type": "string"
           }
         }
       },

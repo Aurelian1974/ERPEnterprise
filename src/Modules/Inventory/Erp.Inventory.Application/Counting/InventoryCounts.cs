@@ -50,7 +50,7 @@ public sealed record InventoryListLineDto(int ItemVariantId, string VariantCode,
 public sealed record InventoryDifferenceDto(long Id, int ItemVariantId, string VariantCode, string VariantName, int? LotId, string? LotCode, DateOnly? ExpiryDate,
     string? NewLotCode, DateOnly? NewExpiryDate, int? SerialId, string? SerialNo, string? BinCode, string BookQty, string CountedQty, string DiffQty, string UnitCost,
     string DiffValue, bool IsForeignSerial, string ShrinkageQty, string CompensatedQty, string LotCorrectionQty, string ChargeableQty, string NonChargeableQty,
-    string? NonChargeableReason, byte[] RowVersion);
+    string? NonChargeableReason, string ReplacementPrice, string UnsettledQty, byte[] RowVersion);
 
 /// <summary>Rezultatul unei numarari: linia, cheia rezolvata (lotul gasit sau lotul nou, seria), cantitatea in UM de baza si daca a fost o retrimitere.</summary>
 public sealed record CountLineRecorded(long Id, int ListId, byte Round, int ItemVariantId, int? LotId, string? NewLotCode, DateOnly? NewExpiryDate, int? SerialId,

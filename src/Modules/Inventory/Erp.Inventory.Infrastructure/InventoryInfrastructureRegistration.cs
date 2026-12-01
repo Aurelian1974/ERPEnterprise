@@ -61,6 +61,7 @@ public static class InventoryInfrastructureRegistration
         services.AddScoped<Counting.InventoryCountStore>();
         services.AddScoped<Application.Counting.IInventoryCountStore>(sp => sp.GetRequiredService<Counting.InventoryCountStore>());
         services.Replace(ServiceDescriptor.Scoped<IInventoryCountQuery>(sp => sp.GetRequiredService<Counting.InventoryCountStore>()));
+        services.AddScoped<Application.Counting.IInventorySettlementStore, Counting.InventorySettlementStore>();
         return services;
     }
 }
@@ -165,6 +166,8 @@ public sealed class InventorySqlErrors : ISqlErrorMap
         [54664] = (ErpErrorKind.Validation, "INV_COUNT_IMPUTATION_PERSON_REQUIRED"),
         [54665] = (ErpErrorKind.Conflict, "INV_COUNT_APPROVAL_REQUIRED"),
         [54666] = (ErpErrorKind.Conflict, "INV_COUNT_ITEM_FROZEN"),
+        [54667] = (ErpErrorKind.Conflict, "INV_SHRINKAGE_NORM_EXISTS"),
+        [54668] = (ErpErrorKind.Conflict, "INV_CONFUSABLE_GROUP_CODE_EXISTS"),
         [54311] = (ErpErrorKind.Validation, "INV_RETAIL_PRICE_MISSING"),
         [54312] = (ErpErrorKind.Validation, "INV_RETAIL_WAREHOUSE_REQUIRED"),
         [54313] = (ErpErrorKind.Conflict, "INV_RETAIL_PRICE_CHANGE_BACKDATED"),

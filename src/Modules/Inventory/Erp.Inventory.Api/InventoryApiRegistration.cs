@@ -297,6 +297,38 @@ public static class InventoryApiRegistration
         inventory.MapPost("/counts/{id:long}/cancel", (long id, CancelInventoryCount body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("CancelInventoryCount").Count<InventoryCountSaved>();
+
+        // Stabilirea cauzelor (02.05, S6 3.5–3.7; s6-03, s6-04) si nomenclatoarele ei.
+        inventory.MapGet("/counts/{id:long}/settlement", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetInventorySettlement(id), ct))
+            .WithName("GetInventorySettlement").Produces<InventorySettlementDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        inventory.MapPost("/counts/{id:long}/settlement/propose", (long id, ISender sender, CancellationToken ct) => sender.Send(new ProposeSettlement(id), ct))
+            .WithName("ProposeSettlement").Count<SettlementProposed>();
+        inventory.MapPut("/counts/{id:long}/differences/{differenceId:long}", (long id, long differenceId, SettleDifference body, ISender sender,
+                CancellationToken ct) => sender.Send(body with { InventoryCountId = id, Id = differenceId }, ct))
+            .WithName("SettleDifference").Count<DifferenceSettled>();
+        inventory.MapPost("/counts/{id:long}/settlement/pairs", (long id, SaveSettlementPair body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InventoryCountId = id }, ct))
+            .WithName("SaveSettlementPair").Count<int>();
+        inventory.MapDelete("/counts/{id:long}/settlement/pairs/{pairId:int}", (long id, int pairId, ISender sender, CancellationToken ct) =>
+                sender.Send(new DeleteSettlementPair(id, pairId), ct))
+            .WithName("DeleteSettlementPair").Count<bool>();
+        inventory.MapPost("/counts/{id:long}/settlement/complete", (long id, CompleteSettlement body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CompleteSettlement").Count<SettlementChanged>();
+        inventory.MapPost("/counts/{id:long}/settlement/reopen", (long id, ReopenSettlement body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ReopenSettlement").Count<SettlementChanged>();
+        inventory.MapPost("/counts/{id:long}/approve", (long id, ApproveInventoryCount body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ApproveInventoryCount").Count<SettlementChanged>();
+        inventory.MapGet("/shrinkage-norms", (ISender sender, CancellationToken ct) => sender.Send(new GetShrinkageNorms(), ct))
+            .WithName("GetShrinkageNorms").Produces<IReadOnlyList<ShrinkageNormDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapPost("/shrinkage-norms", (SaveShrinkageNorm body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveShrinkageNorm").Saves();
+        inventory.MapGet("/confusable-groups", (ISender sender, CancellationToken ct) => sender.Send(new GetConfusableGroups(), ct))
+            .WithName("GetConfusableGroups").Produces<IReadOnlyList<ConfusableGroupDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapPost("/confusable-groups", (SaveConfusableGroup body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveConfusableGroup").Saves();
     }
 
     private static RouteHandlerBuilder Count<T>(this RouteHandlerBuilder builder) =>
