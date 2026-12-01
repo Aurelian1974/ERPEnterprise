@@ -52010,6 +52010,11 @@
           "countingClosedAt",
           "startDeclaration",
           "notes",
+          "decisionFileId",
+          "minutesFileId",
+          "differenceNumber",
+          "accountingDate",
+          "finalizedAt",
           "rowVersion",
           "commission",
           "scope",
@@ -52120,6 +52125,40 @@
               "null",
               "string"
             ]
+          },
+          "decisionFileId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "minutesFileId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "differenceNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountingDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "finalizedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "rowVersion": {
             "type": "string",
@@ -52274,6 +52313,9 @@
           "nonChargeableReason",
           "replacementPrice",
           "unsettledQty",
+          "isDepreciationProposal",
+          "depreciationPct",
+          "depreciationReason",
           "rowVersion"
         ],
         "type": "object",
@@ -52388,6 +52430,21 @@
           },
           "unsettledQty": {
             "type": "string"
+          },
+          "isDepreciationProposal": {
+            "type": "boolean"
+          },
+          "depreciationPct": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "depreciationReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "rowVersion": {
             "type": "string",

@@ -11,7 +11,8 @@ BEGIN
     SELECT d.Id, d.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, d.LotId, lot.LotCode, lot.ExpiryDate, d.NewLotCode, d.NewExpiryDate, d.SerialId,
         ser.SerialNo, d.BinCode, d.BookQty, d.CountedQty, d.DiffQty, d.UnitCost, d.DiffValue, d.IsForeignSerial, d.ShrinkageQty, d.CompensatedQty,
         d.LotCorrectionQty, d.ChargeableQty, d.NonChargeableQty, d.NonChargeableReason, ISNULL(d.ReplacementPrice, d.UnitCost) AS ReplacementPrice,
-        CAST(CASE WHEN d.DiffQty < 0 AND d.IsForeignSerial = 0 THEN -d.DiffQty - d.SettledQty ELSE 0 END AS decimal(19,6)) AS UnsettledQty, d.RowVersion
+        CAST(CASE WHEN d.DiffQty < 0 AND d.IsForeignSerial = 0 THEN -d.DiffQty - d.SettledQty ELSE 0 END AS decimal(19,6)) AS UnsettledQty,
+        d.IsDepreciationProposal, d.DepreciationPct, d.DepreciationReason, d.RowVersion
     FROM inv.InventoryDifference AS d
     JOIN inv.InventoryCount AS c ON c.Id = d.InventoryCountId AND c.CompanyId = @CompanyId
     JOIN core.ItemVariant AS v ON v.Id = d.ItemVariantId

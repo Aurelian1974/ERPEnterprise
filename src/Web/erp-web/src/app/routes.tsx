@@ -21,6 +21,12 @@ import { LotChangesPage } from '../inventory/LotChangesPage';
 import { LotProposalPage } from '../inventory/LotProposalPage';
 import { AvailabilityPage } from '../inventory/AvailabilityPage';
 import { ReservationsPage } from '../inventory/ReservationsPage';
+import { InventoryCountsPage } from '../inventory/InventoryCountsPage';
+import { CountListPage } from '../inventory/CountListPage';
+import { CountDifferencesPage } from '../inventory/CountDifferencesPage';
+import { CountFinalizePage } from '../inventory/CountFinalizePage';
+import { CountNormsPage } from '../inventory/CountNormsPage';
+import { CountReportsPage } from '../inventory/CountReportsPage';
 import { WaitingRequestsPage } from '../inventory/WaitingRequestsPage';
 import { ProjectedAvailabilityPage } from '../inventory/ProjectedAvailabilityPage';
 import { TakeOverPage } from '../inventory/TakeOverPage';
@@ -105,6 +111,12 @@ export const routes = [
       { path: 'stocuri/disponibil/proiectat', element: <ProjectedAvailabilityPage /> },
       { path: 'stocuri/rezervari', element: <ReservationsPage /> },
       { path: 'stocuri/rezervari/preluare', element: <TakeOverPage /> },
+      { path: 'stocuri/inventar', element: <InventoryCountsPage /> },
+      { path: 'stocuri/inventar/lista', element: <CountListPage /> },
+      { path: 'stocuri/inventar/diferente', element: <CountDifferencesPage /> },
+      { path: 'stocuri/inventar/finalizare', element: <CountFinalizePage /> },
+      { path: 'stocuri/inventar/norme', element: <CountNormsPage /> },
+      { path: 'stocuri/inventar/rapoarte', element: <CountReportsPage /> },
       { path: 'stocuri/cereri-asteptare', element: <WaitingRequestsPage /> },
       { path: 'stocuri/serii', element: <SerialsPage /> },
       { path: 'stocuri/trasabilitate', element: <LotTracePage /> },

@@ -7,7 +7,7 @@ import { searchPartners, type PartnerOption } from './lotsApi';
 
 /** Alegerea variantei (cautare dupa cod sau nume), comuna ecranelor de loturi si serii (S4.5). */
 export function VariantPicker({ value, onChange }: {
-  readonly value: { id: number; label: string } | undefined; readonly onChange: (v: { id: number; label: string } | undefined) => void;
+  readonly value: { id: number; label: string } | undefined; readonly onChange: (v: { id: number; label: string; itemId?: number } | undefined) => void;
 }) {
   const [search, setSearch] = useState('');
   const [options, setOptions] = useState<VariantOption[]>([]);
@@ -25,7 +25,7 @@ export function VariantPicker({ value, onChange }: {
         {t('inv.doc.find')}
       </button>
       {options.slice(0, 8).map((o) => (
-        <button key={o.id} type="button" className="chip" onClick={() => { onChange({ id: o.id, label: `${o.code} · ${o.name}` }); setOptions([]); }}>
+        <button key={o.id} type="button" className="chip" onClick={() => { onChange({ id: o.id, label: `${o.code} · ${o.name}`, itemId: o.itemId }); setOptions([]); }}>
           {`${o.code} · ${o.name}`}
         </button>
       ))}

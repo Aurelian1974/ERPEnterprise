@@ -10769,6 +10769,15 @@ export interface components {
             countingClosedAt: null | string;
             startDeclaration: null | string;
             notes: null | string;
+            /** Format: int32 */
+            decisionFileId: null | number;
+            /** Format: int32 */
+            minutesFileId: null | number;
+            differenceNumber: null | string;
+            /** Format: date */
+            accountingDate: null | string;
+            /** Format: date-time */
+            finalizedAt: null | string;
             /** Format: byte */
             rowVersion: string;
             commission: components["schemas"]["CommissionMemberDto"][];
@@ -10841,6 +10850,9 @@ export interface components {
             nonChargeableReason: null | string;
             replacementPrice: string;
             unsettledQty: string;
+            isDepreciationProposal: boolean;
+            depreciationPct: null | string;
+            depreciationReason: null | string;
             /** Format: byte */
             rowVersion: string;
         };

@@ -8,7 +8,8 @@ BEGIN
 
     SELECT c.Id, c.Uid, c.Number, c.WarehouseId, w.Code AS WarehouseCode, w.Name AS WarehouseName, w.DimensionValueId AS WarehouseDimensionId, c.DepotId,
         c.CountType, c.ScopeKind, c.FreezeMode, c.IsBlind, c.DecisionNo, c.DecisionDate, c.HandoverId, c.PreviousCountId, c.ReferenceAt, c.Status,
-        c.StartedAt, c.CountingClosedAt, c.StartDeclaration, c.Notes, c.RowVersion
+        c.StartedAt, c.CountingClosedAt, c.StartDeclaration, c.Notes, c.DecisionFileId, c.MinutesFileId, c.DifferenceNumber, c.AccountingDate, c.FinalizedAt,
+        c.RowVersion
     FROM inv.InventoryCount AS c
     JOIN inv.Warehouse AS w ON w.Id = c.WarehouseId
     WHERE c.Id = @Id AND c.CompanyId = @CompanyId;
