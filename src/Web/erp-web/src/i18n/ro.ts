@@ -3715,7 +3715,6 @@ export const ro = {
   'menu.inventoryReports': 'Rapoarte',
   'inv.lot.subtitle': 'Loturile unei variante pe gestiuni: termenul, zilele rămase, starea, cantitatea',
   'inv.lot.search': 'Lot, lot furnizor, CKU…',
-  'inv.lot.clearVariant': 'Toate variantele',
   'inv.lot.chooseWarehouse': 'Alegeți gestiunea',
   'inv.lot.statusFilter': 'Starea',
   'inv.lot.allStatuses': 'Toate stările',

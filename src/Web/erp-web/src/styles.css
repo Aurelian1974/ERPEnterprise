@@ -1705,12 +1705,42 @@ a.btn {
 .report-filters {
   align-items: flex-end;
   gap: 8px 12px;
+  --date-width: 150px;
+  --field-height: 32px;
 }
 
 .report-filters .picker {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+}
+
+/* Datele, lista de gestiuni si cautarea de SKU au aceeasi inaltime si acelasi colt rotunjit. */
+.report-filters .e-input-group.erp-date,
+.report-filters .variant-picker .e-input-group,
+.report-filters select.chip {
+  box-sizing: border-box;
+  height: var(--field-height);
+  margin: 0;
+}
+
+.report-filters select.chip {
+  border-radius: var(--radius-sm);
+  padding: 0 28px 0 10px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.report-filters .variant-picker .e-input-group {
+  border-radius: var(--radius-sm);
+}
+
+.report-filters .picker > .cell-input {
+  box-sizing: border-box;
+  height: var(--field-height);
+  width: 120px;
+  padding: 0 10px;
+  font-size: 13px;
 }
 
 .report-filters .check {

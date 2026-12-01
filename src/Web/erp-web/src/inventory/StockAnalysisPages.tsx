@@ -74,7 +74,7 @@ export function StockReconciliationPage() {
       <ErrorBanner message={error} />
       <section className="card">
         <div className="node-form">
-          <div className="chips-row">
+          <div className="chips-row report-filters">
             <DateField label="inv.sr.recDate" value={atDate ?? ''} onChange={(v) => setAtDate(v === '' ? undefined : v)} />
             {r != null && (
               <>
@@ -87,7 +87,7 @@ export function StockReconciliationPage() {
           {report.isError && <p role="alert">{report.error.message}</p>}
           {r === null && !report.isFetching && <p className="muted">{t('inv.sr.recNone')}</p>}
           {r != null && (
-            <table className="inline-table">
+            <table className="inline-table report-table">
               <thead>
                 <tr>
                   <th scope="col">{t('inv.col.warehouse')}</th>
@@ -194,7 +194,7 @@ export function StockAgingPage() {
       <ErrorBanner message={error} />
       <section className="card">
         <div className="node-form">
-          <div className="chips-row">
+          <div className="chips-row report-filters">
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
             <label className="check"><input type="checkbox" checked={idleOnly} onChange={(e) => setIdleOnly(e.target.checked)} />{t('inv.sr.idleOnly')}</label>
             {a !== undefined && <span className="muted small">{t('inv.sr.agingAt', { date: formatDate(new Date(a.atDate)), days: a.noMovementDays })}</span>}
@@ -202,7 +202,7 @@ export function StockAgingPage() {
           {aging.isError && <p role="alert">{aging.error.message}</p>}
           {a !== undefined && a.rows.length === 0 && !aging.isFetching && <p className="muted">{t('inv.sr.empty')}</p>}
           {a !== undefined && a.rows.length > 0 && (
-            <table className="inline-table">
+            <table className="inline-table report-table">
               <thead>
                 <tr>
                   <th scope="col">{t('inv.col.warehouse')}</th>
@@ -333,7 +333,7 @@ export function StockBelowMinPage() {
       <ErrorBanner message={error} />
       <section className="card">
         <div className="node-form">
-          <div className="chips-row">
+          <div className="chips-row report-filters">
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
             <label className="picker"><span className="muted small">{t('inv.sr.horizon')}</span>
               <input className="cell-input num" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} /></label>
@@ -341,7 +341,7 @@ export function StockBelowMinPage() {
           {rows.isError && <p role="alert">{rows.error.message}</p>}
           {data.length === 0 && !rows.isFetching && <p className="muted">{t('inv.sr.belowMinNone')}</p>}
           {data.length > 0 && (
-            <table className="inline-table">
+            <table className="inline-table report-table">
               <thead>
                 <tr>
                   <th scope="col"><input type="checkbox" aria-label={t('inv.sr.selectAll')} checked={selected.size === data.length}
@@ -401,7 +401,7 @@ export function StockRotationPage() {
       <ReportHead title="menu.stockRotation" subtitle="inv.sr.rotationSubtitle" onExport={exportCsv} />
       <section className="card">
         <div className="node-form">
-          <div className="chips-row">
+          <div className="chips-row report-filters">
             <DateField label="inv.rep.from" value={from} onChange={setFrom} />
             <DateField label="inv.rep.to" value={to} onChange={setTo} />
             <select className="chip" aria-label={t('inv.sr.groupBy')} value={groupBy} onChange={(e) => setGroupBy(Number(e.target.value))}>
@@ -415,7 +415,7 @@ export function StockRotationPage() {
           {rows.isError && <p role="alert">{rows.error.message}</p>}
           {data.length === 0 && !rows.isFetching && <p className="muted">{t('inv.sr.empty')}</p>}
           {data.length > 0 && (
-            <table className="inline-table">
+            <table className="inline-table report-table">
               <thead>
                 <tr>
                   <th scope="col">{t(groupBy === 3 ? 'inv.col.warehouse' : groupBy === 2 ? 'inv.sr.group.2' : 'inv.sr.sku')}</th>
