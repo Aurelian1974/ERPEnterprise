@@ -36,6 +36,9 @@ public static class InventoryInfrastructureRegistration
         services.AddScoped<Application.Reservations.ReservationService>();
         services.AddScoped<Application.Reservations.IReservationQueries, Reservations.ReservationQueries>();
         services.AddTransient<Reservations.ReservationExpiryJob>();
+        services.AddScoped<Application.Reservations.IAvailabilityStore, Reservations.AvailabilityStore>();
+        services.AddScoped<Application.Reservations.ProjectedAvailabilityService>();
+        services.AddTransient<Reservations.AvailabilityPublishJob>();
         services.AddSingleton<Contracts.IGs1BarcodeParser, Domain.Lots.Gs1BarcodeParser>();
         services.AddTransient<Lots.LotExpiryJob>();
         // Lista de inchidere si concordanta C3 (S3 3.5–3.7): pasii Stocurilor si evidenta operativa a stocului.

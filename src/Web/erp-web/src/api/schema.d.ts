@@ -6789,6 +6789,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/availability/projected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProjectedAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/warehouses/{id}/publishes-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetWarehousePublishesAvailability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/reservations": {
         parameters: {
             query?: never;
@@ -12247,6 +12279,35 @@ export interface components {
             amount: string;
             reason: null | string;
         };
+        ProjectedAvailabilityViewDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            availableToday: string;
+            days: components["schemas"]["ProjectedDayDto"][];
+            flows: components["schemas"]["ProjectedFlowDto"][];
+            /** Format: date */
+            firstNegativeDay: null | string;
+        };
+        ProjectedDayDto: {
+            /** Format: date */
+            day: string;
+            incoming: string;
+            outgoing: string;
+            projected: string;
+            isNegative: boolean;
+        };
+        ProjectedFlowDto: {
+            /** Format: date */
+            day: string;
+            kind: components["schemas"]["ProjectedFlowKind"];
+            reference: null | string;
+            incoming: string;
+            outgoing: string;
+            isFlagged: boolean;
+        };
+        ProjectedFlowKind: number;
         PropertyDefinitionAdminDto: {
             /** Format: int32 */
             id: number;
@@ -14609,6 +14670,13 @@ export interface components {
             /** Format: int32 */
             locationId: null | number;
             level: null | components["schemas"]["StockKeepingLevel"];
+        };
+        SetWarehousePublishesAvailability: {
+            /** Format: int32 */
+            id: number;
+            publishesAvailability: boolean;
+            /** Format: byte */
+            rowVersion: string;
         };
         SimulatedLineDto: {
             accountCode: string;
@@ -43828,6 +43896,103 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProjectedAvailability: {
+        parameters: {
+            query: {
+                WarehouseId: number;
+                ItemVariantId: number;
+                DepotId?: number;
+                From?: string;
+                Days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectedAvailabilityViewDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetWarehousePublishesAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWarehousePublishesAvailability"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

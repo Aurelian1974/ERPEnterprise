@@ -45,7 +45,17 @@ public interface IStockLedger
 
     /// <summary>Eliberarea rezervarilor unei linii (anulare, reducere, manual, expirare); idempotenta pentru rezervarile deja inchise (S5 6).</summary>
     Task ReleaseAsync(int companyId, string sourceModule, long sourceLineId, ReleaseReason reason, CancellationToken ct);
+
+    /// <summary>
+    /// Disponibilul proiectat pe zile (02.05, S5 3.4, 6): disponibilul de azi plus intrarile asteptate minus cererile in asteptare si rezervarile
+    /// provizorii, cumulat zi de zi de la <paramref name="from"/>; Vanzarile iau termenul propus din prima zi care acopera cantitatea.
+    /// </summary>
+    Task<IReadOnlyList<ProjectedAvailabilityDto>> GetProjectedAvailabilityAsync(int companyId, int? depotId, int warehouseId, int itemVariantId, DateOnly from,
+        int days, CancellationToken ct);
 }
+
+/// <summary>O zi a disponibilului proiectat: intrarile si iesirile asteptate in ziua respectiva si proiectatul la sfarsitul ei.</summary>
+public sealed record ProjectedAvailabilityDto(DateOnly Day, decimal Incoming, decimal Outgoing, decimal Projected);
 
 /// <summary>Felul rezervarii (02.05, S5 3.2): ferma blocheaza cantitatea; provizorie apare doar in disponibilul proiectat.</summary>
 public enum ReservationKind : byte
@@ -229,4 +239,7 @@ public sealed class NoStockLedger : IStockLedger
         Task.FromResult(new ReservationResult(0, 0, 0, ReservationStatus.Active));
 
     public Task ReleaseAsync(int companyId, string sourceModule, long sourceLineId, ReleaseReason reason, CancellationToken ct) => Task.CompletedTask;
+
+    public Task<IReadOnlyList<ProjectedAvailabilityDto>> GetProjectedAvailabilityAsync(int companyId, int? depotId, int warehouseId, int itemVariantId,
+        DateOnly from, int days, CancellationToken ct) => Task.FromResult<IReadOnlyList<ProjectedAvailabilityDto>>([]);
 }

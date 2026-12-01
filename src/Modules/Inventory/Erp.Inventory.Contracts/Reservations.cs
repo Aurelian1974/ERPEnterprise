@@ -42,3 +42,38 @@ public sealed record RezervariAproapeDeExpirare(IReadOnlyList<ReservationExpiryL
 public sealed record RezervarePreluata(long SourceReservationId, string SourceModule, string SourceDocumentType, long SourceDocumentId, long SourceLineId,
     long TargetReservationId, string TargetModule, string TargetDocumentType, long TargetDocumentId, int WarehouseId, int ItemVariantId, decimal Qty,
     int TakenByUserId, string TakenByName, string Reason) : IntegrationEvent;
+
+/// <summary>Felul unui flux al disponibilului proiectat (S5 3.4).</summary>
+public enum ProjectedFlowKind : byte
+{
+    Transit = 1,
+    WaitingRequest = 2,
+    TentativeReservation = 3,
+    PurchaseOrder = 4,
+    SalesOrder = 5,
+    ProductionOrder = 6,
+    Other = 7,
+}
+
+/// <summary>O intrare sau iesire asteptata la o data, cu documentul ei; IsFlagged marcheaza in ecran (de exemplu comanda cu CreditHold).</summary>
+public sealed record ProjectedFlow(DateOnly Date, decimal Incoming, decimal Outgoing, ProjectedFlowKind Kind, string? Reference, bool IsFlagged);
+
+/// <summary>
+/// Sursa de fluxuri externe a disponibilului proiectat (S5 3.4): implementata de modulele de deasupra Stocurilor (Achizitii prin
+/// IPurchaseOrderSupply: comenzile la furnizor confirmate; Vanzari prin ISalesOrderDemand: cererea deschisa nerezervata inca ferm; Productie:
+/// ordinele lansate), inregistrata in DI ca implementare a acestei interfete. Partea deja rezervata ferm nu se intoarce a doua oara.
+/// </summary>
+public interface IProjectedFlowSource
+{
+    Task<IReadOnlyList<ProjectedFlow>> GetFlowsAsync(int companyId, int warehouseId, int? depotId, int itemVariantId, DateOnly from, DateOnly to,
+        CancellationToken ct);
+}
+
+/// <summary>Disponibilul unui SKU pe o gestiune publica.</summary>
+public sealed record WarehouseAvailability(int WarehouseId, decimal Available);
+
+/// <summary>
+/// Disponibilul unui SKU s-a schimbat pe gestiunile care il publica (02.05, S5 5.1; grupat la 5 minute, doar la schimbare). Consumatori:
+/// e-commerce, portalul B2B, POS (OUG 34/2014: disponibilul afisat trebuie sa fie real).
+/// </summary>
+public sealed record DisponibilModificat(int ItemVariantId, IReadOnlyList<WarehouseAvailability> Warehouses) : IntegrationEvent;

@@ -227,6 +227,11 @@ public static class InventoryApiRegistration
     {
         inventory.MapGet("/availability", ([AsParameters] GetAvailability query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("GetAvailability").Produces<IReadOnlyList<AvailabilityRowDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapGet("/availability/projected", ([AsParameters] GetProjectedAvailability query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetProjectedAvailability").Produces<ProjectedAvailabilityViewDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        inventory.MapPost("/warehouses/{id:int}/publishes-availability", (int id, SetWarehousePublishesAvailability body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SetWarehousePublishesAvailability").Saves();
         inventory.MapGet("/reservations", ([AsParameters] GetReservations query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("GetReservations").Produces<IReadOnlyList<ReservationItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         inventory.MapGet("/reservations/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetReservation(id), ct))

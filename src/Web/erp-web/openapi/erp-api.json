@@ -36448,6 +36448,162 @@
         }
       }
     },
+    "/api/inventory/availability/projected": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetProjectedAvailability",
+        "parameters": [
+          {
+            "name": "WarehouseId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "ItemVariantId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "DepotId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "Days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectedAvailabilityViewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/warehouses/{id}/publishes-availability": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "SetWarehousePublishesAvailability",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWarehousePublishesAvailability"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventorySaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/inventory/reservations": {
       "get": {
         "tags": [
@@ -57382,6 +57538,115 @@
           }
         }
       },
+      "ProjectedAvailabilityViewDto": {
+        "required": [
+          "warehouseId",
+          "itemVariantId",
+          "availableToday",
+          "days",
+          "flows",
+          "firstNegativeDay"
+        ],
+        "type": "object",
+        "properties": {
+          "warehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "availableToday": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectedDayDto"
+            }
+          },
+          "flows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectedFlowDto"
+            }
+          },
+          "firstNegativeDay": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "ProjectedDayDto": {
+        "required": [
+          "day",
+          "incoming",
+          "outgoing",
+          "projected",
+          "isNegative"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "incoming": {
+            "type": "string"
+          },
+          "outgoing": {
+            "type": "string"
+          },
+          "projected": {
+            "type": "string"
+          },
+          "isNegative": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProjectedFlowDto": {
+        "required": [
+          "day",
+          "kind",
+          "reference",
+          "incoming",
+          "outgoing",
+          "isFlagged"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProjectedFlowKind"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incoming": {
+            "type": "string"
+          },
+          "outgoing": {
+            "type": "string"
+          },
+          "isFlagged": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProjectedFlowKind": {
+        "type": "integer"
+      },
       "PropertyDefinitionAdminDto": {
         "required": [
           "id",
@@ -66332,6 +66597,27 @@
                 "$ref": "#/components/schemas/StockKeepingLevel"
               }
             ]
+          }
+        }
+      },
+      "SetWarehousePublishesAvailability": {
+        "required": [
+          "id",
+          "publishesAvailability",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publishesAvailability": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },

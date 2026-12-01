@@ -81,7 +81,7 @@ public interface IStockMovementStore
 /// </summary>
 public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license, IPeriodLock periods, ICurrentContext context, IOutbox outbox,
     TimeProvider time, CostRecalculator recalculator, Costing.LandedCostService landedCosts, Lots.LotService lots, Lots.ILotStore lotStore,
-    Lots.ISerialStore serialStore, Reservations.ReservationService reservations) : IStockLedger
+    Lots.ISerialStore serialStore, Reservations.ReservationService reservations, Reservations.ProjectedAvailabilityService projected) : IStockLedger
 {
     public bool IsEnabled => license.IsModuleActive(InventoryModule.Code);
 
@@ -183,6 +183,11 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
             await reservations.ReleaseAsync(companyId, sourceModule, sourceLineId, reason, null, ct).ConfigureAwait(false);
         }
     }
+
+    /// <summary>Disponibilul proiectat pe zile (S5 3.4, 6); fara Stocuri licentiat, nimic.</summary>
+    public async Task<IReadOnlyList<ProjectedAvailabilityDto>> GetProjectedAvailabilityAsync(int companyId, int? depotId, int warehouseId, int itemVariantId,
+        DateOnly from, int days, CancellationToken ct) =>
+        IsEnabled ? (await projected.CalculateAsync(companyId, warehouseId, depotId, itemVariantId, from, days, ct).ConfigureAwait(false)).Days : [];
 
     public Task<IReadOnlyList<LotAllocationDto>> ProposeLotsAsync(LotProposalRequest request, CancellationToken ct) =>
         IsEnabled ? lots.ProposeAsync(request, ct) : Task.FromResult<IReadOnlyList<LotAllocationDto>>([]);

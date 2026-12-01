@@ -146,6 +146,9 @@ public abstract class InventoryTestBase(InventoryDatabase database)
 
     protected HashSet<DateOnly> ClosedDays { get; } = [];
 
+    /// <summary>Servicii suplimentare ale testului (de exemplu o sursa externa a disponibilului proiectat).</summary>
+    protected List<Action<IServiceCollection>> ExtraServices { get; } = [];
+
     protected async Task<T> Send<T>(IRequest<T> request, int? userId = null, int? companyId = null)
     {
         await using var provider = Services(userId, companyId);
@@ -244,6 +247,11 @@ public abstract class InventoryTestBase(InventoryDatabase database)
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId, WarehouseScope = WarehouseScope };
         context.Permissions.UnionWith(Permissions);
         services.AddSingleton<ICurrentContext>(context);
+        foreach (var extra in ExtraServices)
+        {
+            extra(services);
+        }
+
         return services.BuildServiceProvider();
     }
 }
