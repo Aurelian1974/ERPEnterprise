@@ -16561,6 +16561,11 @@ export interface components {
             costAmountPosted: null | string;
             /** Format: int64 */
             shipmentLineId: null | number;
+            lotCode?: null | string;
+            /** Format: date */
+            expiryDate?: null | string;
+            /** @default false */
+            confirmNewExpiry: boolean;
         };
         StockDocumentLineInput: {
             /** Format: int32 */
@@ -16582,6 +16587,11 @@ export interface components {
             costCenterId: null | number;
             /** Format: int32 */
             projectId: null | number;
+            lotCode?: null | string;
+            /** Format: date */
+            expiryDate?: null | string;
+            /** @default false */
+            confirmNewExpiry: boolean;
         };
         StockIntervalRowDto: {
             /** Format: int32 */

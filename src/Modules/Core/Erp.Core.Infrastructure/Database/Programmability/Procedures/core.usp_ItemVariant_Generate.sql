@@ -25,7 +25,7 @@ BEGIN
 
     IF NOT EXISTS (SELECT 1 FROM @V)
         THROW 50021, N'Alegeți cel puțin o valoare activă a unui atribut.', 1;
-    IF EXISTS (SELECT 1 FROM core.ItemVariant WHERE ItemId = @ItemId)
+    IF EXISTS (SELECT 1 FROM core.ItemVariant WHERE ItemId = @ItemId AND ValueKey <> '')
        AND (EXISTS (SELECT x.AttributeId FROM core.ItemVariantValue AS x JOIN core.ItemVariant AS iv ON iv.Id = x.VariantId WHERE iv.ItemId = @ItemId
                     EXCEPT SELECT AttributeId FROM @V)
             OR EXISTS (SELECT AttributeId FROM @V
@@ -51,6 +51,17 @@ BEGIN
         THROW 50021, N'Combinațiile alese ar crea peste 500 de variante; alegeți mai puține valori.', 1;
 
     DELETE c FROM @Combinations AS c WHERE EXISTS (SELECT 1 FROM core.ItemVariant AS v WHERE v.ItemId = @ItemId AND v.ValueKey = c.ValueKey);
+
+    -- Varianta implicita (ValueKey gol) face loc variantelor din atribute, daca nu are coduri de bare, stoc sau miscari.
+    IF EXISTS (SELECT 1 FROM @Combinations) AND EXISTS (SELECT 1 FROM core.ItemVariant WHERE ItemId = @ItemId AND ValueKey = '')
+    BEGIN TRY
+        DELETE FROM core.ItemVariant WHERE ItemId = @ItemId AND ValueKey = '';
+    END TRY
+    BEGIN CATCH
+        IF ERROR_NUMBER() = 547
+            THROW 50021, N'Varianta implicită a articolului are coduri de bare, stoc sau mișcări; nu se poate înlocui cu variante din atribute.', 1;
+        THROW;
+    END CATCH;
     IF EXISTS (SELECT 1 FROM @Combinations AS c JOIN core.ItemVariant AS v ON v.ItemId = @ItemId AND v.CodeKey = UPPER(LEFT(c.Code, 50)))
         THROW 50018, N'O variantă nouă ar avea codul unei variante existente; schimbați codul variantei existente.', 1;
 

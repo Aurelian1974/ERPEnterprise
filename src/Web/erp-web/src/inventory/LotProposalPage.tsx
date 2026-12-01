@@ -47,11 +47,15 @@ export function LotProposalPage() {
         </div>
       </div>
       <section className="card">
-        <div className="chips-row">
-          <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} />
-          <VariantPicker value={variant} onChange={setVariant} />
-          <input className="cell-input num" placeholder={t('inv.prop.qty')} aria-label={t('inv.prop.qty')} value={qty} onChange={(e) => setQty(e.target.value)} />
-          <PartnerPicker value={customer} onChange={setCustomer} placeholder={t('inv.prop.customer')} />
+        <div className="chips-row report-filters">
+          <label className="picker"><span className="muted small">{t('inv.col.warehouse')}</span>
+            <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} /></label>
+          <label className="picker"><span className="muted small">{t('inv.sr.sku')}</span>
+            <VariantPicker value={variant} onChange={setVariant} /></label>
+          <label className="picker"><span className="muted small">{t('inv.prop.qty')}</span>
+            <input className="cell-input num" inputMode="decimal" aria-label={t('inv.prop.qty')} value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+          <label className="picker"><span className="muted small">{t('inv.prop.customer')}</span>
+            <PartnerPicker value={customer} onChange={setCustomer} placeholder={t('inv.prop.customer')} /></label>
           <label className="picker">
             <span className="muted small">{t('inv.prop.delivery')}</span>
             <DateInput value={date} onChange={setDate} />
@@ -61,7 +65,7 @@ export function LotProposalPage() {
         {variant !== undefined && warehouse !== undefined && (
           <h2 className="form-title">{t('inv.prop.title', { variant: variant.label, qty: qtyToRo(qtyApi) })}</h2>
         )}
-        <table className="inline-table">
+        <table className="inline-table report-table">
           <thead>
             <tr>
               <th scope="col">{t('inv.prop.lotCku')}</th>

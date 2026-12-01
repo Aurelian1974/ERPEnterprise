@@ -67,6 +67,11 @@ BEGIN
     IF EXISTS (SELECT 1 FROM @Lines AS l LEFT JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId LEFT JOIN core.Item AS i ON i.Id = v.ItemId
                WHERE v.Id IS NULL OR v.IsActive = 0 OR i.IsStockable = 0)
         THROW 54105, N'O linie are o variantă inactivă sau un articol nestocabil.', 1;
+    IF @In = 1 AND EXISTS (SELECT 1 FROM @Lines AS l
+                           JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+                           LEFT JOIN inv.ItemStockSettings AS s ON s.CompanyId = @CompanyId AND s.ItemId = v.ItemId
+                           WHERE (NULLIF(LTRIM(RTRIM(l.NewLotCode)), N'') IS NOT NULL OR l.ExpiryDate IS NOT NULL) AND ISNULL(s.TrackingMode, 0) NOT IN (1, 2, 4))
+        THROW 54474, N'Lotul și termenul se cer doar articolelor urmărite pe lot; setați urmărirea în setările de stoc ale articolului.', 1;
     IF @DocumentType IN ('PF', 'CI') AND EXISTS (SELECT 1 FROM @Lines WHERE UnitCost IS NULL)
         THROW 54119, N'Linia cere costul (costul standard la predarea produselor, valoarea declarată de proprietar la custodie).', 1;
     IF @DocumentType = 'NI' AND EXISTS (SELECT 1 FROM inv.MovementReason WHERE Id = @ReasonId AND CostSource = 1)
@@ -109,10 +114,13 @@ BEGIN
     END;
 
     INSERT INTO inv.StockDocumentLine (DocumentId, LineNumber, ItemVariantId, ItemNameSnapshot, UomId, Qty, UomFactor, QtyBase, UnitCost, FromDepotId,
-        FromWarehouseId, ToDepotId, ToWarehouseId, CostCenterId, ProjectId)
+        FromWarehouseId, ToDepotId, ToWarehouseId, CostCenterId, ProjectId, NewLotCode, ExpiryDate, ConfirmNewExpiry)
     SELECT @Id, l.LineNumber, l.ItemVariantId, v.Name, l.UomId, l.Qty, l.UomFactor, ROUND(l.Qty * l.UomFactor, 6), l.UnitCost,
         CASE WHEN @In = 1 THEN NULL ELSE l.FromDepotId END, CASE WHEN @In = 1 THEN NULL ELSE l.FromWarehouseId END,
-        CASE WHEN @Out = 1 THEN NULL ELSE l.ToDepotId END, CASE WHEN @Out = 1 THEN NULL ELSE l.ToWarehouseId END, l.CostCenterId, l.ProjectId
+        CASE WHEN @Out = 1 THEN NULL ELSE l.ToDepotId END, CASE WHEN @Out = 1 THEN NULL ELSE l.ToWarehouseId END, l.CostCenterId, l.ProjectId,
+        -- Lotul si termenul se dau doar la intrari (NI, PF, CI); la iesiri lotul se alege FEFO la validare.
+        CASE WHEN @In = 1 THEN NULLIF(LTRIM(RTRIM(l.NewLotCode)), N'') END, CASE WHEN @In = 1 THEN l.ExpiryDate END,
+        CASE WHEN @In = 1 THEN l.ConfirmNewExpiry ELSE 0 END
     FROM @Lines AS l
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId;
 

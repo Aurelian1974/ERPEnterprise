@@ -39,7 +39,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
             l.ItemNameSnapshot, l.UomId, Quantity.Format(l.Qty), Quantity.Format(l.UomFactor), Quantity.Format(l.QtyBase), Quantity.Format(l.UnitCost),
             l.FromDepotId, l.FromWarehouseId, l.ToDepotId, l.ToWarehouseId, l.CostCenterId, l.ProjectId, Quantity.Format(l.ReceivedQtyBase),
             Quantity.Format(l.DifferenceQtyBase), l.DifferenceResolution, l.ReversedLineId, Quantity.Format(l.UnitCostPosted), Money(l.CostAmountPosted),
-            l.ShipmentLineId))
+            l.ShipmentLineId, l.LotCode, l.ExpiryDate is { } expiry ? DateOnly.FromDateTime(expiry) : null, l.ConfirmNewExpiry))
             .ToList();
         return new StockDocumentDto(d.Id, d.DocumentType, d.Number, DateOnly.FromDateTime(d.DocumentDate), DateOnly.FromDateTime(d.AccountingDate), d.FromDepotId,
             d.FromWarehouseId, d.FromWarehouseCode, d.ToDepotId, d.ToWarehouseId, d.ToWarehouseCode, d.ReasonId, d.ReasonCode, d.ReasonName,
@@ -58,7 +58,8 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         {
             ("LineNumber", typeof(int)), ("ItemVariantId", typeof(int)), ("UomId", typeof(int)), ("Qty", typeof(decimal)), ("UomFactor", typeof(decimal)),
             ("UnitCost", typeof(decimal)), ("FromDepotId", typeof(int)), ("FromWarehouseId", typeof(int)), ("ToDepotId", typeof(int)),
-            ("ToWarehouseId", typeof(int)), ("CostCenterId", typeof(int)), ("ProjectId", typeof(int)),
+            ("ToWarehouseId", typeof(int)), ("CostCenterId", typeof(int)), ("ProjectId", typeof(int)), ("NewLotCode", typeof(string)), ("ExpiryDate", typeof(DateTime)),
+            ("ConfirmNewExpiry", typeof(bool)),
         })
         {
             lines.Columns.Add(name, type);
@@ -68,7 +69,8 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         {
             lines.Rows.Add(l.LineNo, l.ItemVariantId, (object?)l.UomId ?? DBNull.Value, l.Qty, l.UomFactor, (object?)l.UnitCost ?? DBNull.Value,
                 (object?)l.FromDepotId ?? DBNull.Value, (object?)l.FromWarehouseId ?? DBNull.Value, (object?)l.ToDepotId ?? DBNull.Value,
-                (object?)l.ToWarehouseId ?? DBNull.Value, (object?)l.CostCenterId ?? DBNull.Value, (object?)l.ProjectId ?? DBNull.Value);
+                (object?)l.ToWarehouseId ?? DBNull.Value, (object?)l.CostCenterId ?? DBNull.Value, (object?)l.ProjectId ?? DBNull.Value,
+                (object?)l.LotCode ?? DBNull.Value, l.ExpiryDate is { } expiry ? expiry.ToDateTime(TimeOnly.MinValue) : DBNull.Value, l.ConfirmNewExpiry);
         }
 
         return session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_StockDocument_Save", new
@@ -180,7 +182,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
     private sealed record LineRow(long Id, int LineNumber, int ItemVariantId, string VariantCode, string ItemNameSnapshot, int? UomId, decimal Qty, decimal UomFactor,
         decimal QtyBase, decimal? UnitCost, int? FromDepotId, int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId,
         decimal? ReceivedQtyBase, decimal? DifferenceQtyBase, byte? DifferenceResolution, long? ReversedLineId, decimal? UnitCostPosted,
-        decimal? CostAmountPosted, long? ShipmentLineId);
+        decimal? CostAmountPosted, long? ShipmentLineId, string? LotCode, DateTime? ExpiryDate, bool ConfirmNewExpiry);
 
     private sealed record ReasonRow(int Id, string Code, string Name, short Direction, byte VatTreatment, bool IsDeductible, bool RequiresAttachment,
         decimal? ApprovalThreshold, string? ApproverRoleCode, bool NoPosting, byte CostSource, bool IsSystem, bool IsActive);

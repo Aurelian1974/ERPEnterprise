@@ -126,5 +126,10 @@ BEGIN
         FROM @Properties AS p;
     END;
 
+    -- Orice articol are cel putin o varianta (Nucleu, regula 2): unul fara variante primeste varianta implicita, cu SKU-ul egal cu codul
+    -- articolului; generarea variantelor din atribute (core.usp_ItemVariant_Generate) o inlocuieste cat timp nu e folosita.
+    IF NOT EXISTS (SELECT 1 FROM core.ItemVariant WHERE ItemId = @Id)
+        INSERT INTO core.ItemVariant (ItemId, Code, Name, ValueKey, IsActive, CreatedBy) VALUES (@Id, @Code, @Name, '', @IsActive, @UserId);
+
     SELECT Id, RowVersion FROM core.Item WHERE Id = @Id;
 END;

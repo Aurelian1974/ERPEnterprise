@@ -65,6 +65,32 @@ public sealed class StockDocumentIntegrationTests(InventoryDatabase database) : 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.05-S4-A5")]
+    public async Task A_load_line_with_lot_and_expiry_creates_the_lot_and_shows_it_on_the_validated_document()
+    {
+        var (warehouse, _) = await NewDepot();
+        var (item, variants) = await NewItem(Unique("LB"), true, "U");
+        var reason = await Reason("OPENING");
+        var untracked = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveStockDocument(null, StockDocumentTypes.Load, Today, null, null, null, null,
+            warehouse, reason, null, null, null, null, null, [Line(variants[0], "10", "3") with { LotCode = "L1" }], null)));
+        Assert.Equal("INV_LOT_NOT_TRACKED", untracked.Code);
+        await Send(new Application.Items.SaveItemStockSettings(item, null, ValuationMethod.Fifo, TrackingMode.LotAndExpiry, null, null, null, false, null));
+        var expiry = Today.AddDays(200);
+        var line = Line(variants[0], "10", "3") with { LotCode = "  L2612  ", ExpiryDate = expiry };
+
+        var draft = await Send(new SaveStockDocument(null, StockDocumentTypes.Load, Today, null, null, null, null, warehouse, await Reason("OPENING"), null,
+            null, null, null, null, [line], null));
+        var saved = (await Send(new GetStockDocument(draft.Id))).Lines.Single();
+        Assert.Equal(("L2612", expiry), (saved.LotCode, saved.ExpiryDate));
+
+        var validated = await Send(new ValidateStockDocument(draft.Id, draft.RowVersion));
+        var posted = (await Send(new GetStockDocument(validated.Id))).Lines.Single();
+        Assert.Equal(("L2612", expiry), (posted.LotCode, posted.ExpiryDate));
+        Assert.Equal(10m, await Query<decimal>("SELECT SUM(s.QtyOnHand) FROM inv.Stock AS s JOIN inv.Lot AS l ON l.Id = s.LotId WHERE l.ItemVariantId = @V AND l.LotCode = N'L2612'",
+            new { V = variants[0] }));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.05-S2-A7")]
     public async Task A_scrap_above_the_threshold_needs_approval_by_someone_else_and_the_signed_report()
     {

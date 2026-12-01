@@ -80,13 +80,18 @@ export interface EditorLine {
   readonly label: string;
   readonly qty: string;
   readonly unitCost: string;
+  /** Lotul si termenul (BBD) de pe ambalaj, la intrari; termenul e data ISO sau gol. */
+  readonly lotCode: string;
+  readonly expiry: string;
+  readonly confirmNewExpiry: boolean;
 }
 
 export function toLinesBody(lines: readonly EditorLine[]): SaveStockDocument['lines'] {
   return lines.map((l) => ({
     itemVariantId: l.itemVariantId, uomId: null, qty: l.qty.trim().replace(',', '.'), uomFactor: '1',
     unitCost: l.unitCost.trim() === '' ? null : l.unitCost.trim().replace(',', '.'), fromDepotId: null, fromWarehouseId: null, toDepotId: null,
-    toWarehouseId: null, costCenterId: null, projectId: null,
+    toWarehouseId: null, costCenterId: null, projectId: null, lotCode: l.lotCode.trim() === '' ? null : l.lotCode.trim(),
+    expiryDate: l.expiry === '' ? null : l.expiry, confirmNewExpiry: l.confirmNewExpiry,
   }));
 }
 

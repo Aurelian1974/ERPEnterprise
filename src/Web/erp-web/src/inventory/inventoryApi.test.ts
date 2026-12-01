@@ -71,6 +71,9 @@ describe('gestiunile (02.05, S1 3.1)', () => {
   });
 
   it('liniile documentului circulă cu cantitatea și costul invariante', () => {
-    expect(toLinesBody([{ itemVariantId: 4, label: 'APA', qty: '2,5', unitCost: '' }])[0]).toMatchObject({ qty: '2.5', unitCost: null, uomFactor: '1' });
+    expect(toLinesBody([{ itemVariantId: 4, label: 'APA', qty: '2,5', unitCost: '', lotCode: ' L2611 ', expiry: '2027-01-14', confirmNewExpiry: false }])[0])
+      .toMatchObject({ qty: '2.5', unitCost: null, uomFactor: '1', lotCode: 'L2611', expiryDate: '2027-01-14', confirmNewExpiry: false });
+    expect(toLinesBody([{ itemVariantId: 4, label: 'APA', qty: '1', unitCost: '', lotCode: '', expiry: '', confirmNewExpiry: false }])[0])
+      .toMatchObject({ lotCode: null, expiryDate: null });
   });
 });

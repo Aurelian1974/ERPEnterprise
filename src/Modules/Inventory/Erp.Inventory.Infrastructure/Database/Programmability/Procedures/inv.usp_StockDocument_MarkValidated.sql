@@ -10,9 +10,9 @@ BEGIN
     SET XACT_ABORT ON;
 
     UPDATE l
-    SET UnitCostPosted = m.UnitCost, CostAmountPosted = m.CostAmount
+    SET UnitCostPosted = m.UnitCost, CostAmountPosted = m.CostAmount, LotId = ISNULL(l.LotId, m.LotId)
     FROM inv.StockDocumentLine AS l
-    CROSS APPLY (SELECT TOP (1) x.UnitCost, x.CostAmount FROM inv.StockMovement AS x
+    CROSS APPLY (SELECT TOP (1) x.UnitCost, x.CostAmount, x.LotId FROM inv.StockMovement AS x
                  WHERE x.SourceModule = 'inv' AND x.SourceDocumentId = @Id AND x.SourceLineId = ISNULL(l.ReversedLineId, l.Id)
                  ORDER BY x.SourceRole) AS m
     WHERE l.DocumentId = @Id;

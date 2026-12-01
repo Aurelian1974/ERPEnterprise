@@ -8,12 +8,13 @@ namespace Erp.Inventory.Application.Documents;
 
 /// <summary>O linie de document de stoc; cantitatea in UM liniei si factorul spre UM de baza (Nucleu 3.3), costul doar unde se introduce.</summary>
 public sealed record StockDocumentLineInput(int ItemVariantId, int? UomId, string Qty, string UomFactor, string? UnitCost, int? FromDepotId,
-    int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId);
+    int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId, string? LotCode = null, DateOnly? ExpiryDate = null,
+    bool ConfirmNewExpiry = false);
 
 public sealed record StockDocumentLineDto(long Id, int LineNo, int ItemVariantId, string VariantCode, string ItemName, int? UomId, string Qty, string UomFactor,
     string QtyBase, string? UnitCost, int? FromDepotId, int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId,
     string? ReceivedQtyBase, string? DifferenceQtyBase, byte? DifferenceResolution, long? ReversedLineId, string? UnitCostPosted, string? CostAmountPosted,
-    long? ShipmentLineId);
+    long? ShipmentLineId, string? LotCode = null, DateOnly? ExpiryDate = null, bool ConfirmNewExpiry = false);
 
 /// <summary>Documentul de stoc cu liniile lui (machetele s2-01…s2-04). Status: 1 Ciorna, 2 Validat, 3 Stornat, 4 Anulat.</summary>
 public sealed record StockDocumentDto(int Id, string DocumentType, string? Number, DateOnly DocumentDate, DateOnly AccountingDate, int? FromDepotId,
@@ -44,7 +45,8 @@ public sealed record StockDocumentRecord(int? Id, int CompanyId, string Document
     string? Notes, IReadOnlyList<StockDocumentLineRecord> Lines, byte[]? RowVersion);
 
 public sealed record StockDocumentLineRecord(int LineNo, int ItemVariantId, int? UomId, decimal Qty, decimal UomFactor, decimal? UnitCost, int? FromDepotId,
-    int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId);
+    int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId, string? LotCode = null, DateOnly? ExpiryDate = null,
+    bool ConfirmNewExpiry = false);
 
 /// <summary>Accesul la date pentru documentele de stoc (inv.usp_StockDocument_*).</summary>
 public interface IStockDocumentStore
@@ -178,6 +180,7 @@ internal sealed class SaveStockDocumentValidator : AbstractValidator<SaveStockDo
         RuleForEach(x => x.Lines).Must(l => Quantity.TryParse(l.UomFactor, out var f) && f > 0).WithMessage("Factorul UM este pozitiv.");
         RuleForEach(x => x.Lines).Must(l => string.IsNullOrWhiteSpace(l.UnitCost) || (Quantity.TryParse(l.UnitCost, out var c) && c >= 0))
             .WithMessage("Costul unitar este o valoare pozitivă, cu cel mult șase zecimale.");
+        RuleForEach(x => x.Lines).Must(l => l.LotCode is null || l.LotCode.Trim().Length <= 40).WithMessage("Codul lotului are cel mult 40 de caractere.");
         RuleFor(x => x.Notes).MaximumLength(1000).WithMessage("Observațiile au cel mult 1000 de caractere.");
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
     }
@@ -260,7 +263,7 @@ internal sealed class SaveStockDocumentHandler(IStockDocumentStore store, IWareh
 
         var lines = request.Lines.Select((l, i) => new StockDocumentLineRecord(i + 1, l.ItemVariantId, l.UomId, Quantity.ParseOptional(l.Qty) ?? 0,
             Quantity.ParseOptional(l.UomFactor) ?? 1, Quantity.ParseOptional(l.UnitCost), l.FromDepotId, l.FromWarehouseId, l.ToDepotId, l.ToWarehouseId,
-            l.CostCenterId, l.ProjectId)).ToList();
+            l.CostCenterId, l.ProjectId, string.IsNullOrWhiteSpace(l.LotCode) ? null : l.LotCode.Trim(), l.ExpiryDate, l.ConfirmNewExpiry)).ToList();
         var record = new StockDocumentRecord(request.Id, context.CompanyId, request.DocumentType, request.DocumentDate, request.AccountingDate ?? request.DocumentDate,
             request.FromDepotId, from, request.ToDepotId, to, request.ReasonId, request.PartnerId, costCenter, request.ProjectId, request.EmployeeId,
             string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(), lines, request.RowVersion);
@@ -294,8 +297,9 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
         var lines = document.Lines.Select(l => new StockMovementRequest(l.Id, 1, kind.MovementTypeCode,
             kind.Direction > 0 ? l.ToDepotId ?? document.ToDepotId : l.FromDepotId ?? document.FromDepotId,
             (kind.Direction > 0 ? l.ToWarehouseId ?? document.ToWarehouseId : l.FromWarehouseId ?? document.FromWarehouseId) ?? 0, l.ItemVariantId,
-            kind.Direction * (Quantity.ParseOptional(l.QtyBase) ?? 0), kind.Direction > 0 ? Quantity.ParseOptional(l.UnitCost) : null, null, null, null, null,
-            l.CostCenterId ?? document.CostCenterId, l.ProjectId ?? document.ProjectId, document.ReasonId)).ToList();
+            kind.Direction * (Quantity.ParseOptional(l.QtyBase) ?? 0), kind.Direction > 0 ? Quantity.ParseOptional(l.UnitCost) : null, null,
+            kind.Direction > 0 ? l.LotCode : null, kind.Direction > 0 ? l.ExpiryDate : null, null,
+            l.CostCenterId ?? document.CostCenterId, l.ProjectId ?? document.ProjectId, document.ReasonId) { ConfirmNewExpiry = kind.Direction > 0 && l.ConfirmNewExpiry }).ToList();
         await ledger.PostWithOutcomeAsync(new StockPostingRequest(context.CompanyId, "inv", document.DocumentType, document.Id, number.Formatted,
             document.DocumentDate, document.AccountingDate, document.PartnerId, false, lines), document.EmployeeId, cancellationToken).ConfigureAwait(false);
         var saved = await store.MarkValidatedAsync(context.CompanyId, request.Id, number.Formatted, context.UserId, cancellationToken).ConfigureAwait(false);

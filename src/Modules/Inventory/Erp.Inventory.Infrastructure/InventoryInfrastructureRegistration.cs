@@ -152,6 +152,7 @@ public sealed class InventorySqlErrors : ISqlErrorMap
         [54471] = (ErpErrorKind.Validation, "INV_SERIAL_IDENTIFIER_INVALID"),
         [54472] = (ErpErrorKind.Conflict, "INV_SERIAL_IDENTIFIER_DUPLICATE"),
         [54473] = (ErpErrorKind.Validation, "INV_SERIAL_IDENTIFIER_REQUIRED"),
+        [54474] = (ErpErrorKind.Validation, "INV_LOT_NOT_TRACKED"),
         [54551] = (ErpErrorKind.Conflict, "INV_RESERVATION_EXCEEDS_AVAILABLE"),
         [54552] = (ErpErrorKind.Conflict, "INV_ISSUE_TAKES_RESERVED_STOCK"),
         [54553] = (ErpErrorKind.Validation, "INV_RESERVATION_WAREHOUSE_INVALID"),

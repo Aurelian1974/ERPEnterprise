@@ -438,6 +438,7 @@ Coduri de eroare (plaja S4 `54450–54549`, prefix API `INV_`):
 | 54471 | `INV_SERIAL_IDENTIFIER_INVALID` | 422 | Identificator care nu respectă masca sau cifra de control (IMEI, VIN) |
 | 54472 | `INV_SERIAL_IDENTIFIER_DUPLICATE` | 409 | Identificator marcat unic, deja folosit pe altă bucată |
 | 54473 | `INV_SERIAL_IDENTIFIER_REQUIRED` | 422 | Lipsește un identificator obligatoriu la intrare sau la ieșire |
+| 54474 | `INV_LOT_NOT_TRACKED` | 422 | Linia de intrare a unui document de stoc are lot sau termen, dar articolul nu e urmărit pe lot (setările de stoc ale articolului) |
 
 Conformitate: schema și procedurile respectă `SQL-01`–`SQL-25`, `SP-01`–`SP-21`, `MIG-01`–`MIG-07`, cu abaterile:
 

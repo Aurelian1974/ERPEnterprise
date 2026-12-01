@@ -6,10 +6,11 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import {
-  ApprovalStatus, approvalLabel, documentKeys, documentsApi, documentTypes, DocumentStatus, searchVariants, statusLabel, toLinesBody, useMovementReasons,
-  useStockDocument, useStockDocuments, type EditorLine, type StockDocument, type VariantOption,
+  ApprovalStatus, approvalLabel, documentKeys, documentsApi, documentTypes, DocumentStatus, statusLabel, toLinesBody, useMovementReasons,
+  useStockDocument, useStockDocuments, type EditorLine, type StockDocument,
 } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
+import { VariantPicker } from './LotPickers';
 import { DateInput } from '../components/DateInput';
 
 /**
@@ -117,6 +118,7 @@ function DocumentEditor({ type, document, user, onSaved }: {
 }) {
   const info = documentTypes[type] ?? { code: type, label: 'inv.doc.NI', from: false, to: true };
   const draft = document === undefined || document.status === DocumentStatus.Draft;
+  const withLot = info.to && !info.from;
   const warehouses = useWarehouses('');
   const reasons = useMovementReasons();
   const queryClient = useQueryClient();
@@ -128,13 +130,11 @@ function DocumentEditor({ type, document, user, onSaved }: {
   const [notes, setNotes] = useState(document?.notes ?? '');
   const [lines, setLines] = useState<EditorLine[]>(() => (document?.lines ?? []).map((l) => ({
     itemVariantId: l.itemVariantId, label: `${l.variantCode} · ${l.itemName}`, qty: l.qty.replace('.', ','), unitCost: (l.unitCost ?? '').replace('.', ','),
+    lotCode: l.lotCode ?? '', expiry: l.expiryDate ?? '', confirmNewExpiry: l.confirmNewExpiry,
   })));
-  const [search, setSearch] = useState('');
-  const [options, setOptions] = useState<VariantOption[]>([]);
   const [rejectNote, setRejectNote] = useState('');
 
   const eligible = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive && w.kind !== 3 && (info.custody === true ? w.kind === 4 : w.kind !== 4 || type === 'NP'));
-  const stockWarehouse = info.from ? Number(from) || undefined : Number(to) || undefined;
   const run = async (action: () => Promise<{ id: number }>) => {
     try {
       const result = await action();
@@ -203,13 +203,16 @@ function DocumentEditor({ type, document, user, onSaved }: {
           </label>
         </div>
         {info.costCenter === true && <p className="muted small">{t('inv.doc.costCenterHint')}</p>}
-        <table className="inline-table">
+        {withLot && <p className="muted small">{t('inv.doc.lotHint')}</p>}
+        <table className="inline-table report-table doc-lines">
           <thead>
             <tr>
               <th scope="col">{t('inv.item.variant')}</th>
-              <th scope="col">{t('inv.doc.qty')}</th>
-              {info.unitCost !== undefined && <th scope="col">{t('inv.doc.unitCost')}</th>}
-              {!draft && <th scope="col">{t('inv.doc.cost')}</th>}
+              <th scope="col" className="num">{t('inv.doc.qty')}</th>
+              {info.unitCost !== undefined && <th scope="col" className="num">{t('inv.doc.unitCost')}</th>}
+              {withLot && <th scope="col">{t('inv.doc.lot')}</th>}
+              {withLot && <th scope="col">{t('inv.doc.bbd')}</th>}
+              {!draft && <th scope="col" className="num">{t('inv.doc.cost')}</th>}
               {draft && <th scope="col"><span className="sr-only">{t('inv.depots.remove')}</span></th>}
             </tr>
           </thead>
@@ -217,14 +220,30 @@ function DocumentEditor({ type, document, user, onSaved }: {
             {lines.map((line, index) => (
               <tr key={`${line.itemVariantId}-${index}`}>
                 <td>{line.label}</td>
-                <td>
+                <td className="num">
                   <input className="cell-input num" value={line.qty} aria-label={t('inv.doc.qty')}
                     onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, qty: e.target.value } : l)))} />
                 </td>
                 {info.unitCost !== undefined && (
-                  <td>
+                  <td className="num">
                     <input className="cell-input num" value={line.unitCost} aria-label={t('inv.doc.unitCost')}
                       onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, unitCost: e.target.value } : l)))} />
+                  </td>
+                )}
+                {withLot && (
+                  <td className="lot">
+                    <input className="cell-input" maxLength={40} value={line.lotCode} aria-label={t('inv.doc.lot')}
+                      onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, lotCode: e.target.value } : l)))} />
+                    {draft && line.lotCode.trim() !== '' && (
+                      <label className="check small"><input type="checkbox" checked={line.confirmNewExpiry}
+                        onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, confirmNewExpiry: e.target.checked } : l)))} />{t('inv.doc.confirmExpiry')}</label>
+                    )}
+                  </td>
+                )}
+                {withLot && (
+                  <td className="date">
+                    <DateInput value={line.expiry} aria-label={t('inv.doc.bbd')} disabled={!draft}
+                      onChange={(v) => setLines(lines.map((l, i) => (i === index ? { ...l, expiry: v } : l)))} />
                   </td>
                 )}
                 {!draft && <td className="num">{document?.lines[index]?.costAmountPosted ?? ''}</td>}
@@ -238,21 +257,12 @@ function DocumentEditor({ type, document, user, onSaved }: {
           </tbody>
         </table>
         {draft && (
-          <div className="chips-row">
-            <input className="cell-input" placeholder={t('inv.doc.searchVariant')} aria-label={t('inv.doc.searchVariant')} value={search}
-              onChange={(e) => setSearch(e.target.value)} />
-            <button type="button" className="btn ghost" onClick={() => void searchVariants(search, stockWarehouse).then(setOptions, () => setOptions([]))}>
-              {t('inv.doc.find')}
-            </button>
-            {options.map((o) => (
-              <button key={o.id} type="button" className="chip" onClick={() => {
-                setLines([...lines, { itemVariantId: o.id, label: `${o.code} · ${o.name}`, qty: '1', unitCost: '' }]);
-                setOptions([]);
-                setSearch('');
-              }}>
-                {`${o.code} · ${o.name}${o.onHand == null ? '' : ` (${o.onHand.replace('.', ',')} ${o.baseUomCode})`}`}
-              </button>
-            ))}
+          <div className="chips-row report-filters">
+            <VariantPicker value={undefined} onChange={(v) => {
+              if (v !== undefined) {
+                setLines([...lines, { itemVariantId: v.id, label: v.label, qty: '1', unitCost: '', lotCode: '', expiry: '', confirmNewExpiry: false }]);
+              }
+            }} />
           </div>
         )}
       </fieldset>

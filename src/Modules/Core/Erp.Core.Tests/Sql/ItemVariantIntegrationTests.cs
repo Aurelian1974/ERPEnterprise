@@ -24,6 +24,7 @@ public sealed partial class UserIntegrationTests
         int Value(int attribute, string code) => page.Values.Single(v => v.AttributeId == attribute && v.Code == code).Id;
 
         var item = await Send((await NewItem(Unique("TR"))) with { Name = "Tricou Basic" });
+        Assert.Single((await Send(new GetItemVariants(item.Id))).Variants);
         Assert.Equal(4, await Send(new GenerateItemVariants(item.Id, [Value(size.Id, "S"), Value(size.Id, "M"), Value(color.Id, "ROSU"), Value(color.Id, "ALB")])));
         Assert.Equal(2, await Send(new GenerateItemVariants(item.Id, [Value(size.Id, "S"), Value(size.Id, "L"), Value(color.Id, "ROSU"), Value(color.Id, "ALB")])));
         var otherSet = await Assert.ThrowsAsync<ErpException>(() => Send(new GenerateItemVariants(item.Id, [Value(size.Id, "S")])));

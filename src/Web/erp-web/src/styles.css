@@ -1717,7 +1717,7 @@ a.btn {
 
 /* Datele, lista de gestiuni si cautarea de SKU au aceeasi inaltime si acelasi colt rotunjit. */
 .report-filters .e-input-group.erp-date,
-.report-filters .variant-picker .e-input-group,
+.report-filters .picker .e-input-group,
 .report-filters select.chip {
   box-sizing: border-box;
   height: var(--field-height);
@@ -1731,7 +1731,7 @@ a.btn {
   color: var(--ink);
 }
 
-.report-filters .variant-picker .e-input-group {
+.report-filters .picker .e-input-group {
   border-radius: var(--radius-sm);
 }
 
@@ -1782,6 +1782,34 @@ a.btn {
 
 .report-table tbody tr:hover td {
   background: var(--surface-muted);
+}
+
+/* Liniile documentelor de stoc: panoul editorului e ingust, deci coloanele au latimi minime in loc sa se strivasca. */
+.doc-lines td:first-child {
+  min-width: 150px;
+}
+
+.doc-lines .cell-input.num {
+  width: 84px;
+}
+
+.doc-lines td.lot {
+  min-width: 130px;
+}
+
+.doc-lines td.lot .check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.doc-lines td.date {
+  --date-width: 140px;
+  min-width: 150px;
 }
 
 .report-table tfoot th,

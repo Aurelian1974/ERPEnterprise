@@ -74429,6 +74429,23 @@
               "integer"
             ],
             "format": "int64"
+          },
+          "lotCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "confirmNewExpiry": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -74512,6 +74529,23 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "lotCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "confirmNewExpiry": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
