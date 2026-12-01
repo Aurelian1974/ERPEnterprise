@@ -133,6 +133,39 @@ public sealed class StockAnalysisIntegrationTests : InventoryTestBase, IClassFix
     }
 
     [Fact]
+    [Trait("Criteriu", "02.05-S7-A10")]
+    public async Task Stock_settings_save_the_report_and_count_settings_and_the_audit_keeps_the_old_and_new_values()
+    {
+        Permissions.Add(InventoryPermissions.WarehouseView);
+        var before = await Send(new Application.Settings.GetStockSettings());
+        Assert.NotNull(before.Extras);
+        var changed = before.Extras! with { CountBlind = !before.Extras!.CountBlind, ReconciliationTime = "03:30", NoMovementDays = 90 };
+        await Send(new Application.Settings.SaveStockSettings(before.DefaultValuationMethod, before.DefaultNegativeStockPolicy, before.RequireCountOnHandover,
+            before.BackdatingDays, before.BackdatingWithRight, before.TransferMode, before.CostRecalcScope, before.LandedCostAllocation, before.ExpiryPickRule,
+            before.ExpiryWarningDays, before.ReservationExpiryDays, before.CountFreezeMode, before.RowVersion, before.AutoAllocateWaiting,
+            before.ReservationWarnDays, changed));
+
+        var after = await Send(new Application.Settings.GetStockSettings());
+        Assert.Equal(changed, after.Extras);
+        var audit = await Query<string>("""
+            SELECT TOP (1) Changes FROM core.AuditEntry WHERE Action = N'Inv.StockSettings.Save' AND CompanyId = @C ORDER BY Id DESC
+            """, new { C = Database.CompanyId });
+        Assert.Contains("\"noMovementDays\":180", audit, StringComparison.Ordinal);
+        Assert.Contains("\"noMovementDays\":90", audit, StringComparison.Ordinal);
+
+        // Fara Extras, setarile S4/S6/S7 raman neschimbate.
+        await Send(new Application.Settings.SaveStockSettings(after.DefaultValuationMethod, after.DefaultNegativeStockPolicy, after.RequireCountOnHandover,
+            after.BackdatingDays, after.BackdatingWithRight, after.TransferMode, after.CostRecalcScope, after.LandedCostAllocation, after.ExpiryPickRule,
+            after.ExpiryWarningDays, after.ReservationExpiryDays, after.CountFreezeMode, after.RowVersion, after.AutoAllocateWaiting, after.ReservationWarnDays));
+        var kept = await Send(new Application.Settings.GetStockSettings());
+        Assert.Equal(changed, kept.Extras);
+        await Send(new Application.Settings.SaveStockSettings(kept.DefaultValuationMethod, kept.DefaultNegativeStockPolicy, kept.RequireCountOnHandover,
+            kept.BackdatingDays, kept.BackdatingWithRight, kept.TransferMode, kept.CostRecalcScope, kept.LandedCostAllocation, kept.ExpiryPickRule,
+            kept.ExpiryWarningDays, kept.ReservationExpiryDays, kept.CountFreezeMode, kept.RowVersion, kept.AutoAllocateWaiting, kept.ReservationWarnDays,
+            before.Extras));
+    }
+
+    [Fact]
     public async Task Aging_buckets_start_at_zero_and_each_one_ends_before_the_next()
     {
         try

@@ -5,6 +5,7 @@ using Erp.Inventory.Application;
 using Erp.Inventory.Application.Settings;
 using Erp.Inventory.Application.Warehouses;
 using Erp.Inventory.Contracts;
+using Erp.Inventory.Domain;
 
 namespace Erp.Inventory.Infrastructure.Warehouses;
 
@@ -90,7 +91,9 @@ public sealed class StockSettingsStore(IDbSession session) : IStockSettingsStore
         return r is null ? null : new StockSettingsDto((ValuationMethod)r.DefaultValuationMethod, (StockKeepingLevel)r.StockKeepingLevel,
             (NegativeStockPolicy)r.DefaultNegativeStockPolicy, r.RequireCountOnHandover, r.BackdatingDays, r.BackdatingWithRight, r.TransferMode,
             r.CostRecalcScope, r.LandedCostAllocation, r.ExpiryPickRule, r.ExpiryWarningDays, r.ReservationExpiryDays, r.CountFreezeMode, r.RowVersion,
-            r.AutoAllocateWaiting, r.ReservationWarnDays);
+            r.AutoAllocateWaiting, r.ReservationWarnDays, new StockSettingsExtras(r.CountBlind, Quantity.Format(r.CountRecountPct),
+                Quantity.Format(r.CountRecountValue), r.CountApprovalThreshold is { } a ? Quantity.Format(a) : null, r.UnidentifiedLotCloseCheck,
+                r.ReconciliationTime.ToString(@"hh\:mm", System.Globalization.CultureInfo.InvariantCulture), r.NoMovementDays), r.RetailDischargeMethod);
     }
 
     public Task<InventorySaved> SaveAsync(int companyId, SaveStockSettings s, int userId, CancellationToken ct) =>
@@ -99,12 +102,29 @@ public sealed class StockSettingsStore(IDbSession session) : IStockSettingsStore
             CompanyId = companyId, DefaultValuationMethod = (byte)s.DefaultValuationMethod, DefaultNegativeStockPolicy = (byte)s.DefaultNegativeStockPolicy,
             s.RequireCountOnHandover, s.BackdatingDays, s.BackdatingWithRight, s.TransferMode, s.CostRecalcScope, s.LandedCostAllocation,
             s.ExpiryPickRule, s.ExpiryWarningDays, s.ReservationExpiryDays, s.CountFreezeMode, s.RowVersion, UserId = userId,
-            s.AutoAllocateWaiting, s.ReservationWarnDays,
+            s.AutoAllocateWaiting, s.ReservationWarnDays, HasExtras = s.Extras is not null, s.Extras?.CountBlind,
+            CountRecountPct = Quantity.ParseOptional(s.Extras?.CountRecountPct), CountRecountValue = Quantity.ParseOptional(s.Extras?.CountRecountValue),
+            CountApprovalThreshold = Quantity.ParseOptional(s.Extras?.CountApprovalThreshold), s.Extras?.UnidentifiedLotCloseCheck,
+            ReconciliationTime = s.Extras is null ? (TimeSpan?)null : TimeOnly.ParseExact(s.Extras.ReconciliationTime, "HH:mm", System.Globalization.CultureInfo.InvariantCulture).ToTimeSpan(),
+            s.Extras?.NoMovementDays,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private sealed record Row(byte DefaultValuationMethod, byte StockKeepingLevel, byte DefaultNegativeStockPolicy, bool RequireCountOnHandover,
         short BackdatingDays, bool BackdatingWithRight, byte TransferMode, byte CostRecalcScope, byte LandedCostAllocation, byte ExpiryPickRule,
-        short ExpiryWarningDays, short ReservationExpiryDays, byte CountFreezeMode, byte[] RowVersion, bool AutoAllocateWaiting, byte ReservationWarnDays);
+        short ExpiryWarningDays, short ReservationExpiryDays, byte CountFreezeMode, byte[] RowVersion, bool AutoAllocateWaiting, byte ReservationWarnDays,
+        bool CountBlind, decimal CountRecountPct, decimal CountRecountValue, decimal? CountApprovalThreshold, byte UnidentifiedLotCloseCheck,
+        TimeSpan ReconciliationTime, short NoMovementDays, byte RetailDischargeMethod);
+
+    public async Task<StockConfigurationDto> ConfigurationAsync(int companyId, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("inv.usp_StockConfiguration_Get", new { CompanyId = companyId },
+            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var types = (await grid.ReadAsync<SerialIdentifierTypeDto>().ConfigureAwait(false)).ToList();
+        var serials = (await grid.ReadAsync<SerialIdentifierRuleViewDto>().ConfigureAwait(false)).ToList();
+        var shelfLife = (await grid.ReadAsync<Application.Lots.PartnerShelfLifeRuleDto>().ConfigureAwait(false)).ToList();
+        var reservations = (await grid.ReadAsync<Application.Reservations.PartnerReservationRuleDto>().ConfigureAwait(false)).ToList();
+        return new StockConfigurationDto(types, serials, shelfLife, reservations);
+    }
 }
 
 /// <summary>

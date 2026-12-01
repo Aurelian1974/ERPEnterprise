@@ -36,7 +36,7 @@ export const CONFIG_PERMISSIONS = [
   'Core.NumberSeries.Manage', 'Core.Precision.Manage', 'Core.Nomenclature.Manage', 'Core.ExchangeRate.ManageManual', 'Core.Dimension.Manage',
   'Core.Company.Manage', 'Core.Property.Manage', 'Core.Role.Manage', 'Core.Audit.View', 'Core.Settings.Manage', 'Core.Import.Run',
   'Core.License.Manage', 'Core.Partner.Manage', 'Core.Item.Manage', 'Fin.Treasury.Configure', 'Fin.CashLimit.Manage', 'Fin.BankFormat.Manage',
-  'Fin.OpeningBalance.Import', 'Fin.Fx.Settings',
+  'Fin.OpeningBalance.Import', 'Fin.Fx.Settings', 'Inv.Settings.Manage',
 ] as const;
 
 export const homeItem: MenuItem = { id: 'home', label: 'menu.home', path: '/', icon: House };
@@ -154,6 +154,14 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'cost-layers', label: 'menu.costLayers', path: '/stocuri/evaluare/straturi', module: 'Inventory', permission: 'Inv.Cost.View' },
       { id: 'valuation-change', label: 'menu.valuationChange', path: '/stocuri/evaluare/schimbare-metoda', module: 'Inventory', permission: 'Inv.Cost.View' },
       { id: 'cost-recalc', label: 'menu.costRecalc', path: '/stocuri/evaluare/recalculare', module: 'Inventory', permission: 'Inv.Cost.View' },
+      { id: 'stock-balance', label: 'menu.stockBalance', path: '/stocuri/rapoarte/balanta', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.View' },
+      { id: 'stock-at-date', label: 'menu.stockAtDate', path: '/stocuri/rapoarte/stoc-la-data', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.View' },
+      { id: 'stock-interval', label: 'menu.stockInterval', path: '/stocuri/rapoarte/stoc-pe-interval', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.View' },
+      { id: 'stock-card', label: 'menu.stockCard', path: '/stocuri/rapoarte/fisa-magazie', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.View' },
+      { id: 'stock-reconciliation', label: 'menu.stockReconciliation', path: '/stocuri/rapoarte/concordanta', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.ViewValue' },
+      { id: 'stock-aging', label: 'menu.stockAging', path: '/stocuri/rapoarte/vechime', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.View' },
+      { id: 'stock-below-min', label: 'menu.stockBelowMin', path: '/stocuri/rapoarte/sub-minim', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.View' },
+      { id: 'stock-rotation', label: 'menu.stockRotation', path: '/stocuri/rapoarte/rotatie', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.ViewValue' },
     ],
   },
   {

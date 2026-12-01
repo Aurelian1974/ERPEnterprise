@@ -7,7 +7,8 @@ BEGIN
 
     SELECT DefaultValuationMethod, StockKeepingLevel, DefaultNegativeStockPolicy, RequireCountOnHandover, BackdatingDays, BackdatingWithRight,
         TransferMode, CostRecalcScope, LandedCostAllocation, ExpiryPickRule, ExpiryWarningDays, ReservationExpiryDays, CountFreezeMode, RowVersion,
-        AutoAllocateWaiting, ReservationWarnDays
+        AutoAllocateWaiting, ReservationWarnDays, CountBlind, CountRecountPct, CountRecountValue, CountApprovalThreshold, UnidentifiedLotCloseCheck,
+        ReconciliationTime, NoMovementDays, RetailDischargeMethod
     FROM inv.StockSettings
     WHERE CompanyId = @CompanyId;
 END;

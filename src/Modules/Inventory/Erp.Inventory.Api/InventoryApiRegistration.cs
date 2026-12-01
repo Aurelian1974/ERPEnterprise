@@ -515,6 +515,8 @@ public static class InventoryApiRegistration
             .WithName("GetStockSettings").Produces<StockSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         inventory.MapPut("/settings", (SaveStockSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveStockSettings").Saves();
+        inventory.MapGet("/configuration", (ISender sender, CancellationToken ct) => sender.Send(new GetStockConfiguration(), ct))
+            .WithName("GetStockConfiguration").Produces<StockConfigurationDto>().ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
     private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder

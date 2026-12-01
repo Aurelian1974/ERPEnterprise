@@ -27,6 +27,8 @@ import { CountDifferencesPage } from '../inventory/CountDifferencesPage';
 import { CountFinalizePage } from '../inventory/CountFinalizePage';
 import { CountNormsPage } from '../inventory/CountNormsPage';
 import { CountReportsPage } from '../inventory/CountReportsPage';
+import { StockAgingPage, StockBelowMinPage, StockReconciliationPage, StockRotationPage } from '../inventory/StockAnalysisPages';
+import { StockAtDatePage, StockCardPage, StockIntervalPage } from '../inventory/StockBalancePages';
 import { WaitingRequestsPage } from '../inventory/WaitingRequestsPage';
 import { ProjectedAvailabilityPage } from '../inventory/ProjectedAvailabilityPage';
 import { TakeOverPage } from '../inventory/TakeOverPage';
@@ -123,6 +125,14 @@ export const routes = [
       { path: 'stocuri/retrageri', element: <RecallsPage /> },
       { path: 'stocuri/schimbari-lot', element: <LotChangesPage /> },
       { path: 'stocuri/rapoarte/expirari', element: <ExpiriesPage /> },
+      { path: 'stocuri/rapoarte/balanta', element: <StockIntervalPage key="balance" balance /> },
+      { path: 'stocuri/rapoarte/stoc-la-data', element: <StockAtDatePage /> },
+      { path: 'stocuri/rapoarte/stoc-pe-interval', element: <StockIntervalPage key="interval" /> },
+      { path: 'stocuri/rapoarte/fisa-magazie', element: <StockCardPage /> },
+      { path: 'stocuri/rapoarte/concordanta', element: <StockReconciliationPage /> },
+      { path: 'stocuri/rapoarte/vechime', element: <StockAgingPage /> },
+      { path: 'stocuri/rapoarte/sub-minim', element: <StockBelowMinPage /> },
+      { path: 'stocuri/rapoarte/rotatie', element: <StockRotationPage /> },
       { path: 'stocuri/evaluare/costuri-adaugate', element: <LandedCostsPage /> },
       { path: 'stocuri/evaluare/modificari-pret', element: <RetailPriceChangesPage /> },
       { path: 'stocuri/evaluare/descarcare-amanunt', element: <RetailDischargePage /> },
@@ -187,6 +197,12 @@ export const routes = [
       { path: 'admin/config/finante-rate-referinta', element: <ConfigPage /> },
       { path: 'admin/config/finante-solduri-initiale', element: <ConfigPage /> },
       { path: 'admin/config/finante-valuta', element: <ConfigPage /> },
+      { path: 'admin/config/stocuri-generale', element: <ConfigPage /> },
+      { path: 'admin/config/stocuri-documente', element: <ConfigPage /> },
+      { path: 'admin/config/stocuri-loturi', element: <ConfigPage /> },
+      { path: 'admin/config/stocuri-clienti', element: <ConfigPage /> },
+      { path: 'admin/config/stocuri-inventar', element: <ConfigPage /> },
+      { path: 'admin/config/stocuri-rapoarte', element: <ConfigPage /> },
       { path: 'admin/config', element: <ConfigPage /> },
       { path: 'cont/2fa', element: <TwoFactorPage /> },
       { path: '*', element: <NotFoundPage /> },

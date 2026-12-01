@@ -91,5 +91,5 @@ Detaliați la începutul părții (01.12.2026). Ordinea pornește de la ce se sp
 | S7.3 | Vechimea stocului (intervalele configurabile, articolele fără mișcare, propunerea de depreciere aprobată, `PropunereDepreciere`), stocul sub minim cu disponibilul proiectat (`PropunereAprovizionare`), rotația stocului | — |
 | S7.4 | Configurare › Stocuri: tab-urile Generale, Documente, Loturi și serii, Clienți, Inventar, Rapoarte și declarații, auditul setărilor, `RetailDischargeMethod` blocat în luna cu vânzări (`54808`) | S7-A10 |
 | S7.5 | Ecranele rapoartelor s7-01, s7-02, s7-07, s7-08, s7-09, cu exportul Excel și PDF | S7-A5, A9 |
-| S7.6 | D406 stocuri: contractul `ISaftSectionProvider` (secțiunea `PhysicalStock`), `inv.SaftMovementTypeMap`, verificările, generarea prin C4, ecranul s7-03 | S7-A6 |
-| S7.7 | Intrastat: pragurile, `ItemTradeInfo`, valorile implicite pe partener, declarația lunară din mișcări (valoarea statistică), corecțiile, fișierul XML, ecranul s7-04 | S7-A7, A8 |
+| S7.6 | **Amânat (01.12.2026)**, vezi notele S7. D406 stocuri: contractul `ISaftSectionProvider` (secțiunea `PhysicalStock`), `inv.SaftMovementTypeMap`, verificările, generarea prin C4, ecranul s7-03 | S7-A6 |
+| S7.7 | **Amânat (01.12.2026)**, vezi notele S7. Intrastat: pragurile, `ItemTradeInfo`, valorile implicite pe partener, declarația lunară din mișcări (valoarea statistică), corecțiile, fișierul XML, ecranul s7-04 | S7-A7, A8 |

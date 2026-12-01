@@ -7765,6 +7765,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockConfiguration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -15728,6 +15744,7 @@ export interface components {
              * @default 2
              */
             reservationWarnDays: number;
+            extras?: null | components["schemas"]["StockSettingsExtras"];
         };
         SaveTreasuryAccount: {
             /** Format: int32 */
@@ -15900,6 +15917,28 @@ export interface components {
             requiredAtIssue: boolean;
             isUnique: boolean;
             onDocuments: boolean;
+        };
+        SerialIdentifierRuleViewDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            itemId: null | number;
+            itemName: null | string;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            itemGroupName: null | string;
+            typeCode: string;
+            /** Format: int32 */
+            sortOrder: number;
+            requiredAtReceipt: boolean;
+            requiredAtIssue: boolean;
+            isUnique: boolean;
+            onDocuments: boolean;
+        };
+        SerialIdentifierTypeDto: {
+            code: string;
+            name: string;
+            isActive: boolean;
         };
         SerialItemDto: {
             /** Format: int32 */
@@ -16395,6 +16434,12 @@ export interface components {
             balanceQty: string;
             balanceValue: null | string;
         };
+        StockConfigurationDto: {
+            identifierTypes: components["schemas"]["SerialIdentifierTypeDto"][];
+            serialRules: components["schemas"]["SerialIdentifierRuleViewDto"][];
+            shelfLifeRules: components["schemas"]["PartnerShelfLifeRuleDto"][];
+            reservationRules: components["schemas"]["PartnerReservationRuleDto"][];
+        };
         StockDocumentDto: {
             /** Format: int32 */
             id: number;
@@ -16684,6 +16729,23 @@ export interface components {
              * @default 2
              */
             reservationWarnDays: number;
+            extras?: null | components["schemas"]["StockSettingsExtras"];
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            retailDischargeMethod: number;
+        };
+        StockSettingsExtras: {
+            countBlind: boolean;
+            countRecountPct: string;
+            countRecountValue: string;
+            countApprovalThreshold: null | string;
+            /** Format: uint8 */
+            unidentifiedLotCloseCheck: number;
+            reconciliationTime: string;
+            /** Format: int16 */
+            noMovementDays: number;
         };
         StockVariantOptionDto: {
             /** Format: int32 */
@@ -49093,6 +49155,35 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockConfigurationDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

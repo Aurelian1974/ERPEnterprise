@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
-  ArrowLeftRight, BookOpen, CopyCheck, Euro, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler, Scale, Settings,
-  Shapes, ShieldCheck, SlidersHorizontal, Upload, Users, type LucideIcon,
+  ArrowLeftRight, BarChart3, BookOpen, Boxes, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
+  Scale, ScanBarcode, Settings, Shapes, ShieldCheck, SlidersHorizontal, Upload, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 import type { CurrentUser } from '../api/session';
 import { AuditTab } from '../audit/AuditTab';
@@ -12,6 +12,7 @@ import { ReferenceRatesTab } from '../finance/ReferenceRatesTab';
 import { TreasurySettingsTab } from '../finance/TreasurySettingsTab';
 import type { TextKey } from '../i18n';
 import { PrecisionTab } from '../precision/PrecisionTab';
+import { StockCountTab, StockCustomersTab, StockGeneralTab, StockLotsTab, StockReasonsTab, StockReportsTab } from '../inventory/StockConfigTabs';
 import { ExchangeRatesTab } from '../rates/ExchangeRatesTab';
 import { RolesTab } from '../roles/RolesTab';
 import { AddressTypesTab } from './AddressTypesTab';
@@ -26,7 +27,7 @@ import { SeriesTab } from './SeriesTab';
 import { SettingsTab } from './SettingsTab';
 
 /** Familiile din Administrare › Configurare (02.01, 11.1), in ordinea din meniul ecranului. */
-export const CONFIG_FAMILIES = ['documents', 'nomenclature', 'security', 'finance', 'system'] as const;
+export const CONFIG_FAMILIES = ['documents', 'nomenclature', 'security', 'finance', 'inventory', 'system'] as const;
 export type ConfigFamily = (typeof CONFIG_FAMILIES)[number];
 
 /**
@@ -46,6 +47,8 @@ export interface ConfigTab {
 const has = (user: CurrentUser, ...permissions: readonly string[]) => permissions.some((p) => user.permissions.includes(p));
 // Finante (02.02, F1): familia apare doar cu modulul licentiat.
 const finance = (user: CurrentUser, ...permissions: readonly string[]) => user.modules.includes('Finance') && has(user, ...permissions);
+// Stocuri (02.05, S7 3.8): grupul apare doar cu modulul licentiat si Inv.Settings.Manage.
+const inventory = (user: CurrentUser) => user.modules.includes('Inventory') && has(user, 'Inv.Settings.Manage');
 
 export const CONFIG_TABS: readonly ConfigTab[] = [
   { slug: 'serii', family: 'documents', icon: Hash, label: 'config.tab.series', allowed: (u) => has(u, 'Core.NumberSeries.Manage'), render: (u) => <SeriesTab user={u} /> },
@@ -70,6 +73,13 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
   { slug: 'finante-valuta', family: 'finance', icon: Euro, label: 'config.tab.fx', allowed: (u) => finance(u, 'Fin.Fx.Settings', 'Fin.Fx.View'),
     render: (u) => <FxSettingsTab canSave={u.permissions.includes('Fin.Fx.Settings')} /> },
   { slug: 'finante-solduri-initiale', family: 'finance', icon: Scale, label: 'config.tab.openingBalances', allowed: (u) => finance(u, 'Fin.OpeningBalance.Import'), render: () => <OpeningBalancesTab /> },
+
+  { slug: 'stocuri-generale', family: 'inventory', icon: Boxes, label: 'config.tab.stockGeneral', allowed: inventory, render: () => <StockGeneralTab /> },
+  { slug: 'stocuri-documente', family: 'inventory', icon: FileText, label: 'config.tab.stockDocuments', allowed: inventory, render: () => <StockReasonsTab /> },
+  { slug: 'stocuri-loturi', family: 'inventory', icon: ScanBarcode, label: 'config.tab.stockLots', allowed: inventory, render: () => <StockLotsTab /> },
+  { slug: 'stocuri-clienti', family: 'inventory', icon: UserRound, label: 'config.tab.stockCustomers', allowed: inventory, render: () => <StockCustomersTab /> },
+  { slug: 'stocuri-inventar', family: 'inventory', icon: ClipboardCheck, label: 'config.tab.stockCount', allowed: inventory, render: () => <StockCountTab /> },
+  { slug: 'stocuri-rapoarte', family: 'inventory', icon: BarChart3, label: 'config.tab.stockReports', allowed: inventory, render: () => <StockReportsTab /> },
 
   { slug: 'setari', family: 'system', icon: Settings, label: 'config.tab.settings', allowed: (u) => has(u, 'Core.Settings.Manage'), render: () => <SettingsTab /> },
   { slug: 'import', family: 'system', icon: Upload, label: 'config.tab.import', allowed: (u) => has(u, 'Core.Import.Run'), render: () => <ImportTab /> },
