@@ -57,6 +57,10 @@ public static class InventoryInfrastructureRegistration
         services.Replace(ServiceDescriptor.Scoped<IStockLedger>(sp => sp.GetRequiredService<Application.Movements.StockLedger>()));
         services.AddScoped<Application.Items.IItemStockSettingsStore, Items.ItemStockSettingsStore>();
         services.AddScoped<Contracts.IStockPolicyProvider, Items.StockPolicyProvider>();
+        // Inventarele (02.05, S6); portul de citire al Nucleului (IInventoryCountQuery) inlocuieste implementarea goala.
+        services.AddScoped<Counting.InventoryCountStore>();
+        services.AddScoped<Application.Counting.IInventoryCountStore>(sp => sp.GetRequiredService<Counting.InventoryCountStore>());
+        services.Replace(ServiceDescriptor.Scoped<IInventoryCountQuery>(sp => sp.GetRequiredService<Counting.InventoryCountStore>()));
         return services;
     }
 }
@@ -145,6 +149,22 @@ public sealed class InventorySqlErrors : ISqlErrorMap
         [54556] = (ErpErrorKind.Conflict, "INV_RESERVATION_TAKEOVER_FORBIDDEN"),
         [54557] = (ErpErrorKind.Conflict, "INV_RESERVATION_STATUS_INVALID"),
         [54558] = (ErpErrorKind.Validation, "INV_RESERVATION_SERIAL_QTY"),
+        [54651] = (ErpErrorKind.Conflict, "INV_COUNT_SCOPE_OVERLAP"),
+        [54652] = (ErpErrorKind.Validation, "INV_COUNT_WAREHOUSE_INVALID"),
+        [54653] = (ErpErrorKind.Conflict, "INV_COUNT_STATUS_INVALID"),
+        [54654] = (ErpErrorKind.Conflict, "INV_COUNT_LINES_INCOMPLETE"),
+        [54655] = (ErpErrorKind.Conflict, "INV_COUNT_RECOUNT_PENDING"),
+        [54656] = (ErpErrorKind.Conflict, "INV_COUNT_DIFF_UNSETTLED"),
+        [54657] = (ErpErrorKind.Conflict, "INV_COUNT_SHRINKAGE_EXCEEDED"),
+        [54658] = (ErpErrorKind.Conflict, "INV_COUNT_COMPENSATION_INVALID"),
+        [54659] = (ErpErrorKind.Validation, "INV_COUNT_COMMISSION_INVALID"),
+        [54660] = (ErpErrorKind.Conflict, "INV_COUNT_SERIAL_DUPLICATE"),
+        [54661] = (ErpErrorKind.Conflict, "INV_COUNT_LOT_EXPIRY_CONFIRM"),
+        [54662] = (ErpErrorKind.Conflict, "INV_COUNT_PERIOD_CLOSED"),
+        [54663] = (ErpErrorKind.Validation, "INV_COUNT_ATTACHMENT_REQUIRED"),
+        [54664] = (ErpErrorKind.Validation, "INV_COUNT_IMPUTATION_PERSON_REQUIRED"),
+        [54665] = (ErpErrorKind.Conflict, "INV_COUNT_APPROVAL_REQUIRED"),
+        [54666] = (ErpErrorKind.Conflict, "INV_COUNT_ITEM_FROZEN"),
         [54311] = (ErpErrorKind.Validation, "INV_RETAIL_PRICE_MISSING"),
         [54312] = (ErpErrorKind.Validation, "INV_RETAIL_WAREHOUSE_REQUIRED"),
         [54313] = (ErpErrorKind.Conflict, "INV_RETAIL_PRICE_CHANGE_BACKDATED"),

@@ -86,6 +86,19 @@ BEGIN
         LEFT JOIN inv.Depot AS d ON d.Id = r.DepotId
         WHERE (w.IsBlocked = 1 OR d.IsBlocked = 1) AND t.Code <> 'TRANSFER_IN')
         THROW 54005, N'Gestiunea sau depozitul unei linii este blocat (inventar, predare sau blocare manuală).', 1;
+    -- Inventarul in numarare in modul 2 (S6 regula 5) ingheata doar articolele din perimetru; transferurile primite trec (marfa era pe drum).
+    IF @IsExternalFact = 0 AND EXISTS (
+        SELECT 1 FROM @Rows AS r JOIN inv.MovementType AS t ON t.Id = r.MovementTypeId
+        CROSS APPLY inv.ufn_InventoryFrozenKey(r.WarehouseId, r.ItemVariantId) AS f
+        WHERE f.FreezeMode = 2 AND t.Code <> 'TRANSFER_IN')
+    BEGIN
+        DECLARE @Frozen nvarchar(400);
+        SELECT TOP (1) @Frozen = CONCAT(N'Articolul ', v.Code, N' este înghețat de inventarul ', f.Number, N' până la închiderea numărării.')
+        FROM @Rows AS r JOIN inv.MovementType AS t ON t.Id = r.MovementTypeId JOIN core.ItemVariant AS v ON v.Id = r.ItemVariantId
+        CROSS APPLY inv.ufn_InventoryFrozenKey(r.WarehouseId, r.ItemVariantId) AS f
+        WHERE f.FreezeMode = 2 AND t.Code <> 'TRANSFER_IN';
+        THROW 54666, @Frozen, 1;
+    END;
     IF EXISTS (SELECT 1 FROM @Rows AS r JOIN inv.MovementType AS t ON t.Id = r.MovementTypeId JOIN inv.Warehouse AS w ON w.Id = r.WarehouseId
                WHERE w.Kind = 3 AND t.Code NOT IN ('TRANSFER_OUT', 'TRANSFER_IN', 'UNLOAD', 'LOAD', 'LOT_CHANGE_OUT', 'LOT_CHANGE_IN'))
         THROW 54108, N'Gestiunea de tranzit primește doar transferurile în două etape și rezolvarea diferențelor.', 1;

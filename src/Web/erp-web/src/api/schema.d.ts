@@ -6933,6 +6933,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInventoryCounts"];
+        put?: never;
+        post: operations["SaveInventoryCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInventoryCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/lists/{listNo}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInventoryListLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/differences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInventoryDifferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/commission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveInventoryCommission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StartInventoryCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordCountLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/recount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestRecount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/lists/{listNo}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CloseInventoryList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/close-counting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CloseCounting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelInventoryCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/items/{itemId}/stock-settings": {
         parameters: {
             query?: never;
@@ -7782,6 +7958,13 @@ export interface components {
             /** Format: date */
             periodTo: string;
         };
+        CancelInventoryCount: {
+            /** Format: int64 */
+            id: number;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         CancelPenaltyCalculation: {
             /** Format: int32 */
             id: number;
@@ -8351,6 +8534,12 @@ export interface components {
         };
         CloseCheckOutcome: number;
         CloseCheckSeverity: number;
+        CloseCounting: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         CloseNumberSeriesBody: {
             /** Format: byte */
             rowVersion: string;
@@ -8487,6 +8676,19 @@ export interface components {
             refused: string;
             /** Format: int32 */
             refusedCount: number;
+        };
+        CommissionMemberDto: {
+            /** Format: int32 */
+            employeeId: number;
+            name: string;
+            /** Format: uint8 */
+            role: number;
+        };
+        CommissionMemberInput: {
+            /** Format: int32 */
+            employeeId: number;
+            /** Format: uint8 */
+            role: number;
         };
         CompanyAddressDto: {
             /** Format: int32 */
@@ -8785,9 +8987,62 @@ export interface components {
             /** Format: date-time */
             enqueuedAt: string;
         };
+        CountFreezeMode: number;
+        CountingClosed: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            differenceLines: number;
+            plusValue: string;
+            minusValue: string;
+        };
+        CountLineRecorded: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            listId: number;
+            /** Format: uint8 */
+            round: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            lotId: null | number;
+            newLotCode: null | string;
+            /** Format: date */
+            newExpiryDate: null | string;
+            /** Format: int32 */
+            serialId: null | number;
+            qtyBase: string;
+            isZeroConfirmed: boolean;
+            isForeignSerial: boolean;
+            replayed: boolean;
+        };
         CountryDto: {
             code: string;
             name: string;
+        };
+        CountStarted: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            warehouseId: number;
+            countType: components["schemas"]["InventoryCountType"];
+            /** Format: date-time */
+            referenceAt: string;
+            freezeMode: components["schemas"]["CountFreezeMode"];
+            /** Format: int32 */
+            snapshotKeys: number;
+            /** Format: int32 */
+            lists: number;
+            scopeItemVariantIds: number[];
         };
         CountyDto: {
             code: string;
@@ -10070,6 +10325,112 @@ export interface components {
             secondAmount: string;
             difference: string;
         };
+        InventoryCountDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            uid: string;
+            number: string;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            warehouseName: string;
+            /** Format: int32 */
+            depotId: null | number;
+            countType: components["schemas"]["InventoryCountType"];
+            /** Format: uint8 */
+            scopeKind: number;
+            freezeMode: components["schemas"]["CountFreezeMode"];
+            isBlind: boolean;
+            decisionNo: null | string;
+            /** Format: date */
+            decisionDate: null | string;
+            /** Format: int32 */
+            handoverId: null | number;
+            /** Format: int64 */
+            previousCountId: null | number;
+            /** Format: date-time */
+            referenceAt: null | string;
+            status: components["schemas"]["InventoryCountStatus"];
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            countingClosedAt: null | string;
+            startDeclaration: null | string;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            commission: components["schemas"]["CommissionMemberDto"][];
+            scope: components["schemas"]["InventoryScopeDto"][];
+            lists: components["schemas"]["InventoryListDto"][];
+        };
+        InventoryCountItemDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            uid: string;
+            number: string;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            countType: components["schemas"]["InventoryCountType"];
+            /** Format: uint8 */
+            scopeKind: number;
+            freezeMode: components["schemas"]["CountFreezeMode"];
+            isBlind: boolean;
+            /** Format: date-time */
+            referenceAt: null | string;
+            status: components["schemas"]["InventoryCountStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            bookKeys: number;
+            /** Format: int32 */
+            countedKeys: number;
+        };
+        InventoryCountSaved: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        InventoryCountStatus: number;
+        InventoryCountType: number;
+        InventoryDifferenceDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: int32 */
+            lotId: null | number;
+            lotCode: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            newLotCode: null | string;
+            /** Format: date */
+            newExpiryDate: null | string;
+            /** Format: int32 */
+            serialId: null | number;
+            serialNo: null | string;
+            binCode: null | string;
+            bookQty: string;
+            countedQty: string;
+            diffQty: string;
+            unitCost: string;
+            diffValue: string;
+            isForeignSerial: boolean;
+            shrinkageQty: string;
+            compensatedQty: string;
+            lotCorrectionQty: string;
+            chargeableQty: string;
+            nonChargeableQty: string;
+            nonChargeableReason: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         InventoryHistoryEntryDto: {
             /** Format: int64 */
             id: number;
@@ -10094,6 +10455,53 @@ export interface components {
             inventoryValue: string;
             difference: string;
         };
+        InventoryListDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            listNo: number;
+            name: string;
+            team: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            bookKeys: number;
+            /** Format: int32 */
+            countedKeys: number;
+            /** Format: int32 */
+            scans: number;
+        };
+        InventoryListLineDto: {
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            baseUomCode: null | string;
+            /** Format: int32 */
+            lotId: null | number;
+            lotCode: null | string;
+            ckuCode: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            newLotCode: null | string;
+            /** Format: date */
+            newExpiryDate: null | string;
+            /** Format: int32 */
+            serialId: null | number;
+            serialNo: null | string;
+            binCode: null | string;
+            inSnapshot: boolean;
+            bookQty: null | string;
+            round1: null | string;
+            round2: null | string;
+            round3: null | string;
+            isCounted: boolean;
+            /** Format: uint8 */
+            recountRound: null | number;
+            finalQty: null | string;
+            isForeignSerial: boolean;
+            foreignWarehouseCode: null | string;
+        };
         InventoryRegisterDto: {
             /** Format: int32 */
             id: number;
@@ -10113,6 +10521,22 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        InventoryScopeDto: {
+            /** Format: int32 */
+            itemGroupId: null | number;
+            itemGroupName: null | string;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            variantCode: null | string;
+            binPrefix: null | string;
+        };
+        InventoryScopeItem: {
+            /** Format: int32 */
+            itemGroupId: null | number;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            binPrefix: null | string;
         };
         ItemAttributeDto: {
             /** Format: int32 */
@@ -12650,6 +13074,31 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        RecordCountLine: {
+            /** Format: int64 */
+            inventoryCountId: number;
+            /** Format: int32 */
+            listNo: number;
+            clientLineId: string;
+            /** Format: uint8 */
+            round: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            lotId: null | number;
+            lotCode: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            confirmNewExpiry: boolean;
+            /** Format: int32 */
+            serialId: null | number;
+            serialNo: null | string;
+            /** Format: int32 */
+            uomId: null | number;
+            qty: string;
+            isZeroConfirmed: boolean;
+            binCode: null | string;
+        };
         RecoveryCodesDto: {
             codes: string[];
         };
@@ -12840,6 +13289,22 @@ export interface components {
             partnerId: null | number;
             /** Format: int32 */
             costCenterId: null | number;
+        };
+        RequestRecount: {
+            /** Format: int64 */
+            inventoryCountId: number;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: int32 */
+            lotId: null | number;
+            /** Format: int32 */
+            serialId: null | number;
+            binCode: null | string;
+            /** Format: int32 */
+            listNo: null | number;
+            /** Format: uint8 */
+            round: number;
+            reason: null | string;
         };
         ReservationDetailDto: {
             reservation: components["schemas"]["ReservationItemDto"];
@@ -13577,6 +14042,33 @@ export interface components {
             firstAccountId: number;
             /** Format: int32 */
             secondAccountId: number;
+        };
+        SaveInventoryCommission: {
+            /** Format: int64 */
+            id: number;
+            members: components["schemas"]["CommissionMemberInput"][];
+        };
+        SaveInventoryCount: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            depotId: null | number;
+            countType: components["schemas"]["InventoryCountType"];
+            /** Format: uint8 */
+            scopeKind: number;
+            freezeMode: null | components["schemas"]["CountFreezeMode"];
+            isBlind: null | boolean;
+            decisionNo: null | string;
+            /** Format: date */
+            decisionDate: null | string;
+            /** Format: int32 */
+            handoverId: null | number;
+            notes: null | string;
+            scope: components["schemas"]["InventoryScopeItem"][];
+            /** Format: byte */
+            rowVersion: null | string;
         };
         SaveItem: {
             /** Format: int32 */
@@ -14730,6 +15222,13 @@ export interface components {
             /** Format: int32 */
             toEmployeeId: number;
             notes: null | string;
+        };
+        StartInventoryCount: {
+            /** Format: int64 */
+            id: number;
+            startDeclaration: null | string;
+            /** Format: byte */
+            rowVersion: string;
         };
         StatementFormat: number;
         StatementLineDto: {
@@ -44404,6 +44903,627 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInventoryCounts: {
+        parameters: {
+            query?: {
+                WarehouseId?: number;
+                OpenOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountItemDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveInventoryCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInventoryCount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInventoryCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInventoryListLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                listNo: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryListLineDto"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInventoryDifferences: {
+        parameters: {
+            query?: {
+                nonZeroOnly?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryDifferenceDto"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveInventoryCommission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInventoryCommission"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartInventoryCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartInventoryCount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountStarted"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordCountLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCountLine"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountLineRecorded"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestRecount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestRecount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CloseInventoryList: {
+        parameters: {
+            query?: {
+                reopen?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+                listNo: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CloseCounting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseCounting"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountingClosed"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelInventoryCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInventoryCount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Forbidden */

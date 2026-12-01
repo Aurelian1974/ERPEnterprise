@@ -1,5 +1,6 @@
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Costing;
+using Erp.Inventory.Application.Counting;
 using Erp.Inventory.Application.Documents;
 using Erp.Inventory.Application.Movements;
 using Erp.Inventory.Contracts;
@@ -30,6 +31,7 @@ public static class InventoryApiRegistration
         MapValuation(inventory);
         MapLots(inventory);
         MapReservations(inventory);
+        MapCounts(inventory);
         MapItemSettings(inventory);
         MapSettings(inventory);
         return endpoints;
@@ -258,6 +260,48 @@ public static class InventoryApiRegistration
     private static RouteHandlerBuilder Reservation(this RouteHandlerBuilder builder) =>
         builder.Produces<ReservationDetailDto>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
+    // Stocuri › Inventariere: ciorna, comisia, pornirea, listele de numarare, renumararea, inchiderea numararii (02.05, S6; s6-01…s6-03).
+    private static void MapCounts(RouteGroupBuilder inventory)
+    {
+        inventory.MapGet("/counts", ([AsParameters] GetInventoryCounts query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetInventoryCounts").Produces<IReadOnlyList<InventoryCountItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapGet("/counts/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetInventoryCount(id), ct))
+            .WithName("GetInventoryCount").Produces<InventoryCountDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        inventory.MapGet("/counts/{id:long}/lists/{listNo:int}/lines", (long id, int listNo, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetInventoryListLines(id, listNo), ct))
+            .WithName("GetInventoryListLines").Produces<IReadOnlyList<InventoryListLineDto>>().ProducesProblem(StatusCodes.Status404NotFound);
+        inventory.MapGet("/counts/{id:long}/differences", (long id, bool? nonZeroOnly, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetInventoryDifferences(id, nonZeroOnly ?? true), ct))
+            .WithName("GetInventoryDifferences").Produces<IReadOnlyList<InventoryDifferenceDto>>().ProducesProblem(StatusCodes.Status404NotFound);
+        inventory.MapPost("/counts", (SaveInventoryCount body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveInventoryCount").Count<InventoryCountSaved>();
+        inventory.MapPut("/counts/{id:long}/commission", (long id, SaveInventoryCommission body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SaveInventoryCommission").Count<InventoryCountSaved>();
+        inventory.MapPost("/counts/{id:long}/start", (long id, StartInventoryCount body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("StartInventoryCount").Count<CountStarted>();
+        inventory.MapPost("/counts/{id:long}/lines", (long id, RecordCountLine body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InventoryCountId = id }, ct))
+            .WithName("RecordCountLine").Count<CountLineRecorded>();
+        inventory.MapPost("/counts/{id:long}/recount", (long id, RequestRecount body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InventoryCountId = id }, ct))
+            .WithName("RequestRecount").Count<int>();
+        inventory.MapPost("/counts/{id:long}/lists/{listNo:int}/close", (long id, int listNo, bool? reopen, ISender sender, CancellationToken ct) =>
+                sender.Send(new CloseInventoryList(id, listNo, reopen ?? false), ct))
+            .WithName("CloseInventoryList").Count<bool>();
+        inventory.MapPost("/counts/{id:long}/close-counting", (long id, CloseCounting body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CloseCounting").Count<CountingClosed>();
+        inventory.MapPost("/counts/{id:long}/cancel", (long id, CancelInventoryCount body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CancelInventoryCount").Count<InventoryCountSaved>();
+    }
+
+    private static RouteHandlerBuilder Count<T>(this RouteHandlerBuilder builder) =>
+        builder.Produces<T>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
     // Stocuri › Loturi: lista, fisa, starea, atributele, propunerea FEFO, durata minima pe client (02.05, S4; s4-01…s4-03).
     private static void MapLots(RouteGroupBuilder inventory)

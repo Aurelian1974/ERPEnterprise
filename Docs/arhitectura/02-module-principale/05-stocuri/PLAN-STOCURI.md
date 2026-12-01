@@ -68,4 +68,14 @@ așteptate ale proiectatului sunt deocamdată transferurile în tranzit, iar `IS
 | S5.4 | Disponibilul proiectat (`inv.usp_Availability_Projected`, `GetProjectedAvailabilityAsync`), `DisponibilModificat` grupat la 5 minute | S5-A9, A10 (proiectatul) |
 | S5.5 | Ecranele s5-01…s5-05: Disponibil, Rezervări, Cereri în așteptare, Disponibil proiectat, Preluarea unei rezervări | — |
 
-Pașii părților S6–S7 se detaliază la începutul fiecărei părți.
+Pașii părții S7 se detaliază la începutul ei.
+
+## 7. Pașii părții S6
+
+| Pas | Conținut | Criterii |
+| --- | --- | --- |
+| S6.1 | Schema inventarului (inventarul, perimetrul, comisia, instantaneul, listele, liniile de numărare, renumărările, diferențele, setările de numărare, `CountFreezeMode` pe gestiune); salvarea ciornei și a comisiei, pornirea (instantaneul, blocarea în modurile 1 și 2, listele pe grupe de articole, `InventarPornit`), numărarea idempotentă pe `ClientLineId` (UM, lot, lot cu alt termen, serie, serie din altă gestiune, zero confirmat), renumărarea automată și cerută, închiderea numărării cu diferențele și deblocarea, anularea; numărarea oarbă; portul `IInventoryCountQuery`; permisiunile `Inv.Count.*` și rolurile | S6-A2, A3, A4, A5, A10 |
+| S6.2 | Stabilirea cauzelor: normele de perisabilitate și grupele de confuzie, propunerea automată (corecții de lot, compensări, perisabilități, imputabil), stabilirea manuală, imputările pe persoane, aprobarea peste prag | S6-A6, A7 |
+| S6.3 | Finalizarea: documentul `DI` cu `COUNT_PLUS` / `COUNT_MINUS` la data de referință, `SL` pentru corecțiile de lot, loturile noi găsite, `InventarFinalizat`, `ImputareInventar`, `PropunereDepreciere`, inventarul de predare legat de S1, gestiunile la preț cu amănuntul și custodia | S6-A1, A8, A9, A11 |
+| S6.4 | API-ul de numărare pentru terminale și WMS (`uid`, liste, linii scanate GS1), rapoartele (situația inventarelor, precizia stocului), tipăriturile | S6-A12 |
+| S6.5 | Ecranele s6-01…s6-05 | — |

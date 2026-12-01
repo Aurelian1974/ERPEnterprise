@@ -63,6 +63,14 @@ public static class InventoryPermissions
     public const string ReservationPriority = "Inv.Reservation.Priority";
     public const string ReservationOverride = "Inv.Reservation.Override";
     public const string ReservationAllocateManual = "Inv.Reservation.AllocateManual";
+    public const string CountView = "Inv.Count.View";
+    public const string CountManage = "Inv.Count.Manage";
+    public const string CountEnter = "Inv.Count.Enter";
+    public const string CountViewBook = "Inv.Count.ViewBook";
+    public const string CountSettle = "Inv.Count.Settle";
+    public const string CountApprove = "Inv.Count.Approve";
+    public const string CountFinalize = "Inv.Count.Finalize";
+    public const string CountNorms = "Inv.Count.Norms";
 }
 
 /// <summary>Codurile API ale Stocurilor ridicate din C# (NET-09). Cele din SQL sunt in InventorySqlErrors.</summary>

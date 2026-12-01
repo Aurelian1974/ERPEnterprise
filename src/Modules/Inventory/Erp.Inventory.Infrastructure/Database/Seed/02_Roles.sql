@@ -10,7 +10,10 @@ USING (VALUES
     (N'CONTABIL_STOCURI', N'Contabil stocuri', N'Toate permisiunile Stocurilor, fără schimbarea metodei de evaluare.'),
     (N'RESP_CALITATE',    N'Responsabil calitate', N'Loturile: carantina și eliberarea, blocarea, atributele, retragerile.'),
     (N'SEF_VANZARI',      N'Șef vânzări',      N'Disponibilul și rezervările: prelungirea, prioritatea, preluarea de la altă comandă.'),
-    (N'AGENT_VANZARI',    N'Agent vânzări',    N'Disponibilul și rezervările, prelungirea rezervărilor.')
+    (N'AGENT_VANZARI',    N'Agent vânzări',    N'Disponibilul și rezervările, prelungirea rezervărilor.'),
+    (N'NUMARATOR',        N'Numărător',        N'Introducerea numărărilor de inventar pe listele echipei.'),
+    (N'MEMBRU_COMISIE',   N'Membru comisie inventar', N'Inventarele, numărarea și stabilirea cauzelor diferențelor.'),
+    (N'DIRECTOR_ECONOMIC', N'Director economic', N'Inventarele cu scripticul și aprobarea inventarelor peste prag.')
 ) AS source (Code, Name, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR ISNULL(target.Description, N'') <> source.Description) THEN
@@ -25,7 +28,7 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
     SELECT N'CONTABIL_SEF', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'Inv'
     UNION ALL
     SELECT N'CONTABIL_STOCURI', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'Inv'
-        AND p.Code NOT IN (N'Inv.ValuationMethod.Change', N'Inv.LoadUnload.Approve')
+        AND p.Code NOT IN (N'Inv.ValuationMethod.Change', N'Inv.LoadUnload.Approve', N'Inv.Count.Approve')
     UNION ALL
     SELECT RoleCode, PermissionCode FROM (VALUES
         (N'SEF_DEPOZIT', N'Inv.Warehouse.View'),
@@ -82,7 +85,15 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'SEF_DEPOZIT',   N'Inv.Reservation.Manual'),
         (N'SEF_DEPOZIT',   N'Inv.Reservation.AllocateManual'),
         (N'GESTIONAR',     N'Inv.Availability.View'),
-        (N'GESTIONAR',     N'Inv.Reservation.View')
+        (N'GESTIONAR',     N'Inv.Reservation.View'),
+        (N'GESTIONAR',     N'Inv.Count.View'),
+        (N'NUMARATOR',     N'Inv.Count.Enter'),
+        (N'MEMBRU_COMISIE', N'Inv.Count.View'),
+        (N'MEMBRU_COMISIE', N'Inv.Count.Enter'),
+        (N'MEMBRU_COMISIE', N'Inv.Count.Settle'),
+        (N'DIRECTOR_ECONOMIC', N'Inv.Count.View'),
+        (N'DIRECTOR_ECONOMIC', N'Inv.Count.ViewBook'),
+        (N'DIRECTOR_ECONOMIC', N'Inv.Count.Approve')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

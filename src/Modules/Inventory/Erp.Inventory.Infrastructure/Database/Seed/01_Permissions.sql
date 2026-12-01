@@ -55,7 +55,15 @@ USING (VALUES
     (N'Inv.Reservation.Extend',     N'Prelungirea unei rezervări'),
     (N'Inv.Reservation.Priority',   N'Schimbarea priorității unei rezervări'),
     (N'Inv.Reservation.Override',   N'Preluarea unei rezervări de la altă comandă, cu motiv'),
-    (N'Inv.Reservation.AllocateManual', N'Alocarea manuală a cererilor în așteptare')
+    (N'Inv.Reservation.AllocateManual', N'Alocarea manuală a cererilor în așteptare'),
+    (N'Inv.Count.View',             N'Inventarele, listele și diferențele (fără scriptic în timpul numărării oarbe)'),
+    (N'Inv.Count.Manage',           N'Crearea inventarului, comisia, perimetrul, pornirea, închiderea numărării, anularea'),
+    (N'Inv.Count.Enter',            N'Introducerea numărărilor pe listele echipei'),
+    (N'Inv.Count.ViewBook',         N'Scripticul în timpul numărării'),
+    (N'Inv.Count.Settle',           N'Stabilirea cauzelor: perisabilități, compensări, imputări'),
+    (N'Inv.Count.Approve',          N'Aprobarea inventarului peste prag'),
+    (N'Inv.Count.Finalize',         N'Finalizarea inventarului și generarea mișcărilor'),
+    (N'Inv.Count.Norms',            N'Normele de perisabilitate și grupele de confuzie')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN
