@@ -1,0 +1,137 @@
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useNotifier } from '../components/Notifier';
+import { t } from '../i18n';
+import { isoToRo } from '../partners/partnerModel';
+import { quantityForApi } from './inventoryApi';
+import { qtyToRo } from './lotsApi';
+import { reservationKeys, reservationsApi, sourceLabel, takeOverCandidates, useReservation, useReservations } from './reservationsApi';
+
+/**
+ * Stocuri › Stoc › Rezervari › Preluare (02.05, S5 3.5; decizia 5; macheta s5-05): marfa rezervata pentru o comanda trece la o comanda urgenta, doar cu
+ * dreptul Inv.Reservation.Override si cu motiv; rezervarea sursa trece in asteptare pentru cantitatea pierduta, iar agentul ei e notificat.
+ */
+export function TakeOverPage() {
+  const [params] = useSearchParams();
+  const targetId = params.get('target') === null ? undefined : Number(params.get('target'));
+  const target = useReservation(targetId);
+  const r = target.data?.reservation;
+  const list = useReservations(r?.warehouseId, r?.itemVariantId, true, false, r !== undefined);
+  const candidates = r === undefined ? [] : takeOverCandidates(r, list.data ?? []);
+  const [sourceId, setSourceId] = useState<number | undefined>();
+  const [qty, setQty] = useState('');
+  const [reason, setReason] = useState('');
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { notify } = useNotifier();
+  const source = candidates.find((c) => c.id === sourceId);
+  const qtyApi = quantityForApi(qty);
+  const ready = r !== undefined && source !== undefined && qtyApi !== null && Number(qtyApi) > 0 && reason.trim() !== '';
+
+  if (targetId === undefined) {
+    return <div className="page"><p className="muted">{t('inv.take.noTarget')} <Link to="/stocuri/rezervari">{t('menu.reservations')}</Link></p></div>;
+  }
+
+  const choose = (id: number) => {
+    const c = candidates.find((x) => x.id === id);
+    setSourceId(id);
+    if (c !== undefined && r !== undefined) {
+      setQty(String(Math.min(Number(c.qtyReserved), Number(r.qtyWaiting))).replace('.', ','));
+    }
+  };
+
+  const submit = async () => {
+    if (!ready) {
+      return;
+    }
+    try {
+      await reservationsApi.takeOver(r.id, source.id, qtyApi, reason.trim());
+      await queryClient.invalidateQueries({ queryKey: reservationKeys.all });
+      notify(t('inv.take.done', { qty: qtyToRo(qtyApi), from: sourceLabel(source, t('inv.res.manual')) }));
+      void navigate(`/stocuri/rezervari?id=${r.id}`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
+    }
+  };
+
+  return (
+    <div className="page wide">
+      <div className="crumb">{t('module.Inventory')} › {t('menu.stock')} › {t('menu.reservations')} › {t('inv.take.crumb')}</div>
+      <div className="head">
+        <div>
+          <h1>{t('inv.take.title')}</h1>
+          <div className="sub2">{t('inv.take.subtitle')}</div>
+        </div>
+      </div>
+      {target.isError && <p role="alert">{target.error.message}</p>}
+      {r !== undefined && (
+        <>
+          <section className="card">
+            <h2 className="form-title">{t('inv.take.forOrder')} {sourceLabel(r, t('inv.res.manual'))}</h2>
+            <p className="muted">
+              {[r.partnerName, `${qtyToRo(r.qtyRequested)} ${r.variantCode}`, r.warehouseCode, `${t('inv.res.required')} ${isoToRo(r.requiredDate)}`,
+                t('inv.avail.waitingCount', { qty: qtyToRo(r.qtyWaiting) })].filter(Boolean).join(' · ')}
+            </p>
+          </section>
+          <section className="card">
+            <h2 className="form-title">{t('inv.take.candidates')}</h2>
+            <table className="inline-table">
+              <thead>
+                <tr>
+                  <th scope="col" />
+                  <th scope="col">{t('inv.res.reservation')}</th>
+                  <th scope="col">{t('inv.res.customer')}</th>
+                  <th scope="col" className="num">{t('inv.res.reserved')}</th>
+                  <th scope="col">{t('inv.res.required')}</th>
+                  <th scope="col" className="num">{t('inv.wait.priority')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {candidates.map((c) => (
+                  <tr key={c.id} className={sourceId === c.id ? 'selected' : undefined} onClick={() => choose(c.id)}>
+                    <td><input type="radio" name="source" aria-label={sourceLabel(c, t('inv.res.manual'))} checked={sourceId === c.id} onChange={() => choose(c.id)} /></td>
+                    <td>{sourceLabel(c, t('inv.res.manual'))}</td>
+                    <td>{c.partnerName ?? '—'}</td>
+                    <td className="num">{qtyToRo(c.qtyReserved)}</td>
+                    <td>{isoToRo(c.requiredDate)}</td>
+                    <td className="num">{c.priority}</td>
+                  </tr>
+                ))}
+                {candidates.length === 0 && !list.isFetching && <tr><td colSpan={6} className="muted">{t('inv.take.none')}</td></tr>}
+              </tbody>
+            </table>
+            <div className="form-grid">
+              <label className="picker">
+                <span className="muted small">{t('inv.take.qty')}</span>
+                <input className="cell-input num" value={qty} onChange={(e) => setQty(e.target.value)} aria-label={t('inv.take.qty')} />
+              </label>
+              <label className="picker">
+                <span className="muted small">{t('inv.take.reason')}</span>
+                <input className="cell-input" value={reason} onChange={(e) => setReason(e.target.value)} aria-label={t('inv.take.reason')} />
+              </label>
+            </div>
+            <p className="muted small">{t('inv.take.order')}</p>
+          </section>
+          {source !== undefined && qtyApi !== null && (
+            <section className="card">
+              <h2 className="form-title">{t('inv.take.effect')}</h2>
+              <ul>
+                <li>{t('inv.take.effectTarget', { order: sourceLabel(r, t('inv.res.manual')), qty: qtyToRo(qtyApi) })}</li>
+                <li>{t('inv.take.effectSource', {
+                  order: sourceLabel(source, t('inv.res.manual')), reserved: qtyToRo(Number(source.qtyReserved) - Number(qtyApi)),
+                  waiting: qtyToRo(Number(source.qtyWaiting) + Number(qtyApi)),
+                })}</li>
+                <li>{t('inv.take.effectNotify', { order: sourceLabel(source, t('inv.res.manual')) })}</li>
+              </ul>
+              <div className="chips-row">
+                <button type="button" className="btn" disabled={!ready} onClick={() => void submit()}>{t('inv.take.submit')}</button>
+                <Link className="btn ghost" to={`/stocuri/rezervari?id=${r.id}`}>{t('common.cancel')}</Link>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

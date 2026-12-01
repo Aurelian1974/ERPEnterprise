@@ -19,6 +19,11 @@ import { RetailPriceChangesPage } from '../inventory/RetailPriceChangesPage';
 import { ExpiriesPage } from '../inventory/ExpiriesPage';
 import { LotChangesPage } from '../inventory/LotChangesPage';
 import { LotProposalPage } from '../inventory/LotProposalPage';
+import { AvailabilityPage } from '../inventory/AvailabilityPage';
+import { ReservationsPage } from '../inventory/ReservationsPage';
+import { WaitingRequestsPage } from '../inventory/WaitingRequestsPage';
+import { ProjectedAvailabilityPage } from '../inventory/ProjectedAvailabilityPage';
+import { TakeOverPage } from '../inventory/TakeOverPage';
 import { LotsPage } from '../inventory/LotsPage';
 import { LotTracePage } from '../inventory/LotTracePage';
 import { RecallsPage } from '../inventory/RecallsPage';
@@ -96,6 +101,11 @@ export const routes = [
       { path: 'stocuri/registru', element: <MovementsPage /> },
       { path: 'stocuri/loturi', element: <LotsPage /> },
       { path: 'stocuri/loturi/alegere', element: <LotProposalPage /> },
+      { path: 'stocuri/disponibil', element: <AvailabilityPage /> },
+      { path: 'stocuri/disponibil/proiectat', element: <ProjectedAvailabilityPage /> },
+      { path: 'stocuri/rezervari', element: <ReservationsPage /> },
+      { path: 'stocuri/rezervari/preluare', element: <TakeOverPage /> },
+      { path: 'stocuri/cereri-asteptare', element: <WaitingRequestsPage /> },
       { path: 'stocuri/serii', element: <SerialsPage /> },
       { path: 'stocuri/trasabilitate', element: <LotTracePage /> },
       { path: 'stocuri/retrageri', element: <RecallsPage /> },
