@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { DropDownListComponent, type ChangeEventArgs, type FilteringEventArgs } from '@syncfusion/ej2-react-dropdowns';
 import { t } from '../i18n';
 import { searchVariants } from './documentsApi';
