@@ -59,7 +59,7 @@ export function StockAtDatePage() {
       <ReportHead title="menu.stockAtDate" subtitle="inv.sr.atDateSubtitle" onExport={exportCsv} />
       <section className="card">
         <div className="node-form">
-          <div className="chips-row">
+          <div className="chips-row report-filters">
             <DateField label="inv.sr.atDate" value={atDate} onChange={setAtDate} />
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
             <VariantPicker value={variant} onChange={setVariant} />
@@ -68,7 +68,7 @@ export function StockAtDatePage() {
           </div>
           {rows.isError && <p role="alert">{rows.error.message}</p>}
           {data.length === 0 && !rows.isFetching && <p className="muted">{t('inv.sr.empty')}</p>}
-          <table className="inline-table">
+          <table className="inline-table report-table">
             <thead>
               <tr>
                 <th scope="col">{t('inv.col.warehouse')}</th>
@@ -128,7 +128,7 @@ export function StockIntervalPage({ balance = false }: { readonly balance?: bool
       <ReportHead title={title} subtitle={balance ? 'inv.sr.balanceSubtitle' : 'inv.sr.intervalSubtitle'} onExport={exportCsv} />
       <section className="card">
         <div className="node-form">
-          <div className="chips-row">
+          <div className="chips-row report-filters">
             <DateField label="inv.rep.from" value={from} onChange={setFrom} />
             <DateField label="inv.rep.to" value={to} onChange={setTo} />
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
@@ -144,7 +144,7 @@ export function StockIntervalPage({ balance = false }: { readonly balance?: bool
           {from > to && <p role="alert">{t('inv.sr.badInterval')}</p>}
           {rows.isError && <p role="alert">{rows.error.message}</p>}
           {data.length === 0 && !rows.isFetching && <p className="muted">{t('inv.sr.empty')}</p>}
-          <table className="inline-table">
+          <table className="inline-table report-table">
             <thead>
               <tr>
                 <th scope="col">{t('inv.col.warehouse')}</th>
@@ -222,7 +222,7 @@ export function StockCardPage() {
       <ReportHead title="menu.stockCard" subtitle="inv.sr.cardSubtitle" onExport={exportCsv} />
       <section className="card">
         <div className="node-form">
-          <div className="chips-row">
+          <div className="chips-row report-filters">
             <DateField label="inv.rep.from" value={from} onChange={setFrom} />
             <DateField label="inv.rep.to" value={to} onChange={setTo} />
             <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} />
@@ -233,7 +233,7 @@ export function StockCardPage() {
           {c !== undefined && (
             <>
               <h2 className="form-title">{`${c.warehouseCode} · ${c.warehouseName} — ${c.variantCode} · ${c.variantName} (${c.baseUomCode ?? ''})`}</h2>
-              <table className="inline-table">
+              <table className="inline-table report-table">
                 <thead>
                   <tr>
                     <th scope="col">{t('inv.sr.date')}</th>
