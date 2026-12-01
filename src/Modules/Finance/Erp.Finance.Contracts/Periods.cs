@@ -92,4 +92,32 @@ public interface ISubledgerBalanceProvider
     IReadOnlyList<string> LedgerRoles { get; }
 
     Task<IReadOnlyList<SubledgerBalance>> GetBalancesAsync(int companyId, DateOnly asOf, CancellationToken ct);
+
+    /// <summary>
+    /// Diferentele explicate de modul la data (cheia si diferenta contabil − evidenta explicata), de exemplu concordanta Stocurilor (S7 3.3): pasul
+    /// de inchidere nu mai blocheaza o cheie a carei diferenta e exact cea explicata. Implicit niciuna.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, decimal>> GetExplainedDifferencesAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<int, decimal>>(new Dictionary<int, decimal>());
+}
+
+/// <summary>Soldul contabil (D − C) al unei chei (gestiunea liniei) pe un cont, in anul financiar pana la data.</summary>
+public sealed record LedgerAccountBalance(int KeyId, string AccountCode, decimal Amount);
+
+/// <summary>
+/// O cauza a unei diferente de concordanta vazuta din contabilitate: 1 nota care nu vine din evenimentele modulului (manuala, reclasificare,
+/// deschidere) pe un cont al rolurilor; 2 eveniment al modulului ramas in coada „De contat”. KeyId 0 = fara cheie.
+/// </summary>
+public sealed record LedgerCause(int KeyId, byte Kind, string? AccountCode, string DocumentRef, DateOnly AccountingDate, decimal Amount);
+
+/// <summary>
+/// Soldurile contabile pe cheie si cont si cauzele diferentelor, pentru concordantele modulelor cu evidenta proprie (Stocuri, S7 3.3). Implementat de
+/// Finante; modulul compara cu evidenta lui fara sa citeasca schema fin.
+/// </summary>
+public interface ISubledgerLedgerQuery
+{
+    Task<IReadOnlyList<LedgerAccountBalance>> GetBalancesAsync(int companyId, DateOnly asOf, IReadOnlyList<string> roles, CancellationToken ct);
+
+    Task<IReadOnlyList<LedgerCause>> GetCausesAsync(int companyId, DateOnly asOf, IReadOnlyList<string> roles, IReadOnlyList<string> eventTypes,
+        CancellationToken ct);
 }

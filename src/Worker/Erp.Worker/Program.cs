@@ -144,6 +144,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Reservations.ReservationExpiryJob>(Erp.Inventory.Infrastructure.Reservations.ReservationExpiryJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Reservations.ReservationExpiryJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.05, S7 3.3: concordanta stoc–contabilitate zilnica, la ora din StockSettings.ReconciliationTime (verificata la minutul 20 al fiecarei ore).
+        jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Reports.StockReconciliationJob>(Erp.Inventory.Infrastructure.Reports.StockReconciliationJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Reports.StockReconciliationJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.05, S5 5.1: disponibilul public schimbat (DisponibilModificat), la 5 minute.
         jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Reservations.AvailabilityPublishJob>(Erp.Inventory.Infrastructure.Reservations.AvailabilityPublishJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Reservations.AvailabilityPublishJob.Schedule,

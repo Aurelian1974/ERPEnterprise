@@ -59,4 +59,10 @@ public sealed class StockSubledgerBalanceProvider(IDbSession session) : ISubledg
         (await session.Connection.QueryAsync<SubledgerBalance>(new CommandDefinition("inv.usp_StockSubledger_Balance",
             new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, session.Transaction, commandType: CommandType.StoredProcedure,
             cancellationToken: ct)).ConfigureAwait(false)).ToList();
+
+    /// <summary>Diferentele explicate in concordanta Stocurilor (S7 3.3); C3 nu le mai blocheaza cat timp raman exact aceleasi.</summary>
+    public async Task<IReadOnlyDictionary<int, decimal>> GetExplainedDifferencesAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(int KeyId, decimal Difference)>(new CommandDefinition("inv.usp_Reconciliation_Explained",
+            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, session.Transaction, commandType: CommandType.StoredProcedure,
+            cancellationToken: ct)).ConfigureAwait(false)).ToDictionary(r => r.KeyId, r => r.Difference);
 }

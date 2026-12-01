@@ -95,6 +95,47 @@ public sealed class StockAccountingIntegrationTests(InventoryDatabase database) 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.05-S7-A4")]
+    public async Task A_manual_note_on_the_stock_account_shows_in_the_reconciliation_and_its_explanation_unblocks_the_close()
+    {
+        Permissions.UnionWith([Application.InventoryPermissions.ReconciliationExplain, Application.InventoryPermissions.ReportViewValue]);
+        var warehouse = await NewDepot();
+        var variant = await Variant();
+        await Post(Today.AddDays(-1), false, Line("RECEIPT_PURCHASE", warehouse, variant, 10, 10));
+        await PostEventsOf(warehouse);
+        var key = warehouse.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.DoesNotContain((await Check("RECONCILIATION")).Issues, i => i.DocumentRef == key);
+
+        // O nota manuala validata pe 371 cu gestiunea, fara document de stoc.
+        await Execute("""
+            DECLARE @Entry TABLE (Id bigint);
+            INSERT INTO fin.JournalEntry (CompanyId, JournalId, Number, EntryDate, AccountingDate, PeriodYear, PeriodMonth, SourceKind, Status, Description, ValidatedAt, CreatedBy)
+            OUTPUT inserted.Id INTO @Entry
+            SELECT TOP (1) @C, j.Id, 990001, @D, @D, YEAR(@D), MONTH(@D), 2, 2, N'Corectie manuala', SYSUTCDATETIME(), 1 FROM fin.Journal AS j WHERE j.CompanyId = @C OR j.CompanyId IS NULL ORDER BY j.CompanyId DESC;
+            INSERT INTO fin.JournalLine (EntryId, CompanyId, PeriodYear, PeriodMonth, LineNumber, AccountId, Side, AmountRon, WarehouseId)
+            SELECT e.Id, @C, YEAR(@D), MONTH(@D), 1, a.Id, 1, 7, @W
+            FROM @Entry AS e CROSS JOIN fin.GlAccount AS a JOIN fin.ChartOfAccounts AS c ON c.Id = a.ChartId AND c.Kind = 1 WHERE a.Code = N'371';
+            """, new { C = Database.CompanyId, D = Today.ToDateTime(TimeOnly.MinValue), W = warehouse });
+
+        var run = await Send(new Application.Reports.RunStockReconciliation(Today));
+        Assert.False(run.IsBalanced);
+        var line = Assert.Single(run.Lines, l => l.WarehouseId == warehouse);
+        Assert.Equal(("100.00", "107.00", "7.00"), (line.StockValue, line.LedgerValue, line.Difference));
+        Assert.Contains(line.Causes, c => c.StartsWith("Notă contabilă fără document de stoc", StringComparison.Ordinal) && c.Contains("371", StringComparison.Ordinal));
+        Assert.Contains((await Check("RECONCILIATION")).Issues, i => i.DocumentRef == key);
+
+        var explained = await Send(new Application.Reports.ExplainReconciliationDifference(line.Id, "Corecție aprobată", "NC 990001", line.RowVersion));
+        Assert.True(explained.Lines.Single(l => l.WarehouseId == warehouse).IsExplained);
+        Assert.DoesNotContain((await Check("RECONCILIATION")).Issues, i => i.DocumentRef == key);
+        var stale = await Assert.ThrowsAsync<ErpException>(() => Send(new Application.Reports.ExplainReconciliationDifference(line.Id, "Din nou", null, line.RowVersion)));
+        Assert.Equal("INV_CONCURRENCY_CONFLICT", stale.Code);
+
+        // Rerularea aceleiasi zile pastreaza explicatia cat timp diferenta e aceeasi.
+        var rerun = await Send(new Application.Reports.RunStockReconciliation(Today));
+        Assert.True(rerun.Lines.Single(l => l.WarehouseId == warehouse).IsExplained);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.05-S3-A9")]
     public async Task The_month_does_not_close_with_keys_waiting_for_cost_recalculation()
     {

@@ -35,6 +35,7 @@ public static class FinanceInfrastructureRegistration
         services.AddTransient<CashFlowJobs>();
         services.AddTransient<Periods.FiscalYearCreation>();
         services.AddScoped<Application.Periods.IPeriodCloseStore, Periods.PeriodCloseStore>();
+        services.AddScoped<Contracts.Periods.ISubledgerLedgerQuery, Periods.SubledgerLedgerQuery>();
         services.AddScoped<Application.Periods.PeriodCloseService>();
         services.AddScoped<Application.Periods.ClosingEntries>();
         services.AddScoped<Application.Periods.IFiscalYearCloseStore, Periods.FiscalYearCloseStore>();

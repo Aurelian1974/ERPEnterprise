@@ -383,6 +383,14 @@ public static class InventoryApiRegistration
             .WithName("GetStockCard").Produces<StockCardDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
         inventory.MapPost("/monthly-balances/build", (BuildMonthlyBalances body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("BuildMonthlyBalances").Count<IReadOnlyList<MonthlyBalanceBuiltDto>>();
+        // Concordanta stoc–contabilitate (S7 3.3; macheta s7-02).
+        inventory.MapGet("/reconciliation", ([AsParameters] GetStockReconciliation query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetStockReconciliation").Produces<StockReconciliationDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapPost("/reconciliation/run", (RunStockReconciliation body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("RunStockReconciliation").Count<StockReconciliationDto>();
+        inventory.MapPost("/reconciliation/lines/{id:long}/explain", (long id, ExplainReconciliationDifference body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { LineId = id }, ct))
+            .WithName("ExplainReconciliationDifference").Count<StockReconciliationDto>().ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     // Stocuri › Loturi: lista, fisa, starea, atributele, propunerea FEFO, durata minima pe client (02.05, S4; s4-01…s4-03).

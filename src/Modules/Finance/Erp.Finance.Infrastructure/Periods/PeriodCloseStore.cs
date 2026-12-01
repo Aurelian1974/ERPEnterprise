@@ -175,7 +175,17 @@ public sealed class ReconciliationCheck(IPeriodCloseStore store, IEnumerable<ISu
     public async Task<CloseCheckResult> RunAsync(int companyId, DateOnly periodStart, DateOnly periodEnd, CancellationToken ct)
     {
         var areas = subledgers.ToDictionary(s => s.Area, s => s.AreaName);
-        var rows = await store.ReconciliationAsync(companyId, periodEnd, ct).ConfigureAwait(false);
+        var explained = new Dictionary<byte, IReadOnlyDictionary<int, decimal>>();
+        foreach (var provider in subledgers)
+        {
+            explained[provider.Area] = await provider.GetExplainedDifferencesAsync(companyId, periodEnd, ct).ConfigureAwait(false);
+        }
+
+        // Diferentele explicate in modulul evidentei (de exemplu concordanta Stocurilor, S7 3.3) nu mai blocheaza, cat timp sunt exact cele explicate.
+        var rows = (await store.ReconciliationAsync(companyId, periodEnd, ct).ConfigureAwait(false))
+            .Where(r => !(explained.TryGetValue(r.Area, out var keys) && keys.TryGetValue(r.KeyId, out var amount)
+                && amount == decimal.Parse(r.Difference, System.Globalization.CultureInfo.InvariantCulture)))
+            .ToList();
         var issues = rows.Select(r => new CloseCheckIssue(
             $"{(r.Area switch { 1 => "Clienți", 2 => "Furnizori", 3 => "Casa", _ => areas.GetValueOrDefault(r.Area, "Evidență") })} · {r.KeyName ?? "—"}: contabil {r.Ledger}, evidență {r.Subledger}",
             r.KeyId.ToString(System.Globalization.CultureInfo.InvariantCulture), decimal.Parse(r.Difference, System.Globalization.CultureInfo.InvariantCulture))).ToList();

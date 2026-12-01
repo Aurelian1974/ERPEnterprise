@@ -66,6 +66,11 @@ public static class InventoryInfrastructureRegistration
         services.AddScoped<Application.Counting.IInventoryTerminalStore, Counting.InventoryTerminalStore>();
         services.AddSingleton<Application.Counting.IInventoryCountPrinter, Counting.InventoryCountPrinter>();
         services.AddScoped<Application.Reports.IStockReportStore, Reports.StockReportStore>();
+        // Concordanta stoc–contabilitate (S7 3.3); portul de citire al Nucleului (IStockReportQuery) inlocuieste implementarea goala.
+        services.AddScoped<Application.Reports.IStockReconciliationStore, Reports.StockReconciliationStore>();
+        services.AddScoped<Application.Reports.StockReconciliationService>();
+        services.Replace(ServiceDescriptor.Scoped<IStockReportQuery, Reports.StockReportQuery>());
+        services.AddTransient<Reports.StockReconciliationJob>();
         return services;
     }
 }

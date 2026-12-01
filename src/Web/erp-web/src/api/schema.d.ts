@@ -7493,6 +7493,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/reconciliation/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RunStockReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/reconciliation/lines/{id}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExplainReconciliationDifference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/items/{itemId}/stock-settings": {
         parameters: {
             query?: never;
@@ -10145,6 +10193,14 @@ export interface components {
         };
         ExplainLineBody: {
             parts: components["schemas"]["BankLinePartInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ExplainReconciliationDifference: {
+            /** Format: int64 */
+            lineId: number;
+            reason: string;
+            document: null | string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -14125,6 +14181,15 @@ export interface components {
             month: number;
             final: boolean;
         };
+        RunStockReconciliation: {
+            /** Format: date */
+            atDate?: null | string;
+            /**
+             * Format: uint8
+             * @default 3
+             */
+            runKind: number;
+        };
         SaftIssueDto: {
             /** Format: uint8 */
             category: number;
@@ -16249,6 +16314,41 @@ export interface components {
             isForcedNegative: boolean;
             /** Format: int64 */
             reversalOfId: null | number;
+        };
+        StockReconciliationDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            atDate: string;
+            /** Format: uint8 */
+            runKind: number;
+            isBalanced: boolean;
+            stockTotal: string;
+            ledgerTotal: string;
+            /** Format: date-time */
+            createdAt: string;
+            lines: components["schemas"]["StockReconciliationLineDto"][];
+        };
+        StockReconciliationLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            warehouseName: string;
+            accounts: null | string;
+            stockValue: string;
+            ledgerValue: string;
+            difference: string;
+            causes: string[];
+            isExplained: boolean;
+            explanationReason: null | string;
+            explanationDocument: null | string;
+            explainedByName: null | string;
+            /** Format: date-time */
+            explainedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
         };
         StockSettingsDto: {
             defaultValuationMethod: components["schemas"]["ValuationMethod"];
@@ -47685,6 +47785,159 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthlyBalanceBuiltDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockReconciliation: {
+        parameters: {
+            query?: {
+                AtDate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReconciliationDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RunStockReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunStockReconciliation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReconciliationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExplainReconciliationDifference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainReconciliationDifference"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReconciliationDto"];
                 };
             };
             /** @description Bad Request */

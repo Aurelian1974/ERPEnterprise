@@ -66,6 +66,7 @@ public static class CoreInfrastructureRegistration
         // Portul de stoc (02.05, S2 6): implementarea goala pana cand Stocurile o inlocuiesc.
         services.TryAddScoped<IStockLedger, NoStockLedger>();
         services.TryAddScoped<IInventoryCountQuery, NoInventoryCountQuery>();
+        services.TryAddScoped<IStockReportQuery, NoStockReportQuery>();
         services.AddScoped<IPrecisionService, Precision.PrecisionService>();
         services.AddScoped<Application.Employees.IEmployeeStore, Employees.EmployeeStore>();
         services.AddSingleton(sp => new Anaf.AnafHttp(sp.GetRequiredService<TimeProvider>()));
