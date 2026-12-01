@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Erp.Inventory.Application\Erp.Inventory.Application.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Erp.Pdf\Erp.Pdf.csproj" />
   </ItemGroup>
 
   <ItemGroup>

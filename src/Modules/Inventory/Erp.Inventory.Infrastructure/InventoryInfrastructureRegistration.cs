@@ -63,6 +63,8 @@ public static class InventoryInfrastructureRegistration
         services.Replace(ServiceDescriptor.Scoped<IInventoryCountQuery>(sp => sp.GetRequiredService<Counting.InventoryCountStore>()));
         services.AddScoped<Application.Counting.IInventorySettlementStore, Counting.InventorySettlementStore>();
         services.AddScoped<Application.Counting.IInventoryFinalizeStore, Counting.InventoryFinalizeStore>();
+        services.AddScoped<Application.Counting.IInventoryTerminalStore, Counting.InventoryTerminalStore>();
+        services.AddSingleton<Application.Counting.IInventoryCountPrinter, Counting.InventoryCountPrinter>();
         return services;
     }
 }

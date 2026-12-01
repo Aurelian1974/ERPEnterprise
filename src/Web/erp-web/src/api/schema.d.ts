@@ -7317,6 +7317,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/terminal/counts/{uid}/lists/{listNo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetTerminalList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/terminal/counts/{uid}/lists/{listNo}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordTerminalLines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/terminal/counts/{uid}/lists/{listNo}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CloseTerminalList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/reports/inventory-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInventoryStatusReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/reports/stock-accuracy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockAccuracy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/lists/{listNo}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrintInventoryList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/counts/{id}/minutes/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrintInventoryMinutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/items/{itemId}/stock-settings": {
         parameters: {
             query?: never;
@@ -10732,6 +10844,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        InventoryFile: {
+            fileName: string;
+            contentType: string;
+            /** Format: byte */
+            content: string;
+        };
         InventoryHistoryEntryDto: {
             /** Format: int64 */
             id: number;
@@ -10802,6 +10920,7 @@ export interface components {
             finalQty: null | string;
             isForeignSerial: boolean;
             foreignWarehouseCode: null | string;
+            unitCost: null | string;
         };
         InventoryRegisterDto: {
             /** Format: int32 */
@@ -10844,6 +10963,26 @@ export interface components {
             shrinkage: components["schemas"]["ShrinkageRowDto"][];
             pairs: components["schemas"]["SettlementPairDto"][];
             imputations: components["schemas"]["ImputationDto"][];
+        };
+        InventoryStatusRowDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            warehouseName: string;
+            /** Format: uint8 */
+            warehouseKind: number;
+            /** Format: int64 */
+            lastCountId: null | number;
+            lastNumber: null | string;
+            /** Format: date-time */
+            lastReferenceAt: null | string;
+            lastCountType: null | components["schemas"]["InventoryCountType"];
+            lastPlusValue: string;
+            lastMinusValue: string;
+            /** Format: int32 */
+            countsInYear: number;
+            /** Format: int32 */
+            openCounts: number;
         };
         ItemAttributeDto: {
             /** Format: int32 */
@@ -13406,6 +13545,13 @@ export interface components {
             isZeroConfirmed: boolean;
             binCode: null | string;
         };
+        RecordTerminalLines: {
+            /** Format: uuid */
+            uid: string;
+            /** Format: int32 */
+            listNo: number;
+            lines: components["schemas"]["TerminalCountLine"][];
+        };
         RecoveryCodesDto: {
             codes: string[];
         };
@@ -15730,6 +15876,22 @@ export interface components {
             priorYear: null | string;
         };
         StatementSource: number;
+        StockAccuracyRowDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            /** Format: date */
+            month: string;
+            /** Format: int32 */
+            counts: number;
+            /** Format: int32 */
+            keyLines: number;
+            /** Format: int32 */
+            exactLines: number;
+            accuracyPct: string;
+            absDiffValue: string;
+            netDiffValue: string;
+        };
         StockDocumentDto: {
             /** Format: int32 */
             id: number;
@@ -16083,6 +16245,54 @@ export interface components {
         };
         TemporaryPasswordDto: {
             temporaryPassword: string;
+        };
+        TerminalCountLine: {
+            clientLineId: string;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            round: number;
+            code?: null | string;
+            /** Format: int32 */
+            itemVariantId?: null | number;
+            /** Format: int32 */
+            lotId?: null | number;
+            lotCode?: null | string;
+            /** Format: date */
+            expiryDate?: null | string;
+            /** @default false */
+            confirmNewExpiry: boolean;
+            serialNo?: null | string;
+            /** Format: int32 */
+            uomId?: null | number;
+            qty?: null | string;
+            /** @default false */
+            isZeroConfirmed: boolean;
+            binCode?: null | string;
+        };
+        TerminalLinesRecorded: {
+            /** Format: int32 */
+            recorded: number;
+            /** Format: int32 */
+            replayed: number;
+            lines: components["schemas"]["CountLineRecorded"][];
+        };
+        TerminalListDto: {
+            /** Format: int64 */
+            inventoryCountId: number;
+            /** Format: uuid */
+            uid: string;
+            number: string;
+            warehouseCode: string;
+            status: components["schemas"]["InventoryCountStatus"];
+            isBlind: boolean;
+            /** Format: int32 */
+            listNo: number;
+            listName: string;
+            /** Format: uint8 */
+            listStatus: number;
+            lines: components["schemas"]["InventoryListLineDto"][];
         };
         TestMatchingRule: {
             /** Format: int32 */
@@ -46847,6 +47057,296 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTerminalList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+                listNo: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalListDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordTerminalLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+                listNo: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordTerminalLines"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalLinesRecorded"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CloseTerminalList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+                listNo: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInventoryStatusReport: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryStatusRowDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockAccuracy: {
+        parameters: {
+            query: {
+                From: string;
+                To: string;
+                WarehouseId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAccuracyRowDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PrintInventoryList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                listNo: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryFile"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PrintInventoryMinutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryFile"];
                 };
             };
             /** @description Not Found */

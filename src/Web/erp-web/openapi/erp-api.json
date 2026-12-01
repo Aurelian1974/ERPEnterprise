@@ -39089,6 +39089,432 @@
         }
       }
     },
+    "/api/inventory/terminal/counts/{uid}/lists/{listNo}": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetTerminalList",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "listNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalListDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/terminal/counts/{uid}/lists/{listNo}/lines": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "RecordTerminalLines",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "listNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTerminalLines"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalLinesRecorded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/terminal/counts/{uid}/lists/{listNo}/close": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "CloseTerminalList",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "listNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/reports/inventory-status": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetInventoryStatusReport",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryStatusRowDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/reports/stock-accuracy": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetStockAccuracy",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "WarehouseId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StockAccuracyRowDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/counts/{id}/lists/{listNo}/pdf": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "PrintInventoryList",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "listNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryFile"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/counts/{id}/minutes/pdf": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "PrintInventoryMinutes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryFile"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/inventory/items/{itemId}/stock-settings": {
       "get": {
         "tags": [
@@ -51969,6 +52395,26 @@
           }
         }
       },
+      "InventoryFile": {
+        "required": [
+          "fileName",
+          "contentType",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "InventoryHistoryEntryDto": {
         "required": [
           "id",
@@ -52132,7 +52578,8 @@
           "recountRound",
           "finalQty",
           "isForeignSerial",
-          "foreignWarehouseCode"
+          "foreignWarehouseCode",
+          "unitCost"
         ],
         "type": "object",
         "properties": {
@@ -52257,6 +52704,12 @@
             "type": "boolean"
           },
           "foreignWarehouseCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitCost": {
             "type": [
               "null",
               "string"
@@ -52429,6 +52882,83 @@
             "items": {
               "$ref": "#/components/schemas/ImputationDto"
             }
+          }
+        }
+      },
+      "InventoryStatusRowDto": {
+        "required": [
+          "warehouseId",
+          "warehouseCode",
+          "warehouseName",
+          "warehouseKind",
+          "lastCountId",
+          "lastNumber",
+          "lastReferenceAt",
+          "lastCountType",
+          "lastPlusValue",
+          "lastMinusValue",
+          "countsInYear",
+          "openCounts"
+        ],
+        "type": "object",
+        "properties": {
+          "warehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warehouseCode": {
+            "type": "string"
+          },
+          "warehouseName": {
+            "type": "string"
+          },
+          "warehouseKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "lastCountId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "lastNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastReferenceAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastCountType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InventoryCountType"
+              }
+            ]
+          },
+          "lastPlusValue": {
+            "type": "string"
+          },
+          "lastMinusValue": {
+            "type": "string"
+          },
+          "countsInYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openCounts": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -62127,6 +62657,30 @@
           }
         }
       },
+      "RecordTerminalLines": {
+        "required": [
+          "uid",
+          "listNo",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TerminalCountLine"
+            }
+          }
+        }
+      },
       "RecoveryCodesDto": {
         "required": [
           "codes"
@@ -71033,6 +71587,54 @@
       "StatementSource": {
         "type": "integer"
       },
+      "StockAccuracyRowDto": {
+        "required": [
+          "warehouseId",
+          "warehouseCode",
+          "month",
+          "counts",
+          "keyLines",
+          "exactLines",
+          "accuracyPct",
+          "absDiffValue",
+          "netDiffValue"
+        ],
+        "type": "object",
+        "properties": {
+          "warehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warehouseCode": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "counts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keyLines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exactLines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accuracyPct": {
+            "type": "string"
+          },
+          "absDiffValue": {
+            "type": "string"
+          },
+          "netDiffValue": {
+            "type": "string"
+          }
+        }
+      },
       "StockDocumentDto": {
         "required": [
           "id",
@@ -72339,6 +72941,166 @@
         "properties": {
           "temporaryPassword": {
             "type": "string"
+          }
+        }
+      },
+      "TerminalCountLine": {
+        "required": [
+          "clientLineId"
+        ],
+        "type": "object",
+        "properties": {
+          "clientLineId": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lotId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lotCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "confirmNewExpiry": {
+            "type": "boolean",
+            "default": false
+          },
+          "serialNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "uomId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "qty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isZeroConfirmed": {
+            "type": "boolean",
+            "default": false
+          },
+          "binCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TerminalLinesRecorded": {
+        "required": [
+          "recorded",
+          "replayed",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "replayed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CountLineRecorded"
+            }
+          }
+        }
+      },
+      "TerminalListDto": {
+        "required": [
+          "inventoryCountId",
+          "uid",
+          "number",
+          "warehouseCode",
+          "status",
+          "isBlind",
+          "listNo",
+          "listName",
+          "listStatus",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "inventoryCountId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "warehouseCode": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InventoryCountStatus"
+          },
+          "isBlind": {
+            "type": "boolean"
+          },
+          "listNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "listName": {
+            "type": "string"
+          },
+          "listStatus": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryListLineDto"
+            }
           }
         }
       },

@@ -163,7 +163,8 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
             new { CompanyId = companyId, InventoryCountId = id, ListNo = listNo, ShowBook = showBook }, ct)).ConfigureAwait(false))
         .Select(l => new InventoryListLineDto(l.ItemVariantId, l.VariantCode, l.VariantName, l.BaseUomCode, l.LotId, l.LotCode, l.CkuCode, Date(l.ExpiryDate),
             l.NewLotCode, Date(l.NewExpiryDate), l.SerialId, l.SerialNo, l.BinCode, l.InSnapshot, Quantity.Format(l.BookQty), Quantity.Format(l.R1),
-            Quantity.Format(l.R2), Quantity.Format(l.R3), l.IsCounted, l.RecountRound, Quantity.Format(l.FinalQty), l.IsForeignSerial, l.ForeignWarehouseCode))
+            Quantity.Format(l.R2), Quantity.Format(l.R3), l.IsCounted, l.RecountRound, Quantity.Format(l.FinalQty), l.IsForeignSerial, l.ForeignWarehouseCode,
+            Quantity.Format(l.UnitCost)))
         .ToList();
 
     public async Task<IReadOnlyList<InventoryDifferenceDto>> DifferencesAsync(int companyId, long id, bool nonZeroOnly, CancellationToken ct) =>
@@ -204,7 +205,8 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
 
     private sealed record LineRow(int ItemVariantId, string VariantCode, string VariantName, string? BaseUomCode, int? LotId, string? LotCode, string? CkuCode,
         DateTime? ExpiryDate, string? NewLotCode, DateTime? NewExpiryDate, int? SerialId, string? SerialNo, string? BinCode, bool InSnapshot, decimal? BookQty,
-        decimal? R1, decimal? R2, decimal? R3, bool IsCounted, byte? RecountRound, decimal? FinalQty, bool IsForeignSerial, string? ForeignWarehouseCode);
+        decimal? R1, decimal? R2, decimal? R3, bool IsCounted, byte? RecountRound, decimal? FinalQty, bool IsForeignSerial, string? ForeignWarehouseCode,
+        decimal? UnitCost);
 
     private sealed record DifferenceRow(long Id, int ItemVariantId, string VariantCode, string VariantName, int? LotId, string? LotCode, DateTime? ExpiryDate,
         string? NewLotCode, DateTime? NewExpiryDate, int? SerialId, string? SerialNo, string? BinCode, decimal BookQty, decimal CountedQty, decimal DiffQty,

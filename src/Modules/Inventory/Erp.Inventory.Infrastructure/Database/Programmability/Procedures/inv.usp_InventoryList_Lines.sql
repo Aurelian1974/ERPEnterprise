@@ -25,7 +25,7 @@ BEGIN
         CASE WHEN @Visible = 1 OR k.NeedsRound3 = 0 THEN k.R2 END AS R2, k.R3,
         CAST(CASE WHEN k.R1 IS NOT NULL THEN 1 ELSE 0 END AS bit) AS IsCounted,
         CAST(CASE WHEN k.NeedsRound2 = 1 AND k.R2 IS NULL THEN 2 WHEN k.NeedsRound3 = 1 AND k.R3 IS NULL THEN 3 END AS tinyint) AS RecountRound,
-        CASE WHEN @Visible = 1 THEN k.FinalQty END AS FinalQty, CAST(k.IsForeignSerial AS bit) AS IsForeignSerial, fw.Code AS ForeignWarehouseCode
+        CASE WHEN @Visible = 1 THEN k.FinalQty END AS FinalQty, CAST(k.IsForeignSerial AS bit) AS IsForeignSerial, fw.Code AS ForeignWarehouseCode, k.UnitCost
     FROM inv.ufn_InventoryCountKeys(@InventoryCountId) AS k
     JOIN core.ItemVariant AS v ON v.Id = k.ItemVariantId
     JOIN core.Item AS i ON i.Id = v.ItemId

@@ -340,6 +340,29 @@ public static class InventoryApiRegistration
         inventory.MapPost("/counts/{id:long}/finalize", (long id, FinalizeInventoryCount body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("FinalizeInventoryCount").Count<CountFinalized>();
+
+        // Terminalele si WMS (S6 6): inventarul dupa Uid, numararile in loturi (idempotente pe ClientLineId), inchiderea listei.
+        inventory.MapGet("/terminal/counts/{uid:guid}/lists/{listNo:int}", (Guid uid, int listNo, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetTerminalList(uid, listNo), ct))
+            .WithName("GetTerminalList").Produces<TerminalListDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        inventory.MapPost("/terminal/counts/{uid:guid}/lists/{listNo:int}/lines", (Guid uid, int listNo, RecordTerminalLines body, ISender sender,
+                CancellationToken ct) => sender.Send(body with { Uid = uid, ListNo = listNo }, ct))
+            .WithName("RecordTerminalLines").Count<TerminalLinesRecorded>();
+        inventory.MapPost("/terminal/counts/{uid:guid}/lists/{listNo:int}/close", (Guid uid, int listNo, ISender sender, CancellationToken ct) =>
+                sender.Send(new CloseTerminalList(uid, listNo), ct))
+            .WithName("CloseTerminalList").Count<bool>();
+
+        // Rapoartele si tipariturile (S6 10, 3.9).
+        inventory.MapGet("/reports/inventory-status", (int year, ISender sender, CancellationToken ct) => sender.Send(new GetInventoryStatusReport(year), ct))
+            .WithName("GetInventoryStatusReport").Produces<IReadOnlyList<InventoryStatusRowDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapGet("/reports/stock-accuracy", ([AsParameters] GetStockAccuracy query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetStockAccuracy").Produces<IReadOnlyList<StockAccuracyRowDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapGet("/counts/{id:long}/lists/{listNo:int}/pdf", (long id, int listNo, ISender sender, CancellationToken ct) =>
+                sender.Send(new PrintInventoryList(id, listNo), ct))
+            .WithName("PrintInventoryList").Produces<InventoryFile>().ProducesProblem(StatusCodes.Status404NotFound);
+        inventory.MapGet("/counts/{id:long}/minutes/pdf", (long id, ISender sender, CancellationToken ct) => sender.Send(new PrintInventoryMinutes(id), ct))
+            .WithName("PrintInventoryMinutes").Produces<InventoryFile>().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static RouteHandlerBuilder Count<T>(this RouteHandlerBuilder builder) =>

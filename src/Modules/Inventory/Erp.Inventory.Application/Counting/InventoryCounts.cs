@@ -44,7 +44,7 @@ public sealed record InventoryCountDto(long Id, Guid Uid, string Number, int War
 public sealed record InventoryListLineDto(int ItemVariantId, string VariantCode, string VariantName, string? BaseUomCode, int? LotId, string? LotCode,
     string? CkuCode, DateOnly? ExpiryDate, string? NewLotCode, DateOnly? NewExpiryDate, int? SerialId, string? SerialNo, string? BinCode, bool InSnapshot,
     string? BookQty, string? Round1, string? Round2, string? Round3, bool IsCounted, byte? RecountRound, string? FinalQty, bool IsForeignSerial,
-    string? ForeignWarehouseCode);
+    string? ForeignWarehouseCode, string? UnitCost);
 
 /// <summary>O diferenta de inventar (macheta s6-03): faptic − scriptic, costul unitar, valoarea si partile stabilite.</summary>
 public sealed record InventoryDifferenceDto(long Id, int ItemVariantId, string VariantCode, string VariantName, int? LotId, string? LotCode, DateOnly? ExpiryDate,
