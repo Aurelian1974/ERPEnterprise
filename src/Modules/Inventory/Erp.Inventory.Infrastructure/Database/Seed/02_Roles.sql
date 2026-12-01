@@ -28,7 +28,8 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
     SELECT N'CONTABIL_SEF', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'Inv'
     UNION ALL
     SELECT N'CONTABIL_STOCURI', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'Inv'
-        AND p.Code NOT IN (N'Inv.ValuationMethod.Change', N'Inv.LoadUnload.Approve', N'Inv.Count.Approve')
+        AND p.Code NOT IN (N'Inv.ValuationMethod.Change', N'Inv.LoadUnload.Approve', N'Inv.Count.Approve', N'Inv.Reconciliation.Override',
+            N'Inv.Depreciation.Approve')
     UNION ALL
     SELECT RoleCode, PermissionCode FROM (VALUES
         (N'SEF_DEPOZIT', N'Inv.Warehouse.View'),
@@ -93,7 +94,12 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'MEMBRU_COMISIE', N'Inv.Count.Settle'),
         (N'DIRECTOR_ECONOMIC', N'Inv.Count.View'),
         (N'DIRECTOR_ECONOMIC', N'Inv.Count.ViewBook'),
-        (N'DIRECTOR_ECONOMIC', N'Inv.Count.Approve')
+        (N'DIRECTOR_ECONOMIC', N'Inv.Count.Approve'),
+        (N'DIRECTOR_ECONOMIC', N'Inv.Report.View'),
+        (N'DIRECTOR_ECONOMIC', N'Inv.Report.ViewValue'),
+        (N'DIRECTOR_ECONOMIC', N'Inv.Depreciation.Approve'),
+        (N'SEF_DEPOZIT',   N'Inv.Report.View'),
+        (N'GESTIONAR',     N'Inv.Report.View')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

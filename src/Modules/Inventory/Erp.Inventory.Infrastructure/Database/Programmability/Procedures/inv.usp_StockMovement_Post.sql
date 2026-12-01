@@ -367,6 +367,10 @@ BEGIN
     FROM inv.Warehouse AS w
     WHERE w.FirstMovementAt IS NULL AND EXISTS (SELECT 1 FROM @Rows AS r WHERE r.WarehouseId = w.Id);
 
+    -- Soldurile lunare construite de la data miscarii incolo trebuie refacute (S7 3.2, regula 2).
+    UPDATE inv.StockMonthlyPeriod SET IsStale = 1
+    WHERE CompanyId = @CompanyId AND IsStale = 0 AND PeriodEnd >= CASE WHEN @AccountingDate < @MovementDate THEN @AccountingDate ELSE @MovementDate END;
+
     SELECT r.MovementId, r.SourceLineId, r.SourceRole, r.WarehouseId, r.DepotId, r.ItemVariantId, r.QtyBase, r.UnitCost, r.CostAmount, r.IsForcedNegative,
         t.Code AS MovementTypeCode, mr.Code AS ReasonCode, CAST(0 AS bit) AS Replayed, r.RetailAmount, r.RetailVatAmount,
         CASE WHEN r.RetailAmount IS NULL THEN NULL ELSE r.RetailDischargeMethod END AS RetailDischargeMethod,

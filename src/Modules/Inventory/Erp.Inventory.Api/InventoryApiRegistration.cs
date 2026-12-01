@@ -7,6 +7,7 @@ using Erp.Inventory.Contracts;
 using Erp.Inventory.Application.Items;
 using Erp.Inventory.Application.Lots;
 using Erp.Inventory.Application.Reservations;
+using Erp.Inventory.Application.Reports;
 using Erp.Inventory.Application.Settings;
 using Erp.Inventory.Application.Warehouses;
 using MediatR;
@@ -32,6 +33,7 @@ public static class InventoryApiRegistration
         MapLots(inventory);
         MapReservations(inventory);
         MapCounts(inventory);
+        MapStockReports(inventory);
         MapItemSettings(inventory);
         MapSettings(inventory);
         return endpoints;
@@ -368,6 +370,20 @@ public static class InventoryApiRegistration
     private static RouteHandlerBuilder Count<T>(this RouteHandlerBuilder builder) =>
         builder.Produces<T>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+    // Stocuri › Rapoarte: stocul la o data, stocul pe interval si balanta de stocuri, fisa de magazie, soldurile lunare (02.05, S7 3.1, 3.2).
+    private static void MapStockReports(RouteGroupBuilder inventory)
+    {
+        inventory.MapGet("/reports/stock-at-date", ([AsParameters] GetStockAtDate query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetStockAtDate").Produces<IReadOnlyList<StockAtDateRowDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapGet("/reports/stock-interval", ([AsParameters] GetStockInterval query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetStockInterval").Produces<IReadOnlyList<StockIntervalRowDto>>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        inventory.MapGet("/reports/stock-card", ([AsParameters] GetStockCard query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetStockCard").Produces<StockCardDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
+        inventory.MapPost("/monthly-balances/build", (BuildMonthlyBalances body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("BuildMonthlyBalances").Count<IReadOnlyList<MonthlyBalanceBuiltDto>>();
+    }
 
     // Stocuri › Loturi: lista, fisa, starea, atributele, propunerea FEFO, durata minima pe client (02.05, S4; s4-01…s4-03).
     private static void MapLots(RouteGroupBuilder inventory)

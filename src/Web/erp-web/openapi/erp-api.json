@@ -39515,6 +39515,329 @@
         }
       }
     },
+    "/api/inventory/reports/stock-at-date": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetStockAtDate",
+        "parameters": [
+          {
+            "name": "AtDate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "WarehouseId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "ItemVariantId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "ByLot",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "IncludeCustody",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StockAtDateRowDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/reports/stock-interval": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetStockInterval",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "WarehouseId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "ItemVariantId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Level",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint8",
+              "default": 2
+            }
+          },
+          {
+            "name": "IncludeCustody",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StockIntervalRowDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/reports/stock-card": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetStockCard",
+        "parameters": [
+          {
+            "name": "WarehouseId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "ItemVariantId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "From",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockCardDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/monthly-balances/build": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "BuildMonthlyBalances",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildMonthlyBalances"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MonthlyBalanceBuiltDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/inventory/items/{itemId}/stock-settings": {
       "get": {
         "tags": [
@@ -42692,6 +43015,21 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "BuildMonthlyBalances": {
+        "required": [
+          "periodEnd"
+        ],
+        "type": "object",
+        "properties": {
+          "periodEnd": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -56846,6 +57184,23 @@
       },
       "MidpointRounding": {
         "type": "integer"
+      },
+      "MonthlyBalanceBuiltDto": {
+        "required": [
+          "periodEnd",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "periodEnd": {
+            "type": "string",
+            "format": "date"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "MovementReasonDto": {
         "required": [
@@ -71692,6 +72047,299 @@
           }
         }
       },
+      "StockAtDateRowDto": {
+        "required": [
+          "warehouseId",
+          "warehouseCode",
+          "warehouseName",
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "baseUomCode",
+          "lotId",
+          "lotCode",
+          "expiryDate",
+          "valuationMethod",
+          "qty",
+          "value",
+          "unitCost"
+        ],
+        "type": "object",
+        "properties": {
+          "warehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warehouseCode": {
+            "type": "string"
+          },
+          "warehouseName": {
+            "type": "string"
+          },
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "baseUomCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lotId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lotCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "valuationMethod": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValuationMethod"
+              }
+            ]
+          },
+          "qty": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitCost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StockCardDto": {
+        "required": [
+          "warehouseId",
+          "warehouseCode",
+          "warehouseName",
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "baseUomCode",
+          "from",
+          "to",
+          "openingQty",
+          "openingValue",
+          "rows",
+          "closingQty",
+          "closingValue"
+        ],
+        "type": "object",
+        "properties": {
+          "warehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warehouseCode": {
+            "type": "string"
+          },
+          "warehouseName": {
+            "type": "string"
+          },
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "baseUomCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "openingQty": {
+            "type": "string"
+          },
+          "openingValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockCardRowDto"
+            }
+          },
+          "closingQty": {
+            "type": "string"
+          },
+          "closingValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StockCardRowDto": {
+        "required": [
+          "movementId",
+          "adjustmentId",
+          "date",
+          "movementTypeCode",
+          "sourceModule",
+          "sourceDocumentType",
+          "sourceDocumentId",
+          "sourceDocumentNumber",
+          "partnerName",
+          "counterWarehouseCode",
+          "lotCode",
+          "serialNo",
+          "qtyIn",
+          "qtyOut",
+          "unitCost",
+          "value",
+          "balanceQty",
+          "balanceValue"
+        ],
+        "type": "object",
+        "properties": {
+          "movementId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "adjustmentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "movementTypeCode": {
+            "type": "string"
+          },
+          "sourceModule": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceDocumentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceDocumentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "sourceDocumentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "counterWarehouseCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lotCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serialNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "qtyIn": {
+            "type": "string"
+          },
+          "qtyOut": {
+            "type": "string"
+          },
+          "unitCost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "balanceQty": {
+            "type": "string"
+          },
+          "balanceValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "StockDocumentDto": {
         "required": [
           "id",
@@ -72266,6 +72914,121 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "StockIntervalRowDto": {
+        "required": [
+          "warehouseId",
+          "warehouseCode",
+          "warehouseName",
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "baseUomCode",
+          "lotId",
+          "lotCode",
+          "openingQty",
+          "openingValue",
+          "inQty",
+          "inValue",
+          "outQty",
+          "outValue",
+          "adjustValue",
+          "closingQty",
+          "closingValue"
+        ],
+        "type": "object",
+        "properties": {
+          "warehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warehouseCode": {
+            "type": "string"
+          },
+          "warehouseName": {
+            "type": "string"
+          },
+          "itemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "variantName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "baseUomCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lotId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lotCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openingQty": {
+            "type": "string"
+          },
+          "openingValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inQty": {
+            "type": "string"
+          },
+          "inValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outQty": {
+            "type": "string"
+          },
+          "outValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "adjustValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closingQty": {
+            "type": "string"
+          },
+          "closingValue": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -71,6 +71,14 @@ public static class InventoryPermissions
     public const string CountApprove = "Inv.Count.Approve";
     public const string CountFinalize = "Inv.Count.Finalize";
     public const string CountNorms = "Inv.Count.Norms";
+    public const string ReportView = "Inv.Report.View";
+    public const string ReportViewValue = "Inv.Report.ViewValue";
+    public const string ReportSchedule = "Inv.Report.Schedule";
+    public const string ReconciliationExplain = "Inv.Reconciliation.Explain";
+    public const string ReconciliationOverride = "Inv.Reconciliation.Override";
+    public const string DepreciationApprove = "Inv.Depreciation.Approve";
+    public const string DeclarationSaft = "Inv.Declaration.Saft";
+    public const string DeclarationIntrastat = "Inv.Declaration.Intrastat";
 }
 
 /// <summary>Codurile API ale Stocurilor ridicate din C# (NET-09). Cele din SQL sunt in InventorySqlErrors.</summary>

@@ -63,7 +63,15 @@ USING (VALUES
     (N'Inv.Count.Settle',           N'Stabilirea cauzelor: perisabilități, compensări, imputări'),
     (N'Inv.Count.Approve',          N'Aprobarea inventarului peste prag'),
     (N'Inv.Count.Finalize',         N'Finalizarea inventarului și generarea mișcărilor'),
-    (N'Inv.Count.Norms',            N'Normele de perisabilitate și grupele de confuzie')
+    (N'Inv.Count.Norms',            N'Normele de perisabilitate și grupele de confuzie'),
+    (N'Inv.Report.View',            N'Rapoartele de stoc, pe gestiunile permise'),
+    (N'Inv.Report.ViewValue',       N'Valorile și costurile din rapoartele de stoc'),
+    (N'Inv.Report.Schedule',        N'Trimiterea programată și vizualizările partajate ale rapoartelor de stoc'),
+    (N'Inv.Reconciliation.Explain', N'Explicarea diferențelor de concordanță stoc–contabilitate'),
+    (N'Inv.Reconciliation.Override', N'Închiderea lunii cu diferențe de concordanță neexplicate'),
+    (N'Inv.Depreciation.Approve',   N'Aprobarea propunerii de depreciere din vechimea stocului'),
+    (N'Inv.Declaration.Saft',       N'Verificările și cererea D406 stocuri'),
+    (N'Inv.Declaration.Intrastat',  N'Generarea, depunerea și corecția Intrastat')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

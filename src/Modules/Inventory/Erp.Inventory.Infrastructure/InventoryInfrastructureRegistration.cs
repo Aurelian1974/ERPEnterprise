@@ -65,6 +65,7 @@ public static class InventoryInfrastructureRegistration
         services.AddScoped<Application.Counting.IInventoryFinalizeStore, Counting.InventoryFinalizeStore>();
         services.AddScoped<Application.Counting.IInventoryTerminalStore, Counting.InventoryTerminalStore>();
         services.AddSingleton<Application.Counting.IInventoryCountPrinter, Counting.InventoryCountPrinter>();
+        services.AddScoped<Application.Reports.IStockReportStore, Reports.StockReportStore>();
         return services;
     }
 }

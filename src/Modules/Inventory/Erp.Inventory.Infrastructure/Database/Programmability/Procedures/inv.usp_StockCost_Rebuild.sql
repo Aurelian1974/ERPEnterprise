@@ -34,6 +34,14 @@ BEGIN
     WHERE x.CostLayerId IN (SELECT Id FROM inv.CostLayer WHERE WarehouseId = @WarehouseId AND DepotKey = ISNULL(@DepotId, 0)
                             AND ItemVariantId = @ItemVariantId AND LotKey = ISNULL(@LotId, 0));
     DELETE FROM inv.CostLayer WHERE WarehouseId = @WarehouseId AND DepotKey = ISNULL(@DepotId, 0) AND ItemVariantId = @ItemVariantId AND LotKey = ISNULL(@LotId, 0);
+    DECLARE @StaleFrom date = (SELECT MIN(d) FROM (
+        SELECT m.MovementDate AS d FROM inv.StockMovement AS m JOIN @Updates AS u ON u.MovementId = m.Id
+        UNION ALL SELECT m.AccountingDate FROM inv.StockMovement AS m JOIN @Adjustments AS a ON a.MovementId = m.Id
+        UNION ALL SELECT @AdjustmentDate
+        UNION ALL SELECT AccountingDate FROM inv.CostAdjustment
+        WHERE WarehouseId = @WarehouseId AND ISNULL(DepotId, 0) = ISNULL(@DepotId, 0) AND ItemVariantId = @ItemVariantId AND ISNULL(LotId, 0) = ISNULL(@LotId, 0)
+          AND Kind = 2) AS x);
+
     DELETE FROM inv.CostAdjustment
     WHERE WarehouseId = @WarehouseId AND ISNULL(DepotId, 0) = ISNULL(@DepotId, 0) AND ItemVariantId = @ItemVariantId AND ISNULL(LotId, 0) = ISNULL(@LotId, 0)
       AND Kind = 2;
@@ -71,6 +79,10 @@ BEGIN
 
     DELETE FROM inv.CostRecalcQueue
     WHERE WarehouseId = @WarehouseId AND DepotKey = ISNULL(@DepotId, 0) AND ItemVariantId = @ItemVariantId AND LotKey = ISNULL(@LotId, 0);
+
+    -- Soldurile lunare construite de la prima data schimbata incolo trebuie refacute (S7 3.2).
+    IF @StaleFrom IS NOT NULL
+        UPDATE inv.StockMonthlyPeriod SET IsStale = 1 WHERE CompanyId = @CompanyId AND IsStale = 0 AND PeriodEnd >= @StaleFrom;
 
     SELECT i.WarehouseId, i.DepotId, i.ItemVariantId, i.LotId, MIN(i.MovementDate) AS FromDate
     FROM inv.StockMovement AS i

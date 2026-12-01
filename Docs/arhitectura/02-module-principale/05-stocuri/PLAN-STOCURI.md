@@ -68,7 +68,7 @@ așteptate ale proiectatului sunt deocamdată transferurile în tranzit, iar `IS
 | S5.4 | Disponibilul proiectat (`inv.usp_Availability_Projected`, `GetProjectedAvailabilityAsync`), `DisponibilModificat` grupat la 5 minute | S5-A9, A10 (proiectatul) |
 | S5.5 | Ecranele s5-01…s5-05: Disponibil, Rezervări, Cereri în așteptare, Disponibil proiectat, Preluarea unei rezervări | — |
 
-Pașii părții S7 se detaliază la începutul ei.
+Pașii părții S7 sunt în secțiunea 8.
 
 ## 7. Pașii părții S6
 
@@ -79,3 +79,17 @@ Pașii părții S7 se detaliază la începutul ei.
 | S6.3 | Finalizarea: documentul `DI` cu `COUNT_PLUS` / `COUNT_MINUS` la data de referință, `SL` pentru corecțiile de lot, loturile noi găsite, `InventarFinalizat`, `ImputareInventar`, `PropunereDepreciere`, inventarul de predare legat de S1, gestiunile la preț cu amănuntul și custodia | S6-A1, A8, A9, A11 |
 | S6.4 | API-ul de numărare pentru terminale și WMS (`uid`, liste, linii scanate GS1), rapoartele (situația inventarelor, precizia stocului), tipăriturile | S6-A12 |
 | S6.5 | Ecranele s6-01…s6-05 | — |
+
+## 8. Pașii părții S7
+
+Detaliați la începutul părții (01.12.2026). Ordinea pornește de la ce se sprijină doar pe registrul existent și lasă la urmă ce depinde de alte module: D406 stocuri cere generatorul C4, Intrastat cere nomenclatoarele INS (`core.TransactionNature`, `TransportMode`, `DeliveryTerm`, `CnCode`) și valorile facturate din Achiziții și Vânzări, iar vizualizările salvate și trimiterea programată cer motorul de rapoarte al Nucleului (`core.ReportView`, `core.ReportSchedule`).
+
+| Pas | Conținut | Criterii |
+| --- | --- | --- |
+| S7.1 | Soldurile lunare (`inv.StockMonthlyBalance`, construite la închiderea operativă a lunii și rescrise la mișcările și recalculările retroactive); stocul la o dată, stocul pe interval (balanța de stocuri pe cont și gestiune), fișa de magazie, cu valorile doar cu `Inv.Report.ViewValue`; permisiunile S7 și rolurile | S7-A1, A2, A3, A9 (fără export și trimitere), A11 |
+| S7.2 | Concordanța cu contabilitatea și portul `IStockReportQuery` (soldurile pe cont și gestiune): rularea pe cont și gestiune cu cauzele găsite automat, explicarea diferențelor, jobul zilnic, verificarea la închiderea lunii (`54801`, `Inv.Reconciliation.Override`), `ConcordantaStocCalculata` | S7-A4 |
+| S7.3 | Vechimea stocului (intervalele configurabile, articolele fără mișcare, propunerea de depreciere aprobată, `PropunereDepreciere`), stocul sub minim cu disponibilul proiectat (`PropunereAprovizionare`), rotația stocului | — |
+| S7.4 | Configurare › Stocuri: tab-urile Generale, Documente, Loturi și serii, Clienți, Inventar, Rapoarte și declarații, auditul setărilor, `RetailDischargeMethod` blocat în luna cu vânzări (`54808`) | S7-A10 |
+| S7.5 | Ecranele rapoartelor s7-01, s7-02, s7-07, s7-08, s7-09, cu exportul Excel și PDF | S7-A5, A9 |
+| S7.6 | D406 stocuri: contractul `ISaftSectionProvider` (secțiunea `PhysicalStock`), `inv.SaftMovementTypeMap`, verificările, generarea prin C4, ecranul s7-03 | S7-A6 |
+| S7.7 | Intrastat: pragurile, `ItemTradeInfo`, valorile implicite pe partener, declarația lunară din mișcări (valoarea statistică), corecțiile, fișierul XML, ecranul s7-04 | S7-A7, A8 |

@@ -7429,6 +7429,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/reports/stock-at-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockAtDate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/reports/stock-interval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockInterval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/reports/stock-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/monthly-balances/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BuildMonthlyBalances"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/items/{itemId}/stock-settings": {
         parameters: {
             query?: never;
@@ -8261,6 +8325,10 @@ export interface components {
             /** Format: int32 */
             companyId: number;
             name: string;
+        };
+        BuildMonthlyBalances: {
+            /** Format: date */
+            periodEnd: null | string;
         };
         BuildPaymentProposal: {
             name: null | string;
@@ -11984,6 +12052,12 @@ export interface components {
             removeId: number;
         };
         MidpointRounding: number;
+        MonthlyBalanceBuiltDto: {
+            /** Format: date */
+            periodEnd: string;
+            /** Format: int32 */
+            rows: number;
+        };
         MovementReasonDto: {
             /** Format: int32 */
             id: number;
@@ -15904,6 +15978,70 @@ export interface components {
             absDiffValue: string;
             netDiffValue: string;
         };
+        StockAtDateRowDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            warehouseName: string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            baseUomCode: null | string;
+            /** Format: int32 */
+            lotId: null | number;
+            lotCode: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            valuationMethod: null | components["schemas"]["ValuationMethod"];
+            qty: string;
+            value: null | string;
+            unitCost: null | string;
+        };
+        StockCardDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            warehouseName: string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            baseUomCode: null | string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            openingQty: string;
+            openingValue: null | string;
+            rows: components["schemas"]["StockCardRowDto"][];
+            closingQty: string;
+            closingValue: null | string;
+        };
+        StockCardRowDto: {
+            /** Format: int64 */
+            movementId: null | number;
+            /** Format: int64 */
+            adjustmentId: null | number;
+            /** Format: date */
+            date: string;
+            movementTypeCode: string;
+            sourceModule: null | string;
+            sourceDocumentType: null | string;
+            /** Format: int64 */
+            sourceDocumentId: null | number;
+            sourceDocumentNumber: null | string;
+            partnerName: null | string;
+            counterWarehouseCode: null | string;
+            lotCode: null | string;
+            serialNo: null | string;
+            qtyIn: string;
+            qtyOut: string;
+            unitCost: null | string;
+            value: null | string;
+            balanceQty: string;
+            balanceValue: null | string;
+        };
         StockDocumentDto: {
             /** Format: int32 */
             id: number;
@@ -16046,6 +16184,29 @@ export interface components {
             costCenterId: null | number;
             /** Format: int32 */
             projectId: null | number;
+        };
+        StockIntervalRowDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseCode: string;
+            warehouseName: string;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            variantCode: null | string;
+            variantName: null | string;
+            baseUomCode: null | string;
+            /** Format: int32 */
+            lotId: null | number;
+            lotCode: null | string;
+            openingQty: string;
+            openingValue: null | string;
+            inQty: string;
+            inValue: null | string;
+            outQty: string;
+            outValue: null | string;
+            adjustValue: null | string;
+            closingQty: string;
+            closingValue: null | string;
         };
         StockKeepingLevel: number;
         StockLevelOverrideDto: {
@@ -47359,6 +47520,189 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryFile"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockAtDate: {
+        parameters: {
+            query: {
+                AtDate: string;
+                WarehouseId?: number;
+                ItemVariantId?: number;
+                ByLot?: boolean;
+                IncludeCustody?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAtDateRowDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockInterval: {
+        parameters: {
+            query: {
+                From: string;
+                To: string;
+                WarehouseId?: number;
+                ItemVariantId?: number;
+                Level?: number;
+                IncludeCustody?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockIntervalRowDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockCard: {
+        parameters: {
+            query: {
+                WarehouseId: number;
+                ItemVariantId: number;
+                From: string;
+                To: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCardDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BuildMonthlyBalances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildMonthlyBalances"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyBalanceBuiltDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */
