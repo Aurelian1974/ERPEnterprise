@@ -89,7 +89,8 @@ public sealed class StockSettingsStore(IDbSession session) : IStockSettingsStore
             session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
         return r is null ? null : new StockSettingsDto((ValuationMethod)r.DefaultValuationMethod, (StockKeepingLevel)r.StockKeepingLevel,
             (NegativeStockPolicy)r.DefaultNegativeStockPolicy, r.RequireCountOnHandover, r.BackdatingDays, r.BackdatingWithRight, r.TransferMode,
-            r.CostRecalcScope, r.LandedCostAllocation, r.ExpiryPickRule, r.ExpiryWarningDays, r.ReservationExpiryDays, r.CountFreezeMode, r.RowVersion);
+            r.CostRecalcScope, r.LandedCostAllocation, r.ExpiryPickRule, r.ExpiryWarningDays, r.ReservationExpiryDays, r.CountFreezeMode, r.RowVersion,
+            r.AutoAllocateWaiting, r.ReservationWarnDays);
     }
 
     public Task<InventorySaved> SaveAsync(int companyId, SaveStockSettings s, int userId, CancellationToken ct) =>
@@ -98,11 +99,12 @@ public sealed class StockSettingsStore(IDbSession session) : IStockSettingsStore
             CompanyId = companyId, DefaultValuationMethod = (byte)s.DefaultValuationMethod, DefaultNegativeStockPolicy = (byte)s.DefaultNegativeStockPolicy,
             s.RequireCountOnHandover, s.BackdatingDays, s.BackdatingWithRight, s.TransferMode, s.CostRecalcScope, s.LandedCostAllocation,
             s.ExpiryPickRule, s.ExpiryWarningDays, s.ReservationExpiryDays, s.CountFreezeMode, s.RowVersion, UserId = userId,
+            s.AutoAllocateWaiting, s.ReservationWarnDays,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private sealed record Row(byte DefaultValuationMethod, byte StockKeepingLevel, byte DefaultNegativeStockPolicy, bool RequireCountOnHandover,
         short BackdatingDays, bool BackdatingWithRight, byte TransferMode, byte CostRecalcScope, byte LandedCostAllocation, byte ExpiryPickRule,
-        short ExpiryWarningDays, short ReservationExpiryDays, byte CountFreezeMode, byte[] RowVersion);
+        short ExpiryWarningDays, short ReservationExpiryDays, byte CountFreezeMode, byte[] RowVersion, bool AutoAllocateWaiting, byte ReservationWarnDays);
 }
 
 /// <summary>

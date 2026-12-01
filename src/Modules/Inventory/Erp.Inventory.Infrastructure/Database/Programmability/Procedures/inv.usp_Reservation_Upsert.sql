@@ -55,6 +55,12 @@ BEGIN
                                                                     AND Status = 1 AND IsTechnical = 0)
         THROW 54554, N'Lotul cerut nu este disponibil (carantină, blocat, expirat, retras sau al altei variante).', 1;
 
+    -- Durata minima ramasa ceruta de client (S5 regula 4): rezervarea generica numara doar loturile eligibile; cea specifica cere un lot eligibil.
+    DECLARE @MinExpiry date = (SELECT MinExpiryDate FROM inv.ufn_ReservationMinExpiry(@CompanyId, @ItemVariantId, @PartnerId, @RequiredDate));
+    IF @Kind = 1 AND @LotId IS NOT NULL AND @MinExpiry IS NOT NULL
+       AND EXISTS (SELECT 1 FROM inv.Lot WHERE Id = @LotId AND ExpiryDate IS NOT NULL AND ExpiryDate < @MinExpiry)
+        THROW 54554, N'Lotul cerut are prea puține zile până la expirare pentru acest client.', 1;
+
     DECLARE @DepotKey int = ISNULL(@DepotId, 0);
     DECLARE @IsSpecific bit = CASE WHEN @LotId IS NOT NULL OR @SerialId IS NOT NULL THEN 1 ELSE 0 END;
     DECLARE @Now datetime2(3) = SYSUTCDATETIME();
@@ -79,7 +85,7 @@ BEGIN
     IF @Id IS NULL
         SELECT @Reserved = 0, @Waiting = 0, @Consumed = 0, @Released = 0;
 
-    DECLARE @Changes TABLE (ReservationId bigint, Action tinyint);
+    DECLARE @Changes TABLE (ReservationId bigint, Action tinyint, QtyFreed decimal(19,6) NOT NULL DEFAULT (0));
 
     -- Cheia s-a schimbat (alta gestiune, varianta, lot sau serie): rezervarea veche se anuleaza.
     IF @Id IS NOT NULL AND (@OldWarehouseId <> @WarehouseId OR @OldDepotKey <> @DepotKey OR @OldVariantId <> @ItemVariantId
@@ -98,7 +104,7 @@ BEGIN
         UPDATE inv.Reservation SET QtyReleased = QtyReleased + @OldOpen, Status = 6, ModifiedAt = @Now, ModifiedBy = @UserId WHERE Id = @Id;
         INSERT INTO inv.ReservationLog (ReservationId, Action, QtyDelta, QtyReserved, QtyWaiting, QtyConsumed, Status, Reason, CreatedBy)
         VALUES (@Id, 6, -@OldOpen, @Reserved, @Waiting, @Consumed, 6, N'Linia a schimbat gestiunea, articolul, lotul sau seria.', @UserId);
-        INSERT INTO @Changes VALUES (@Id, 6);
+        INSERT INTO @Changes VALUES (@Id, 6, CASE WHEN @Kind = 1 AND @OldOpen > 0 THEN @OldOpen ELSE 0 END);
         SELECT @Id = NULL, @Reserved = 0, @Waiting = 0, @Consumed = 0, @Released = 0;
     END;
 
@@ -106,8 +112,11 @@ BEGIN
     DECLARE @Cap decimal(19,6) = 0;
     IF @Kind = 1
     BEGIN
-        SELECT @Cap = CASE WHEN a.Available > 0 THEN a.Available ELSE 0 END
-        FROM inv.ufn_StockKeyAvailability(@WarehouseId, @DepotKey, @ItemVariantId, NULL) AS a;
+        SELECT @Cap = CASE WHEN a.Available <= 0 THEN 0
+                           WHEN @IsSpecific = 0 AND @MinExpiry IS NOT NULL AND a.EligibleFree - a.GenericReserved < a.Available
+                               THEN CASE WHEN a.EligibleFree - a.GenericReserved > 0 THEN a.EligibleFree - a.GenericReserved ELSE 0 END
+                           ELSE a.Available END
+        FROM inv.ufn_StockKeyAvailability(@WarehouseId, @DepotKey, @ItemVariantId, @MinExpiry) AS a;
         IF @IsSpecific = 1
         BEGIN
             DECLARE @LotFree decimal(19,6) = ISNULL((SELECT QtyOnHand - ReservedQty FROM inv.Stock
@@ -159,7 +168,7 @@ BEGIN
             @SourceLineId, @PartnerId, @RequiredDate, COALESCE(@Priority, @RulePriority, 5), @NewReserved + @NewWaiting, @NewReserved, @NewWaiting, @Status,
             COALESCE(@ExpiresAt, CASE WHEN @Days > 0 THEN DATEADD(DAY, @Days, CAST(@Now AS datetime2(0))) END), @Reason, @UserId);
         SET @Id = SCOPE_IDENTITY();
-        INSERT INTO @Changes VALUES (@Id, 1);
+        INSERT INTO @Changes VALUES (@Id, 1, 0);
     END
     ELSE
     BEGIN
@@ -167,9 +176,10 @@ BEGIN
         SET QtyRequested = @NewReserved + @NewWaiting, QtyReserved = @NewReserved, QtyWaiting = @NewWaiting, Status = @Status,
             SourceDocumentType = @SourceDocumentType, SourceDocumentId = @SourceDocumentId, PartnerId = @PartnerId, RequiredDate = @RequiredDate,
             Priority = COALESCE(@Priority, Priority), ExpiresAt = COALESCE(@ExpiresAt, ExpiresAt), Reason = COALESCE(@Reason, Reason),
+            ExpiryWarnedAt = CASE WHEN @ExpiresAt IS NOT NULL AND @ExpiresAt <> ISNULL(ExpiresAt, '19000101') THEN NULL ELSE ExpiryWarnedAt END,
             ModifiedAt = @Now, ModifiedBy = @UserId
         WHERE Id = @Id;
-        INSERT INTO @Changes VALUES (@Id, 2);
+        INSERT INTO @Changes VALUES (@Id, 2, CASE WHEN @Kind = 1 AND @Delta < 0 THEN -@Delta ELSE 0 END);
     END;
 
     IF @Kind = 1 AND @Delta <> 0
@@ -188,7 +198,8 @@ BEGIN
     FROM @Changes AS c WHERE c.ReservationId = @Id;
 
     SELECT r.Id AS ReservationId, r.SourceModule, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.WarehouseId, r.DepotId, r.ItemVariantId, r.LotId,
-        r.SerialId, r.Kind, r.QtyRequested, r.QtyReserved - r.QtyConsumed - r.QtyReleased AS QtyReserved, r.QtyWaiting, r.QtyConsumed, r.Status, c.Action
+        r.SerialId, r.Kind, r.QtyRequested, r.QtyReserved - r.QtyConsumed - r.QtyReleased AS QtyReserved, r.QtyWaiting,         r.QtyConsumed, r.Status, c.Action,
+                c.QtyFreed
     FROM @Changes AS c
     JOIN inv.Reservation AS r ON r.Id = c.ReservationId
     ORDER BY CASE WHEN r.Id = @Id THEN 1 ELSE 0 END, r.Id;

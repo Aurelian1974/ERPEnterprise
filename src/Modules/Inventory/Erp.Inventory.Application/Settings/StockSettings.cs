@@ -9,7 +9,7 @@ namespace Erp.Inventory.Application.Settings;
 public sealed record StockSettingsDto(ValuationMethod DefaultValuationMethod, StockKeepingLevel StockKeepingLevel,
     NegativeStockPolicy DefaultNegativeStockPolicy, bool RequireCountOnHandover, short BackdatingDays, bool BackdatingWithRight, byte TransferMode,
     byte CostRecalcScope, byte LandedCostAllocation, byte ExpiryPickRule, short ExpiryWarningDays, short ReservationExpiryDays, byte CountFreezeMode,
-    byte[] RowVersion);
+    byte[] RowVersion, bool AutoAllocateWaiting = true, byte ReservationWarnDays = 2);
 
 /// <summary>Accesul la date pentru setarile firmei (inv.usp_StockSettings_*).</summary>
 public interface IStockSettingsStore
@@ -30,7 +30,8 @@ public sealed record GetStockSettings : IQuery<StockSettingsDto>;
 [Audited("Inv.StockSettings.Save")]
 public sealed record SaveStockSettings(ValuationMethod DefaultValuationMethod, NegativeStockPolicy DefaultNegativeStockPolicy,
     bool RequireCountOnHandover, short BackdatingDays, bool BackdatingWithRight, byte TransferMode, byte CostRecalcScope, byte LandedCostAllocation,
-    byte ExpiryPickRule, short ExpiryWarningDays, short ReservationExpiryDays, byte CountFreezeMode, byte[] RowVersion) : ICommand<InventorySaved>;
+    byte ExpiryPickRule, short ExpiryWarningDays, short ReservationExpiryDays, byte CountFreezeMode, byte[] RowVersion, bool AutoAllocateWaiting = true,
+    byte ReservationWarnDays = 2) : ICommand<InventorySaved>;
 
 internal sealed class SaveStockSettingsValidator : AbstractValidator<SaveStockSettings>
 {
@@ -45,6 +46,7 @@ internal sealed class SaveStockSettingsValidator : AbstractValidator<SaveStockSe
         RuleFor(x => x.ExpiryPickRule).InclusiveBetween((byte)1, (byte)2).WithMessage("Alegeți ordinea de ieșire a loturilor.");
         RuleFor(x => x.ExpiryWarningDays).InclusiveBetween((short)0, (short)3650).WithMessage("Zilele de avertizare sunt între 0 și 3650.");
         RuleFor(x => x.ReservationExpiryDays).InclusiveBetween((short)0, (short)3650).WithMessage("Durata rezervării este între 0 și 3650 de zile.");
+        RuleFor(x => x.ReservationWarnDays).InclusiveBetween((byte)0, (byte)30).WithMessage("Avertizarea rezervării este între 0 și 30 de zile.");
         RuleFor(x => x.CountFreezeMode).InclusiveBetween((byte)1, (byte)2).WithMessage("Alegeți ce se întâmplă cu mișcările în timpul inventarului.");
         RuleFor(x => x.RowVersion).NotNull().WithMessage("Lipsește versiunea înregistrării.");
     }

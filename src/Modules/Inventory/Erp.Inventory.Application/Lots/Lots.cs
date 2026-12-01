@@ -65,7 +65,7 @@ public interface ILotStore
 /// Loturile (02.05, S4 3.2, 3.3, 3.5): starea (cu istoric si LotStareSchimbata), atributele, propunerea FEFO cu aceeasi functie ca la validare
 /// (LotAllocator), jobul de expirare.
 /// </summary>
-public sealed class LotService(ILotStore store, IOutbox outbox, ICurrentContext context)
+public sealed class LotService(ILotStore store, IOutbox outbox, ICurrentContext context, Reservations.ReservationService reservations)
 {
     public async Task<LotStatusChange> ChangeStatusAsync(int companyId, int lotId, LotStatus to, string? reason, byte[]? rowVersion, string? documentType,
         long? documentId, bool isSystem, CancellationToken ct)
@@ -74,6 +74,8 @@ public sealed class LotService(ILotStore store, IOutbox outbox, ICurrentContext 
             .ConfigureAwait(false);
         await outbox.EnqueueAsync(new LotStareSchimbata(change.LotId, change.ItemVariantId, change.LotCode, change.FromStatus, change.ToStatus, reason,
             documentType is null ? null : $"{documentType} {documentId}", change.SupplierPartnerId) { CompanyId = companyId }, ct).ConfigureAwait(false);
+        // Rezervarile (S5 3.3, 3.6): eliberarea lotului aloca cererile in asteptare; lotul devenit nedisponibil le face Neacoperite.
+        await reservations.AfterLotStatusChangeAsync(companyId, change.LotId, change.LotCode, change.FromStatus, change.ToStatus, ct).ConfigureAwait(false);
         return change;
     }
 
@@ -112,6 +114,7 @@ public sealed class LotService(ILotStore store, IOutbox outbox, ICurrentContext 
         {
             await outbox.EnqueueAsync(new LotStareSchimbata(lot.LotId, lot.ItemVariantId, lot.LotCode, lot.FromStatus, LotStatus.Expired,
                 "Data limită de consum a trecut", null, lot.SupplierPartnerId) { CompanyId = companyId }, ct).ConfigureAwait(false);
+            await reservations.AfterLotStatusChangeAsync(companyId, lot.LotId, lot.LotCode, lot.FromStatus, LotStatus.Expired, ct).ConfigureAwait(false);
         }
 
         foreach (var warehouse in scan.Warnings.GroupBy(w => w.WarehouseId))

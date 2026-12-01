@@ -6581,6 +6581,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/partner-reservation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SavePartnerReservationRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/lots/{id}/trace": {
         parameters: {
             query?: never;
@@ -11471,6 +11487,17 @@ export interface components {
             /** Format: int32 */
             valueUserId?: null | number;
         };
+        PartnerReservationRuleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int16 */
+            expiryDays: null | number;
+            /** Format: uint8 */
+            priority: null | number;
+        };
         PartnerRole: number;
         PartnerShelfLifeRuleDto: {
             /** Format: int32 */
@@ -13711,6 +13738,14 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SavePartnerReservationRule: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int16 */
+            expiryDays: null | number;
+            /** Format: uint8 */
+            priority: null | number;
+        };
         SavePartnerShelfLifeRule: {
             /** Format: int32 */
             partnerId: number;
@@ -13986,6 +14021,13 @@ export interface components {
             countFreezeMode: number;
             /** Format: byte */
             rowVersion: string;
+            /** @default true */
+            autoAllocateWaiting: boolean;
+            /**
+             * Format: uint8
+             * @default 2
+             */
+            reservationWarnDays: number;
         };
         SaveTreasuryAccount: {
             /** Format: int32 */
@@ -14580,6 +14622,13 @@ export interface components {
             countFreezeMode: number;
             /** Format: byte */
             rowVersion: string;
+            /** @default true */
+            autoAllocateWaiting: boolean;
+            /**
+             * Format: uint8
+             * @default 2
+             */
+            reservationWarnDays: number;
         };
         StockVariantOptionDto: {
             /** Format: int32 */
@@ -42776,6 +42825,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartnerShelfLifeRuleDto"][];
+                };
+            };
+        };
+    };
+    SavePartnerReservationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePartnerReservationRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerReservationRuleDto"][];
                 };
             };
         };

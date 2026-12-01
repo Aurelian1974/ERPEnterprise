@@ -35487,6 +35487,39 @@
         }
       }
     },
+    "/api/inventory/partner-reservation-rules": {
+      "put": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "SavePartnerReservationRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePartnerReservationRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerReservationRuleDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/inventory/lots/{id}/trace": {
       "get": {
         "tags": [
@@ -54367,6 +54400,43 @@
           }
         }
       },
+      "PartnerReservationRuleDto": {
+        "required": [
+          "id",
+          "partnerId",
+          "partnerName",
+          "expiryDays",
+          "priority"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "expiryDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
+          "priority": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          }
+        }
+      },
       "PartnerRole": {
         "type": "integer"
       },
@@ -62820,6 +62890,34 @@
           }
         }
       },
+      "SavePartnerReservationRule": {
+        "required": [
+          "partnerId",
+          "expiryDays",
+          "priority"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expiryDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
+          "priority": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          }
+        }
+      },
       "SavePartnerShelfLifeRule": {
         "required": [
           "partnerId",
@@ -63871,6 +63969,15 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "autoAllocateWaiting": {
+            "type": "boolean",
+            "default": true
+          },
+          "reservationWarnDays": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 2
           }
         }
       },
@@ -66173,6 +66280,15 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "autoAllocateWaiting": {
+            "type": "boolean",
+            "default": true
+          },
+          "reservationWarnDays": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 2
           }
         }
       },

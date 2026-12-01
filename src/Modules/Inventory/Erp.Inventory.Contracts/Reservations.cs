@@ -16,3 +16,21 @@ public sealed record RezervareModificata(long ReservationId, string SourceModule
 /// </summary>
 public sealed record RezervareNeacoperita(long ReservationId, string SourceModule, string SourceDocumentType, long SourceDocumentId, long SourceLineId,
     int WarehouseId, int ItemVariantId, int? LotId, decimal QtyUncovered, string Cause) : IntegrationEvent;
+
+/// <summary>
+/// Alocarea automata (sau manuala) a unei cereri in asteptare (02.05, S5 3.3, 5.1): cantitatea alocata acum, ce a ramas in asteptare si intrarea
+/// care a declansat-o. Consumatori: Vanzari (notifica agentul: „comanda e acum acoperita complet”).
+/// </summary>
+public sealed record RezervareAlocata(long ReservationId, string SourceModule, string SourceDocumentType, long SourceDocumentId, long SourceLineId,
+    int WarehouseId, int ItemVariantId, int? LotId, decimal QtyAllocated, decimal QtyReserved, decimal QtyWaiting, ReservationStatus Status, string Trigger)
+    : IntegrationEvent;
+
+/// <summary>O rezervare care expira curand (S5 3.2): cat e blocat, cat asteapta si cand expira.</summary>
+public sealed record ReservationExpiryLine(long ReservationId, string SourceModule, string SourceDocumentType, long SourceDocumentId, long SourceLineId,
+    int WarehouseId, int ItemVariantId, decimal QtyReserved, decimal QtyWaiting, DateTime ExpiresAt);
+
+/// <summary>
+/// Rezervarile care expira in urmatoarele ReservationWarnDays zile (02.05, S5 3.2; jobul orar), o singura data pe rezervare. Consumatori: Vanzari
+/// (notifica agentul comenzii, care o poate prelungi), Notificari.
+/// </summary>
+public sealed record RezervariAproapeDeExpirare(IReadOnlyList<ReservationExpiryLine> Reservations) : IntegrationEvent;

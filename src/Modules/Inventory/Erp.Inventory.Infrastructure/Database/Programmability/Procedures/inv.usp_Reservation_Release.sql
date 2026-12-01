@@ -27,7 +27,8 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM inv.Reservation WHERE SourceModule = @SourceModule AND SourceLineId = @SourceLineId AND CompanyId = @CompanyId)
             THROW 54555, N'Linia nu are rezervare.', 1;
         SELECT r.Id AS ReservationId, r.SourceModule, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.WarehouseId, r.DepotId, r.ItemVariantId,
-            r.LotId, r.SerialId, r.Kind, r.QtyRequested, CAST(0 AS decimal(19,6)) AS QtyReserved, r.QtyWaiting, r.QtyConsumed, r.Status, CAST(0 AS tinyint) AS Action
+            r.LotId, r.SerialId, r.Kind, r.QtyRequested, CAST(0 AS decimal(19,6)) AS QtyReserved, r.QtyWaiting, r.QtyConsumed, r.Status, CAST(0 AS tinyint) AS Action,
+            CAST(0 AS decimal(19,6)) AS QtyFreed
         FROM inv.Reservation AS r WHERE 1 = 0;
         RETURN;
     END;
@@ -53,7 +54,7 @@ BEGIN
 
     SELECT r.Id AS ReservationId, r.SourceModule, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.WarehouseId, r.DepotId, r.ItemVariantId, r.LotId,
         r.SerialId, r.Kind, r.QtyRequested, r.QtyReserved - r.QtyConsumed - r.QtyReleased AS QtyReserved, r.QtyWaiting, r.QtyConsumed, r.Status,
-        CAST(CASE WHEN @Target = 5 THEN 5 ELSE 6 END AS tinyint) AS Action
+        CAST(CASE WHEN @Target = 5 THEN 5 ELSE 6 END AS tinyint) AS Action, CAST(CASE WHEN x.Kind = 1 THEN x.OpenQty ELSE 0 END AS decimal(19,6)) AS QtyFreed
     FROM @Rows AS x JOIN inv.Reservation AS r ON r.Id = x.Id
     ORDER BY r.Id;
 END;

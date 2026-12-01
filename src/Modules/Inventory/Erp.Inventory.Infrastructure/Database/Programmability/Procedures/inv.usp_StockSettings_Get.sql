@@ -6,7 +6,8 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT DefaultValuationMethod, StockKeepingLevel, DefaultNegativeStockPolicy, RequireCountOnHandover, BackdatingDays, BackdatingWithRight,
-        TransferMode, CostRecalcScope, LandedCostAllocation, ExpiryPickRule, ExpiryWarningDays, ReservationExpiryDays, CountFreezeMode, RowVersion
+        TransferMode, CostRecalcScope, LandedCostAllocation, ExpiryPickRule, ExpiryWarningDays, ReservationExpiryDays, CountFreezeMode, RowVersion,
+        AutoAllocateWaiting, ReservationWarnDays
     FROM inv.StockSettings
     WHERE CompanyId = @CompanyId;
 END;

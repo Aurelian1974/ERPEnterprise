@@ -13,7 +13,9 @@ CREATE OR ALTER PROCEDURE inv.usp_StockSettings_Save
     @ReservationExpiryDays      smallint,
     @CountFreezeMode            tinyint,
     @RowVersion                 binary(8),
-    @UserId                     int
+    @UserId                     int,
+    @AutoAllocateWaiting        bit = 1,
+    @ReservationWarnDays        tinyint = 2
 AS
 BEGIN
     -- Setarile de stoc ale firmei (02.05, S1 3.3; Configurare › Stocuri, S7). Nivelul de evidenta se schimba separat (inv.usp_StockLevel_Set,
@@ -26,7 +28,8 @@ BEGIN
         RequireCountOnHandover = @RequireCountOnHandover, BackdatingDays = @BackdatingDays, BackdatingWithRight = @BackdatingWithRight,
         TransferMode = @TransferMode, CostRecalcScope = @CostRecalcScope, LandedCostAllocation = @LandedCostAllocation,
         ExpiryPickRule = @ExpiryPickRule, ExpiryWarningDays = @ExpiryWarningDays, ReservationExpiryDays = @ReservationExpiryDays,
-        CountFreezeMode = @CountFreezeMode, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        CountFreezeMode = @CountFreezeMode, AutoAllocateWaiting = @AutoAllocateWaiting, ReservationWarnDays = @ReservationWarnDays,
+        ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId AND RowVersion = @RowVersion;
 
     IF @@ROWCOUNT = 0

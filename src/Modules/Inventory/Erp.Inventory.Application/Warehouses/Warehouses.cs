@@ -208,7 +208,8 @@ internal sealed class SaveWarehouseHandler(IWarehouseStore store, IStockCompanyS
     }
 }
 
-internal sealed class BlockWarehouseHandler(IWarehouseStore store, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+internal sealed class BlockWarehouseHandler(IWarehouseStore store, IOutbox outbox, ICurrentContext context, IAuditScope audit,
+    Reservations.ReservationService reservations)
     : ICommandHandler<BlockWarehouse, InventorySaved>, ICommandHandler<UnblockWarehouse, InventorySaved>
 {
     public Task<InventorySaved> Handle(BlockWarehouse request, CancellationToken cancellationToken) =>
@@ -219,9 +220,16 @@ internal sealed class BlockWarehouseHandler(IWarehouseStore store, IOutbox outbo
 
     private async Task<InventorySaved> SetAsync(int id, bool blocked, string? reason, byte[] rowVersion, CancellationToken ct)
     {
-        await WarehouseAccess.EnsureVisibleAsync(store, context, id, ct).ConfigureAwait(false);
+        var warehouse = await WarehouseAccess.EnsureVisibleAsync(store, context, id, ct).ConfigureAwait(false);
         var written = await store.SetBlockedAsync(context.CompanyId, id, blocked, reason, rowVersion, context.UserId, ct).ConfigureAwait(false);
         await WarehouseEvents.PublishAsync(store, outbox, context.CompanyId, id, ct).ConfigureAwait(false);
+        if (!blocked)
+        {
+            // Rezervarile raman pe gestiunea blocata (decizia 8); la deblocare, cererile in asteptare primesc disponibilul.
+            await reservations.AfterWarehouseUnblockedAsync(context.CompanyId, id, warehouse.Code, ct)
+                .ConfigureAwait(false);
+        }
+
         audit.Describe("Inv.Warehouse", id, new { IsBlocked = blocked, Reason = reason });
         return new InventorySaved(id, written.RowVersion);
     }

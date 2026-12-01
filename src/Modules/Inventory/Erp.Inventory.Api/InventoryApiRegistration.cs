@@ -244,6 +244,9 @@ public static class InventoryApiRegistration
             .WithName("SaveSerialIdentifierRule").Produces<IReadOnlyList<SerialIdentifierRuleDto>>();
         inventory.MapPut("/partner-shelf-life-rules", (SavePartnerShelfLifeRule body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SavePartnerShelfLifeRule").Produces<IReadOnlyList<PartnerShelfLifeRuleDto>>();
+        inventory.MapPut("/partner-reservation-rules", (Application.Reservations.SavePartnerReservationRule body, ISender sender, CancellationToken ct) =>
+                sender.Send(body, ct))
+            .WithName("SavePartnerReservationRule").Produces<IReadOnlyList<Application.Reservations.PartnerReservationRuleDto>>();
         inventory.MapGet("/lots/{id:int}/trace", (int id, int? maxDepth, ISender sender, CancellationToken ct) =>
                 sender.Send(new TraceLot(id, maxDepth ?? 10), ct))
             .WithName("TraceLot").Produces<LotTraceDto>().ProducesProblem(StatusCodes.Status404NotFound);
