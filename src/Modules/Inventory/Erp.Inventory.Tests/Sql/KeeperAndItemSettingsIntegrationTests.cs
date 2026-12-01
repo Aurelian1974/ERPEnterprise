@@ -62,8 +62,16 @@ public sealed class KeeperAndItemSettingsIntegrationTests(InventoryDatabase data
         var noCount = await Assert.ThrowsAsync<ErpException>(() => Send(new CompleteHandover(started.Id, started.RowVersion)));
         Assert.Equal("INV_HANDOVER_COUNT_REQUIRED", noCount.Code);
 
-        // Inventarul de predare (S6) e simulat: legarea lui permite finalizarea.
-        await Execute("UPDATE inv.WarehouseHandover SET InventoryCountId = 1 WHERE Id = @Id", new { started.Id });
+        // Inventarul de predare (S6) e simulat: doar unul finalizat (starea 5) permite finalizarea predarii; fluxul complet e in S6-A11.
+        var simulated = await Query<long>("""
+            INSERT INTO inv.InventoryCount (CompanyId, WarehouseId, Number, CountType, ScopeKind, FreezeMode, IsBlind, Status, CreatedBy)
+            VALUES (@C, @W, @N, 3, 1, 1, 1, 2, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS bigint);
+            """, new { C = Database.CompanyId, W = warehouse, N = Unique("INV-SIM ") });
+        await Execute("UPDATE inv.WarehouseHandover SET InventoryCountId = @C WHERE Id = @Id", new { C = simulated, started.Id });
+        Assert.Equal("INV_HANDOVER_COUNT_REQUIRED", (await Assert.ThrowsAsync<ErpException>(() => Send(new CompleteHandover(started.Id,
+            started.RowVersion)))).Code);
+        await Execute("UPDATE inv.InventoryCount SET Status = 5 WHERE Id = @C", new { C = simulated });
         var rowVersion = (await Send(new GetWarehouseKeepers(warehouse))).Handovers.Single().RowVersion;
         await Send(new CompleteHandover(started.Id, rowVersion));
 

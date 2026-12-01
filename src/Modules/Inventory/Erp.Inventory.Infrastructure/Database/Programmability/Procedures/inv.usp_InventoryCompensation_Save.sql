@@ -24,10 +24,10 @@ BEGIN
     IF @Status <> 3
         THROW 54653, N'Cauzele se stabilesc după închiderea numărării și înainte de încheierea stabilirii.', 1;
 
-    DECLARE @MV int, @MS int, @MRem decimal(19,6), @MC decimal(19,6), @PV int, @PS int, @PRem decimal(19,6), @PC decimal(19,6);
-    SELECT @MV = ItemVariantId, @MS = SerialId, @MRem = -DiffQty - SettledQty, @MC = UnitCost
+    DECLARE @ML int, @PL bit, @MV int, @MS int, @MRem decimal(19,6), @MC decimal(19,6), @PV int, @PS int, @PRem decimal(19,6), @PC decimal(19,6);
+    SELECT @ML = LotId, @MV = ItemVariantId, @MS = SerialId, @MRem = -DiffQty - SettledQty, @MC = UnitCost
     FROM inv.InventoryDifference WITH (UPDLOCK) WHERE Id = @MinusDifferenceId AND InventoryCountId = @InventoryCountId AND DiffQty < 0 AND IsForeignSerial = 0;
-    SELECT @PV = ItemVariantId, @PS = SerialId, @PRem = DiffQty - CompensatedQty - LotCorrectionQty, @PC = UnitCost
+    SELECT @PL = CASE WHEN LotId IS NOT NULL OR NewLotCode IS NOT NULL THEN 1 ELSE 0 END, @PV = ItemVariantId, @PS = SerialId, @PRem = DiffQty - CompensatedQty - LotCorrectionQty, @PC = UnitCost
     FROM inv.InventoryDifference WITH (UPDLOCK) WHERE Id = @PlusDifferenceId AND InventoryCountId = @InventoryCountId AND DiffQty > 0 AND IsForeignSerial = 0;
     IF @MV IS NULL OR @PV IS NULL
         THROW 54658, N'Perechea leagă un minus și un plus ale aceluiași inventar.', 1;
@@ -35,7 +35,7 @@ BEGIN
         THROW 54658, N'Cantitatea perechii depășește restul nestabilit al minusului sau al plusului.', 1;
 
     DECLARE @GroupId int;
-    IF @Kind = 2 AND (@MV <> @PV OR @MS IS NOT NULL OR @PS IS NOT NULL)
+    IF @Kind = 2 AND (@MV <> @PV OR @MS IS NOT NULL OR @PS IS NOT NULL OR @ML IS NULL OR @PL = 0)
         THROW 54658, N'Corecția de lot leagă două loturi ale aceluiași articol.', 1;
     IF @Kind = 1
     BEGIN

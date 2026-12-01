@@ -81,10 +81,17 @@ BEGIN
                WHERE (v.IsActive = 0 OR i.IsStockable = 0) AND r.ReversalOfId IS NULL)
        OR EXISTS (SELECT 1 FROM @Rows AS r WHERE NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v WHERE v.Id = r.ItemVariantId))
         THROW 54105, N'Varianta unei linii este inactivă sau articolul nu este stocabil.', 1;
+    -- Diferentele unui inventar cu cauzele stabilite (DI) si documentul SL generat de el trec de blocarea gestiunii lui (de exemplu predarea, S6 3.8).
+    DECLARE @CountWarehouseId int = CASE
+        WHEN @SourceModule = 'inv' AND @SourceDocumentType = 'DI'
+            THEN (SELECT WarehouseId FROM inv.InventoryCount WHERE Id = @SourceDocumentId AND CompanyId = @CompanyId AND Status = 4)
+        WHEN @SourceModule = 'inv' AND @SourceDocumentType = 'SL'
+            THEN (SELECT c.WarehouseId FROM inv.LotChange AS s JOIN inv.InventoryCount AS c ON c.Id = s.InventoryCountId
+                  WHERE s.Id = @SourceDocumentId AND s.CompanyId = @CompanyId AND c.Status = 4) END;
     IF @IsExternalFact = 0 AND EXISTS (
         SELECT 1 FROM @Rows AS r JOIN inv.MovementType AS t ON t.Id = r.MovementTypeId JOIN inv.Warehouse AS w ON w.Id = r.WarehouseId
         LEFT JOIN inv.Depot AS d ON d.Id = r.DepotId
-        WHERE (w.IsBlocked = 1 OR d.IsBlocked = 1) AND t.Code <> 'TRANSFER_IN')
+        WHERE (w.IsBlocked = 1 OR d.IsBlocked = 1) AND t.Code <> 'TRANSFER_IN' AND r.WarehouseId <> ISNULL(@CountWarehouseId, 0))
         THROW 54005, N'Gestiunea sau depozitul unei linii este blocat (inventar, predare sau blocare manuală).', 1;
     -- Inventarul in numarare in modul 2 (S6 regula 5) ingheata doar articolele din perimetru; transferurile primite trec (marfa era pe drum).
     IF @IsExternalFact = 0 AND EXISTS (

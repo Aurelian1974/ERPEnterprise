@@ -19,7 +19,14 @@ USING (VALUES
     ('SHORTAGE_CHARGED', N'Lipsă imputată (angajat, transportator)',             -1, 1, 1, 1, NULL,    NULL,                0, 1),
     ('SHORTAGE_TRANSIT', N'Lipsă sau degradare la transport, neimputabilă',      -1, 2, 0, 1, 5000.00, N'CONTABIL_SEF',     0, 1),
     ('EMPLOYEE_ISSUE',   N'Ieșire către angajați (echipament, beneficii în natură)', -1, 1, 1, 0, NULL, NULL,               0, 1),
-    ('RECALL',           N'Retragere de lot (casare sau retur la furnizor)',     -1, 2, 1, 1, NULL,    NULL,                0, 1)
+    ('RECALL',           N'Retragere de lot (casare sau retur la furnizor)',     -1, 2, 1, 1, NULL,    NULL,                0, 1),
+    -- Diferentele de inventar (S6 3.7), cate un motiv pe modul de stabilire; documentul e procesul-verbal al inventarului.
+    ('COUNT_SURPLUS',          N'Plus la inventar',                                1, 0, 1, 0, NULL, NULL, 0, 1),
+    ('COUNT_COMPENSATION_IN',  N'Plus compensat la inventar',                      1, 0, 1, 0, NULL, NULL, 0, 1),
+    ('COUNT_COMPENSATION_OUT', N'Minus compensat la inventar',                    -1, 0, 1, 0, NULL, NULL, 0, 1),
+    ('COUNT_SHRINKAGE',        N'Perisabilitate în limita normei',                -1, 0, 1, 0, NULL, NULL, 0, 1),
+    ('COUNT_CHARGEABLE',       N'Lipsă la inventar imputabilă',                   -1, 1, 1, 0, NULL, NULL, 0, 1),
+    ('COUNT_NON_CHARGEABLE',   N'Lipsă la inventar neimputabilă',                 -1, 2, 0, 0, NULL, NULL, 0, 1)
 ) AS source (Code, Name, Direction, VatTreatment, IsDeductible, RequiresAttachment, ApprovalThreshold, ApproverRoleCode, NoPosting, CostSource)
 ON target.Code = source.Code
 WHEN MATCHED AND target.IsSystem = 1 THEN

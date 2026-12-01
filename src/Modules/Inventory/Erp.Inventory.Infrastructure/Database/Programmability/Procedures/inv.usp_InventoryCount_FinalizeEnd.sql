@@ -1,0 +1,46 @@
+CREATE OR ALTER PROCEDURE inv.usp_InventoryCount_FinalizeEnd
+    @CompanyId        int,
+    @Id               bigint,
+    @DifferenceNumber nvarchar(40) = NULL,
+    @AccountingDate   date,
+    @LotChangeId      int = NULL,
+    @Movements        inv.tt_DifferenceMovement READONLY,
+    @UserId           int
+AS
+BEGIN
+    -- Sfarsitul finalizarii (02.05, S6 3.9 pasii 2–3), dupa inregistrarea miscarilor: leaga miscarile de diferente si pune costul real al
+    -- iesirii (S3) in valoarea minusurilor, ca procesul-verbal sa bata cu nota; inventarul devine finalizat. Intoarce propunerile de depreciere.
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM inv.InventoryCount WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id AND CompanyId = @CompanyId AND Status = 4)
+        THROW 54653, N'Se finalizează doar un inventar cu diferențele stabilite.', 1;
+
+    UPDATE d
+    SET MovementId = x.FirstMovementId,
+        UnitCost = CASE WHEN d.DiffQty < 0 AND x.Qty > 0 THEN ROUND(x.Amount / x.Qty, 6) ELSE d.UnitCost END,
+        DiffValue = CASE WHEN d.DiffQty < 0 AND x.Qty > 0 THEN -ROUND(x.Amount + d.LotCorrectionQty * ROUND(x.Amount / x.Qty, 6), 2) ELSE d.DiffValue END,
+        ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM inv.InventoryDifference AS d
+    JOIN (
+        SELECT mv.InventoryDifferenceId, MIN(mv.MovementId) AS FirstMovementId, SUM(ABS(m.QtyBase)) AS Qty, SUM(ABS(m.CostAmount)) AS Amount
+        FROM @Movements AS mv JOIN inv.StockMovement AS m ON m.Id = mv.MovementId
+        GROUP BY mv.InventoryDifferenceId
+    ) AS x ON x.InventoryDifferenceId = d.Id
+    WHERE d.InventoryCountId = @Id;
+
+    UPDATE inv.InventoryCount
+    SET Status = 5, DifferenceNumber = @DifferenceNumber, AccountingDate = @AccountingDate, LotChangeId = @LotChangeId, FinalizedAt = SYSUTCDATETIME(),
+        FinalizedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    WHERE Id = @Id;
+
+    SELECT c.Id, c.Number, c.RowVersion, c.HandoverId FROM inv.InventoryCount AS c WHERE c.Id = @Id;
+
+    SELECT d.Id, d.ItemVariantId, v.Code AS VariantCode, d.LotId, lot.LotCode, lot.CkuCode, d.CountedQty, d.UnitCost,
+        CAST(ROUND(d.CountedQty * d.UnitCost, 2) AS decimal(19,2)) AS Value, d.DepreciationPct, d.DepreciationReason
+    FROM inv.InventoryDifference AS d
+    JOIN core.ItemVariant AS v ON v.Id = d.ItemVariantId
+    LEFT JOIN inv.Lot AS lot ON lot.Id = d.LotId
+    WHERE d.InventoryCountId = @Id AND d.IsDepreciationProposal = 1
+    ORDER BY v.Code, d.Id;
+END;

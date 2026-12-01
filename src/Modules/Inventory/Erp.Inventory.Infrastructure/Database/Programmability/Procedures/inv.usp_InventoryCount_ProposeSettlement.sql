@@ -5,7 +5,7 @@ CREATE OR ALTER PROCEDURE inv.usp_InventoryCount_ProposeSettlement
 AS
 BEGIN
     -- Propunerea automata a cauzelor (02.05, S6 3.5–3.8), dupa inchiderea numararii; rescrie stabilirea existenta a inventarului:
-    --   1. corectiile de lot: minus si plus pe acelasi articol, pe chei diferite (fara serii);
+    --   1. corectiile de lot: minus si plus pe acelasi articol, pe loturi diferite (fara serii; documentul SL la finalizare);
     --   2. compensarile: minus si plus pe articole din aceeasi grupa de confuzie valabila la data de referinta, in ordinea costului unitar cel mai
     --      apropiat; diferenta de valoare (minusul mai scump) se impută gestionarului;
     --   3. perisabilitatea: pe articol, pana la norma admisa, repartizata pe cheile cu minus, doar pe minusuri;
@@ -31,10 +31,10 @@ BEGIN
         NonChargeableReason = NULL, ReplacementPrice = ISNULL(ReplacementPrice, UnitCost), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE InventoryCountId = @Id;
 
-    CREATE TABLE #D (Id bigint NOT NULL PRIMARY KEY, ItemVariantId int NOT NULL, SerialId int NULL, UnitCost decimal(19,6) NOT NULL,
+    CREATE TABLE #D (Id bigint NOT NULL PRIMARY KEY, ItemVariantId int NOT NULL, SerialId int NULL, HasLot bit NOT NULL, UnitCost decimal(19,6) NOT NULL,
         Rem decimal(19,6) NOT NULL, Sign smallint NOT NULL);
-    INSERT INTO #D (Id, ItemVariantId, SerialId, UnitCost, Rem, Sign)
-    SELECT Id, ItemVariantId, SerialId, UnitCost, ABS(DiffQty), SIGN(DiffQty)
+    INSERT INTO #D (Id, ItemVariantId, SerialId, HasLot, UnitCost, Rem, Sign)
+    SELECT Id, ItemVariantId, SerialId, CASE WHEN LotId IS NOT NULL OR NewLotCode IS NOT NULL THEN 1 ELSE 0 END, UnitCost, ABS(DiffQty), SIGN(DiffQty)
     FROM inv.InventoryDifference WHERE InventoryCountId = @Id AND DiffQty <> 0 AND IsForeignSerial = 0;
 
     DECLARE @M bigint, @P bigint, @Q decimal(19,6), @MC decimal(19,6), @PC decimal(19,6), @G int, @PairId int;
@@ -44,8 +44,8 @@ BEGIN
     BEGIN
         SELECT TOP (1) @M = m.Id, @P = p.Id, @Q = IIF(m.Rem < p.Rem, m.Rem, p.Rem), @MC = m.UnitCost, @PC = p.UnitCost
         FROM #D AS m
-        JOIN #D AS p ON p.ItemVariantId = m.ItemVariantId AND p.Sign = 1 AND p.Rem > 0 AND p.SerialId IS NULL
-        WHERE m.Sign = -1 AND m.Rem > 0 AND m.SerialId IS NULL
+        JOIN #D AS p ON p.ItemVariantId = m.ItemVariantId AND p.Sign = 1 AND p.Rem > 0 AND p.SerialId IS NULL AND p.HasLot = 1
+        WHERE m.Sign = -1 AND m.Rem > 0 AND m.SerialId IS NULL AND m.HasLot = 1
         ORDER BY m.ItemVariantId, m.Id, p.Id;
         IF @@ROWCOUNT = 0
             BREAK;

@@ -21,8 +21,8 @@ BEGIN
         THROW 54001, N'Predarea nu există în firma curentă.', 1;
     IF @Status NOT IN (1, 2)
         THROW 54020, N'Predarea nu mai este în curs.', 1;
-    -- Inventarul de predare (S6) nu exista inca: o predare care il cere nu se poate finaliza pana la legarea lui.
-    IF @RequiresCount = 1 AND @InventoryCountId IS NULL
+    -- Inventarul de predare (S6) trebuie finalizat: o predare care il cere nu se finalizeaza fara el (S6-A11).
+    IF @RequiresCount = 1 AND (@InventoryCountId IS NULL OR NOT EXISTS (SELECT 1 FROM inv.InventoryCount WHERE Id = @InventoryCountId AND Status = 5))
         THROW 54013, N'Predarea cere inventarul de predare finalizat.', 1;
     IF EXISTS (SELECT 1 FROM inv.WarehouseKeeper WHERE WarehouseId = @WarehouseId AND Role = 1 AND ValidFrom >= @HandoverDate)
         THROW 54009, N'Există un titular care începe la data predării sau după ea.', 1;

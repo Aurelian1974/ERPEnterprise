@@ -329,6 +329,17 @@ public static class InventoryApiRegistration
             .WithName("GetConfusableGroups").Produces<IReadOnlyList<ConfusableGroupDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         inventory.MapPost("/confusable-groups", (SaveConfusableGroup body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveConfusableGroup").Saves();
+
+        // Finalizarea (02.05, S6 3.8, 3.9; s6-05): documentele atasate, propunerile de depreciere, finalizarea.
+        inventory.MapPost("/counts/{id:long}/documents", (long id, AttachInventoryDocument body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("AttachInventoryDocument").Count<InventoryCountSaved>();
+        inventory.MapPut("/counts/{id:long}/differences/{differenceId:long}/depreciation", (long id, long differenceId, SetDepreciationProposal body,
+                ISender sender, CancellationToken ct) => sender.Send(body with { InventoryCountId = id, Id = differenceId }, ct))
+            .WithName("SetDepreciationProposal").Count<DifferenceSettled>();
+        inventory.MapPost("/counts/{id:long}/finalize", (long id, FinalizeInventoryCount body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("FinalizeInventoryCount").Count<CountFinalized>();
     }
 
     private static RouteHandlerBuilder Count<T>(this RouteHandlerBuilder builder) =>
