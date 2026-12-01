@@ -186,9 +186,14 @@ public sealed class StockLedgerIntegrationTests(InventoryDatabase database) : In
         Assert.Equal(54199, update.Number);
         var delete = await Assert.ThrowsAsync<SqlException>(() => Execute("DELETE FROM inv.StockMovement WHERE Id = @Id", new { Id = id }));
         Assert.Equal(54199, delete.Number);
-        // Exceptia S3: doar costul, cu contextul recalcularii.
-        await Execute("EXEC sys.sp_set_session_context N'inv.CostRecalc', 1; UPDATE inv.StockMovement SET UnitCost = 1.5, CostAmount = 4.5 WHERE Id = @Id;",
-            new { Id = id });
+        // Exceptia S3: doar costul, cu contextul recalcularii; costul se reface imediat, ca soldul sa ramana egal cu registrul (S2-A1, alt test al clasei).
+        await Execute("""
+            EXEC sys.sp_set_session_context N'inv.CostRecalc', 1;
+            UPDATE inv.StockMovement SET UnitCost = 1.5, CostAmount = 4.5 WHERE Id = @Id;
+            UPDATE inv.StockMovement SET UnitCost = 1, CostAmount = 3 WHERE Id = @Id;
+            EXEC sys.sp_set_session_context N'inv.CostRecalc', NULL;
+            """, new { Id = id });
+        Assert.Equal(3m, await Query<decimal>("SELECT CostAmount FROM inv.StockMovement WHERE Id = @Id", new { Id = id }));
     }
 
     [Fact]
