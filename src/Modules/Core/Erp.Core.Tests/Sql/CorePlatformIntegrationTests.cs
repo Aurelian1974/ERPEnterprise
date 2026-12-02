@@ -39,9 +39,12 @@ public sealed class CoreDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public int AdminId { get; private set; }
 
+    private string databaseName = string.Empty;
+
     public async ValueTask InitializeAsync()
     {
-        ConnectionString = await sql.CreateErpDatabaseAsync($"ERP_IT_CORE_{Guid.NewGuid():N}"[..20], CancellationToken.None);
+        databaseName = $"ERP_IT_CORE_{Guid.NewGuid():N}"[..20].ToUpperInvariant();
+        ConnectionString = await sql.CreateErpDatabaseAsync(databaseName, CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         // Firmele 5 si 6 (Id-uri fixe): rolurile pe firma au cheie straina spre core.Company.
         await connection.ExecuteAsync("""
@@ -79,7 +82,7 @@ public sealed class CoreDatabase(SqlServerFixture sql) : IAsyncLifetime
             """);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => databaseName.Length == 0 ? ValueTask.CompletedTask : new(sql.DropTestDatabaseAsync(databaseName));
 }
 
 /// <summary>Pipeline-ul pe SQL Server real (02.01, 4.1): idempotenta (A16), atomicitatea document-outbox-audit (P8), permisiunile efective.</summary>

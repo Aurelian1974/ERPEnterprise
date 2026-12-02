@@ -50,9 +50,12 @@ public sealed class PurchasingDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public int ItemGroupId { get; private set; }
 
+    private string databaseName = string.Empty;
+
     public async ValueTask InitializeAsync()
     {
-        ConnectionString = await sql.CreateErpDatabaseAsync("ERP_IT_PURCH_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), CancellationToken.None);
+        databaseName = "ERP_IT_PURCH_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        ConnectionString = await sql.CreateErpDatabaseAsync(databaseName, CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         CompanyId = await NewCompany(connection, "EXDIST", "Exemplu Distribuție SRL", "18547290");
         OtherCompanyId = await NewCompany(connection, "EXPROD", "Exemplu Producție SRL", "14399840");
@@ -69,7 +72,7 @@ public sealed class PurchasingDatabase(SqlServerFixture sql) : IAsyncLifetime
             """);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => databaseName.Length == 0 ? ValueTask.CompletedTask : new(sql.DropTestDatabaseAsync(databaseName));
 
     /// <summary>Un utilizator nou al firmei curente, cu rolurile date (coduri de rol), pentru aprobatori si alte persoane ale testelor.</summary>
     public async Task<int> CreateUser(string namePrefix, params string[] roleCodes)

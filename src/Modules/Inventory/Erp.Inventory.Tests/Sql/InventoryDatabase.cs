@@ -57,9 +57,12 @@ public sealed class InventoryDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public int LogisticPartnerId { get; private set; }
 
+    private string databaseName = string.Empty;
+
     public async ValueTask InitializeAsync()
     {
-        ConnectionString = await sql.CreateErpDatabaseAsync("ERP_IT_INV_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), CancellationToken.None);
+        databaseName = "ERP_IT_INV_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        ConnectionString = await sql.CreateErpDatabaseAsync(databaseName, CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         CompanyId = await NewCompany(connection, "EXDIST", "Exemplu Distribuție SRL", "18547290");
         OtherCompanyId = await NewCompany(connection, "EXPROD", "Exemplu Producție SRL", "14399840");
@@ -102,7 +105,7 @@ public sealed class InventoryDatabase(SqlServerFixture sql) : IAsyncLifetime
             """);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => databaseName.Length == 0 ? ValueTask.CompletedTask : new(sql.DropTestDatabaseAsync(databaseName));
 
     private static Task<int> NewCompany(SqlConnection connection, string code, string name, string fiscalCode) =>
         connection.ExecuteScalarAsync<int>("""

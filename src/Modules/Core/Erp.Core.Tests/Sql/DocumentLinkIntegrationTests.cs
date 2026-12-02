@@ -22,9 +22,12 @@ public sealed class DocumentLinkDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public IReadOnlyDictionary<string, int> Types { get; private set; } = new Dictionary<string, int>();
 
+    private string databaseName = string.Empty;
+
     public async ValueTask InitializeAsync()
     {
-        ConnectionString = await sql.CreateErpDatabaseAsync($"ERP_IT_LINK_{Guid.NewGuid():N}"[..20].ToUpperInvariant(), CancellationToken.None);
+        databaseName = $"ERP_IT_LINK_{Guid.NewGuid():N}"[..20].ToUpperInvariant();
+        ConnectionString = await sql.CreateErpDatabaseAsync(databaseName, CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         await connection.ExecuteAsync("""
             SET IDENTITY_INSERT core.Company ON;
@@ -91,7 +94,7 @@ public sealed class DocumentLinkDatabase(SqlServerFixture sql) : IAsyncLifetime
             """)).ToDictionary(t => t.Code, t => t.Id, StringComparer.Ordinal);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => databaseName.Length == 0 ? ValueTask.CompletedTask : new(sql.DropTestDatabaseAsync(databaseName));
 }
 
 /// <summary>

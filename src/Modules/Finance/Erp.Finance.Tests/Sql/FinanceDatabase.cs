@@ -78,10 +78,13 @@ public sealed class FinanceDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public int LimitBranchId { get; private set; }
 
+    private string databaseName = string.Empty;
+
     public async ValueTask InitializeAsync()
     {
         // O baza per clasa de teste (fixture de clasa), ca testele claselor sa nu se vada intre ele.
-        ConnectionString = await sql.CreateErpDatabaseAsync("ERP_IT_FIN_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), CancellationToken.None);
+        databaseName = "ERP_IT_FIN_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        ConnectionString = await sql.CreateErpDatabaseAsync(databaseName, CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         CompanyId = await NewCompany(connection, "EXDIST", "Exemplu Distribuție SRL", "18547290");
         AdminId = await NewUser(connection, "administrator", "Administrator", "ADMIN", null);
@@ -127,7 +130,7 @@ public sealed class FinanceDatabase(SqlServerFixture sql) : IAsyncLifetime
             """, new { CompanyId });
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => databaseName.Length == 0 ? ValueTask.CompletedTask : new(sql.DropTestDatabaseAsync(databaseName));
 
     /// <summary>Administratorul integrat (utilizator de sistem) sau un angajat al firmei cu cont de utilizator (CK_User_Kind).</summary>
     private static Task<int> NewUser(SqlConnection connection, string userName, string displayName, string role, int? employeeCompanyId) =>
