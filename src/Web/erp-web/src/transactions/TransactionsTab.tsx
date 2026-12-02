@@ -83,7 +83,11 @@ export function TransactionsTab({ user }: { readonly user: CurrentUser }) {
                     <strong>{x.code}</strong> <span className="muted">{x.name}</span>
                   </button>
                 </td>
-                <td>{x.mode === 1 ? t('tx.mode.manual') : t('tx.mode.generated', { sources: x.sources.map((s) => s.sourceDocumentType).join(', ') })}</td>
+                <td>
+                  {x.mode === 1
+                    ? t('tx.mode.manual')
+                    : t('tx.mode.generated', { sources: x.sources.map((s) => s.sourceDocumentType.replace(/^Purchasing\./, '')).join(', ') })}
+                </td>
                 <td className="num">{x.mode === 1 ? '—' : `${x.overTolerancePct} %`}</td>
                 <td>
                   <span className={x.isSystem ? 'pill' : 'pill info'}>{x.isSystem ? t('tx.shipped') : t('tx.own')}</span>

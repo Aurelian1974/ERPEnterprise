@@ -3405,3 +3405,64 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .form-footer .btn {
   white-space: nowrap;
 }
+
+/* ---------- Configurare › Tranzactii: lista si fisa pe doua coloane, rand de lista compact ---------- */
+
+.transactions-layout {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+
+@media (max-width: 1400px) {
+  .transactions-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.transactions-layout .filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.transactions-layout .filter-row .cell-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.transactions-layout table.simple td {
+  vertical-align: top;
+}
+
+.transactions-layout table.simple td .pill {
+  white-space: nowrap;
+}
+
+.transactions-layout .link-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.transactions-layout .link-button .muted {
+  font-weight: 400;
+}
+
+.transactions-layout .link-button:focus-visible {
+  outline: 2px solid var(--accent, #2563eb);
+  outline-offset: 2px;
+}
+
+.transactions-layout .tx-sources {
+  display: block;
+  color: var(--muted, #5b6b82);
+  font-size: 12px;
+}

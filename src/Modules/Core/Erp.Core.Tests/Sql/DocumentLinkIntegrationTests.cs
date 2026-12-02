@@ -55,6 +55,9 @@ public sealed class DocumentLinkDatabase(SqlServerFixture sql) : IAsyncLifetime
 
         // Code, CompanyId, DocumentType, Behavior, Mode, Group, Tolerance, Limits, SourceType, AllowedStatuses (3 Trimisa, 4 Confirmata)
         Types = (await connection.QueryAsync<(string Code, int Id)>("""
+            -- Tranzactiile livrate ale Achizitiilor (seed purch) se scot: testele Nucleului isi definesc propriile tranzactii, cu aceleasi coduri.
+            DELETE s FROM core.TransactionTypeSource AS s JOIN core.TransactionType AS t ON t.Id = s.TransactionTypeId WHERE t.Module = 'purch';
+            DELETE FROM core.TransactionType WHERE Module = 'purch';
             DECLARE @T TABLE (Code nvarchar(20), CompanyId int NULL, DocumentType varchar(40), Behavior varchar(60), Mode tinyint,
                 ConsumptionGroup varchar(20) NULL, Tolerance decimal(9,4), Limits bit, SourceType varchar(40) NULL, Statuses nvarchar(100) NULL,
                 SortOrder int);

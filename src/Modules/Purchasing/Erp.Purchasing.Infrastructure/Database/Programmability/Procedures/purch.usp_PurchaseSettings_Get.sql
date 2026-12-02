@@ -1,0 +1,19 @@
+CREATE OR ALTER PROCEDURE purch.usp_PurchaseSettings_Get
+    @CompanyId int
+AS
+BEGIN
+    -- Setarile de achizitii ale firmei (02.04, A1 3.7). Firma fara rand primeste valorile implicite ale tabelului, cu RowVersion zero;
+    -- randul se creeaza la activarea modulului (purch.usp_PurchaseSettings_Ensure) sau la prima salvare.
+    SET NOCOUNT ON;
+
+    SELECT AllowInvoiceWithReceipt, ReceiptTolerancePct, UnderDeliveryAutoClosePct, RequiresOrder, RequiresOrderAboveAmount, BlindReceipt,
+           ReceiptDateRule, PriceVarianceTolerancePct, PriceVarianceToleranceAmount, QtyVarianceTolerancePct, EInvoiceAutoMatch,
+           EInvoiceAutoLearn, EInvoiceAutoDraft, DefaultReceiptWarehouseId, OrderPdfTemplateId, RowVersion
+    FROM purch.PurchaseSettings
+    WHERE CompanyId = @CompanyId
+    UNION ALL
+    SELECT CAST(1 AS bit), CAST(0 AS decimal(9,4)), CAST(0 AS decimal(9,4)), CAST(1 AS tinyint), CAST(NULL AS decimal(19,4)), CAST(0 AS bit),
+           CAST(1 AS tinyint), CAST(0.5 AS decimal(9,4)), CAST(10 AS decimal(19,4)), CAST(0 AS decimal(9,4)), CAST(1 AS bit),
+           CAST(1 AS bit), CAST(0 AS bit), CAST(NULL AS int), CAST(NULL AS int), CAST(0 AS binary(8))
+    WHERE NOT EXISTS (SELECT 1 FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId);
+END;

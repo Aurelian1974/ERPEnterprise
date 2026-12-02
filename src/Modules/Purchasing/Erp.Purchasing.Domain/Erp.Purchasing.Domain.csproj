@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Regulile de business ale Achizițiilor (NET-01), fara acces la date. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Erp.Purchasing.Contracts\Erp.Purchasing.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Erp.Purchasing.Tests" />
+  </ItemGroup>
+
+</Project>

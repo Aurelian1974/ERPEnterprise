@@ -1,0 +1,223 @@
+using Erp.Core.Contracts;
+using Erp.Purchasing.Application;
+using Erp.Purchasing.Application.Behaviors;
+using Erp.Purchasing.Application.Buyers;
+using Erp.Purchasing.Application.Settings;
+using Erp.Purchasing.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.Purchasing.Tests.Sql;
+
+/// <summary>
+/// Configurarea Achizitiilor pe SQL Server real (02.04, A1.1): tranzactiile livrate si sursele lor, setarile firmei cu seriile ei, achizitorii
+/// responsabili, permisiunile si rolurile. Baza e creata cu collation-ul fix case sensitive al produsului (A1-A14).
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase database) : PurchasingTestBase(database), IClassFixture<PurchasingDatabase>
+{
+    private sealed record TransactionRow(int Id, string Code, string Behavior, string DocumentType, byte Mode, string? ConsumptionGroup, bool LimitsConsumption,
+        decimal OverTolerancePct, bool IsSystem, bool IsActive, int? CompanyId);
+
+    private sealed record SourceRow(int TransactionTypeId, string SourceDocumentType, bool IsPrimary, byte Level, byte Measure, string? AllowedStatuses);
+
+    private static async Task<ErpException> Refused(Func<Task> action) => await Assert.ThrowsAnyAsync<ErpException>(action);
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A1-A1")]
+    public async Task Every_behavior_has_a_system_transaction_that_matches_its_declaration()
+    {
+        var rows = await QueryList<TransactionRow>("""
+            SELECT Id, Code, Behavior, DocumentType, Mode, ConsumptionGroup, LimitsConsumption, OverTolerancePct, IsSystem, IsActive, CompanyId
+            FROM core.TransactionType WHERE Module = 'purch';
+            """);
+        var sources = await QueryList<SourceRow>("""
+            SELECT s.TransactionTypeId, s.SourceDocumentType, s.IsPrimary, s.[Level], s.Measure, s.AllowedStatuses
+            FROM core.TransactionTypeSource AS s JOIN core.TransactionType AS t ON t.Id = s.TransactionTypeId WHERE t.Module = 'purch';
+            """);
+
+        Assert.Equal(PurchaseBehaviors.Shipped.Select(t => t.Code).Order(StringComparer.Ordinal), rows.Select(r => r.Code).Order(StringComparer.Ordinal));
+        foreach (var shipped in PurchaseBehaviors.Shipped)
+        {
+            var behavior = PurchaseBehaviors.All.Single(b => b.Behavior == shipped.Behavior);
+            var row = rows.Single(r => r.Code == shipped.Code);
+            Assert.Equal((behavior.Behavior, behavior.DocumentType, (byte)behavior.Mode, behavior.ConsumptionGroup, behavior.LimitsConsumption),
+                (row.Behavior, row.DocumentType, row.Mode, row.ConsumptionGroup, row.LimitsConsumption));
+            Assert.True(row.IsSystem && row.IsActive && row.CompanyId is null && row.OverTolerancePct == 0m, shipped.Code);
+
+            var seeded = sources.Where(s => s.TransactionTypeId == row.Id).OrderBy(s => s.SourceDocumentType, StringComparer.Ordinal)
+                .Select(s => (s.SourceDocumentType, s.IsPrimary, s.Level, s.Measure, s.AllowedStatuses)).ToList();
+            var declared = behavior.Sources.OrderBy(s => s.SourceDocumentType, StringComparer.Ordinal)
+                .Select(s => (s.SourceDocumentType, s.IsPrimary, (byte)s.Level, (byte)s.Measure,
+                    s.DefaultStatuses.Count == 0 ? null : "[" + string.Join(",", s.DefaultStatuses) + "]")).ToList();
+            Assert.Equal(declared, seeded);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A1-A1")]
+    public async Task The_behavior_catalog_of_the_core_sees_all_28_behaviors_and_the_shipped_transactions_are_listed_for_an_administrator()
+    {
+        await InTransaction(async services =>
+        {
+            Assert.Equal(28, services.GetRequiredService<ITransactionBehaviorCatalog>().All.Count(b => b.Module == "purch"));
+            var receipts = await services.GetRequiredService<ITransactionTypeService>().ListForUserAsync(Database.CompanyId,
+                PurchaseDocumentTypes.GoodsReceipt, Ct);
+            Assert.Equal(["NIR-CF", "NIR-AV", "NIR-FF", "NIR-MAN", "NIR-IMP"], receipts.Select(t => t.Code));
+        });
+    }
+
+    [Fact]
+    public async Task The_document_types_of_the_module_exist_for_numbering()
+    {
+        var codes = await QueryList<string>("SELECT Code FROM core.DocumentType WHERE ModuleCode = N'Purchasing' ORDER BY Code");
+        Assert.Equal(Enum.GetValues<PurchaseDocumentType>().Select(PurchaseDocumentTypes.CodeOf).Order(StringComparer.Ordinal), codes);
+    }
+
+    [Fact]
+    public async Task Permissions_and_roles_follow_the_specification()
+    {
+        var all = await QueryList<string>("SELECT Code FROM core.Permission WHERE ModuleCode = N'Purch' ORDER BY Code");
+        Assert.Equal(typeof(PurchasingPermissions).GetFields().Select(f => (string)f.GetRawConstantValue()!).Order(StringComparer.Ordinal), all);
+
+        async Task<IReadOnlyList<string>> Of(string role) => await QueryList<string>("""
+            SELECT p.Code FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
+            WHERE r.Code = @Role AND p.ModuleCode = N'Purch' ORDER BY p.Code;
+            """, new { Role = role });
+
+        Assert.Equal(all, await Of("SEF_ACHIZITII"));
+        Assert.Equal(all, await Of("ADMIN"));
+        Assert.Equal(["Purch.PriceList.Manage", "Purch.PriceList.View", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.Manage", "Purch.SupplierTerms.View"],
+            await Of("ACHIZITOR"));
+        Assert.Equal(["Purch.PriceList.View", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.View"], await Of("CONTABIL_FURNIZORI"));
+        Assert.Equal(["Purch.PriceList.View"], await Of("GESTIONAR"));
+        Assert.Equal(["Purch.PriceList.View", "Purch.SupplierTerms.View"], await Of("AUDITOR"));
+    }
+
+    [Fact]
+    public async Task Activating_a_company_creates_default_settings_and_the_document_series_once()
+    {
+        var company = await NewCompany();
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM purch.PurchaseSettings WHERE CompanyId = @company", new { company }));
+
+        await InTransaction(services => services.GetRequiredService<IPurchaseSettingsStore>().EnsureAsync(company, 1, Ct), company);
+        await InTransaction(services => services.GetRequiredService<IPurchaseSettingsStore>().EnsureAsync(company, 1, Ct), company);
+
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM purch.PurchaseSettings WHERE CompanyId = @company", new { company }));
+        var series = await QueryList<(string Code, string Prefix)>("""
+            SELECT t.Code, n.Prefix FROM core.NumberSeries AS n JOIN core.DocumentType AS t ON t.Id = n.DocumentTypeId
+            WHERE n.CompanyId = @company AND t.ModuleCode = N'Purchasing' AND n.[Year] = YEAR(SYSDATETIME()) AND n.IsDefault = 1 ORDER BY t.Code;
+            """, new { company });
+        Assert.Equal(11, series.Count);
+        Assert.Equal(("Purchasing.GoodsReceipt", "NIR"), series.Single(s => s.Code == PurchaseDocumentTypes.GoodsReceipt));
+        Assert.Equal(("Purchasing.PurchaseOrder", "CF"), series.Single(s => s.Code == PurchaseDocumentTypes.PurchaseOrder));
+        Assert.DoesNotContain(series, s => s.Code is PurchaseDocumentTypes.SupplierProforma or PurchaseDocumentTypes.ImportCustomsDeclaration);
+
+        var saved = await Send(new GetPurchaseSettings(), companyId: company);
+        Assert.Equal((RequiresOrderPolicy.Warn, 0.5m, 10m, true, true, false), (saved.RequiresOrder, saved.PriceVarianceTolerancePct,
+            saved.PriceVarianceToleranceAmount, saved.AllowInvoiceWithReceipt, saved.EInvoiceAutoMatch, saved.EInvoiceAutoDraft));
+        Assert.NotEmpty(saved.RowVersion);
+    }
+
+    private static SavePurchaseSettings Edit(PurchaseSettingsDto s, Func<SavePurchaseSettings, SavePurchaseSettings>? change = null)
+    {
+        var save = new SavePurchaseSettings(s.AllowInvoiceWithReceipt, s.ReceiptTolerancePct, s.UnderDeliveryAutoClosePct, s.RequiresOrder,
+            s.RequiresOrderAboveAmount, s.BlindReceipt, s.ReceiptDateRule, s.PriceVarianceTolerancePct, s.PriceVarianceToleranceAmount,
+            s.QtyVarianceTolerancePct, s.EInvoiceAutoMatch, s.EInvoiceAutoLearn, s.EInvoiceAutoDraft, s.DefaultReceiptWarehouseId, s.OrderPdfTemplateId,
+            s.RowVersion);
+        return change is null ? save : change(save);
+    }
+
+    [Fact]
+    public async Task Settings_are_saved_with_optimistic_concurrency_limits_and_permission()
+    {
+        var company = await NewCompany();
+        var first = await Send(new GetPurchaseSettings(), companyId: company);
+        var saved = await Send(Edit(first, s => s with { RequiresOrder = RequiresOrderPolicy.Block, RequiresOrderAboveAmount = 2500m, BlindReceipt = true,
+            ReceiptTolerancePct = 2m, EInvoiceAutoDraft = true }), companyId: company);
+
+        var current = await Send(new GetPurchaseSettings(), companyId: company);
+        Assert.Equal((RequiresOrderPolicy.Block, 2500m, true, 2m, true), (current.RequiresOrder, current.RequiresOrderAboveAmount, current.BlindReceipt,
+            current.ReceiptTolerancePct, current.EInvoiceAutoDraft));
+        Assert.Equal(saved.RowVersion, current.RowVersion);
+
+        // Versiunea veche (a primului ecran) e refuzata: altcineva a salvat intre timp.
+        var stale = await Refused(() => Send(Edit(first, s => s with { RequiresOrder = RequiresOrderPolicy.No }), companyId: company));
+        Assert.Equal("PURCH_CONCURRENCY_CONFLICT", stale.Code);
+
+        var tooHigh = await Refused(() => Send(Edit(current, s => s with { ReceiptTolerancePct = 101m }), companyId: company));
+        Assert.Equal(CoreErrorCodes.Validation, tooHigh.Code);
+        Assert.Equal(2m, (await Send(new GetPurchaseSettings(), companyId: company)).ReceiptTolerancePct);
+
+        // Procedura refuza si singura valorile in afara intervalului (53008), chiar fara validatorul aplicatiei.
+        var error = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Query<int>("""
+            EXEC purch.usp_PurchaseSettings_Save @CompanyId = @company, @AllowInvoiceWithReceipt = 1, @ReceiptTolerancePct = 0, @UnderDeliveryAutoClosePct = 0,
+                @RequiresOrder = 1, @BlindReceipt = 0, @ReceiptDateRule = 1, @PriceVarianceTolerancePct = 0, @PriceVarianceToleranceAmount = -1,
+                @QtyVarianceTolerancePct = 0, @EInvoiceAutoMatch = 1, @EInvoiceAutoLearn = 1, @EInvoiceAutoDraft = 0, @RowVersion = @rowVersion, @UserId = 1;
+            """, new { company, rowVersion = current.RowVersion }));
+        Assert.Equal(53008, error.Number);
+
+        Permissions.Remove(PurchasingPermissions.SettingsManage);
+        Assert.Equal("CORE_FORBIDDEN", (await Refused(() => Send(Edit(current), companyId: company))).Code);
+        Assert.Equal(2m, (await Send(new GetPurchaseSettings(), companyId: company)).ReceiptTolerancePct);   // citirea ramane liberă pentru utilizatorii autentificați
+    }
+
+    [Fact]
+    public async Task The_settings_provider_reads_defaults_without_writing_for_a_company_that_was_not_activated()
+    {
+        var company = await NewCompany();
+        await InTransaction(async services =>
+        {
+            var settings = await services.GetRequiredService<IPurchaseSettingsProvider>().GetAsync(company, Ct);
+            Assert.Equal(RequiresOrderPolicy.Warn, settings.RequiresOrder);
+        }, company);
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM purch.PurchaseSettings WHERE CompanyId = @company", new { company }));
+    }
+
+    [Fact]
+    public async Task A_buyer_is_assigned_to_a_supplier_or_a_group_with_one_primary_each_and_the_role_of_the_company()
+    {
+        var onSupplier = await Send(new SaveBuyerAssignment(null, Database.BuyerId, Database.SupplierId, null, true, Database.ChiefBuyerId,
+            new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 15), null));
+        var onGroup = await Send(new SaveBuyerAssignment(null, Database.ChiefBuyerId, null, Database.ItemGroupId, true, null, null, null, null));
+
+        var supplierRows = await Send(new GetBuyerAssignments(PartnerId: Database.SupplierId));
+        var row = Assert.Single(supplierRows);
+        Assert.Equal((onSupplier.Id, "Laura Vasile", "Dan Toma", new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 15), true),
+            (row.Id, row.UserName, row.SubstituteUserName, row.ValidFrom, row.ValidTo, row.IsPrimary));
+        Assert.Equal(["Băuturi"], (await Send(new GetBuyerAssignments(ItemGroupId: Database.ItemGroupId))).Select(r => r.ItemGroupName));
+
+        // Cel de-al doilea responsabil principal pe acelasi furnizor e refuzat; ca secundar e acceptat.
+        var duplicate = new SaveBuyerAssignment(null, Database.ChiefBuyerId, Database.SupplierId, null, true, null, null, null, null);
+        Assert.Equal("PURCH_BUYER_PRIMARY_DUPLICATE", (await Refused(() => Send(duplicate))).Code);
+        var secondary = await Send(duplicate with { IsPrimary = false });
+        Assert.Equal(2, (await Send(new GetBuyerAssignments(PartnerId: Database.SupplierId))).Count);
+
+        // Modificarea cere versiunea vazuta; cea veche e refuzata.
+        var updated = await Send(new SaveBuyerAssignment(onSupplier.Id, Database.BuyerId, Database.SupplierId, null, true, null, null, null, onSupplier.RowVersion));
+        Assert.Equal("PURCH_CONCURRENCY_CONFLICT", (await Refused(() => Send(new SaveBuyerAssignment(onSupplier.Id, Database.BuyerId, Database.SupplierId, null,
+            true, null, null, null, onSupplier.RowVersion)))).Code);
+        Assert.NotEqual(onSupplier.RowVersion, updated.RowVersion);
+
+        // Utilizatorul fara rolul Achizitor sau Sef achizitii in firma, furnizorul fara rol de furnizor, tinta dubla si perioada inversata.
+        Assert.Equal("PURCH_BUYER_ASSIGNMENT_INVALID", (await Refused(() => Send(new SaveBuyerAssignment(null, Database.AdminId, Database.SupplierId, null, false,
+            null, null, null, null)))).Code);
+        Assert.Equal("PURCH_BUYER_ASSIGNMENT_INVALID", (await Refused(() => Send(new SaveBuyerAssignment(null, Database.BuyerId, Database.SupplierId, null, false,
+            null, null, null, null), companyId: Database.OtherCompanyId))).Code);
+        Assert.Equal("PURCH_PARTNER_NOT_SUPPLIER", (await Refused(() => Send(new SaveBuyerAssignment(null, Database.BuyerId, Database.CustomerId, null, false,
+            null, null, null, null)))).Code);
+        Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(new SaveBuyerAssignment(null, Database.BuyerId, Database.SupplierId, Database.ItemGroupId,
+            false, null, null, null, null)))).Code);
+        Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(new SaveBuyerAssignment(null, Database.BuyerId, Database.SupplierId, null, false, null,
+            new DateOnly(2026, 9, 1), new DateOnly(2026, 8, 1), null)))).Code);
+
+        // Alocarile unei firme nu se vad in alta, iar stergerea cere dreptul.
+        Assert.Empty(await Send(new GetBuyerAssignments(), companyId: Database.OtherCompanyId));
+        Assert.Equal("PURCH_BUYER_ASSIGNMENT_NOT_FOUND", (await Refused(() => Send(new DeleteBuyerAssignment(secondary.Id), companyId: Database.OtherCompanyId))).Code);
+        Permissions.Remove(PurchasingPermissions.BuyerManage);
+        Assert.Equal("CORE_FORBIDDEN", (await Refused(() => Send(new DeleteBuyerAssignment(secondary.Id)))).Code);
+        Permissions.Add(PurchasingPermissions.BuyerManage);
+        Assert.True(await Send(new DeleteBuyerAssignment(secondary.Id)));
+        Assert.Equal(onGroup.Id, (await Send(new GetBuyerAssignments(ItemGroupId: Database.ItemGroupId))).Single().Id);
+    }
+}

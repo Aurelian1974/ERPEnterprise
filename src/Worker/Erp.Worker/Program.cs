@@ -2,6 +2,7 @@ using Erp.Core.Application;
 using Erp.Core.Infrastructure;
 using Erp.Finance.Infrastructure;
 using Erp.Inventory.Infrastructure;
+using Erp.Purchasing.Infrastructure;
 using Erp.Core.Infrastructure.Messaging;
 using Erp.Hosting;
 using Erp.Worker.Jobs;
@@ -59,11 +60,14 @@ builder.Services.AddSingleton<Func<SqlConnection>>(() => new SqlConnection(conne
 builder.Services.AddTransient<UserAccessExpirationJob>();
 // Pipeline-ul comenzilor, ca in Erp.Host, pentru joburile care trimit comenzi in numele utilizatorului de sistem (de exemplu importul
 // extraselor din folder): licenta, validare, tranzactie, audit, outbox. Contextul e cel de sistem (AddOutboxDispatcher, mai jos).
-builder.Services.AddErpMediator(Erp.Finance.Application.FinanceApplication.Assembly, Erp.Inventory.Application.InventoryApplication.Assembly);
+builder.Services.AddErpMediator(Erp.Finance.Application.FinanceApplication.Assembly, Erp.Inventory.Application.InventoryApplication.Assembly,
+    Erp.Purchasing.Application.PurchasingApplication.Assembly);
 builder.Services.AddCoreInfrastructure(connectionString, new Erp.Core.Infrastructure.Licensing.LicenseOptions(development));
 // Finante (02.02): inchiderea automata a zilelor de casa, avansurile depasite, importul extraselor din folder.
 builder.Services.AddFinanceInfrastructure(connectionString);
 builder.Services.AddInventoryInfrastructure();
+// Achizitii (02.04): store-urile modulului, comportamentele tranzactiilor si codurile lui de eroare SQL.
+builder.Services.AddPurchasingInfrastructure();
 builder.Services.AddTransient<CompanyVersionJob>();
 // Cursurile BNR (02.01, 4.3): aceleasi adrese ca Erp.Host (Bnr:DailyUrl), clientul HTTP partajat.
 builder.Services.AddSingleton(new Erp.Bnr.BnrOptions(
@@ -78,6 +82,7 @@ builder.Services.AddOutboxDispatcher(connectionString);
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.EmailCerut, Erp.Core.Infrastructure.Data.SendEmail>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezactivat, Erp.Finance.Infrastructure.Events.CloseCashierAssignments>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Inventory.Infrastructure.Events.InitializeCompanyStock>();
+builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.ArticolModificat, Erp.Inventory.Infrastructure.Events.EnsureItemStockSettings>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.BonuriPOSSincronizate, Erp.Inventory.Infrastructure.Events.PostPosReceipts>();
 // Contarea evenimentelor Stocurilor (02.05, S3 3.6): blocul de contare trece la C2 prin IEventAccountingPort.

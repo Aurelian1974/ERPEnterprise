@@ -21,7 +21,6 @@ USING (VALUES
     (N'Finance.BalanceConfirmation', N'Finance', N'Confirmare de sold',  0),
     (N'Finance.PenaltyCalculation', N'Finance',  N'Calcul de penalități', 0),
     (N'Finance.JournalEntry',     N'Finance',    N'Notă contabilă',      0),
-    (N'Purchasing.Order',         N'Purchasing', N'Comandă furnizor',    0),
     (N'Core.Partner',             N'Core',       N'Cod partener',        0),
     (N'Core.Item',                N'Core',       N'Cod articol',         0)
 ) AS source (Code, ModuleCode, Name, IsFiscalDefault)
