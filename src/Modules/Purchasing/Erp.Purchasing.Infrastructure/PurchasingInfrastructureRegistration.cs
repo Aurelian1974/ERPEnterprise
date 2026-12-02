@@ -77,6 +77,7 @@ public static class PurchasingInfrastructureRegistration
         // Facturile de furnizor (A5.1): store-ul, calculul, sursa pentru nota de credit si NIR-ul din factura, proba de folosire a tranzactiilor.
         services.AddScoped<Application.Invoices.ISupplierInvoiceStore, Invoices.SupplierInvoiceStore>();
         services.AddScoped<Application.Invoices.SupplierInvoiceBuilder>();
+        services.AddScoped<Application.Invoices.InvoiceMatching>();
         services.AddScoped<ILinkableDocumentSource, Invoices.SupplierInvoiceLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Invoices.SupplierInvoiceUsageProbe>();
         services.AddScoped<ReceivedNotInvoiced>();
@@ -150,5 +151,6 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53405] = (ErpErrorKind.Conflict, "PURCH_INVOICE_TOTAL_MISMATCH"),
         [53407] = (ErpErrorKind.Conflict, "PURCH_INVOICE_SUPPLIER_INVALID"),
         [53416] = (ErpErrorKind.Validation, "PURCH_INVOICE_DATE_INVALID"),
+        [53419] = (ErpErrorKind.Forbidden, "PURCH_INVOICE_APPROVER_INVALID"),
     };
 }

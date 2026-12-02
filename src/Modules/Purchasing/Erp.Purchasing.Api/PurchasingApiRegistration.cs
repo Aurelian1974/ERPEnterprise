@@ -275,6 +275,26 @@ public static class PurchasingApiRegistration
             .WithName("CancelSupplierInvoice").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // Potrivirea, blocarea la plata si aprobarea facturii (A5.2, 4.4, 4.5).
+        purchasing.MapPost("/invoices/{id:long}/matches/{matchId:long}/decide", (long id, long matchId, DecideInvoiceDifference body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InvoiceId = id, MatchId = matchId }, ct))
+            .WithName("DecideInvoiceDifference").Produces<InvoiceMatchStatus>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/{id:long}/payment-block", (long id, SetSupplierInvoicePaymentBlock body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SetSupplierInvoicePaymentBlock").Produces<byte?>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/{id:long}/submit", (long id, ISender sender, CancellationToken ct) => sender.Send(new SubmitSupplierInvoice(id), ct))
+            .WithName("SubmitSupplierInvoice").Produces<byte>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/{id:long}/withdraw", (long id, ISender sender, CancellationToken ct) => sender.Send(new WithdrawSupplierInvoice(id), ct))
+            .WithName("WithdrawSupplierInvoice").Produces<byte>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/{id:long}/approval", (long id, DecideSupplierInvoiceApproval body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("DecideSupplierInvoiceApproval").Produces<byte>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
         // Returul la furnizor (A4.3, 4.11): din NIR (asistentul de generare) sau manual, validat cu iesirea din stoc la costul NIR-ului.
         purchasing.MapGet("/returns", ([AsParameters] ListSupplierReturns query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("ListSupplierReturns").Produces<IReadOnlyList<SupplierReturnRow>>().ProducesProblem(StatusCodes.Status403Forbidden);

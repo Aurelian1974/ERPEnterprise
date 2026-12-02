@@ -28,6 +28,7 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierInvoice_Save
     @Vat                 nvarchar(max),
     @Schedule            nvarchar(max),
     @RowVersion          binary(8) = NULL,
+    @Splits              nvarchar(max) = NULL,
     @ActorId             int
 AS
 BEGIN
@@ -37,6 +38,8 @@ BEGIN
     -- @Schedule = JSON {Seq, DueDate, Amount}. Valorile le calculeaza handlerul (SP-13); liniile, cotele si scadentele se inlocuiesc integral. Numarul furnizorului e obligatoriu,
     -- dublura (acelasi numar normalizat, furnizor, tip, an fiscal, fara facturile anulate si stornarile interne): 53401. Factura care nu e ciorna: 53403; linie fara
     -- varianta: 53404; data in viitor sau data contabila inaintea datei facturii: 53416; furnizor inactiv sau fara rol: 53407; lipsa: 53017; versiune diferita: 53014.
+    -- @Splits = JSON {LineNumber, CostCenterId, ProjectId, Pct, Amount, AmountRon} (A5.2, repartizarea liniilor; sumele le verifica handlerul, 53408). Potrivirile ciornei
+    -- se sterg odata cu liniile (handlerul le recalculeaza dupa salvare).
     -- Intoarce Id-ul si versiunea, iar pe al doilea set liniile (LineNumber, Id).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -123,6 +126,8 @@ BEGIN
             SupplierTotalAmount = @SupplierTotalAmount, CostCenterId = @CostCenterId, ProjectId = @ProjectId, WarehouseId = @WarehouseId, Notes = @Notes,
             ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
         WHERE Id = @Id;
+        DELETE s FROM purch.SupplierInvoiceLineSplit AS s JOIN purch.SupplierInvoiceLine AS l ON l.Id = s.LineId WHERE l.InvoiceId = @Id;
+        DELETE m FROM purch.SupplierInvoiceMatch AS m JOIN purch.SupplierInvoiceLine AS l ON l.Id = m.LineId WHERE l.InvoiceId = @Id;
         DELETE FROM purch.SupplierInvoiceLine WHERE InvoiceId = @Id;
         DELETE FROM purch.SupplierInvoiceVat WHERE InvoiceId = @Id;
         DELETE FROM purch.SupplierInvoiceSchedule WHERE InvoiceId = @Id;
@@ -141,6 +146,11 @@ BEGIN
 
     INSERT INTO purch.SupplierInvoiceSchedule (InvoiceId, Seq, DueDate, Amount)
     SELECT @Id, Seq, DueDate, Amount FROM OPENJSON(@Schedule) WITH (Seq smallint, DueDate date, Amount decimal(19,4));
+
+    INSERT INTO purch.SupplierInvoiceLineSplit (LineId, CostCenterId, ProjectId, Pct, Amount, AmountRon)
+    SELECT l.Id, x.CostCenterId, x.ProjectId, x.Pct, x.Amount, x.AmountRon
+    FROM OPENJSON(ISNULL(@Splits, N'[]')) WITH (LineNumber smallint, CostCenterId int, ProjectId int, Pct decimal(9,4), Amount decimal(19,4), AmountRon decimal(19,4)) AS x
+    JOIN purch.SupplierInvoiceLine AS l ON l.InvoiceId = @Id AND l.LineNumber = x.LineNumber;
 
     SELECT Id, RowVersion FROM purch.SupplierInvoice WHERE Id = @Id;
     SELECT LineNumber, Id AS LineId FROM purch.SupplierInvoiceLine WHERE InvoiceId = @Id ORDER BY LineNumber;

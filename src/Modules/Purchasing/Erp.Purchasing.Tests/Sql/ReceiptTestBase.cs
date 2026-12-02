@@ -39,6 +39,14 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
             "Core.TransactionType.Manage",
         ]);
         await InTransaction(services => services.GetRequiredService<IPurchaseSettingsStore>().EnsureAsync(Database.CompanyId, 1, Ct));
+        // Seriile documentelor Stocurilor (CA-ul diferențelor de preț acceptate, A5 4.4), ca la inițializarea firmei.
+        await Execute("""
+            INSERT INTO core.NumberSeries (CompanyId, BranchId, DocumentTypeId, Prefix, [Year], NextNumber, Padding, IsFiscal, IsDefault, FirstNumber, CreatedBy)
+            SELECT @CompanyId, NULL, t.Id, CONCAT(N'INV', t.Id), YEAR(SYSDATETIME()), 1, 6, 0, 1, 1, 1
+            FROM core.DocumentType AS t
+            WHERE t.ModuleCode = N'Inventory'
+              AND NOT EXISTS (SELECT 1 FROM core.NumberSeries AS s WHERE s.CompanyId = @CompanyId AND s.DocumentTypeId = t.Id AND s.[Year] = YEAR(SYSDATETIME()));
+            """, new { Database.CompanyId });
         var roles = (await QueryList<(string Code, int Id)>("SELECT Code, Id FROM core.Role")).ToDictionary(r => r.Code, r => r.Id);
         await Send(new SavePurchaseApprovalRules(ApprovalDocumentTypes.PurchaseOrder, [new ApprovalRuleInput(1, 0, 1, null, ApproverKind.Role, roles["SEF_ACHIZITII"], 1, null)]));
     }

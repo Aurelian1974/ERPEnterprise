@@ -131,13 +131,24 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
     }
 
     /// <summary>Legăturile INVOICE ale liniilor din surse (una pe linie, cantitatea de bază), în ciornă până la validare.</summary>
-    public static IReadOnlyList<LinkRequest> Links(InvoiceSave save, IReadOnlyDictionary<int, long> lineIds) =>
-        [.. save.Lines.Where(l => l.SourceLineId is not null).Select(l => new LinkRequest(new SourceLineKey(PurchaseDocumentTypes.Module, l.SourceDocumentType!,
-            l.SourceDocumentId!.Value, l.SourceLineId!.Value, PurchaseConsumptionGroups.Invoice), lineIds[l.LineNumber], l.QtyBase, null, null))];
+    /// <remarks>
+    /// Pe linia din NIR legătura consumă cel mult cantitatea recepționată încă nefacturată (MatchData): cantitatea facturată în plus rămâne diferență de potrivire
+    /// (A5 4.4), nu consum peste NIR.
+    /// </remarks>
+    public static IReadOnlyList<LinkRequest> Links(InvoiceSave save, IReadOnlyDictionary<int, long> lineIds, MatchData? data = null)
+    {
+        var open = data?.Lines.Where(l => l.ReceiptLineId is not null).ToDictionary(l => l.LineId, l => l.ReceiptOpenQtyBase ?? 0m) ?? [];
+        return [.. save.Lines.Where(l => l.SourceLineId is not null)
+            .Select(l => (Line: l, LineId: lineIds[l.LineNumber]))
+            .Select(x => (x.Line, x.LineId, Qty: open.TryGetValue(x.LineId, out var max) ? Math.Min(x.Line.QtyBase, max) : x.Line.QtyBase))
+            .Where(x => x.Qty > 0m)
+            .Select(x => new LinkRequest(new SourceLineKey(PurchaseDocumentTypes.Module, x.Line.SourceDocumentType!, x.Line.SourceDocumentId!.Value,
+                x.Line.SourceLineId!.Value, PurchaseConsumptionGroups.Invoice), x.LineId, x.Qty, null, null))];
+    }
 }
 
-internal sealed class GenerateSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, ICurrentContext context,
-    IAuditScope audit) : ICommandHandler<GenerateSupplierInvoice, SupplierInvoiceSaved>
+internal sealed class GenerateSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, InvoiceMatching matching,
+    ICurrentContext context, IAuditScope audit) : ICommandHandler<GenerateSupplierInvoice, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(GenerateSupplierInvoice request, CancellationToken cancellationToken)
     {
@@ -172,14 +183,17 @@ internal sealed class GenerateSupplierInvoiceHandler(ISupplierInvoiceStore store
             cancellationToken).ConfigureAwait(false);
         var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
         await links.ConsumeAsync(companyId, new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, written.Id), request.TransactionTypeId,
-            SupplierInvoiceBuilder.Links(save, written.LineIds), LinkState.Draft, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Purch.SupplierInvoice", written.Id, new { Generated = true, save.PartnerId, save.SupplierDocNo, Lines = save.Lines.Count, save.NetAmountRon });
-        return new SupplierInvoiceSaved(written.Id, written.RowVersion, []);
+            SupplierInvoiceBuilder.Links(save, written.LineIds, await store.GetMatchDataAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false)), LinkState.Draft,
+            cancellationToken).ConfigureAwait(false);
+        var detail = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
+        var (outcomes, status, _) = await matching.RunAsync(detail, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Purch.SupplierInvoice", written.Id, new { Generated = true, save.PartnerId, save.SupplierDocNo, Lines = save.Lines.Count, save.NetAmountRon, MatchStatus = status });
+        return new SupplierInvoiceSaved(written.Id, written.RowVersion, InvoiceMatching.Warnings(outcomes));
     }
 }
 
 internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IPurchaseOrderStore orders, IDocumentLinkService links,
-    ITransactionTypeService transactions, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveSupplierInvoice, SupplierInvoiceSaved>
+    ITransactionTypeService transactions, InvoiceMatching matching, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveSupplierInvoice, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(SaveSupplierInvoice request, CancellationToken cancellationToken)
     {
@@ -250,9 +264,22 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
 
         var save = await builder.BuildAsync(request.Id, existing?.Header.DocKind ?? SupplierInvoiceKind.Invoice, transaction.Id, partner, currency, request.Header, drafts, request.Vat,
             request.RowVersion, cancellationToken).ConfigureAwait(false);
+
+        // Repartizarea pe centre de cost (A5 4.6): lista trimisă o înlocuiește; lipsa ei păstrează repartizarea liniei existente, lista goală o șterge.
+        var splits = new List<InvoiceSplitSave>();
+        for (var i = 0; i < request.Lines.Count; i++)
+        {
+            var input = request.Lines[i];
+            var given = input.Splits ?? (input.Id is { } lid && existing?.Splits is { } old
+                ? [.. old.Where(x => x.LineId == lid).Select(x => new InvoiceSplitInput(x.CostCenterId, x.ProjectId, x.Pct, x.Amount))]
+                : null);
+            splits.AddRange(InvoiceControlRules.Splits(save.Lines[i], given, save.ExchangeRate));
+        }
+
+        save = save with { Splits = splits };
         var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
         var dest = new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, written.Id);
-        var requests = SupplierInvoiceBuilder.Links(save, written.LineIds);
+        var requests = SupplierInvoiceBuilder.Links(save, written.LineIds, await store.GetMatchDataAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false));
         if (requests.Count > 0)
         {
             await links.ConsumeAsync(companyId, dest, transaction.Id, requests, LinkState.Draft, cancellationToken).ConfigureAwait(false);
@@ -262,14 +289,19 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
             await links.DeactivateAsync(dest, cancellationToken).ConfigureAwait(false);
         }
 
-        audit.Describe("Purch.SupplierInvoice", written.Id, new { save.PartnerId, save.SupplierDocNo, Lines = save.Lines.Count, save.NetAmountRon, save.VatAmountRon });
-        return new SupplierInvoiceSaved(written.Id, written.RowVersion, []);
+        var detail = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
+        var (outcomes, status, _) = await matching.RunAsync(detail, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Purch.SupplierInvoice", written.Id, new
+        {
+            save.PartnerId, save.SupplierDocNo, Lines = save.Lines.Count, save.NetAmountRon, save.VatAmountRon, Splits = splits.Count, MatchStatus = status,
+        });
+        return new SupplierInvoiceSaved(written.Id, detail.Header.RowVersion, InvoiceMatching.Warnings(outcomes));
     }
 }
 
 internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, INumberSeriesService numbers,
-    IPurchaseSettingsProvider settingsProvider, IPurchaseSettingsStore settingsStore, IPeriodLock periods, SourceStateRefresher refresher, IOutbox outbox, ICurrentContext context,
-    TimeProvider time, IAuditScope audit) : ICommandHandler<ValidateSupplierInvoice, SupplierInvoiceValidated>
+    IPurchaseSettingsProvider settingsProvider, IPurchaseSettingsStore settingsStore, IPeriodLock periods, SourceStateRefresher refresher, InvoiceMatching matching,
+    IStockLedger ledger, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<ValidateSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ValidateSupplierInvoice request, CancellationToken cancellationToken)
     {
@@ -317,10 +349,42 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
             }
         }
 
+        // Aprobarea (A5 4.5): fără ea, validarea cere dreptul de urgență (53409); factura validată așa intră în aprobare și rămâne blocată la plată până la aprobare.
+        var approvalPending = InvoiceControlRules.ApprovalRequired(invoice, settings) && h.ApprovalStatus != 2;
+        if (approvalPending)
+        {
+            if (!context.HasPermission(PurchasingPermissions.InvoiceValidateBeforeApproval))
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.ApprovalRequired, h.ApprovalStatus == 1
+                    ? "Factura este în aprobare; validarea înainte de aprobare cere dreptul Purch.Invoice.ValidateBeforeApproval."
+                    : $"Factura fără comandă peste {settings.InvoiceApprovalWithoutOrderAboveRon:N2} lei cere aprobare înainte de validare.");
+            }
+
+            if (h.ApprovalStatus != 1)
+            {
+                await store.ApprovalAsync(companyId, h.Id, 1, null, null, context.UserId, cancellationToken).ConfigureAwait(false);
+            }
+
+            warnings.Add("Factura a fost validată înainte de aprobare; plata rămâne blocată până la aprobare.");
+        }
+
+        // Potrivirea finală (A5 4.4): diferențele peste toleranță blochează plata după PaymentBlockOnDifferences.
+        var (outcomes, matchStatus, matchData) = await matching.RunAsync(invoice, cancellationToken).ConfigureAwait(false);
+        warnings.AddRange(InvoiceMatching.Warnings(outcomes));
+        var blockReason = InvoiceControlRules.BlockReason(settings, matchStatus, (invoice.Matches ?? []).Select(m => m.Decision), approvalPending, null);
+
         await settingsStore.EnsureAsync(companyId, context.UserId, cancellationToken).ConfigureAwait(false);
         var documentType = h.DocKind == SupplierInvoiceKind.CreditNote ? PurchaseDocumentTypes.SupplierCreditNote : PurchaseDocumentTypes.SupplierInvoice;
         var number = (await numbers.NextAsync(companyId, documentType, h.AccountingDate, cancellationToken).ConfigureAwait(false)).Formatted;
-        await store.ValidateAsync(companyId, h.Id, number, OrderDays.Today(time), null, context.UserId, cancellationToken).ConfigureAwait(false);
+        await store.ValidateAsync(companyId, h.Id, number, OrderDays.Today(time), blockReason, context.UserId, cancellationToken).ConfigureAwait(false);
+
+        // Diferențele de preț în toleranță se acceptă automat: o corecție CA mică, grupată pe factură, pe rândurile de urmărire ale NIR-urilor.
+        var tolerance = InvoiceControlRules.ToleranceTargets(outcomes, matchData.Tracking);
+        if (tolerance.Count > 0)
+        {
+            await ledger.AdjustInboundCostAsync(new InboundCostAdjustmentRequest(companyId, InboundCostSourceKind.InvoicePriceDifference, h.Id, h.AccountingDate,
+                tolerance.Sum(t => t.ManualAmountRon ?? 0m), AllocationBasis.Manual, tolerance, true), cancellationToken).ConfigureAwait(false);
+        }
 
         var dest = new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, h.Id);
         await links.ActivateAsync(dest, cancellationToken).ConfigureAwait(false);
@@ -329,7 +393,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
 
         var validated = await store.GetAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(validated, number, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
-        audit.Describe("Purch.SupplierInvoice", h.Id, new { Number = number, validated.Header.TotalAmountRon, Warnings = warnings.Count });
+        audit.Describe("Purch.SupplierInvoice", h.Id, new { Number = number, validated.Header.TotalAmountRon, Warnings = warnings.Count, MatchStatus = matchStatus, blockReason });
         return new SupplierInvoiceValidated(h.Id, number, validated.Header.TotalAmountRon, validated.Header.PaymentBlockReason, warnings, validated.Header.RowVersion);
     }
 }
@@ -409,7 +473,30 @@ public static class SupplierInvoiceRules
                 // Serviciu sau cheltuială: partea nedeductibilă a TVA-ului merge pe cheltuială (A5 4.7, DeductiblePct).
                 var nonDeductible = reverse ? 0m : line.VatAmount - deductible;
                 var nonDeductibleRon = reverse ? 0m : line.VatAmountRon - deductibleRon;
-                components.Add(Component("Net", line.NetAmount + nonDeductible, line.NetAmountRon + nonDeductibleRon));
+                var parts = (invoice.Splits ?? []).Where(s => s.LineId == line.Id).ToList();
+                if (parts.Count == 0 || line.NetAmountRon == 0m)
+                {
+                    components.Add(Component("Net", line.NetAmount + nonDeductible, line.NetAmountRon + nonDeductibleRon));
+                }
+                else
+                {
+                    // Repartizarea (A5 4.6): cheltuiala pe fiecare centru de cost sau proiect, după valoarea în lei a părții; ultima parte ia restul.
+                    decimal leftDoc = line.NetAmount + nonDeductible, leftRon = line.NetAmountRon + nonDeductibleRon;
+                    for (var i = 0; i < parts.Count; i++)
+                    {
+                        var last = i == parts.Count - 1;
+                        var ratio = parts[i].AmountRon / line.NetAmountRon;
+                        var ron = last ? leftRon : decimal.Round((line.NetAmountRon + nonDeductibleRon) * ratio, 2, MidpointRounding.AwayFromZero);
+                        var doc = last ? leftDoc : decimal.Round((line.NetAmount + nonDeductible) * ratio, 2, MidpointRounding.AwayFromZero);
+                        components.Add(Component("Net", doc, ron) with
+                        {
+                            CostCenterId = parts[i].CostCenterId ?? line.CostCenterId ?? h.CostCenterId, ProjectId = parts[i].ProjectId ?? line.ProjectId ?? h.ProjectId,
+                        });
+                        leftRon -= ron;
+                        leftDoc -= doc;
+                    }
+                }
+
                 if (!reverse && deductibleRon != 0m)
                 {
                     components.Add(Component("Vat", deductible, deductibleRon));
@@ -448,7 +535,7 @@ public static class SupplierInvoiceRules
             h.VatAmount, h.VatAmountRon, h.IsVatOnCollection, h.DocKind == SupplierInvoiceKind.CreditNote, h.ReversedInvoiceId, h.DocKind == SupplierInvoiceKind.Advance,
             [.. invoice.Schedule.Select(s => new InvoiceDueDate(s.DueDate, s.Amount))], h.CostCenterId, h.ProjectId, (EInvoiceStatus)h.EInvoiceStatus, h.EInvoiceIndexNo)
         {
-            Accounting = Accounting(invoice, number), CompanyId = companyId, CorrelationId = correlationId,
+            Accounting = Accounting(invoice, number), CompanyId = companyId, CorrelationId = correlationId, IsBlockedForPayment = h.PaymentBlockReason is not null,
         };
     }
 }

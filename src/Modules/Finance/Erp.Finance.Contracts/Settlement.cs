@@ -60,7 +60,16 @@ public sealed record FacturaFurnizorValidata(long InvoiceId, int PartnerId, stri
     public string? IndexCurrencyCode { get; init; }
 
     public decimal? IndexedAmount { get; init; }
+
+    /// <summary>Partida se creeaza blocata la plata (Achizitii A5 4.4, 4.5: diferente de potrivire nedecise, aprobare in curs); extensie aditiva a contractului v1.</summary>
+    public bool IsBlockedForPayment { get; init; }
 }
+
+/// <summary>
+/// Blocarea sau deblocarea la plata a unei facturi de furnizor dupa validare (Achizitii A5 4.4: decizia pe diferente, nota de credit asteptata). Reason: 1 diferente nedecise,
+/// 2 aprobare in curs, 3 nota de credit asteptata, 4 manual. Consumator: F3 (partida facturii, IsBlockedForPayment).
+/// </summary>
+public sealed record PlataFacturiiFurnizorBlocata(long InvoiceId, bool IsBlocked, byte? Reason) : IntegrationEvent;
 
 /// <summary>O parte a unei alocari, in evenimentul AlocareInregistrata (F3 5.1).</summary>
 public sealed record AllocatedOpenItem(long Id, string SourceDocumentType, long SourceDocumentId, string CurrencyCode, decimal ExchangeRate);

@@ -411,6 +411,7 @@ Proceduri: `purch.usp_EInvoiceInbox_Import` (idempotent pe index, liniile din TV
 | 53416 | `PURCH_INVOICE_DATE_INVALID` | 400 | Data facturii în viitor sau data contabilă înaintea datei facturii |
 | 53417 | `PURCH_INBOX_PARTNER_UNKNOWN` | 409 | Înregistrarea unui element din inbox fără partener creat |
 | 53418 | `PURCH_INVOICE_VAT_TYPE_LOCKED` | 403 | Schimbarea tipului de operațiune TVA fără `Purch.Invoice.EditVat` |
+| 53419 | `PURCH_INVOICE_APPROVER_INVALID` | 403 | Aprobarea facturii de către autor, de cel care a trimis-o sau de alt utilizator decât responsabilul centrului de cost |
 
 ## 8. Permisiuni și roluri
 

@@ -10,7 +10,7 @@ BEGIN
            i.SupplierDocNo, i.DocumentDate, i.ReceivedDate, i.AccountingDate, i.CurrencyCode, i.ExchangeRate, i.ExchangeRateDate, i.IsVatOnCollection, i.IsReverseCharge,
            i.EInvoiceStatus, i.EInvoiceIndexNo, i.ReversedInvoiceId, i.IsInternalReversal, i.MatchStatus, i.ApprovalStatus, i.PaymentBlockReason, i.[Status],
            i.NetAmount, i.VatAmount, i.TotalAmount, i.NetAmountRon, i.VatAmountRon, i.TotalAmountRon, i.SupplierTotalAmount, i.CostCenterId, i.ProjectId, i.WarehouseId,
-           i.ReceiptId, i.Notes, i.ValidatedAt, i.CreatedBy, i.RowVersion
+           i.ReceiptId, i.Notes, i.ValidatedAt, i.CreatedBy, i.RowVersion, i.RequiredApprovalLevel, i.CurrentApprovalLevel, i.SubmittedBy
     FROM purch.SupplierInvoice AS i
     JOIN core.TransactionType AS t ON t.Id = i.TransactionTypeId
     JOIN core.Partner AS p ON p.Id = i.PartnerId
@@ -43,4 +43,20 @@ BEGIN
     JOIN purch.SupplierInvoice AS i ON i.Id = s.InvoiceId
     WHERE s.InvoiceId = @Id AND i.CompanyId = @CompanyId
     ORDER BY s.Seq;
+
+    -- Repartizarile si potrivirea liniilor (A5.2).
+    SELECT x.LineId, x.CostCenterId, x.ProjectId, x.Pct, x.Amount, x.AmountRon
+    FROM purch.SupplierInvoiceLineSplit AS x
+    JOIN purch.SupplierInvoiceLine AS l ON l.Id = x.LineId
+    JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId
+    WHERE l.InvoiceId = @Id AND i.CompanyId = @CompanyId
+    ORDER BY l.LineNumber, x.Id;
+
+    SELECT m.Id, m.LineId, m.OrderLineId, m.ReceiptLineId, m.MatchedQty, m.OrderPrice, m.ReceiptPrice, m.InvoicePrice, m.QtyDiff, m.PriceDiffAmountRon, m.Result,
+           m.Decision, m.Reason, m.DecidedBy, m.DecidedAt, m.LandedCostId
+    FROM purch.SupplierInvoiceMatch AS m
+    JOIN purch.SupplierInvoiceLine AS l ON l.Id = m.LineId
+    JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId
+    WHERE l.InvoiceId = @Id AND i.CompanyId = @CompanyId
+    ORDER BY l.LineNumber;
 END;

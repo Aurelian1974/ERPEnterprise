@@ -106,3 +106,33 @@ JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = x.Pri
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = x.Component);
 
+
+-- Diferenta acceptata pe factura de furnizor (A5 4.4; DiferentaFacturaFurnizorAcceptata): cantitatea facturata in plus, fara nota de credit, pe cheltuiala
+-- („6xx = 408”, componenta Expense, cheltuiala dupa articol, pe centrul de cost al liniei) si, fara Stocuri licentiate, diferenta de pret pe marfa („371 = 408”,
+-- componenta StockDirect); cu Stocurile, diferenta de pret o conteaza documentul CA (CostStocAjustat). Jurnalul facturilor de furnizor.
+DECLARE @DifferenceModel TABLE (EventType varchar(80));
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+OUTPUT inserted.EventType INTO @DifferenceModel
+SELECT 'DiferentaFacturaFurnizorAcceptata', N'Diferență acceptată pe factura de furnizor', pm.JournalId, 1, 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'FacturaFurnizorValidata' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = 'DiferentaFacturaFurnizorAcceptata');
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM @DifferenceModel AS n
+JOIN fin.PostingModel AS pm ON pm.EventType = n.EventType;
+
+DECLARE @DifferenceLines TABLE (LineNumber int, Component varchar(40), Side tinyint, AccountKey varchar(40), DefaultCode nvarchar(20), CopyDimensions tinyint);
+INSERT INTO @DifferenceLines VALUES
+    (1, 'Expense',     1, 'Expense',                  N'628', 60),
+    (2, 'Expense',     2, 'GoodsReceivedNotInvoiced', N'408', 0),
+    (3, 'StockDirect', 1, 'Stock',                    N'371', 16),
+    (4, 'StockDirect', 2, 'GoodsReceivedNotInvoiced', N'408', 0);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, l.LineNumber, l.Component, NULL, l.Side, l.AccountKey, a.Id, l.CopyDimensions, N'{DocumentNumber}'
+FROM @DifferenceLines AS l
+JOIN @DifferenceModel AS n ON 1 = 1
+JOIN fin.PostingModel AS pm ON pm.EventType = n.EventType
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = l.DefaultCode;
