@@ -89,19 +89,42 @@ public sealed record SourceDocumentRow(long DocumentId, string Number, DateOnly 
 
 /// <summary>
 /// O linie a documentului sursa, cu starea documentului: cantitatea (UM de baza) si valorile din care se calculeaza disponibilul.
-/// Pentru sursele pe antet, LineId e gol si randul poarta valorile documentului.
+/// Pentru sursele pe antet, LineId e gol si randul poarta valorile documentului. Label (cod si denumire) si Unit sunt pentru asistentul de
+/// generare (3.6.4, pasul 3).
 /// </summary>
-public sealed record SourceLineRow(long DocumentId, long? LineId, byte DocumentStatus, decimal? Qty, decimal? Amount, decimal? AmountRon);
+public sealed record SourceLineRow(long DocumentId, long? LineId, byte DocumentStatus, decimal? Qty, decimal? Amount, decimal? AmountRon,
+    string? Label = null, string? Unit = null);
 
 /// <summary>Implementat de modulul care detine documentul sursa (3.6.2): cantitatea liniei sursa nu sta in core.</summary>
 public interface ILinkableDocumentSource
 {
+    /// <summary>Modulul care detine documentul (ca in SourceLineKey.Module), de exemplu „purch”.</summary>
+    string Module { get; }
+
     string DocumentType { get; }
 
     Task<IReadOnlyList<SourceDocumentRow>> FindAvailableAsync(SourceQuery query, CancellationToken ct);
 
     /// <summary>Liniile documentelor date ale firmei; documentele altei firme lipsesc din rezultat.</summary>
     Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct);
+}
+
+/// <summary>Comportamentele declarate de module (3.6, regula 2), dupa codul lor.</summary>
+public interface ITransactionBehaviorCatalog
+{
+    ITransactionBehavior? Find(string behavior);
+
+    IReadOnlyCollection<ITransactionBehavior> All { get; }
+}
+
+/// <summary>
+/// Spune daca un modul are documente create cu o tranzactie. Nucleul stie doar de legaturile (core.DocumentLink); documentele fara sursa
+/// (NIR manual) sunt in schemele modulelor, deci fiecare modul isi inregistreaza proba. O tranzactie folosita nu-si schimba comportamentul (50047).
+/// </summary>
+public interface ITransactionUsageProbe
+{
+    /// <summary>Numarul documentelor modulului create cu tranzactia data.</summary>
+    Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct);
 }
 
 public interface ITransactionTypeService

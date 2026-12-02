@@ -6,6 +6,7 @@ using Erp.Core.Application.Me;
 using Erp.Core.Application.NumberSeries;
 using Erp.Core.Application.Organization;
 using Erp.Core.Application.Partners;
+using Erp.Core.Application.Documents;
 using Erp.Core.Application.Precision;
 using Erp.Core.Application.Anaf;
 using Erp.Core.Application.Settings;
@@ -63,6 +64,7 @@ public static class CoreApiRegistration
         MapExchangeRates(core);
         MapDimensions(core);
         MapPrecision(core);
+        MapTransactionTypes(core);
         MapAudit(core);
         MapEmployees(core);
         MapLicense(core);
@@ -392,6 +394,32 @@ public static class CoreApiRegistration
         core.MapPut("/precision-policies/{id:int}", (int id, SavePrecisionPolicy body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("UpdatePrecisionPolicy").Saves();
+    }
+
+    // Configurare › Documente › Tranzactii (02.01, 3.6; a1-01) si asistentul de generare comun (3.6.4; a1-02).
+    private static void MapTransactionTypes(RouteGroupBuilder core)
+    {
+        core.MapGet("/transaction-types", (ISender sender, CancellationToken ct) => sender.Send(new GetTransactionTypes(), ct))
+            .WithName("GetTransactionTypes").Produces<TransactionsPageDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPost("/transaction-types", (SaveTransactionType body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CopyTransactionType").Saves();
+        core.MapPut("/transaction-types/{id:int}", (int id, SaveTransactionType body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id, CopiedFromId = null }, ct))
+            .WithName("UpdateTransactionType").Saves();
+
+        core.MapGet("/document-generation/transactions", ([AsParameters] ListTransactionsForDocument query, ISender sender, CancellationToken ct) =>
+                sender.Send(query, ct))
+            .WithName("ListTransactionsForDocument").Produces<IReadOnlyList<TransactionTypeDto>>().ProducesValidationProblem();
+        core.MapGet("/document-generation/transactions/{id:int}", (int id, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetTransactionForGeneration(id), ct))
+            .WithName("GetTransactionForGeneration").Produces<TransactionTypeDto>().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/document-generation/sources", ([AsParameters] FindGenerationSources query, ISender sender, CancellationToken ct) =>
+                sender.Send(query, ct))
+            .WithName("FindGenerationSources").Produces<IReadOnlyList<SourceDocumentRow>>().ProducesProblem(StatusCodes.Status409Conflict);
+        core.MapPost("/document-generation/lines", (GetGenerationLines body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GetGenerationLines").Produces<IReadOnlyList<GenerationLineDto>>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     // Configurare › Audit (02.01, 11; macheta 07h): jurnalul de audit si de autentificari, doar citire; Istoricul fisei firmei.

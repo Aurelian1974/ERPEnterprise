@@ -190,6 +190,7 @@ export const routes = [
       { path: 'admin/config/cursuri', element: <ConfigPage /> },
       { path: 'admin/config/dimensiuni', element: <ConfigPage /> },
       { path: 'admin/config/precizie', element: <ConfigPage /> },
+      { path: 'admin/config/tranzactii', element: <ConfigPage /> },
       { path: 'admin/config/audit', element: <ConfigPage /> },
       { path: 'admin/config/dubluri', element: <ConfigPage /> },
       { path: 'admin/config/atribute', element: <ConfigPage /> },

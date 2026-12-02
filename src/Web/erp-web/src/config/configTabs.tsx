@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  ArrowLeftRight, BarChart3, BookOpen, Boxes, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
+  ArrowLeftRight, ArrowRightLeft, BarChart3, BookOpen, Boxes, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
   Scale, ScanBarcode, Settings, Shapes, ShieldCheck, SlidersHorizontal, Upload, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 import type { CurrentUser } from '../api/session';
@@ -15,6 +15,7 @@ import { PrecisionTab } from '../precision/PrecisionTab';
 import { StockCountTab, StockCustomersTab, StockGeneralTab, StockLotsTab, StockReasonsTab, StockReportsTab } from '../inventory/StockConfigTabs';
 import { ExchangeRatesTab } from '../rates/ExchangeRatesTab';
 import { RolesTab } from '../roles/RolesTab';
+import { TransactionsTab } from '../transactions/TransactionsTab';
 import { AddressTypesTab } from './AddressTypesTab';
 import { AttributesTab } from './AttributesTab';
 import { DuplicatesTab } from './DuplicatesTab';
@@ -53,6 +54,7 @@ const inventory = (user: CurrentUser) => user.modules.includes('Inventory') && h
 export const CONFIG_TABS: readonly ConfigTab[] = [
   { slug: 'serii', family: 'documents', icon: Hash, label: 'config.tab.series', allowed: (u) => has(u, 'Core.NumberSeries.Manage'), render: (u) => <SeriesTab user={u} /> },
   { slug: 'precizie', family: 'documents', icon: Ruler, label: 'config.tab.precision', allowed: (u) => has(u, 'Core.Precision.Manage'), render: () => <PrecisionTab /> },
+  { slug: 'tranzactii', family: 'documents', icon: ArrowRightLeft, label: 'config.tab.transactions', allowed: (u) => has(u, 'Core.TransactionType.Manage'), render: (u) => <TransactionsTab user={u} /> },
 
   { slug: 'nomenclatoare', family: 'nomenclature', icon: BookOpen, label: 'config.tab.nomenclatures', allowed: (u) => has(u, 'Core.Nomenclature.Manage'), render: () => <NomenclaturesTab /> },
   { slug: 'cursuri', family: 'nomenclature', icon: ArrowLeftRight, label: 'config.tab.rates', allowed: (u) => has(u, 'Core.Nomenclature.Manage', 'Core.ExchangeRate.ManageManual'), render: (u) => <ExchangeRatesTab user={u} /> },

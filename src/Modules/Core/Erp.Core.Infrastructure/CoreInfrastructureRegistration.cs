@@ -29,6 +29,8 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<INumberSeriesService, Organization.NumberSeriesService>();
         // Tranzactii si legaturi intre documente (3.6); modulele inregistreaza ITransactionBehavior ca singleton si ILinkableDocumentSource.
         services.TryAddSingleton<Documents.TransactionBehaviorCatalog>();
+        services.TryAddSingleton<ITransactionBehaviorCatalog>(sp => sp.GetRequiredService<Documents.TransactionBehaviorCatalog>());
+        services.AddScoped<Application.Documents.ITransactionTypeAdminStore, Documents.TransactionTypeAdminStore>();
         services.AddScoped<ITransactionTypeService, Documents.TransactionTypeService>();
         services.AddScoped<IDocumentLinkService, Documents.DocumentLinkService>();
         services.AddScoped<IDocumentStatusLog, Documents.DocumentStatusLog>();

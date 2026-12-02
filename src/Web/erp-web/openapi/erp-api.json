@@ -9003,6 +9003,417 @@
         }
       }
     },
+    "/api/core/transaction-types": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetTransactionTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionsPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "CopyTransactionType",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTransactionType"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/transaction-types/{id}": {
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "UpdateTransactionType",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTransactionType"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/document-generation/transactions": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "ListTransactionsForDocument",
+        "parameters": [
+          {
+            "name": "DocumentType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TransactionTypeDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/document-generation/transactions/{id}": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetTransactionForGeneration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionTypeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/document-generation/sources": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "FindGenerationSources",
+        "parameters": [
+          {
+            "name": "TransactionTypeId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "SourceDocumentType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "PartnerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "WarehouseId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "CurrencyCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SourceDocumentRow"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/document-generation/lines": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetGenerationLines",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GetGenerationLines"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GenerationLineDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/core/audit": {
       "get": {
         "tags": [
@@ -52350,6 +52761,102 @@
           }
         }
       },
+      "GenerationLineDto": {
+        "required": [
+          "documentId",
+          "lineId",
+          "label",
+          "unit",
+          "total",
+          "consumed",
+          "inDraft",
+          "closed",
+          "available",
+          "maxTakeable",
+          "overTolerancePct"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "consumed": {
+            "type": "number",
+            "format": "double"
+          },
+          "inDraft": {
+            "type": "number",
+            "format": "double"
+          },
+          "closed": {
+            "type": "number",
+            "format": "double"
+          },
+          "available": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxTakeable": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "overTolerancePct": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "GetGenerationLines": {
+        "required": [
+          "transactionTypeId",
+          "sourceDocumentType",
+          "documentIds"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionTypeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sourceDocumentType": {
+            "type": "string"
+          },
+          "documentIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
       "GlAccountDetailDto": {
         "required": [
           "id",
@@ -56514,6 +57021,12 @@
             "format": "date-time"
           }
         }
+      },
+      "LinkLevel": {
+        "type": "integer"
+      },
+      "LinkMeasure": {
+        "type": "integer"
       },
       "LocationLevelDto": {
         "required": [
@@ -71206,6 +71719,118 @@
           }
         }
       },
+      "SaveTransactionType": {
+        "required": [
+          "id",
+          "copiedFromId",
+          "companyId",
+          "documentType",
+          "behavior",
+          "code",
+          "name",
+          "overTolerancePct",
+          "allowManualLines",
+          "allowCostCenter",
+          "postingFlags",
+          "defaultsJson",
+          "description",
+          "isActive",
+          "sortOrder",
+          "sources",
+          "roles",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "copiedFromId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "companyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "behavior": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "overTolerancePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "allowManualLines": {
+            "type": "boolean"
+          },
+          "allowCostCenter": {
+            "type": "boolean"
+          },
+          "postingFlags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultsJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionSourceInput"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionRoleDto"
+            }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "SaveTreasuryAccount": {
         "required": [
           "id",
@@ -73226,6 +73851,92 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "SourceDocumentRow": {
+        "required": [
+          "documentId",
+          "number",
+          "documentDate",
+          "status",
+          "partnerId",
+          "partnerName",
+          "currencyCode"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currencyCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SourceSpec": {
+        "required": [
+          "sourceDocumentType",
+          "isPrimary",
+          "level",
+          "measure",
+          "defaultStatuses",
+          "allowedFilters"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceDocumentType": {
+            "type": "string"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/LinkLevel"
+          },
+          "measure": {
+            "$ref": "#/components/schemas/LinkMeasure"
+          },
+          "defaultStatuses": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          },
+          "allowedFilters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -75920,6 +76631,500 @@
       },
       "TrackingMode": {
         "type": "integer"
+      },
+      "TransactionAdminDto": {
+        "required": [
+          "id",
+          "companyId",
+          "companyName",
+          "module",
+          "documentType",
+          "behavior",
+          "behaviorKnown",
+          "code",
+          "name",
+          "mode",
+          "consumptionGroup",
+          "overTolerancePct",
+          "limitsConsumption",
+          "allowManualLines",
+          "allowCostCenter",
+          "postingFlags",
+          "defaultsJson",
+          "description",
+          "isSystem",
+          "isActive",
+          "sortOrder",
+          "copiedFromId",
+          "copiedFromCode",
+          "usedDocuments",
+          "sources",
+          "roles",
+          "createdAt",
+          "modifiedAt",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "companyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "companyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "module": {
+            "type": "string"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "behavior": {
+            "type": "string"
+          },
+          "behaviorKnown": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TransactionMode"
+          },
+          "consumptionGroup": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "overTolerancePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "limitsConsumption": {
+            "type": "boolean"
+          },
+          "allowManualLines": {
+            "type": "boolean"
+          },
+          "allowCostCenter": {
+            "type": "boolean"
+          },
+          "postingFlags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultsJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isSystem": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "copiedFromId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "copiedFromCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usedDocuments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionSourceAdminDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionRoleDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modifiedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "TransactionBehaviorDto": {
+        "required": [
+          "behavior",
+          "module",
+          "documentType",
+          "mode",
+          "consumptionGroup",
+          "sources",
+          "allowedDefaults",
+          "forbidsTolerance",
+          "limitsConsumption"
+        ],
+        "type": "object",
+        "properties": {
+          "behavior": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TransactionMode"
+          },
+          "consumptionGroup": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceSpec"
+            }
+          },
+          "allowedDefaults": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "forbidsTolerance": {
+            "type": "boolean"
+          },
+          "limitsConsumption": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TransactionMode": {
+        "type": "integer"
+      },
+      "TransactionRoleDto": {
+        "required": [
+          "roleId",
+          "isDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TransactionRoleOptionDto": {
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TransactionSourceAdminDto": {
+        "required": [
+          "sourceDocumentType",
+          "isPrimary",
+          "level",
+          "measure",
+          "allowedStatuses",
+          "filterCode",
+          "isRequired"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceDocumentType": {
+            "type": "string"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/LinkLevel"
+          },
+          "measure": {
+            "$ref": "#/components/schemas/LinkMeasure"
+          },
+          "allowedStatuses": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          },
+          "filterCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isRequired": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TransactionSourceDto": {
+        "required": [
+          "sourceDocumentType",
+          "isPrimary",
+          "level",
+          "measure",
+          "allowedStatuses",
+          "filterCode",
+          "isRequired"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceDocumentType": {
+            "type": "string"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/LinkLevel"
+          },
+          "measure": {
+            "$ref": "#/components/schemas/LinkMeasure"
+          },
+          "allowedStatuses": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          },
+          "filterCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isRequired": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TransactionSourceInput": {
+        "required": [
+          "sourceDocumentType",
+          "allowedStatuses",
+          "filterCode"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceDocumentType": {
+            "type": "string"
+          },
+          "allowedStatuses": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          },
+          "filterCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TransactionsPageDto": {
+        "required": [
+          "transactions",
+          "behaviors",
+          "roles"
+        ],
+        "type": "object",
+        "properties": {
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionAdminDto"
+            }
+          },
+          "behaviors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionBehaviorDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionRoleOptionDto"
+            }
+          }
+        }
+      },
+      "TransactionTypeDto": {
+        "required": [
+          "id",
+          "companyId",
+          "module",
+          "documentType",
+          "behavior",
+          "code",
+          "name",
+          "mode",
+          "consumptionGroup",
+          "overTolerancePct",
+          "allowManualLines",
+          "allowCostCenter",
+          "postingFlags",
+          "isActive",
+          "limitsConsumption",
+          "defaultsJson",
+          "isDefault",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "companyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "module": {
+            "type": "string"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "behavior": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TransactionMode"
+          },
+          "consumptionGroup": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "overTolerancePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "allowManualLines": {
+            "type": "boolean"
+          },
+          "allowCostCenter": {
+            "type": "boolean"
+          },
+          "postingFlags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "limitsConsumption": {
+            "type": "boolean"
+          },
+          "defaultsJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionSourceDto"
+            }
+          }
+        }
       },
       "TransitItemDto": {
         "required": [

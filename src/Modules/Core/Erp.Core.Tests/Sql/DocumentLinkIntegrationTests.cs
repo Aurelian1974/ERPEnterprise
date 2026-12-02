@@ -452,6 +452,8 @@ public sealed class DocumentLinkIntegrationTests(DocumentLinkDatabase database) 
     {
         public List<(int CompanyId, SourceLineRow Row)> Lines { get; } = [];
 
+        public string Module => "purch";
+
         public string DocumentType => documentType;
 
         public void Add(int companyId, SourceLineRow row)

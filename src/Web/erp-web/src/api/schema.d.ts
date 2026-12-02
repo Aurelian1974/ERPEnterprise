@@ -1909,6 +1909,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/transaction-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetTransactionTypes"];
+        put?: never;
+        post: operations["CopyTransactionType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/transaction-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateTransactionType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/document-generation/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListTransactionsForDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/document-generation/transactions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetTransactionForGeneration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/document-generation/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FindGenerationSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/document-generation/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GetGenerationLines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/audit": {
         parameters: {
             query?: never;
@@ -10781,6 +10877,34 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        GenerationLineDto: {
+            /** Format: int64 */
+            documentId: number;
+            /** Format: int64 */
+            lineId: null | number;
+            label: null | string;
+            unit: null | string;
+            /** Format: double */
+            total: number;
+            /** Format: double */
+            consumed: number;
+            /** Format: double */
+            inDraft: number;
+            /** Format: double */
+            closed: number;
+            /** Format: double */
+            available: number;
+            /** Format: double */
+            maxTakeable: null | number;
+            /** Format: double */
+            overTolerancePct: number;
+        };
+        GetGenerationLines: {
+            /** Format: int32 */
+            transactionTypeId: number;
+            sourceDocumentType: string;
+            documentIds: number[];
+        };
         GlAccountDetailDto: {
             /** Format: int32 */
             id: number;
@@ -11862,6 +11986,8 @@ export interface components {
             /** Format: date-time */
             loadedAt: string;
         };
+        LinkLevel: number;
+        LinkMeasure: number;
         LocationLevelDto: {
             /** Format: int32 */
             id: number;
@@ -15746,6 +15872,32 @@ export interface components {
             reservationWarnDays: number;
             extras?: null | components["schemas"]["StockSettingsExtras"];
         };
+        SaveTransactionType: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            copiedFromId: null | number;
+            /** Format: int32 */
+            companyId: null | number;
+            documentType: string;
+            behavior: string;
+            code: string;
+            name: string;
+            /** Format: double */
+            overTolerancePct: number;
+            allowManualLines: boolean;
+            allowCostCenter: boolean;
+            postingFlags: string[];
+            defaultsJson: null | string;
+            description: null | string;
+            isActive: boolean;
+            /** Format: int32 */
+            sortOrder: number;
+            sources: components["schemas"]["TransactionSourceInput"][];
+            roles: components["schemas"]["TransactionRoleDto"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveTreasuryAccount: {
             /** Format: int32 */
             id: null | number;
@@ -16270,6 +16422,27 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        SourceDocumentRow: {
+            /** Format: int64 */
+            documentId: number;
+            number: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            currencyCode: null | string;
+        };
+        SourceSpec: {
+            sourceDocumentType: string;
+            isPrimary: boolean;
+            level: components["schemas"]["LinkLevel"];
+            measure: components["schemas"]["LinkMeasure"];
+            defaultStatuses: number[];
+            allowedFilters: string[];
         };
         StartHandover: {
             /** Format: int32 */
@@ -16964,6 +17137,120 @@ export interface components {
             noteTemplate: null | string;
         };
         TrackingMode: number;
+        TransactionAdminDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: null | number;
+            companyName: null | string;
+            module: string;
+            documentType: string;
+            behavior: string;
+            behaviorKnown: boolean;
+            code: string;
+            name: string;
+            mode: components["schemas"]["TransactionMode"];
+            consumptionGroup: null | string;
+            /** Format: double */
+            overTolerancePct: number;
+            limitsConsumption: boolean;
+            allowManualLines: boolean;
+            allowCostCenter: boolean;
+            postingFlags: string[];
+            defaultsJson: null | string;
+            description: null | string;
+            isSystem: boolean;
+            isActive: boolean;
+            /** Format: int32 */
+            sortOrder: number;
+            /** Format: int32 */
+            copiedFromId: null | number;
+            copiedFromCode: null | string;
+            /** Format: int32 */
+            usedDocuments: number;
+            sources: components["schemas"]["TransactionSourceAdminDto"][];
+            roles: components["schemas"]["TransactionRoleDto"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            modifiedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        TransactionBehaviorDto: {
+            behavior: string;
+            module: string;
+            documentType: string;
+            mode: components["schemas"]["TransactionMode"];
+            consumptionGroup: null | string;
+            sources: components["schemas"]["SourceSpec"][];
+            allowedDefaults: string[];
+            forbidsTolerance: boolean;
+            limitsConsumption: boolean;
+        };
+        TransactionMode: number;
+        TransactionRoleDto: {
+            /** Format: int32 */
+            roleId: number;
+            isDefault: boolean;
+        };
+        TransactionRoleOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
+        TransactionSourceAdminDto: {
+            sourceDocumentType: string;
+            isPrimary: boolean;
+            level: components["schemas"]["LinkLevel"];
+            measure: components["schemas"]["LinkMeasure"];
+            allowedStatuses: number[];
+            filterCode: null | string;
+            isRequired: boolean;
+        };
+        TransactionSourceDto: {
+            sourceDocumentType: string;
+            isPrimary: boolean;
+            level: components["schemas"]["LinkLevel"];
+            measure: components["schemas"]["LinkMeasure"];
+            allowedStatuses: number[];
+            filterCode: null | string;
+            isRequired: boolean;
+        };
+        TransactionSourceInput: {
+            sourceDocumentType: string;
+            allowedStatuses: null | number[];
+            filterCode: null | string;
+        };
+        TransactionsPageDto: {
+            transactions: components["schemas"]["TransactionAdminDto"][];
+            behaviors: components["schemas"]["TransactionBehaviorDto"][];
+            roles: components["schemas"]["TransactionRoleOptionDto"][];
+        };
+        TransactionTypeDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: null | number;
+            module: string;
+            documentType: string;
+            behavior: string;
+            code: string;
+            name: string;
+            mode: components["schemas"]["TransactionMode"];
+            consumptionGroup: null | string;
+            /** Format: double */
+            overTolerancePct: number;
+            allowManualLines: boolean;
+            allowCostCenter: boolean;
+            postingFlags: string[];
+            isActive: boolean;
+            limitsConsumption: boolean;
+            defaultsJson: null | string;
+            isDefault: boolean;
+            sources: components["schemas"]["TransactionSourceDto"][];
+        };
         TransitItemDto: {
             kind: components["schemas"]["TransitKind"];
             /** Format: int32 */
@@ -24491,6 +24778,314 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTransactionTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionsPageDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CopyTransactionType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTransactionType"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateTransactionType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTransactionType"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListTransactionsForDocument: {
+        parameters: {
+            query: {
+                DocumentType: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionTypeDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTransactionForGeneration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionTypeDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    FindGenerationSources: {
+        parameters: {
+            query: {
+                TransactionTypeId: number;
+                SourceDocumentType: string;
+                PartnerId?: number;
+                WarehouseId?: number;
+                CurrencyCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDocumentRow"][];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetGenerationLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GetGenerationLines"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationLineDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Conflict */

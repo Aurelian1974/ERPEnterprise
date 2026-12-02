@@ -313,6 +313,10 @@ public static class FakePartnerServices
         services.AddSingleton<Erp.Core.Application.Partners.IDuplicateStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Items.IItemVariantStore>(_ => throw new NotSupportedException());
         services.AddSingleton<IPrecisionService>(_ => throw new NotSupportedException());
+        services.AddSingleton<Erp.Core.Application.Documents.ITransactionTypeAdminStore>(_ => throw new NotSupportedException());
+        services.AddSingleton<ITransactionTypeService>(_ => throw new NotSupportedException());
+        services.AddSingleton<IDocumentLinkService>(_ => throw new NotSupportedException());
+        services.AddSingleton<ITransactionBehaviorCatalog>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Employees.IEmployeeStore>(_ => throw new NotSupportedException());
         services.AddSingleton<IIdentityAccountAdmin>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Anaf.IAnafVatRegistry>(new FakeAnafRegistry());

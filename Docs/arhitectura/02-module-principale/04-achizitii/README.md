@@ -22,7 +22,8 @@ Planul pașilor, aprobat pe 02.12.2026: [PLAN-ACHIZITII.md](PLAN-ACHIZITII.md). 
 
 | Pas | Conținut | Stare |
 | --- | --- | --- |
-| A0.1 | Nucleu §3.6: tranzacțiile, sursele și drepturile lor, legăturile între documente (consum cu blocare, disponibil, ciornă / activă / inactivă, drum, închiderea manuală a liniei, blocarea liniilor preluate), istoricul stărilor; erorile `50041–50048`; `Core.TransactionType.Manage`; testele din Nucleu pentru A1-A3…A6 | Implementat (ecranul și asistentul cu A0.2) |
+| A0.1 | Nucleu §3.6: tranzacțiile, sursele și drepturile lor, legăturile între documente (consum cu blocare, disponibil, ciornă / activă / inactivă, drum, închiderea manuală a liniei, blocarea liniilor preluate), istoricul stărilor; erorile `50041–50048`; `Core.TransactionType.Manage`; testele din Nucleu pentru A1-A3…A6 | Implementat |
+| A0.2 | Configurare › Documente › Tranzacții (listă, copiere, drepturi pe roluri, implicita rolului, `50047`, `50048`), asistentul de generare comun și validarea comună a comenzilor de generare | Implementat |
 
 ## Machete de ecran (`ecrane/`)
 

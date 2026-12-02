@@ -6,7 +6,7 @@ using Erp.Core.Contracts;
 namespace Erp.Core.Infrastructure.Documents;
 
 /// <summary>Comportamentele declarate de module (02.01, 3.6 regula 2), dupa codul lor; un cod declarat de doua ori e o eroare de pornire.</summary>
-public sealed class TransactionBehaviorCatalog
+public sealed class TransactionBehaviorCatalog : ITransactionBehaviorCatalog
 {
     private readonly Dictionary<string, ITransactionBehavior> behaviors;
 

@@ -24,10 +24,13 @@ public static class CoreApplicationRegistration
             config.AddOpenBehavior(typeof(ValidationBehavior<,>));
             config.AddOpenBehavior(typeof(PeriodLockBehavior<,>));
             config.AddOpenBehavior(typeof(TransactionBehavior<,>));
+            // Validarea comuna a comenzilor de generare (3.6.5): in tranzactia comenzii, doar pentru IGenerateFromSources.
+            config.AddOpenBehavior(typeof(Documents.GenerateFromSourcesBehavior<,>));
             config.AddOpenBehavior(typeof(AuditBehavior<,>));
         });
         services.AddValidatorsFromAssemblies(assemblies, ServiceLifetime.Scoped, includeInternalTypes: true);
         services.AddScoped<AuditScope>();
+        services.AddScoped<Documents.GenerationValidator>();
         services.AddScoped<Partners.PartnerSheetListsProvider>();
         services.AddScoped<Partners.DuplicateActions>();
         services.AddScoped<IAuditScope>(sp => sp.GetRequiredService<AuditScope>());
