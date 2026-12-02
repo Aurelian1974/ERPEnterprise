@@ -40,6 +40,11 @@ export interface SettingsDraft {
   readonly eInvoiceAutoDraft: boolean;
   readonly defaultReceiptWarehouseId: number | null;
   readonly orderPdfTemplateId: number | null;
+  readonly orderConfirmationRequired: boolean;
+  readonly orderConfirmationReminderDays: string;
+  readonly overdueReminderDays: string;
+  readonly orderReapprovalTolerancePct: string;
+  readonly orderSendMode: number;
   readonly rowVersion: string;
 }
 
@@ -60,6 +65,9 @@ export function draftOfSettings(s: PurchaseSettings): SettingsDraft {
     priceVarianceToleranceAmount: decimalText(s.priceVarianceToleranceAmount), qtyVarianceTolerancePct: decimalText(s.qtyVarianceTolerancePct),
     eInvoiceAutoMatch: s.eInvoiceAutoMatch, eInvoiceAutoLearn: s.eInvoiceAutoLearn, eInvoiceAutoDraft: s.eInvoiceAutoDraft,
     defaultReceiptWarehouseId: s.defaultReceiptWarehouseId, orderPdfTemplateId: s.orderPdfTemplateId, rowVersion: s.rowVersion,
+    orderConfirmationRequired: s.orderConfirmationRequired, orderConfirmationReminderDays: String(s.orderConfirmationReminderDays),
+    overdueReminderDays: String(s.overdueReminderDays), orderReapprovalTolerancePct: decimalText(s.orderReapprovalTolerancePct),
+    orderSendMode: s.orderSendMode,
   };
 }
 
@@ -72,6 +80,13 @@ export function settingsErrors(d: SettingsDraft): SettingsErrors {
     const value = parseDecimal(d[key]);
     if (Number.isNaN(value)) errors[key] = 'invalid';
     else if (value > 100) errors[key] = 'range';
+  }
+  const reapproval = parseDecimal(d.orderReapprovalTolerancePct);
+  if (Number.isNaN(reapproval)) errors.orderReapprovalTolerancePct = 'invalid';
+  else if (reapproval > 100) errors.orderReapprovalTolerancePct = 'range';
+  for (const key of ['orderConfirmationReminderDays', 'overdueReminderDays'] as const) {
+    const days = parseDecimal(d[key]);
+    if (Number.isNaN(days) || !Number.isInteger(days) || days > 255) errors[key] = 'invalid';
   }
   if (Number.isNaN(parseDecimal(d.priceVarianceToleranceAmount))) errors.priceVarianceToleranceAmount = 'invalid';
   if (d.requiresOrderAboveAmount.trim() !== '' && Number.isNaN(parseDecimal(d.requiresOrderAboveAmount))) errors.requiresOrderAboveAmount = 'invalid';
@@ -87,6 +102,9 @@ export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
     priceVarianceToleranceAmount: parseDecimal(d.priceVarianceToleranceAmount), qtyVarianceTolerancePct: parseDecimal(d.qtyVarianceTolerancePct),
     eInvoiceAutoMatch: d.eInvoiceAutoMatch, eInvoiceAutoLearn: d.eInvoiceAutoLearn, eInvoiceAutoDraft: d.eInvoiceAutoDraft,
     defaultReceiptWarehouseId: d.defaultReceiptWarehouseId, orderPdfTemplateId: d.orderPdfTemplateId, rowVersion: d.rowVersion,
+    orderConfirmationRequired: d.orderConfirmationRequired, orderConfirmationReminderDays: parseDecimal(d.orderConfirmationReminderDays),
+    overdueReminderDays: parseDecimal(d.overdueReminderDays), orderReapprovalTolerancePct: parseDecimal(d.orderReapprovalTolerancePct),
+    orderSendMode: d.orderSendMode,
   };
 }
 

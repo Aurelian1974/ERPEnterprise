@@ -42,9 +42,12 @@ public static class PurchaseOrderRules
             : (enteredPrice.Value, enteredDiscount ?? 0m, OrderPriceSource.Manual, proposed?.UnitPrice);
     }
 
-    /// <summary>Comanda cu aprobare automata pleaca singura (OrderSendMode = 2) doar daca furnizorul are canal de trimitere: email sau telefon.</summary>
-    public static bool ShouldAutoSend(byte sendMode, string? recipient, byte orderChannel) =>
-        sendMode == 2 && (orderChannel == 3 || !string.IsNullOrWhiteSpace(recipient));
+    /// <summary>Adresa la care pleaca comanda: cea de pe comanda, apoi adresa de comenzi din conditiile furnizorului, apoi emailul din fisa partenerului; null daca niciuna.</summary>
+    public static string? Recipient(string? orderEmail, string? termsEmail, string? partnerEmail) =>
+        new[] { orderEmail, termsEmail, partnerEmail }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
+
+    /// <summary>Comanda cu aprobare automata pleaca singura (OrderSendMode = 2) doar daca are adresa de email; fara adresa o marcheaza trimisa un om, dupa ce a transmis-o pe alt canal.</summary>
+    public static bool ShouldAutoSend(byte sendMode, string? recipient) => sendMode == 2 && !string.IsNullOrWhiteSpace(recipient);
 }
 
 internal sealed class ListPurchaseOrdersHandler(IPurchaseOrderStore store, ICurrentContext context, TimeProvider time) : IQueryHandler<ListPurchaseOrders, IReadOnlyList<PurchaseOrderRow>>
@@ -178,12 +181,9 @@ public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTerm
         var detail = await store.GetAsync(companyId, orderId, ct).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
         var h = detail.Header;
         var supplier = await supplierTerms.GetAsync(companyId, h.PartnerId, ct).ConfigureAwait(false);
-        var byPhone = supplier.OrderChannel == 3;
-        var recipient = h.SupplierEmail ?? supplier.OrderEmail;
-        if (!byPhone && string.IsNullOrWhiteSpace(recipient))
-        {
-            throw new ErpException(ErpErrorKind.Conflict, "PURCH_ORDER_NO_RECIPIENT", "Furnizorul nu are adresă de email pentru comenzi; completați-o pe comandă sau în condițiile lui.");
-        }
+        // Cu adresa de email (pe comanda sau in conditiile furnizorului) comanda pleaca pe email; fara ea se marcheaza doar trimisa (transmisa pe alt canal).
+        var recipient = PurchaseOrderRules.Recipient(h.SupplierEmail, supplier.OrderEmail, supplier.PartnerEmail);
+        var byEmail = !string.IsNullOrWhiteSpace(recipient);
 
         var company = await companies.GetAtAsync(companyId, h.DocDate, ct).ConfigureAwait(false);
         var warehouse = await warehouses.GetAsync(h.DeliveryWarehouseId, ct).ConfigureAwait(false);
@@ -192,7 +192,7 @@ public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTerm
         {
             var attachmentId = await attachments.SaveAsync(PurchaseDocumentTypes.PurchaseOrder, orderId, $"Comanda {number.Replace('/', '-')}.pdf", "application/pdf", pdf, ct)
                 .ConfigureAwait(false);
-            if (!byPhone)
+            if (byEmail)
             {
                 var body = $"""
                     Stimați parteneri,
@@ -224,12 +224,8 @@ public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTerm
         var detail = await store.GetAsync(companyId, orderId, ct).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
         var h = detail.Header;
         var supplier = await supplierTerms.GetAsync(companyId, h.PartnerId, ct).ConfigureAwait(false);
-        var recipient = h.SupplierEmail ?? supplier.OrderEmail;
-        var byPhone = supplier.OrderChannel == 3;
-        if (!byPhone && string.IsNullOrWhiteSpace(recipient))
-        {
-            throw new ErpException(ErpErrorKind.Conflict, "PURCH_ORDER_NO_RECIPIENT", "Furnizorul nu are adresă de email pentru comenzi; completați-o pe comandă sau în condițiile lui.");
-        }
+        var recipient = PurchaseOrderRules.Recipient(h.SupplierEmail, supplier.OrderEmail, supplier.PartnerEmail);
+        var byEmail = !string.IsNullOrWhiteSpace(recipient);
 
         var company = await companies.GetAtAsync(companyId, h.DocDate, ct).ConfigureAwait(false);
         var warehouse = await warehouses.GetAsync(h.DeliveryWarehouseId, ct).ConfigureAwait(false);
@@ -238,7 +234,7 @@ public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTerm
         {
             var attachmentId = await attachments.SaveAsync(PurchaseDocumentTypes.PurchaseOrder, orderId, $"Comanda {number.Replace('/', '-')} revizia {h.Revision}.pdf",
                 "application/pdf", pdf, ct).ConfigureAwait(false);
-            if (!byPhone)
+            if (byEmail)
             {
                 var body = $"""
                     Stimați parteneri,
@@ -266,8 +262,8 @@ public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTerm
         var detail = await store.GetAsync(companyId, orderId, ct).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
         var h = detail.Header;
         var supplier = await supplierTerms.GetAsync(companyId, h.PartnerId, ct).ConfigureAwait(false);
-        var recipient = h.SupplierEmail ?? supplier.OrderEmail;
-        if (supplier.OrderChannel == 3 || string.IsNullOrWhiteSpace(recipient))
+        var recipient = PurchaseOrderRules.Recipient(h.SupplierEmail, supplier.OrderEmail, supplier.PartnerEmail);
+        if (string.IsNullOrWhiteSpace(recipient))
         {
             return;
         }
@@ -290,7 +286,8 @@ public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTerm
     {
         var detail = await store.GetAsync(context.CompanyId, orderId, ct).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
         var data = await store.LoadLineDataAsync(context.CompanyId, detail.Header.PartnerId, [], ct).ConfigureAwait(false);
-        return PurchaseOrderRules.ShouldAutoSend(data.Settings.SendMode, detail.Header.SupplierEmail ?? data.Terms?.OrderEmail, data.Terms?.OrderChannel ?? 1)
+        var supplier = await supplierTerms.GetAsync(context.CompanyId, detail.Header.PartnerId, ct).ConfigureAwait(false);
+        return PurchaseOrderRules.ShouldAutoSend(data.Settings.SendMode, PurchaseOrderRules.Recipient(detail.Header.SupplierEmail, supplier.OrderEmail, supplier.PartnerEmail))
             ? await SendAsync(orderId, ct).ConfigureAwait(false)
             : null;
     }

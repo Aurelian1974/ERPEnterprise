@@ -28,7 +28,8 @@ public sealed record GetPurchaseSettings : IQuery<PurchaseSettingsDto>;
 public sealed record SavePurchaseSettings(bool AllowInvoiceWithReceipt, decimal ReceiptTolerancePct, decimal UnderDeliveryAutoClosePct,
     RequiresOrderPolicy RequiresOrder, decimal? RequiresOrderAboveAmount, bool BlindReceipt, byte ReceiptDateRule, decimal PriceVarianceTolerancePct,
     decimal PriceVarianceToleranceAmount, decimal QtyVarianceTolerancePct, bool EInvoiceAutoMatch, bool EInvoiceAutoLearn, bool EInvoiceAutoDraft,
-    int? DefaultReceiptWarehouseId, int? OrderPdfTemplateId, byte[] RowVersion) : ICommand<PurchasingSaved>;
+    int? DefaultReceiptWarehouseId, int? OrderPdfTemplateId, byte[] RowVersion, bool OrderConfirmationRequired = false, byte OrderConfirmationReminderDays = 2,
+    byte OverdueReminderDays = 1, decimal OrderReapprovalTolerancePct = 0m, byte OrderSendMode = 1) : ICommand<PurchasingSaved>;
 
 internal sealed class SavePurchaseSettingsValidator : AbstractValidator<SavePurchaseSettings>
 {
@@ -43,6 +44,8 @@ internal sealed class SavePurchaseSettingsValidator : AbstractValidator<SavePurc
             .WithMessage("Pragul de la care comanda e cerută nu poate fi negativ.");
         RuleFor(x => x.RequiresOrder).IsInEnum().WithMessage("Alegeți dacă se cere comanda pentru facturile cu articole stocabile.");
         RuleFor(x => x.ReceiptDateRule).InclusiveBetween((byte)1, (byte)2).WithMessage("Alegeți data NIR-ului: recepția fizică sau data facturii.");
+        RuleFor(x => x.OrderReapprovalTolerancePct).InclusiveBetween(0m, 100m).WithMessage("Toleranța de reaprobare a comenzii este între 0 și 100%.");
+        RuleFor(x => x.OrderSendMode).InclusiveBetween((byte)1, (byte)2).WithMessage("Alegeți trimiterea comenzii: la cerere sau automat după aprobare.");
         RuleFor(x => x.RowVersion).NotNull().WithMessage("Lipsește versiunea înregistrării.");
     }
 }

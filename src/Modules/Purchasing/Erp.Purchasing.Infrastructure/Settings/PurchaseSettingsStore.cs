@@ -17,7 +17,7 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
         return new PurchaseSettingsDto(r.AllowInvoiceWithReceipt, r.ReceiptTolerancePct, r.UnderDeliveryAutoClosePct, (RequiresOrderPolicy)r.RequiresOrder,
             r.RequiresOrderAboveAmount, r.BlindReceipt, r.ReceiptDateRule, r.PriceVarianceTolerancePct, r.PriceVarianceToleranceAmount,
             r.QtyVarianceTolerancePct, r.EInvoiceAutoMatch, r.EInvoiceAutoLearn, r.EInvoiceAutoDraft, r.DefaultReceiptWarehouseId, r.OrderPdfTemplateId,
-            r.RowVersion);
+            r.RowVersion, r.OrderConfirmationRequired, r.OrderConfirmationReminderDays, r.OverdueReminderDays, r.OrderReapprovalTolerancePct, r.OrderSendMode);
     }
 
     public Task EnsureAsync(int companyId, int userId, CancellationToken ct) =>
@@ -31,13 +31,15 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
             CompanyId = companyId, s.AllowInvoiceWithReceipt, s.ReceiptTolerancePct, s.UnderDeliveryAutoClosePct, RequiresOrder = (byte)s.RequiresOrder,
             s.RequiresOrderAboveAmount, s.BlindReceipt, s.ReceiptDateRule, s.PriceVarianceTolerancePct, s.PriceVarianceToleranceAmount,
             s.QtyVarianceTolerancePct, s.EInvoiceAutoMatch, s.EInvoiceAutoLearn, s.EInvoiceAutoDraft, s.DefaultReceiptWarehouseId, s.OrderPdfTemplateId,
-            s.RowVersion, UserId = userId,
+            s.RowVersion, UserId = userId, s.OrderConfirmationRequired, s.OrderConfirmationReminderDays, s.OverdueReminderDays, s.OrderReapprovalTolerancePct,
+            s.OrderSendMode,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private sealed record Row(bool AllowInvoiceWithReceipt, decimal ReceiptTolerancePct, decimal UnderDeliveryAutoClosePct, byte RequiresOrder,
         decimal? RequiresOrderAboveAmount, bool BlindReceipt, byte ReceiptDateRule, decimal PriceVarianceTolerancePct, decimal PriceVarianceToleranceAmount,
         decimal QtyVarianceTolerancePct, bool EInvoiceAutoMatch, bool EInvoiceAutoLearn, bool EInvoiceAutoDraft, int? DefaultReceiptWarehouseId,
-        int? OrderPdfTemplateId, byte[] RowVersion);
+        int? OrderPdfTemplateId, byte[] RowVersion, bool OrderConfirmationRequired, byte OrderConfirmationReminderDays, byte OverdueReminderDays,
+        decimal OrderReapprovalTolerancePct, byte OrderSendMode);
 }
 
 /// <summary>Setarile firmei pentru celelalte parti si module (A1 6): citire fara scriere, cu valorile implicite pentru firma neactivata.</summary>

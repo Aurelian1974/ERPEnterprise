@@ -12,7 +12,8 @@ public sealed record SupplierTermsDetail(int PartnerId, string PartnerName, stri
     short LeadTimeDays, decimal? MinOrderAmount, string? Incoterm, string? IncotermPlace, string? TransportModeCode, string? TransactionNatureCode,
     int? DefaultWarehouseId, int? BuyerUserId, int? DefaultOrderTransactionTypeId, int? DefaultReceiptTransactionTypeId,
     int? DefaultInvoiceTransactionTypeId, byte OrderChannel, string? OrderEmail, RequiresOrderPolicy? RequiresOrder, decimal? ReceiptTolerancePct,
-    decimal? ReceiptMinShelfLifePct, bool IsBlocked, string? BlockReason, bool IsCritical, byte? Rating, string? Notes, byte[]? RowVersion);
+    decimal? ReceiptMinShelfLifePct, bool IsBlocked, string? BlockReason, bool IsCritical, byte? Rating, string? Notes, byte[]? RowVersion,
+    bool? ConfirmationRequired = null, bool AutoEmailSupplier = true, string? PartnerEmail = null);
 
 public interface ISupplierTermsStore
 {
@@ -44,7 +45,8 @@ public sealed record SaveSupplierTerms(int PartnerId, string CurrencyCode, short
     decimal? MinOrderAmount, string? Incoterm, string? IncotermPlace, string? TransportModeCode, string? TransactionNatureCode, int? DefaultWarehouseId,
     int? BuyerUserId, int? DefaultOrderTransactionTypeId, int? DefaultReceiptTransactionTypeId, int? DefaultInvoiceTransactionTypeId, byte OrderChannel,
     string? OrderEmail, RequiresOrderPolicy? RequiresOrder, decimal? ReceiptTolerancePct, decimal? ReceiptMinShelfLifePct, bool IsBlocked,
-    string? BlockReason, bool IsCritical, byte? Rating, string? Notes, byte[]? RowVersion) : ICommand<PurchasingSaved>;
+    string? BlockReason, bool IsCritical, byte? Rating, string? Notes, byte[]? RowVersion, bool? ConfirmationRequired = null,
+    bool AutoEmailSupplier = true) : ICommand<PurchasingSaved>;
 
 internal sealed class SaveSupplierTermsValidator : AbstractValidator<SaveSupplierTerms>
 {

@@ -26,7 +26,9 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierTerms_Save
     @Rating                          tinyint = NULL,
     @Notes                           nvarchar(1000) = NULL,
     @RowVersion                      binary(8) = NULL,
-    @ActorId                         int
+    @ActorId                         int,
+    @ConfirmationRequired            bit = NULL,
+    @AutoEmailSupplier               bit = 1
 AS
 BEGIN
     -- Conditiile furnizorului (02.04, A1 3.4). RowVersion NULL = prima salvare (daca exista deja un rand: 53014); altfel versiunea trebuie sa fie cea
@@ -67,11 +69,11 @@ BEGIN
         INSERT INTO purch.SupplierTerms (CompanyId, PartnerId, CurrencyCode, PaymentTermDays, PaymentMethodId, LeadTimeDays, MinOrderAmount, Incoterm,
             IncotermPlace, TransportModeCode, TransactionNatureCode, DefaultWarehouseId, BuyerUserId, DefaultOrderTransactionTypeId,
             DefaultReceiptTransactionTypeId, DefaultInvoiceTransactionTypeId, OrderChannel, OrderEmail, RequiresOrder, ReceiptTolerancePct,
-            ReceiptMinShelfLifePct, IsBlocked, BlockReason, IsCritical, Rating, Notes, CreatedBy)
+            ReceiptMinShelfLifePct, IsBlocked, BlockReason, IsCritical, Rating, Notes, ConfirmationRequired, AutoEmailSupplier, CreatedBy)
         VALUES (@CompanyId, @PartnerId, @CurrencyCode, @PaymentTermDays, @PaymentMethodId, @LeadTimeDays, @MinOrderAmount, @Incoterm,
             @IncotermPlace, @TransportModeCode, @TransactionNatureCode, @DefaultWarehouseId, @BuyerUserId, @DefaultOrderTransactionTypeId,
             @DefaultReceiptTransactionTypeId, @DefaultInvoiceTransactionTypeId, @OrderChannel, @OrderEmail, @RequiresOrder, @ReceiptTolerancePct,
-            @ReceiptMinShelfLifePct, @IsBlocked, @BlockReason, @IsCritical, @Rating, @Notes, @ActorId);
+            @ReceiptMinShelfLifePct, @IsBlocked, @BlockReason, @IsCritical, @Rating, @Notes, @ConfirmationRequired, @AutoEmailSupplier, @ActorId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -84,6 +86,7 @@ BEGIN
             DefaultInvoiceTransactionTypeId = @DefaultInvoiceTransactionTypeId, OrderChannel = @OrderChannel, OrderEmail = @OrderEmail,
             RequiresOrder = @RequiresOrder, ReceiptTolerancePct = @ReceiptTolerancePct, ReceiptMinShelfLifePct = @ReceiptMinShelfLifePct,
             IsBlocked = @IsBlocked, BlockReason = @BlockReason, IsCritical = @IsCritical, Rating = @Rating, Notes = @Notes,
+            ConfirmationRequired = @ConfirmationRequired, AutoEmailSupplier = @AutoEmailSupplier,
             ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
         WHERE Id = @Id AND RowVersion = @RowVersion;
 

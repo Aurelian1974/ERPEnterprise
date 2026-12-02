@@ -3667,3 +3667,91 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .purchasing-page .form-grid label.wide {
   grid-column: 1 / -1;
 }
+
+/* Achizitii › Comenzi (A3): cartonase de vedere, link-uri din tabele si bara de cautare. */
+.purchasing-page .kpi.link-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.purchasing-page .kpi.link-card:hover {
+  border-color: var(--accent);
+}
+
+.purchasing-page .kpi.link-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.purchasing-page .kpi.link-card .kpi-value {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.purchasing-page table.simple .link-button {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.purchasing-page table.simple .link-button:hover {
+  text-decoration: underline;
+}
+
+.purchasing-page .toolbar-row .search {
+  flex: 0 1 280px;
+  min-width: 200px;
+}
+
+.purchasing-page .toolbar-row .chips-row {
+  flex: 1 1 auto;
+}
+
+/* Fisa comenzii (A3): cartonase de valori compacte, butoane uniforme si cifre aliniate la dreapta. */
+.purchasing-page .order-head .kpi-row {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 220px));
+}
+
+.purchasing-page .order-head .kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.purchasing-page .order-head .actions {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.purchasing-page .btn:not(.primary):not(.danger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.purchasing-page a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.purchasing-page table.simple th.num,
+.purchasing-page table.simple td.num {
+  text-align: right;
+}

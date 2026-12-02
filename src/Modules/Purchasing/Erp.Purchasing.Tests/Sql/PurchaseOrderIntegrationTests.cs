@@ -60,14 +60,14 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
         return (variant, item.Base, item.Box);
     }
 
-    private async Task<int> NewSupplier(string? email = "comenzi@furnizor.test", bool confirmationRequired = false)
+    private async Task<int> NewSupplier(string? email = "comenzi@furnizor.test", bool confirmationRequired = false, string? partnerEmail = null)
     {
         var code = Unique("F");
         var id = await Query<int>("""
-            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
-            VALUES (@Code, @Code, 1, @Code, 0, 1, 1, N'Str. Test 1', N'Ploiești', N'PH', 'RO', 1, 1);
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy, Email)
+            VALUES (@Code, @Code, 1, @Code, 0, 1, 1, N'Str. Test 1', N'Ploiești', N'PH', 'RO', 1, 1, @PartnerEmail);
             SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Code = code });
+            """, new { Code = code, PartnerEmail = partnerEmail });
         await Query<int>("""
             INSERT INTO purch.SupplierTerms (CompanyId, PartnerId, CurrencyCode, LeadTimeDays, OrderEmail, ConfirmationRequired, CreatedBy)
             VALUES (@CompanyId, @Id, 'RON', 0, @Email, @ConfirmationRequired, 1);
@@ -353,14 +353,19 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Attachment WHERE EntityType = 'Purchasing.PurchaseOrder' AND EntityId = @id AND ContentType = 'application/pdf'", new { id }));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ComandaFurnizorEmisa' AND Payload LIKE @like", new { like = $"%\"orderId\":{id},%" }));
 
-        // Fara adresa de email, trimiterea e refuzata (53209) si starea nu se schimba: nici email, nici eveniment.
+        // Fara adresa de email comanda se marcheaza trimisa (transmisa pe alt canal): fara email, dar cu PDF pe comanda si cu evenimentul.
         var noMail = await NewSupplier(email: null);
-        var blocked = await ApprovedOrder(noMail, Warehouse(), Line(variant, baseUom, 1m, 5m));
-        Assert.Equal("PURCH_ORDER_NO_RECIPIENT", (await Refused(() => Send(new SendPurchaseOrder(blocked), Database.BuyerId))).Code);
-        Assert.Equal(PurchaseOrderStatus.Approved, (await Get(blocked)).Header.Status);
-        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.EmailMessage WHERE EntityType = 'Purchasing.PurchaseOrder' AND EntityId = @blocked", new { blocked }));
-        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ComandaFurnizorEmisa' AND Payload LIKE @like", new { like = $"%\"orderId\":{blocked},%" }));
-        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.Attachment WHERE EntityType = 'Purchasing.PurchaseOrder' AND EntityId = @blocked", new { blocked }));
+        var offline = await ApprovedOrder(noMail, Warehouse(), Line(variant, baseUom, 1m, 5m));
+        Assert.Equal(PurchaseOrderStatus.Confirmed, (await Send(new SendPurchaseOrder(offline), Database.BuyerId)).Status);
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.EmailMessage WHERE EntityType = 'Purchasing.PurchaseOrder' AND EntityId = @offline", new { offline }));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ComandaFurnizorEmisa' AND Payload LIKE @like", new { like = $"%\"orderId\":{offline},%" }));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Attachment WHERE EntityType = 'Purchasing.PurchaseOrder' AND EntityId = @offline", new { offline }));
+
+        // Fara adresa de comenzi in conditii, emailul din fisa partenerului tine loc de adresa.
+        var partnerOnly = await NewSupplier(email: null, partnerEmail: "fisa@furnizor.test");
+        var viaPartner = await ApprovedOrder(partnerOnly, Warehouse(), Line(variant, baseUom, 1m, 5m));
+        await Send(new SendPurchaseOrder(viaPartner), Database.BuyerId);
+        Assert.Equal("fisa@furnizor.test", await Query<string>("SELECT ToAddress FROM core.EmailMessage WHERE EntityType = 'Purchasing.PurchaseOrder' AND EntityId = @viaPartner", new { viaPartner }));
 
         // O comanda neaprobata nu se trimite (53203); una trimisa nu se retrimite.
         var draft = (await Send(Draft(supplier, Warehouse(), Line(variant, baseUom, 1m, 5m)), Database.BuyerId)).Id;

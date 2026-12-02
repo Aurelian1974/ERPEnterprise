@@ -12,9 +12,9 @@ import {
   type PurchaseSettings, type SettingsDraft,
 } from './purchasingApi';
 
-type ToggleKey = 'allowInvoiceWithReceipt' | 'blindReceipt' | 'eInvoiceAutoMatch' | 'eInvoiceAutoLearn' | 'eInvoiceAutoDraft';
+type ToggleKey = 'allowInvoiceWithReceipt' | 'orderConfirmationRequired' | 'blindReceipt' | 'eInvoiceAutoMatch' | 'eInvoiceAutoLearn' | 'eInvoiceAutoDraft';
 type NumberKey = 'receiptTolerancePct' | 'underDeliveryAutoClosePct' | 'priceVarianceTolerancePct' | 'priceVarianceToleranceAmount'
-  | 'qtyVarianceTolerancePct' | 'requiresOrderAboveAmount';
+  | 'qtyVarianceTolerancePct' | 'requiresOrderAboveAmount' | 'orderReapprovalTolerancePct' | 'orderConfirmationReminderDays' | 'overdueReminderDays';
 
 /** Configurare › Achizitii › Generale (02.04, A1 3.7; macheta a1-06): fluxul recepției, toleranțe, comenzi și facturi, e-Factura primite. */
 export function PurchaseSettingsTab({ user }: { readonly user: CurrentUser }) {
@@ -72,7 +72,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings
       {errors[key] !== undefined && <span className="field-error" role="alert">{t(errors[key] === 'range' ? 'purch.cfg.percentRange' : 'purch.cfg.invalidNumber')}</span>}
     </label>
   );
-  const choice = (label: TextKey, help: TextKey, key: 'requiresOrder' | 'receiptDateRule', options: readonly (readonly [number, TextKey])[]) => (
+  const choice = (label: TextKey, help: TextKey, key: 'requiresOrder' | 'receiptDateRule' | 'orderSendMode', options: readonly (readonly [number, TextKey])[]) => (
     <label className="setting-row">
       <span><strong>{t(label)}</strong><span className="muted small block">{t(help)}</span></span>
       <select className="cell-input" value={draft[key]} disabled={!canSave} onChange={(e) => set({ [key]: Number(e.target.value) })}>
@@ -112,6 +112,12 @@ function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings
           {number('purch.cfg.priceVariancePct', 'purch.cfg.priceVarianceHelp', 'priceVarianceTolerancePct', '%')}
           {number('purch.cfg.priceVarianceAmount', 'purch.cfg.priceVarianceAmountHelp', 'priceVarianceToleranceAmount', t('purch.cfg.ron'))}
           {number('purch.cfg.qtyVariance', 'purch.cfg.qtyVarianceHelp', 'qtyVarianceTolerancePct', '%')}
+          <h3 className="sec-h">{t('purch.cfg.orders')}</h3>
+          {choice('purch.cfg.sendMode', 'purch.cfg.sendModeHelp', 'orderSendMode', [[1, 'purch.cfg.sendMode.1'], [2, 'purch.cfg.sendMode.2']])}
+          {toggle('purch.cfg.confirmationRequired', 'purch.cfg.confirmationRequiredHelp', 'orderConfirmationRequired')}
+          {number('purch.cfg.confirmationReminder', 'purch.cfg.confirmationReminderHelp', 'orderConfirmationReminderDays', t('purch.cfg.days'))}
+          {number('purch.cfg.overdueReminder', 'purch.cfg.overdueReminderHelp', 'overdueReminderDays', t('purch.cfg.days'))}
+          {number('purch.cfg.reapprovalTolerance', 'purch.cfg.reapprovalToleranceHelp', 'orderReapprovalTolerancePct', '%')}
           <h3 className="sec-h">{t('purch.cfg.eInvoice')}</h3>
           {toggle('purch.cfg.autoMatch', 'purch.cfg.autoMatchHelp', 'eInvoiceAutoMatch')}
           {toggle('purch.cfg.autoLearn', 'purch.cfg.autoLearnHelp', 'eInvoiceAutoLearn')}

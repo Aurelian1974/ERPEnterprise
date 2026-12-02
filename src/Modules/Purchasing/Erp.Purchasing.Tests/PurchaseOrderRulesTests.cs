@@ -46,12 +46,20 @@ public sealed class PurchaseOrderRulesTests
         Assert.Equal(OrderPriceSource.LastPrice, lastPrice.Source);
     }
 
+    [Fact]
+    public void The_recipient_is_the_order_address_then_the_supplier_terms_then_the_partner_card()
+    {
+        Assert.Equal("o@x.ro", PurchaseOrderRules.Recipient("o@x.ro", "t@x.ro", "p@x.ro"));
+        Assert.Equal("t@x.ro", PurchaseOrderRules.Recipient(" ", "t@x.ro", "p@x.ro"));
+        Assert.Equal("p@x.ro", PurchaseOrderRules.Recipient(null, null, " p@x.ro "));
+        Assert.Null(PurchaseOrderRules.Recipient(null, "", " "));
+    }
+
     [Theory]
-    [InlineData((byte)1, "a@b.ro", (byte)1, false)]
-    [InlineData((byte)2, "a@b.ro", (byte)1, true)]
-    [InlineData((byte)2, null, (byte)1, false)]
-    [InlineData((byte)2, "  ", (byte)1, false)]
-    [InlineData((byte)2, null, (byte)3, true)]
-    public void Automatic_sending_needs_the_firm_setting_and_a_channel(byte mode, string? recipient, byte channel, bool expected) =>
-        Assert.Equal(expected, PurchaseOrderRules.ShouldAutoSend(mode, recipient, channel));
+    [InlineData((byte)1, "a@b.ro", false)]
+    [InlineData((byte)2, "a@b.ro", true)]
+    [InlineData((byte)2, null, false)]
+    [InlineData((byte)2, "  ", false)]
+    public void Automatic_sending_needs_the_firm_setting_and_an_email_address(byte mode, string? recipient, bool expected) =>
+        Assert.Equal(expected, PurchaseOrderRules.ShouldAutoSend(mode, recipient));
 }

@@ -43605,6 +43605,1239 @@
         }
       }
     },
+    "/api/purchasing/orders": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListPurchaseOrders",
+        "parameters": [
+          {
+            "name": "View",
+            "in": "query",
+            "schema": {
+              "default": 7,
+              "$ref": "#/components/schemas/OrderListView"
+            }
+          },
+          {
+            "name": "PartnerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "BuyerUserId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseOrderRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "CreatePurchaseOrder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePurchaseOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "UpdatePurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePurchaseOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "DeletePurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/submit": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SubmitPurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderSubmitted"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "WithdrawPurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderWithdrawn"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/send": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SendPurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderSent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/confirmation": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "RecordOrderConfirmation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderConfirmed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/revise": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "RevisePurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisePurchaseOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderRevised"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/revisions": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPurchaseOrderRevisions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseOrderRevisionRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/revisions/{revision}": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPurchaseOrderRevisionSnapshot",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/close": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ClosePurchaseOrderLine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseLineBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateRefresh"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/lines/{lineId}/reopen": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ReopenPurchaseOrderLine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateRefresh"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "CancelPurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderCancelled"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/approval-plan": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPurchaseOrderApprovalPlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalPlan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/approvals/pending": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPendingApprovals",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingApprovalDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/approvals/decide": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "DecidePurchaseApproval",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecidePurchaseApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalDecided"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/approval-rules": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetApprovalRules",
+        "parameters": [
+          {
+            "name": "DocumentType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "PurchaseOrder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalRuleDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SavePurchaseApprovalRules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePurchaseApprovalRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/two-factor": {
       "get": {
         "tags": [
@@ -44418,8 +45651,85 @@
           }
         }
       },
+      "ApprovalDecided": {
+        "required": [
+          "documentId",
+          "number",
+          "status",
+          "currentLevel",
+          "requiredLevel",
+          "levelDone",
+          "partnerId",
+          "revisionApproved",
+          "revision",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "currentLevel": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "requiredLevel": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "levelDone": {
+            "type": "boolean"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "revisionApproved": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "ApprovalDecision": {
         "type": "integer"
+      },
+      "ApprovalPlan": {
+        "required": [
+          "requiredLevel",
+          "basisValueRon",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "requiredLevel": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "basisValueRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalStep"
+            }
+          }
+        }
       },
       "ApprovalRuleDto": {
         "required": [
@@ -44502,6 +45812,43 @@
           }
         }
       },
+      "ApprovalStep": {
+        "required": [
+          "level",
+          "kind",
+          "roleId",
+          "userIds",
+          "minApprovers"
+        ],
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ApproverKind"
+          },
+          "roleId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "userIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "minApprovers": {
+            "type": "integer",
+            "format": "uint8"
+          }
+        }
+      },
       "ApproveDepreciationProposal": {
         "required": [
           "id",
@@ -44566,6 +45913,9 @@
             "format": "byte"
           }
         }
+      },
+      "ApproverKind": {
+        "type": "integer"
       },
       "ApproveStockDocument": {
         "required": [
@@ -48001,7 +49351,8 @@
           "rows",
           "uncertainRon",
           "minimumBalanceRon",
-          "minimumBalanceDate"
+          "minimumBalanceDate",
+          "unconfirmedCommitmentsRon"
         ],
         "type": "object",
         "properties": {
@@ -48032,6 +49383,12 @@
               "string"
             ],
             "format": "date"
+          },
+          "unconfirmedCommitmentsRon": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -48867,6 +50224,25 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "CloseLineBody": {
+        "required": [
+          "lineId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -50275,8 +51651,136 @@
           }
         }
       },
+      "ConfirmationBody": {
+        "required": [
+          "supplierRef",
+          "source",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "supplierRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmLineInput"
+            }
+          }
+        }
+      },
       "ConfirmationStatus": {
         "type": "integer"
+      },
+      "ConfirmLineInput": {
+        "required": [
+          "lineId",
+          "confirmedUnitPrice",
+          "priceDecision",
+          "schedules"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "confirmedUnitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "priceDecision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DifferenceDecision"
+              }
+            ]
+          },
+          "schedules": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ConfirmScheduleInput"
+            }
+          }
+        }
+      },
+      "ConfirmScheduleInput": {
+        "required": [
+          "scheduleId",
+          "confirmedQty",
+          "confirmedDate",
+          "qtyDecision",
+          "backlogDate",
+          "dateDecision"
+        ],
+        "type": "object",
+        "properties": {
+          "scheduleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "confirmedQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "confirmedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "qtyDecision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/QuantityDecision"
+              }
+            ]
+          },
+          "backlogDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dateDecision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DifferenceDecision"
+              }
+            ]
+          }
+        }
       },
       "ConfusableGroupDto": {
         "required": [
@@ -51476,6 +52980,33 @@
           }
         }
       },
+      "DecidePurchaseApproval": {
+        "required": [
+          "documentType",
+          "documentId",
+          "decision",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/ApprovalDecision"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DefaultDimensionInput": {
         "required": [
           "dimensionType",
@@ -51964,6 +53495,9 @@
             "type": "string"
           }
         }
+      },
+      "DifferenceDecision": {
+        "type": "integer"
       },
       "DifferenceSettled": {
         "required": [
@@ -62298,6 +63832,151 @@
           }
         }
       },
+      "OrderConfirmed": {
+        "required": [
+          "id",
+          "status",
+          "revision",
+          "revised"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "revised": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OrderLineConfirmation": {
+        "type": "integer"
+      },
+      "OrderLineInput": {
+        "required": [
+          "itemVariantId",
+          "uomId",
+          "qty",
+          "unitPrice",
+          "discountPct",
+          "priceReason",
+          "vatRateId",
+          "costCenterId",
+          "projectId",
+          "schedules"
+        ],
+        "type": "object",
+        "properties": {
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uomId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "unitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "discountPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "priceReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vatRateId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "costCenterId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "schedules": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OrderScheduleInput"
+            }
+          },
+          "lineNumber": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "OrderListView": {
+        "type": "integer"
+      },
+      "OrderPriceSource": {
+        "type": "integer"
+      },
+      "OrderScheduleInput": {
+        "required": [
+          "seq",
+          "requestedDate",
+          "qty"
+        ],
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "requestedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "OrgLookupsDto": {
         "required": [
           "countries",
@@ -64807,6 +66486,50 @@
       "PenaltyStatus": {
         "type": "integer"
       },
+      "PendingApprovalDto": {
+        "required": [
+          "documentType",
+          "documentId",
+          "number",
+          "authorUserId",
+          "valueRon",
+          "level",
+          "submittedAt",
+          "isSubstitute"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "authorUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valueRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "level": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isSubstitute": {
+            "type": "boolean"
+          }
+        }
+      },
       "PeriodHistoryDto": {
         "required": [
           "fromStatus",
@@ -66900,6 +68623,952 @@
           }
         }
       },
+      "PurchaseOrderApprovalDto": {
+        "required": [
+          "id",
+          "level",
+          "userId",
+          "userName",
+          "decision",
+          "decidedAt",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "level": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/ApprovalDecision"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PurchaseOrderCancelled": {
+        "required": [
+          "id",
+          "number",
+          "status",
+          "partnerId",
+          "wasSent",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wasSent": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "PurchaseOrderDetail": {
+        "required": [
+          "header",
+          "lines",
+          "approvals"
+        ],
+        "type": "object",
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/PurchaseOrderHeaderDto"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderLineDto"
+            }
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderApprovalDto"
+            }
+          }
+        }
+      },
+      "PurchaseOrderHeaderDto": {
+        "required": [
+          "id",
+          "number",
+          "docDate",
+          "transactionTypeId",
+          "transactionCode",
+          "partnerId",
+          "partnerName",
+          "buyerUserId",
+          "buyerName",
+          "currencyCode",
+          "paymentTermDays",
+          "advancePct",
+          "incoterm",
+          "incotermPlace",
+          "transportModeCode",
+          "deliveryWarehouseId",
+          "requestedDate",
+          "supplierEmail",
+          "language",
+          "noteToSupplier",
+          "internalNote",
+          "status",
+          "revision",
+          "confirmationRequired",
+          "supplierConfirmationRef",
+          "confirmedAt",
+          "netAmount",
+          "vatAmount",
+          "totalAmount",
+          "netAmountRon",
+          "approvedNetAmountRon",
+          "requiredLevel",
+          "currentLevel",
+          "submittedAt",
+          "submittedBy",
+          "sentAt",
+          "sentBy",
+          "closedAt",
+          "cancelledAt",
+          "cancelReason",
+          "createdBy",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "transactionTypeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "transactionCode": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "buyerUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "buyerName": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "paymentTermDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "advancePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "incoterm": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incotermPlace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transportModeCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryWarehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requestedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "supplierEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": "string"
+          },
+          "noteToSupplier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "internalNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "confirmationRequired": {
+            "type": "boolean"
+          },
+          "supplierConfirmationRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "netAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "approvedNetAmountRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "requiredLevel": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "currentLevel": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "submittedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "submittedBy": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sentBy": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "cancelledAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "cancelReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "PurchaseOrderLineDto": {
+        "required": [
+          "id",
+          "lineNumber",
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "uomId",
+          "uomCode",
+          "qty",
+          "qtyBase",
+          "unitPrice",
+          "discountPct",
+          "priceSource",
+          "priceListLineId",
+          "proposedUnitPrice",
+          "priceReason",
+          "vatRateId",
+          "vatPercent",
+          "netAmount",
+          "supplierItemCode",
+          "costCenterId",
+          "projectId",
+          "confirmedUnitPrice",
+          "confirmationState",
+          "isClosed",
+          "receivedQty",
+          "invoicedQty",
+          "closedQty",
+          "schedules"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineNumber": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "uomId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uomCode": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "qtyBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "discountPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceSource": {
+            "$ref": "#/components/schemas/OrderPriceSource"
+          },
+          "priceListLineId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "proposedUnitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "priceReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vatRateId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vatPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "supplierItemCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "costCenterId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "confirmedUnitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "confirmationState": {
+            "$ref": "#/components/schemas/OrderLineConfirmation"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "receivedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "invoicedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "closedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderScheduleDto"
+            }
+          }
+        }
+      },
+      "PurchaseOrderRevised": {
+        "required": [
+          "id",
+          "number",
+          "status",
+          "revision",
+          "partnerId",
+          "needsApproval",
+          "netAmountRonBefore",
+          "netAmountRonAfter",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "needsApproval": {
+            "type": "boolean"
+          },
+          "netAmountRonBefore": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmountRonAfter": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "PurchaseOrderRevisionRow": {
+        "required": [
+          "id",
+          "revision",
+          "changedAt",
+          "changedBy",
+          "reason",
+          "netAmountRonBefore",
+          "netAmountRonAfter",
+          "requiredReapproval",
+          "sentAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedBy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "netAmountRonBefore": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmountRonAfter": {
+            "type": "number",
+            "format": "double"
+          },
+          "requiredReapproval": {
+            "type": "boolean"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "PurchaseOrderRow": {
+        "required": [
+          "id",
+          "number",
+          "docDate",
+          "partnerId",
+          "partnerName",
+          "buyerUserId",
+          "currencyCode",
+          "status",
+          "revision",
+          "confirmationRequired",
+          "netAmount",
+          "netAmountRon",
+          "totalAmount",
+          "sentAt",
+          "requiredLevel",
+          "currentLevel",
+          "nextExpectedDate",
+          "receivedPct",
+          "invoicedPct",
+          "isOverdue",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "buyerUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "confirmationRequired": {
+            "type": "boolean"
+          },
+          "netAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "requiredLevel": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "currentLevel": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "nextExpectedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "receivedPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "invoicedPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "PurchaseOrderSaved": {
+        "required": [
+          "id",
+          "rowVersion",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PurchaseOrderScheduleDto": {
+        "required": [
+          "id",
+          "seq",
+          "requestedDate",
+          "qty",
+          "confirmedDate",
+          "confirmedQty",
+          "expectedDate",
+          "isOpen",
+          "receivedQty"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "requestedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "confirmedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "confirmedQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "expectedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "receivedQty": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PurchaseOrderSent": {
+        "required": [
+          "id",
+          "number",
+          "status",
+          "revision",
+          "partnerId",
+          "currencyCode",
+          "netAmount",
+          "netAmountRon",
+          "deliveryWarehouseId",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "netAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "deliveryWarehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "PurchaseOrderStatus": {
+        "type": "integer"
+      },
+      "PurchaseOrderSubmitted": {
+        "required": [
+          "id",
+          "number",
+          "status",
+          "requiredLevel",
+          "currentLevel",
+          "netAmountRon",
+          "partnerId",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "requiredLevel": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "currentLevel": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "PurchaseOrderWithdrawn": {
+        "required": [
+          "id",
+          "number",
+          "status",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "PurchaseSettingsDto": {
         "required": [
           "allowInvoiceWithReceipt",
@@ -66987,6 +69656,30 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "orderConfirmationRequired": {
+            "type": "boolean",
+            "default": false
+          },
+          "orderConfirmationReminderDays": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 2
+          },
+          "overdueReminderDays": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          },
+          "orderReapprovalTolerancePct": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "orderSendMode": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
           }
         }
       },
@@ -67004,6 +69697,23 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "QuantityDecision": {
+        "type": "integer"
+      },
+      "ReasonBody": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -69170,6 +71880,100 @@
               "string"
             ],
             "format": "date"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "RevisePurchaseOrder": {
+        "required": [
+          "id",
+          "reason",
+          "requestedDate",
+          "paymentTermDays",
+          "advancePct",
+          "incoterm",
+          "incotermPlace",
+          "transportModeCode",
+          "supplierEmail",
+          "noteToSupplier",
+          "internalNote",
+          "lines",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "paymentTermDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
+          "advancePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "incoterm": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incotermPlace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transportModeCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "noteToSupplier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "internalNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineInput"
+            }
           },
           "rowVersion": {
             "type": "string",
@@ -74041,6 +76845,165 @@
           }
         }
       },
+      "SavePurchaseApprovalRules": {
+        "required": [
+          "documentType",
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalRuleInput"
+            }
+          }
+        }
+      },
+      "SavePurchaseOrder": {
+        "required": [
+          "id",
+          "partnerId",
+          "docDate",
+          "currencyCode",
+          "deliveryWarehouseId",
+          "requestedDate",
+          "buyerUserId",
+          "paymentTermDays",
+          "advancePct",
+          "incoterm",
+          "incotermPlace",
+          "transportModeCode",
+          "supplierEmail",
+          "language",
+          "noteToSupplier",
+          "internalNote",
+          "transactionTypeId",
+          "lines",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "currencyCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryWarehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requestedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "buyerUserId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "paymentTermDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
+          "advancePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "incoterm": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incotermPlace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transportModeCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "noteToSupplier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "internalNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transactionTypeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineInput"
+            }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "SavePurchaseSettings": {
         "required": [
           "allowInvoiceWithReceipt",
@@ -74128,6 +77091,30 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "orderConfirmationRequired": {
+            "type": "boolean",
+            "default": false
+          },
+          "orderConfirmationReminderDays": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 2
+          },
+          "overdueReminderDays": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          },
+          "orderReapprovalTolerancePct": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "orderSendMode": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
           }
         }
       },
@@ -75253,6 +78240,16 @@
               "string"
             ],
             "format": "byte"
+          },
+          "confirmationRequired": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "autoEmailSupplier": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -77628,6 +80625,21 @@
       },
       "StatementSource": {
         "type": "integer"
+      },
+      "StateRefresh": {
+        "required": [
+          "oldStatus",
+          "newStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "oldStatus": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          },
+          "newStatus": {
+            "$ref": "#/components/schemas/PurchaseOrderStatus"
+          }
+        }
       },
       "StockAccuracyRowDto": {
         "required": [
@@ -80005,6 +83017,22 @@
               "string"
             ],
             "format": "byte"
+          },
+          "confirmationRequired": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "autoEmailSupplier": {
+            "type": "boolean",
+            "default": true
+          },
+          "partnerEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

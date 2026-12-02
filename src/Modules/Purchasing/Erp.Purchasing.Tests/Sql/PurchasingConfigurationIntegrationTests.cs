@@ -127,8 +127,25 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         var save = new SavePurchaseSettings(s.AllowInvoiceWithReceipt, s.ReceiptTolerancePct, s.UnderDeliveryAutoClosePct, s.RequiresOrder,
             s.RequiresOrderAboveAmount, s.BlindReceipt, s.ReceiptDateRule, s.PriceVarianceTolerancePct, s.PriceVarianceToleranceAmount,
             s.QtyVarianceTolerancePct, s.EInvoiceAutoMatch, s.EInvoiceAutoLearn, s.EInvoiceAutoDraft, s.DefaultReceiptWarehouseId, s.OrderPdfTemplateId,
-            s.RowVersion);
+            s.RowVersion, s.OrderConfirmationRequired, s.OrderConfirmationReminderDays, s.OverdueReminderDays, s.OrderReapprovalTolerancePct, s.OrderSendMode);
         return change is null ? save : change(save);
+    }
+
+    [Fact]
+    public async Task The_order_settings_of_A3_are_saved_and_validated()
+    {
+        var company = await NewCompany();
+        var first = await Send(new GetPurchaseSettings(), companyId: company);
+        Assert.Equal((false, (byte)2, (byte)1, 0m, (byte)1), (first.OrderConfirmationRequired, first.OrderConfirmationReminderDays, first.OverdueReminderDays,
+            first.OrderReapprovalTolerancePct, first.OrderSendMode));
+
+        await Send(Edit(first, s => s with { OrderConfirmationRequired = true, OrderConfirmationReminderDays = 3, OverdueReminderDays = 2,
+            OrderReapprovalTolerancePct = 5m, OrderSendMode = 2 }), companyId: company);
+        var saved = await Send(new GetPurchaseSettings(), companyId: company);
+        Assert.Equal((true, (byte)3, (byte)2, 5m, (byte)2), (saved.OrderConfirmationRequired, saved.OrderConfirmationReminderDays, saved.OverdueReminderDays,
+            saved.OrderReapprovalTolerancePct, saved.OrderSendMode));
+
+        await Assert.ThrowsAnyAsync<Exception>(() => Send(Edit(saved, s => s with { OrderSendMode = 3 }), companyId: company));
     }
 
     [Fact]

@@ -176,6 +176,8 @@ function SmtpForm({ value }: { readonly value: Smtp }) {
           <label>{t('settings.smtp.fromName')}<input className="cell-input" value={draft.fromName} onChange={(e) => set({ fromName: e.target.value })} /></label>
           <label>{t('settings.smtp.fromAddress')}<input className="cell-input" type="email" value={draft.fromAddress} onChange={(e) => set({ fromAddress: e.target.value })} /></label>
           <label>{t('settings.smtp.replyTo')}<input className="cell-input" type="email" value={draft.replyTo} onChange={(e) => set({ replyTo: e.target.value })} /></label>
+        </div>
+        <div className="form-body settings-form">
           <ErrorBanner message={error} />
           {result !== undefined && <div className="banner info" role="status">{result}</div>}
         </div>

@@ -79,6 +79,12 @@ import { BalanceConfirmationsPage } from '../finance/BalanceConfirmationsPage';
 import { CommercialPapersPage } from '../finance/CommercialPapersPage';
 import { CatalogPage } from '../purchasing/CatalogPage';
 import { PricesPage } from '../purchasing/PricesPage';
+import { OrdersPage } from '../purchasing/OrdersPage';
+import { OrderPage } from '../purchasing/OrderPage';
+import { EditOrderPage, NewOrderPage } from '../purchasing/OrderEditPage';
+import { OrderSendPage } from '../purchasing/OrderSendPage';
+import { OrderConfirmationPage } from '../purchasing/OrderConfirmationPage';
+import { OrderRevisionsPage } from '../purchasing/OrderRevisionsPage';
 import { NotFoundPage } from './NotFoundPage';
 
 // Rutele ecranelor; modulele isi adauga rutele aici odata cu intrarile din meniu (shell/menu.ts).
@@ -186,6 +192,13 @@ export const routes = [
       { path: 'finante/declaratii/jurnale-tva', element: <VatJournalPage /> },
       { path: 'finante/declaratii/saf-t', element: <SaftPage /> },
       { path: 'finante/declaratii/impozit-profit', element: <ProfitTaxPage /> },
+      { path: 'achizitii/comenzi', element: <OrdersPage /> },
+      { path: 'achizitii/comenzi/nou', element: <NewOrderPage /> },
+      { path: 'achizitii/comenzi/:id', element: <OrderPage /> },
+      { path: 'achizitii/comenzi/:id/editeaza', element: <EditOrderPage /> },
+      { path: 'achizitii/comenzi/:id/trimite', element: <OrderSendPage /> },
+      { path: 'achizitii/comenzi/:id/confirmare', element: <OrderConfirmationPage /> },
+      { path: 'achizitii/comenzi/:id/revizii', element: <OrderRevisionsPage /> },
       { path: 'achizitii/furnizori/catalog', element: <CatalogPage /> },
       { path: 'achizitii/furnizori/preturi', element: <PricesPage /> },
       { path: 'nomenclatoare/articole', element: <ItemsPage /> },

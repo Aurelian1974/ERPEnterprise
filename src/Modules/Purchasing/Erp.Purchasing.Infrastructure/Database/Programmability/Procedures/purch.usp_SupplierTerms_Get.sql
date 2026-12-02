@@ -16,7 +16,8 @@ BEGIN
            t.TransactionNatureCode, t.DefaultWarehouseId, t.BuyerUserId, t.DefaultOrderTransactionTypeId, t.DefaultReceiptTransactionTypeId,
            t.DefaultInvoiceTransactionTypeId, COALESCE(t.OrderChannel, CAST(1 AS tinyint)) AS OrderChannel, t.OrderEmail, t.RequiresOrder,
            t.ReceiptTolerancePct, t.ReceiptMinShelfLifePct, COALESCE(t.IsBlocked, CAST(0 AS bit)) AS IsBlocked, t.BlockReason,
-           COALESCE(t.IsCritical, CAST(0 AS bit)) AS IsCritical, t.Rating, t.Notes, t.RowVersion
+           COALESCE(t.IsCritical, CAST(0 AS bit)) AS IsCritical, t.Rating, t.Notes, t.RowVersion,
+           t.ConfirmationRequired, COALESCE(t.AutoEmailSupplier, CAST(1 AS bit)) AS AutoEmailSupplier, p.Email AS PartnerEmail
     FROM core.Partner AS p
     LEFT JOIN purch.SupplierTerms AS t ON t.PartnerId = p.Id AND t.CompanyId = @CompanyId
     WHERE p.Id = @PartnerId;
