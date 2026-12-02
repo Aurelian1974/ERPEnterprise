@@ -20,11 +20,14 @@ BEGIN
     WHERE r.Role IN (SELECT LTRIM(RTRIM(value)) FROM STRING_SPLIT(@Roles, ',')) AND (r.CompanyId IS NULL OR r.CompanyId = @CompanyId)
       AND r.ValidFrom <= @AsOf AND (r.ValidTo IS NULL OR r.ValidTo >= @AsOf);
 
-    SELECT l.WarehouseId AS KeyId, SUM(l.DebitRon - l.CreditRon) AS Amount
+    -- Concordanta contului 408 (Achizitii, A4 4.7; rolul SupplierInvoicesToReceive) nu are gestiune: toate liniile contului intra, sub cheia 0.
+    DECLARE @NoKey bit = CASE WHEN EXISTS (SELECT 1 FROM STRING_SPLIT(@Roles, ',') WHERE LTRIM(RTRIM(value)) = 'SupplierInvoicesToReceive') THEN 1 ELSE 0 END;
+
+    SELECT ISNULL(l.WarehouseId, 0) AS KeyId, SUM(l.DebitRon - l.CreditRon) AS Amount
     FROM fin.JournalLine AS l
     JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
     JOIN fin.GlAccount AS a ON a.Id = l.AccountId AND a.ChartId = @Statutory
-    WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @YearStart AND @AsOf AND l.WarehouseId IS NOT NULL
+    WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @YearStart AND @AsOf AND (l.WarehouseId IS NOT NULL OR @NoKey = 1)
       AND EXISTS (SELECT 1 FROM @Codes AS c WHERE a.Code = c.Code OR a.Code LIKE c.Code + N'.%' OR a.Code LIKE c.Code + N'[0-9]%')
-    GROUP BY l.WarehouseId;
+    GROUP BY ISNULL(l.WarehouseId, 0);
 END;

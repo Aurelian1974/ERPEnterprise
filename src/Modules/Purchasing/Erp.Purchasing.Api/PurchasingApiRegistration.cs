@@ -3,6 +3,7 @@ using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
+using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
@@ -26,6 +27,7 @@ public static class PurchasingApiRegistration
         MapPrices(purchasing);
         MapOrders(purchasing);
         MapApprovals(purchasing);
+        MapReceipts(purchasing);
         return endpoints;
     }
 
@@ -204,6 +206,91 @@ public static class PurchasingApiRegistration
     public sealed record ConfirmationBody(string? SupplierRef, byte? Source, IReadOnlyList<ConfirmLineInput> Lines);
 
     public sealed record SetActiveBody(bool IsActive);
+
+    // Recepția (02.04, A4 6): avizul furnizorului, NIR-ul și „recepționat și nefacturat” (408).
+    private static void MapReceipts(RouteGroupBuilder purchasing)
+    {
+        purchasing.MapGet("/delivery-notes", ([AsParameters] ListSupplierDeliveryNotes query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListSupplierDeliveryNotes").Produces<IReadOnlyList<DeliveryNoteRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/delivery-notes/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSupplierDeliveryNote(id), ct))
+            .WithName("GetSupplierDeliveryNote").Produces<DeliveryNoteDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/delivery-notes", (SaveSupplierDeliveryNote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
+            .WithName("CreateSupplierDeliveryNote").Produces<DeliveryNoteSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPut("/delivery-notes/{id:long}", (long id, SaveSupplierDeliveryNote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateSupplierDeliveryNote").Produces<DeliveryNoteSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/delivery-notes/generate", (GenerateSupplierDeliveryNote body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateSupplierDeliveryNote").Produces<DeliveryNoteSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/delivery-notes/{id:long}/cancel", (long id, ISender sender, CancellationToken ct) => sender.Send(new CancelSupplierDeliveryNote(id), ct))
+            .WithName("CancelSupplierDeliveryNote").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        purchasing.MapGet("/receipts", ([AsParameters] ListGoodsReceipts query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListGoodsReceipts").Produces<IReadOnlyList<GoodsReceiptRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/receipts/not-invoiced", (DateOnly asOf, ISender sender, CancellationToken ct) => sender.Send(new GetReceivedNotInvoiced(asOf), ct))
+            .WithName("GetReceivedNotInvoiced").Produces<IReadOnlyList<ReceivedNotInvoicedRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/receipts/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetGoodsReceipt(id), ct))
+            .WithName("GetGoodsReceipt").Produces<GoodsReceiptDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/receipts", (SaveGoodsReceipt body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
+            .WithName("CreateGoodsReceipt").Produces<GoodsReceiptSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPut("/receipts/{id:long}", (long id, SaveGoodsReceipt body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateGoodsReceipt").Produces<GoodsReceiptSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/receipts/generate", (GenerateGoodsReceipt body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateGoodsReceipt").Produces<IReadOnlyList<GoodsReceiptSaved>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/receipts/{id:long}/validate", (long id, ISender sender, CancellationToken ct) => sender.Send(new ValidateGoodsReceipt(id), ct))
+            .WithName("ValidateGoodsReceipt").Produces<GoodsReceiptValidated>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/receipts/{id:long}/cancel", (long id, ISender sender, CancellationToken ct) => sender.Send(new CancelGoodsReceipt(id), ct))
+            .WithName("CancelGoodsReceipt").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Stornarea NIR-ului (A4.3, 4.10).
+        purchasing.MapPost("/receipts/{id:long}/reverse", (long id, ReverseBody body, ISender sender, CancellationToken ct) => sender.Send(new ReverseGoodsReceipt(id, body.LineIds, body.ReversalDate, body.Reason), ct))
+            .WithName("ReverseGoodsReceipt").Produces<GoodsReceiptReversed>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Recepția oarbă, diferențele, comisia și PV-ul (A4.2).
+        purchasing.MapPost("/receipts/{id:long}/finish-count", (long id, ISender sender, CancellationToken ct) => sender.Send(new FinishReceiptCount(id), ct))
+            .WithName("FinishReceiptCount").Produces<GoodsReceiptSaved>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/receipts/{id:long}/recount", (long id, RecountBody body, ISender sender, CancellationToken ct) => sender.Send(new RequestRecount(id, body.LineIds), ct))
+            .WithName("RequestReceiptRecount").Produces<GoodsReceiptSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPut("/receipts/{id:long}/discrepancies", (long id, DiscrepanciesBody body, ISender sender, CancellationToken ct) => sender.Send(new DecideReceiptDiscrepancy(id, body.Items), ct))
+            .WithName("DecideReceiptDiscrepancy").Produces<GoodsReceiptSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/receipts/{id:long}/report", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetReceiptReport(id), ct))
+            .WithName("GetReceiptReport").Produces<ReceiptReportDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPut("/receipts/{id:long}/report", (long id, ReportBody body, ISender sender, CancellationToken ct) => sender.Send(new SaveReceiptReport(id, body.ReportDate, body.Conclusion, body.Members), ct))
+            .WithName("SaveReceiptReport").Produces<byte[]>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/receipts/{id:long}/report/send", (long id, ISender sender, CancellationToken ct) => sender.Send(new SendReceiptReport(id), ct))
+            .WithName("SendReceiptReport").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/receipt-committee/{warehouseId:int}", (int warehouseId, ISender sender, CancellationToken ct) => sender.Send(new GetReceiptCommittee(warehouseId), ct))
+            .WithName("GetReceiptCommittee").Produces<IReadOnlyList<ReceiptCommitteeMemberDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPut("/receipt-committee/{warehouseId:int}", (int warehouseId, CommitteeBody body, ISender sender, CancellationToken ct) => sender.Send(new SaveReceiptCommittee(warehouseId, body.Members), ct))
+            .WithName("SaveReceiptCommittee").Produces<bool>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/receipt-settings", (ISender sender, CancellationToken ct) => sender.Send(new GetReceiptSettings(), ct))
+            .WithName("GetReceiptSettings").Produces<ReceiptSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPut("/receipt-settings", (SaveReceiptSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveReceiptSettings").Produces<bool>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+    }
+
+    public sealed record RecountBody(IReadOnlyList<long> LineIds);
+
+    public sealed record ReverseBody(IReadOnlyList<long>? LineIds, DateOnly? ReversalDate, string? Reason);
+
+    public sealed record DiscrepanciesBody(IReadOnlyList<DiscrepancyDecisionInput> Items);
+
+    public sealed record ReportBody(DateOnly? ReportDate, string? Conclusion, IReadOnlyList<ReceiptReportMemberDto> Members);
+
+    public sealed record CommitteeBody(IReadOnlyList<ReceiptCommitteeMemberDto> Members);
 
     private static RouteHandlerBuilder SavesOrder(this RouteHandlerBuilder builder) => builder
         .Produces<PurchaseOrderSaved>()

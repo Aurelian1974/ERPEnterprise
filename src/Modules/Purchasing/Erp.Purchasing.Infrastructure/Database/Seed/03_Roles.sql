@@ -9,7 +9,11 @@ USING (VALUES
     (N'SEF_ACHIZITII',     N'Șef achiziții',       N'Toate permisiunile Achizițiilor din configurare, plus aprobările din A2 și A3.'),
     (N'ACHIZITOR',         N'Achizitor',           N'Condițiile furnizorilor, catalogul și prețurile lor; consultare pe restul configurării.'),
     (N'CONTABIL_FURNIZORI', N'Contabil furnizori', N'Consultarea configurării Achizițiilor și potrivirea facturilor prin catalogul furnizorului.'),
-    (N'GESTIONAR',         N'Gestionar',           N'Consultarea gestiunilor, de obicei limitată la gestiunea proprie.')
+    (N'GESTIONAR',         N'Gestionar',           N'Consultarea gestiunilor, de obicei limitată la gestiunea proprie.'),
+    -- Rolurile Stocurilor folosite la recepție (A4 8), cu definiția lor identică, ca să existe și la prima instalare (seed-ul inv ruleaza dupa acesta).
+    (N'SEF_DEPOZIT',       N'Șef depozit',         N'Gestiunile, blocarea lor, gestionarii și predarea, setările de stoc ale articolelor.'),
+    (N'MEMBRU_COMISIE',    N'Membru comisie inventar', N'Inventarele, numărarea și stabilirea cauzelor diferențelor.'),
+    (N'RESP_CALITATE',     N'Responsabil calitate', N'Loturile: carantina și eliberarea, blocarea, atributele, retragerile.')
 ) AS source (Code, Name, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR ISNULL(target.Description, N'') <> source.Description) THEN
@@ -41,7 +45,31 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'CONTABIL_FURNIZORI', N'Purch.SupplierTerms.View'),
         (N'CONTABIL_FURNIZORI', N'Purch.PriceList.View'),
         (N'CONTABIL_FURNIZORI', N'Purch.SupplierItem.Manage'),
-        (N'GESTIONAR',          N'Purch.PriceList.View')
+        (N'GESTIONAR',          N'Purch.PriceList.View'),
+        -- Recepția (A4 8): Gestionar, Șef depozit, Membru comisie, Responsabil calitate, Achizitor, Contabil furnizori.
+        (N'GESTIONAR',          N'Purch.DeliveryNote.Manage'),
+        (N'GESTIONAR',          N'Purch.Receipt.View'),
+        (N'GESTIONAR',          N'Purch.Receipt.Edit'),
+        (N'GESTIONAR',          N'Purch.Receipt.Validate'),
+        (N'GESTIONAR',          N'Purch.Return.Edit'),
+        (N'SEF_DEPOZIT',        N'Purch.DeliveryNote.Manage'),
+        (N'SEF_DEPOZIT',        N'Purch.Receipt.View'),
+        (N'SEF_DEPOZIT',        N'Purch.Receipt.Edit'),
+        (N'SEF_DEPOZIT',        N'Purch.Receipt.Validate'),
+        (N'SEF_DEPOZIT',        N'Purch.Receipt.Reverse'),
+        (N'SEF_DEPOZIT',        N'Purch.Receipt.AcceptOverTolerance'),
+        (N'SEF_DEPOZIT',        N'Purch.ReceiptCommittee.Manage'),
+        (N'SEF_DEPOZIT',        N'Purch.Return.Edit'),
+        (N'SEF_DEPOZIT',        N'Purch.Return.Validate'),
+        (N'MEMBRU_COMISIE',     N'Purch.Receipt.View'),
+        (N'RESP_CALITATE', N'Purch.Receipt.View'),
+        (N'RESP_CALITATE', N'Purch.Receipt.AcceptShortShelfLife'),
+        (N'RESP_CALITATE', N'Purch.Return.Edit'),
+        (N'ACHIZITOR',          N'Purch.Receipt.View'),
+        (N'ACHIZITOR',          N'Purch.Return.Edit'),
+        (N'ACHIZITOR',          N'Purch.Return.Manual'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Receipt.View'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Receipt.EditPrice')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

@@ -18,7 +18,20 @@ USING (VALUES
     (N'Purch.Order.Send',           N'Trimiterea comenzilor aprobate către furnizor'),
     (N'Purch.Order.Cancel',         N'Anularea comenzilor la furnizor'),
     (N'Purch.Order.EditVat',        N'Schimbarea cotei de TVA pe linia comenzii (taxare inversă, scutiri)'),
-    (N'Purch.Approval.Manage',      N'Regulile de aprobare ale achizițiilor (praguri, niveluri, aprobatori)')
+    (N'Purch.Approval.Manage',      N'Regulile de aprobare ale achizițiilor (praguri, niveluri, aprobatori)'),
+    (N'Purch.DeliveryNote.Manage',  N'Înregistrarea și anularea avizelor furnizorilor'),
+    (N'Purch.Receipt.View',         N'NIR-urile gestiunilor la care are acces (prețurile doar cu Purch.PriceList.View)'),
+    (N'Purch.Receipt.Edit',         N'Crearea NIR-urilor, numărarea, diferențele și procesul-verbal'),
+    (N'Purch.Receipt.Validate',     N'Validarea NIR-urilor'),
+    (N'Purch.Receipt.Reverse',      N'Stornarea NIR-urilor nefacturate'),
+    (N'Purch.Receipt.EditPrice',    N'Prețul pe NIR fără comandă sau diferit de sursă'),
+    (N'Purch.Receipt.AcceptOverTolerance', N'Acceptarea unui plus peste toleranță, cu motiv'),
+    (N'Purch.Receipt.AcceptShortShelfLife', N'Acceptarea unui lot cu termen rămas sub prag'),
+    (N'Purch.Receipt.NoSupplierDoc', N'NIR fără document al furnizorului'),
+    (N'Purch.ReceiptCommittee.Manage', N'Comisia de recepție a gestiunii'),
+    (N'Purch.Return.Edit',          N'Returul la furnizor din NIR'),
+    (N'Purch.Return.Validate',      N'Validarea returului la furnizor'),
+    (N'Purch.Return.Manual',        N'Returul la furnizor fără NIR')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

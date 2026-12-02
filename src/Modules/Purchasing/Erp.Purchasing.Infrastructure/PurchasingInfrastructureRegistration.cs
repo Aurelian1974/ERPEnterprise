@@ -4,12 +4,14 @@ using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
+using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
 using Erp.Purchasing.Infrastructure.Catalog;
 using Erp.Purchasing.Infrastructure.Orders;
 using Erp.Purchasing.Infrastructure.Prices;
+using Erp.Purchasing.Infrastructure.Receipts;
 using Erp.Purchasing.Infrastructure.Settings;
 using Erp.Purchasing.Infrastructure.Suppliers;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,13 +52,31 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<ILinkableDocumentSource, PurchaseOrderLinkSource>();
         services.AddScoped<ITransactionUsageProbe, PurchaseOrderUsageProbe>();
         services.AddTransient<PurchaseOrderFollowUpJob>();
+
+        // Recepția (A4.1): avizul furnizorului, NIR-ul, sursele lor de legături, „recepționat și nefacturat” (408) și contarea NIR-ului.
+        services.AddScoped<ISupplierDeliveryNoteStore, SupplierDeliveryNoteStore>();
+        services.AddScoped<IGoodsReceiptStore, GoodsReceiptStore>();
+        services.AddScoped<IGoodsReceiptReader, GoodsReceiptReader>();
+        services.AddScoped<GoodsReceiptBuilder>();
+        services.AddScoped<ReceiptLinker>();
+        services.AddScoped<ReceiptLineResolver>();
+        services.AddScoped<SourceStateRefresher>();
+        services.AddScoped<ReceiptDiscrepancyService>();
+        services.AddScoped<IReceiptCommitteeStore, ReceiptCommitteeStore>();
+        services.AddScoped<ILinkableDocumentSource, DeliveryNoteLinkSource>();
+        services.AddScoped<ILinkableDocumentSource, GoodsReceiptLinkSource>();
+        services.AddScoped<ITransactionUsageProbe, DeliveryNoteUsageProbe>();
+        services.AddScoped<ITransactionUsageProbe, GoodsReceiptUsageProbe>();
+        services.AddScoped<ReceivedNotInvoiced>();
+        services.AddScoped<IReceivedNotInvoiced>(sp => sp.GetRequiredService<ReceivedNotInvoiced>());
+        services.AddScoped<Erp.Finance.Contracts.Periods.ISubledgerBalanceProvider>(sp => sp.GetRequiredService<ReceivedNotInvoiced>());
         return services;
     }
 }
 
 /// <summary>
 /// Codurile THROW ale Achizitiilor (02.04, A1 7): plaja 53000–53999, impartita pe parti (A1 53000–53099, A2 53100–53199, A3 53200–53299,
-/// A4 53300–53449, A5 53450–53649, A6 53650–53799, A7 53800–53899). 53011–53015 sunt adaugate la implementarea A1.1, 53016–53017 la A1.2 (A1.3 nu adauga coduri noi). A3.1 adauga 53103–53104 si 53106 (aprobari, comune cu A2) si 53201–53213 (comenzi); A3.2 foloseste 53205, 53206, 53208, 53211 si 53213.
+/// A4 53300–53449, A5 53450–53649, A6 53650–53799, A7 53800–53899). 53011–53015 sunt adaugate la implementarea A1.1, 53016–53017 la A1.2 (A1.3 nu adauga coduri noi). A3.1 adauga 53103–53104 si 53106 (aprobari, comune cu A2) si 53201–53213 (comenzi); A3.2 foloseste 53205, 53206, 53208, 53211 si 53213. A4.1 adauga 53301–53304, 53313, 53315–53317 (receptia); 53302, 53303 si 53313 le arunca handlerele.
 /// </summary>
 public sealed class PurchasingSqlErrors : ISqlErrorMap
 {
@@ -95,5 +115,19 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53211] = (ErpErrorKind.Conflict, "PURCH_ORDER_DIFFERENCES_PENDING"),
         [53212] = (ErpErrorKind.Conflict, "PURCH_ORDER_WAREHOUSE_INVALID"),
         [53213] = (ErpErrorKind.Conflict, "PURCH_ORDER_REAPPROVAL_PENDING"),
+        [53301] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_NOT_EDITABLE"),
+        [53302] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_WAREHOUSE_INVALID"),
+        [53303] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_OVER_TOLERANCE"),
+        [53304] = (ErpErrorKind.Validation, "PURCH_RECEIPT_TRACKING_INCOMPLETE"),
+        [53305] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_COUNT_NOT_FINISHED"),
+        [53306] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_DISCREPANCY_UNDECIDED"),
+        [53307] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_COMMITTEE_REQUIRED"),
+        [53310] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_REVERSAL_INVOICED"),
+        [53311] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_REVERSAL_RETURNED"),
+        [53312] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_SHELF_LIFE_SHORT"),
+        [53313] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_EXCHANGE_RATE_MISSING"),
+        [53315] = (ErpErrorKind.Validation, "PURCH_RECEIPT_DATE_INVALID"),
+        [53316] = (ErpErrorKind.Conflict, "PURCH_DELIVERY_NOTE_DUPLICATE"),
+        [53317] = (ErpErrorKind.Conflict, "PURCH_DELIVERY_NOTE_HAS_RECEIPT"),
     };
 }

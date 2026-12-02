@@ -28,9 +28,13 @@ public static class PurchaseBehaviors
     private const string CostCenter = "costCenter";
     private const string Project = "project";
     private const string PaymentTerm = "paymentTermDays";
+    private const string BlindReceipt = "blindReceipt";
 
     private static readonly string[] Logistic = [Warehouse, CostCenter, Project];
     private static readonly string[] Invoicing = [Warehouse, CostCenter, Project, PaymentTerm];
+
+    // Recepția permite și setarea explicită a recepției oarbe pe tranzacție (A4 3.6); fără ea decide setarea firmei.
+    private static readonly string[] Receiving = [Warehouse, CostCenter, Project, BlindReceipt];
     private static readonly string[] None = [];
     private static readonly string[] ReceiptFilters = ["SAME_SUPPLIER", "SAME_WAREHOUSE", "STOCK_LINES_ONLY", "SERVICE_LINES_ONLY"];
 
@@ -61,9 +65,11 @@ public static class PurchaseBehaviors
         From("PurchaseOrder.FromNeed", D.PurchaseOrder, G.Order, [Line(D.PurchaseNeed, true, [3])], Logistic, true),
         From("DeliveryNote.FromOrder", D.SupplierDeliveryNote, G.Deliver, [Line(D.PurchaseOrder, true, [6, 3], "SAME_SUPPLIER")], Logistic, false),
         Manual("DeliveryNote.Manual", D.SupplierDeliveryNote, Logistic),
-        Manual("GoodsReceipt.Manual", D.GoodsReceipt, Logistic),
-        From("GoodsReceipt.FromOrder", D.GoodsReceipt, G.Receive, [Line(D.PurchaseOrder, true, [6, 3], ReceiptFilters)], Logistic, false),
-        From("GoodsReceipt.FromDeliveryNote", D.GoodsReceipt, G.Receive, [Line(D.SupplierDeliveryNote, true, [3], ReceiptFilters)], Logistic, false),
+        Manual("GoodsReceipt.Manual", D.GoodsReceipt, Receiving),
+        From("GoodsReceipt.FromOrder", D.GoodsReceipt, G.Receive, [Line(D.PurchaseOrder, true, [6, 3], ReceiptFilters)], Receiving, false),
+        // Avizul: 1 Sosit, 2 In receptie (A4 3.1); comanda din spatele lui se consuma prin acelasi NIR (A1 3.2, A4 4.2 pasul 3).
+        From("GoodsReceipt.FromDeliveryNote", D.GoodsReceipt, G.Receive, [Line(D.SupplierDeliveryNote, true, [1, 2], ReceiptFilters), Line(D.PurchaseOrder, false, [6, 3])],
+            Receiving, false),
         From("GoodsReceipt.FromInvoice", D.GoodsReceipt, G.Receive, [Line(D.SupplierInvoice, true, [3], "SAME_SUPPLIER", "STOCK_LINES_ONLY")], Logistic, true),
         // Sursele auxiliare ale importului sunt tot facturi de furnizor (filtrul ITEM_KIND:SERVICE); un tip de sursa apare o singura data pe tranzactie.
         From("GoodsReceipt.FromImport", D.GoodsReceipt, G.Receive, [Line(D.SupplierInvoice, true, [3], "SAME_SUPPLIER", "ITEM_KIND:SERVICE"),

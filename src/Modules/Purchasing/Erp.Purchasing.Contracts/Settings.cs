@@ -21,6 +21,7 @@ public enum PurchaseDocumentType : byte
     SupplierProforma = 11,
     ImportCustomsDeclaration = 12,
     LandedCostAllocation = 13,
+    ReceiptReport = 14,
 }
 
 /// <summary>Codurile tipurilor de documente, ca in core.DocumentType (comparate exact, SQL-21).</summary>
@@ -35,6 +36,7 @@ public static class PurchaseDocumentTypes
     public const string PurchaseOrder = "Purchasing.PurchaseOrder";
     public const string SupplierDeliveryNote = "Purchasing.SupplierDeliveryNote";
     public const string GoodsReceipt = "Purchasing.GoodsReceipt";
+    public const string ReceiptReport = "Purchasing.ReceiptReport";
     public const string SupplierReturn = "Purchasing.SupplierReturn";
     public const string SupplierInvoice = "Purchasing.SupplierInvoice";
     public const string SupplierCreditNote = "Purchasing.SupplierCreditNote";

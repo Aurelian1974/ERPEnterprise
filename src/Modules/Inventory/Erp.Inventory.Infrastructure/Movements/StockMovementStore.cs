@@ -220,7 +220,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
 
         var rows = await Translated(() => session.Connection.QueryAsync<ReversalRow>(new CommandDefinition("inv.usp_StockMovement_ForReversal", new
         {
-            request.CompanyId, request.SourceModule, request.SourceDocumentId, SourceLineIds = ids.AsTableValuedParameter("inv.BigIdList"),
+            request.CompanyId, request.SourceModule, request.SourceDocumentId, SourceLineIds = ids.AsTableValuedParameter("inv.BigIdList"), request.SourceDocumentType,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))).ConfigureAwait(false);
         return rows.Select(r => (r.Id, new StockMovementRequest(r.SourceLineId, r.SourceRole, r.MovementTypeCode, r.DepotId, r.WarehouseId, r.ItemVariantId,
             -r.QtyBase, null, r.LotId, null, null, r.SerialId, r.CostCenterId, r.ProjectId, r.ReasonId))).ToList();

@@ -18,11 +18,44 @@ const options = () => screen.getAllByRole('option').map((o) => o.textContent);
 describe('UomSelect', () => {
   it('arată unitățile setului articolului chiar dacă fișa nu are excepții', () => {
     render(<UomSelect itemId={10} value={null} onChange={() => undefined} label="UM" />);
-    expect(options()).toEqual(['', 'buc', 'kg']);
+    expect(options()).toEqual(['kg', 'buc']);
+  });
+
+  it('preia UM de bază al articolului când nu e aleasă nicio unitate, fără linie goală', () => {
+    const onChange = vi.fn();
+    render(<UomSelect itemId={10} value={null} onChange={onChange} label="UM" />);
+    expect(onChange).toHaveBeenCalledWith(5);
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('5');
+  });
+
+  it('nu schimbă unitatea deja aleasă', () => {
+    const onChange = vi.fn();
+    render(<UomSelect itemId={10} value={1} onChange={onChange} label="UM" />);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('fără articol cunoscut arată toate unitățile active', () => {
     render(<UomSelect itemId={null} value={null} onChange={() => undefined} label="UM" />);
     expect(options()).toEqual(['', 'buc', 'kg', 'cm']);
+  });
+});
+
+describe('UomSelect cu UM de bază și set de UM', () => {
+  it('arată buc (baza), set și cutie, cu baza prima și preselectată', async () => {
+    vi.resetModules();
+    vi.doMock('../items/itemApi', () => ({
+      useItem: () => ({ data: { uomSetId: 7, baseUomId: 1, uoms: [] } }),
+      useItemLookups: () => ({
+        data: {
+          units: [{ id: 2, code: 'set', isActive: true }, { id: 3, code: 'cutie', isActive: true }, { id: 1, code: 'buc', isActive: true }, { id: 9, code: 'cm', isActive: true }],
+          uomSets: [{ id: 7, lines: [{ uomId: 2 }, { uomId: 3 }] }],
+        },
+      }),
+    }));
+    const { UomSelect: Select } = await import('./UomSelect');
+    const onChange = vi.fn();
+    render(<Select itemId={10} value={null} onChange={onChange} label="UM" />);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['buc', 'set', 'cutie']);
+    expect(onChange).toHaveBeenCalledWith(1);
   });
 });

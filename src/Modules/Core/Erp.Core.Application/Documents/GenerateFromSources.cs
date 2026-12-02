@@ -7,24 +7,8 @@ namespace Erp.Core.Application.Documents;
 
 // Asistentul de generare si validarea comuna a comenzilor de generare (02.01, 3.6.4 si 3.6.5; pasul A0.2).
 
-/// <summary>O cantitate (sau valoare) preluata dintr-o linie sursa; LineId gol pentru sursele pe antet.</summary>
-public sealed record GenerationPick(string SourceDocumentType, long SourceDocumentId, long? SourceLineId, decimal? Qty, decimal? Amount, decimal? AmountRon);
-
-/// <summary>Comanda de generare a unui document din surse: tranzactia aleasa si ce se preia din ce (lista din pasul 3 al asistentului).</summary>
-public interface IGenerateFromSources
-{
-    int TransactionTypeId { get; }
-
-    IReadOnlyList<GenerationPick> Picks { get; }
-}
-
-/// <summary>
-/// Baza comenzilor de generare ale modulelor destinatie (3.6.5): <c>record GenerateGoodsReceipt(...) : GenerateFromSourcesCommand&lt;SavedDocument&gt;</c>.
-/// Validarea comuna (tranzactia, sursele, starile, cantitatile) o face <see cref="GenerateFromSourcesBehavior{TRequest, TResponse}"/>, in tranzactia comenzii;
-/// handler-ul modulului primeste doar cereri valide, mapeaza liniile si cere <see cref="IDocumentLinkService.ConsumeAsync"/>.
-/// </summary>
-public abstract record GenerateFromSourcesCommand<TDest>(int TransactionTypeId, IReadOnlyList<GenerationPick> Picks)
-    : ICommand<TDest>, IGenerateFromSources;
+// GenerationPick, IGenerateFromSources si GenerateFromSourcesCommand<TDest> sunt in Erp.Core.Contracts (DocumentLinks.cs): modulele destinatie, care nu pot
+// depinde de Erp.Core.Application (NET-01), le deriva de acolo, iar validarea comuna de mai jos se aplica oricarei cereri care implementeaza IGenerateFromSources.
 
 /// <summary>Verificarile comune ale unei generari (3.6.5): erorile 50041–50045, inainte ca modulul destinatie sa scrie ceva.</summary>
 public sealed class GenerationValidator(

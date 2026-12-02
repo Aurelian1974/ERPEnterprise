@@ -17,12 +17,13 @@ BEGIN
     CREATE TABLE #Late (OrderId bigint NOT NULL, LineId bigint NOT NULL, LineNumber smallint NOT NULL, VariantCode nvarchar(50) NOT NULL, VariantName nvarchar(250) NOT NULL,
         UomCode nvarchar(20) NOT NULL, RestQty decimal(19,6) NOT NULL, ExpectedDate date NOT NULL);
     INSERT INTO #Late
-    SELECT o.Id, l.Id, l.LineNumber, v.Code, v.Name, u.Code,
+    SELECT o.Id, l.Id, l.LineNumber, v.Code, CASE WHEN it.Name = v.Name THEN v.Name ELSE it.Name + N' · ' + v.Name END, u.Code,
            (l.QtyBase - x.Received - x.Closed) * l.Qty / l.QtyBase,
            (SELECT MIN(s.ExpectedDate) FROM purch.PurchaseOrderSchedule AS s WHERE s.LineId = l.Id AND s.IsOpen = 1 AND s.ExpectedDate <= DATEADD(DAY, -@LateDays, @Today))
     FROM purch.PurchaseOrder AS o
     JOIN purch.PurchaseOrderLine AS l ON l.OrderId = o.Id AND l.IsClosed = 0
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+    JOIN core.Item AS it ON it.Id = v.ItemId
     JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
     CROSS APPLY (SELECT ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d WHERE d.SourceDocumentType = 'Purchasing.PurchaseOrder' AND d.SourceLineId = l.Id
                                   AND d.ConsumptionGroup = 'RECEIVE' AND d.State = 2), 0) AS Received,

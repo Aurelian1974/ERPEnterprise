@@ -88,13 +88,17 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         Assert.Equal(all, await Of("SEF_ACHIZITII"));
         Assert.Equal(all, await Of("ADMIN"));
         // A3 8: Achizitorul gestioneaza si trimite comenzile; directorii si ceilalti le consulta; AUDITOR primeste toate permisiunile „.View”.
-        Assert.Equal(["Purch.Order.Manage", "Purch.Order.Send", "Purch.Order.View", "Purch.PriceList.Manage", "Purch.PriceList.View", "Purch.SupplierItem.Manage",
+        Assert.Equal(["Purch.Order.Manage", "Purch.Order.Send", "Purch.Order.View", "Purch.PriceList.Manage", "Purch.PriceList.View", "Purch.Receipt.View", "Purch.Return.Edit",
+            "Purch.Return.Manual", "Purch.SupplierItem.Manage",
             "Purch.SupplierTerms.Manage", "Purch.SupplierTerms.View"], await Of("ACHIZITOR"));
-        Assert.Equal(["Purch.Order.View", "Purch.PriceList.View", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.View"], await Of("CONTABIL_FURNIZORI"));
-        Assert.Equal(["Purch.Order.View", "Purch.PriceList.View"], await Of("GESTIONAR"));
+        Assert.Equal(["Purch.Order.View", "Purch.PriceList.View", "Purch.Receipt.EditPrice", "Purch.Receipt.View", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.View"],
+            await Of("CONTABIL_FURNIZORI"));
+        // A4 8: gestionarul inregistreaza avizele, numara, valideaza NIR-urile si face retururi.
+        Assert.Equal(["Purch.DeliveryNote.Manage", "Purch.Order.View", "Purch.PriceList.View", "Purch.Receipt.Edit", "Purch.Receipt.Validate", "Purch.Receipt.View", "Purch.Return.Edit"],
+            await Of("GESTIONAR"));
         Assert.Equal(["Purch.Order.View"], await Of("DIRECTOR_FINANCIAR"));
         Assert.Equal(["Purch.Order.View"], await Of("DIRECTOR_GENERAL"));
-        Assert.Equal(["Purch.Order.View", "Purch.PriceList.View", "Purch.SupplierTerms.View"], await Of("AUDITOR"));
+        Assert.Equal(["Purch.Order.View", "Purch.PriceList.View", "Purch.Receipt.View", "Purch.SupplierTerms.View"], await Of("AUDITOR"));
     }
 
     [Fact]
@@ -111,7 +115,8 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
             SELECT t.Code, n.Prefix FROM core.NumberSeries AS n JOIN core.DocumentType AS t ON t.Id = n.DocumentTypeId
             WHERE n.CompanyId = @company AND t.ModuleCode = N'Purchasing' AND n.[Year] = YEAR(SYSDATETIME()) AND n.IsDefault = 1 ORDER BY t.Code;
             """, new { company });
-        Assert.Equal(11, series.Count);
+        Assert.Equal(12, series.Count);
+        Assert.Equal(("Purchasing.ReceiptReport", "PVR"), series.Single(s => s.Code == PurchaseDocumentTypes.ReceiptReport));
         Assert.Equal(("Purchasing.GoodsReceipt", "NIR"), series.Single(s => s.Code == PurchaseDocumentTypes.GoodsReceipt));
         Assert.Equal(("Purchasing.PurchaseOrder", "CF"), series.Single(s => s.Code == PurchaseDocumentTypes.PurchaseOrder));
         Assert.DoesNotContain(series, s => s.Code is PurchaseDocumentTypes.SupplierProforma or PurchaseDocumentTypes.ImportCustomsDeclaration);

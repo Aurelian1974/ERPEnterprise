@@ -147,6 +147,8 @@ public abstract class PurchasingTestBase(PurchasingDatabase database)
         PurchasingPermissions.SupplierItemManage, PurchasingPermissions.PriceListView, PurchasingPermissions.PriceListManage,
         PurchasingPermissions.SettingsManage, PurchasingPermissions.BuyerManage, PurchasingPermissions.OrderView, PurchasingPermissions.OrderManage,
         PurchasingPermissions.OrderSend, PurchasingPermissions.OrderCancel, PurchasingPermissions.OrderEditVat, PurchasingPermissions.ApprovalManage,
+        PurchasingPermissions.DeliveryNoteManage, PurchasingPermissions.ReceiptView, PurchasingPermissions.ReceiptEdit, PurchasingPermissions.ReceiptValidate,
+        PurchasingPermissions.ReceiptEditPrice, PurchasingPermissions.ReceiptNoSupplierDoc, PurchasingPermissions.ReceiptReverse,
     };
 
     static PurchasingTestBase() => Erp.Pdf.PdfSetup.Configure(null);
@@ -194,7 +196,7 @@ public abstract class PurchasingTestBase(PurchasingDatabase database)
             """, new { Code = code, Fiscal = Random.Shared.Next(1000000, 9999999).ToString() });
     }
 
-    private ServiceProvider Services(int? userId, int? companyId)
+    protected virtual ServiceProvider Services(int? userId, int? companyId)
     {
         var services = new ServiceCollection();
         services.AddLogging();

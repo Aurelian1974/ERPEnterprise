@@ -7,6 +7,7 @@ CREATE OR ALTER PROCEDURE core.usp_DocumentLink_Consume
     @TransactionTypeId int,
     @State             tinyint,
     @IgnoreTolerance   bit = 0,
+    @AllowOver         bit = 0,
     @Lines             core.DocumentLinkLineList READONLY
 AS
 BEGIN
@@ -15,6 +16,7 @@ BEGIN
     -- (50043) si in starea (50044) permise; blocheaza sursele, inlocuieste legaturile in ciorna ale destinatiei (@Lines e setul complet
     -- al legaturilor ei) si verifica disponibilul pe grupul de consum, cu toleranta tranzactiei (50045, doar cu LimitsConsumption = 1).
     -- @State: 1 ciorna (rezerva disponibilul), 2 activa (destinatia se valideaza direct). @IgnoreTolerance: comportamentul interzice toleranta.
+    -- @AllowOver: apelantul a verificat dreptul de a accepta peste disponibil si toleranta (Purch.Receipt.AcceptOverTolerance, A4 4.5); fara verificarea 50045.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -118,7 +120,7 @@ BEGIN
     IF @Limits = 1 AND EXISTS (SELECT 1 FROM @Request WHERE Total IS NULL)
         THROW 50021, N'Lipsește cantitatea sau valoarea liniei sursă.', 1;
 
-    IF @Limits = 1
+    IF @Limits = 1 AND @AllowOver = 0
     BEGIN
         DECLARE @Over TABLE (SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint NULL, Requested decimal(19,6),
             Available decimal(19,6));

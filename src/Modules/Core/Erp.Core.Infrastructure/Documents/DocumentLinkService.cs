@@ -68,7 +68,7 @@ public sealed class DocumentLinkService(
     IEnumerable<ILinkableDocumentSource> sources) : IDocumentLinkService
 {
     public async Task ConsumeAsync(int companyId, DocumentRef dest, int transactionTypeId, IReadOnlyList<LinkRequest> links, LinkState state,
-        CancellationToken ct)
+        CancellationToken ct, bool allowOverConsumption = false)
     {
         RequireTransaction();
         var transaction = await transactionTypes.GetAsync(transactionTypeId, ct).ConfigureAwait(false);
@@ -90,13 +90,13 @@ public sealed class DocumentLinkService(
         {
             CompanyId = companyId, context.UserId, DestModule = DocumentLinkSql.Ansi(dest.Module, 10),
             DestDocumentType = DocumentLinkSql.Ansi(dest.DocumentType, 40), DestDocumentId = dest.DocumentId, TransactionTypeId = transactionTypeId,
-            State = (byte)state, IgnoreTolerance = behavior.ForbidsTolerance, Lines = table.AsTableValuedParameter("core.DocumentLinkLineList"),
+            State = (byte)state, IgnoreTolerance = behavior.ForbidsTolerance, AllowOver = allowOverConsumption, Lines = table.AsTableValuedParameter("core.DocumentLinkLineList"),
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
     }
 
     public Task ActivateAsync(DocumentRef dest, CancellationToken ct) => SetStateAsync(dest, LinkState.Active, ct);
 
-    public Task DeactivateAsync(DocumentRef dest, CancellationToken ct) => SetStateAsync(dest, LinkState.Inactive, ct);
+    public Task DeactivateAsync(DocumentRef dest, CancellationToken ct, IReadOnlyCollection<long>? destLineIds = null) => SetStateAsync(dest, LinkState.Inactive, ct, destLineIds);
 
     public async Task<IReadOnlyList<AvailableLine>> GetAvailableAsync(IReadOnlyCollection<SourceLineKey> lines, CancellationToken ct)
     {
@@ -174,12 +174,13 @@ public sealed class DocumentLinkService(
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
 
-    private Task SetStateAsync(DocumentRef dest, LinkState state, CancellationToken ct)
+    private Task SetStateAsync(DocumentRef dest, LinkState state, CancellationToken ct, IReadOnlyCollection<long>? destLineIds = null)
     {
         RequireTransaction();
         return session.Connection.ExecuteAsync(new CommandDefinition("core.usp_DocumentLink_SetState", new
         {
             DestDocumentType = DocumentLinkSql.Ansi(dest.DocumentType, 40), DestDocumentId = dest.DocumentId, State = (byte)state, context.UserId,
+            DestLineIds = destLineIds is null ? null : System.Text.Json.JsonSerializer.Serialize(destLineIds),
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
 

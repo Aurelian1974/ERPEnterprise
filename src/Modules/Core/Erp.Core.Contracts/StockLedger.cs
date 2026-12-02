@@ -194,7 +194,14 @@ public enum LotStatus : byte
 
 /// <summary>Stornarea miscarilor unui document sursa (toate sau doar liniile date), la data ceruta.</summary>
 public sealed record StockReversalRequest(int CompanyId, string SourceModule, long SourceDocumentId, IReadOnlyCollection<long>? SourceLineIds,
-    DateOnly MovementDate, string ReversalDocumentType, long ReversalDocumentId, string ReversalDocumentNumber);
+    DateOnly MovementDate, string ReversalDocumentType, long ReversalDocumentId, string ReversalDocumentNumber)
+{
+    /// <summary>
+    /// Tipul documentului sursa al miscarilor de stornat; fara el se aleg miscarile oricarui document al modulului cu acelasi Id (un NIR si un retur al aceluiasi modul pot
+    /// avea acelasi Id).
+    /// </summary>
+    public string? SourceDocumentType { get; init; }
+}
 
 public sealed record PostedMovementDto(long MovementId, long SourceLineId, decimal QtyBase, decimal UnitCost, decimal CostAmount, bool IsForcedNegative);
 

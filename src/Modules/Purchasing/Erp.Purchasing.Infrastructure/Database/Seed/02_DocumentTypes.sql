@@ -13,6 +13,7 @@ USING (VALUES
     (N'Purchasing.PurchaseOrder',            N'Purchasing', N'Comandă furnizor',                 0),
     (N'Purchasing.SupplierDeliveryNote',     N'Purchasing', N'Aviz furnizor',                    0),
     (N'Purchasing.GoodsReceipt',             N'Purchasing', N'Notă de intrare-recepție (NIR)',   0),
+    (N'Purchasing.ReceiptReport',            N'Purchasing', N'Proces-verbal de constatare la recepție', 0),
     (N'Purchasing.SupplierReturn',           N'Purchasing', N'Retur la furnizor',                0),
     (N'Purchasing.SupplierInvoice',          N'Purchasing', N'Factură furnizor',                 0),
     (N'Purchasing.SupplierCreditNote',       N'Purchasing', N'Factură de stornare furnizor',     0),

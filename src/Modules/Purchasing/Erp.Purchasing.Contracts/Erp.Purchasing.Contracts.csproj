@@ -3,6 +3,8 @@
   <!-- Contractele publice ale Achizitiilor (02.04, A1 6): singurul proiect al modulului pe care il vad celelalte module (P1). -->
   <ItemGroup>
     <ProjectReference Include="..\..\Core\Erp.Core.Contracts\Erp.Core.Contracts.csproj" />
+    <!-- Blocul de contare al evenimentelor NIR (A4 4.7): AccountingPayload si IAccountable. -->
+    <ProjectReference Include="..\..\Finance\Erp.Finance.Contracts\Erp.Finance.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

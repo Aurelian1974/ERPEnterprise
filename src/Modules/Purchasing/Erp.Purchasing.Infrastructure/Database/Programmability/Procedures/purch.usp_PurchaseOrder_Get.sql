@@ -19,13 +19,14 @@ BEGIN
     JOIN core.[User] AS bu ON bu.Id = o.BuyerUserId
     WHERE o.Id = @Id AND o.CompanyId = @CompanyId;
 
-    SELECT l.Id, l.LineNumber, l.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, l.UomId, u.Code AS UomCode, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct,
+    SELECT l.Id, l.LineNumber, l.ItemVariantId, v.Code AS VariantCode, CASE WHEN it.Name = v.Name THEN v.Name ELSE it.Name + N' · ' + v.Name END AS VariantName, l.UomId, u.Code AS UomCode, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct,
            l.PriceSource, l.PriceListLineId, l.ProposedUnitPrice, l.PriceReason, l.VatRateId, r.[Percent] AS VatPercent, l.NetAmount, l.SupplierItemCode, l.CostCenterId,
            l.ProjectId, l.ConfirmedUnitPrice, l.ConfirmationState, l.IsClosed,
            ISNULL(k.Received, 0) AS ReceivedBase, ISNULL(k.Invoiced, 0) AS InvoicedBase, ISNULL(z.ClosedQty, 0) AS ClosedBase
     FROM purch.PurchaseOrderLine AS l
     JOIN purch.PurchaseOrder AS o ON o.Id = l.OrderId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+    JOIN core.Item AS it ON it.Id = v.ItemId
     JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
     JOIN core.VatRate AS r ON r.Id = l.VatRateId
     OUTER APPLY (

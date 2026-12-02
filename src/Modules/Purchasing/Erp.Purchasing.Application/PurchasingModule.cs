@@ -26,6 +26,19 @@ public static class PurchasingPermissions
     public const string OrderCancel = "Purch.Order.Cancel";
     public const string OrderEditVat = "Purch.Order.EditVat";
     public const string ApprovalManage = "Purch.Approval.Manage";
+    public const string DeliveryNoteManage = "Purch.DeliveryNote.Manage";
+    public const string ReceiptView = "Purch.Receipt.View";
+    public const string ReceiptEdit = "Purch.Receipt.Edit";
+    public const string ReceiptValidate = "Purch.Receipt.Validate";
+    public const string ReceiptReverse = "Purch.Receipt.Reverse";
+    public const string ReceiptEditPrice = "Purch.Receipt.EditPrice";
+    public const string ReceiptAcceptOverTolerance = "Purch.Receipt.AcceptOverTolerance";
+    public const string ReceiptAcceptShortShelfLife = "Purch.Receipt.AcceptShortShelfLife";
+    public const string ReceiptNoSupplierDoc = "Purch.Receipt.NoSupplierDoc";
+    public const string ReceiptCommitteeManage = "Purch.ReceiptCommittee.Manage";
+    public const string ReturnEdit = "Purch.Return.Edit";
+    public const string ReturnValidate = "Purch.Return.Validate";
+    public const string ReturnManual = "Purch.Return.Manual";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

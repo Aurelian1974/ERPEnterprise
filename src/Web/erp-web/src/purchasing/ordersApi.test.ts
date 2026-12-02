@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isoToRo } from '../partners/partnerModel';
-import { OrderStatus, sendRoute, canWithdraw, emptyOrderLine, newOrderDraft, orderHasErrors, toSaveOrder, validateOrder, compareVersions, lineRestQty, orderAlert, parseSnapshot, priceNeedsDecision, scheduleDiff, versionOfSnapshot } from './ordersApi';
+import { OrderStatus, estimateOrder, lineEstimate, sendRoute, canWithdraw, emptyOrderLine, newOrderDraft, orderHasErrors, toSaveOrder, validateOrder, compareVersions, lineRestQty, orderAlert, parseSnapshot, priceNeedsDecision, scheduleDiff, versionOfSnapshot } from './ordersApi';
 import { totalsByCurrency } from './OrdersPage';
 import { priceText, qtyText } from './pricesApi';
 import { draftOfSettings, settingsErrors, type PurchaseSettings } from './purchasingApi';
@@ -145,5 +145,24 @@ describe('trimiterea comenzii (a3-03)', () => {
     expect(sendRoute('  ', { orderEmail: null }).route).toBe('offline');
     expect(sendRoute(null, undefined).route).toBe('unknown');
     expect(sendRoute('a@b.ro', undefined).route).toBe('email');
+  });
+});
+
+describe('valoarea estimata a liniilor comenzii', () => {
+  it('calculeaza cantitate × pret × (1 − reducere), rotunjit la bani', () => {
+    expect(lineEstimate({ qty: '3', unitPrice: '25', discountPct: '10' })).toBe(67.5);
+    expect(lineEstimate({ qty: '1,5', unitPrice: '1,1', discountPct: '' })).toBe(1.65);
+  });
+
+  it('ramane goala cat pretul lipseste sau datele sunt invalide', () => {
+    expect(lineEstimate({ qty: '3', unitPrice: '', discountPct: '0' })).toBeNull();
+    expect(lineEstimate({ qty: '0', unitPrice: '5', discountPct: '0' })).toBeNull();
+    expect(lineEstimate({ qty: '2', unitPrice: '5', discountPct: '120' })).toBeNull();
+  });
+
+  it('aduna doar liniile cu pret', () => {
+    expect(estimateOrder([
+      { qty: '2', unitPrice: '10', discountPct: '0' }, { qty: '5', unitPrice: '', discountPct: '0' }, { qty: '1', unitPrice: '0,5', discountPct: '0' },
+    ])).toEqual({ total: 20.5, count: 2 });
   });
 });

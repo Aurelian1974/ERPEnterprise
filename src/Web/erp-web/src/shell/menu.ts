@@ -170,6 +170,7 @@ export const menuGroups: readonly MenuGroup[] = [
     icon: ShoppingCart,
     items: [
       { id: 'purchase-orders', label: 'menu.purchaseOrders', path: '/achizitii/comenzi', module: 'Purchasing', permission: 'Purch.Order.View' },
+      { id: 'purchase-receipts', label: 'menu.receipts.purch', path: '/achizitii/receptii', module: 'Purchasing', permission: 'Purch.Receipt.View' },
       { id: 'supplier-catalog', label: 'menu.supplierCatalog', path: '/achizitii/furnizori/catalog', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.SupplierTerms.View' },
       { id: 'supplier-prices', label: 'menu.supplierPrices', path: '/achizitii/furnizori/preturi', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.PriceList.View' },
     ],

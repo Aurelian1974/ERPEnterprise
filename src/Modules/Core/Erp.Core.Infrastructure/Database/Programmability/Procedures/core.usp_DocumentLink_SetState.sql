@@ -2,12 +2,14 @@ CREATE OR ALTER PROCEDURE core.usp_DocumentLink_SetState
     @DestDocumentType varchar(40),
     @DestDocumentId   bigint,
     @State            tinyint,
-    @UserId           int
+    @UserId           int,
+    @DestLineIds      nvarchar(max) = NULL
 AS
 BEGIN
     -- Starea legaturilor unui document destinatie (02.01, 3.6, regula 5), in tranzactia lui (SP-03):
     -- 2 = validarea destinatiei activeaza legaturile in ciorna; 0 = anularea ciornei sau stornarea destinatiei le dezactiveaza
-    -- (nu se sterg), iar cantitatea redevine disponibila pe sursa.
+    -- (nu se sterg), iar cantitatea redevine disponibila pe sursa. @DestLineIds (lista JSON de id-uri) restrange dezactivarea la legaturile liniilor date
+    -- (stornarea partiala a unui document destinatie).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -26,7 +28,8 @@ BEGIN
     BEGIN
         UPDATE core.DocumentLink
         SET State = 0, DeactivatedAt = SYSUTCDATETIME(), DeactivatedBy = @UserId
-        WHERE DestDocumentType = @DestDocumentType AND DestDocumentId = @DestDocumentId AND State IN (1, 2);
+        WHERE DestDocumentType = @DestDocumentType AND DestDocumentId = @DestDocumentId AND State IN (1, 2)
+          AND (@DestLineIds IS NULL OR DestLineId IN (SELECT CAST(j.[value] AS bigint) FROM OPENJSON(@DestLineIds) AS j));
         SET @Count = @@ROWCOUNT;
     END
     ELSE

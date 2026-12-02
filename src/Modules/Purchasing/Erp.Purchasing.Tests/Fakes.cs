@@ -24,10 +24,10 @@ public sealed class FakeContext : ICurrentContext
     public bool HasPermission(string permission, DimensionRef? scope = null) => IsAuthenticated && Permissions.Contains(permission);
 }
 
-/// <summary>Licenta in teste: modulele Core si Purchasing active.</summary>
+/// <summary>Licenta in teste: modulele Core, Purchasing, Inventory si Finance active.</summary>
 public sealed class FakeLicense : ILicenseInfo
 {
-    public HashSet<string> Modules { get; } = new(StringComparer.Ordinal) { "Core", "Purchasing" };
+    public HashSet<string> Modules { get; } = new(StringComparer.Ordinal) { "Core", "Purchasing", "Inventory", "Finance" };
 
     public bool HasLicense => true;
 

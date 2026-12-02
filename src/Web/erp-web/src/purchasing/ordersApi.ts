@@ -163,6 +163,28 @@ export const orderLabel = (number: string | null, id: number) => number ?? `#${i
 
 // ---------- Reguli pure ----------
 
+/** Valoarea estimata fara TVA a unei linii din formular (cantitate × pret × (1 − reducere)); goala cat pretul lipseste (il propune serverul) sau cantitatea e invalida. */
+export function lineEstimate(l: Pick<OrderLineDraft, 'qty' | 'unitPrice' | 'discountPct'>): number | null {
+  const qty = parse(l.qty);
+  const price = parse(l.unitPrice);
+  if (Number.isNaN(qty) || Number.isNaN(price) || qty <= 0 || l.unitPrice.trim() === '') return null;
+  const discount = l.discountPct.trim() === '' ? 0 : parse(l.discountPct);
+  if (Number.isNaN(discount) || discount < 0 || discount > 100) return null;
+  return Math.round(qty * price * (1 - discount / 100) * 100) / 100;
+}
+
+/** Totalul estimat al liniilor cu pret si numarul lor; valorile oficiale le calculeaza serverul. */
+export function estimateOrder(lines: readonly Pick<OrderLineDraft, 'qty' | 'unitPrice' | 'discountPct'>[]): { total: number; count: number } {
+  let total = 0;
+  let count = 0;
+  for (const l of lines) {
+    const value = lineEstimate(l);
+    if (value !== null) { total += value; count++; }
+  }
+  return { total: Math.round(total * 100) / 100, count };
+}
+
+
 /** Alerta de pe randul listei (A3 4.5): ce are de facut utilizatorul sau ce intarzie, ca o cheie de text cu parametri. */
 export function orderAlert(row: Pick<OrderRow, 'status' | 'isOverdue' | 'confirmationRequired' | 'currentLevel' | 'requiredLevel' | 'receivedPct' | 'invoicedPct'>):
   { readonly key: TextKey; readonly params?: Record<string, number>; readonly tone: 'warn' | 'bad' | 'info' } | undefined {

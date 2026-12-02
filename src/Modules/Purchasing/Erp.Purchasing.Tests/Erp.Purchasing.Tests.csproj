@@ -19,6 +19,9 @@
     <ProjectReference Include="..\Erp.Purchasing.Infrastructure\Erp.Purchasing.Infrastructure.csproj" />
     <ProjectReference Include="..\Erp.Purchasing.Api\Erp.Purchasing.Api.csproj" />
     <ProjectReference Include="..\..\Core\Erp.Core.Infrastructure\Erp.Core.Infrastructure.csproj" />
+    <!-- Receptia (A4.1) se verifica cu Stocurile si Finantele reale: mutarea de stoc, contarea 408, concordanta. -->
+    <ProjectReference Include="..\..\Inventory\Erp.Inventory.Infrastructure\Erp.Inventory.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Finance\Erp.Finance.Infrastructure\Erp.Finance.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\Tests\Erp.Testing.Sql\Erp.Testing.Sql.csproj" />
   </ItemGroup>
 

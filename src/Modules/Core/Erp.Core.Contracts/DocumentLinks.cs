@@ -79,6 +79,25 @@ public interface ITransactionBehavior
     bool LimitsConsumption { get; }
 }
 
+/// <summary>O cantitate (sau valoare) preluata dintr-o linie sursa; LineId gol pentru sursele pe antet.</summary>
+public sealed record GenerationPick(string SourceDocumentType, long SourceDocumentId, long? SourceLineId, decimal? Qty, decimal? Amount, decimal? AmountRon);
+
+/// <summary>Comanda de generare a unui document din surse: tranzactia aleasa si ce se preia din ce (lista din pasul 3 al asistentului).</summary>
+public interface IGenerateFromSources
+{
+    int TransactionTypeId { get; }
+
+    IReadOnlyList<GenerationPick> Picks { get; }
+}
+
+/// <summary>
+/// Baza comenzilor de generare ale modulelor destinatie (3.6.5): <c>record GenerateGoodsReceipt(...) : GenerateFromSourcesCommand&lt;SavedDocument&gt;</c>.
+/// Validarea comuna (tranzactia, sursele, starile, cantitatile) o face pipeline-ul Nucleului, in tranzactia comenzii; handler-ul modulului primeste doar cereri
+/// valide, mapeaza liniile si cere <see cref="IDocumentLinkService.ConsumeAsync"/>.
+/// </summary>
+public abstract record GenerateFromSourcesCommand<TDest>(int TransactionTypeId, IReadOnlyList<GenerationPick> Picks)
+    : ICommand<TDest>, IGenerateFromSources;
+
 /// <summary>Cautarea documentelor sursa cu disponibil (asistentul de generare, 3.6.4).</summary>
 public sealed record SourceQuery(int CompanyId, string ConsumptionGroup, IReadOnlyList<byte> Statuses, string? FilterCode,
     int? PartnerId = null, int? WarehouseId = null, string? CurrencyCode = null);
@@ -159,13 +178,21 @@ public interface IDocumentLinkService
     /// In tranzactia documentului destinatie: blocheaza sursele, citeste liniile lor (ILinkableDocumentSource), verifica tranzactia,
     /// drepturile, starile si disponibilul si scrie legaturile. links e setul complet al legaturilor destinatiei: cele in ciorna se inlocuiesc.
     /// </summary>
-    Task ConsumeAsync(int companyId, DocumentRef dest, int transactionTypeId, IReadOnlyList<LinkRequest> links, LinkState state, CancellationToken ct);
+    /// <param name="allowOverConsumption">
+    /// true: nu se verifica depasirea disponibilului (nici cu toleranta). Doar apelantul care a verificat dreptul de a accepta peste toleranta (de exemplu
+    /// Purch.Receipt.AcceptOverTolerance la NIR, A4 4.5) si a pastrat motivul; implicit false.
+    /// </param>
+    Task ConsumeAsync(int companyId, DocumentRef dest, int transactionTypeId, IReadOnlyList<LinkRequest> links, LinkState state, CancellationToken ct,
+        bool allowOverConsumption = false);
 
     /// <summary>La validarea destinatiei.</summary>
     Task ActivateAsync(DocumentRef dest, CancellationToken ct);
 
-    /// <summary>La anularea ciornei sau stornarea destinatiei; cantitatea redevine disponibila.</summary>
-    Task DeactivateAsync(DocumentRef dest, CancellationToken ct);
+    /// <summary>
+    /// La anularea ciornei sau stornarea destinatiei; cantitatea redevine disponibila. Cu <paramref name="destLineIds"/> se dezactiveaza doar legaturile liniilor date
+    /// (stornarea partiala a unui document), nu ale intregului document.
+    /// </summary>
+    Task DeactivateAsync(DocumentRef dest, CancellationToken ct, IReadOnlyCollection<long>? destLineIds = null);
 
     Task<IReadOnlyList<AvailableLine>> GetAvailableAsync(IReadOnlyCollection<SourceLineKey> lines, CancellationToken ct);
 

@@ -6,6 +6,10 @@ import { t, type TextKey } from '../i18n';
 import { methodLabel } from './inventoryApi';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
 import { downloadCsv, num, toCsv, useStockAtDate, useStockCard, useStockInterval } from './stockReportsApi';
+
+/** Lotul si seria unei miscari: ambele cand articolul se urmareste pe serie si lot (separate prin „ · ”), altfel cea care exista. */
+export const lotSerialText = (lot: string | null | undefined, serial: string | null | undefined): string =>
+  [lot, serial].filter((x): x is string => x !== null && x !== undefined && x !== '').join(' · ');
 
 export const today = () => new Date().toISOString().slice(0, 10);
 export const monthStartOf = (iso: string) => `${iso.slice(0, 7)}-01`;
@@ -213,7 +217,7 @@ export function StockCardPage() {
     [t('inv.sr.date'), t('inv.sr.movement'), t('inv.sr.document'), t('inv.sr.partner'), t('inv.sr.lot'), t('inv.sr.inQty'), t('inv.sr.outQty'), t('inv.sr.balanceQty'),
       t('inv.sr.unitCost'), t('inv.sr.value'), t('inv.sr.balanceValue')],
     [[from, t('inv.sr.opening'), '', '', '', '', '', c.openingQty, '', '', c.openingValue],
-      ...c.rows.map((r) => [r.date, r.movementTypeCode, r.sourceDocumentNumber, r.partnerName ?? r.counterWarehouseCode, r.lotCode ?? r.serialNo, r.qtyIn, r.qtyOut,
+      ...c.rows.map((r) => [r.date, r.movementTypeCode, r.sourceDocumentNumber, r.partnerName ?? r.counterWarehouseCode, lotSerialText(r.lotCode, r.serialNo), r.qtyIn, r.qtyOut,
         r.balanceQty, r.unitCost, r.value, r.balanceValue]),
       [to, t('inv.sr.closing'), '', '', '', '', '', c.closingQty, '', '', c.closingValue]]));
 
@@ -259,7 +263,7 @@ export function StockCardPage() {
                       <td>{r.movementTypeCode}</td>
                       <td>{r.sourceDocumentNumber ?? '—'}</td>
                       <td>{r.partnerName ?? r.counterWarehouseCode ?? '—'}</td>
-                      <td>{r.lotCode ?? r.serialNo ?? '—'}</td>
+                      <td>{lotSerialText(r.lotCode, r.serialNo) || '—'}</td>
                       <td className="num">{Number(r.qtyIn) === 0 ? '' : num(r.qtyIn)}</td>
                       <td className="num">{Number(r.qtyOut) === 0 ? '' : num(r.qtyOut)}</td>
                       <td className="num">{num(r.balanceQty)}</td>

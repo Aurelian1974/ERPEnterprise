@@ -1,0 +1,173 @@
+using System.Globalization;
+using Erp.Core.Contracts;
+using Erp.Inventory.Contracts;
+using Erp.Purchasing.Application.Orders;
+using Erp.Purchasing.Contracts;
+
+namespace Erp.Purchasing.Application.Receipts;
+
+internal static class ReceiptErrors
+{
+    public static ErpException NotFound() => new(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "NIR-ul nu există.");
+
+    public static ErpException NotEditable() => new(ErpErrorKind.Conflict, PurchaseReceiptErrorCodes.ReceiptNotEditable, "NIR-ul nu se mai poate modifica în starea lui actuală.");
+
+    public static ErpException WarehouseInvalid() => new(ErpErrorKind.Conflict, PurchaseReceiptErrorCodes.ReceiptWarehouseInvalid,
+        "Gestiunea nu există în firmă, este inactivă sau blocată.");
+
+    public static ErpException OverTolerance(string message) => new(ErpErrorKind.Conflict, PurchaseReceiptErrorCodes.ReceiptOverTolerance, message);
+
+    public static ErpException Invalid(string message) => new(ErpErrorKind.Validation, "PURCH_INVALID_DATA", message);
+
+    public static ErpException Reference(string message) => new(ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE", message);
+}
+
+/// <summary>Gestiunea unui NIR: din firma curentă, activă și neblocată (A4 3.2, 53302).</summary>
+internal static class ReceiptWarehouses
+{
+    public static async Task EnsureUsableAsync(IWarehouseLookup warehouses, int companyId, int warehouseId, CancellationToken ct)
+    {
+        var warehouse = await warehouses.GetAsync(warehouseId, ct).ConfigureAwait(false);
+        if (warehouse is null || warehouse.CompanyId != companyId || !warehouse.IsActive || warehouse.IsBlocked)
+        {
+            throw ReceiptErrors.WarehouseInvalid();
+        }
+    }
+}
+
+/// <summary>O linie rezolvată a NIR-ului, înainte de calculul valorilor: tot ce vine din sursă, din comandă sau din utilizator.</summary>
+public sealed record ReceiptLineDraft(long? Id, int ItemVariantId, int UomId, decimal UomFactor, decimal? DocQty, decimal? ExpectedQty, decimal CountedQty, decimal RefusedQty,
+    decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, int? CostCenterId, int? ProjectId, bool CloseSourceRemainder, string? OverToleranceReason, string? Notes,
+    IReadOnlyList<ReceiptTrackingInput> Tracking);
+
+/// <summary>Antetul NIR-ului de calculat (fără valori): sursa lui (Id și tranzacție) și datele documentului furnizorului.</summary>
+public sealed record ReceiptHeaderDraft(long? Id, int? TransactionTypeId, int PartnerId, int? DepotId, int WarehouseId, DateOnly ReceiptDate, string CurrencyCode,
+    SupplierDocKind DocKind, string? SupplierDocNo, DateOnly? SupplierDocDate, string? Notes, byte[]? RowVersion);
+
+/// <summary>
+/// Calculează NIR-ul de salvat (A4 3.2–3.3, SP-13): cantitatea acceptată = numărată − refuzată, valorile rotunjite prin IPrecisionService, valoarea în lei la cursul zilei
+/// recepției (decizia 10), costul de intrare în lei pe UM de bază și rândurile de urmărire în UM de bază.
+/// </summary>
+public sealed class GoodsReceiptBuilder(IPrecisionService precision, IExchangeRateProvider rates, ICurrentContext context)
+{
+    /// <summary>Cursul BNR al zilei recepției; lipsa lui blochează NIR-ul în valută (A4 3.2, 53313).</summary>
+    public async Task<(decimal Rate, DateOnly? RateDate)> RateAsync(string currency, DateOnly date, CancellationToken ct)
+    {
+        if (string.Equals(currency, "RON", StringComparison.Ordinal))
+        {
+            return (1m, null);
+        }
+
+        try
+        {
+            var rate = await rates.GetRateAsync(currency, date, ct).ConfigureAwait(false);
+            return (rate.PerUnit, rate.RateDate);
+        }
+        catch (ErpException)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, PurchaseReceiptErrorCodes.ReceiptExchangeRateMissing,
+                $"Nu există curs BNR pentru {currency} la data recepției {date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)}.");
+        }
+    }
+
+    public async Task<ReceiptSave> BuildAsync(ReceiptHeaderDraft header, decimal rate, DateOnly? rateDate, IReadOnlyList<ReceiptLineDraft> lines, CancellationToken ct)
+    {
+        var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
+        var saved = new List<ReceiptLineSave>();
+        decimal net = 0m, netRon = 0m, vatRon = 0m;
+        var number = 0;
+        foreach (var line in lines)
+        {
+            number++;
+            var accepted = precision.RoundQuantity(line.CountedQty - line.RefusedQty, info);
+            var factor = (100m - line.DiscountPct) / 100m;
+            var lineNet = precision.RoundAmount(accepted * line.UnitPrice * factor, info);
+            var lineNetRon = header.CurrencyCode == "RON" ? lineNet : precision.RoundAmount(lineNet * rate, info);
+            var lineVat = precision.RoundAmount(lineNetRon * line.VatPercent / 100m, info);
+            var unitCost = precision.RoundPrice(line.UnitPrice * factor * rate / line.UomFactor, info);
+            var tracking = accepted <= 0m
+                ? []
+                : line.Tracking.Select((t, i) => new ReceiptTrackingSave(t.Seq ?? (short)(i + 1), precision.RoundQuantity(t.Qty, info), t.LotCode, t.ProductionDate, t.ExpiryDate,
+                    t.SerialNo, t.Gs1Raw)).ToList();
+            saved.Add(new ReceiptLineSave(line.Id, number, line.ItemVariantId, line.UomId, line.UomFactor, line.DocQty, line.ExpectedQty, line.CountedQty, accepted, line.RefusedQty,
+                line.UnitPrice, line.DiscountPct, line.VatRateId, lineNet, lineNetRon, lineVat, unitCost, line.CostCenterId, line.ProjectId, line.CloseSourceRemainder,
+                line.OverToleranceReason, line.Notes, tracking));
+            net += lineNet;
+            netRon += lineNetRon;
+            vatRon += lineVat;
+        }
+
+        return new ReceiptSave(header.Id, header.TransactionTypeId, header.PartnerId, header.DepotId, header.WarehouseId, header.ReceiptDate, header.CurrencyCode, rate, rateDate,
+            (byte)header.DocKind, header.SupplierDocNo, header.SupplierDocDate, header.Notes, net, netRon, vatRon, saved, header.RowVersion);
+    }
+}
+
+/// <summary>
+/// Legăturile RECEIVE în ciornă ale unui NIR generat din surse (A4 4.2 pasul 3): se refac din sursele liniilor și din cantitățile acceptate la fiecare salvare. Peste
+/// disponibil plus toleranța tranzacției doar cine are Purch.Receipt.AcceptOverTolerance acceptă, cu motiv pe linie (decizia 6, 53303).
+/// </summary>
+public sealed class ReceiptLinker(IGoodsReceiptStore store, IDocumentLinkService links, ITransactionTypeService transactions, ITransactionBehaviorCatalog behaviors,
+    ICurrentContext context)
+{
+    private static readonly string Module = PurchaseDocumentTypes.Module;
+
+    public async Task<TransactionTypeDto> TransactionAsync(int transactionTypeId, CancellationToken ct) =>
+        await transactions.GetAsync(transactionTypeId, ct).ConfigureAwait(false);
+
+    /// <summary>Refă legăturile în ciornă ale NIR-ului; intoarce documentele sursă atinse (comenzi și avize), pentru reluarea stării lor.</summary>
+    public async Task<IReadOnlyList<(string DocumentType, long DocumentId)>> SyncDraftAsync(GoodsReceiptDetail receipt, TransactionTypeDto transaction, CancellationToken ct)
+    {
+        var companyId = context.CompanyId;
+        var sources = await store.GetSourcesAsync(companyId, receipt.Header.Id, ct).ConfigureAwait(false);
+        var touched = sources.Select(s => (s.SourceDocumentType, s.SourceDocumentId)).Distinct().ToList();
+        var group = transaction.ConsumptionGroup ?? PurchaseConsumptionGroups.Receive;
+        var lines = receipt.Lines.ToDictionary(l => l.Id);
+        var requests = sources.Where(s => lines[s.DestLineId].AcceptedQtyBase > 0m)
+            .Select(s => new LinkRequest(new SourceLineKey(Module, s.SourceDocumentType, s.SourceDocumentId, s.SourceLineId, group), s.DestLineId,
+                lines[s.DestLineId].AcceptedQtyBase, null, null)).ToList();
+        var dest = new DocumentRef(Module, PurchaseDocumentTypes.GoodsReceipt, receipt.Header.Id);
+        if (requests.Count == 0)
+        {
+            await links.DeactivateAsync(dest, ct).ConfigureAwait(false);
+            return touched;
+        }
+
+        var allowOver = false;
+        if (transaction.LimitsConsumption)
+        {
+            var tolerance = behaviors.Find(transaction.Behavior) is { ForbidsTolerance: true } ? 0m : transaction.OverTolerancePct;
+            var available = (await links.GetAvailableAsync([.. requests.Select(r => r.Source)], ct).ConfigureAwait(false))
+                .ToDictionary(a => (a.Line.DocumentType, a.Line.DocumentId, a.Line.LineId));
+            var overLines = new HashSet<long>();
+            foreach (var request in requests)
+            {
+                var a = available[(request.Source.DocumentType, request.Source.DocumentId, request.Source.LineId)];
+                var own = sources.Where(s => s.DestLineId == request.DestLineId && s.SourceDocumentType == request.Source.DocumentType && s.SourceLineId == request.Source.LineId)
+                    .Sum(s => s.DraftQty);
+                if (GoodsReceiptRules.Ceiling(true, a.Total, a.Available, own, tolerance) is { } ceiling && request.Qty > ceiling)
+                {
+                    overLines.Add(request.DestLineId!.Value);
+                }
+            }
+
+            if (overLines.Count > 0)
+            {
+                // Doar cine are dreptul acceptă peste toleranță, cu motiv pe fiecare linie în cauză (decizia 6); ceilalți primesc 53303.
+                if (!context.HasPermission(PurchasingPermissions.ReceiptAcceptOverTolerance))
+                {
+                    throw ReceiptErrors.OverTolerance("Cantitatea acceptată depășește restul sursei plus toleranța tranzacției; acceptarea cere dreptul Purch.Receipt.AcceptOverTolerance.");
+                }
+
+                if (overLines.Any(id => string.IsNullOrWhiteSpace(lines[id].OverToleranceReason)))
+                {
+                    throw ReceiptErrors.OverTolerance("Indicați motivul acceptării peste toleranță pe linia în cauză.");
+                }
+
+                allowOver = true;
+            }
+        }
+
+        await links.ConsumeAsync(context.CompanyId, dest, transaction.Id, requests, LinkState.Draft, ct, allowOver).ConfigureAwait(false);
+        return touched;
+    }
+}

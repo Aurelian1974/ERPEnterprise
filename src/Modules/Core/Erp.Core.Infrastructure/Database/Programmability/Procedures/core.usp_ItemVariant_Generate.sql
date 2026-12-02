@@ -6,7 +6,7 @@ AS
 BEGIN
     -- Genereaza variantele articolului din valorile alese (02.01, 3.6 punctul 13): toate combinatiile cu cate o valoare din fiecare
     -- atribut ales, fara cele care exista deja (ValueKey). Codul variantei = codurile valorilor unite cu „-” (de exemplu M-ROSU), denumirea
-    -- = denumirea articolului urmata de valori. Toate variantele unui articol folosesc aceleasi atribute (50021); cel mult 500 (50021).
+    -- = denumirile valorilor unite cu „ / ” (denumirea articolului se afiseaza separat, langa denumirea variantei). Toate variantele unui articol folosesc aceleasi atribute (50021); cel mult 500 (50021).
     -- Intoarce numarul variantelor noi.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -66,7 +66,7 @@ BEGIN
         THROW 50018, N'O variantă nouă ar avea codul unei variante existente; schimbați codul variantei existente.', 1;
 
     INSERT INTO core.ItemVariant (ItemId, Code, Name, ValueKey, CreatedBy)
-    SELECT @ItemId, LEFT(c.Code, 50), LEFT(@ItemName + N' — ' + c.NamePart, 250), c.ValueKey, @UserId FROM @Combinations AS c;
+    SELECT @ItemId, LEFT(c.Code, 50), LEFT(c.NamePart, 250), c.ValueKey, @UserId FROM @Combinations AS c;
 
     INSERT INTO core.ItemVariantValue (VariantId, AttributeId, ValueId)
     SELECT iv.Id, v.AttributeId, v.ValueId

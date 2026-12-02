@@ -2,7 +2,8 @@ CREATE OR ALTER PROCEDURE inv.usp_StockMovement_ForReversal
     @CompanyId        int,
     @SourceModule     varchar(20),
     @SourceDocumentId bigint,
-    @SourceLineIds    inv.BigIdList READONLY
+    @SourceLineIds    inv.BigIdList READONLY,
+    @SourceDocumentType varchar(40) = NULL
 AS
 BEGIN
     -- Miscarile de stornat ale unui document sursa (02.05, S2 4.6): toate sau doar liniile date (@SourceLineIds gol = toate), nestornate.
@@ -14,6 +15,7 @@ BEGIN
     INSERT INTO @Rows
     SELECT m.Id FROM inv.StockMovement AS m
     WHERE m.CompanyId = @CompanyId AND m.SourceModule = @SourceModule AND m.SourceDocumentId = @SourceDocumentId AND m.ReversalOfId IS NULL
+      AND (@SourceDocumentType IS NULL OR m.SourceDocumentType = @SourceDocumentType)
       AND (NOT EXISTS (SELECT 1 FROM @SourceLineIds) OR m.SourceLineId IN (SELECT Id FROM @SourceLineIds));
     IF NOT EXISTS (SELECT 1 FROM @Rows)
         THROW 54114, N'Documentul nu are mișcări de stornat.', 1;

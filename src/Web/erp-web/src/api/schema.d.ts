@@ -8501,6 +8501,294 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/delivery-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSupplierDeliveryNotes"];
+        put?: never;
+        post: operations["CreateSupplierDeliveryNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/delivery-notes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierDeliveryNote"];
+        put: operations["UpdateSupplierDeliveryNote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/delivery-notes/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateSupplierDeliveryNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/delivery-notes/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelSupplierDeliveryNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListGoodsReceipts"];
+        put?: never;
+        post: operations["CreateGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/not-invoiced": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReceivedNotInvoiced"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetGoodsReceipt"];
+        put: operations["UpdateGoodsReceipt"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}/finish-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FinishReceiptCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}/recount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestReceiptRecount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}/discrepancies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["DecideReceiptDiscrepancy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReceiptReport"];
+        put: operations["SaveReceiptReport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}/report/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SendReceiptReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipt-committee/{warehouseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReceiptCommittee"];
+        put: operations["SaveReceiptCommittee"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipt-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReceiptSettings"];
+        put: operations["SaveReceiptSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -10116,6 +10404,10 @@ export interface components {
             /** Format: uint8 */
             role: number;
         };
+        CommitteeBody: {
+            members: components["schemas"]["ReceiptCommitteeMemberDto"][];
+        };
+        CommitteeRole: number;
         CompanyAddressDto: {
             /** Format: int32 */
             id: number;
@@ -10757,6 +11049,128 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        DeliveryNoteDetail: {
+            header: components["schemas"]["DeliveryNoteHeaderDto"];
+            lines: components["schemas"]["DeliveryNoteLineDto"][];
+            orders: components["schemas"]["DeliveryNoteOrderRef"][];
+            receipts: components["schemas"]["DeliveryNoteReceiptRef"][];
+        };
+        DeliveryNoteHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: int32 */
+            warehouseId: number;
+            supplierDocNo: string;
+            /** Format: date */
+            supplierDocDate: string;
+            /** Format: date-time */
+            arrivedAt: string;
+            vehicleNo: null | string;
+            driverName: null | string;
+            /** Format: int32 */
+            carrierPartnerId: null | number;
+            transportUit: null | string;
+            status: components["schemas"]["DeliveryNoteStatus"];
+            notes: null | string;
+            /** Format: int32 */
+            createdBy: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeliveryNoteLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: int32 */
+            uomId: number;
+            uomCode: string;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            qtyBase: number;
+            supplierItemCode: null | string;
+            declaredLotCode: null | string;
+            /** Format: date */
+            declaredExpiryDate: null | string;
+            /** Format: double */
+            unitPrice: null | number;
+            /** Format: double */
+            receivedBase: number;
+            /** Format: double */
+            draftBase: number;
+            /** Format: int64 */
+            orderLineId: null | number;
+        };
+        DeliveryNoteLineInput: {
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            uomId: null | number;
+            /** Format: double */
+            qty: number;
+            supplierItemCode: null | string;
+            declaredLotCode: null | string;
+            /** Format: date */
+            declaredExpiryDate: null | string;
+            /** Format: double */
+            unitPrice: null | number;
+        };
+        DeliveryNoteOrderRef: {
+            /** Format: int64 */
+            orderId: number;
+            number: string;
+        };
+        DeliveryNoteReceiptRef: {
+            /** Format: int64 */
+            receiptId: number;
+            number: null | string;
+            status: components["schemas"]["GoodsReceiptStatus"];
+        };
+        DeliveryNoteRow: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            warehouseId: number;
+            supplierDocNo: string;
+            /** Format: date */
+            supplierDocDate: string;
+            /** Format: date-time */
+            arrivedAt: string;
+            status: components["schemas"]["DeliveryNoteStatus"];
+            transportUit: null | string;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: double */
+            receivedBase: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeliveryNoteSaved: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeliveryNoteStatus: number;
         DepotItemDto: {
             /** Format: int32 */
             id: number;
@@ -10921,6 +11335,22 @@ export interface components {
         DisableTwoFactorRequest: {
             password: string;
         };
+        DiscrepanciesBody: {
+            items: components["schemas"]["DiscrepancyDecisionInput"][];
+        };
+        DiscrepancyDecision: number;
+        DiscrepancyDecisionInput: {
+            /** Format: int64 */
+            lineId: number;
+            kind: components["schemas"]["DiscrepancyKind"];
+            /** Format: double */
+            qty: null | number;
+            decision: components["schemas"]["DiscrepancyDecision"];
+            /** Format: int32 */
+            reasonId: null | number;
+            notes: null | string;
+        };
+        DiscrepancyKind: number;
         DocumentRef: {
             module: string;
             documentType: string;
@@ -11595,6 +12025,15 @@ export interface components {
             /** Format: int32 */
             month: number;
         };
+        GenerateGoodsReceipt: {
+            /** Format: date */
+            receiptDate: null | string;
+            /** Format: int32 */
+            warehouseId: null | number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            picks: components["schemas"]["GenerationPick"][];
+        };
         GenerateItemVariants: {
             /** Format: int32 */
             itemId: number;
@@ -11603,6 +12042,24 @@ export interface components {
         GenerateRecurringEntries: {
             /** Format: date */
             onDate?: null | string;
+        };
+        GenerateSupplierDeliveryNote: {
+            supplierDocNo: string;
+            /** Format: date */
+            supplierDocDate: string;
+            /** Format: date-time */
+            arrivedAt: null | string;
+            /** Format: int32 */
+            warehouseId: null | number;
+            vehicleNo: null | string;
+            driverName: null | string;
+            /** Format: int32 */
+            carrierPartnerId: null | number;
+            transportUit: null | string;
+            notes: null | string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            picks: components["schemas"]["GenerationPick"][];
         };
         GenerateTaxCalendar: {
             /** Format: int32 */
@@ -11635,6 +12092,19 @@ export interface components {
             maxTakeable: null | number;
             /** Format: double */
             overTolerancePct: number;
+        };
+        GenerationPick: {
+            sourceDocumentType: string;
+            /** Format: int64 */
+            sourceDocumentId: number;
+            /** Format: int64 */
+            sourceLineId: null | number;
+            /** Format: double */
+            qty: null | number;
+            /** Format: double */
+            amount: null | number;
+            /** Format: double */
+            amountRon: null | number;
         };
         GetGenerationLines: {
             /** Format: int32 */
@@ -11740,6 +12210,207 @@ export interface components {
             validTo: null | string;
             isSystem: boolean;
             isActive: boolean;
+        };
+        GoodsReceiptDetail: {
+            header: components["schemas"]["GoodsReceiptHeaderDto"];
+            lines: components["schemas"]["GoodsReceiptLineDto"][];
+            tracking: components["schemas"]["ReceiptTrackingDto"][];
+            sources: components["schemas"]["ReceiptSourceDto"][];
+            discrepancies?: null | components["schemas"]["ReceiptDiscrepancyDto"][];
+        };
+        GoodsReceiptHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            transactionMode: components["schemas"]["TransactionMode"];
+            behavior: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date */
+            receiptDate: string;
+            /** Format: date */
+            accountingDate: string;
+            currencyCode: string;
+            /** Format: double */
+            exchangeRate: number;
+            /** Format: date */
+            exchangeRateDate: null | string;
+            supplierDocKind: components["schemas"]["SupplierDocKind"];
+            supplierDocNo: null | string;
+            /** Format: date */
+            supplierDocDate: null | string;
+            status: components["schemas"]["GoodsReceiptStatus"];
+            isReversal: boolean;
+            /** Format: int64 */
+            reversalOfId: null | number;
+            /** Format: int64 */
+            reversedById: null | number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: int32 */
+            validatedBy: null | number;
+            notes: null | string;
+            /** Format: int32 */
+            createdBy: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** @default false */
+            isBlind: boolean;
+            /** Format: date-time */
+            countingClosedAt?: null | string;
+            /** @default false */
+            recountUsed: boolean;
+        };
+        GoodsReceiptLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: int32 */
+            uomId: number;
+            uomCode: string;
+            /** Format: double */
+            uomFactor: number;
+            /** Format: double */
+            docQty: null | number;
+            /** Format: double */
+            expectedQty: null | number;
+            /** Format: double */
+            countedQty: number;
+            /** Format: double */
+            acceptedQty: number;
+            /** Format: double */
+            refusedQty: number;
+            /** Format: double */
+            acceptedQtyBase: number;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            discountPct: number;
+            /** Format: int32 */
+            vatRateId: number;
+            /** Format: double */
+            vatPercent: number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            /** Format: double */
+            unitCostRon: number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            closeSourceRemainder: boolean;
+            overToleranceReason: null | string;
+            notes: null | string;
+            /** Format: double */
+            invoicedBase: number;
+            /** Format: double */
+            previousCountedQty?: null | number;
+            /** @default false */
+            isReversed: boolean;
+        };
+        GoodsReceiptLineInput: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            uomId: null | number;
+            /** Format: double */
+            countedQty: number;
+            /** Format: double */
+            refusedQty: null | number;
+            /** Format: double */
+            unitPrice: null | number;
+            /** Format: double */
+            discountPct: null | number;
+            /** Format: int32 */
+            vatRateId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            closeSourceRemainder: boolean;
+            overToleranceReason: null | string;
+            notes: null | string;
+            tracking: null | components["schemas"]["ReceiptTrackingInput"][];
+        };
+        GoodsReceiptReversed: {
+            /** Format: int64 */
+            reversalId: number;
+            number: string;
+            fullyReversed: boolean;
+            stockMovementIds: number[];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        GoodsReceiptRow: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date */
+            receiptDate: string;
+            status: components["schemas"]["GoodsReceiptStatus"];
+            currencyCode: string;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            supplierDocNo: null | string;
+            /** Format: double */
+            invoicedPct: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        GoodsReceiptSaved: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            warnings: string[];
+        };
+        GoodsReceiptStatus: number;
+        GoodsReceiptValidated: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            status: components["schemas"]["GoodsReceiptStatus"];
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            stockMovementIds: number[];
+            /** Format: byte */
+            rowVersion: string;
         };
         Granularity: number;
         GroupBalanceDto: {
@@ -15292,12 +15963,127 @@ export interface components {
             status: components["schemas"]["LotStatus"];
             qtyOnHand: string;
         };
+        ReceiptCommitteeMemberDto: {
+            /** Format: int32 */
+            userId: number;
+            role: components["schemas"]["CommitteeRole"];
+        };
+        ReceiptDiscrepancyDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            lineId: number;
+            kind: components["schemas"]["DiscrepancyKind"];
+            /** Format: double */
+            qty: number;
+            decision: components["schemas"]["DiscrepancyDecision"];
+            /** Format: int32 */
+            reasonId: null | number;
+            notes: null | string;
+            isAuto: boolean;
+        };
         ReceiptLineInput: {
             /** Format: int64 */
             lineId: number;
             receivedQtyBase: string;
             /** Format: uint8 */
             resolution: null | number;
+        };
+        ReceiptReportDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            receiptId: number;
+            number: null | string;
+            /** Format: date */
+            reportDate: string;
+            conclusion: null | string;
+            /** Format: date-time */
+            sentToSupplierAt: null | string;
+            members: components["schemas"]["ReceiptReportMemberDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReceiptReportMemberDto: {
+            /** Format: int32 */
+            userId: null | number;
+            externalName: null | string;
+            externalDocument: null | string;
+            externalCapacity: null | string;
+            role: components["schemas"]["CommitteeRole"];
+            signed: boolean;
+        };
+        ReceiptSettingsDto: {
+            blindReceipt: boolean;
+            blindRecountAllowed: boolean;
+            /** Format: uint8 */
+            receiptCommitteeMode: number;
+            /** Format: double */
+            receiptCommitteeAboveRon: null | number;
+            /** Format: double */
+            receiptMinShelfLifePct: number;
+        };
+        ReceiptSourceDto: {
+            /** Format: int64 */
+            lineId: number;
+            sourceDocumentType: string;
+            /** Format: int64 */
+            sourceDocumentId: number;
+            /** Format: int64 */
+            sourceLineId: number;
+            sourceNumber: null | string;
+        };
+        ReceiptTrackingDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int16 */
+            seq: number;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            qtyBase: number;
+            lotCode: null | string;
+            /** Format: date */
+            productionDate: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            serialNo: null | string;
+            gs1Raw: null | string;
+            /** Format: int32 */
+            lotId: null | number;
+            /** Format: int32 */
+            serialId: null | number;
+            /** Format: int64 */
+            stockMovementId: null | number;
+        };
+        ReceiptTrackingInput: {
+            /** Format: int16 */
+            seq: null | number;
+            /** Format: double */
+            qty: number;
+            lotCode: null | string;
+            /** Format: date */
+            productionDate: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            serialNo: null | string;
+            gs1Raw: null | string;
+        };
+        ReceivedNotInvoicedRow: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int64 */
+            documentId: number;
+            documentType: string;
+            number: string;
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
         };
         ReconciliationExplanationDto: {
             /** Format: int64 */
@@ -15388,6 +16174,9 @@ export interface components {
             /** Format: int32 */
             listNo: number;
             lines: components["schemas"]["TerminalCountLine"][];
+        };
+        RecountBody: {
+            lineIds: number[];
         };
         RecoveryCodesDto: {
             codes: string[];
@@ -15498,6 +16287,12 @@ export interface components {
             qty: string;
             /** Format: date */
             neededDate: string;
+        };
+        ReportBody: {
+            /** Format: date */
+            reportDate: null | string;
+            conclusion: null | string;
+            members: components["schemas"]["ReceiptReportMemberDto"][];
         };
         ReportDefinitionDto: {
             /** Format: int32 */
@@ -15769,6 +16564,12 @@ export interface components {
             /** Format: int64 */
             id?: null | number;
             reason?: null | components["schemas"]["PostingFailureReason"];
+        };
+        ReverseBody: {
+            lineIds: null | number[];
+            /** Format: date */
+            reversalDate: null | string;
+            reason: null | string;
         };
         ReverseCompensation: {
             /** Format: int32 */
@@ -16401,6 +17202,29 @@ export interface components {
         };
         SaveGlAccountRoles: {
             roles: components["schemas"]["RoleAssignmentInput"][];
+        };
+        SaveGoodsReceipt: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            transactionTypeId: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date */
+            receiptDate: string;
+            currencyCode: null | string;
+            docKind: null | components["schemas"]["SupplierDocKind"];
+            supplierDocNo: null | string;
+            /** Format: date */
+            supplierDocDate: null | string;
+            notes: null | string;
+            lines: components["schemas"]["GoodsReceiptLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
         };
         SaveInstallationSettings: {
             anafVatRegistryUrl: string;
@@ -17172,6 +17996,16 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SaveReceiptSettings: {
+            blindReceipt: boolean;
+            blindRecountAllowed: boolean;
+            /** Format: uint8 */
+            receiptCommitteeMode: number;
+            /** Format: double */
+            receiptCommitteeAboveRon: null | number;
+            /** Format: double */
+            receiptMinShelfLifePct: number;
+        };
         SaveRecurringTemplate: {
             /** Format: int32 */
             id: null | number;
@@ -17351,6 +18185,32 @@ export interface components {
              */
             reservationWarnDays: number;
             extras?: null | components["schemas"]["StockSettingsExtras"];
+        };
+        SaveSupplierDeliveryNote: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            transactionTypeId: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: int32 */
+            warehouseId: number;
+            supplierDocNo: string;
+            /** Format: date */
+            supplierDocDate: string;
+            /** Format: date-time */
+            arrivedAt: null | string;
+            vehicleNo: null | string;
+            driverName: null | string;
+            /** Format: int32 */
+            carrierPartnerId: null | number;
+            transportUit: null | string;
+            notes: null | string;
+            lines: null | components["schemas"]["DeliveryNoteLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
         };
         SaveSupplierItem: {
             /** Format: int32 */
@@ -18557,6 +19417,7 @@ export interface components {
             receiptFileName?: null | string;
             receiptBase64?: null | string;
         };
+        SupplierDocKind: number;
         SupplierImportDto: {
             /** Format: int32 */
             totalRows: number;
@@ -54050,6 +54911,1192 @@ export interface operations {
                 };
                 content: {
                     "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSupplierDeliveryNotes: {
+        parameters: {
+            query?: {
+                Status?: components["schemas"]["DeliveryNoteStatus"];
+                PartnerId?: number;
+                OnlyPending?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSupplierDeliveryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierDeliveryNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierDeliveryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSupplierDeliveryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierDeliveryNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateSupplierDeliveryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateSupplierDeliveryNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelSupplierDeliveryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListGoodsReceipts: {
+        parameters: {
+            query?: {
+                Status?: components["schemas"]["GoodsReceiptStatus"];
+                PartnerId?: number;
+                WarehouseId?: number;
+                From?: string;
+                To?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveGoodsReceipt"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReceivedNotInvoiced: {
+        parameters: {
+            query: {
+                asOf: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivedNotInvoicedRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveGoodsReceipt"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateGoodsReceipt"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptSaved"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptValidated"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptReversed"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    FinishReceiptCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptSaved"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestReceiptRecount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecountBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DecideReceiptDiscrepancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscrepanciesBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReceiptReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptReportDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveReceiptReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SendReceiptReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReceiptCommittee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptCommitteeMemberDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveReceiptCommittee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitteeBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReceiptSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptSettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveReceiptSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReceiptSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
                 };
             };
             /** @description Bad Request */

@@ -85,6 +85,11 @@ import { EditOrderPage, NewOrderPage } from '../purchasing/OrderEditPage';
 import { OrderSendPage } from '../purchasing/OrderSendPage';
 import { OrderConfirmationPage } from '../purchasing/OrderConfirmationPage';
 import { OrderRevisionsPage } from '../purchasing/OrderRevisionsPage';
+import { PurchaseReceiptsPage } from '../purchasing/ReceiptsPage';
+import { ReceiptPage } from '../purchasing/ReceiptPage';
+import { ReceiptPrintPage } from '../purchasing/ReceiptPrintPage';
+import { DeliveryNotePage } from '../purchasing/DeliveryNotePage';
+import { NewManualNotePage, NewManualReceiptPage } from '../purchasing/ManualDocPages';
 import { NotFoundPage } from './NotFoundPage';
 
 // Rutele ecranelor; modulele isi adauga rutele aici odata cu intrarile din meniu (shell/menu.ts).
@@ -199,6 +204,12 @@ export const routes = [
       { path: 'achizitii/comenzi/:id/trimite', element: <OrderSendPage /> },
       { path: 'achizitii/comenzi/:id/confirmare', element: <OrderConfirmationPage /> },
       { path: 'achizitii/comenzi/:id/revizii', element: <OrderRevisionsPage /> },
+      { path: 'achizitii/receptii', element: <PurchaseReceiptsPage /> },
+      { path: 'achizitii/receptii/nou', element: <NewManualReceiptPage /> },
+      { path: 'achizitii/receptii/avize/nou', element: <NewManualNotePage /> },
+      { path: 'achizitii/receptii/avize/:id', element: <DeliveryNotePage /> },
+      { path: 'achizitii/receptii/:id', element: <ReceiptPage /> },
+      { path: 'achizitii/receptii/:id/tipar', element: <ReceiptPrintPage /> },
       { path: 'achizitii/furnizori/catalog', element: <CatalogPage /> },
       { path: 'achizitii/furnizori/preturi', element: <PricesPage /> },
       { path: 'nomenclatoare/articole', element: <ItemsPage /> },
