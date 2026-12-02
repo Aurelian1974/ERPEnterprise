@@ -1,9 +1,13 @@
 using Erp.Core.Contracts;
 using Erp.Purchasing.Application.Behaviors;
 using Erp.Purchasing.Application.Buyers;
+using Erp.Purchasing.Application.Catalog;
+using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
+using Erp.Purchasing.Infrastructure.Catalog;
 using Erp.Purchasing.Infrastructure.Settings;
+using Erp.Purchasing.Infrastructure.Suppliers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Purchasing.Infrastructure;
@@ -26,13 +30,16 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IPurchaseSettingsStore, PurchaseSettingsStore>();
         services.AddScoped<IPurchaseSettingsProvider, PurchaseSettingsProvider>();
         services.AddScoped<IBuyerAssignmentStore, BuyerAssignmentStore>();
+        services.AddScoped<ISupplierTermsStore, SupplierTermsStore>();
+        services.AddScoped<ISupplierCatalogStore, SupplierCatalogStore>();
+        services.AddScoped<ISupplierCatalog, SupplierCatalogService>();
         return services;
     }
 }
 
 /// <summary>
 /// Codurile THROW ale Achizitiilor (02.04, A1 7): plaja 53000–53999, impartita pe parti (A1 53000–53099, A2 53100–53199, A3 53200–53299,
-/// A4 53300–53449, A5 53450–53649, A6 53650–53799, A7 53800–53899). 53011–53015 sunt adaugate la implementarea A1.1.
+/// A4 53300–53449, A5 53450–53649, A6 53650–53799, A7 53800–53899). 53011–53015 sunt adaugate la implementarea A1.1, 53016–53017 la A1.2.
 /// </summary>
 public sealed class PurchasingSqlErrors : ISqlErrorMap
 {
@@ -53,5 +60,7 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53013] = (ErpErrorKind.NotFound, "PURCH_BUYER_ASSIGNMENT_NOT_FOUND"),
         [53014] = (ErpErrorKind.Conflict, "PURCH_CONCURRENCY_CONFLICT"),
         [53015] = (ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE"),
+        [53016] = (ErpErrorKind.Validation, "PURCH_INVALID_DATA"),
+        [53017] = (ErpErrorKind.NotFound, "PURCH_NOT_FOUND"),
     };
 }

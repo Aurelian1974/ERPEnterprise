@@ -1,5 +1,7 @@
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Buyers;
+using Erp.Purchasing.Application.Catalog;
+using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
 using MediatR;
@@ -17,6 +19,8 @@ public static class PurchasingApiRegistration
         var purchasing = endpoints.MapGroup("/api/purchasing").WithTags("Purchasing");
         MapSettings(purchasing);
         MapBuyers(purchasing);
+        MapSuppliers(purchasing);
+        MapCatalog(purchasing);
         return endpoints;
     }
 
@@ -41,6 +45,56 @@ public static class PurchasingApiRegistration
         purchasing.MapDelete("/buyers/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DeleteBuyerAssignment(id), ct))
             .WithName("DeleteBuyerAssignment").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
     }
+
+    // Conditiile comerciale ale furnizorilor (A1 3.4; tab-ul Achizitii din fisa partenerului).
+    private static void MapSuppliers(RouteGroupBuilder purchasing)
+    {
+        purchasing.MapGet("/supplier-terms", ([AsParameters] GetSupplierTermsList query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetSupplierTermsList").Produces<IReadOnlyList<SupplierTermsDetail>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/supplier-terms/{partnerId:int}", (int partnerId, ISender sender, CancellationToken ct) => sender.Send(new GetSupplierTerms(partnerId), ct))
+            .WithName("GetSupplierTerms").Produces<SupplierTermsDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status400BadRequest);
+        purchasing.MapPut("/supplier-terms/{partnerId:int}", (int partnerId, SaveSupplierTerms body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { PartnerId = partnerId }, ct))
+            .WithName("SaveSupplierTerms").Saves();
+    }
+
+    // Catalogul furnizorului, regulile de potrivire pe denumire si maparea UM (A1 3.5, 4.3).
+    private static void MapCatalog(RouteGroupBuilder purchasing)
+    {
+        purchasing.MapGet("/supplier-items", ([AsParameters] GetSupplierItems query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetSupplierItems").Produces<IReadOnlyList<SupplierItemRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/supplier-items", (SaveSupplierItem body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateSupplierItem").Saves();
+        purchasing.MapPut("/supplier-items/{id:int}", (int id, SaveSupplierItem body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateSupplierItem").Saves();
+        purchasing.MapPost("/supplier-items/{id:int}/active", (int id, SetActiveBody body, ISender sender, CancellationToken ct) =>
+                sender.Send(new SetSupplierItemActive(id, body.IsActive), ct))
+            .WithName("SetSupplierItemActive").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/supplier-items/match", (MatchSupplierLines body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("MatchSupplierLines").Produces<IReadOnlyList<MatchResult>>().ProducesProblem(StatusCodes.Status403Forbidden);
+
+        purchasing.MapGet("/supplier-match-rules", ([AsParameters] GetMatchRules query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetMatchRules").Produces<IReadOnlyList<MatchRuleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/supplier-match-rules", (SaveMatchRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateMatchRule").Saves();
+        purchasing.MapPut("/supplier-match-rules/{id:int}", (int id, SaveMatchRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateMatchRule").Saves();
+        purchasing.MapDelete("/supplier-match-rules/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DeleteMatchRule(id), ct))
+            .WithName("DeleteMatchRule").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+
+        purchasing.MapGet("/supplier-uom-maps", ([AsParameters] GetUomMaps query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetUomMaps").Produces<IReadOnlyList<UomMapDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/supplier-uom-maps", (SaveUomMap body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateUomMap").Saves();
+        purchasing.MapPut("/supplier-uom-maps/{id:int}", (int id, SaveUomMap body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateUomMap").Saves();
+        purchasing.MapDelete("/supplier-uom-maps/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DeleteUomMap(id), ct))
+            .WithName("DeleteUomMap").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>Corpul cererii de activare/dezactivare a unui rand de catalog.</summary>
+    public sealed record SetActiveBody(bool IsActive);
 
     private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder
         .Produces<PurchasingSaved>()

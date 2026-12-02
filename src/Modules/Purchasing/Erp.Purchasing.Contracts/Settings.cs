@@ -83,3 +83,67 @@ public interface IPurchaseSettingsProvider
 {
     Task<PurchaseSettingsDto> GetAsync(int companyId, CancellationToken ct);
 }
+
+/// <summary>Cat de sigura e o potrivire: doar „sigura” se aplica automat (A1 4.3).</summary>
+public enum MatchConfidence : byte
+{
+    None = 0,
+    Probable = 1,
+    Certain = 2,
+}
+
+/// <summary>Pasul din 4.3 care a gasit potrivirea; numerele sunt cele din specificatie (OpenOrderLine vine cu comenzile, A3).</summary>
+public enum MatchStep : byte
+{
+    BuyerCode = 1,
+    Gtin = 2,
+    SupplierCodeAndUom = 3,
+    SupplierCode = 4,
+    NameRule = 5,
+    CatalogName = 6,
+    OpenOrderLine = 7,
+    CatalogNamePartial = 8,
+}
+
+/// <summary>Conditiile comerciale ale furnizorului in firma (A1 3.4), in forma citita de celelalte parti si module.</summary>
+public sealed record SupplierTermsDto(int CompanyId, int PartnerId, string CurrencyCode, short PaymentTermDays, int? PaymentMethodId,
+    short LeadTimeDays, decimal? MinOrderAmount, string? Incoterm, int? DefaultWarehouseId, int? BuyerUserId,
+    RequiresOrderPolicy? RequiresOrder, decimal? ReceiptTolerancePct, bool IsBlocked);
+
+/// <summary>Un rand din catalogul furnizorului (A1 3.5).</summary>
+public sealed record SupplierItemDto(int Id, int? CompanyId, int PartnerId, int ItemVariantId, string? SupplierCode, string? SupplierName,
+    string? Gtin, int PurchaseUomId, decimal? MinOrderQty, decimal? OrderMultiple, short? LeadTimeDays, bool IsPreferred, decimal? LastPrice,
+    string? LastPriceCurrency, DateOnly? LastPurchaseDate);
+
+/// <summary>O linie primita (e-Factura, import): codurile si denumirea ca la furnizor, UM-ul ca cod UN/ECE sau text.</summary>
+public sealed record IncomingLine(string? SellerCode, string? BuyerCode, string? Gtin, string Name, string? UomCode, decimal Qty, decimal? UnitPrice,
+    string? OrderReference);
+
+/// <summary>Rezultatul potrivirii unei linii: varianta, UM-ul, increderea si pasul care a gasit-o (afisat langa linie).</summary>
+public sealed record MatchResult(int? ItemVariantId, int? UomId, MatchConfidence Confidence, MatchStep? Step, int? SupplierItemId,
+    int? SuggestedCostCenterId, int? SuggestedProjectId);
+
+/// <summary>Catalogul furnizorului, citit de Achizitii (A2–A6), Integrari (pre-potrivire la descarcare) si MRP.</summary>
+public interface ISupplierCatalog
+{
+    /// <summary>Conditiile furnizorului; fara rand, valorile implicite ale firmei (fara a scrie).</summary>
+    Task<SupplierTermsDto> GetTermsAsync(int companyId, int partnerId, CancellationToken ct);
+
+    Task<IReadOnlyList<SupplierItemDto>> ListForVariantAsync(int companyId, int itemVariantId, CancellationToken ct);
+
+    /// <summary>Potrivirea in cascada din A1 4.3; rezultatele sunt in ordinea liniilor.</summary>
+    Task<IReadOnlyList<MatchResult>> MatchAsync(int companyId, int partnerId, IReadOnlyList<IncomingLine> lines, CancellationToken ct);
+
+    /// <summary>Salveaza o potrivire confirmata de om in catalog (Source = 3), ca data viitoare sa fie sigura.</summary>
+    Task LearnAsync(int companyId, int partnerId, IncomingLine line, int itemVariantId, int uomId, CancellationToken ct);
+}
+
+/// <summary>
+/// Salvarea, importul sau invatarea unui rand de catalog (A1 5.1). CompanyId din anvelopa e firma care a facut modificarea.
+/// Consumatori: MRP (furnizorul preferat si termenul de livrare), Raportare.
+/// </summary>
+public sealed record CatalogFurnizorModificat(int PartnerId, int ItemVariantId, string? SupplierCode, int PurchaseUomId, bool IsPreferred, bool IsActive)
+    : Erp.Core.Contracts.IntegrationEvent;
+
+/// <summary>Blocarea sau deblocarea furnizorului in firma (A1 5.1). Consumatori: Finante (avertizare la plati), MRP, Raportare.</summary>
+public sealed record FurnizorBlocat(int PartnerId, bool IsBlocked, string? BlockReason) : Erp.Core.Contracts.IntegrationEvent;

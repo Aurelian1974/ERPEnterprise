@@ -1,0 +1,286 @@
+using Erp.Core.Contracts;
+using Erp.Purchasing.Application;
+using Erp.Purchasing.Application.Catalog;
+using Erp.Purchasing.Application.Suppliers;
+using Erp.Purchasing.Contracts;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.Purchasing.Tests.Sql;
+
+/// <summary>
+/// Conditiile furnizorului, catalogul lui si potrivirea liniilor pe SQL Server real (02.04, A1.2): unicitatea codului (A1-A9), invatarea (A1-A8),
+/// UM-ul din setul articolului, regulile pe denumire si maparea UM.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database) : PurchasingTestBase(database), IClassFixture<PurchasingDatabase>
+{
+    private static async Task<ErpException> Refused(Func<Task> action) => await Assert.ThrowsAnyAsync<ErpException>(action);
+
+    private static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+
+    /// <summary>Un articol cu o varianta, cu setul de UM format din cea de baza si inca una (12 la baza).</summary>
+    private async Task<(int VariantId, int BaseUom, int BoxUom)> NewVariant(string? code = null)
+    {
+        code ??= Unique("IT");
+        var item = await Query<(int ItemId, int Base, int Box)>("""
+            DECLARE @Base int, @Set int;
+            SELECT TOP (1) @Set = l.UomSetId, @Base = l.UomId FROM core.UomSetLine AS l WHERE l.IsBase = 1 ORDER BY l.UomSetId;
+            DECLARE @Box int = (SELECT TOP (1) Id FROM core.UnitOfMeasure WHERE Id <> @Base AND IsActive = 1 ORDER BY Id);
+            INSERT INTO core.Item (Code, Name, ItemType, UomSetId, BaseUomId, DefaultVatRateId, IsStockable, CreatedBy)
+            VALUES (@Code, N'Articol ' + @Code, 1, @Set, @Base, (SELECT TOP (1) Id FROM core.VatRate ORDER BY Id), 1, 1);
+            DECLARE @ItemId int = SCOPE_IDENTITY();
+            INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@ItemId, @Base, 1), (@ItemId, @Box, 12);
+            SELECT @ItemId AS ItemId, @Base AS [Base], @Box AS Box;
+            """, new { Code = code });
+        var variant = await Query<int>("""
+            INSERT INTO core.ItemVariant (ItemId, Code, Name, CreatedBy) VALUES (@ItemId, @Code, @Code, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { item.ItemId, Code = code });
+        return (variant, item.Base, item.Box);
+    }
+
+    private async Task<int> NewSupplier()
+    {
+        var code = Unique("F");
+        return await Query<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, @Code, 1, @Code, 0, 1, 1, N'Str. Test 1', N'Ploiești', N'PH', 'RO', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = code });
+    }
+
+    private static SaveSupplierItem Item(int partner, int variant, int uom, string? code = "AP-05", string? name = "Apă plată 0,5 L", bool preferred = false,
+        bool allCompanies = false) =>
+        new(null, partner, variant, allCompanies, code, name, null, uom, null, null, null, preferred, null, 1, true, null);
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A1-A9")]
+    public async Task The_same_active_supplier_code_in_the_same_uom_is_refused_until_the_first_row_is_deactivated()
+    {
+        var supplier = await NewSupplier();
+        var (first, baseUom, boxUom) = await NewVariant();
+        var (second, _, _) = await NewVariant();
+
+        var firstRow = await Send(Item(supplier, first, baseUom, "AP 05"));
+        // Codul se compara fara spatii si fara diferenta de majuscule; alta variant cu acelasi cod in acelasi UM e refuzata (53001).
+        var duplicate = Item(supplier, second, baseUom, "ap05");
+        Assert.Equal("PURCH_SUPPLIER_ITEM_DUPLICATE", (await Refused(() => Send(duplicate))).Code);
+        // In alt UM, codul e acceptat.
+        var other = await Send(Item(supplier, second, boxUom, "ap05"));
+        Assert.True(other.Id > firstRow.Id);
+
+        await Send(new SetSupplierItemActive(firstRow.Id, false));
+        var accepted = await Send(Item(supplier, second, baseUom, "AP05"));
+        Assert.True(accepted.Id > other.Id);
+        // Reactivarea primului rand ar crea din nou dubla.
+        Assert.Equal("PURCH_SUPPLIER_ITEM_DUPLICATE", (await Refused(() => Send(new SetSupplierItemActive(firstRow.Id, true)))).Code);
+    }
+
+    [Fact]
+    public async Task A_catalog_row_checks_the_supplier_role_the_variant_the_uom_set_and_one_preferred_supplier_per_variant()
+    {
+        var supplier = await NewSupplier();
+        var (variant, baseUom, _) = await NewVariant();
+        var (foreignVariant, _, _) = await NewVariant();
+        var foreignUom = await Query<int>("""
+            SELECT TOP (1) u.Id FROM core.UnitOfMeasure AS u
+            WHERE u.IsActive = 1 AND NOT EXISTS (SELECT 1 FROM core.ItemUom AS i JOIN core.ItemVariant AS v ON v.ItemId = i.ItemId WHERE v.Id = @variant AND i.UomId = u.Id)
+            """, new { variant });
+
+        Assert.Equal("PURCH_PARTNER_NOT_SUPPLIER", (await Refused(() => Send(Item(Database.CustomerId, variant, baseUom)))).Code);
+        Assert.Equal("PURCH_UOM_NOT_IN_ITEM_SET", (await Refused(() => Send(Item(supplier, variant, foreignUom)))).Code);
+        Assert.Equal("PURCH_INVALID_REFERENCE", (await Refused(() => Send(Item(supplier, int.MaxValue, baseUom)))).Code);
+        Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(Item(supplier, variant, baseUom, code: null, name: null)))).Code);
+
+        await Send(Item(supplier, variant, baseUom, "A1", preferred: true));
+        var anotherSupplier = await NewSupplier();
+        Assert.Equal("PURCH_PREFERRED_SUPPLIER_DUPLICATE", (await Refused(() => Send(Item(anotherSupplier, variant, baseUom, "B1", preferred: true)))).Code);
+        await Send(Item(anotherSupplier, variant, baseUom, "B1"));
+        // Pe alta firma, un rand valabil doar in prima nu se vede; unul pentru toate firmele se vede.
+        await Send(Item(anotherSupplier, foreignVariant, baseUom, "C1", allCompanies: true));
+        Assert.Empty(await Send(new GetSupplierItems(PartnerId: anotherSupplier, ItemVariantId: variant), companyId: Database.OtherCompanyId));
+        Assert.Single(await Send(new GetSupplierItems(PartnerId: anotherSupplier, ItemVariantId: foreignVariant), companyId: Database.OtherCompanyId));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A1-A8")]
+    public async Task A_confirmed_match_is_learned_and_the_same_line_is_then_matched_for_sure_by_code_or_by_name()
+    {
+        var supplier = await NewSupplier();
+        var (variant, baseUom, _) = await NewVariant();
+        var withCode = new IncomingLine("ZH-77", null, null, "Zahăr cristal 1 kg", "H87", 10m, 4.5m, null);
+        var nameOnly = new IncomingLine(null, null, null, "Chiria  lunii  IULIE", null, 1m, 1000m, null);
+
+        await InTransaction(async services =>
+        {
+            var catalog = services.GetRequiredService<ISupplierCatalog>();
+            var before = await catalog.MatchAsync(Database.CompanyId, supplier, [withCode, nameOnly], Ct);
+            Assert.All(before, r => Assert.Equal(MatchConfidence.None, r.Confidence));
+
+            await catalog.LearnAsync(Database.CompanyId, supplier, withCode, variant, baseUom, Ct);
+            await catalog.LearnAsync(Database.CompanyId, supplier, withCode, variant, baseUom, Ct);   // idempotent
+            await catalog.LearnAsync(Database.CompanyId, supplier, nameOnly, variant, baseUom, Ct);
+
+            var after = await catalog.MatchAsync(Database.CompanyId, supplier, [withCode, nameOnly], Ct);
+            Assert.Equal((variant, MatchStep.SupplierCodeAndUom, MatchConfidence.Certain), (after[0].ItemVariantId, after[0].Step, after[0].Confidence));
+            Assert.Equal((variant, MatchStep.CatalogName, MatchConfidence.Certain), (after[1].ItemVariantId, after[1].Step, after[1].Confidence));
+        });
+
+        var rows = await QueryList<(string? SupplierCode, byte Source, int? CompanyId)>(
+            "SELECT SupplierCode, Source, CompanyId FROM purch.SupplierItem WHERE PartnerId = @supplier ORDER BY Id", new { supplier });
+        Assert.Equal([("ZH-77", (byte)3, (int?)null), (null, (byte)3, null)], rows);
+
+        // Acelasi cod invatat la alta varianta, in acelasi UM, e refuzat: omul trebuie sa dezactiveze intai randul vechi.
+        var (other, otherBase, _) = await NewVariant();
+        var conflict = await Assert.ThrowsAsync<SqlException>(() => InTransaction(services =>
+            services.GetRequiredService<ISupplierCatalog>().LearnAsync(Database.CompanyId, supplier, withCode, other, otherBase, Ct)));
+        Assert.Equal(53001, conflict.Number);
+    }
+
+    [Fact]
+    public async Task Matching_uses_the_buyer_code_the_barcode_the_supplier_uom_map_and_the_name_rules()
+    {
+        var supplier = await NewSupplier();
+        var (variant, baseUom, boxUom) = await NewVariant();
+        var (rentVariant, _, _) = await NewVariant();
+        var barcode = Unique("59").PadRight(13, '0');
+        await Query<int>("""
+            INSERT INTO core.ItemBarcode (ItemId, Barcode, BarcodeType, CreatedBy) SELECT ItemId, @barcode, 1, 1 FROM core.ItemVariant WHERE Id = @variant;
+            SELECT 1;
+            """, new { barcode, variant });
+        var variantCode = await Query<string>("SELECT Code FROM core.ItemVariant WHERE Id = @variant", new { variant });
+
+        await Send(new SaveUomMap(null, supplier, "CRT", null, boxUom, null));
+        Assert.Equal("PURCH_INVALID_DATA", (await Refused(() => Send(new SaveUomMap(null, supplier, "crt", null, boxUom, null)))).Code);
+        await Send(Item(supplier, variant, boxUom, "CT-1", "Cutie"));
+        await Send(new SaveMatchRule(null, supplier, "Chirie * contract 12/2024*", rentVariant, 10, null, null, true, null));
+        Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(new SaveMatchRule(null, supplier, "  ***  ", rentVariant, 10, null, null, true, null)))).Code);
+        // Procedura refuza si singura un tipar fara text fix (53007), chiar fara validatorul aplicatiei.
+        var ruleError = await Assert.ThrowsAsync<SqlException>(() => Query<int>("""
+            EXEC purch.usp_SupplierItemMatchRule_Save @CompanyId = @company, @PartnerId = @supplier, @Pattern = N'**', @PatternSearch = N'**', @ItemVariantId = @rentVariant,
+                @Priority = 1, @IsActive = 1, @ActorId = 1;
+            """, new { company = Database.CompanyId, supplier, rentVariant }));
+        Assert.Equal(53007, ruleError.Number);
+
+        var results = await Send(new MatchSupplierLines(supplier,
+        [
+            new IncomingLine(null, variantCode.ToLowerInvariant(), null, "x", null, 1m, null, null),
+            new IncomingLine(null, null, barcode, "x", null, 1m, null, null),
+            new IncomingLine("CT-1", null, null, "x", "CRT", 1m, null, null),
+            new IncomingLine(null, null, null, "CHIRIE depozit contract 12/2024 anexa", null, 1m, null, null),
+        ]));
+
+        Assert.Equal([(variant, MatchStep.BuyerCode), (variant, MatchStep.Gtin), (variant, MatchStep.SupplierCodeAndUom), (rentVariant, MatchStep.NameRule)],
+            results.Select(r => (r.ItemVariantId!.Value, r.Step!.Value)));
+        Assert.Equal(boxUom, results[2].UomId);
+        Assert.Equal("CRT", Assert.Single(await Send(new GetUomMaps(supplier))).SupplierUomCode);
+        Assert.NotEqual(baseUom, results[2].UomId);
+    }
+
+    [Fact]
+    public async Task Supplier_terms_default_without_writing_then_save_with_the_block_right_and_optimistic_concurrency()
+    {
+        var supplier = await NewSupplier();
+        var defaults = await Send(new GetSupplierTerms(supplier));
+        Assert.Equal(("RON", (short)30, (short)7, false), (defaults.CurrencyCode, defaults.PaymentTermDays, defaults.LeadTimeDays, defaults.IsBlocked));
+        Assert.Null(defaults.RowVersion);
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM purch.SupplierTerms WHERE PartnerId = @supplier", new { supplier }));
+
+        static SaveSupplierTerms Save(int partner, byte[]? version, Func<SaveSupplierTerms, SaveSupplierTerms>? change = null)
+        {
+            var terms = new SaveSupplierTerms(partner, "RON", 45, null, 10, 500m, null, null, null, null, null, null, null, null, null, 1, "comenzi@test.ro",
+                RequiresOrderPolicy.Block, 2m, null, false, null, true, 4, null, version);
+            return change is null ? terms : change(terms);
+        }
+
+        var first = await Send(Save(supplier, null));
+        var saved = await Send(new GetSupplierTerms(supplier));
+        Assert.Equal((45, 10, RequiresOrderPolicy.Block, true, (byte?)4), ((int)saved.PaymentTermDays, (int)saved.LeadTimeDays, saved.RequiresOrder, saved.IsCritical, saved.Rating));
+        Assert.Equal(first.RowVersion, saved.RowVersion);
+
+        // A doua salvare "ca nou" si o versiune veche sunt refuzate.
+        Assert.Equal("PURCH_CONCURRENCY_CONFLICT", (await Refused(() => Send(Save(supplier, null)))).Code);
+        var updated = await Send(Save(supplier, first.RowVersion, t => t with { PaymentTermDays = 60 }));
+        Assert.Equal("PURCH_CONCURRENCY_CONFLICT", (await Refused(() => Send(Save(supplier, first.RowVersion)))).Code);
+
+        // Furnizorul fara rol, moneda inexistenta si blocarea fara motiv.
+        Assert.Equal("PURCH_PARTNER_NOT_SUPPLIER", (await Refused(() => Send(Save(Database.CustomerId, null)))).Code);
+        var freshSupplier = await NewSupplier();
+        Assert.Equal("PURCH_INVALID_REFERENCE", (await Refused(() => Send(Save(freshSupplier, null, t => t with { CurrencyCode = "ZZZ" })))).Code);
+        Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(Save(supplier, updated.RowVersion, t => t with { IsBlocked = true })))).Code);
+
+        // Blocarea cere dreptul Purch.Supplier.Block; modificarea restului ramane permisa fara el.
+        Permissions.Remove(PurchasingPermissions.SupplierBlock);
+        Assert.Equal("CORE_FORBIDDEN", (await Refused(() => Send(Save(supplier, updated.RowVersion, t => t with { IsBlocked = true, BlockReason = "Calitate slabă" })))).Code);
+        var edited = await Send(Save(supplier, updated.RowVersion, t => t with { Notes = "Livrează marțea" }));
+        Permissions.Add(PurchasingPermissions.SupplierBlock);
+        await Send(Save(supplier, edited.RowVersion, t => t with { IsBlocked = true, BlockReason = "Calitate slabă" }));
+
+        Assert.Contains(supplier, (await Send(new GetSupplierTermsList(OnlyBlocked: true))).Select(t => t.PartnerId));
+        await InTransaction(async services =>
+        {
+            var terms = await services.GetRequiredService<ISupplierCatalog>().GetTermsAsync(Database.CompanyId, supplier, Ct);
+            Assert.Equal((true, (short)45), (terms.IsBlocked, terms.PaymentTermDays));
+            // Alta firma nu vede conditiile: primeste valorile implicite.
+            var other = await services.GetRequiredService<ISupplierCatalog>().GetTermsAsync(Database.OtherCompanyId, supplier, Ct);
+            Assert.Equal((false, (short)30), (other.IsBlocked, other.PaymentTermDays));
+        });
+
+        // Procedura refuza si singura un rating in afara intervalului sau o blocare fara motiv (CHECK).
+        var error = await Assert.ThrowsAsync<SqlException>(() => Query<int>("UPDATE purch.SupplierTerms SET Rating = 9 WHERE PartnerId = @supplier; SELECT 1", new { supplier }));
+        Assert.Contains("CK_SupplierTerms_Rating", error.Message);
+    }
+
+    [Fact]
+    public async Task Catalog_and_block_changes_are_published_and_a_partner_that_stops_being_a_supplier_loses_its_active_rows()
+    {
+        var supplier = await NewSupplier();
+        var (variant, baseUom, _) = await NewVariant();
+        var row = await Send(Item(supplier, variant, baseUom, "EV-1"));
+        await Send(new SetSupplierItemActive(row.Id, false));
+        await Send(new SetSupplierItemActive(row.Id, true));
+
+        var catalogEvents = await QueryList<string>(
+            "SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%CatalogFurnizorModificat' AND Payload LIKE @like ORDER BY Id", new { like = $"%\"partnerId\":{supplier},%" });
+        Assert.Equal(3, catalogEvents.Count);
+        Assert.Contains("\"isActive\":false", catalogEvents[1]);
+
+        var terms = await Send(new GetSupplierTerms(supplier));
+        var first = await Send(new SaveSupplierTerms(supplier, "RON", 30, null, 7, null, null, null, null, null, null, null, null, null, null, 1, null, null, null,
+            null, false, null, false, null, null, null));
+        await Send(new SaveSupplierTerms(supplier, "RON", 30, null, 7, null, null, null, null, null, null, null, null, null, null, 1, null, null, null, null,
+            true, "Litigiu", false, null, null, first.RowVersion));
+        var blocked = await QueryList<string>(
+            "SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%FurnizorBlocat' AND Payload LIKE @like", new { like = $"%\"partnerId\":{supplier},%" });
+        Assert.Single(blocked);   // doar schimbarea de stare publica; prima salvare, fara blocare, nu
+        Assert.Contains("Litigiu", blocked[0]);
+        Assert.Null(terms.RowVersion);
+
+        // Consumatorul PartenerModificat: furnizorul activ ramane neatins; dupa pierderea rolului, randurile active se dezactiveaza (idempotent).
+        await InTransaction(async services =>
+            Assert.Equal(0, await services.GetRequiredService<ISupplierCatalogStore>().DeactivateForPartnerAsync(supplier, 1, Ct)));
+        await Query<int>("UPDATE core.Partner SET IsCustomer = 1, IsSupplier = 0 WHERE Id = @supplier; SELECT 1", new { supplier });
+        await InTransaction(async services =>
+            Assert.Equal(1, await services.GetRequiredService<ISupplierCatalogStore>().DeactivateForPartnerAsync(supplier, 1, Ct)));
+        await InTransaction(async services =>
+            Assert.Equal(0, await services.GetRequiredService<ISupplierCatalogStore>().DeactivateForPartnerAsync(supplier, 1, Ct)));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM purch.SupplierItem WHERE PartnerId = @supplier AND IsActive = 1", new { supplier }));
+    }
+
+    [Fact]
+    public async Task Catalog_commands_need_their_permissions()
+    {
+        var supplier = await NewSupplier();
+        var (variant, baseUom, _) = await NewVariant();
+
+        Permissions.Remove(PurchasingPermissions.SupplierItemManage);
+        Assert.Equal("CORE_FORBIDDEN", (await Refused(() => Send(Item(supplier, variant, baseUom)))).Code);
+        Assert.Equal("CORE_FORBIDDEN", (await Refused(() => Send(new SaveUomMap(null, supplier, "CRT", null, baseUom, null)))).Code);
+        Permissions.Remove(PurchasingPermissions.SupplierTermsView);
+        Assert.Equal("CORE_FORBIDDEN", (await Refused(() => Send(new GetSupplierItems(PartnerId: supplier)))).Code);
+        Permissions.Add(PurchasingPermissions.SupplierItemManage);
+        Permissions.Add(PurchasingPermissions.SupplierTermsView);
+    }
+}
