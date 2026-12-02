@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   ArrowLeftRight, ArrowRightLeft, BarChart3, BookOpen, Boxes, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
-  Scale, ScanBarcode, Settings, Shapes, ShieldCheck, SlidersHorizontal, Upload, UserRound, Users, type LucideIcon,
+  Scale, ScanBarcode, ShoppingCart, Settings, Shapes, ShieldCheck, SlidersHorizontal, Upload, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 import type { CurrentUser } from '../api/session';
 import { AuditTab } from '../audit/AuditTab';
@@ -14,6 +14,7 @@ import type { TextKey } from '../i18n';
 import { PrecisionTab } from '../precision/PrecisionTab';
 import { StockCountTab, StockCustomersTab, StockGeneralTab, StockLotsTab, StockReasonsTab, StockReportsTab } from '../inventory/StockConfigTabs';
 import { ExchangeRatesTab } from '../rates/ExchangeRatesTab';
+import { PurchaseSettingsTab } from '../purchasing/PurchaseSettingsTab';
 import { RolesTab } from '../roles/RolesTab';
 import { TransactionsTab } from '../transactions/TransactionsTab';
 import { AddressTypesTab } from './AddressTypesTab';
@@ -28,7 +29,7 @@ import { SeriesTab } from './SeriesTab';
 import { SettingsTab } from './SettingsTab';
 
 /** Familiile din Administrare › Configurare (02.01, 11.1), in ordinea din meniul ecranului. */
-export const CONFIG_FAMILIES = ['documents', 'nomenclature', 'security', 'finance', 'inventory', 'system'] as const;
+export const CONFIG_FAMILIES = ['documents', 'nomenclature', 'security', 'finance', 'inventory', 'purchasing', 'system'] as const;
 export type ConfigFamily = (typeof CONFIG_FAMILIES)[number];
 
 /**
@@ -82,6 +83,10 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
   { slug: 'stocuri-clienti', family: 'inventory', icon: UserRound, label: 'config.tab.stockCustomers', allowed: inventory, render: () => <StockCustomersTab /> },
   { slug: 'stocuri-inventar', family: 'inventory', icon: ClipboardCheck, label: 'config.tab.stockCount', allowed: inventory, render: () => <StockCountTab /> },
   { slug: 'stocuri-rapoarte', family: 'inventory', icon: BarChart3, label: 'config.tab.stockReports', allowed: inventory, render: () => <StockReportsTab /> },
+
+  // Achizitii (02.04, A1 3.7): grupul apare doar cu modulul licentiat si Purch.Settings.Manage.
+  { slug: 'achizitii-generale', family: 'purchasing', icon: ShoppingCart, label: 'config.tab.purchaseGeneral',
+    allowed: (u) => u.modules.includes('Purchasing') && has(u, 'Purch.Settings.Manage'), render: (u) => <PurchaseSettingsTab user={u} /> },
 
   { slug: 'setari', family: 'system', icon: Settings, label: 'config.tab.settings', allowed: (u) => has(u, 'Core.Settings.Manage'), render: () => <SettingsTab /> },
   { slug: 'import', family: 'system', icon: Upload, label: 'config.tab.import', allowed: (u) => has(u, 'Core.Import.Run'), render: () => <ImportTab /> },

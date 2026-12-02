@@ -77,6 +77,8 @@ import { DueSchedulePage } from '../finance/DueSchedulePage';
 import { CompensationsPage } from '../finance/CompensationsPage';
 import { BalanceConfirmationsPage } from '../finance/BalanceConfirmationsPage';
 import { CommercialPapersPage } from '../finance/CommercialPapersPage';
+import { CatalogPage } from '../purchasing/CatalogPage';
+import { PricesPage } from '../purchasing/PricesPage';
 import { NotFoundPage } from './NotFoundPage';
 
 // Rutele ecranelor; modulele isi adauga rutele aici odata cu intrarile din meniu (shell/menu.ts).
@@ -184,6 +186,8 @@ export const routes = [
       { path: 'finante/declaratii/jurnale-tva', element: <VatJournalPage /> },
       { path: 'finante/declaratii/saf-t', element: <SaftPage /> },
       { path: 'finante/declaratii/impozit-profit', element: <ProfitTaxPage /> },
+      { path: 'achizitii/furnizori/catalog', element: <CatalogPage /> },
+      { path: 'achizitii/furnizori/preturi', element: <PricesPage /> },
       { path: 'nomenclatoare/articole', element: <ItemsPage /> },
       { path: 'admin/config/nomenclatoare', element: <ConfigPage /> },
       { path: 'admin/config/roluri', element: <ConfigPage /> },
@@ -204,6 +208,7 @@ export const routes = [
       { path: 'admin/config/stocuri-clienti', element: <ConfigPage /> },
       { path: 'admin/config/stocuri-inventar', element: <ConfigPage /> },
       { path: 'admin/config/stocuri-rapoarte', element: <ConfigPage /> },
+      { path: 'admin/config/achizitii-generale', element: <ConfigPage /> },
       { path: 'admin/config', element: <ConfigPage /> },
       { path: 'cont/2fa', element: <TwoFactorPage /> },
       { path: '*', element: <NotFoundPage /> },

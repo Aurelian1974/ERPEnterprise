@@ -389,6 +389,21 @@ public sealed class DocumentLinkIntegrationTests(DocumentLinkDatabase database) 
 
     [Fact]
     [Trait("Criteriu", "02.01-3.6")]
+    public async Task The_trail_is_limited_to_the_links_of_the_current_company()
+    {
+        var (orderId, lineId) = NewOrder();
+        var receiptId = NewId();
+        await ConsumeAsync("NIR-CF", Nir(receiptId), [new LinkRequest(OrderLine(orderId, lineId), NewId(), 1920m, null, null)]);
+
+        await using var own = await BeginAsync();
+        Assert.Single((await own.Links.GetTrailAsync(new DocumentRef("purch", Order, orderId), Ct)).Links);
+
+        await using var other = await BeginAsync(companyId: 6);
+        Assert.Empty((await other.Links.GetTrailAsync(new DocumentRef("purch", Order, orderId), Ct)).Links);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-3.6")]
     public async Task A_user_sees_the_transactions_of_his_roles_with_the_default_of_the_first_role()
     {
         await using var scope = await BeginAsync();

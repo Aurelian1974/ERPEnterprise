@@ -1,0 +1,97 @@
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../api/client';
+import { ApiError, unwrap } from '../api/problem';
+import { t } from '../i18n';
+import type { components } from '../api/schema';
+
+export type PurchaseSettings = components['schemas']['PurchaseSettingsDto'];
+export type SavePurchaseSettings = components['schemas']['SavePurchaseSettings'];
+
+export const purchasingKeys = {
+  settings: ['purchasing', 'settings'] as const,
+};
+
+/** Configurare › Achizitii (02.04, A1 3.7; a1-06). */
+export function usePurchaseSettings() {
+  return useQuery({
+    queryKey: purchasingKeys.settings,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/settings', { signal })),
+  });
+}
+
+export async function savePurchaseSettings(body: SavePurchaseSettings) {
+  return unwrap(await api.PUT('/api/purchasing/settings', { body }));
+}
+
+/** Formularul setarilor: valorile numerice se tin ca text (format romanesc) pana la trimitere. */
+export interface SettingsDraft {
+  readonly allowInvoiceWithReceipt: boolean;
+  readonly receiptTolerancePct: string;
+  readonly underDeliveryAutoClosePct: string;
+  readonly requiresOrder: number;
+  readonly requiresOrderAboveAmount: string;
+  readonly blindReceipt: boolean;
+  readonly receiptDateRule: number;
+  readonly priceVarianceTolerancePct: string;
+  readonly priceVarianceToleranceAmount: string;
+  readonly qtyVarianceTolerancePct: string;
+  readonly eInvoiceAutoMatch: boolean;
+  readonly eInvoiceAutoLearn: boolean;
+  readonly eInvoiceAutoDraft: boolean;
+  readonly defaultReceiptWarehouseId: number | null;
+  readonly orderPdfTemplateId: number | null;
+  readonly rowVersion: string;
+}
+
+/** Numar din text romanesc („0,50”) sau invariant („0.50”); gol sau invalid → NaN. */
+export function parseDecimal(text: string): number {
+  const value = text.trim().replace(',', '.');
+  return value === '' || !/^\d+(\.\d+)?$/.test(value) ? Number.NaN : Number(value);
+}
+
+export const decimalText = (value: number) => String(value).replace('.', ',');
+
+export function draftOfSettings(s: PurchaseSettings): SettingsDraft {
+  return {
+    allowInvoiceWithReceipt: s.allowInvoiceWithReceipt, receiptTolerancePct: decimalText(s.receiptTolerancePct),
+    underDeliveryAutoClosePct: decimalText(s.underDeliveryAutoClosePct), requiresOrder: s.requiresOrder,
+    requiresOrderAboveAmount: s.requiresOrderAboveAmount === null ? '' : decimalText(s.requiresOrderAboveAmount), blindReceipt: s.blindReceipt,
+    receiptDateRule: s.receiptDateRule, priceVarianceTolerancePct: decimalText(s.priceVarianceTolerancePct),
+    priceVarianceToleranceAmount: decimalText(s.priceVarianceToleranceAmount), qtyVarianceTolerancePct: decimalText(s.qtyVarianceTolerancePct),
+    eInvoiceAutoMatch: s.eInvoiceAutoMatch, eInvoiceAutoLearn: s.eInvoiceAutoLearn, eInvoiceAutoDraft: s.eInvoiceAutoDraft,
+    defaultReceiptWarehouseId: s.defaultReceiptWarehouseId, orderPdfTemplateId: s.orderPdfTemplateId, rowVersion: s.rowVersion,
+  };
+}
+
+export type SettingsErrors = Partial<Record<keyof SettingsDraft, 'invalid' | 'range'>>;
+
+/** Erorile de camp ale formularului, inainte de trimitere: procentele 0–100, sumele ≥ 0; cheia = numele campului. */
+export function settingsErrors(d: SettingsDraft): SettingsErrors {
+  const errors: SettingsErrors = {};
+  for (const key of ['receiptTolerancePct', 'underDeliveryAutoClosePct', 'priceVarianceTolerancePct', 'qtyVarianceTolerancePct'] as const) {
+    const value = parseDecimal(d[key]);
+    if (Number.isNaN(value)) errors[key] = 'invalid';
+    else if (value > 100) errors[key] = 'range';
+  }
+  if (Number.isNaN(parseDecimal(d.priceVarianceToleranceAmount))) errors.priceVarianceToleranceAmount = 'invalid';
+  if (d.requiresOrderAboveAmount.trim() !== '' && Number.isNaN(parseDecimal(d.requiresOrderAboveAmount))) errors.requiresOrderAboveAmount = 'invalid';
+  return errors;
+}
+
+export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
+  return {
+    allowInvoiceWithReceipt: d.allowInvoiceWithReceipt, receiptTolerancePct: parseDecimal(d.receiptTolerancePct),
+    underDeliveryAutoClosePct: parseDecimal(d.underDeliveryAutoClosePct), requiresOrder: d.requiresOrder as SavePurchaseSettings['requiresOrder'],
+    requiresOrderAboveAmount: d.requiresOrderAboveAmount.trim() === '' ? null : parseDecimal(d.requiresOrderAboveAmount), blindReceipt: d.blindReceipt,
+    receiptDateRule: d.receiptDateRule, priceVarianceTolerancePct: parseDecimal(d.priceVarianceTolerancePct),
+    priceVarianceToleranceAmount: parseDecimal(d.priceVarianceToleranceAmount), qtyVarianceTolerancePct: parseDecimal(d.qtyVarianceTolerancePct),
+    eInvoiceAutoMatch: d.eInvoiceAutoMatch, eInvoiceAutoLearn: d.eInvoiceAutoLearn, eInvoiceAutoDraft: d.eInvoiceAutoDraft,
+    defaultReceiptWarehouseId: d.defaultReceiptWarehouseId, orderPdfTemplateId: d.orderPdfTemplateId, rowVersion: d.rowVersion,
+  };
+}
+
+export const problemText = (error: unknown): string => {
+  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : t('app.loadError');
+  const fields = Object.values(error.fieldErrors).flat();
+  return fields.length > 0 ? [...new Set(fields)].join(' · ') : error.message;
+};

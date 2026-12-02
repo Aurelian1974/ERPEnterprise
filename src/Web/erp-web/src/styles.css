@@ -3466,3 +3466,133 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
   color: var(--muted);
   font-size: 12px;
 }
+
+/* Achizitii (02.04, A1): setari, catalog si preturi furnizori. */
+.purchase-settings .cols2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 24px;
+}
+
+.purchase-settings fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.purchase-settings legend,
+.purchase-settings .sec-h {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 200px);
+  gap: 4px 16px;
+  align-items: center;
+}
+
+.setting-row.check {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.setting-row .field-error {
+  grid-column: 1 / -1;
+}
+
+.setting-row .block {
+  display: block;
+}
+
+.with-unit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trail-steps {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.trail-step,
+.trail-current {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.trail-current {
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.purchasing-page .simulation {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.purchasing-page .form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.purchasing-page .form-grid label {
+  display: grid;
+  gap: 4px;
+}
+
+.purchasing-page .form-grid label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.purchasing-page .row-actions {
+  white-space: nowrap;
+}
+
+.purchasing-page tr.off td {
+  opacity: 0.6;
+}
+
+.purchasing-page .kv2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin: 8px 0;
+}
+
+.purchasing-page .kv2 .l {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.purchasing-page .kv2 .v {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.purchasing-page .proposed {
+  margin: 8px 0;
+}
+
+.purchasing-page label.stacked {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}

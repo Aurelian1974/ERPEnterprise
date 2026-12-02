@@ -125,7 +125,7 @@ public sealed class DocumentLinkService(
     {
         var rows = await session.Connection.QueryAsync<TrailRow>(new CommandDefinition("core.usp_DocumentLink_Trail", new
         {
-            DocumentType = DocumentLinkSql.Ansi(document.DocumentType, 40), document.DocumentId, IncludeInactive = includeInactive,
+            DocumentType = DocumentLinkSql.Ansi(document.DocumentType, 40), document.DocumentId, IncludeInactive = includeInactive, context.CompanyId,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
         return new DocumentTrail(document, rows.Select(r => new TrailLink(r.Direction, r.Depth,
             new DocumentRef(r.SourceModule, r.SourceDocumentType, r.SourceDocumentId), new DocumentRef(r.DestModule, r.DestDocumentType, r.DestDocumentId),

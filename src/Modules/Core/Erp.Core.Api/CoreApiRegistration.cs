@@ -420,6 +420,10 @@ public static class CoreApiRegistration
         core.MapPost("/document-generation/lines", (GetGenerationLines body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("GetGenerationLines").Produces<IReadOnlyList<GenerationLineDto>>().ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Drumul documentului (panoul „Legaturi”, a1-03): amonte si aval, pe firma curenta.
+        core.MapGet("/document-links/trail", ([AsParameters] GetDocumentTrail query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetDocumentTrail").Produces<DocumentTrail>().ProducesValidationProblem();
     }
 
     // Configurare › Audit (02.01, 11; macheta 07h): jurnalul de audit si de autentificari, doar citire; Istoricul fisei firmei.

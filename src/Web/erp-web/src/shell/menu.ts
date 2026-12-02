@@ -1,4 +1,4 @@
-import { Boxes, BookOpen, Calculator, House, Settings, Wallet, type LucideIcon } from 'lucide-react';
+import { Boxes, BookOpen, Calculator, House, Settings, ShoppingCart, Wallet, type LucideIcon } from 'lucide-react';
 import type { TextKey } from '../i18n';
 
 /** O intrare de meniu: apare numai daca modulul e activ in licenta si utilizatorul are permisiunea (UI-07). */
@@ -36,7 +36,7 @@ export const CONFIG_PERMISSIONS = [
   'Core.NumberSeries.Manage', 'Core.Precision.Manage', 'Core.Nomenclature.Manage', 'Core.ExchangeRate.ManageManual', 'Core.Dimension.Manage',
   'Core.Company.Manage', 'Core.Property.Manage', 'Core.Role.Manage', 'Core.Audit.View', 'Core.Settings.Manage', 'Core.Import.Run',
   'Core.License.Manage', 'Core.Partner.Manage', 'Core.Item.Manage', 'Fin.Treasury.Configure', 'Fin.CashLimit.Manage', 'Fin.BankFormat.Manage',
-  'Fin.OpeningBalance.Import', 'Fin.Fx.Settings', 'Inv.Settings.Manage',
+  'Fin.OpeningBalance.Import', 'Fin.Fx.Settings', 'Inv.Settings.Manage', 'Purch.Settings.Manage',
 ] as const;
 
 export const homeItem: MenuItem = { id: 'home', label: 'menu.home', path: '/', icon: House };
@@ -162,6 +162,15 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'stock-aging', label: 'menu.stockAging', path: '/stocuri/rapoarte/vechime', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.View' },
       { id: 'stock-below-min', label: 'menu.stockBelowMin', path: '/stocuri/rapoarte/sub-minim', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.View' },
       { id: 'stock-rotation', label: 'menu.stockRotation', path: '/stocuri/rapoarte/rotatie', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.ViewValue' },
+    ],
+  },
+  // Achizitii (02.04): ecranele se adauga pe masura ce pasii planului le livreaza (A1.4: furnizori; A3+: comenzi, receptii, facturi).
+  {
+    module: 'Purchasing',
+    icon: ShoppingCart,
+    items: [
+      { id: 'supplier-catalog', label: 'menu.supplierCatalog', path: '/achizitii/furnizori/catalog', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.SupplierTerms.View' },
+      { id: 'supplier-prices', label: 'menu.supplierPrices', path: '/achizitii/furnizori/preturi', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.PriceList.View' },
     ],
   },
   {

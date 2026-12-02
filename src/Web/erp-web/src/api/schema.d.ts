@@ -2005,6 +2005,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/document-links/trail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDocumentTrail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/audit": {
         parameters: {
             query?: never;
@@ -7877,6 +7893,358 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPurchaseSettings"];
+        put: operations["SavePurchaseSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/buyers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBuyerAssignments"];
+        put?: never;
+        post: operations["CreateBuyerAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/buyers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateBuyerAssignment"];
+        post?: never;
+        delete: operations["DeleteBuyerAssignment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierTermsList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-terms/{partnerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierTerms"];
+        put: operations["SaveSupplierTerms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierItems"];
+        put?: never;
+        post: operations["CreateSupplierItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateSupplierItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-items/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetSupplierItemActive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-items/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MatchSupplierLines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-match-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMatchRules"];
+        put?: never;
+        post: operations["CreateMatchRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-match-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateMatchRule"];
+        post?: never;
+        delete: operations["DeleteMatchRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-uom-maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetUomMaps"];
+        put?: never;
+        post: operations["CreateUomMap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-uom-maps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateUomMap"];
+        post?: never;
+        delete: operations["DeleteUomMap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierPriceLists"];
+        put?: never;
+        post: operations["CreateSupplierPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/price-lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierPriceList"];
+        put: operations["UpdateSupplierPriceList"];
+        post?: never;
+        delete: operations["DeleteSupplierPriceList"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/price-lists/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ActivateSupplierPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/price-lists/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CloseSupplierPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/price-lists/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ProposeSupplierPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-items/import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierCatalogImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/supplier-items/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ImportSupplierCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/price-lists/import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierPriceImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/price-lists/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ImportSupplierPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -8670,6 +9038,29 @@ export interface components {
             /** @default false */
             limitToAvailableFunds: boolean;
         };
+        BuyerAssignmentDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            userId: number;
+            userName: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            itemGroupName: null | string;
+            isPrimary: boolean;
+            /** Format: int32 */
+            substituteUserId: null | number;
+            substituteUserName: null | string;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         CalculatePenalties: {
             /** Format: date */
             periodFrom: string;
@@ -9252,6 +9643,10 @@ export interface components {
             /** Format: uint8 */
             parentKind: null | number;
             postalCode: null | string;
+        };
+        CloseBody: {
+            /** Format: date */
+            closedOn: string;
         };
         CloseCashDay: {
             /** Format: int32 */
@@ -10194,6 +10589,16 @@ export interface components {
         DisableTwoFactorRequest: {
             password: string;
         };
+        DocumentRef: {
+            module: string;
+            documentType: string;
+            /** Format: int64 */
+            documentId: number;
+        };
+        DocumentTrail: {
+            document: components["schemas"]["DocumentRef"];
+            links: components["schemas"]["TrailLink"][];
+        };
         DocumentTypeDto: {
             code: string;
             moduleCode: string;
@@ -11122,6 +11527,12 @@ export interface components {
             skippedCount: number;
             continuityStatus: components["schemas"]["ContinuityStatus"];
         };
+        ImportFile: {
+            fileName: string;
+            contentType: string;
+            /** Format: byte */
+            content: string;
+        };
         ImportGlAccounts: {
             fileName: string;
             fileBase64: string;
@@ -11174,6 +11585,27 @@ export interface components {
             id: number;
             rows: components["schemas"]["PrecompletedValue"][];
         };
+        ImportSupplierCatalog: {
+            fileName: string;
+            fileBase64: string;
+            confirm: boolean;
+        };
+        ImportSupplierPriceList: {
+            fileName: string;
+            fileBase64: string;
+            /** Format: int32 */
+            partnerId: number;
+            code: string;
+            name: string;
+            currencyCode: string;
+            pricesIncludeVat: boolean;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            activate: boolean;
+            confirm: boolean;
+        };
         ImputationDto: {
             /** Format: int32 */
             id: number;
@@ -11197,6 +11629,18 @@ export interface components {
             /** Format: int32 */
             partnerId: null | number;
             sharePct: string;
+        };
+        IncomingLine: {
+            sellerCode: null | string;
+            buyerCode: null | string;
+            gtin: null | string;
+            name: string;
+            uomCode: null | string;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            unitPrice: null | number;
+            orderReference: null | string;
         };
         InstallationSettingsDto: {
             anafVatRegistryUrl: string;
@@ -11988,6 +12432,7 @@ export interface components {
         };
         LinkLevel: number;
         LinkMeasure: number;
+        LinkState: number;
         LocationLevelDto: {
             /** Format: int32 */
             id: number;
@@ -12343,6 +12788,7 @@ export interface components {
             accountId: number;
             percent: string;
         };
+        MatchConfidence: number;
         MatchingResultDto: {
             /** Format: int32 */
             considered: number;
@@ -12427,6 +12873,46 @@ export interface components {
             lines: number;
             totalIn: string;
             totalOut: string;
+        };
+        MatchResult: {
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: int32 */
+            uomId: null | number;
+            confidence: components["schemas"]["MatchConfidence"];
+            step: null | components["schemas"]["MatchStep"];
+            /** Format: int32 */
+            supplierItemId: null | number;
+            /** Format: int32 */
+            suggestedCostCenterId: null | number;
+            /** Format: int32 */
+            suggestedProjectId: null | number;
+        };
+        MatchRuleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            pattern: string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: int32 */
+            priority: number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        MatchStep: number;
+        MatchSupplierLines: {
+            /** Format: int32 */
+            partnerId: number;
+            lines: components["schemas"]["IncomingLine"][];
         };
         MatrixAssignmentDto: {
             /** Format: int32 */
@@ -13609,6 +14095,96 @@ export interface components {
             columnCode: string;
             value: string;
         };
+        PriceLineInput: {
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            uomId: number;
+            /** Format: double */
+            minQty: number;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            discountPct: number;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+        };
+        PriceListChange: {
+            /** Format: int32 */
+            priceListId: number;
+            /** Format: int32 */
+            partnerId: number;
+            currencyCode: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: int32 */
+            replacedLists: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PriceListDetail: {
+            header: components["schemas"]["PriceListRow"];
+            lines: components["schemas"]["PriceListLineDto"][];
+        };
+        PriceListLineDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: int32 */
+            uomId: number;
+            uomCode: string;
+            /** Format: double */
+            minQty: number;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            discountPct: number;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+        };
+        PriceListRow: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            code: string;
+            name: string;
+            currencyCode: string;
+            pricesIncludeVat: boolean;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: int32 */
+            sourceQuotationId: null | number;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PriceRequestLine: {
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            uomId: number;
+            /** Format: double */
+            qty: number;
+        };
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -13862,6 +14438,62 @@ export interface components {
         };
         ProposalLineStatus: number;
         ProposalStatus: number;
+        ProposedPrice: {
+            /** Format: double */
+            unitPrice: number;
+            currencyCode: string;
+            /** Format: double */
+            discountPct: number;
+            /** Format: uint8 */
+            source: number;
+            /** Format: int32 */
+            priceListId: null | number;
+            isConverted: boolean;
+            /** Format: date */
+            priceDate: null | string;
+        };
+        ProposeSupplierPrices: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: date */
+            date: string;
+            currencyCode: string;
+            lines: components["schemas"]["PriceRequestLine"][];
+        };
+        PurchaseSettingsDto: {
+            allowInvoiceWithReceipt: boolean;
+            /** Format: double */
+            receiptTolerancePct: number;
+            /** Format: double */
+            underDeliveryAutoClosePct: number;
+            requiresOrder: components["schemas"]["RequiresOrderPolicy"];
+            /** Format: double */
+            requiresOrderAboveAmount: null | number;
+            blindReceipt: boolean;
+            /** Format: uint8 */
+            receiptDateRule: number;
+            /** Format: double */
+            priceVarianceTolerancePct: number;
+            /** Format: double */
+            priceVarianceToleranceAmount: number;
+            /** Format: double */
+            qtyVarianceTolerancePct: number;
+            eInvoiceAutoMatch: boolean;
+            eInvoiceAutoLearn: boolean;
+            eInvoiceAutoDraft: boolean;
+            /** Format: int32 */
+            defaultReceiptWarehouseId: null | number;
+            /** Format: int32 */
+            orderPdfTemplateId: null | number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PurchasingSaved: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         RecalculateAltMapping: {
             /** Format: int32 */
             chartId: number;
@@ -14274,6 +14906,7 @@ export interface components {
             round: number;
             reason: null | string;
         };
+        RequiresOrderPolicy: number;
         ReservationDetailDto: {
             reservation: components["schemas"]["ReservationItemDto"];
             log: components["schemas"]["ReservationLogDto"][];
@@ -14641,6 +15274,25 @@ export interface components {
             email?: null | string;
             /** Format: int32 */
             citySirutaCode?: null | number;
+        };
+        SaveBuyerAssignment: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            userId: number;
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            itemGroupId: null | number;
+            isPrimary: boolean;
+            /** Format: int32 */
+            substituteUserId: null | number;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
         };
         SaveCardAcquirer: {
             /** Format: int32 */
@@ -15368,6 +16020,24 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveMatchRule: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            pattern: string;
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            priority: number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveNumberSeries: {
             /** Format: int32 */
             id: null | number;
@@ -15669,6 +16339,34 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SavePurchaseSettings: {
+            allowInvoiceWithReceipt: boolean;
+            /** Format: double */
+            receiptTolerancePct: number;
+            /** Format: double */
+            underDeliveryAutoClosePct: number;
+            requiresOrder: components["schemas"]["RequiresOrderPolicy"];
+            /** Format: double */
+            requiresOrderAboveAmount: null | number;
+            blindReceipt: boolean;
+            /** Format: uint8 */
+            receiptDateRule: number;
+            /** Format: double */
+            priceVarianceTolerancePct: number;
+            /** Format: double */
+            priceVarianceToleranceAmount: number;
+            /** Format: double */
+            qtyVarianceTolerancePct: number;
+            eInvoiceAutoMatch: boolean;
+            eInvoiceAutoLearn: boolean;
+            eInvoiceAutoDraft: boolean;
+            /** Format: int32 */
+            defaultReceiptWarehouseId: null | number;
+            /** Format: int32 */
+            orderPdfTemplateId: null | number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveRecall: {
             /** Format: int32 */
             id: null | number;
@@ -15872,6 +16570,96 @@ export interface components {
             reservationWarnDays: number;
             extras?: null | components["schemas"]["StockSettingsExtras"];
         };
+        SaveSupplierItem: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            allCompanies: boolean;
+            supplierCode: null | string;
+            supplierName: null | string;
+            gtin: null | string;
+            /** Format: int32 */
+            purchaseUomId: number;
+            /** Format: double */
+            minOrderQty: null | number;
+            /** Format: double */
+            orderMultiple: null | number;
+            /** Format: int16 */
+            leadTimeDays: null | number;
+            isPreferred: boolean;
+            countryOfOriginCode: null | string;
+            /** Format: uint8 */
+            source: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveSupplierPriceList: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            code: string;
+            name: string;
+            currencyCode: string;
+            pricesIncludeVat: boolean;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: int32 */
+            sourceQuotationId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["PriceLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveSupplierTerms: {
+            /** Format: int32 */
+            partnerId: number;
+            currencyCode: string;
+            /** Format: int16 */
+            paymentTermDays: number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: int16 */
+            leadTimeDays: number;
+            /** Format: double */
+            minOrderAmount: null | number;
+            incoterm: null | string;
+            incotermPlace: null | string;
+            transportModeCode: null | string;
+            transactionNatureCode: null | string;
+            /** Format: int32 */
+            defaultWarehouseId: null | number;
+            /** Format: int32 */
+            buyerUserId: null | number;
+            /** Format: int32 */
+            defaultOrderTransactionTypeId: null | number;
+            /** Format: int32 */
+            defaultReceiptTransactionTypeId: null | number;
+            /** Format: int32 */
+            defaultInvoiceTransactionTypeId: null | number;
+            /** Format: uint8 */
+            orderChannel: number;
+            orderEmail: null | string;
+            requiresOrder: null | components["schemas"]["RequiresOrderPolicy"];
+            /** Format: double */
+            receiptTolerancePct: null | number;
+            /** Format: double */
+            receiptMinShelfLifePct: null | number;
+            isBlocked: boolean;
+            blockReason: null | string;
+            isCritical: boolean;
+            /** Format: uint8 */
+            rating: null | number;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveTransactionType: {
             /** Format: int32 */
             id: null | number;
@@ -15931,6 +16719,19 @@ export interface components {
         };
         SaveUnitsOfMeasure: {
             rows: components["schemas"]["UnitOfMeasureInput"][];
+        };
+        SaveUomMap: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            supplierUomCode: string;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: int32 */
+            uomId: number;
+            /** Format: byte */
+            rowVersion: null | string;
         };
         SaveUomSet: {
             /** Format: int32 */
@@ -16130,6 +16931,9 @@ export interface components {
             partnerId: null | number;
         };
         SerialStatus: number;
+        SetActiveBody: {
+            isActive: boolean;
+        };
         SetAltPeriodFrozen: {
             /** Format: int32 */
             chartId: number;
@@ -16964,6 +17768,111 @@ export interface components {
             receiptFileName?: null | string;
             receiptBase64?: null | string;
         };
+        SupplierImportDto: {
+            /** Format: int32 */
+            totalRows: number;
+            /** Format: int32 */
+            validRows: number;
+            /** Format: int32 */
+            updatedRows: number;
+            /** Format: int32 */
+            errorRows: number;
+            /** Format: int32 */
+            importedRows: number;
+            errors: components["schemas"]["SupplierImportIssueDto"][];
+            warnings: components["schemas"]["SupplierImportIssueDto"][];
+            errorFile: null | components["schemas"]["ImportFile"];
+            /** Format: int32 */
+            priceListId: null | number;
+        };
+        SupplierImportIssueDto: {
+            /** Format: int32 */
+            row: number;
+            key: string;
+            message: string;
+        };
+        SupplierItemRow: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            supplierCode: null | string;
+            supplierName: null | string;
+            gtin: null | string;
+            /** Format: int32 */
+            purchaseUomId: number;
+            purchaseUomCode: string;
+            /** Format: double */
+            minOrderQty: null | number;
+            /** Format: double */
+            orderMultiple: null | number;
+            /** Format: int16 */
+            leadTimeDays: null | number;
+            isPreferred: boolean;
+            countryOfOriginCode: null | string;
+            /** Format: double */
+            lastPrice: null | number;
+            lastPriceCurrency: null | string;
+            /** Format: date */
+            lastPurchaseDate: null | string;
+            /** Format: uint8 */
+            source: number;
+            isActive: boolean;
+            variantIsActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SupplierTermsDetail: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            currencyCode: string;
+            /** Format: int16 */
+            paymentTermDays: number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: int16 */
+            leadTimeDays: number;
+            /** Format: double */
+            minOrderAmount: null | number;
+            incoterm: null | string;
+            incotermPlace: null | string;
+            transportModeCode: null | string;
+            transactionNatureCode: null | string;
+            /** Format: int32 */
+            defaultWarehouseId: null | number;
+            /** Format: int32 */
+            buyerUserId: null | number;
+            /** Format: int32 */
+            defaultOrderTransactionTypeId: null | number;
+            /** Format: int32 */
+            defaultReceiptTransactionTypeId: null | number;
+            /** Format: int32 */
+            defaultInvoiceTransactionTypeId: null | number;
+            /** Format: uint8 */
+            orderChannel: number;
+            orderEmail: null | string;
+            requiresOrder: null | components["schemas"]["RequiresOrderPolicy"];
+            /** Format: double */
+            receiptTolerancePct: null | number;
+            /** Format: double */
+            receiptMinShelfLifePct: null | number;
+            isBlocked: boolean;
+            blockReason: null | string;
+            isCritical: boolean;
+            /** Format: uint8 */
+            rating: null | number;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         TakeCashFlowSnapshot: {
             name?: null | string;
             /** Format: date */
@@ -17137,6 +18046,26 @@ export interface components {
             noteTemplate: null | string;
         };
         TrackingMode: number;
+        TrailLink: {
+            /** Format: int32 */
+            direction: number;
+            /** Format: int32 */
+            depth: number;
+            source: components["schemas"]["DocumentRef"];
+            dest: components["schemas"]["DocumentRef"];
+            consumptionGroup: string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            transactionName: string;
+            state: components["schemas"]["LinkState"];
+            /** Format: double */
+            qty: null | number;
+            /** Format: double */
+            amount: null | number;
+            /** Format: double */
+            amountRon: null | number;
+        };
         TransactionAdminDto: {
             /** Format: int32 */
             id: number;
@@ -17528,6 +18457,21 @@ export interface components {
             isDefaultSales: boolean;
             isDefaultPurchase: boolean;
             isDefaultPos: boolean;
+        };
+        UomMapDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            supplierUomCode: string;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            variantCode: null | string;
+            /** Format: int32 */
+            uomId: number;
+            uomCode: string;
+            /** Format: byte */
+            rowVersion: string;
         };
         UomSetDto: {
             /** Format: int32 */
@@ -25095,6 +26039,40 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDocumentTrail: {
+        parameters: {
+            query: {
+                Module: string;
+                DocumentType: string;
+                DocumentId: number;
+                IncludeInactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTrail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };
@@ -49789,6 +50767,1560 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPurchaseSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseSettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SavePurchaseSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePurchaseSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBuyerAssignments: {
+        parameters: {
+            query?: {
+                PartnerId?: number;
+                ItemGroupId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerAssignmentDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateBuyerAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveBuyerAssignment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateBuyerAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveBuyerAssignment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteBuyerAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierTermsList: {
+        parameters: {
+            query?: {
+                OnlyBlocked?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierTermsDetail"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partnerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierTermsDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveSupplierTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partnerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierTerms"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierItems: {
+        parameters: {
+            query?: {
+                PartnerId?: number;
+                ItemVariantId?: number;
+                IncludeInactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierItemRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSupplierItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierItem"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSupplierItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierItem"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetSupplierItemActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetActiveBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MatchSupplierLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchSupplierLines"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchResult"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMatchRules: {
+        parameters: {
+            query: {
+                PartnerId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRuleDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateMatchRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMatchRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateMatchRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMatchRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteMatchRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetUomMaps: {
+        parameters: {
+            query: {
+                PartnerId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UomMapDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateUomMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveUomMap"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateUomMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveUomMap"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteUomMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierPriceLists: {
+        parameters: {
+            query?: {
+                PartnerId?: number;
+                Status?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSupplierPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierPriceList"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSupplierPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierPriceList"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteSupplierPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ActivateSupplierPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListChange"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CloseSupplierPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListChange"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ProposeSupplierPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeSupplierPrices"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposedPrice"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierCatalogImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportFile"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportSupplierCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportSupplierCatalog"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierImportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierPriceImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportFile"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportSupplierPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportSupplierPriceList"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierImportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

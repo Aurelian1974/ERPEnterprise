@@ -1,13 +1,14 @@
 CREATE OR ALTER PROCEDURE core.usp_DocumentLink_Trail
     @DocumentType    varchar(40),
     @DocumentId      bigint,
-    @IncludeInactive bit = 0
+    @IncludeInactive bit = 0,
+    @CompanyId       int = NULL
 AS
 BEGIN
     -- Drumul unui document in ambele sensuri (02.01, 3.6.5 GetTrailAsync): sursele lui, sursele surselor... (Direction = -1) si
     -- documentele generate din el, din acestea... (Direction = 1), cel mult 10 niveluri. Parcurgerea e pe documente, nu pe linii:
     -- fiecare pereche de documente apare o data, cu cantitatea si valoarea insumate pe grupul de consum si tranzactie.
-    -- Numerele si datele documentelor le adauga modulele care le detin.
+    -- Numerele si datele documentelor le adauga modulele care le detin. @CompanyId (cand e dat) limiteaza drumul la legaturile firmei.
     SET NOCOUNT ON;
 
     DECLARE @Edge TABLE (
@@ -41,6 +42,7 @@ BEGIN
           ON (f.Direction = 1 AND l.SourceDocumentType = f.DocumentType AND l.SourceDocumentId = f.DocumentId)
           OR (f.Direction = -1 AND l.DestDocumentType = f.DocumentType AND l.DestDocumentId = f.DocumentId)
         WHERE (@IncludeInactive = 1 OR l.State IN (1, 2))
+          AND (@CompanyId IS NULL OR l.CompanyId = @CompanyId)
           AND NOT EXISTS (SELECT 1 FROM @Edge AS e
                           WHERE e.Direction = f.Direction AND e.SourceDocumentType = l.SourceDocumentType AND e.SourceDocumentId = l.SourceDocumentId
                             AND e.DestDocumentType = l.DestDocumentType AND e.DestDocumentId = l.DestDocumentId);
@@ -70,6 +72,7 @@ BEGIN
       ON l.SourceDocumentType = e.SourceDocumentType AND l.SourceDocumentId = e.SourceDocumentId
      AND l.DestDocumentType = e.DestDocumentType AND l.DestDocumentId = e.DestDocumentId
      AND (@IncludeInactive = 1 OR l.State IN (1, 2))
+     AND (@CompanyId IS NULL OR l.CompanyId = @CompanyId)
     JOIN core.TransactionType AS t ON t.Id = l.TransactionTypeId
     GROUP BY e.Direction, e.Depth, e.SourceModule, e.SourceDocumentType, e.SourceDocumentId, e.DestModule, e.DestDocumentType, e.DestDocumentId,
              l.ConsumptionGroup, l.TransactionTypeId, t.Code, t.Name
