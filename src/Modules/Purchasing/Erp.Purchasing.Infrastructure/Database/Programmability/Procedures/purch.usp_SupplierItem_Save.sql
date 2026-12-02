@@ -43,7 +43,7 @@ BEGIN
     IF @ItemId IS NULL
         THROW 53015, N'Varianta articolului nu există sau este inactivă.', 1;
 
-    IF NOT EXISTS (SELECT 1 FROM core.ItemUom WHERE ItemId = @ItemId AND UomId = @PurchaseUomId)
+    IF NOT EXISTS (SELECT 1 FROM core.v_ItemUom WHERE ItemId = @ItemId AND UomId = @PurchaseUomId)
         THROW 53005, N'Unitatea de măsură nu face parte din setul articolului.', 1;
 
     DECLARE @RowCompanyId int = CASE WHEN @AllCompanies = 1 THEN NULL ELSE @CompanyId END;

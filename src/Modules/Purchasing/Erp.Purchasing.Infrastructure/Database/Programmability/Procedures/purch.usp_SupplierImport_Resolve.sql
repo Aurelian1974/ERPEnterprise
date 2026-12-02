@@ -24,5 +24,5 @@ BEGIN
     SELECT v.Id AS ItemVariantId, iu.UomId
     FROM core.ItemVariant AS v
     JOIN (SELECT DISTINCT [value] AS Code FROM OPENJSON(ISNULL(@VariantCodes, N'[]'))) AS c ON c.Code = v.Code
-    JOIN core.ItemUom AS iu ON iu.ItemId = v.ItemId;
+    JOIN core.v_ItemUom AS iu ON iu.ItemId = v.ItemId;
 END;

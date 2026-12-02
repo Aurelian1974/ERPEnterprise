@@ -56,6 +56,28 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
         new(null, partner, variant, allCompanies, code, name, null, uom, null, null, null, preferred, null, 1, true, null);
 
     [Fact]
+    [Trait("Criteriu", "02.04-A1-A8")]
+    public async Task A_unit_of_the_item_set_is_accepted_even_when_the_item_has_no_own_exceptions()
+    {
+        var supplier = await NewSupplier();
+        // Articolul foloseste setul lui de UM si nu are randuri in core.ItemUom (care tine doar exceptiile de la set).
+        var item = await Query<(int VariantId, int Unit)>("""
+            DECLARE @Set int, @Base int;
+            SELECT TOP (1) @Set = l.UomSetId, @Base = l.UomId FROM core.UomSetLine AS l WHERE l.IsBase = 1 ORDER BY l.UomSetId;
+            DECLARE @Code nvarchar(40) = CONCAT(N'SET', REPLACE(CAST(NEWID() AS nvarchar(40)), N'-', N''));
+            INSERT INTO core.Item (Code, Name, ItemType, UomSetId, BaseUomId, DefaultVatRateId, IsStockable, CreatedBy)
+            VALUES (LEFT(@Code, 20), N'Articol set', 1, @Set, @Base, (SELECT TOP (1) Id FROM core.VatRate ORDER BY Id), 1, 1);
+            DECLARE @ItemId int = SCOPE_IDENTITY();
+            INSERT INTO core.ItemVariant (ItemId, Code, Name, CreatedBy) VALUES (@ItemId, LEFT(@Code, 20), N'Varianta set', 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int) AS VariantId, @Base AS Unit;
+            """);
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.ItemUom AS x JOIN core.ItemVariant AS v ON v.ItemId = x.ItemId WHERE v.Id = @v", new { v = item.VariantId }));
+
+        var saved = await Send(Item(supplier, item.VariantId, item.Unit, "SET-1"));
+        Assert.True(saved.Id > 0);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A1-A9")]
     public async Task The_same_active_supplier_code_in_the_same_uom_is_refused_until_the_first_row_is_deactivated()
     {
@@ -86,7 +108,7 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
         var (foreignVariant, _, _) = await NewVariant();
         var foreignUom = await Query<int>("""
             SELECT TOP (1) u.Id FROM core.UnitOfMeasure AS u
-            WHERE u.IsActive = 1 AND NOT EXISTS (SELECT 1 FROM core.ItemUom AS i JOIN core.ItemVariant AS v ON v.ItemId = i.ItemId WHERE v.Id = @variant AND i.UomId = u.Id)
+            WHERE u.IsActive = 1 AND NOT EXISTS (SELECT 1 FROM core.v_ItemUom AS i JOIN core.ItemVariant AS v ON v.ItemId = i.ItemId WHERE v.Id = @variant AND i.UomId = u.Id)
             """, new { variant });
 
         Assert.Equal("PURCH_PARTNER_NOT_SUPPLIER", (await Refused(() => Send(Item(Database.CustomerId, variant, baseUom)))).Code);

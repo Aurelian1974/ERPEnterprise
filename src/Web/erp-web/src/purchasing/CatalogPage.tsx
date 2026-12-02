@@ -1,18 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
-import { useItem, useItemLookups } from '../items/itemApi';
+import { useItemLookups } from '../items/itemApi';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
-  ItemSource, allowedUnits, catalogApi, catalogKeys, catalogStats, draftOfItem, emptyItem, toSaveItem, useMatchRules, useSupplierItems, useSupplierTermsList, useUomMaps, validateItem,
+  ItemSource, catalogApi, catalogKeys, catalogStats, suppliersWithCatalog, draftOfItem, emptyItem, toSaveItem, useMatchRules, useCatalogOverview, useSupplierItems, useSupplierTermsList, useUomMaps, validateItem,
   type ItemDraft, type MatchRule, type SupplierItem, type UomMap,
 } from './catalogApi';
 import { ImportRunner } from './ImportPanel';
+import { UomSelect } from './UomSelect';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 
@@ -31,12 +32,9 @@ export function CatalogPage() {
   const canManage = user.data?.permissions.includes('Purch.SupplierItem.Manage') ?? false;
   const suppliers = useSupplierTermsList();
   const [partner, setPartner] = useState<{ id: number; name: string } | undefined>();
-  const [search, setSearch] = useState('');
   const [tab, setTab] = useState<Tab>('items');
-  const rows = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return (suppliers.data ?? []).filter((s) => needle === '' || s.partnerName.toLowerCase().includes(needle));
-  }, [suppliers.data, search]);
+  const overview = useCatalogOverview();
+  const rows = suppliersWithCatalog(overview.data ?? []);
   const current = partner ?? (rows[0] === undefined ? undefined : { id: rows[0].partnerId, name: rows[0].partnerName });
   const terms = suppliers.data?.find((s) => s.partnerId === current?.id);
 
@@ -51,27 +49,25 @@ export function CatalogPage() {
       </div>
       <div className="split">
         <section className="card list-card" aria-label={t('purch.cat.suppliers')}>
-          <label className="stacked">{t('purch.cat.anySupplier')}
-            <PartnerPicker value={partner} placeholder={t('purch.cat.anySupplier')} onChange={(p) => { setPartner(p); setTab('items'); }} />
+          <label className="stacked">{t('purch.cat.supplier')}
+            <PartnerPicker value={partner} placeholder={t('purch.cat.supplierPlaceholder')} onChange={(p) => { setPartner(p); setTab('items'); }} />
           </label>
-          <div className="filter-row">
-            <input className="cell-input" type="search" value={search} placeholder={t('purch.cat.search')} aria-label={t('purch.cat.search')} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          {suppliers.data === undefined && <p className="muted" role="status">{suppliers.isError ? problemText(suppliers.error) : t('app.loading')}</p>}
-          {suppliers.data !== undefined && rows.length === 0 && <p className="muted">{t('purch.cat.noSuppliers')}</p>}
+          {overview.isError && <p className="muted" role="status">{problemText(overview.error)}</p>}
+          {overview.data !== undefined && rows.length === 0 && <p className="muted">{t('purch.cat.noCatalogs')}</p>}
           {rows.length > 0 && (
-            <table className="simple">
-              <thead><tr><th scope="col">{t('purch.cat.col.supplier')}</th></tr></thead>
+            <table className="simple pick-list">
+              <thead><tr><th scope="col">{t('purch.cat.withCatalog')}</th><th scope="col" className="num">{t('purch.cat.col.rows')}</th></tr></thead>
               <tbody>
                 {rows.map((s) => (
-                  <tr key={s.partnerId} className={s.partnerId === current?.id ? 'current' : ''}>
+                  <tr key={s.partnerId} className={s.partnerId === current?.id ? 'current' : ''} onClick={() => { setPartner({ id: s.partnerId, name: s.partnerName }); setTab('items'); }}>
                     <td>
-                      <button type="button" className="link-button" onClick={() => { setPartner({ id: s.partnerId, name: s.partnerName }); setTab('items'); }}>
-                        <strong>{s.partnerName}</strong>
+                      <button type="button" className="link-button" aria-current={s.partnerId === current?.id} onClick={() => { setPartner({ id: s.partnerId, name: s.partnerName }); setTab('items'); }}>
+                        {s.partnerName}
                       </button>
-                      {s.isBlocked && <span className="pill bad">{t('purch.cat.blocked')}</span>}
-                      <div className="muted small">{t('purch.cat.termsLine', { days: s.paymentTermDays, lead: s.leadTimeDays, currency: s.currencyCode })}</div>
+                      {suppliers.data?.find((x) => x.partnerId === s.partnerId)?.isBlocked === true && <span className="pill bad">{t('purch.cat.blocked')}</span>}
+                      {s.learned > 0 && <div className="muted small">{t('purch.cat.learnedCount', { count: s.learned })}</div>}
                     </td>
+                    <td className="num">{s.rows}</td>
                   </tr>
                 ))}
               </tbody>
@@ -109,15 +105,11 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
   const { notify } = useNotifier();
   const [includeInactive, setIncludeInactive] = useState(false);
   const items = useSupplierItems(partnerId, includeInactive);
-  const lookups = useItemLookups();
   const [draft, setDraft] = useState<ItemDraft | undefined>();
   const [showErrors, setShowErrors] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const item = useItem(draft?.itemId ?? undefined);
-  const units = allowedUnits(lookups.data?.units.filter((u) => u.isActive || u.id === draft?.purchaseUomId) ?? [],
-    item.data?.uoms.map((u) => u.uomId), draft?.purchaseUomId ?? null);
   const errors = draft === undefined ? {} : validateItem(draft);
   const stats = catalogStats(items.data ?? []);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['purchasing', 'supplier-items'] });
@@ -231,7 +223,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
           <div className="form-grid">
             <label>{t('purch.cat.col.sku')}
               {draft.id === null
-                ? <VariantPicker value={draft.itemVariantId === null ? undefined : { id: draft.itemVariantId, label: draft.variantLabel }} onChange={(v) => set({ itemVariantId: v?.id ?? null, itemId: v?.itemId ?? null, variantLabel: v?.label ?? '', purchaseUomId: null })} />
+                ? <VariantPicker value={draft.itemVariantId === null ? undefined : { id: draft.itemVariantId, label: draft.variantLabel }} onChange={(v) => (v !== undefined && v.id === draft.itemVariantId ? set({ itemId: v.itemId ?? null }) : set({ itemVariantId: v?.id ?? null, itemId: v?.itemId ?? null, variantLabel: v?.label ?? '', purchaseUomId: null }))} />
                 : <input className="cell-input" value={draft.variantLabel} readOnly disabled />}
               {shown('variant') && <span className="field-error" role="alert">{t('common.required')}</span>}
             </label>
@@ -243,10 +235,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
               {shown('gtin') && <span className="field-error" role="alert">{t('purch.cat.err.gtin')}</span>}
             </label>
             <label>{t('purch.cat.col.uom')}
-              <select className="cell-input" value={draft.purchaseUomId ?? ''} aria-invalid={shown('uom')} onChange={(e) => set({ purchaseUomId: e.target.value === '' ? null : Number(e.target.value) })}>
-                <option value="" />
-                {units.map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
-              </select>
+              <UomSelect itemId={draft.itemId} value={draft.purchaseUomId} invalid={shown('uom')} label={t('purch.cat.col.uom')} onChange={(id) => set({ purchaseUomId: id })} />
               {shown('uom') && <span className="field-error" role="alert">{t('common.required')}</span>}
             </label>
             <label>{t('purch.cat.f.min')}<input className="cell-input num" inputMode="decimal" value={draft.minOrderQty} aria-invalid={shown('minOrderQty')} onChange={(e) => set({ minOrderQty: e.target.value })} /></label>
@@ -342,7 +331,7 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
       {draft !== undefined && (
         <div className="simulation" role="group" aria-label={t('purch.cat.rule.add')}>
           <div className="form-grid">
-            <label>{t('purch.cat.rule.pattern')}<input className="cell-input" maxLength={200} value={draft.pattern} aria-invalid={showErrors && draft.pattern.trim() === ''} onChange={(e) => setDraft({ ...draft, pattern: e.target.value })} /></label>
+            <label className="wide">{t('purch.cat.rule.pattern')}<input className="cell-input" maxLength={200} placeholder={t('purch.cat.rule.patternExample')} value={draft.pattern} aria-invalid={showErrors && draft.pattern.trim() === ''} onChange={(e) => setDraft({ ...draft, pattern: e.target.value })} /></label>
             <label>{t('purch.cat.col.sku')}<VariantPicker value={draft.variant} onChange={(v) => setDraft({ ...draft, variant: v })} /></label>
             <label>{t('purch.cat.rule.priority')}<input className="cell-input num" inputMode="numeric" value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: e.target.value })} /></label>
             <label className="check"><input type="checkbox" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} />{t('purch.cat.rule.active')}</label>

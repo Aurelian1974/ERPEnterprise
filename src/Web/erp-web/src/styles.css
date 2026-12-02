@@ -3596,3 +3596,74 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
   gap: 4px;
   margin-bottom: 8px;
 }
+
+/* Listele de alegere din Achizitii (furnizori, liste de preturi): randul intreg e clicabil, cel ales e evidentiat. */
+.purchasing-page table.simple.pick-list tbody tr {
+  cursor: pointer;
+}
+
+.purchasing-page table.simple.pick-list tbody tr:hover td {
+  background: color-mix(in srgb, var(--info-bg) 60%, transparent);
+}
+
+.purchasing-page table.simple.pick-list tbody tr.current td {
+  background: var(--info-bg);
+}
+
+.purchasing-page table.simple.pick-list tbody tr.current td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.purchasing-page table.simple.pick-list td {
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+
+.purchasing-page .pick-list .link-button {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.purchasing-page .pick-list .link-button:hover {
+  text-decoration: underline;
+}
+
+.purchasing-page .pick-list .link-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.purchasing-page .pick-list .pill {
+  margin-inline-start: 8px;
+}
+
+/* Actiunile de pe randurile tabelelor si butoanele formularelor de editare din Achizitii. */
+.purchasing-page td.row-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.purchasing-page td.row-actions .btn,
+.purchasing-page td.row-actions .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin-inline-start: 6px;
+}
+
+.purchasing-page .simulation > .actions {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.purchasing-page .form-grid label.wide {
+  grid-column: 1 / -1;
+}

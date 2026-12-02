@@ -17,6 +17,9 @@ import {
 } from './pricesApi';
 import { parseDecimal, problemText } from './purchasingApi';
 
+/** Starea formularului fara campurile de ajutor (cheia liniei, articolul din selector), ca sa nu conteze ca modificare completarea lor automata. */
+const signature = (d: ListDraft) => JSON.stringify({ header: d.header, lines: d.lines.map((line) => ({ ...line, key: 0, itemId: null })) });
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 const STATUS_LABEL: Record<number, TextKey> = {
@@ -74,7 +77,7 @@ export function PricesPage() {
           {lists.data === undefined && <p className="muted" role="status">{lists.isError ? problemText(lists.error) : t('app.loading')}</p>}
           {lists.data !== undefined && rows.length === 0 && <p className="muted">{t('purch.price.none')}</p>}
           {rows.length > 0 && (
-            <table className="simple">
+            <table className="simple pick-list">
               <thead>
                 <tr>
                   <th scope="col">{t('purch.price.col.list')}</th>
@@ -91,7 +94,7 @@ export function PricesPage() {
           <p className="muted small">{t('purch.price.count', { lists: rows.length, partners })}</p>
         </section>
         {selected === 'new' && draftSource !== undefined
-          ? <ListEditor key={`new-${draftSource.lines.length}-${draftSource.header.code}`} initial={draftSource} onSaved={(id) => { setDraftSource(undefined); setSelected(id); }} onCancel={() => { setDraftSource(undefined); setSelected(undefined); }} />
+          ? <ListEditor key={`new-${draftSource.lines.length}-${draftSource.header.code}`} initial={draftSource} onSaved={(id) => { setDraftSource(undefined); setSelected(id); setFilter('all'); }} onCancel={() => { setDraftSource(undefined); setSelected(undefined); }} />
           : <OpenedList id={current} onCopy={(d) => { setDraftSource(copyOfList(d, today())); setSelected('new'); }} onGone={() => setSelected(undefined)} />}
       </div>
     </div>
@@ -100,9 +103,9 @@ export function PricesPage() {
 
 function ListRow({ row, current, onOpen }: { readonly row: PriceListRow; readonly current: boolean; readonly onOpen: () => void }) {
   return (
-    <tr className={current ? 'current' : ''}>
+    <tr className={current ? 'current' : ''} onClick={onOpen}>
       <td>
-        <button type="button" className="link-button" onClick={onOpen}><strong>{row.code}</strong></button>
+        <button type="button" className="link-button" aria-current={current} onClick={onOpen}>{row.code}</button>
         <div className="muted small">{row.partnerName}</div>
       </td>
       <td className="small">{isoToRo(row.validFrom)}{' – '}{row.validTo === null ? t('purch.price.openEnded') : isoToRo(row.validTo)}</td>
@@ -136,7 +139,7 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
   const h = draft.header;
   const isNew = h.id === null;
   const editable = h.status === PriceListStatus.draft;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const dirty = signature(draft) !== signature(initial);
   useUnsavedChanges(dirty);
   const errors = validateList(draft);
   const [showErrors, setShowErrors] = useState(false);
@@ -144,6 +147,16 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
   const setHeader = (patch: Partial<ListDraft['header']>) => setDraft({ ...draft, header: { ...h, ...patch } });
   const setLine = (key: number, patch: Partial<LineDraft>) => setDraft({ ...draft, lines: draft.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: priceKeys.all });
+
+  // Selectorul isi declanseaza onChange si la montare: alegerea aceleiasi variante doar completeaza articolul (pentru setul de UM), fara sa
+  // goleasca UM-ul si fara sa conteze ca modificare; abia o alta varianta reseteaza UM-ul.
+  const pickVariant = (l: LineDraft, v: { id: number; label: string; itemId?: number } | undefined) => {
+    if (v !== undefined && v.id === l.itemVariantId) {
+      if (l.itemId !== (v.itemId ?? null)) setLine(l.key, { itemId: v.itemId ?? null });
+      return;
+    }
+    setLine(l.key, { itemVariantId: v?.id ?? null, itemId: v?.itemId ?? null, variantLabel: v?.label ?? '', uomId: null });
+  };
 
   const run = async (action: () => Promise<void>) => {
     setError(undefined);
@@ -265,7 +278,7 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
                     <td>
                       {editable
                         ? <VariantPicker value={l.itemVariantId === null ? undefined : { id: l.itemVariantId, label: l.variantLabel }}
-                            onChange={(v) => setLine(l.key, { itemVariantId: v?.id ?? null, itemId: v?.itemId ?? null, variantLabel: v?.label ?? '', uomId: null })} />
+                            onChange={(v) => pickVariant(l, v)} />
                         : l.variantLabel}
                       {e?.duplicate === true && <span className="field-error" role="alert">{t('purch.price.err.duplicate')}</span>}
                     </td>
@@ -319,6 +332,7 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
 
 /** „Simulare: ce pret se propune pe comanda” (3.6): variantA, UM, cantitatea si data comenzii; raspunsul vine de la server. */
 function Simulation({ draft }: { readonly draft: ListDraft }) {
+  const isDraft = draft.header.status === PriceListStatus.draft;
   const [variant, setVariant] = useState<{ id: number; label: string; itemId?: number } | undefined>();
   const [uomId, setUomId] = useState<number | undefined>();
   const [qty, setQty] = useState('1');
@@ -354,7 +368,8 @@ function Simulation({ draft }: { readonly draft: ListDraft }) {
         <button type="button" className="btn ghost" disabled={!ready} onClick={() => void run()}>{t('purch.price.propose')}</button>
       </div>
       <ErrorBanner message={error} />
-      {result === null && <p className="muted" role="status">{t('purch.price.noPrice')}</p>}
+      {isDraft && <p className="muted small">{t('purch.price.draftNote')}</p>}
+      {result === null && <p className="muted" role="status">{t(isDraft ? 'purch.price.noPriceDraft' : 'purch.price.noPrice')}</p>}
       {result !== undefined && result !== null && (
         <p role="status" className="proposed">
           <strong>{priceText(result.unitPrice)} {result.currencyCode}</strong>

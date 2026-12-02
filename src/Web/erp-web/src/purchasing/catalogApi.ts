@@ -39,6 +39,14 @@ export function useSupplierItems(partnerId: number | undefined, includeInactive:
   });
 }
 
+/** Toate randurile active de catalog ale firmei (fara filtru de furnizor), din care se scoate lista furnizorilor cu catalog. */
+export function useCatalogOverview() {
+  return useQuery({
+    queryKey: [...catalogKeys.items(0).slice(0, 2), 'overview'] as const,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/supplier-items', { params: { query: {} }, signal })),
+  });
+}
+
 export function useMatchRules(partnerId: number | undefined) {
   return useQuery({
     queryKey: catalogKeys.rules(partnerId ?? 0),
@@ -166,4 +174,37 @@ export function catalogStats(items: readonly SupplierItem[]) {
 export function allowedUnits<T extends { id: number }>(units: readonly T[], setUomIds: readonly number[] | undefined, keep: number | null): T[] {
   if (setUomIds === undefined) return [...units];
   return units.filter((u) => setUomIds.includes(u.id) || u.id === keep);
+}
+
+/**
+ * UM-urile unui articol: liniile setului lui (ItemDetail.Uoms are doar exceptiile de la set), plus baza si exceptiile.
+ * Nedefinit cat timp articolul sau seturile nu sunt incarcate; atunci se propun toate unitatile.
+ */
+export function itemUomIds(
+  item: { uomSetId: number; baseUomId: number; uoms: readonly { uomId: number }[] } | undefined,
+  sets: readonly { id: number; lines: readonly { uomId: number }[] }[] | undefined,
+): number[] | undefined {
+  if (item === undefined || sets === undefined) return undefined;
+  const set = sets.find((x) => x.id === item.uomSetId);
+  return [...new Set([item.baseUomId, ...(set?.lines.map((l) => l.uomId) ?? []), ...item.uoms.map((u) => u.uomId)])];
+}
+
+export interface CatalogSupplier {
+  readonly partnerId: number;
+  readonly partnerName: string;
+  readonly rows: number;
+  readonly learned: number;
+}
+
+/** Furnizorii care au cel putin un rand activ in catalog, in ordinea numelui, cu numarul de randuri (si al celor invatate). */
+export function suppliersWithCatalog(items: readonly SupplierItem[]): CatalogSupplier[] {
+  const byPartner = new Map<number, { partnerId: number; partnerName: string; rows: number; learned: number }>();
+  for (const i of items) {
+    if (!i.isActive) continue;
+    const entry = byPartner.get(i.partnerId) ?? { partnerId: i.partnerId, partnerName: i.partnerName, rows: 0, learned: 0 };
+    entry.rows += 1;
+    if (i.source === ItemSource.learned) entry.learned += 1;
+    byPartner.set(i.partnerId, entry);
+  }
+  return [...byPartner.values()].sort((a, b) => a.partnerName.localeCompare(b.partnerName, 'ro'));
 }

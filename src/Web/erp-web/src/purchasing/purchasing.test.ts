@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedUnits, catalogStats, ItemSource, toSaveItem, validateItem, emptyItem, type SupplierItem } from './catalogApi';
+import { allowedUnits, catalogStats, suppliersWithCatalog, itemUomIds, ItemSource, toSaveItem, validateItem, emptyItem, type SupplierItem } from './catalogApi';
 import { copyOfList, draftOfList, newDraft, priceText, toSaveList, validateList, PriceListStatus, type PriceListDetail } from './pricesApi';
 import { decimalText, draftOfSettings, parseDecimal, settingsErrors, toSaveSettings, type PurchaseSettings } from './purchasingApi';
 import { groupTotals, LinkState, trailSteps, type DocumentTrail, type TrailLink } from './trailApi';
@@ -86,6 +86,15 @@ describe('catalogul furnizorului (a1-04)', () => {
       .toEqual({ active: 2, learned: 1, preferred: 2 });
   });
 
+  it('lista furnizorilor cu catalog numără doar rândurile active, în ordinea numelui', () => {
+    const list = suppliersWithCatalog([
+      row({ id: 1, partnerId: 7, partnerName: 'Zeta' }), row({ id: 2, partnerId: 7, partnerName: 'Zeta', source: ItemSource.learned }),
+      row({ id: 3, partnerId: 9, partnerName: 'Alfa' }), row({ id: 4, partnerId: 9, partnerName: 'Alfa', isActive: false }),
+      row({ id: 5, partnerId: 11, partnerName: 'Inactiv', isActive: false }),
+    ]);
+    expect(list).toEqual([{ partnerId: 9, partnerName: 'Alfa', rows: 1, learned: 0 }, { partnerId: 7, partnerName: 'Zeta', rows: 2, learned: 1 }]);
+  });
+
   it('un rând cere varianta, UM și măcar un cod, o denumire sau un GTIN', () => {
     expect(validateItem(emptyItem())).toEqual({ variant: true, uom: true, identity: true });
     const ok = { ...emptyItem(), itemVariantId: 11, purchaseUomId: 2, supplierCode: 'X1', gtin: '5941234000123', countryOfOriginCode: 'ro', minOrderQty: '40,5' };
@@ -98,6 +107,14 @@ describe('catalogul furnizorului (a1-04)', () => {
     expect(allowedUnits(units, [2, 3], null)).toEqual([{ id: 2 }, { id: 3 }]);
     expect(allowedUnits(units, [2], 1)).toEqual([{ id: 1 }, { id: 2 }]);
     expect(allowedUnits(units, undefined, null)).toHaveLength(3);
+  });
+
+  it('setul de UM al articolului vine din seturi, nu din excepțiile fișei', () => {
+    const sets = [{ id: 6, lines: [{ uomId: 1 }, { uomId: 19 }] }];
+    expect(itemUomIds({ uomSetId: 6, baseUomId: 1, uoms: [] }, sets)).toEqual([1, 19]);
+    expect(itemUomIds({ uomSetId: 6, baseUomId: 1, uoms: [{ uomId: 22 }] }, sets)).toEqual([1, 19, 22]);
+    expect(itemUomIds({ uomSetId: 9, baseUomId: 4, uoms: [] }, sets)).toEqual([4]);
+    expect(itemUomIds(undefined, sets)).toBeUndefined();
   });
 
   it('GTIN-ul și țara de origine greșite sunt erori', () => {

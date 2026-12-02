@@ -32,7 +32,7 @@ BEGIN
     DECLARE @ItemId int = (SELECT ItemId FROM core.ItemVariant WHERE Id = @ItemVariantId AND IsActive = 1);
     IF @ItemId IS NULL
         THROW 53015, N'Varianta articolului nu există sau este inactivă.', 1;
-    IF NOT EXISTS (SELECT 1 FROM core.ItemUom WHERE ItemId = @ItemId AND UomId = @UomId)
+    IF NOT EXISTS (SELECT 1 FROM core.v_ItemUom WHERE ItemId = @ItemId AND UomId = @UomId)
         THROW 53005, N'Unitatea de măsură nu face parte din setul articolului.', 1;
 
     DECLARE @Key nvarchar(60) = UPPER(REPLACE(@SellerCode, N' ', N''));

@@ -28,7 +28,7 @@ BEGIN
     FROM @V AS x
     JOIN core.ItemVariant AS iv ON iv.Id = x.ItemVariantId
     JOIN core.Item AS i ON i.Id = iv.ItemId
-    JOIN core.ItemUom AS iu ON iu.ItemId = i.Id;
+    JOIN core.v_ItemUom AS iu ON iu.ItemId = i.Id;
 
     SELECT s.ItemVariantId, s.PurchaseUomId AS UomId, s.LastPrice, s.LastPriceCurrency AS CurrencyCode, s.LastPurchaseDate AS PurchaseDate
     FROM purch.SupplierItem AS s

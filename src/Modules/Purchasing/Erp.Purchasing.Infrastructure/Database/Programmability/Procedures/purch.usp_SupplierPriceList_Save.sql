@@ -57,7 +57,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM #Lines AS l WHERE NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v WHERE v.Id = l.ItemVariantId AND v.IsActive = 1))
         THROW 53015, N'O linie are o variantă de articol inexistentă sau inactivă.', 1;
     IF EXISTS (SELECT 1 FROM #Lines AS l
-               WHERE NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v JOIN core.ItemUom AS iu ON iu.ItemId = v.ItemId
+               WHERE NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v JOIN core.v_ItemUom AS iu ON iu.ItemId = v.ItemId
                                  WHERE v.Id = l.ItemVariantId AND iu.UomId = l.UomId))
         THROW 53005, N'O linie are o unitate de măsură care nu face parte din setul articolului.', 1;
     IF EXISTS (SELECT 1 FROM #Lines GROUP BY ItemVariantId, UomId, MinQty, ValidFrom HAVING COUNT(*) > 1)
