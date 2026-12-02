@@ -455,12 +455,12 @@ Adăugat la cererea lui Aurelian (26.11.2026, decizia D1 de la 02.04 Achiziții)
 | `CompanyId` | `int NULL` | Gol = pentru toate firmele grupului; altfel doar pentru firma dată |
 | `Module` | `varchar(10)` | `purch`, `sales`, `inv`, `mfg`... |
 | `DocumentType` | `varchar(40)` | Tipul documentului destinație, același cod ca la `NumberSeries` și în `AccountingPayload` (`GoodsReceipt`, `SupplierInvoice`...) |
-| `Behavior` | `varchar(60)` | Comportamentul din cod (regula 2). Nu se schimbă după prima folosire (`50029`) |
+| `Behavior` | `varchar(60)` | Comportamentul din cod (regula 2). Nu se schimbă după prima folosire (`50047`) |
 | `Code`, `Name` | `nvarchar(20)`, `nvarchar(150)` | Cod unic pe `(CompanyId, DocumentType)` prin `CodeKey` (`SQL-24`). Denumirea apare pe document și în rapoarte |
 | `Mode` | `tinyint` | 1 Manuală (fără sursă) · 2 Generată din sursă. Citit din comportament |
 | `ConsumptionGroup` | `varchar(20) NULL` | Grupul de consum pe sursă (regula 3). Citit din comportament |
 | `OverTolerancePct` | `decimal(9,4)` | Toleranța de depășire a disponibilului, 0–100. Implicit 0. Comportamentul poate impune 0 (de exemplu la storno) |
-| `LimitsConsumption` | `bit` | Implicit 1. Cu 0, grupul de consum e informativ: legăturile se scriu și rămasul se afișează, dar depășirea nu ridică `50027` (de exemplu cererea de ofertă trimisă la mai mulți furnizori). Citit din comportament (adăugat pe 26.11.2026, Achiziții A2 decizia 9) |
+| `LimitsConsumption` | `bit` | Implicit 1. Cu 0, grupul de consum e informativ: legăturile se scriu și rămasul se afișează, dar depășirea nu ridică `50045` (de exemplu cererea de ofertă trimisă la mai mulți furnizori). Citit din comportament (adăugat pe 26.11.2026, Achiziții A2 decizia 9) |
 | `AllowManualLines` | `bit` | Permite adăugarea de linii fără sursă pe un document generat (de exemplu ambalaje primite gratuit pe un NIR din comandă) |
 | `AllowCostCenter` | `bit` | Liniile pot primi centru de cost și proiect |
 | `PostingFlags` | `nvarchar(200) NULL` | Semnale adăugate în `AccountingPayload.Flags` (C2): din lista livrată (`Import`, `IntraCommunity`...) sau semnale proprii cu prefixul `X_`. Variantele modelului de contare le pot cere sau interzice |
@@ -513,7 +513,7 @@ Maxim preluabil = Disponibil + Cantitatea liniei × OverTolerancePct / 100
 
 Cantitatea liniei sursă nu stă în `core`: fiecare modul o expune prin `ILinkableDocumentSource` (6). Calculul pe mai multe linii se face o dată, cu TVP (`SP-07`), prin `core.usp_DocumentLink_Available`.
 
-**Concurența.** Procedura `core.usp_DocumentLink_Consume` ia un `sp_getapplock` exclusiv pe resursa `DL:{SourceDocumentType}:{SourceDocumentId}`, în tranzacția documentului destinație (`SP-03`), recalculează disponibilul și scrie legăturile. A doua generare simultană din aceeași sursă așteaptă și apoi vede cantitatea deja consumată (`50027` dacă depășește).
+**Concurența.** Procedura `core.usp_DocumentLink_Consume` ia un `sp_getapplock` exclusiv pe resursa `DL:{SourceDocumentType}:{SourceDocumentId}`, în tranzacția documentului destinație (`SP-03`), recalculează disponibilul și scrie legăturile. A doua generare simultană din aceeași sursă așteaptă și apoi vede cantitatea deja consumată (`50045` dacă depășește).
 
 #### 3.6.3 Istoricul stărilor (`DocumentStatusLog`)
 
@@ -551,7 +551,7 @@ public interface ITransactionBehavior
     IReadOnlyList<SourceSpec> Sources { get; }     // tipurile sursă, nivel, măsură, filtrele permise
     IReadOnlyList<string> AllowedDefaults { get; } // cheile permise în DefaultsJson
     bool ForbidsTolerance { get; }
-    bool LimitsConsumption { get; }               // false = grup informativ, fără 50027 (A2, 26.11.2026)
+    bool LimitsConsumption { get; }               // false = grup informativ, fără 50045 (A2, 26.11.2026)
 }
 
 public sealed record SourceSpec(string SourceDocumentType, bool IsPrimary, LinkLevel Level, byte Measure,
@@ -593,7 +593,7 @@ public interface IDocumentStatusLog
 }
 ```
 
-Pe lângă acestea, un `[Behavior]` pe comanda MediatR de generare (`GenerateFromSourcesCommand<TDest>`) aduce validarea comună: tranzacția e activă și permisă utilizatorului (`50023`, `50024`), sursele sunt de tipul și în starea permise (`50025`, `50026`), iar cantitățile nu depășesc maximul preluabil (`50027`), doar pentru tranzacțiile cu `LimitsConsumption` = 1.
+Pe lângă acestea, un `[Behavior]` pe comanda MediatR de generare (`GenerateFromSourcesCommand<TDest>`) aduce validarea comună: tranzacția e activă și permisă utilizatorului (`50041`, `50042`), sursele sunt de tipul și în starea permise (`50043`, `50044`), iar cantitățile nu depășesc maximul preluabil (`50045`), doar pentru tranzacțiile cu `LimitsConsumption` = 1.
 
 #### 3.6.6 Tabele și coduri de eroare
 
@@ -610,16 +610,27 @@ Proceduri publice noi: `core.usp_DocumentLink_Available` (disponibil pe un set d
 
 | Cod SQL | Cod API | HTTP | Când apare |
 | --- | --- | --- | --- |
-| 50023 | `CORE_TRANSACTION_TYPE_INACTIVE` | 409 | Tranzacția aleasă e inactivă sau nu e a firmei curente |
-| 50024 | `CORE_TRANSACTION_NOT_ALLOWED` | 403 | Niciun rol al utilizatorului nu are voie să folosească tranzacția |
-| 50025 | `CORE_SOURCE_TYPE_NOT_ALLOWED` | 409 | Tipul documentului sursă nu e permis de tranzacție |
-| 50026 | `CORE_SOURCE_STATUS_INVALID` | 409 | Documentul sursă nu e într-o stare permisă (de exemplu comanda e încă ciornă) |
-| 50027 | `CORE_LINK_QTY_EXCEEDED` | 409 | Cantitatea preluată depășește disponibilul plus toleranța |
-| 50028 | `CORE_SOURCE_LINE_LOCKED` | 409 | Modificarea, ștergerea sau anularea unei linii sursă deja preluate |
-| 50029 | `CORE_TRANSACTION_BEHAVIOR_LOCKED` | 409 | Schimbarea comportamentului sau a tipului de document al unei tranzacții folosite |
-| 50030 | `CORE_TRANSACTION_DEFAULT_DUPLICATE` | 409 | Două tranzacții implicite pentru același rol și tip de document |
+| 50041 | `CORE_TRANSACTION_TYPE_INACTIVE` | 409 | Tranzacția aleasă e inactivă sau nu e a firmei curente |
+| 50042 | `CORE_TRANSACTION_NOT_ALLOWED` | 403 | Niciun rol al utilizatorului nu are voie să folosească tranzacția |
+| 50043 | `CORE_SOURCE_TYPE_NOT_ALLOWED` | 409 | Tipul documentului sursă nu e permis de tranzacție |
+| 50044 | `CORE_SOURCE_STATUS_INVALID` | 409 | Documentul sursă nu e într-o stare permisă (de exemplu comanda e încă ciornă) |
+| 50045 | `CORE_LINK_QTY_EXCEEDED` | 409 | Cantitatea preluată depășește disponibilul plus toleranța |
+| 50046 | `CORE_SOURCE_LINE_LOCKED` | 409 | Modificarea, ștergerea sau anularea unei linii sursă deja preluate |
+| 50047 | `CORE_TRANSACTION_BEHAVIOR_LOCKED` | 409 | Schimbarea comportamentului sau a tipului de document al unei tranzacții folosite |
+| 50048 | `CORE_TRANSACTION_DEFAULT_DUPLICATE` | 409 | Două tranzacții implicite pentru același rol și tip de document |
 
 Permisiune nouă: `Core.TransactionType.Manage` (tranzacțiile și drepturile lor), dată implicit Administratorului. Ecranul e în Administrare › Configurare, grupul Documente, tab-ul Tranzacții (lângă Serii și Precizie), desenat în [02.04 A1](../04-achizitii/A1-CONFIGURARE.md) (`a1-01-tranzactii`).
+
+#### 3.6.7 Nota de implementare (A0.1, 02.12.2026)
+
+Implementat ca pasul A0.1 din [planul Achizițiilor](../04-achizitii/PLAN-ACHIZITII.md): migrația `2026.12.105`, procedurile, `Erp.Core.Contracts/DocumentLinks.cs`, serviciile din `Erp.Core.Infrastructure/Documents` și testele `DocumentLinkIntegrationTests` (partea din Nucleu a criteriilor A1-A3…A6 din 02.04). Precizări față de textul de mai sus:
+
+1. **Codurile de eroare** erau `50023–50030` în schiță, dar erau deja folosite în cod (IBAN, serii, `CORE_ENTITY_NOT_FOUND` ș.a.). S-au mutat pe `50041–50048`, în aceeași ordine, în toate documentele care le citau. Codurile INS din tabelul general (`50031–50033`) sunt și ele ocupate; se renumerotează la pasul A6.1.
+2. **Consumul** se face în trei timpi, în tranzacția destinației: `core.usp_DocumentLink_Lock` (blocarea surselor), citirea liniilor prin `ILinkableDocumentSource.GetLinesAsync(companyId, ids)` (cu firma, ca o sursă a altei firme să lipsească) și `core.usp_DocumentLink_Consume`, care primește cantitatea, valorile și starea sursei în TVP-ul `core.DocumentLinkLineList` și face toate verificările (`50041–50045`). Lista dată la consum e setul complet al legăturilor destinației: cele în ciornă se înlocuiesc la fiecare salvare. O destinație validată nu-și mai schimbă legăturile (`50046`).
+3. **Proceduri în plus**: `core.usp_DocumentLink_Lock`, `core.usp_DocumentLink_EnsureSourceFree` (regula 6, pentru modulul sursă), `core.usp_DocumentLine_Close` și `core.usp_DocumentLine_Reopen`, `core.usp_TransactionType_ListForUser` și `core.usp_TransactionType_Get`.
+4. **Contracte**: enumerarea `LinkMeasure` (`SourceSpec.Measure`); `TransactionTypeDto` are în plus `LimitsConsumption`, `DefaultsJson`, `IsDefault` și `Sources`; `IDocumentLinkService` are în plus `ReopenLineAsync` și `EnsureSourceFreeAsync`; `SourceLineRow` și `SourceDocumentRow` sunt definite (linia sursă cu starea documentului; pentru sursele pe antet, `LineId` e gol).
+5. **`AllowedStatuses` și `PostingFlags`** se păstrează ca tablouri JSON. Rolul `ADMIN` poate folosi orice tranzacție, ca la permisiuni (3.4). `DocumentStatusLog` are în plus `CompanyId` și refuză modificarea prin trigger (`50009`).
+6. **Amânate la A0.2**: ecranul Tranzacții (salvarea, copierea, drepturile, `50047`, `50048`), asistentul de generare și validarea comună a comenzilor de generare (`GenerateFromSourcesCommand<TDest>`). Tranzacțiile livrate se încarcă de fiecare modul, prin seed (`MIG-06`), începând cu A1.1.
 
 ## 4. Fluxuri principale
 
@@ -1036,7 +1047,7 @@ Coduri de eroare: Nucleul folosește plaja SQL `50000–50999` (`SP-04`), iar î
 | 50020 | `CORE_ITEM_FAMILY_LOCKED` | 409 | Schimbarea axelor sau a atributelor de identitate ale unei familii cu articole folosite |
 | 50021 | `CORE_VARIANT_IN_USE` | 409 | Ștergerea unei variante folosite; se dezactivează în loc |
 | 50022 | `CORE_TEMPLATE_UNKNOWN_CODE` | 400 | Șablonul de denumire sau SKU conține un cod care nu e atribut al familiei |
-| 50023–50030 | `CORE_TRANSACTION_*`, `CORE_SOURCE_*`, `CORE_LINK_*` | 403 / 409 | Tranzacții și legături între documente, detaliate în §3.6.6 |
+| 50041–50048 | `CORE_TRANSACTION_*`, `CORE_SOURCE_*`, `CORE_LINK_*` | 403 / 409 | Tranzacții și legături între documente, detaliate în §3.6.6 |
 | 50031 | `CORE_NOMENCLATURE_FILE_INVALID` | 400 | Fișier de import INS fără foile sau elementele așteptate, sau cu alt an decât cel ales (Achiziții A6 §3.7) |
 | 50032 | `CORE_NOMENCLATURE_REPLACEMENT_REQUIRED` | 409 | Aplicarea unui import care elimină un cod NC8 folosit, fără înlocuitor ales și fără marcarea articolelor pentru revizuire |
 | 50033 | `CORE_CN_CODE_INVALID` | 409 | Cod NC8 care nu e de 8 cifre sau nu e valabil în anul curent, pus pe familie, articol sau variantă |

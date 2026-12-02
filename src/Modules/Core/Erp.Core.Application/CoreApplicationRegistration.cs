@@ -52,6 +52,7 @@ public static class CorePermissions
     public const string DimensionManage = "Core.Dimension.Manage";
     public const string ExchangeRateManageManual = "Core.ExchangeRate.ManageManual";
     public const string NumberSeriesManage = "Core.NumberSeries.Manage";
+    public const string TransactionTypeManage = "Core.TransactionType.Manage";
     public const string PrecisionManage = "Core.Precision.Manage";
     public const string ImportRun = "Core.Import.Run";
     public const string EmployeeView = "Core.Employee.View";

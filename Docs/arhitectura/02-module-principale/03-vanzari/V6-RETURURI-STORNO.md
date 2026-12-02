@@ -70,7 +70,7 @@ Reguli de domeniu:
 
    La firmele mici, decizia „repune în stoc” se poate lua direct la recepție (`ReturnQualityCheck` = 0) (decizia 1).
 2. **Returul intră la costul la care a ieșit.** Returul din aviz folosește lotul și costul unitar al ieșirii inițiale (S2 `RETURN_FROM_CUSTOMER`), ca marja să se anuleze exact. Returul fără sursă intră la costul curent (S3) și cere drept separat și motiv.
-3. **Nu se returnează și nu se creditează mai mult decât s-a livrat și s-a facturat.** Returul consumă grupul `RETURN` pe linia de aviz (`50027` peste rest). Nota de credit consumă `CREDIT` pe linia de factură, iar suma tuturor notelor pe o linie nu depășește valoarea ei (`52720`). Un retur pe un aviz încă nefacturat nu are notă de credit: scade cantitatea de facturat a avizului (regula 6).
+3. **Nu se returnează și nu se creditează mai mult decât s-a livrat și s-a facturat.** Returul consumă grupul `RETURN` pe linia de aviz (`50045` peste rest). Nota de credit consumă `CREDIT` pe linia de factură, iar suma tuturor notelor pe o linie nu depășește valoarea ei (`52720`). Un retur pe un aviz încă nefacturat nu are notă de credit: scade cantitatea de facturat a avizului (regula 6).
 4. **Nota de credit copiază prețurile și TVA-ul facturii inițiale.** Prețul unitar, discounturile și cota sunt cele de pe linia facturii, nu cele de azi. O notă de credit nu amestecă linii din facturi ale altor clienți (`52721`). Poate stinge mai multe facturi ale aceluiași client, cu o referință pe fiecare linie.
 5. **Factura validată nu se modifică, se stornează.** Corecția unei facturi validate în e-Factura se face cu o notă de stornare, integrală sau parțială. Pentru o eroare de date (client, referință, termen), se face **storno integral și refacturare**: stornarea eliberează avizele, care redevin „de facturat”, iar asistentul propune imediat factura nouă cu datele corectate (decizia 3). Corecția după o respingere ANAF rămâne în V5 §3.7.
 6. **Returul pe un aviz nefacturat micșorează factura viitoare, nu creează notă de credit.** Dacă avizul nu e facturat, returul scade restul `INVOICE` al avizului, iar factura din V5 se face pe diferență. Dacă avizul e facturat parțial, returul se acoperă întâi din partea nefacturată (decizia 4).
@@ -128,7 +128,7 @@ Convențiile comune tabelelor `sales` sunt cele din V1 §3. Seriile:
 
 1. **Verificările de sursă:**
    - avizul e validat;
-   - cantitățile nu depășesc restul `RETURN` (`50027`);
+   - cantitățile nu depășesc restul `RETURN` (`50045`);
    - loturile sunt cele livrate (`52705`);
    - returul e în termenul politicii clientului (`ReturnPolicy.MaxDays`, `52703`), cu excepție pe drept;
    - `RC-MAN` cere drept și motiv (`52702`).
@@ -357,7 +357,7 @@ Proceduri:
 | Cod SQL | Cod API | HTTP | Când apare |
 | --- | --- | --- | --- |
 | 52700 | `SALES_RET_SOURCE_INVALID` | 409 | Aviz sursă nevalidat, stornat sau al altui client |
-| 52701 | `SALES_RET_OVER_DELIVERED` | 409 | Cantitate peste restul de returnat (cu `50027` din Nucleu) |
+| 52701 | `SALES_RET_OVER_DELIVERED` | 409 | Cantitate peste restul de returnat (cu `50045` din Nucleu) |
 | 52702 | `SALES_RET_MANUAL_RIGHT` | 403 | Retur fără sursă fără dreptul `Sales.Return.WithoutSource` sau fără motiv |
 | 52703 | `SALES_RET_POLICY_DAYS` | 409 | Retur peste termenul politicii clientului, fără drept de excepție |
 | 52704 | `SALES_RET_REASON_NOT_ALLOWED` | 409 | Motiv neacceptat de politica clientului |

@@ -44,6 +44,14 @@ public sealed class CoreSqlErrors : ISqlErrorMap
         [50036] = (ErpErrorKind.Validation, "CORE_PERMISSION_OVERRIDE_INVALID"),
         [50037] = (ErpErrorKind.Forbidden, "CORE_OWNER_ACCESS_DENIED"),
         [50040] = (ErpErrorKind.NotFound, "CORE_ATTACHMENT_NOT_FOUND"),
+        [50041] = (ErpErrorKind.Conflict, DocumentLinkErrorCodes.TransactionTypeInactive),
+        [50042] = (ErpErrorKind.Forbidden, DocumentLinkErrorCodes.TransactionNotAllowed),
+        [50043] = (ErpErrorKind.Conflict, DocumentLinkErrorCodes.SourceTypeNotAllowed),
+        [50044] = (ErpErrorKind.Conflict, DocumentLinkErrorCodes.SourceStatusInvalid),
+        [50045] = (ErpErrorKind.Conflict, DocumentLinkErrorCodes.LinkQtyExceeded),
+        [50046] = (ErpErrorKind.Conflict, DocumentLinkErrorCodes.SourceLineLocked),
+        [50047] = (ErpErrorKind.Conflict, DocumentLinkErrorCodes.TransactionBehaviorLocked),
+        [50048] = (ErpErrorKind.Conflict, DocumentLinkErrorCodes.TransactionDefaultDuplicate),
     };
 }
 

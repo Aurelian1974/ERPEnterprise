@@ -1,0 +1,36 @@
+CREATE OR ALTER PROCEDURE core.usp_DocumentLink_SetState
+    @DestDocumentType varchar(40),
+    @DestDocumentId   bigint,
+    @State            tinyint,
+    @UserId           int
+AS
+BEGIN
+    -- Starea legaturilor unui document destinatie (02.01, 3.6, regula 5), in tranzactia lui (SP-03):
+    -- 2 = validarea destinatiei activeaza legaturile in ciorna; 0 = anularea ciornei sau stornarea destinatiei le dezactiveaza
+    -- (nu se sterg), iar cantitatea redevine disponibila pe sursa.
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @@TRANCOUNT = 0
+        THROW 50028, N'core.usp_DocumentLink_SetState se apelează doar în tranzacția documentului (3.6.2).', 1;
+
+    DECLARE @Count int;
+    IF @State = 2
+    BEGIN
+        UPDATE core.DocumentLink
+        SET State = 2
+        WHERE DestDocumentType = @DestDocumentType AND DestDocumentId = @DestDocumentId AND State = 1;
+        SET @Count = @@ROWCOUNT;
+    END
+    ELSE IF @State = 0
+    BEGIN
+        UPDATE core.DocumentLink
+        SET State = 0, DeactivatedAt = SYSUTCDATETIME(), DeactivatedBy = @UserId
+        WHERE DestDocumentType = @DestDocumentType AND DestDocumentId = @DestDocumentId AND State IN (1, 2);
+        SET @Count = @@ROWCOUNT;
+    END
+    ELSE
+        THROW 50021, N'Starea cerută pentru legături trebuie să fie activă sau inactivă.', 1;
+
+    SELECT @Count AS LinkCount;
+END;

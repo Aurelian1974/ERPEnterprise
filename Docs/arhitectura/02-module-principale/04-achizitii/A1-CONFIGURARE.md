@@ -270,10 +270,10 @@ Folosire: necesarul (A2) se împarte pe achizitori după grupa articolului; refe
 Exemplu: Exemplu Distribuție vrea ca recepțiile de apă din Cluj să folosească o toleranță de 2% (furnizorul livrează pe baxuri și paleți întregi) și să fie vizibile separat la contare.
 
 1. Administratorul deschide Configurare › Documente › Tranzacții, filtrează pe NIR și alege „Copiază” pe `NIR-CF`.
-2. Tranzacția nouă `NIR-CF-PAL` „NIR din comandă, paleți întregi” moștenește comportamentul `GoodsReceipt.FromOrder`, sursele și grupul `RECEIVE`. Comportamentul nu se poate schimba (`50029` după prima folosire).
+2. Tranzacția nouă `NIR-CF-PAL` „NIR din comandă, paleți întregi” moștenește comportamentul `GoodsReceipt.FromOrder`, sursele și grupul `RECEIVE`. Comportamentul nu se poate schimba (`50047` după prima folosire).
 3. Setează `OverTolerancePct = 2`, semnalul de contare `X_PALET` (opțional, dacă C2 are o variantă pe el) și valoarea implicită „gestiune = DEP-CJ”.
 4. În tab-ul Roluri bifează rolul Gestionar și o face implicită pentru el pe NIR.
-5. La salvare se verifică: comportamentul există și e al tipului de document, cheile din valorile implicite sunt permise, nu există altă tranzacție implicită pentru același rol (`50030`). Modificarea se auditează.
+5. La salvare se verifică: comportamentul există și e al tipului de document, cheile din valorile implicite sunt permise, nu există altă tranzacție implicită pentru același rol (`50048`). Modificarea se auditează.
 
 ### 4.2 Generarea unui document din surse (exemplu complet)
 
@@ -318,8 +318,8 @@ Prin importul comun al Nucleului (fluxul 4.8), cu două șabloane noi: „Catalo
 | Partenerul pierde rolul de furnizor | Nucleu refuză debifarea dacă există documente de achiziție deschise; altfel rândurile de catalog și listele de prețuri rămân, inactive |
 | Lista de prețuri e în EUR, comanda în lei | Prețul se convertește la cursul BNR al zilei comenzii, cu semnul „convertit”; comanda poate fi și în EUR, după `SupplierTerms` |
 | Tranzacția implicită a rolului a fost dezactivată | La creare se propune prima tranzacție activă a rolului; lipsa oricărei tranzacții active dă `53009` cu trimitere spre Configurare |
-| Două ciorne de NIR din aceeași comandă, deschise în paralel | Prima rezervă cantitatea („în ciornă”, Nucleu §3.6 regula 5); a doua vede rămasul redus și, la depășire, primește `50027` |
-| Comanda din care s-a recepționat parțial trebuie modificată | Liniile deja preluate nu se mai modifică (`50028`); se adaugă linii noi sau se închide restul (Nucleu `DocumentLineClosure`) |
+| Două ciorne de NIR din aceeași comandă, deschise în paralel | Prima rezervă cantitatea („în ciornă”, Nucleu §3.6 regula 5); a doua vede rămasul redus și, la depășire, primește `50045` |
+| Comanda din care s-a recepționat parțial trebuie modificată | Liniile deja preluate nu se mai modifică (`50046`); se adaugă linii noi sau se închide restul (Nucleu `DocumentLineClosure`) |
 
 ## 5. Evenimente
 
@@ -538,9 +538,9 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | # | Criteriu | Test |
 | --- | --- | --- |
 | A1-A1 | Fiecare comportament din 3.2 are o tranzacție de sistem după migrare; o tranzacție de sistem nu se poate șterge (`50010`), doar dezactiva | Test de integrare |
-| A1-A2 | Copierea `NIR-CF` păstrează comportamentul și sursele; schimbarea comportamentului după primul NIR e refuzată (`50029`) | Test de integrare (cu Nucleu) |
-| A1-A3 | Pe `CF 2280` (3.840 buc), după NIR 4486 (1.920), un NIR cu 1.932 trece cu toleranța 2% și e refuzat cu toleranța 0 (`50027`) | Test de integrare |
-| A1-A4 | Două generări simultane de NIR din aceeași comandă, fiecare de 1.920 buc pe un rest de 1.920: una reușește, cealaltă primește `50027`; restul final e 0, nu −1.920 | Test de concurență |
+| A1-A2 | Copierea `NIR-CF` păstrează comportamentul și sursele; schimbarea comportamentului după primul NIR e refuzată (`50047`) | Test de integrare (cu Nucleu) |
+| A1-A3 | Pe `CF 2280` (3.840 buc), după NIR 4486 (1.920), un NIR cu 1.932 trece cu toleranța 2% și e refuzat cu toleranța 0 (`50045`) | Test de integrare |
+| A1-A4 | Două generări simultane de NIR din aceeași comandă, fiecare de 1.920 buc pe un rest de 1.920: una reușește, cealaltă primește `50045`; restul final e 0, nu −1.920 | Test de concurență |
 | A1-A5 | Recepția și facturarea se consumă independent: după NIR 1.920 și factură 0, rămâne 1.920 de facturat și 1.920 de primit pe comandă | Test de integrare |
 | A1-A6 | Anularea ciornei de NIR eliberează cantitatea rezervată; stornarea unui NIR validat dezactivează legăturile și readuce rămasul de primit | Test de integrare (cu Stocuri) |
 | A1-A7 | Potrivirea în ordinea din 4.3: un GTIN corect câștigă în fața unei denumiri identice cu alt articol; pasul găsit e raportat | Test unitar (tabel de cazuri) |

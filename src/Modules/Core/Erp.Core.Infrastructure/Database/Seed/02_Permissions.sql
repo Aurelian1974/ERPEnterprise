@@ -17,6 +17,7 @@ USING (VALUES
     (N'Core.Dimension.Manage',             N'Centre de cost, proiecte, gestiuni, șantiere'),
     (N'Core.ExchangeRate.ManageManual',    N'Cursuri manuale (nu BNR)'),
     (N'Core.NumberSeries.Manage',          N'Creare și modificare serii de numerotare'),
+    (N'Core.TransactionType.Manage',       N'Tranzacțiile documentelor și drepturile lor pe roluri'),
     (N'Core.Precision.Manage',             N'Politici de zecimale'),
     (N'Core.Import.Run',                   N'Importuri din Excel'),
     (N'Core.Employee.View',                N'Vizualizare fișe de angajat'),

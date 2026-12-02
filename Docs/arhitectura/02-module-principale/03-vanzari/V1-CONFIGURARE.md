@@ -124,7 +124,7 @@ Comportamentele sunt scrise în cod (`ITransactionBehavior`, Nucleu §3.6.5) și
 Note la tabel:
 
 - „Permisă” înseamnă că tranzacția acceptă `OverTolerancePct` > 0, din setarea firmei (3.9) sau de pe tranzacție; implicit 0 (nu livrăm și nu facturăm peste comandă). Exemplu de folosire: marfa cântărită la livrare (vrac, mezeluri), unde cantitatea livrată poate depăși comanda cu câteva procente. „Interzisă” înseamnă că toleranța e forțată la 0: nu se returnează, nu se stornează și nu se stornează avizul peste ce s-a livrat sau facturat.
-- **Informativ** (`LimitsConsumption = 0`, Nucleu §3.6.1): legăturile se scriu și rămasul se afișează, dar depășirea nu ridică `50027`. Oferta e informativă față de comandă (clientul poate comanda mai mult decât i s-a ofertat; prețul ofertei se aplică în limitele din V2), iar proforma e informativă față de comandă și ofertă (se pot emite mai multe proforme pe aceeași comandă) (decizia 4).
+- **Informativ** (`LimitsConsumption = 0`, Nucleu §3.6.1): legăturile se scriu și rămasul se afișează, dar depășirea nu ridică `50045`. Oferta e informativă față de comandă (clientul poate comanda mai mult decât i s-a ofertat; prețul ofertei se aplică în limitele din V2), iar proforma e informativă față de comandă și ofertă (se pot emite mai multe proforme pe aceeași comandă) (decizia 4).
 - `FV-LIV` (decizia 1) e singura tranzacție de vânzare care creează două documente într-o singură tranzacție SQL: factura și avizul ei intern (`SalesDeliveryNote` cu `IsInvoiceDelivery = 1`), legate pe linii. Validarea facturii validează și avizul, deci ieșirea din stoc, consumul rezervării și e-Transport-ul (dacă e cazul) se fac la data facturii. Avizul intern nu are număr fiscal propriu: poartă numărul facturii și nu se tipărește separat. Fluxul complet e în V5.
 - Legătura „comandă → aviz → factură” păstrează comanda ca sursă indirectă: factura din aviz consumă grupul `INVOICE` pe liniile avizului **și**, prin legătura avizului, pe liniile comenzii, ca „de facturat” pe comandă să fie corect oricare ar fi drumul. La fel, avizul din dispoziție consumă `DELIVER` pe comandă prin legătura dispoziției.
 - `SETTLE` e grupul prin care factura finală regularizează avansul: sursa e factura de avans a clientului, pe antet și pe valoare (`Level = 2`, `Measure = 2`), iar regularizarea apare pe factura finală ca linie negativă de avans (V5). Nu se poate regulariza mai mult decât avansul facturat și neregularizat.
@@ -316,10 +316,10 @@ Precedența pentru setările care există și pe client (`CreditCheckMode`, `Ove
 Exemplu: Exemplu Distribuție vinde cafenelelor din Cluj direct din mașina agentului Vlad Georgescu (gestiunea `AUTO-CJ01`). Factura se emite pe loc, cu livrare. Modalitatea de plată nu ține de tranzacție: vine din condițiile clientului (3.4), de exemplu `POS-T` sau `NUM`.
 
 1. Administratorul (Andrei Matei) deschide Configurare › Documente › Tranzacții, filtrează pe Vânzări › Factură și alege „Copiază” pe `FV-LIV`.
-2. Tranzacția nouă `FV-LIV-AG` „Factură cu livrare din mașina agentului” moștenește comportamentul `Invoice.WithDelivery`, sursa opțională `SalesOrder` și grupurile `INVOICE` + `DELIVER`. Comportamentul nu se poate schimba (`50029` după prima folosire).
+2. Tranzacția nouă `FV-LIV-AG` „Factură cu livrare din mașina agentului” moștenește comportamentul `Invoice.WithDelivery`, sursa opțională `SalesOrder` și grupurile `INVOICE` + `DELIVER`. Comportamentul nu se poate schimba (`50047` după prima folosire).
 3. Setează valorile implicite permise de comportament: gestiunea `AUTO-CJ01`, seria fiscală a mașinii (`FV CJA`), modul de livrare `PROPRIU`, și semnalul de contare `X_AUTO` (opțional, dacă C2 are o variantă pe el).
 4. În tab-ul Roluri bifează rolul „Agent de teren” și o face implicită pentru el pe factură. Pe fișa clientului Cafe Unirii SRL, tranzacția de factură implicită devine `FV-LIV-AG`.
-5. La salvare se verifică: comportamentul există și e al tipului de document, cheile din valorile implicite sunt permise, nu există altă tranzacție implicită pentru același rol (`50030`). Modificarea se auditează.
+5. La salvare se verifică: comportamentul există și e al tipului de document, cheile din valorile implicite sunt permise, nu există altă tranzacție implicită pentru același rol (`50048`). Modificarea se auditează.
 
 ### 4.2 Generarea unui aviz din comandă (exemplu complet)
 
@@ -377,8 +377,8 @@ La „probabilă” sau fără potrivire, linia rămâne în comanda importată,
 | Agentul pleacă din firmă (utilizator dezactivat) | Documentele lui rămân pe el (regula 6); clienții din portofoliu apar în „De rezolvat” la șeful de echipă, care îi mută în bloc pe alt agent, cu data de la care se aplică |
 | Plătitorul desemnat are la rândul lui plătitor | Refuzat (`52008`): un singur nivel, ca alocarea propusă de F3 să rămână clară |
 | Tranzacția implicită a rolului a fost dezactivată | La creare se propune prima tranzacție activă a rolului; lipsa oricărei tranzacții active dă `52012` cu trimitere spre Configurare |
-| Două ciorne de aviz din aceeași comandă, deschise în paralel | Prima rezervă cantitatea („în ciornă”, Nucleu §3.6 regula 5); a doua vede restul redus și, la depășire, primește `50027` |
-| Comanda din care s-a livrat parțial trebuie modificată | Liniile deja preluate nu se mai modifică (`50028`); se adaugă linii noi sau se închide restul cu motiv (Nucleu `DocumentLineClosure`), iar rezervarea restului se eliberează (S5) |
+| Două ciorne de aviz din aceeași comandă, deschise în paralel | Prima rezervă cantitatea („în ciornă”, Nucleu §3.6 regula 5); a doua vede restul redus și, la depășire, primește `50045` |
+| Comanda din care s-a livrat parțial trebuie modificată | Liniile deja preluate nu se mai modifică (`50046`); se adaugă linii noi sau se închide restul cu motiv (Nucleu `DocumentLineClosure`), iar rezervarea restului se eliberează (S5) |
 | Limita de credit e în lei, clientul cumpără în EUR | Expunerea se calculează în lei, la cursul BNR al zilei verificării pentru documentele în valută nefacturate și la valoarea în lei din F3 pentru sold |
 | Factura cu livrare se stornează | Stornarea facturii nu reintroduce marfa în stoc: returul fizic se face prin `RC-AV` pe avizul intern, iar factura de stornare prin `FS-RC` (V6) |
 | Deblocare acordată, dar documentul se modifică în plus | Deblocarea pe document acoperă doar valoarea de la acordare; o creștere peste ea cere o deblocare nouă |
@@ -655,9 +655,9 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | # | Criteriu | Test |
 | --- | --- | --- |
 | V1-A1 | Fiecare comportament din 3.2 are o tranzacție de sistem după migrare; o tranzacție de sistem nu se poate șterge (`50010`), doar dezactiva | Test de integrare |
-| V1-A2 | Copierea `FV-LIV` în `FV-LIV-AG` păstrează comportamentul și sursele; schimbarea comportamentului după prima factură e refuzată (`50029`) | Test de integrare (cu Nucleu) |
-| V1-A3 | Pe CV 4421 (3.000 buc APA05), un aviz de 2.520 lasă rest de livrat 480; al doilea aviz de 600 e refuzat cu toleranța 0 (`50027`) | Test de integrare |
-| V1-A4 | Două generări simultane de aviz din aceeași comandă, fiecare pe întregul rest: una reușește, cealaltă primește `50027`; restul final e 0, nu negativ | Test de concurență |
+| V1-A2 | Copierea `FV-LIV` în `FV-LIV-AG` păstrează comportamentul și sursele; schimbarea comportamentului după prima factură e refuzată (`50047`) | Test de integrare (cu Nucleu) |
+| V1-A3 | Pe CV 4421 (3.000 buc APA05), un aviz de 2.520 lasă rest de livrat 480; al doilea aviz de 600 e refuzat cu toleranța 0 (`50045`) | Test de integrare |
+| V1-A4 | Două generări simultane de aviz din aceeași comandă, fiecare pe întregul rest: una reușește, cealaltă primește `50045`; restul final e 0, nu negativ | Test de concurență |
 | V1-A5 | Livrarea și facturarea se consumă independent: după avizul de 2.520 și nicio factură, pe comandă rămân 480 de livrat și 2.520 de facturat; factura din aviz consumă `INVOICE` și pe comandă | Test de integrare |
 | V1-A6 | `FV-LIV` creează factura și avizul intern în aceeași tranzacție SQL; un eșec la mișcarea de stoc nu lasă nici factura, nici avizul | Test de integrare (cu Stocuri) |
 | V1-A7 | Stornarea unui aviz facturat parțial e limitată la partea nefacturată (`52016`); returul pe același aviz e limitat la cantitatea livrată minus returnată | Test de integrare |

@@ -49,7 +49,7 @@ Reguli de business ale modelului:
 3. **Ce angajează firma e comanda trimisă.** Până la trimitere comanda e internă și se poate modifica liber (cu reaprobare, dacă a fost aprobată). După trimitere orice modificare creează o revizie și se retrimite furnizorului (4.6).
 4. **Confirmarea nu schimbă comanda, o completează.** Cantitatea, prețul și data confirmate stau lângă cele cerute. Diferențele se decid explicit de achizitor (4.5): se acceptă (comanda se aliniază printr-o revizie) sau se contestă. Disponibilul proiectat folosește doar ce e confirmat.
 5. **„De primit” și „de facturat” sunt independente** (A1 decizia 5). Comanda se închide când toate liniile sunt primite sau închise manual; facturarea rămâne vizibilă separat până la ultima factură.
-6. **Liniile deja preluate nu pierd ce s-a preluat.** Cantitatea unei linii nu scade sub cantitatea legată în aval (aviz, NIR, factură; Nucleu `50028`, aici `53205`). Articolul și UM-ul unei linii generate din sursă nu se schimbă (Nucleu §3.6.4).
+6. **Liniile deja preluate nu pierd ce s-a preluat.** Cantitatea unei linii nu scade sub cantitatea legată în aval (aviz, NIR, factură; Nucleu `50046`, aici `53205`). Articolul și UM-ul unei linii generate din sursă nu se schimbă (Nucleu §3.6.4).
 7. **Nimic nu se șterge după numerotare** (`SQL-20`): o comandă numerotată se anulează (cu motiv) sau se închide; o linie se închide, nu se șterge.
 
 ## 3. Entități, stări și setări
@@ -222,7 +222,7 @@ Exemplu (ecranul `a3-05`): `CF 2291` (Izvorul Carpaților, `APA05` 4.800 buc la 
 | Comanda în EUR, cursul se schimbă între aprobare și recepție | Pragul de aprobare se calculează la cursul zilei comenzii; diferența de curs nu cere reaprobare |
 | Prețul din lista de prețuri expiră între comandă și livrare | Prețul comenzii rămâne; factura se compară cu prețul comenzii (A5) |
 | Două livrări cerute, furnizorul aduce totul odată | NIR-ul consumă linia; repartizarea pe livrări marchează ambele primite, a doua „mai devreme” (A7) |
-| Comanda din ofertă depășește cantitatea atribuită | Refuzat peste toleranța tranzacției `CF-OF` (Nucleu `50027`) |
+| Comanda din ofertă depășește cantitatea atribuită | Refuzat peste toleranța tranzacției `CF-OF` (Nucleu `50045`) |
 | Furnizorul devine blocat cu comenzi deschise | Comenzile rămân; se poate recepționa și factura; o revizie cu creștere e refuzată (`53010`) |
 | Utilizatorul care a trimis comanda pleacă din firmă | Comanda trece la achizitorul furnizorului (`BuyerAssignment`); răspunsurile vin la adresa generică a achizițiilor, dacă e configurată |
 | Comandă de servicii (transport lunar, mentenanță) | Linia pe un articol nestocabil, cu centru de cost; „recepția” e o confirmare de prestare (A4, NIR fără efect în stoc) sau direct factura `FF-CF` (A5) |

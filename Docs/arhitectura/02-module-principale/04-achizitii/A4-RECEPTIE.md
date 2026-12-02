@@ -215,7 +215,7 @@ Folosită când firma vrea ca gestionarul să numere efectiv, nu să confirme o 
 ### 4.5 Diferențe, comisie și proces-verbal
 
 1. La salvare, A4 compară pe fiecare linie `DocQty`, `CountedQty` și ce a marcat gestionarul ca neconform, și propune rândurile de diferență cu decizia implicită din 3.4.
-2. **Toleranța**: plusul acceptat peste restul sursei este verificat față de toleranța tranzacției (Nucleu `50027` pentru consumul sursei). Dacă depășește, validarea e refuzată (`53303`), cu excepția utilizatorului cu `Purch.Receipt.AcceptOverTolerance`, care acceptă cu motiv (decizia 6). Alternativa e refuzul plusului.
+2. **Toleranța**: plusul acceptat peste restul sursei este verificat față de toleranța tranzacției (Nucleu `50045` pentru consumul sursei). Dacă depășește, validarea e refuzată (`53303`), cu excepția utilizatorului cu `Purch.Receipt.AcceptOverTolerance`, care acceptă cu motiv (decizia 6). Alternativa e refuzul plusului.
 3. **Comisia**: dacă `CommitteeRequired = 1`, validarea cere PV-ul cu cel puțin doi membri ai comisiei gestiunii, dintre care un președinte (`53307`). Membrii se propun din comisia gestiunii; se poate adăuga un delegat al transportatorului sau al furnizorului (nume, act de identitate, opțional).
 4. **PV-ul** primește număr din seria `PVR` la validarea NIR-ului, se tipărește pentru semnare și se trimite furnizorului (buton „Trimite furnizorului”, email cu PDF-ul și fotografiile). Furnizorul primește lista lipsurilor și a refuzurilor, cu cererea de completare sau de notă de credit.
 5. Linia comenzii rămâne cu restul deschis (regula 5), iar urmărirea din A3 o arată ca restanță. Dacă furnizorul anunță că nu mai livrează, achizitorul închide restul pe comandă.
@@ -297,7 +297,7 @@ Exemplu (ecranul `a4-04` arată și returul legat): Mihaela Dobre (Responsabil c
 | Furnizorul livrează alt cod (substituție) | Linia comandată primește diferența „articol greșit” (refuzat sau rămasă deschisă), iar codul livrat se recepționează ca linie manuală, dacă tranzacția permite (A3 §4.9) |
 | Furnizorul livrează în altă UM (bax în loc de bucată) | Cantitatea se convertește prin setul de UM al articolului; dacă UM-ul livrat nu e în set, linia se recepționează în UM de bază |
 | Un aviz pentru două comenzi | `AV-CF` acceptă mai multe comenzi ale aceluiași furnizor; NIR-ul din aviz consumă fiecare linie de comandă prin legătura avizului |
-| Două NIR-uri în ciornă din același aviz | Primul rezervă cantitatea (legături „în ciornă”); al doilea vede restul redus și, la depășire, `50027` |
+| Două NIR-uri în ciornă din același aviz | Primul rezervă cantitatea (legături „în ciornă”); al doilea vede restul redus și, la depășire, `50045` |
 | NIR cu dată în trecut, după ieșiri din aceeași variantă | Permis în luna deschisă; Stocuri pune cheia în coada de recalculare (S3 §4.3) |
 | Comanda în EUR | NIR-ul la cursul BNR al zilei recepției; diferența față de cursul facturii se tratează în A5 (decizia 10) |
 | Ambalaje returnabile (paleți EUR) primite cu marfa | Linie separată pe articolul de ambalaj, în gestiunea de ambalaje sau „la terți” (custodie, Stocuri S2); garanția SGR a recipientelor e linie fără stoc, pe factură (A5), nu intră în costul mărfii |
@@ -519,7 +519,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | A4-A6 | Contarea: NIR 4487 dă `371` = `408` 3.567,72 și `4428` = `408` 392,45; după factura `FF-NIR`, soldul `408` al furnizorului pentru NIR 4487 e 0 | Test de integrare (cu C2, A5) |
 | A4-A7 | NIR 4492 în MAG-CJ1: valoarea la amănunt 1.076,40, adaosul 453,73, TVA inclus 106,67; o variantă fără preț în listă e refuzată (`54008`) | Test de integrare (cu Stocuri S3) |
 | A4-A8 | Stornarea unui NIR nefacturat creează NIR-ul de stornare (minus la tipărire și în stoc), reface restul comenzii și redeschide comanda închisă automat; stornarea unui NIR facturat e refuzată (`53310`) | Test de integrare |
-| A4-A9 | `RT 0031` din NIR 4486 iese la costul NIR-ului (1,2100) chiar dacă CMP-ul gestiunii e altul; nu se poate returna alt lot (`53318`) sau mai mult decât s-a recepționat (Nucleu `50027`) | Test de integrare (cu Stocuri S3) |
+| A4-A9 | `RT 0031` din NIR 4486 iese la costul NIR-ului (1,2100) chiar dacă CMP-ul gestiunii e altul; nu se poate returna alt lot (`53318`) sau mai mult decât s-a recepționat (Nucleu `50045`) | Test de integrare (cu Stocuri S3) |
 | A4-A10 | `IReceivedNotInvoiced` la 30.11 întoarce exact soldul `408` din C2 pentru datele demo; un NIR necontat produce diferența raportată de C3 | Test de integrare (cu C3) |
 | A4-A11 | Două ciorne de NIR din același aviz: a doua vede restul redus; numărul de aviz „ic 5530” e respins ca dublură a „IC 5530” (`53316`) | Test de integrare |
 | A4-A12 | Toate procedurile A4 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive (`TST-09`) | Test de integrare |

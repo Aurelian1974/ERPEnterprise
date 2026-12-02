@@ -120,7 +120,7 @@ Avizul validat și nefacturat apare în „Avize nefacturate” (3.9). Stările 
 
 Într-o singură tranzacție SQL, în ordine:
 
-1. Verificările de sursă: comanda e confirmată, fără `CreditHold` și `AdvanceHold` (`52005`, `52222`), clientul nu e blocat (`52004`); cantitățile nu depășesc restul `DELIVER` (cu toleranța tranzacției, Nucleu `50027`) și, din dispoziție, cantitatea pregătită (`52352`).
+1. Verificările de sursă: comanda e confirmată, fără `CreditHold` și `AdvanceHold` (`52005`, `52222`), clientul nu e blocat (`52004`); cantitățile nu depășesc restul `DELIVER` (cu toleranța tranzacției, Nucleu `50045`) și, din dispoziție, cantitatea pregătită (`52352`).
 2. Creditul, dacă punctul „livrare” e bifat (V1 §4.3), cu expunerea calculată fără dublarea comenzii deja incluse.
 3. Codurile clientului, dacă sunt cerute (`52358`), și durata minimă a loturilor (S4, `54455`).
 4. Numărul fiscal (Nucleu fluxul 4.2).

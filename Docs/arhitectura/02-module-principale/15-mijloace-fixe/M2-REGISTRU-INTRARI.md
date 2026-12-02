@@ -116,7 +116,7 @@ Vechimea: o linie de imobilizare mai veche de 30 de zile apare în „De rezolva
 
 **Validarea** (`fa.usp_AssetIntake_Validate`, o tranzacție SQL, `SP-03`):
 
-1. Verifică perioada deschisă (C3), pragul la data documentului (`65007`), clasa și duratele (`65001`, `65002`), conturile grupei (`65003`), consumul pe `ASSET_IN` (`50027` dacă rămasul nu ajunge).
+1. Verifică perioada deschisă (C3), pragul la data documentului (`65007`), clasa și duratele (`65001`, `65002`), conturile grupei (`65003`), consumul pe `ASSET_IN` (`50045` dacă rămasul nu ajunge).
 2. Alocă numerele de inventar (M1 §3.8), creează rândurile `fa.AssetBook`, `fa.AssetPlacement` și `fa.AssetLedger` (`INTAKE`).
 3. Scrie legăturile `core.DocumentLink` și starea fișei (1, sau 2 dacă PIF-ul e generat odată cu intrarea).
 4. Publică `MijlocFixIntrat` v1 (outbox) cu blocul `Accounting`: componenta `AssetCost` pe fiecare grupă, cu cheia de contrapartidă după modul de obținere (`AssetPendingIntake`, `ConstructionInProgress`, `OwnProductionAssetIncome`, `ContributionInKind`, `DonationReceived`).
@@ -204,7 +204,7 @@ Exemplu Producție SRL (a doua firmă a grupului, care trece pe ERP mai târziu)
 | --- | --- |
 | Linie de factură de 4.990 lei marcată imobilizare | Propusă obiect de inventar (`IAssetThresholdPolicy`); dacă contabilul insistă, intrarea e refuzată (`65007`) în afară de politica 2 sau 3 (M1 §3.7) |
 | Factura de montaj vine după PIF | Nu se mai adaugă la valoarea de intrare: devine modernizare (M4) sau cheltuială, după decizia contabilului din coadă |
-| Factura stornată de furnizor după generarea fișei | A5 refuză stornarea liniei consumate (`50028`) până la stornarea intrării (posibilă doar fără amortizare, `65010`); altfel stornarea facturii devine ieșire (M5, retur la furnizor `IMF-RET`, tranzacție sistem) |
+| Factura stornată de furnizor după generarea fișei | A5 refuză stornarea liniei consumate (`50046`) până la stornarea intrării (posibilă doar fără amortizare, `65010`); altfel stornarea facturii devine ieșire (M5, retur la furnizor `IMF-RET`, tranzacție sistem) |
 | Intrare în altă firmă a grupului | Ieșirea `IMF-GRP` creează ciorna `MFI-GRP` în firma primitoare, cu valorile brute și amortizarea preluată pe fiecare regim și cu numerele noi (M1 §3.8) |
 | Bun cu TVA nedeductibil 50 % (autoturism) | Valoarea de intrare include partea nedeductibilă; grupa `AUTOTUR` aplică plafonul fiscal și cota nedeductibilă pe `TAX` (M1 §3.5) |
 | Valoare de intrare în valută (import) | Lei la cursul DVI-ului; costurile vamale vin din A6 pe linie |
@@ -344,8 +344,8 @@ Machetele sunt în [ecrane/m2-registru-intrari/](ecrane/m2-registru-intrari/).
 
 | # | Criteriu | Test |
 | --- | --- | --- |
-| M2-A1 | Linia de 5 laptopuri generează 5 fișe de 5.890,00 lei, cu numere consecutive, iar rămasul `ASSET_IN` devine 0; o a doua generare pe aceeași linie e refuzată (`50027`) | Test de integrare |
-| M2-A2 | Două generări simultane din coadă pe aceeași linie: una reușește, cealaltă primește `50027` | Test de concurență |
+| M2-A1 | Linia de 5 laptopuri generează 5 fișe de 5.890,00 lei, cu numere consecutive, iar rămasul `ASSET_IN` devine 0; o a doua generare pe aceeași linie e refuzată (`50045`) | Test de integrare |
+| M2-A2 | Două generări simultane din coadă pe aceeași linie: una reușește, cealaltă primește `50045` | Test de concurență |
 | M2-A3 | O linie de 100,00 lei împărțită pe 3 bucăți dă 33,33 / 33,33 / 33,34 | Test unitar |
 | M2-A4 | Factura contează `231.PRL` = `404`; nota intrării e `214` = `231.PRL`; după intrare, soldul `231.PRL` e egal cu coada (0 pentru factura Ditech) | Test de integrare (cu C2) |
 | M2-A5 | PIF pe 28.03.2026 → `DepreciationStart` 01.04.2026 pe `BOOK` și `TAX`; stornarea PIF-ului după amortizarea lunii aprilie e refuzată (`65108`) | Test de integrare |

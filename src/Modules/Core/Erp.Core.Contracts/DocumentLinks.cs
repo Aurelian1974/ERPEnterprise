@@ -1,0 +1,182 @@
+namespace Erp.Core.Contracts;
+
+// Tipuri de tranzactii, legaturi intre documente si istoricul starilor (02.01, 3.6). Achizitiile sunt primul utilizator;
+// Vanzarile, Stocurile si Productia le folosesc la fel.
+
+/// <summary>1 Manuala (fara sursa) · 2 Generata din sursa (3.6.1).</summary>
+public enum TransactionMode : byte
+{
+    Manual = 1,
+    FromSource = 2,
+}
+
+/// <summary>1 Pe linie (conteaza liniile si cantitatile) · 2 Pe antet (conteaza valoarea).</summary>
+public enum LinkLevel : byte
+{
+    Line = 1,
+    Header = 2,
+}
+
+/// <summary>Masura disponibilului pe sursa: 1 cantitate, 2 valoare in moneda documentului, 3 valoare in lei.</summary>
+public enum LinkMeasure : byte
+{
+    Quantity = 1,
+    Amount = 2,
+    AmountRon = 3,
+}
+
+/// <summary>0 Inactiva (destinatia anulata sau stornata) · 1 In ciorna (rezerva disponibilul) · 2 Activa.</summary>
+public enum LinkState : byte
+{
+    Inactive = 0,
+    Draft = 1,
+    Active = 2,
+}
+
+/// <summary>O sursa a tranzactiei (core.TransactionTypeSource); AllowedStatuses gol = orice stare.</summary>
+public sealed record TransactionSourceDto(string SourceDocumentType, bool IsPrimary, LinkLevel Level, LinkMeasure Measure,
+    IReadOnlyList<byte> AllowedStatuses, string? FilterCode, bool IsRequired);
+
+/// <summary>
+/// O tranzactie (3.6.1). IsDefault: implicita utilizatorului pe tipul de document (doar in ListForUserAsync).
+/// Sources: completat doar de GetAsync.
+/// </summary>
+public sealed record TransactionTypeDto(int Id, int? CompanyId, string Module, string DocumentType, string Behavior,
+    string Code, string Name, TransactionMode Mode, string? ConsumptionGroup, decimal OverTolerancePct,
+    bool AllowManualLines, bool AllowCostCenter, IReadOnlyList<string> PostingFlags, bool IsActive,
+    bool LimitsConsumption, string? DefaultsJson, bool IsDefault, IReadOnlyList<TransactionSourceDto> Sources);
+
+/// <summary>Tipul sursei pe care il permite un comportament: nivelul, masura, starile implicite si filtrele din lista livrata.</summary>
+public sealed record SourceSpec(string SourceDocumentType, bool IsPrimary, LinkLevel Level, LinkMeasure Measure,
+    IReadOnlyList<byte> DefaultStatuses, IReadOnlyList<string> AllowedFilters);
+
+/// <summary>
+/// Un comportament definit in cod (3.6, regula 2), declarat de modul la pornire (inregistrare in DI ca ITransactionBehavior).
+/// Fixeaza sursele, maparea sursa → destinatie si efectul asupra stocului; clientul doar creeaza tranzactii pe el.
+/// </summary>
+public interface ITransactionBehavior
+{
+    string Module { get; }
+
+    string DocumentType { get; }
+
+    /// <summary>Cod fix, unic in instalare, de exemplu „GoodsReceipt.FromPurchaseOrder”.</summary>
+    string Behavior { get; }
+
+    TransactionMode Mode { get; }
+
+    string? ConsumptionGroup { get; }
+
+    IReadOnlyList<SourceSpec> Sources { get; }
+
+    /// <summary>Cheile permise in DefaultsJson.</summary>
+    IReadOnlyList<string> AllowedDefaults { get; }
+
+    /// <summary>Toleranta e mereu 0 (de exemplu la storno), oricare ar fi tranzactia.</summary>
+    bool ForbidsTolerance { get; }
+
+    /// <summary>false = grup informativ: legaturile se scriu, dar depasirea nu ridica 50045 (A2, 26.11.2026).</summary>
+    bool LimitsConsumption { get; }
+}
+
+/// <summary>Cautarea documentelor sursa cu disponibil (asistentul de generare, 3.6.4).</summary>
+public sealed record SourceQuery(int CompanyId, string ConsumptionGroup, IReadOnlyList<byte> Statuses, string? FilterCode,
+    int? PartnerId = null, int? WarehouseId = null, string? CurrencyCode = null);
+
+/// <summary>Un document sursa propus in asistent.</summary>
+public sealed record SourceDocumentRow(long DocumentId, string Number, DateOnly DocumentDate, byte Status, int? PartnerId, string? PartnerName,
+    string? CurrencyCode);
+
+/// <summary>
+/// O linie a documentului sursa, cu starea documentului: cantitatea (UM de baza) si valorile din care se calculeaza disponibilul.
+/// Pentru sursele pe antet, LineId e gol si randul poarta valorile documentului.
+/// </summary>
+public sealed record SourceLineRow(long DocumentId, long? LineId, byte DocumentStatus, decimal? Qty, decimal? Amount, decimal? AmountRon);
+
+/// <summary>Implementat de modulul care detine documentul sursa (3.6.2): cantitatea liniei sursa nu sta in core.</summary>
+public interface ILinkableDocumentSource
+{
+    string DocumentType { get; }
+
+    Task<IReadOnlyList<SourceDocumentRow>> FindAvailableAsync(SourceQuery query, CancellationToken ct);
+
+    /// <summary>Liniile documentelor date ale firmei; documentele altei firme lipsesc din rezultat.</summary>
+    Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct);
+}
+
+public interface ITransactionTypeService
+{
+    /// <summary>Tranzactiile active ale utilizatorului curent pe tipul de document, cu implicita lui.</summary>
+    Task<IReadOnlyList<TransactionTypeDto>> ListForUserAsync(int companyId, string documentType, CancellationToken ct);
+
+    /// <summary>Tranzactia cu sursele ei; CORE_ENTITY_NOT_FOUND daca nu exista.</summary>
+    Task<TransactionTypeDto> GetAsync(int id, CancellationToken ct);
+}
+
+public sealed record DocumentRef(string Module, string DocumentType, long DocumentId);
+
+/// <summary>O linie sursa pe un grup de consum; LineId gol pentru sursele pe antet.</summary>
+public sealed record SourceLineKey(string Module, string DocumentType, long DocumentId, long? LineId, string ConsumptionGroup);
+
+/// <summary>O legatura ceruta: sursa, linia destinatie si cantitatea sau valoarea preluata (in masura sursei).</summary>
+public sealed record LinkRequest(SourceLineKey Source, long? DestLineId, decimal? Qty, decimal? Amount, decimal? AmountRon);
+
+/// <summary>Disponibilul unei linii sursa: total − in ciorna − consumat (activ) − inchis manual.</summary>
+public sealed record AvailableLine(SourceLineKey Line, decimal Total, decimal InDraft, decimal Consumed, decimal Closed, decimal Available);
+
+/// <summary>O pereche de documente pe drum: Direction −1 = in amonte (sursele), 1 = in aval (generate din el); Depth 1–10.</summary>
+public sealed record TrailLink(int Direction, int Depth, DocumentRef Source, DocumentRef Dest, string ConsumptionGroup, int TransactionTypeId,
+    string TransactionCode, string TransactionName, LinkState State, decimal? Qty, decimal? Amount, decimal? AmountRon);
+
+public sealed record DocumentTrail(DocumentRef Document, IReadOnlyList<TrailLink> Links);
+
+public interface IDocumentLinkService
+{
+    /// <summary>
+    /// In tranzactia documentului destinatie: blocheaza sursele, citeste liniile lor (ILinkableDocumentSource), verifica tranzactia,
+    /// drepturile, starile si disponibilul si scrie legaturile. links e setul complet al legaturilor destinatiei: cele in ciorna se inlocuiesc.
+    /// </summary>
+    Task ConsumeAsync(int companyId, DocumentRef dest, int transactionTypeId, IReadOnlyList<LinkRequest> links, LinkState state, CancellationToken ct);
+
+    /// <summary>La validarea destinatiei.</summary>
+    Task ActivateAsync(DocumentRef dest, CancellationToken ct);
+
+    /// <summary>La anularea ciornei sau stornarea destinatiei; cantitatea redevine disponibila.</summary>
+    Task DeactivateAsync(DocumentRef dest, CancellationToken ct);
+
+    Task<IReadOnlyList<AvailableLine>> GetAvailableAsync(IReadOnlyCollection<SourceLineKey> lines, CancellationToken ct);
+
+    /// <summary>Drumul in ambele sensuri, cel mult 10 niveluri.</summary>
+    Task<DocumentTrail> GetTrailAsync(DocumentRef document, CancellationToken ct, bool includeInactive = false);
+
+    /// <summary>Inchide manual restul unei linii sursa (cel mult restul), cu motiv.</summary>
+    Task CloseLineAsync(SourceLineKey line, decimal closedQty, string reason, CancellationToken ct);
+
+    /// <summary>Redeschide o linie inchisa manual; fara inchidere deschisa nu face nimic.</summary>
+    Task ReopenLineAsync(SourceLineKey line, CancellationToken ct);
+
+    /// <summary>
+    /// Regula 6: refuza (CORE_SOURCE_LINE_LOCKED) modificarea sau stergerea liniilor date ori, cu lineIds gol, anularea documentului sursa
+    /// daca are legaturi in ciorna sau active. In tranzactia modificarii.
+    /// </summary>
+    Task EnsureSourceFreeAsync(DocumentRef source, IReadOnlyCollection<long>? lineIds, CancellationToken ct);
+}
+
+/// <summary>Istoricul starilor (3.6.3), scris in tranzactia schimbarii de stare, pe firma si utilizatorul curent.</summary>
+public interface IDocumentStatusLog
+{
+    Task WriteAsync(DocumentRef document, byte? fromStatus, byte toStatus, string? reason, CancellationToken ct);
+}
+
+/// <summary>Codurile API ale tranzactiilor si legaturilor (3.6.6).</summary>
+public static class DocumentLinkErrorCodes
+{
+    public const string TransactionTypeInactive = "CORE_TRANSACTION_TYPE_INACTIVE";
+    public const string TransactionNotAllowed = "CORE_TRANSACTION_NOT_ALLOWED";
+    public const string SourceTypeNotAllowed = "CORE_SOURCE_TYPE_NOT_ALLOWED";
+    public const string SourceStatusInvalid = "CORE_SOURCE_STATUS_INVALID";
+    public const string LinkQtyExceeded = "CORE_LINK_QTY_EXCEEDED";
+    public const string SourceLineLocked = "CORE_SOURCE_LINE_LOCKED";
+    public const string TransactionBehaviorLocked = "CORE_TRANSACTION_BEHAVIOR_LOCKED";
+    public const string TransactionDefaultDuplicate = "CORE_TRANSACTION_DEFAULT_DUPLICATE";
+}

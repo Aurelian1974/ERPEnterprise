@@ -504,7 +504,7 @@ Roluri livrate: **Solicitant** (rol nou, pentru orice angajat: `Request.Create`)
 
 Integrări externe: emailul (prin outbox-ul Nucleului). Interne: Nucleu (tranzacții, legături, notificări, dimensiuni, înlocuitori), Stocuri S5 (proiectatul), S1 (pragurile și metoda de reaprovizionare), MRP (`NecesarCalculat`, `IPurchaseNeedReader`), A1 (catalog, prețuri, achizitori), A3 (comenzile generate și aprobarea lor).
 
-**Completare la Nucleu §3.6 (decizia 9, aplicată în Nucleu pe 26.11.2026):** `ITransactionBehavior` primește proprietatea `bool LimitsConsumption` (implicit `true`). Pentru comportamentele cu `false` (`Rfq.FromNeed`, `Quotation.FromRfq`), `core.usp_DocumentLink_Consume` scrie legăturile și calculează rămasul pentru afișare, dar nu ridică `50027`. Coloana `LimitsConsumption bit` se adaugă și în `core.TransactionType` (citită din comportament, ca `Mode`).
+**Completare la Nucleu §3.6 (decizia 9, aplicată în Nucleu pe 26.11.2026):** `ITransactionBehavior` primește proprietatea `bool LimitsConsumption` (implicit `true`). Pentru comportamentele cu `false` (`Rfq.FromNeed`, `Quotation.FromRfq`), `core.usp_DocumentLink_Consume` scrie legăturile și calculează rămasul pentru afișare, dar nu ridică `50045`. Coloana `LimitsConsumption bit` se adaugă și în `core.TransactionType` (citită din comportament, ca `Mode`).
 
 **Completare la S1 (Stocuri) (decizia 6, aplicată în S1 pe 26.11.2026):** coloana `ReplenishmentMethod` din 3.7.
 

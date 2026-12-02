@@ -1,0 +1,71 @@
+# ERP · 02.04 Achiziții · Planul de implementare (A0–A7)
+
+Plan întocmit și aprobat de Aurelian (02.12.2026), din documentele validate [A1](A1-CONFIGURARE.md) … [A7](A7-RAPOARTE-TRASABILITATE.md) și din [Nucleu §3.6](../01-nucleu/NUCLEU.md).
+Ca la Finanțe și Stocuri, fiecare pas e mic: commit, push pe `main`, CI verde, nota de implementare în documentul părții și rândul în [README](README.md).
+Plaja de erori a modulului e `53000–53999`, împărțită pe părți (README). Ce rămâne nefăcut la sfârșitul unui pas se trece în nota pasului.
+
+## 1. Ordinea
+
+```
+A0 Nucleu §3.6 ──► A1 Configurare ──► A3 Comenzi ──► A4 Recepție ──► A5 Facturi ──► A6 Import și costuri
+                                                                                 └─► A2 Necesar și oferte ──► A7 Rapoarte
+```
+
+Ordinea diferă de numerotarea documentelor: întâi lanțul de bază comandă → NIR → factură (fluxul complet, cu stocul, contarea prin `408` și blocarea
+la plată), apoi importul, apoi amonte (A2), care e opțional în flux (comanda se poate face manual) și are originea MRP fără modulul ei.
+Regulile de aprobare (`PurchaseApprovalRule`, A2 §3.2) se aduc în A3, fiindcă le folosesc comenzile și facturile; tranzacțiile `CF-OF` și `CF-NC`
+se activează odată cu A2. Criteriile care folosesc date demo din altă parte (de exemplu A3-A1 pornește de la `OF 0192`) se testează la partea
+care aduce datele.
+
+## 2. Decizii de pornire (02.12.2026)
+
+1. **Ordinea** de mai sus, cu regulile de aprobare în A3.
+2. **Inbox-ul e-Factura** (A5.4) se face cu încărcarea manuală a XML-ului sau a arhivei ZIP descărcate din SPV; jobul de descărcare (02.14,
+   `EFacturaPrimita`) vine cu modulul de integrări, pe același punct de intrare.
+3. **Tranzacțiile în Stocuri.** În A0 doar Achizițiile folosesc tipurile de tranzacții; documentele existente ale Stocurilor se aduc la regula 1
+   din Nucleu §3.6 printr-un pas separat, ulterior.
+4. **Rapoartele A7** se fac cu exportul Excel și PDF, ca la Stocuri S7.5; vizualizările salvate și trimiterea programată (motorul de rapoarte
+   mutat în Nucleu) rămân amânate, ca la Stocuri.
+
+## 3. Pașii
+
+| Pas | Conținut | Criterii |
+| --- | --- | --- |
+| A0.1 | Nucleu §3.6: `core.TransactionType`, `TransactionTypeSource`, `TransactionTypeRole`, `DocumentLink`, `DocumentLineClosure`, `DocumentStatusLog`; procedurile de disponibil, consum (cu blocare), stare, drum, închidere de linie, verificarea liniilor preluate și istoricul stărilor; erorile `50041–50048`; `Core.TransactionType.Manage`; contractele (`ITransactionBehavior`, `ILinkableDocumentSource`, `ITransactionTypeService`, `IDocumentLinkService`, `IDocumentStatusLog`) | A1-A3…A6 (partea din Nucleu) |
+| A0.2 | Configurare › Documente › Tranzacții (a1-01: listă, copiere, drepturi pe roluri, implicita rolului, `50047`, `50048`), asistentul de generare comun (a1-02) și validarea comună a comenzilor de generare | A1-A2 (partea din Nucleu) |
+| A1.1 | Proiectele `Erp.Purchasing.*`, schema `purch`, `PurchaseSettings`, tipurile de documente, cele 28 de tranzacții livrate, grupurile de consum, permisiunile și rolurile, `BuyerAssignment` | A1-A1, A2, A13, A14 |
+| A1.2 | `SupplierTerms`; catalogul furnizorului cu potrivirea în cascadă (§4.3) și învățarea | A1-A7, A8, A9 |
+| A1.3 | Prețurile furnizorilor (praguri, înlocuirea listelor, prețul propus) și importul din Excel | A1-A10, A11 |
+| A1.4 | Ecranele a1-03…a1-06 | — |
+| A3.1 | Comanda: antet, linii, livrări eșalonate, stări, aprobarea pe praguri (regulile din A2 §3.2), trimiterea prin outbox, `IPurchaseOrderSupply` | A3-A2, A3, A4, A8, A1-A12 |
+| A3.2 | Confirmarea cu diferențe, reviziile, închiderea și anularea, jobul de reamintiri | A3-A5, A6, A7, A9, A10 |
+| A3.3 | `IPurchaseCommitments` și rândul din prognoza F5 | A3-A11 |
+| A3.4 | Ecranele a3-01…a3-05 | — |
+| A4.1 | Avizul furnizorului, NIR-ul din comandă sau aviz, validarea (stoc și legături în aceeași tranzacție), contarea prin `408`, `IReceivedNotInvoiced` | A4-A1, A2, A6, A10, A11 |
+| A4.2 | Loturi, termene, serii și carantină; recepția oarbă; diferențele, comisia și PV-ul | A4-A3, A4, A5 |
+| A4.3 | Recepția la amănunt, stornarea NIR-ului, returul la furnizor, confirmarea serviciilor | A4-A7, A8, A9 |
+| A4.4 | Ecranele a4-01…a4-05, cu tipăritura NIR-ului | — |
+| A5.1 | Factura `FF-NIR` / `FF-CF` / `FF-REC`, dublurile, TVA-ul (taxare inversă, TVA la încasare), validarea, `FacturaFurnizorValidata` aliniat cu adaptorul din Finanțe | A5-A2, A5, A7, A10 |
+| A5.2 | Potrivirea comandă–NIR–factură, toleranțele, blocarea la plată, aprobarea facturilor fără comandă, repartizarea pe centre de cost | A5-A3, A4, A6 |
+| A5.3 | Avansuri și regularizare, note de credit, stornare, pasul de închidere `GOODS_IN_TRANSIT` | A5-A8, A9, A11, A12 |
+| A5.4 | Inbox-ul e-Factura cu încărcare manuală (decizia 2) și ecranele a5-01…a5-06 | A5-A1 |
+| A6.1 | Nomenclatoarele INS și NC8 în Nucleu, unealta de seed, importul anual cu propuneri de modificare, NC8 moștenit de la familie | A6-A9…A11, A14, A15 |
+| A6.2 | Achiziția intracomunitară (VIES, exigibilitatea) și factura de import din afara UE | A6-A5, A6, A13 |
+| A6.3 | DVI-ul, taxele propuse după țară, facturile auxiliare, NIR-ul de import cu costul pe componente, `CA-NIR`, dosarele de import | A6-A1…A4, A12 |
+| A6.4 | `IImportCostReader` (deblochează Intrastat-ul amânat din Stocuri S7.7) și ecranele a6-01…a6-09 | A6-A7 |
+| A2.1 | Referatul cu aprobarea pe niveluri | A2-A1…A5 |
+| A2.2 | Calculul necesarului (referate, stoc minim); originea MRP rămâne punct de legătură până la 02.08 | A2-A6, A7, A9, A10 (A8 parțial) |
+| A2.3 | Cereri de ofertă, oferte (Excel semnat), compararea și atribuirea, `CF-OF` / `CF-NC` | A2-A11…A14, A3-A1 |
+| A2.4 | Ecranele a2-01…a2-06 | — |
+| A7.1 | Drumul documentului și al liniei, jurnalul de excepții (scris de A3–A6 în aceeași tranzacție) | A7-A6, A7 |
+| A7.2 | Performanța lunară, scorul și clasele, propunerea termenului real, `BuyerDataScope` | A7-A1…A4, A8, A9 |
+| A7.3 | Evaluarea furnizorilor (EVF) | A7-A5 |
+| A7.4 | Analiza achizițiilor (ABC, istoric prețuri), tabloul de bord, catalogul rapoartelor cu export Excel / PDF | — |
+
+Testul `TST-09` (bază case sensitive pe server case insensitive) se acoperă la fiecare parte prin rularea testelor de integrare pe containerul comun.
+
+## 4. Note de implementare
+
+Notele pașilor se adaugă aici, în ordinea implementării.
+
+- **A0.1 (02.12.2026)**: implementat. Detaliile și precizările față de schiță sunt în [Nucleu §3.6.7](../01-nucleu/NUCLEU.md). Codurile de eroare ale legăturilor s-au mutat de pe `50023–50030` (ocupate) pe `50041–50048`, în toate documentele. Testele `DocumentLinkIntegrationTests` acoperă partea din Nucleu a criteriilor A1-A3…A6, cu o sursă de documente în memorie; criteriile complete se închid la A1.1 și A4.1, cu documentele reale.

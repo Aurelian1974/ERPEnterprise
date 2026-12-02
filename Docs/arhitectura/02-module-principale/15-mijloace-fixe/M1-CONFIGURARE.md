@@ -437,7 +437,7 @@ Laptop Dell Latitude, 5.890,00 lei fără TVA, factură din 10.11.2026, grupa `I
 
 ### 4.4 Crearea unei tranzacții proprii
 
-Ca la Achiziții A1 §4.1: Configurare › Documente › Tranzacții › Mijloace fixe, „Copiază” pe o tranzacție livrată (de exemplu `IMF-CAS` → `IMF-CAS-AUTO` „Casare autovehicule, cu radiere”), cu altă denumire, alte roluri, alte valori implicite (motivul, cere atașamentul certificatului de radiere) și alte semnale de contare. Comportamentul nu se schimbă după primul document (`50029`).
+Ca la Achiziții A1 §4.1: Configurare › Documente › Tranzacții › Mijloace fixe, „Copiază” pe o tranzacție livrată (de exemplu `IMF-CAS` → `IMF-CAS-AUTO` „Casare autovehicule, cu radiere”), cu altă denumire, alte roluri, alte valori implicite (motivul, cere atașamentul certificatului de radiere) și alte semnale de contare. Comportamentul nu se schimbă după primul document (`50047`).
 
 ### 4.5 Cazuri limită
 
