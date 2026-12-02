@@ -44,13 +44,18 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IPurchaseOrderSender, PurchaseOrderSender>();
         services.AddScoped<IPurchaseApprovalService, PurchaseApprovalService>();
         services.AddScoped<IPurchaseOrderSupply, PurchaseOrderSupply>();
+        services.AddScoped<PurchaseOrderBuilder>();
+        services.AddScoped<PurchaseOrderReviser>();
+        services.AddScoped<ILinkableDocumentSource, PurchaseOrderLinkSource>();
+        services.AddScoped<ITransactionUsageProbe, PurchaseOrderUsageProbe>();
+        services.AddTransient<PurchaseOrderFollowUpJob>();
         return services;
     }
 }
 
 /// <summary>
 /// Codurile THROW ale Achizitiilor (02.04, A1 7): plaja 53000–53999, impartita pe parti (A1 53000–53099, A2 53100–53199, A3 53200–53299,
-/// A4 53300–53449, A5 53450–53649, A6 53650–53799, A7 53800–53899). 53011–53015 sunt adaugate la implementarea A1.1, 53016–53017 la A1.2 (A1.3 nu adauga coduri noi). A3.1 adauga 53103–53104 si 53106 (aprobari, comune cu A2) si 53201–53213 (comenzi).
+/// A4 53300–53449, A5 53450–53649, A6 53650–53799, A7 53800–53899). 53011–53015 sunt adaugate la implementarea A1.1, 53016–53017 la A1.2 (A1.3 nu adauga coduri noi). A3.1 adauga 53103–53104 si 53106 (aprobari, comune cu A2) si 53201–53213 (comenzi); A3.2 foloseste 53205, 53206, 53208, 53211 si 53213.
 /// </summary>
 public sealed class PurchasingSqlErrors : ISqlErrorMap
 {

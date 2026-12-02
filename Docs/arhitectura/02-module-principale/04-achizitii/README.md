@@ -26,6 +26,7 @@ Planul pașilor, aprobat pe 02.12.2026: [PLAN-ACHIZITII.md](PLAN-ACHIZITII.md). 
 | A0.2 | Configurare › Documente › Tranzacții (listă, copiere, drepturi pe roluri, implicita rolului, `50047`, `50048`), asistentul de generare comun și validarea comună a comenzilor de generare | Implementat |
 | A1.1 | Proiectele `Erp.Purchasing.*`, schema `purch`, `PurchaseSettings`, tipurile de documente, cele 28 de tranzacții livrate, grupurile de consum, permisiunile și rolurile, `BuyerAssignment` | Implementat |
 | A3.1 | Comanda manuală cu linii și livrări eșalonate, regulile și jurnalul de aprobare, aprobarea pe praguri, trimiterea cu PDF și email în outbox, `IPurchaseOrderSupply` | Implementat |
+| A3.2 | Confirmarea furnizorului cu diferențe, reviziile și reaprobarea, închiderea restului și anularea, jobul zilnic de reamintiri | Implementat |
 
 ## Machete de ecran (`ecrane/`)
 

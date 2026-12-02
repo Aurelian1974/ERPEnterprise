@@ -87,118 +87,6 @@ internal sealed class SavePurchaseApprovalRulesHandler(IPurchaseOrderStore store
     }
 }
 
-internal sealed class SavePurchaseOrderHandler(IPurchaseOrderStore store, ISupplierPriceProvider prices, IExchangeRateProvider rates, IPrecisionService precision,
-    IWarehouseLookup warehouses, ICurrentContext context, IAuditScope audit) : ICommandHandler<SavePurchaseOrder, PurchaseOrderSaved>
-{
-    public async Task<PurchaseOrderSaved> Handle(SavePurchaseOrder request, CancellationToken cancellationToken)
-    {
-        var companyId = context.CompanyId;
-        var warehouse = await warehouses.GetAsync(request.DeliveryWarehouseId, cancellationToken).ConfigureAwait(false);
-        if (warehouse is null || warehouse.CompanyId != companyId || !warehouse.IsActive || warehouse.IsBlocked)
-        {
-            throw new ErpException(ErpErrorKind.Conflict, "PURCH_ORDER_WAREHOUSE_INVALID", "Gestiunea de livrare nu există în firmă, este inactivă sau blocată.");
-        }
-
-        var data = await store.LoadLineDataAsync(companyId, request.PartnerId, [.. request.Lines.Select(l => new OrderItemKey(l.ItemVariantId, l.UomId)).Distinct()],
-            cancellationToken).ConfigureAwait(false);
-        var terms = data.Terms;
-        var currency = (request.CurrencyCode ?? terms?.CurrencyCode ?? "RON").ToUpperInvariant();
-        var requestedDate = request.RequestedDate ?? request.DocDate.AddDays(terms?.LeadTimeDays ?? 0);
-        var items = data.Items.ToDictionary(i => (i.ItemVariantId, i.RequestedUomId));
-        var info = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
-
-        var resolved = new List<(OrderLineInput Line, OrderItemData Item, decimal QtyBase)>();
-        foreach (var line in request.Lines)
-        {
-            if (!items.TryGetValue((line.ItemVariantId, line.UomId), out var item))
-            {
-                throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE", "O linie are o variantă de articol inexistentă.");
-            }
-
-            if (item.FactorToBase is not { } factor || factor <= 0)
-            {
-                throw new ErpException(ErpErrorKind.Validation, "PURCH_UOM_NOT_IN_ITEM_SET", "O linie are o unitate de măsură care nu face parte din setul articolului.");
-            }
-
-            resolved.Add((line, item, precision.RoundQuantity(line.Qty * factor, info)));
-        }
-
-        var proposals = await prices.ProposeAsync(companyId, request.PartnerId, request.DocDate, currency,
-            [.. resolved.Select(r => (r.Line.ItemVariantId, r.Item.UomId, r.Line.Qty))], cancellationToken).ConfigureAwait(false);
-
-        var warnings = new List<string>();
-        var saved = new List<OrderLineSave>();
-        decimal net = 0m, vat = 0m;
-        for (var i = 0; i < resolved.Count; i++)
-        {
-            var (line, item, qtyBase) = resolved[i];
-            var proposed = proposals.TryGetValue(i, out var p) ? p : null;
-            var (unitPrice, discount, source, proposedPrice) = PurchaseOrderRules.ChoosePrice(line.UnitPrice, line.DiscountPct, proposed);
-            if (line.UnitPrice is null && proposed is null)
-            {
-                warnings.Add($"Linia {i + 1} ({item.VariantCode}) nu are preț propus; introduceți prețul.");
-            }
-
-            var vatRateId = line.VatRateId ?? item.VatRateId;
-            decimal vatPercent;
-            if (vatRateId == item.VatRateId)
-            {
-                vatPercent = item.VatPercent;
-            }
-            else if (!context.HasPermission(PurchasingPermissions.OrderEditVat))
-            {
-                throw new ErpException(ErpErrorKind.Forbidden, "PURCH_ORDER_VAT_NOT_ALLOWED", "Schimbarea cotei de TVA pe linie cere dreptul Purch.Order.EditVat.");
-            }
-            else if (!data.VatPercents.TryGetValue(vatRateId, out vatPercent))
-            {
-                throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE", "O linie are o cotă de TVA inexistentă.");
-            }
-
-            var lineNet = precision.RoundAmount(line.Qty * unitPrice * (1m - (discount / 100m)), info);
-            net += lineNet;
-            vat += precision.RoundAmount(lineNet * vatPercent / 100m, info);
-
-            if (item.MinOrderQty is { } min && item.CatalogUomId == item.UomId && line.Qty < min)
-            {
-                warnings.Add($"Linia {i + 1} ({item.VariantCode}): cantitatea este sub minimul furnizorului ({min.ToString("0.######", CultureInfo.InvariantCulture)}).");
-            }
-
-            if (item.OrderMultiple is { } multiple && item.CatalogUomId == item.UomId && multiple > 0 && line.Qty % multiple != 0)
-            {
-                warnings.Add($"Linia {i + 1} ({item.VariantCode}): cantitatea nu este multiplu de {multiple.ToString("0.######", CultureInfo.InvariantCulture)}.");
-            }
-
-            IReadOnlyList<OrderScheduleInput> schedules = line.Schedules is { Count: > 0 }
-                ? [.. line.Schedules.Select((s, n) => s with { Seq = (short)(n + 1) })]
-                : [new OrderScheduleInput(1, requestedDate, line.Qty)];
-            saved.Add(new OrderLineSave(i + 1, line.ItemVariantId, item.UomId, line.Qty, qtyBase, unitPrice, discount, (byte)source, null, proposedPrice, line.PriceReason?.Trim(),
-                vatRateId, lineNet, item.SupplierItemCode, line.CostCenterId, line.ProjectId, schedules));
-        }
-
-        var rate = currency == "RON" ? 1m : (await rates.GetRateAsync(currency, request.DocDate, cancellationToken).ConfigureAwait(false)).PerUnit;
-        var netRon = precision.RoundAmount(net * rate, info);
-        var paymentDays = request.PaymentTermDays ?? terms?.PaymentTermDays ?? 30;
-        if (paymentDays > 60)
-        {
-            warnings.Add("Termenul de plată depășește 60 de zile (Legea 72/2013).");
-        }
-
-        if (terms?.MinOrderAmount is { } minAmount && terms.CurrencyCode == currency && net < minAmount)
-        {
-            warnings.Add($"Valoarea comenzii este sub valoarea minimă a furnizorului ({minAmount.ToString("N2", CultureInfo.GetCultureInfo("ro-RO"))} {currency}).");
-        }
-
-        var order = new OrderSave(request.Id, request.TransactionTypeId, request.DocDate, request.PartnerId, request.BuyerUserId ?? terms?.BuyerUserId ?? context.UserId, currency,
-            paymentDays, request.AdvancePct ?? 0m, request.Incoterm ?? terms?.Incoterm, request.IncotermPlace ?? terms?.IncotermPlace,
-            request.TransportModeCode ?? terms?.TransportModeCode, request.DeliveryWarehouseId, requestedDate, request.SupplierEmail ?? terms?.OrderEmail,
-            request.Language ?? "ro", request.NoteToSupplier, request.InternalNote, terms?.ConfirmationRequired ?? data.Settings.ConfirmationRequired, net, vat, net + vat, netRon,
-            saved, request.RowVersion);
-        var (id, rowVersion) = await store.SaveAsync(companyId, order, context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Purch.PurchaseOrder", id, new { request.PartnerId, Currency = currency, NetAmount = net, NetAmountRon = netRon, Lines = saved.Count });
-        return new PurchaseOrderSaved(id, rowVersion, warnings);
-    }
-}
-
 internal sealed class SubmitPurchaseOrderHandler(IPurchaseOrderStore store, INumberSeriesService numbers, IPurchaseOrderSender sender, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SubmitPurchaseOrder, PurchaseOrderSubmitted>
 {
@@ -255,6 +143,12 @@ internal sealed class DecidePurchaseApprovalHandler(IPurchaseOrderStore store, I
         if (result.Status == PurchaseOrderStatus.Approved)
         {
             await sender.SendIfAutomaticAsync(result.DocumentId, cancellationToken).ConfigureAwait(false);
+        }
+        else if (result.RevisionApproved)
+        {
+            // Revizia aprobata dupa reaprobare pleaca acum la furnizor (A3 4.6).
+            await sender.SendRevisionAsync(result.DocumentId, cancellationToken).ConfigureAwait(false);
+            await store.MarkRevisionSentAsync(context.CompanyId, result.DocumentId, cancellationToken).ConfigureAwait(false);
         }
 
         return result;
@@ -322,6 +216,74 @@ public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTerm
         }
 
         return sent;
+    }
+
+    public async Task SendRevisionAsync(long orderId, CancellationToken ct)
+    {
+        var companyId = context.CompanyId;
+        var detail = await store.GetAsync(companyId, orderId, ct).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
+        var h = detail.Header;
+        var supplier = await supplierTerms.GetAsync(companyId, h.PartnerId, ct).ConfigureAwait(false);
+        var recipient = h.SupplierEmail ?? supplier.OrderEmail;
+        var byPhone = supplier.OrderChannel == 3;
+        if (!byPhone && string.IsNullOrWhiteSpace(recipient))
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "PURCH_ORDER_NO_RECIPIENT", "Furnizorul nu are adresă de email pentru comenzi; completați-o pe comandă sau în condițiile lui.");
+        }
+
+        var company = await companies.GetAtAsync(companyId, h.DocDate, ct).ConfigureAwait(false);
+        var warehouse = await warehouses.GetAsync(h.DeliveryWarehouseId, ct).ConfigureAwait(false);
+        var number = h.Number ?? string.Empty;
+        using (var pdf = new MemoryStream(printer.Print(detail, company, warehouse?.Name), writable: false))
+        {
+            var attachmentId = await attachments.SaveAsync(PurchaseDocumentTypes.PurchaseOrder, orderId, $"Comanda {number.Replace('/', '-')} revizia {h.Revision}.pdf",
+                "application/pdf", pdf, ct).ConfigureAwait(false);
+            if (!byPhone)
+            {
+                var body = $"""
+                    Stimați parteneri,
+
+                    Vă transmitem atașat comanda {number}, revizia {h.Revision}, care înlocuiește revizia {h.Revision - 1}. Vă rugăm să confirmați modificările.
+
+                    Cu stimă,
+                    {h.BuyerName}
+                    {company.Name}
+                    """;
+                await email.EnqueueAsync(new EmailRequest(recipient!.Trim(), null, $"Comanda {number} · Revizia {h.Revision} · {company.Name}", body, false, [attachmentId],
+                    PurchaseDocumentTypes.PurchaseOrder, orderId), ct).ConfigureAwait(false);
+            }
+        }
+
+        var revision = (await store.ListRevisionsAsync(companyId, orderId, ct).ConfigureAwait(false)).FirstOrDefault();
+        await outbox.EnqueueAsync(new ComandaFurnizorModificata(orderId, number, h.Revision, revision?.NetAmountRonBefore ?? h.NetAmountRon, revision?.NetAmountRonAfter ?? h.NetAmountRon,
+            [.. detail.Lines.Select(l => new OrderEventLine(l.ItemVariantId, l.QtyBase, [.. l.Schedules.Select(s => new OrderEventSchedule(s.RequestedDate, s.Qty))]))])
+            { CompanyId = companyId, CorrelationId = context.CorrelationId }, ct).ConfigureAwait(false);
+    }
+
+    public async Task SendCancellationAsync(long orderId, string reason, CancellationToken ct)
+    {
+        var companyId = context.CompanyId;
+        var detail = await store.GetAsync(companyId, orderId, ct).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
+        var h = detail.Header;
+        var supplier = await supplierTerms.GetAsync(companyId, h.PartnerId, ct).ConfigureAwait(false);
+        var recipient = h.SupplierEmail ?? supplier.OrderEmail;
+        if (supplier.OrderChannel == 3 || string.IsNullOrWhiteSpace(recipient))
+        {
+            return;
+        }
+
+        var company = await companies.GetAtAsync(companyId, h.DocDate, ct).ConfigureAwait(false);
+        var body = $"""
+            Stimați parteneri,
+
+            Comanda {h.Number} din {h.DocDate.ToString("dd.MM.yyyy", Romanian)} a fost anulată. Motiv: {reason}
+
+            Cu stimă,
+            {h.BuyerName}
+            {company.Name}
+            """;
+        await email.EnqueueAsync(new EmailRequest(recipient.Trim(), null, $"Comanda {h.Number} anulată · {company.Name}", body, false, [], PurchaseDocumentTypes.PurchaseOrder, orderId), ct)
+            .ConfigureAwait(false);
     }
 
     public async Task<PurchaseOrderSent?> SendIfAutomaticAsync(long orderId, CancellationToken ct)

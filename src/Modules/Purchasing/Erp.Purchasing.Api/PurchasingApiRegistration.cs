@@ -157,6 +157,28 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/orders/{id:long}/send", (long id, ISender sender, CancellationToken ct) => sender.Send(new SendPurchaseOrder(id), ct))
             .WithName("SendPurchaseOrder").Produces<PurchaseOrderSent>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/orders/{id:long}/confirmation", (long id, ConfirmationBody body, ISender sender, CancellationToken ct) =>
+                sender.Send(new RecordOrderConfirmation(id, body.SupplierRef, body.Source ?? 1, body.Lines), ct))
+            .WithName("RecordOrderConfirmation").Produces<OrderConfirmed>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/orders/{id:long}/revise", (long id, RevisePurchaseOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("RevisePurchaseOrder").Produces<PurchaseOrderRevised>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/orders/{id:long}/revisions", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseOrderRevisions(id), ct))
+            .WithName("GetPurchaseOrderRevisions").Produces<IReadOnlyList<PurchaseOrderRevisionRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/orders/{id:long}/revisions/{revision:int}", (long id, int revision, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetPurchaseOrderRevisionSnapshot(id, (short)revision), ct))
+            .WithName("GetPurchaseOrderRevisionSnapshot").Produces<string>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/orders/{id:long}/close", (long id, CloseLineBody body, ISender sender, CancellationToken ct) =>
+                sender.Send(new ClosePurchaseOrderLine(id, body.LineId, body.Reason), ct))
+            .WithName("ClosePurchaseOrderLine").Produces<StateRefresh>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/orders/{id:long}/lines/{lineId:long}/reopen", (long id, long lineId, ISender sender, CancellationToken ct) =>
+                sender.Send(new ReopenPurchaseOrderLine(id, lineId), ct))
+            .WithName("ReopenPurchaseOrderLine").Produces<StateRefresh>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/orders/{id:long}/cancel", (long id, ReasonBody body, ISender sender, CancellationToken ct) => sender.Send(new CancelPurchaseOrder(id, body.Reason ?? string.Empty), ct))
+            .WithName("CancelPurchaseOrder").Produces<PurchaseOrderCancelled>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapGet("/orders/{id:long}/approval-plan", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetApprovalPlan(id), ct))
             .WithName("GetPurchaseOrderApprovalPlan").Produces<ApprovalPlan>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
     }
@@ -176,6 +198,10 @@ public static class PurchasingApiRegistration
     }
 
     public sealed record ReasonBody(string? Reason);
+
+    public sealed record CloseLineBody(long? LineId, string Reason);
+
+    public sealed record ConfirmationBody(string? SupplierRef, byte? Source, IReadOnlyList<ConfirmLineInput> Lines);
 
     public sealed record SetActiveBody(bool IsActive);
 

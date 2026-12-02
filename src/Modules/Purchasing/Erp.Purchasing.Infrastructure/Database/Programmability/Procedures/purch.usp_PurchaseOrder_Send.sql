@@ -7,15 +7,17 @@ BEGIN
     -- Marcheaza o comanda aprobata ca trimisa furnizorului (02.04, A3 4.3), in tranzactia in care handlerul scrie si emailul in outbox (SP-15).
     -- Fara confirmare ceruta, trimiterea tine loc de confirmare (A3 decizia 3): comanda trece direct in „Confirmata”, livrarile se confirma la datele
     -- cerute, cantitatile si pretul confirmate sunt cele comandate, deci comanda intra in disponibilul proiectat. Cu confirmare ceruta, ramane „Trimisa”
-    -- pana la confirmare (A3.2). Comanda neaprobata: 53203; furnizor blocat: 53010; lipseste: 53017.
+    -- pana la confirmare (A3.2). Comanda cu revizie in asteptarea aprobarii: 53213; comanda neaprobata: 53203; furnizor blocat: 53010; lipseste: 53017.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Status tinyint, @PartnerId int, @ConfirmationRequired bit;
-    SELECT @Status = [Status], @PartnerId = PartnerId, @ConfirmationRequired = ConfirmationRequired
+    DECLARE @Status tinyint, @PartnerId int, @ConfirmationRequired bit, @Pending tinyint;
+    SELECT @Status = [Status], @PartnerId = PartnerId, @ConfirmationRequired = ConfirmationRequired, @Pending = PendingRevisionStatus
     FROM purch.PurchaseOrder WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 53017, N'Comanda nu există.', 1;
+    IF @Pending IS NOT NULL
+        THROW 53213, N'Comanda are o revizie în așteptarea aprobării; se retrimite doar după aprobare.', 1;
     IF @Status <> 5
         THROW 53203, N'Doar o comandă aprobată se poate trimite furnizorului.', 1;
     IF EXISTS (SELECT 1 FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND IsBlocked = 1)

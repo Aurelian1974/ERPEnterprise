@@ -143,6 +143,9 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
             job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Movements.CostRecalcJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.05, S4 3.2: expirarea loturilor si avertizarea, zilnic la 00:05 ora Romaniei.
+        jobs.AddOrUpdate<Erp.Purchasing.Infrastructure.Orders.PurchaseOrderFollowUpJob>(Erp.Purchasing.Infrastructure.Orders.PurchaseOrderFollowUpJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Purchasing.Infrastructure.Orders.PurchaseOrderFollowUpJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Lots.LotExpiryJob>(Erp.Inventory.Infrastructure.Lots.LotExpiryJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Lots.LotExpiryJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });

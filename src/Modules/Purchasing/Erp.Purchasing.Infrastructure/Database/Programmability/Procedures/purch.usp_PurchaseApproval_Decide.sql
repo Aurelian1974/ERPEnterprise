@@ -22,9 +22,9 @@ BEGIN
     IF @Decision NOT IN (1, 2, 3) OR (@Decision IN (2, 3) AND NULLIF(LTRIM(RTRIM(@Comment)), N'') IS NULL)
         THROW 53016, N'Decizia nu este validă; returnarea și respingerea cer un comentariu.', 1;
 
-    DECLARE @Status tinyint, @Level tinyint, @Required tinyint, @Author int, @Submitter int, @NetRon decimal(19,4), @SubmittedAt datetime2(3), @Number nvarchar(30);
+    DECLARE @Status tinyint, @Level tinyint, @Required tinyint, @Author int, @Submitter int, @NetRon decimal(19,4), @SubmittedAt datetime2(3), @Number nvarchar(30), @PendingRev tinyint;
     SELECT @Status = [Status], @Level = CurrentLevel, @Required = RequiredLevel, @Author = CreatedBy, @Submitter = SubmittedBy, @NetRon = NetAmountRon,
-           @SubmittedAt = SubmittedAt, @Number = Number
+           @SubmittedAt = SubmittedAt, @Number = Number, @PendingRev = PendingRevisionStatus
     FROM purch.PurchaseOrder WITH (UPDLOCK, HOLDLOCK) WHERE Id = @DocumentId AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 53017, N'Comanda nu există.', 1;
@@ -64,20 +64,29 @@ BEGIN
         BEGIN
             SET @LevelDone = 1;
             IF @Level >= @Required
-                SET @NewStatus = 5;
+                SET @NewStatus = ISNULL(@PendingRev, 5);   -- o revizie aprobata revine in starea de dinainte (Trimisa / Confirmata)
             ELSE
                 SET @NewLevel = @Level + 1;
         END;
+    END
+    ELSE IF @PendingRev IS NOT NULL
+    BEGIN
+        -- Revizia returnata sau respinsa: comanda revine la versiunea anterioara, in starea ei; furnizorul a lucrat tot timpul pe ea (A3 4.6).
+        EXEC purch.usp_PurchaseOrder_RestoreRevision @CompanyId = @CompanyId, @Id = @DocumentId, @ActorId = @UserId;
+        SELECT @NewStatus = @PendingRev, @NewLevel = 0;
     END
     ELSE IF @Decision = 2
         SELECT @NewStatus = 1, @NewLevel = 0;
     ELSE
         SELECT @NewStatus = 9, @NewLevel = @Level;
 
+    DECLARE @RevisionApproved bit = CASE WHEN @PendingRev IS NOT NULL AND @Decision = 1 AND @NewStatus = @PendingRev THEN 1 ELSE 0 END;
+
     UPDATE purch.PurchaseOrder
     SET [Status] = @NewStatus, CurrentLevel = @NewLevel,
         RequiredLevel = CASE WHEN @NewStatus = 1 THEN 0 ELSE RequiredLevel END,
-        ApprovedNetAmountRon = CASE WHEN @NewStatus = 5 THEN NetAmountRon END,
+        ApprovedNetAmountRon = CASE WHEN @NewStatus = 5 OR @RevisionApproved = 1 THEN NetAmountRon ELSE ApprovedNetAmountRon END,
+        PendingRevisionStatus = CASE WHEN @PendingRev IS NOT NULL AND (@Decision <> 1 OR @LevelDone = 1 AND @NewStatus = @PendingRev) THEN NULL ELSE PendingRevisionStatus END,
         CancelledAt = CASE WHEN @NewStatus = 9 THEN SYSUTCDATETIME() END, CancelReason = CASE WHEN @NewStatus = 9 THEN LEFT(@Comment, 500) END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @DocumentId;
@@ -86,5 +95,6 @@ BEGIN
         EXEC core.usp_DocumentStatusLog_Write @CompanyId = @CompanyId, @Module = 'purch', @DocumentType = 'Purchasing.PurchaseOrder', @DocumentId = @DocumentId,
             @FromStatus = @Status, @ToStatus = @NewStatus, @Reason = @Comment, @UserId = @UserId;
 
-    SELECT Id, Number, [Status], CurrentLevel, RequiredLevel, @LevelDone AS LevelDone, PartnerId, RowVersion FROM purch.PurchaseOrder WHERE Id = @DocumentId;
+    SELECT Id, Number, [Status], CurrentLevel, RequiredLevel, @LevelDone AS LevelDone, PartnerId, @RevisionApproved AS RevisionApproved, Revision, RowVersion
+    FROM purch.PurchaseOrder WHERE Id = @DocumentId;
 END;

@@ -54,7 +54,7 @@ public sealed record PurchaseOrderSubmitted(long Id, string Number, PurchaseOrde
 
 /// <summary>Rezultatul unei decizii de aprobare; LevelDone = nivelul curent s-a incheiat (cu MinApprovers > 1 pot fi nevoie de mai multi).</summary>
 public sealed record ApprovalDecided(long DocumentId, string Number, PurchaseOrderStatus Status, byte CurrentLevel, byte RequiredLevel, bool LevelDone, int PartnerId,
-    byte[] RowVersion);
+    bool RevisionApproved, short Revision, byte[] RowVersion);
 
 /// <summary>Rezultatul trimiterii catre furnizor: starea (Confirmata daca trimiterea tine loc de confirmare), revizia si datele evenimentului.</summary>
 public sealed record PurchaseOrderSent(long Id, string Number, PurchaseOrderStatus Status, short Revision, int PartnerId, string CurrencyCode, decimal NetAmount,
@@ -86,7 +86,7 @@ public sealed record OrderScheduleInput(short Seq, DateOnly RequestedDate, decim
 /// (alta cota cere Purch.Order.EditVat); Schedules gol = o singura livrare la data ceruta din antet.
 /// </summary>
 public sealed record OrderLineInput(int ItemVariantId, int? UomId, decimal Qty, decimal? UnitPrice, decimal? DiscountPct, string? PriceReason, int? VatRateId, int? CostCenterId,
-    int? ProjectId, IReadOnlyList<OrderScheduleInput>? Schedules);
+    int? ProjectId, IReadOnlyList<OrderScheduleInput>? Schedules, int? LineNumber = null);
 
 public sealed record OrderLineSave(int LineNumber, int ItemVariantId, int UomId, decimal Qty, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, byte PriceSource,
     int? PriceListLineId, decimal? ProposedUnitPrice, string? PriceReason, int VatRateId, decimal NetAmount, string? SupplierItemCode, int? CostCenterId, int? ProjectId,
@@ -133,6 +133,23 @@ public interface IPurchaseOrderStore
 
     Task<IReadOnlyList<PendingApprovalDto>> ListPendingAsync(int companyId, int userId, CancellationToken ct);
 
+    // A3.2: confirmare, revizii, inchidere, anulare, urmarire.
+    Task<ConfirmResult> ConfirmAsync(int companyId, RecordOrderConfirmation confirmation, int userId, CancellationToken ct);
+
+    Task<PurchaseOrderRevised> ReviseAsync(int companyId, long id, string reason, OrderSave order, int userId, CancellationToken ct);
+
+    Task MarkRevisionSentAsync(int companyId, long id, CancellationToken ct);
+
+    Task<PurchaseOrderCancelled> CancelAsync(int companyId, long id, string reason, int userId, CancellationToken ct);
+
+    Task<StateRefresh> RefreshStateAsync(int companyId, long id, int userId, CancellationToken ct);
+
+    Task<FollowUpResult> FollowUpAsync(int companyId, DateOnly today, CancellationToken ct);
+
+    Task<IReadOnlyList<PurchaseOrderRevisionRow>> ListRevisionsAsync(int companyId, long id, CancellationToken ct);
+
+    Task<string?> GetRevisionSnapshotAsync(int companyId, long id, short revision, CancellationToken ct);
+
     Task<IReadOnlyList<ApprovalRuleDto>> ListRulesAsync(int companyId, string documentType, CancellationToken ct);
 
     Task<int> SaveRulesAsync(int companyId, string documentType, IReadOnlyList<ApprovalRuleInput> rules, int userId, CancellationToken ct);
@@ -151,6 +168,12 @@ public interface IPurchaseOrderSender
 
     /// <summary>Trimite comanda aprobata daca firma a ales trimiterea automata (OrderSendMode = 2) si furnizorul are canal de trimitere; altfel intoarce null.</summary>
     Task<PurchaseOrderSent?> SendIfAutomaticAsync(long orderId, CancellationToken ct);
+
+    /// <summary>Retrimite comanda dupa o revizie: PDF-ul cu mentiunea „Revizia N”, emailul si evenimentul ComandaFurnizorModificata (A3 4.6).</summary>
+    Task SendRevisionAsync(long orderId, CancellationToken ct);
+
+    /// <summary>Emailul de anulare catre furnizor (A3 4.7), fara PDF; nimic daca comanda se transmite telefonic.</summary>
+    Task SendCancellationAsync(long orderId, string reason, CancellationToken ct);
 }
 
 // ---------- Comenzi si interogari ----------

@@ -93,3 +93,19 @@ public sealed record OrderEventLine(int ItemVariantId, decimal QtyBase, IReadOnl
 /// </summary>
 public sealed record ComandaFurnizorEmisa(long OrderId, string Number, int PartnerId, string CurrencyCode, decimal NetAmount, decimal NetAmountRon, int DeliveryWarehouseId,
     IReadOnlyList<OrderEventLine> Lines) : IntegrationEvent;
+
+/// <summary>O livrare din confirmare: ce s-a comandat, ce a confirmat furnizorul si daca difera (A3 5.1). Date si cantitati goale = neconfirmata.</summary>
+public sealed record OrderConfirmedLine(int ItemVariantId, DateOnly RequestedDate, decimal OrderedQty, decimal? ConfirmedQty, DateOnly? ConfirmedDate, bool HasDifference);
+
+/// <summary>Confirmarea furnizorului a fost salvata (A3 5.1). Consumatori: MRP, Vanzari (termene promise clientilor din proiectat), Raportare (A7).</summary>
+public sealed record ComandaFurnizorConfirmata(long OrderId, string Number, int PartnerId, IReadOnlyList<OrderConfirmedLine> Lines) : IntegrationEvent;
+
+/// <summary>O revizie a fost trimisa furnizorului (A3 5.1). Consumatori: MRP, Finante F5, Raportare.</summary>
+public sealed record ComandaFurnizorModificata(long OrderId, string Number, short Revision, decimal NetAmountRonBefore, decimal NetAmountRonAfter,
+    IReadOnlyList<OrderEventLine> Lines) : IntegrationEvent;
+
+/// <summary>Cantitatea ramasa a unei linii in momentul inchiderii sau anularii (UM de baza).</summary>
+public sealed record OrderClosedLine(int ItemVariantId, decimal ClosedQtyBase);
+
+/// <summary>Comanda s-a inchis sau a fost anulata (A3 5.1): Reason 1 primita integral, 2 rest inchis, 3 anulata. Consumatori: MRP, Finante F5, Raportare.</summary>
+public sealed record ComandaFurnizorInchisa(long OrderId, string Number, byte Reason, IReadOnlyList<OrderClosedLine> Lines) : IntegrationEvent;
