@@ -33,7 +33,13 @@ public sealed record CostedPosting(IReadOnlyList<CostedLine> Lines, IReadOnlyDic
 /// </summary>
 public static class CostCalculator
 {
-    public const byte NegativeRegularization = 2;
+    public const byte NegativeRegularization = CostEngine.NegativeRegularizationKind;
+
+    /// <summary>Singura iesire cu cost impus (S3 3.2): returul la furnizor, la costul liniei NIR-ului (InboundUnitCost); celelalte iesiri il ignora.</summary>
+    public const string ImposedCostMovementType = "RETURN_TO_SUPPLIER";
+
+    public static decimal? CostFor(StockMovementRequest r) =>
+        r.QtyBase > 0 || string.Equals(r.MovementTypeCode, ImposedCostMovementType, StringComparison.Ordinal) ? r.InboundUnitCost : null;
 
     public static CostedPosting Calculate(IReadOnlyList<PostingLine> lines, DateOnly movementDate, CostLoad load)
     {
@@ -70,7 +76,7 @@ public static class CostCalculator
                     c.Layer.Id)).ToList());
             }
 
-            results[line.Row] = CostEngine.Apply(key, new CostLine(line.Row, r.QtyBase, movementDate, long.MaxValue / 2 + line.Row, r.InboundUnitCost, counter, reversal));
+            results[line.Row] = CostEngine.Apply(key, new CostLine(line.Row, r.QtyBase, movementDate, long.MaxValue / 2 + line.Row, CostFor(r), counter, reversal));
         }
 
         var keyOf = lines.ToDictionary(l => l.Row, l => new CostKey(l.Request.WarehouseId, l.Request.DepotId, l.Request.ItemVariantId, l.Request.LotId));
@@ -90,7 +96,7 @@ public static class CostCalculator
         var consumptionsOut = results.Values.SelectMany(r => r.Consumptions.Select(c => new ConsumptionWrite(r.Row, null, c.Layer.Id is null ? c.Layer.Ref : null,
             c.Layer.Id, c.Qty, c.Value))).ToList();
         var adjustments = results.Values.SelectMany(r => r.Adjustments.Select(a => new AdjustmentWrite(a.MovementRow, a.MovementRow is null ? a.MovementId : null,
-            a.MovementRow is { } row ? keyOf[row] : keyOf[r.Row], NegativeRegularization, true, a.Amount))).ToList();
+            a.MovementRow is { } row ? keyOf[row] : keyOf[r.Row], a.Kind, true, a.Amount))).ToList();
         return new CostedPosting(lines.Select(l => new CostedLine(l, results[l.Row].UnitCost, results[l.Row].Amount)).ToList(), load.Keys, layers,
             consumptionsOut, adjustments);
     }

@@ -19,7 +19,7 @@ public sealed record GoodsReceiptHeaderDto(long Id, string? Number, int Transact
 public sealed record GoodsReceiptLineDto(long Id, short LineNumber, int ItemVariantId, string VariantCode, string VariantName, int UomId, string UomCode, decimal UomFactor,
     decimal? DocQty, decimal? ExpectedQty, decimal CountedQty, decimal AcceptedQty, decimal RefusedQty, decimal AcceptedQtyBase, decimal UnitPrice, decimal DiscountPct, int VatRateId,
     decimal VatPercent, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, decimal UnitCostRon, int? CostCenterId, int? ProjectId, bool CloseSourceRemainder,
-    string? OverToleranceReason, string? Notes, decimal InvoicedBase, decimal? PreviousCountedQty = null, bool IsReversed = false);
+    string? OverToleranceReason, string? Notes, decimal InvoicedBase, decimal? PreviousCountedQty = null, bool IsReversed = false, bool IsStockable = true);
 
 public sealed record ReceiptTrackingDto(long Id, long LineId, short Seq, decimal Qty, decimal QtyBase, string? LotCode, DateOnly? ProductionDate, DateOnly? ExpiryDate,
     string? SerialNo, string? Gs1Raw, int? LotId, int? SerialId, long? StockMovementId);
@@ -169,7 +169,8 @@ public sealed record GenerateGoodsReceipt(int TransactionTypeId, IReadOnlyList<G
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ReceiptValidate)]
 [Audited("Purch.GoodsReceipt.Validate")]
-public sealed record ValidateGoodsReceipt(long Id) : ICommand<GoodsReceiptValidated>;
+/// <param name="ConfirmNegativeMarkup">În gestiunea la preț cu amănuntul, adaosul negativ pe o linie cere confirmarea explicită (A4 4.8, decizia 11).</param>
+public sealed record ValidateGoodsReceipt(long Id, bool ConfirmNegativeMarkup = false) : ICommand<GoodsReceiptValidated>;
 
 /// <summary>
 /// „Termină numărarea” la recepția oarbă (A4 4.3 pasul 3): fixează cantitățile numărate, trece NIR-ul din „În numărare” în ciornă și calculează diferențele; abia apoi

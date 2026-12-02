@@ -111,6 +111,58 @@ public sealed class CostEngineTests
         Assert.Throws<CostLayerConsumedException>(() => CostEngine.Apply(key, new CostLine(501, -4, Day.AddDays(5), 501, null, null,
             new CostReversal(receipt.Amount, [], receipt.CreatedLayers.Single()))));
     }
+
+    [Theory]
+    [Trait("Criteriu", "02.04-A4-A9")]
+    [InlineData(CostMethod.Fifo)]
+    [InlineData(CostMethod.Lifo)]
+    [InlineData(CostMethod.Average)]
+    public void A_return_to_supplier_leaves_at_the_imposed_cost_and_the_difference_stays_as_an_adjustment(CostMethod method)
+    {
+        // 100 buc la 10 si 100 buc la 12; returul a 50 buc din NIR-ul de la 12 iese la 12, oricare ar fi metoda (S3 3.2, A4 4.11).
+        var key = new CostKeyState { Method = method };
+        Post(key, 100, 10);
+        Post(key, 100, 12, 1);
+        var back = Post(key, -50, 12m, 2);
+        Assert.Equal((-600m, 12m), (back.Amount, back.UnitCost));
+        var adjustments = back.Adjustments.Sum(a => a.Amount);
+        Assert.All(back.Adjustments, a => Assert.Equal(CostEngine.RecalculationKind, a.Kind));
+        // Valoarea cheii = suma miscarilor + ajustarile (S3 regula 2).
+        Assert.Equal(2200m - 600m + adjustments, key.Value);
+        Assert.Equal(150m, key.Qty);
+        if (method == CostMethod.Average)
+        {
+            Assert.Empty(back.Adjustments);   // la CMP media se recalculeaza: 1600 / 150
+        }
+        else
+        {
+            // FIFO consuma 50 la 10 (500), iar furnizorului i se cer 600: ajustarea +100 pastreaza in cheie valoarea reala (1700); LIFO consuma 50 la 12.
+            Assert.Equal(method == CostMethod.Fifo ? 100m : 0m, adjustments);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A4-A9")]
+    public void A_return_that_empties_an_average_key_keeps_the_imposed_cost_and_zero_value()
+    {
+        var key = new CostKeyState { Method = CostMethod.Average };
+        Post(key, 3, 10);
+        Post(key, 3, 11, 1);
+        var back = Post(key, -6, 12m, 2);
+        Assert.Equal(-72m, back.Amount);
+        Assert.Equal((0m, 0m), (key.Qty, key.Value));
+        Assert.Equal(9m, Assert.Single(back.Adjustments).Amount);   // 63 in stoc, 72 cerut furnizorului
+    }
+
+    [Fact]
+    public void Other_issues_ignore_an_inbound_unit_cost()
+    {
+        // Calculatorul trimite costul doar pentru RETURN_TO_SUPPLIER; motorul il aplica oricarei iesiri care il primeste.
+        Assert.Null(Erp.Inventory.Application.Movements.CostCalculator.CostFor(new Erp.Core.Contracts.StockMovementRequest(1, 1, "ISSUE_SALE", null, 1, 1, -5m, 9m,
+            null, null, null, null, null, null, null)));
+        Assert.Equal(9m, Erp.Inventory.Application.Movements.CostCalculator.CostFor(new Erp.Core.Contracts.StockMovementRequest(1, 1, "RETURN_TO_SUPPLIER", null, 1, 1,
+            -5m, 9m, null, null, null, null, null, null, null)));
+    }
 }
 
 /// <summary>Schimbarea metodei de evaluare (02.05, S1 4.5): valoarea cheii ramane aceeasi, la ban.</summary>

@@ -131,3 +131,26 @@ public sealed class WarehouseLookup(IDbSession session, ICurrentContext context)
 
     private sealed record DepotRow(int Id, int CompanyId, string Code, string Name, int LocationId, int? DefaultWarehouseId, bool IsBlocked, bool IsActive);
 }
+
+/// <summary>IRetailPriceReader peste inv.RetailPrice: același preț ca la înregistrarea mișcării (inv.usp_StockMovement_Post).</summary>
+public sealed class RetailPriceReader(IDbSession session) : Contracts.IRetailPriceReader
+{
+    public async Task<IReadOnlyDictionary<int, decimal>> GetPricesAsync(int warehouseId, IReadOnlyCollection<int> itemVariantIds, DateOnly onDate, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(itemVariantIds);
+        if (itemVariantIds.Count == 0)
+        {
+            return new Dictionary<int, decimal>();
+        }
+
+        var rows = await session.Connection.QueryAsync<(int ItemVariantId, decimal Price)>(new CommandDefinition("""
+            SELECT v.[value] AS ItemVariantId, p.Price
+            FROM OPENJSON(@Ids) AS v
+            CROSS APPLY (SELECT TOP (1) x.Price FROM inv.RetailPrice AS x
+                         WHERE x.WarehouseId = @WarehouseId AND x.ItemVariantId = TRY_CAST(v.[value] AS int) AND x.ValidFrom <= @OnDate
+                         ORDER BY x.ValidFrom DESC) AS p;
+            """, new { WarehouseId = warehouseId, Ids = System.Text.Json.JsonSerializer.Serialize(itemVariantIds), OnDate = onDate.ToDateTime(TimeOnly.MinValue) },
+            session.Transaction, cancellationToken: ct)).ConfigureAwait(false);
+        return rows.ToDictionary(r => r.ItemVariantId, r => r.Price);
+    }
+}

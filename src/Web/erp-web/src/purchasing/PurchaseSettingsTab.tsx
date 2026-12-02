@@ -12,7 +12,7 @@ import {
   type PurchaseSettings, type SettingsDraft,
 } from './purchasingApi';
 
-type ToggleKey = 'allowInvoiceWithReceipt' | 'orderConfirmationRequired' | 'blindReceipt' | 'eInvoiceAutoMatch' | 'eInvoiceAutoLearn' | 'eInvoiceAutoDraft';
+type ToggleKey = 'allowInvoiceWithReceipt' | 'orderConfirmationRequired' | 'blindReceipt' | 'receiveServicesOnReceipt' | 'eInvoiceAutoMatch' | 'eInvoiceAutoLearn' | 'eInvoiceAutoDraft';
 type NumberKey = 'receiptTolerancePct' | 'underDeliveryAutoClosePct' | 'priceVarianceTolerancePct' | 'priceVarianceToleranceAmount'
   | 'qtyVarianceTolerancePct' | 'requiresOrderAboveAmount' | 'orderReapprovalTolerancePct' | 'orderConfirmationReminderDays' | 'overdueReminderDays';
 
@@ -91,6 +91,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings
           {toggle('purch.cfg.invoiceWithReceipt', 'purch.cfg.invoiceWithReceiptHelp', 'allowInvoiceWithReceipt')}
           {choice('purch.cfg.receiptDate', 'purch.cfg.receiptDateHelp', 'receiptDateRule', [[1, 'purch.cfg.receiptDate.1'], [2, 'purch.cfg.receiptDate.2']])}
           {toggle('purch.cfg.blindReceipt', 'purch.cfg.blindReceiptHelp', 'blindReceipt')}
+          {toggle('purch.cfg.receiveServices', 'purch.cfg.receiveServicesHelp', 'receiveServicesOnReceipt')}
           <label className="setting-row">
             <span><strong>{t('purch.cfg.warehouse')}</strong><span className="muted small block">{t('purch.cfg.warehouseHelp')}</span></span>
             <select className="cell-input" value={draft.defaultReceiptWarehouseId ?? ''} disabled={!canSave}

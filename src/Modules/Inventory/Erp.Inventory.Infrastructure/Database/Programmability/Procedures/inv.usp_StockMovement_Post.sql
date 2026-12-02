@@ -47,7 +47,7 @@ BEGIN
 
     -- 2. Idempotenta pe sursa.
     DECLARE @Existing int = (SELECT COUNT(*) FROM @Rows AS r JOIN inv.StockMovement AS m
-                             ON m.SourceModule = @SourceModule AND m.SourceLineId = r.SourceLineId AND m.SourceRole = r.SourceRole
+                             ON m.SourceModule = @SourceModule AND m.SourceDocumentType = @SourceDocumentType AND m.SourceLineId = r.SourceLineId AND m.SourceRole = r.SourceRole
                                 AND m.ReversalKey = ISNULL(r.ReversalOfId, 0) AND m.LotKey = ISNULL(r.LotId, 0) AND m.SerialKey = ISNULL(r.SerialId, 0));
     IF @Existing = (SELECT COUNT(*) FROM @Rows)
     BEGIN
@@ -56,7 +56,7 @@ BEGIN
             m.RetailDischargeMethod, COALESCE(m.CostCenterId, w.DefaultCostCenterId) AS CostCenterId, m.LotId, lot.LotCode, lot.CkuCode, lot.CkuUid,
             lot.ExpiryDate, m.SerialId, ser.SerialNo, ser.WarrantyUntil
         FROM @Rows AS r
-        JOIN inv.StockMovement AS m ON m.SourceModule = @SourceModule AND m.SourceLineId = r.SourceLineId AND m.SourceRole = r.SourceRole
+        JOIN inv.StockMovement AS m ON m.SourceModule = @SourceModule AND m.SourceDocumentType = @SourceDocumentType AND m.SourceLineId = r.SourceLineId AND m.SourceRole = r.SourceRole
             AND m.ReversalKey = ISNULL(r.ReversalOfId, 0) AND m.LotKey = ISNULL(r.LotId, 0) AND m.SerialKey = ISNULL(r.SerialId, 0)
         JOIN inv.MovementType AS t ON t.Id = m.MovementTypeId
         LEFT JOIN inv.Lot AS lot ON lot.Id = m.LotId

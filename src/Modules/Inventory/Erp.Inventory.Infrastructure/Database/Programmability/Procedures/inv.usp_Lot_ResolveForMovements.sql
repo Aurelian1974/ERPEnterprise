@@ -1,6 +1,7 @@
 CREATE OR ALTER PROCEDURE inv.usp_Lot_ResolveForMovements
     @CompanyId           int,
     @SourceModule        varchar(20),
+    @SourceDocumentType  varchar(30) = NULL,
     @MovementDate        date,
     @IsExternalFact      bit = 0,
     @PartnerId           int = NULL,
@@ -24,13 +25,13 @@ BEGIN
     -- 1. Reluarea.
     DECLARE @Total int = (SELECT COUNT(*) FROM @Lines);
     DECLARE @Existing int = (SELECT COUNT(*) FROM @Lines AS l WHERE EXISTS (SELECT 1 FROM inv.StockMovement AS m
-        WHERE m.SourceModule = @SourceModule AND m.SourceLineId = l.SourceLineId AND m.SourceRole = l.SourceRole AND m.ReversalKey = ISNULL(l.ReversalOfId, 0)));
+        WHERE m.SourceModule = @SourceModule AND (@SourceDocumentType IS NULL OR m.SourceDocumentType = @SourceDocumentType) AND m.SourceLineId = l.SourceLineId AND m.SourceRole = l.SourceRole AND m.ReversalKey = ISNULL(l.ReversalOfId, 0)));
     SELECT CAST(CASE WHEN @Total > 0 AND @Existing = @Total THEN 1 ELSE 0 END AS bit) AS Replayed;
     IF @Total > 0 AND @Existing = @Total
     BEGIN
         SELECT l.RowNo, m.LotId, m.QtyBase
         FROM @Lines AS l
-        JOIN inv.StockMovement AS m ON m.SourceModule = @SourceModule AND m.SourceLineId = l.SourceLineId AND m.SourceRole = l.SourceRole
+        JOIN inv.StockMovement AS m ON m.SourceModule = @SourceModule AND (@SourceDocumentType IS NULL OR m.SourceDocumentType = @SourceDocumentType) AND m.SourceLineId = l.SourceLineId AND m.SourceRole = l.SourceRole
             AND m.ReversalKey = ISNULL(l.ReversalOfId, 0)
         ORDER BY l.RowNo, m.PostingSeq;
         RETURN;

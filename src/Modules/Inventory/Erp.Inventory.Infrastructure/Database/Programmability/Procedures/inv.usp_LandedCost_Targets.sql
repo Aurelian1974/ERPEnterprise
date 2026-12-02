@@ -15,7 +15,7 @@ BEGIN
     FROM @MovementIds AS i
     LEFT JOIN inv.StockMovement AS m ON @SourceModule IS NULL AND m.Id = i.Id AND m.CompanyId = @CompanyId
     LEFT JOIN inv.StockMovement AS s ON @SourceModule IS NOT NULL AND s.SourceModule = @SourceModule AND s.SourceLineId = i.Id AND s.SourceRole = 1
-        AND s.ReversalKey = 0 AND s.CompanyId = @CompanyId;
+        AND s.ReversalKey = 0 AND s.QtyBase > 0 AND s.CompanyId = @CompanyId;
 
     IF EXISTS (SELECT 1 FROM @Targets WHERE MovementId IS NULL)
         THROW 54303, N'Intrarea vizată de costul adăugat nu există în firma curentă.', 1;

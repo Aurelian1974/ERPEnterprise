@@ -4,6 +4,7 @@ using Erp.Purchasing.Application.Catalog;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
 using Erp.Purchasing.Application.Receipts;
+using Erp.Purchasing.Application.Returns;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
@@ -242,11 +243,35 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/receipts/generate", (GenerateGoodsReceipt body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("GenerateGoodsReceipt").Produces<IReadOnlyList<GoodsReceiptSaved>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        purchasing.MapPost("/receipts/{id:long}/validate", (long id, ISender sender, CancellationToken ct) => sender.Send(new ValidateGoodsReceipt(id), ct))
+        purchasing.MapGet("/receipts/{id:long}/retail", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetReceiptRetailView(id), ct))
+            .WithName("GetReceiptRetailView").Produces<ReceiptRetailView>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/receipts/{id:long}/validate", (long id, bool? confirmNegativeMarkup, ISender sender, CancellationToken ct) =>
+                sender.Send(new ValidateGoodsReceipt(id, confirmNegativeMarkup ?? false), ct))
             .WithName("ValidateGoodsReceipt").Produces<GoodsReceiptValidated>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/receipts/{id:long}/cancel", (long id, ISender sender, CancellationToken ct) => sender.Send(new CancelGoodsReceipt(id), ct))
             .WithName("CancelGoodsReceipt").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Returul la furnizor (A4.3, 4.11): din NIR (asistentul de generare) sau manual, validat cu iesirea din stoc la costul NIR-ului.
+        purchasing.MapGet("/returns", ([AsParameters] ListSupplierReturns query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListSupplierReturns").Produces<IReadOnlyList<SupplierReturnRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/returns/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSupplierReturn(id), ct))
+            .WithName("GetSupplierReturn").Produces<SupplierReturnDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/returns", (SaveSupplierReturn body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
+            .WithName("CreateSupplierReturn").Produces<SupplierReturnSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPut("/returns/{id:long}", (long id, SaveSupplierReturn body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateSupplierReturn").Produces<SupplierReturnSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/returns/generate", (GenerateSupplierReturn body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateSupplierReturn").Produces<SupplierReturnSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/returns/{id:long}/validate", (long id, ISender sender, CancellationToken ct) => sender.Send(new ValidateSupplierReturn(id), ct))
+            .WithName("ValidateSupplierReturn").Produces<SupplierReturnValidated>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/returns/{id:long}/cancel", (long id, ISender sender, CancellationToken ct) => sender.Send(new CancelSupplierReturn(id), ct))
+            .WithName("CancelSupplierReturn").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         // Stornarea NIR-ului (A4.3, 4.10).

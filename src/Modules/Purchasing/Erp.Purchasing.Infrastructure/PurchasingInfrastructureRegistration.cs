@@ -60,6 +60,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<GoodsReceiptBuilder>();
         services.AddScoped<ReceiptLinker>();
         services.AddScoped<ReceiptWarehouseAccess>();
+        services.AddScoped<ReceiptRetailService>();
         services.AddScoped<ReceiptLineResolver>();
         services.AddScoped<SourceStateRefresher>();
         services.AddScoped<ReceiptDiscrepancyService>();
@@ -68,6 +69,11 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<ILinkableDocumentSource, GoodsReceiptLinkSource>();
         services.AddScoped<ITransactionUsageProbe, DeliveryNoteUsageProbe>();
         services.AddScoped<ITransactionUsageProbe, GoodsReceiptUsageProbe>();
+        // Returul la furnizor (A4.3): store-ul, liniile calculate, sursa pentru factura de stornare (A5) si proba de folosire a tranzactiilor.
+        services.AddScoped<Application.Returns.ISupplierReturnStore, Returns.SupplierReturnStore>();
+        services.AddScoped<Application.Returns.SupplierReturnBuilder>();
+        services.AddScoped<ILinkableDocumentSource, Returns.SupplierReturnLinkSource>();
+        services.AddScoped<ITransactionUsageProbe, Returns.SupplierReturnUsageProbe>();
         services.AddScoped<ReceivedNotInvoiced>();
         services.AddScoped<IReceivedNotInvoiced>(sp => sp.GetRequiredService<ReceivedNotInvoiced>());
         services.AddScoped<Erp.Finance.Contracts.Periods.ISubledgerBalanceProvider>(sp => sp.GetRequiredService<ReceivedNotInvoiced>());
@@ -130,5 +136,8 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53315] = (ErpErrorKind.Validation, "PURCH_RECEIPT_DATE_INVALID"),
         [53316] = (ErpErrorKind.Conflict, "PURCH_DELIVERY_NOTE_DUPLICATE"),
         [53317] = (ErpErrorKind.Conflict, "PURCH_DELIVERY_NOTE_HAS_RECEIPT"),
+        [53318] = (ErpErrorKind.Conflict, "PURCH_RETURN_TRACKING_MISMATCH"),
+        [53319] = (ErpErrorKind.Conflict, "PURCH_RETURN_STOCK_INSUFFICIENT"),
+        [53320] = (ErpErrorKind.Validation, "PURCH_RETURN_REASON_REQUIRED"),
     };
 }

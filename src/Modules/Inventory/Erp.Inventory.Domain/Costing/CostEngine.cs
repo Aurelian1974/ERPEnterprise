@@ -71,8 +71,11 @@ public sealed class CostKeyState
 /// <summary>O parte consumata dintr-un strat (S3 3.2, inv.CostLayerConsumption).</summary>
 public sealed record CostConsumption(CostLayerState Layer, decimal Qty, decimal Value);
 
-/// <summary>O ajustare de valoare, fara cantitate (S3 2, inv.CostAdjustment), atasata unei miscari existente sau unui rand din calculul curent.</summary>
-public sealed record CostAdjustmentResult(long? MovementId, int? MovementRow, decimal Amount);
+/// <summary>
+/// O ajustare de valoare, fara cantitate (S3 2, inv.CostAdjustment), atasata unei miscari existente sau unui rand din calculul curent. Kind: 1 recalculare
+/// (diferenta costului impus al unei iesiri), 2 regularizarea iesirii pe minus.
+/// </summary>
+public sealed record CostAdjustmentResult(long? MovementId, int? MovementRow, decimal Amount, byte Kind = CostEngine.NegativeRegularizationKind);
 
 /// <summary>Perechea de iesire a unei intrari dintr-un transfer: consumurile ei (straturile se muta cu data lor) sau, la CMP, valoarea ei.</summary>
 public sealed record CostCounter(decimal Amount, IReadOnlyList<CostCounterPart> Parts);
@@ -111,6 +114,10 @@ public sealed class CostLayerConsumedException(string message) : Exception(messa
 /// </summary>
 public static class CostEngine
 {
+    public const byte RecalculationKind = 1;
+
+    public const byte NegativeRegularizationKind = 2;
+
     public static CostLineResult Apply(CostKeyState key, CostLine line) =>
         line.Qty > 0 ? In(key, line) : Out(key, line);
 
@@ -296,6 +303,11 @@ public static class CostEngine
             return new CostLineResult(line.Row, Unit(reversed, qty), reversed, [], [], [], key.Qty < 0);
         }
 
+        if (line.InboundUnitCost is { } imposed && line.Counter is null)
+        {
+            return ImposedOut(key, line, qty, imposed);
+        }
+
         if (!Layered(key))
         {
             decimal amount;
@@ -384,5 +396,87 @@ public static class CostEngine
         }
 
         return new CostLineResult(line.Row, Unit(total, qty), total, consumptions, created, [], went);
+    }
+
+    /// <summary>
+    /// Iesirea cu cost impus (S3 3.2, precizarea din Achizitii A4 4.11): returul la furnizor iese la costul liniei NIR-ului, ca valoarea scazuta din stoc sa fie
+    /// egala cu ce se cere furnizorului. La CMP e o intrare negativa (media se recalculeaza); cand cheia se goleste, restul valorii ramane ajustare de
+    /// recalculare pe iesire. La straturi se consuma straturile in ordinea metodei (lotul NIR-ului e in cheie), iar diferenta dintre costul impus si valoarea
+    /// straturilor consumate e ajustare de recalculare; partea fara stoc devine strat negativ la costul impus.
+    /// </summary>
+    private static CostLineResult ImposedOut(CostKeyState key, CostLine line, decimal qty, decimal imposedUnit)
+    {
+        var amount = -Money(qty * imposedUnit);
+        var adjustments = new List<CostAdjustmentResult>();
+        if (!Layered(key))
+        {
+            var negative = key.Qty < qty;
+            if (negative)
+            {
+                key.LastNegativeMovementId = null;
+                key.LastNegativeRow = line.Row;
+            }
+
+            key.Qty -= qty;
+            key.Value += amount;
+            if (key.Qty == 0 && key.Value != 0)
+            {
+                // Valoarea ramasa fara cantitate nu poate sta in medie: devine ajustare pe iesire, iar iesirea pastreaza costul impus.
+                adjustments.Add(new CostAdjustmentResult(null, line.Row, -key.Value, RecalculationKind));
+                key.Value = 0;
+            }
+
+            return new CostLineResult(line.Row, imposedUnit, amount, [], [], adjustments, negative);
+        }
+
+        var consumptions = new List<CostConsumption>();
+        var created = new List<CostLayerState>();
+        var remaining = qty;
+        var open = key.Layers.Where(l => !l.IsNegative && l.QtyRemaining > 0).ToList();
+        var ordered = key.Method == CostMethod.Lifo
+            ? open.OrderBy(l => l.LayerDate > line.Date).ThenByDescending(l => l.LayerDate).ThenByDescending(l => l.Seq)
+            : open.OrderBy(l => l.LayerDate > line.Date).ThenBy(l => l.LayerDate).ThenBy(l => l.Seq);
+        foreach (var layer in ordered.ToList())
+        {
+            if (remaining == 0)
+            {
+                break;
+            }
+
+            var take = Math.Min(remaining, layer.QtyRemaining);
+            var value = take == layer.QtyRemaining ? layer.ValueRemaining : Money(take * layer.UnitCost);
+            layer.QtyRemaining -= take;
+            layer.ValueRemaining -= value;
+            layer.Changed = true;
+            consumptions.Add(new CostConsumption(layer, take, value));
+            remaining -= take;
+        }
+
+        var went = false;
+        decimal negativeValue = 0;
+        if (remaining > 0)
+        {
+            negativeValue = -Money(remaining * imposedUnit);
+            var layer = new CostLayerState
+            {
+                Ref = key.NextRef++, LayerDate = line.Date, Seq = line.Seq, QtyIn = 0, QtyRemaining = -remaining, ValueRemaining = negativeValue,
+                UnitCost = imposedUnit, IsNegative = true, MovementRow = line.Row, Changed = true,
+            };
+            key.Layers.Add(layer);
+            created.Add(layer);
+            went = true;
+        }
+
+        // Valoarea scoasa din straturi (cu partea pe minus); diferenta fata de costul impus ramane in cheie ca ajustare pe iesire (S3 regula 2).
+        var fromLayers = -(consumptions.Sum(c => c.Value) - negativeValue);
+        var difference = fromLayers - amount;
+        if (difference != 0)
+        {
+            adjustments.Add(new CostAdjustmentResult(null, line.Row, difference, RecalculationKind));
+        }
+
+        key.Qty -= qty;
+        key.Value += fromLayers;
+        return new CostLineResult(line.Row, imposedUnit, amount, consumptions, created, adjustments, went);
     }
 }

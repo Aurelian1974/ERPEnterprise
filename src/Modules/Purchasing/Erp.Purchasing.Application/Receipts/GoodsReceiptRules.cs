@@ -305,7 +305,12 @@ public static class GoodsReceiptRules
                 components.Add(Component("Vat", line.VatAmountRon));
             }
 
-            if (!stockEnabled && line.NetAmountRon != 0m)
+            if (!line.IsStockable && line.NetAmountRon != 0m)
+            {
+                // Confirmarea prestării (A4 4.9): cheltuiala serviciului pe 408, în luna prestării, pe centrul de cost al liniei.
+                components.Add(Component("Expense", line.NetAmountRon));
+            }
+            else if (!stockEnabled && line.NetAmountRon != 0m)
             {
                 components.Add(Component("StockDirect", line.NetAmountRon));
             }

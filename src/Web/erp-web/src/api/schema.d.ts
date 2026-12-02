@@ -8629,6 +8629,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/receipts/{id}/retail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReceiptRetailView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/receipts/{id}/validate": {
         parameters: {
             query?: never;
@@ -8655,6 +8671,86 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CancelGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSupplierReturns"];
+        put?: never;
+        post: operations["CreateSupplierReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/returns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierReturn"];
+        put: operations["UpdateSupplierReturn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/returns/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateSupplierReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/returns/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateSupplierReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/returns/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelSupplierReturn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12061,6 +12157,19 @@ export interface components {
             transactionTypeId: number;
             picks: components["schemas"]["GenerationPick"][];
         };
+        GenerateSupplierReturn: {
+            /** Format: date */
+            returnDate: null | string;
+            /** Format: int32 */
+            reasonId: null | number;
+            reason: null | string;
+            /** @default true */
+            expectCreditNote: boolean;
+            notes?: null | string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            picks: components["schemas"]["GenerationPick"][];
+        };
         GenerateTaxCalendar: {
             /** Format: int32 */
             year: number;
@@ -12330,6 +12439,8 @@ export interface components {
             previousCountedQty?: null | number;
             /** @default false */
             isReversed: boolean;
+            /** @default true */
+            isStockable: boolean;
         };
         GoodsReceiptLineInput: {
             /** Format: int64 */
@@ -15859,6 +15970,8 @@ export interface components {
              * @default 1
              */
             orderSendMode: number;
+            /** @default false */
+            receiveServicesOnReceipt: boolean;
         };
         PurchasingSaved: {
             /** Format: int32 */
@@ -16012,6 +16125,33 @@ export interface components {
             externalCapacity: null | string;
             role: components["schemas"]["CommitteeRole"];
             signed: boolean;
+        };
+        ReceiptRetailLineDto: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: double */
+            retailPrice: null | number;
+            /** Format: double */
+            retailAmount: number;
+            /** Format: double */
+            retailVatAmount: number;
+            /** Format: double */
+            markup: number;
+            /** Format: double */
+            markupPct: null | number;
+            missingPrice: boolean;
+        };
+        ReceiptRetailView: {
+            isRetail: boolean;
+            lines: components["schemas"]["ReceiptRetailLineDto"][];
+            /** Format: double */
+            retailAmount: number;
+            /** Format: double */
+            retailVatAmount: number;
+            /** Format: double */
+            markup: number;
+            /** Format: double */
+            markupPct: null | number;
         };
         ReceiptSettingsDto: {
             blindReceipt: boolean;
@@ -17974,6 +18114,8 @@ export interface components {
              * @default 1
              */
             orderSendMode: number;
+            /** @default false */
+            receiveServicesOnReceipt: boolean;
         };
         SaveRecall: {
             /** Format: int32 */
@@ -18260,6 +18402,30 @@ export interface components {
             sourceQuotationId: null | number;
             notes: null | string;
             lines: components["schemas"]["PriceLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveSupplierReturn: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            transactionTypeId: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date */
+            returnDate: string;
+            currencyCode: null | string;
+            /** Format: int32 */
+            reasonId: null | number;
+            reason: null | string;
+            expectCreditNote: boolean;
+            transportUit: null | string;
+            vehicleNo: null | string;
+            driverName: null | string;
+            notes: null | string;
+            lines: components["schemas"]["SupplierReturnLineInput"][];
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -19480,6 +19646,168 @@ export interface components {
             source: number;
             isActive: boolean;
             variantIsActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SupplierReturnDetail: {
+            header: components["schemas"]["SupplierReturnHeaderDto"];
+            lines: components["schemas"]["SupplierReturnLineDto"][];
+        };
+        SupplierReturnHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            transactionMode: components["schemas"]["TransactionMode"];
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date */
+            returnDate: string;
+            currencyCode: string;
+            /** Format: double */
+            exchangeRate: number;
+            /** Format: int32 */
+            reasonId: null | number;
+            reason: null | string;
+            expectCreditNote: boolean;
+            transportUit: null | string;
+            vehicleNo: null | string;
+            driverName: null | string;
+            status: components["schemas"]["SupplierReturnStatus"];
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            /** Format: double */
+            costAmountRon: number;
+            /** Format: date-time */
+            validatedAt: null | string;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SupplierReturnLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: int32 */
+            uomId: number;
+            uomCode: string;
+            /** Format: double */
+            uomFactor: number;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: int32 */
+            lotId: null | number;
+            lotCode: null | string;
+            /** Format: int32 */
+            serialId: null | number;
+            serialNo: null | string;
+            /** Format: int64 */
+            sourceReceiptLineId: null | number;
+            /** Format: int64 */
+            sourceTrackingId: null | number;
+            /** Format: int64 */
+            sourceReceiptId: null | number;
+            sourceReceiptNumber: null | string;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            discountPct: number;
+            /** Format: int32 */
+            vatRateId: number;
+            /** Format: double */
+            vatPercent: number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            /** Format: double */
+            unitCostRon: null | number;
+            /** Format: double */
+            costAmountRon: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            /** Format: int64 */
+            stockMovementId: null | number;
+        };
+        SupplierReturnLineInput: {
+            /** Format: int64 */
+            sourceTrackingId: null | number;
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            uomId: null | number;
+            /** Format: double */
+            qty: number;
+            /** Format: int32 */
+            lotId: null | number;
+            /** Format: int32 */
+            serialId: null | number;
+            /** Format: double */
+            unitPrice: null | number;
+            /** Format: int32 */
+            vatRateId: null | number;
+        };
+        SupplierReturnRow: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date */
+            returnDate: string;
+            status: components["schemas"]["SupplierReturnStatus"];
+            currencyCode: string;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            expectCreditNote: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SupplierReturnSaved: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SupplierReturnStatus: number;
+        SupplierReturnValidated: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            costAmountRon: number;
+            stockMovementIds: number[];
             /** Format: byte */
             rowVersion: string;
         };
@@ -55493,9 +55821,51 @@ export interface operations {
             };
         };
     };
-    ValidateGoodsReceipt: {
+    GetReceiptRetailView: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptRetailView"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateGoodsReceipt: {
+        parameters: {
+            query?: {
+                confirmNegativeMarkup?: boolean;
+            };
             header?: never;
             path: {
                 id: number;
@@ -55543,6 +55913,341 @@ export interface operations {
         };
     };
     CancelGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSupplierReturns: {
+        parameters: {
+            query?: {
+                Status?: components["schemas"]["SupplierReturnStatus"];
+                PartnerId?: number;
+                ReceiptId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSupplierReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSupplierReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateSupplierReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateSupplierReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateSupplierReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnValidated"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelSupplierReturn: {
         parameters: {
             query?: never;
             header?: never;

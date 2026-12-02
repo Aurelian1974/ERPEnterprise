@@ -21,7 +21,8 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseSettings_Save
     @OrderConfirmationReminderDays tinyint = 2,
     @OverdueReminderDays           tinyint = 1,
     @OrderReapprovalTolerancePct   decimal(9,4) = 0,
-    @OrderSendMode                 tinyint = 1
+    @OrderSendMode                 tinyint = 1,
+    @ReceiveServicesOnReceipt      bit = 0
 AS
 BEGIN
     -- Setarile de achizitii ale firmei (02.04, A1 3.7). Valori lipsa sau in afara intervalelor: 53008; versiune diferita: 53014.
@@ -50,6 +51,7 @@ BEGIN
         DefaultReceiptWarehouseId = @DefaultReceiptWarehouseId, OrderPdfTemplateId = @OrderPdfTemplateId,
         OrderConfirmationRequired = @OrderConfirmationRequired, OrderConfirmationReminderDays = @OrderConfirmationReminderDays,
         OverdueReminderDays = @OverdueReminderDays, OrderReapprovalTolerancePct = @OrderReapprovalTolerancePct, OrderSendMode = @OrderSendMode,
+        ReceiveServicesOnReceipt = ISNULL(@ReceiveServicesOnReceipt, 0),
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId AND RowVersion = @RowVersion;
 

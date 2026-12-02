@@ -45,6 +45,7 @@ export interface SettingsDraft {
   readonly overdueReminderDays: string;
   readonly orderReapprovalTolerancePct: string;
   readonly orderSendMode: number;
+  readonly receiveServicesOnReceipt: boolean;
   readonly rowVersion: string;
 }
 
@@ -67,7 +68,7 @@ export function draftOfSettings(s: PurchaseSettings): SettingsDraft {
     defaultReceiptWarehouseId: s.defaultReceiptWarehouseId, orderPdfTemplateId: s.orderPdfTemplateId, rowVersion: s.rowVersion,
     orderConfirmationRequired: s.orderConfirmationRequired, orderConfirmationReminderDays: String(s.orderConfirmationReminderDays),
     overdueReminderDays: String(s.overdueReminderDays), orderReapprovalTolerancePct: decimalText(s.orderReapprovalTolerancePct),
-    orderSendMode: s.orderSendMode,
+    orderSendMode: s.orderSendMode, receiveServicesOnReceipt: s.receiveServicesOnReceipt,
   };
 }
 
@@ -104,7 +105,7 @@ export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
     defaultReceiptWarehouseId: d.defaultReceiptWarehouseId, orderPdfTemplateId: d.orderPdfTemplateId, rowVersion: d.rowVersion,
     orderConfirmationRequired: d.orderConfirmationRequired, orderConfirmationReminderDays: parseDecimal(d.orderConfirmationReminderDays),
     overdueReminderDays: parseDecimal(d.overdueReminderDays), orderReapprovalTolerancePct: parseDecimal(d.orderReapprovalTolerancePct),
-    orderSendMode: d.orderSendMode,
+    orderSendMode: d.orderSendMode, receiveServicesOnReceipt: d.receiveServicesOnReceipt,
   };
 }
 

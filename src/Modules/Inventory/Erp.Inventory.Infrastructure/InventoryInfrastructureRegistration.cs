@@ -19,6 +19,7 @@ public static class InventoryInfrastructureRegistration
         services.AddScoped<IWarehouseKeeperStore, WarehouseKeeperStore>();
         services.AddScoped<IDepotStore, DepotStore>();
         services.AddScoped<Contracts.IWarehouseLookup, WarehouseLookup>();
+        services.AddScoped<Contracts.IRetailPriceReader, RetailPriceReader>();
         services.AddScoped<Application.Movements.IStockMovementStore, Movements.StockMovementStore>();
         services.AddScoped<Application.Movements.StockLedger>();
         services.AddScoped<Application.Movements.ICostRecalcStore, Movements.CostRecalcStore>();

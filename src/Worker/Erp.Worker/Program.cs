@@ -84,6 +84,10 @@ builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezacti
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Inventory.Infrastructure.Events.InitializeCompanyStock>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerModificat, Erp.Purchasing.Infrastructure.Events.DeactivateCatalogForPartner>();
+// Contarea documentelor Achizitiilor (02.04, A4 4.7): NIR-ul, NIR-ul de stornare si returul trimit TVA-ul nefacturat (si, fara Stocuri, marfa) la C2.
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRValidata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRStornata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptReversalEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReturFurnizorValidat, Erp.Purchasing.Infrastructure.Returns.PostReturnEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.ArticolModificat, Erp.Inventory.Infrastructure.Events.EnsureItemStockSettings>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.BonuriPOSSincronizate, Erp.Inventory.Infrastructure.Events.PostPosReceipts>();
 // Contarea evenimentelor Stocurilor (02.05, S3 3.6): blocul de contare trece la C2 prin IEventAccountingPort.

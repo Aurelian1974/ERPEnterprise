@@ -106,6 +106,9 @@ public sealed class CostRecalculator(ICostRecalcStore store, IOutbox outbox, ICu
         return changes;
     }
 
+    /// <summary>Documentul returului la furnizor (Achizitii), a carui iesire are cost impus.</summary>
+    private const string SupplierReturnDocumentType = "Purchasing.SupplierReturn";
+
     private async Task<CostRebuild> RebuildOneAsync(int companyId, CostKey key, CostAttribution? attribution, CancellationToken ct)
     {
         var history = await store.HistoryAsync(companyId, key, ct).ConfigureAwait(false);
@@ -140,8 +143,11 @@ public sealed class CostRecalculator(ICostRecalcStore store, IOutbox outbox, ICu
             // Intrarea simpla se reface la valoarea scrisa; intrarea tinta a unui CA, la valoarea scrisa plus suma adaugata (S3 3.3).
             var plainInbound = counter is null && reversal is null && m.QtyBase > 0;
             decimal? added = plainInbound && attribution is not null && attribution.InboundDeltas.TryGetValue(m.Id, out var delta) ? delta : null;
+            // Returul la furnizor iese la costul impus scris pe miscare (S3 3.2), si la recalculare.
+            var imposedOut = counter is null && reversal is null && m.QtyBase < 0
+                && string.Equals(m.SourceDocumentType, SupplierReturnDocumentType, StringComparison.Ordinal);
             results[m.Id] = CostEngine.Apply(state, new CostLine(row, m.QtyBase, m.MovementDate, m.PostingSeq,
-                plainInbound && added is null ? m.UnitCost : null, counter, reversal, plainInbound ? m.CostAmount + (added ?? 0) : null));
+                (plainInbound && added is null) || imposedOut ? m.UnitCost : null, counter, reversal, plainInbound ? m.CostAmount + (added ?? 0) : null));
         }
 
         while (changes.Count > 0)
@@ -158,7 +164,7 @@ public sealed class CostRecalculator(ICostRecalcStore store, IOutbox outbox, ICu
         var consumptions = results.SelectMany(r => r.Value.Consumptions.Select(c => new ConsumptionWrite(null, r.Key, c.Layer.Ref, null, c.Qty, c.Value))).ToList();
         var traceKind = attribution?.AdjustmentKind ?? Recalculation;
         var adjustments = results.Values.SelectMany(r => r.Adjustments.Select(a => new AdjustmentWrite(null, rowOf[a.MovementRow ?? r.Row], key,
-                CostCalculator.NegativeRegularization, true, a.Amount)))
+                a.Kind, true, a.Amount)))
             .Concat(changed.Select(c => new AdjustmentWrite(null, c.m.Id, key, traceKind, false, c.Item2 - c.m.CostAmount)))
             .ToList();
         var followers = await store.RebuildAsync(companyId, key, changed.Select(c => (c.m.Id, results[c.m.Id].UnitCost, c.Item2)).ToList(), layers, consumptions,

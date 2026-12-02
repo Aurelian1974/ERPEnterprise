@@ -7,7 +7,7 @@ import { groupTotals, LinkState, trailSteps, type DocumentTrail, type TrailLink 
 const settings: PurchaseSettings = {
   allowInvoiceWithReceipt: true, receiptTolerancePct: 2, underDeliveryAutoClosePct: 0, requiresOrder: 1, requiresOrderAboveAmount: 10000, blindReceipt: false,
   receiptDateRule: 1, priceVarianceTolerancePct: 0.5, priceVarianceToleranceAmount: 10, qtyVarianceTolerancePct: 0, eInvoiceAutoMatch: true, eInvoiceAutoLearn: true,
-  eInvoiceAutoDraft: false, defaultReceiptWarehouseId: 3, orderPdfTemplateId: null, rowVersion: 'AAA=', orderConfirmationRequired: true, orderConfirmationReminderDays: 3, overdueReminderDays: 2, orderReapprovalTolerancePct: 5, orderSendMode: 2,
+  eInvoiceAutoDraft: false, defaultReceiptWarehouseId: 3, orderPdfTemplateId: null, rowVersion: 'AAA=', orderConfirmationRequired: true, orderConfirmationReminderDays: 3, overdueReminderDays: 2, orderReapprovalTolerancePct: 5, orderSendMode: 2, receiveServicesOnReceipt: true,
 };
 
 describe('setările de achiziții (a1-06)', () => {

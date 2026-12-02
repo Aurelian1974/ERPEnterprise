@@ -37,3 +37,43 @@ JOIN @New AS n ON 1 = 1
 JOIN fin.PostingModel AS pm ON pm.EventType = n.EventType
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = l.DefaultCode;
+
+-- Returul la furnizor (A4 4.7, 4.11; ReturFurnizorValidat): iesirea din stoc o conteaza miscarea RETURN_TO_SUPPLIER („408 = 371”, 16_InventoryPostingModels); returul
+-- trimite TVA-ul liniilor NIR inca nefacturate, „408 = 4428” (componenta Vat, inversul notei de la receptie), si, fara modulul Stocuri, marfa, „408 = 371” (StockDirect).
+DECLARE @ReturnModel TABLE (EventType varchar(80));
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+OUTPUT inserted.EventType INTO @ReturnModel
+SELECT 'ReturFurnizorValidat', N'Retur la furnizor', j.Id, 1, 1
+FROM fin.Journal AS j
+WHERE j.CompanyId IS NULL AND j.CodeKey = N'ST' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = 'ReturFurnizorValidat');
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM @ReturnModel AS n
+JOIN fin.PostingModel AS pm ON pm.EventType = n.EventType;
+
+DECLARE @ReturnLines TABLE (LineNumber int, Component varchar(40), Side tinyint, AccountKey varchar(40), DefaultCode nvarchar(20), CopyDimensions tinyint);
+INSERT INTO @ReturnLines VALUES
+    (1, 'Vat',         1, 'GoodsReceivedNotInvoiced', N'408',  0),
+    (2, 'Vat',         2, 'VatPending',               N'4428', 0),
+    (3, 'StockDirect', 1, 'GoodsReceivedNotInvoiced', N'408',  0),
+    (4, 'StockDirect', 2, 'Stock',                    N'371',  16);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, l.LineNumber, l.Component, NULL, l.Side, l.AccountKey, a.Id, l.CopyDimensions, N'{DocumentNumber}'
+FROM @ReturnLines AS l
+JOIN @ReturnModel AS n ON 1 = 1
+JOIN fin.PostingModel AS pm ON pm.EventType = n.EventType
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = l.DefaultCode;
+
+-- Confirmarea prestarii (A4 4.9): componenta Expense a NIR-ului, „6xx = 408” (cheltuiala dupa articol, pe centrul de cost al liniei; CopyDimensions ca la factura).
+-- Liniile se adauga si modelelor create inainte (MIG-06), doar daca varianta standard nu are inca o linie Expense, cu numere dupa ultima linie existenta.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id) + x.Offset, 'Expense', NULL, x.Side, x.AccountKey, a.Id,
+       x.CopyDimensions, N'{DocumentNumber}'
+FROM (VALUES (1, 1, 'Expense', N'628', 60), (2, 2, 'GoodsReceivedNotInvoiced', N'408', 0)) AS x (Offset, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType IN ('ReceptieNIRValidata', 'ReceptieNIRStornata')
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'Expense');

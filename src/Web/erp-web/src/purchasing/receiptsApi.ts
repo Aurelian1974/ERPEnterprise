@@ -13,6 +13,7 @@ export type ReceiptLine = components['schemas']['GoodsReceiptLineDto'];
 export type ReceiptTracking = components['schemas']['ReceiptTrackingDto'];
 export type ReceiptDiscrepancy = components['schemas']['ReceiptDiscrepancyDto'];
 export type ReceiptReport = components['schemas']['ReceiptReportDto'];
+export type ReceiptRetailView = components['schemas']['ReceiptRetailView'];
 export type ReceiptReportMember = components['schemas']['ReceiptReportMemberDto'];
 export type CommitteeMember = components['schemas']['ReceiptCommitteeMemberDto'];
 export type DiscrepancyInput = components['schemas']['DiscrepancyDecisionInput'];
@@ -73,6 +74,15 @@ export function useReceipt(id: number | undefined) {
   });
 }
 
+/** Vederea la amănunt a NIR-ului (A4 4.8): goală în gestiunile la cost. */
+export function useReceiptRetail(id: number | undefined) {
+  return useQuery({
+    queryKey: [...receiptKeys.detail(id ?? 0), 'retail'] as const,
+    enabled: id !== undefined,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/receipts/{id}/retail', { params: { path: { id: id ?? 0 } }, signal })),
+  });
+}
+
 export function useReceiptReport(id: number | undefined, enabled: boolean) {
   return useQuery({
     queryKey: receiptKeys.report(id ?? 0),
@@ -114,8 +124,8 @@ export const receiptApi = {
   async generate(transactionTypeId: number, picks: GenerationPickBody[], receiptDate: string | null) {
     return unwrap(await api.POST('/api/purchasing/receipts/generate', { body: { transactionTypeId, picks, receiptDate, warehouseId: null } }));
   },
-  async validate(id: number) {
-    return unwrap(await api.POST('/api/purchasing/receipts/{id}/validate', { params: { path: { id } } }));
+  async validate(id: number, confirmNegativeMarkup = false) {
+    return unwrap(await api.POST('/api/purchasing/receipts/{id}/validate', { params: { path: { id }, query: { confirmNegativeMarkup } } }));
   },
   async cancel(id: number) {
     return unwrap(await api.POST('/api/purchasing/receipts/{id}/cancel', { params: { path: { id } } }));

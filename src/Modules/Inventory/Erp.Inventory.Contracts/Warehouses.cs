@@ -99,6 +99,15 @@ public interface IStockPolicyProvider
 public sealed record DepotDto(int Id, int CompanyId, string Code, string Name, int LocationId, int? DefaultWarehouseId, IReadOnlyList<int> WarehouseIds,
     bool IsBlocked, bool IsActive);
 
+/// <summary>
+/// Prețurile cu amănuntul (cu TVA) ale unei gestiuni la preț cu amănuntul (S3 3.7, inv.RetailPrice), la o dată: cel mai recent preț valabil pe variantă. Achizițiile
+/// arată pe NIR valoarea la amănunt și adaosul înainte de validare (A4 4.8); variantele fără preț lipsesc din rezultat (validarea le refuză, 54008).
+/// </summary>
+public interface IRetailPriceReader
+{
+    Task<IReadOnlyDictionary<int, decimal>> GetPricesAsync(int warehouseId, IReadOnlyCollection<int> itemVariantIds, DateOnly onDate, CancellationToken ct);
+}
+
 /// <summary>Gestiunile pentru celelalte module (S1 6): Vanzari, Achizitii, Productie, POS, WMS.</summary>
 public interface IWarehouseLookup
 {

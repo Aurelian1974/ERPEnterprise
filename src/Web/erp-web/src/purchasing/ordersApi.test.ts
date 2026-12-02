@@ -87,7 +87,7 @@ describe('setările A3 ale firmei', () => {
     allowInvoiceWithReceipt: true, receiptTolerancePct: 2, underDeliveryAutoClosePct: 0, requiresOrder: 1, requiresOrderAboveAmount: null, blindReceipt: false,
     receiptDateRule: 1, priceVarianceTolerancePct: 0.5, priceVarianceToleranceAmount: 10, qtyVarianceTolerancePct: 0, eInvoiceAutoMatch: true, eInvoiceAutoLearn: true,
     eInvoiceAutoDraft: false, defaultReceiptWarehouseId: null, orderPdfTemplateId: null, rowVersion: 'AAA=', orderConfirmationRequired: false,
-    orderConfirmationReminderDays: 2, overdueReminderDays: 1, orderReapprovalTolerancePct: 0, orderSendMode: 1,
+    orderConfirmationReminderDays: 2, overdueReminderDays: 1, orderReapprovalTolerancePct: 0, orderSendMode: 1, receiveServicesOnReceipt: false,
   };
 
   it('toleranța de reaprobare e între 0 și 100, iar zilele sunt numere întregi', () => {

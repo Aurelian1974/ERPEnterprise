@@ -23,6 +23,18 @@ internal static class ReceiptErrors
 }
 
 /// <summary>Gestiunea unui NIR: din firma curentă, activă și neblocată (A4 3.2, 53302).</summary>
+/// <summary>Luna contabilă a documentelor de recepție (P4): închisă = refuz, cu același cod ca pipeline-ul Nucleului.</summary>
+internal static class ReceiptPeriods
+{
+    public static async Task EnsureOpenAsync(IPeriodLock periods, int companyId, DateOnly date, CancellationToken ct)
+    {
+        if (await periods.IsClosedAsync(companyId, date, ct).ConfigureAwait(false))
+        {
+            throw ErpException.Conflict(CoreErrorCodes.PeriodClosed, $"Luna datei {date:dd.MM.yyyy} este închisă.");
+        }
+    }
+}
+
 internal static class ReceiptWarehouses
 {
     /// <summary>Gestiunea de recepție: a firmei, activă, neblocată și permisă utilizatorului (DimensionScope, A4 8).</summary>

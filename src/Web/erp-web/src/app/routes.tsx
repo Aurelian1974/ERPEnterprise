@@ -88,6 +88,7 @@ import { OrderRevisionsPage } from '../purchasing/OrderRevisionsPage';
 import { PurchaseReceiptsPage } from '../purchasing/ReceiptsPage';
 import { ReceiptPage } from '../purchasing/ReceiptPage';
 import { ReceiptPrintPage } from '../purchasing/ReceiptPrintPage';
+import { ReturnPage, ReturnsPage } from '../purchasing/ReturnPage';
 import { DeliveryNotePage } from '../purchasing/DeliveryNotePage';
 import { NewManualNotePage, NewManualReceiptPage } from '../purchasing/ManualDocPages';
 import { NotFoundPage } from './NotFoundPage';
@@ -210,6 +211,8 @@ export const routes = [
       { path: 'achizitii/receptii/avize/:id', element: <DeliveryNotePage /> },
       { path: 'achizitii/receptii/:id', element: <ReceiptPage /> },
       { path: 'achizitii/receptii/:id/tipar', element: <ReceiptPrintPage /> },
+      { path: 'achizitii/retururi', element: <ReturnsPage /> },
+      { path: 'achizitii/retururi/:id', element: <ReturnPage /> },
       { path: 'achizitii/furnizori/catalog', element: <CatalogPage /> },
       { path: 'achizitii/furnizori/preturi', element: <PricesPage /> },
       { path: 'nomenclatoare/articole', element: <ItemsPage /> },

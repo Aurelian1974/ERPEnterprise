@@ -229,8 +229,8 @@ internal sealed class SaveGoodsReceiptHandler(IGoodsReceiptStore store, ReceiptL
 }
 
 internal sealed class GenerateGoodsReceiptHandler(IGoodsReceiptStore store, GoodsReceiptBuilder builder, ReceiptLinker linker, SourceStateRefresher refresher, IDocumentLinkService links,
-    IPrecisionService precision, IPurchaseOrderStore orders, IWarehouseLookup warehouses, ReceiptDiscrepancyService discrepancies, ICurrentContext context, TimeProvider time,
-    IAuditScope audit)
+    IPrecisionService precision, IPurchaseOrderStore orders, IWarehouseLookup warehouses, ReceiptDiscrepancyService discrepancies, IPurchaseSettingsProvider settingsProvider,
+    ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<GenerateGoodsReceipt, IReadOnlyList<GoodsReceiptSaved>>
 {
     public async Task<IReadOnlyList<GoodsReceiptSaved>> Handle(GenerateGoodsReceipt request, CancellationToken cancellationToken)
@@ -259,9 +259,20 @@ internal sealed class GenerateGoodsReceiptHandler(IGoodsReceiptStore store, Good
             throw new ErpException(ErpErrorKind.Validation, PurchaseReceiptErrorCodes.ReceiptMixedSources, "NIR-ul preia surse ale unui singur furnizor și într-o singură monedă.");
         }
 
-        if (chosen.Any(c => !c.Row.IsStockable))
+        // Serviciile (A4 4.9): implicit le consumă factura; cu ReceiveServicesOnReceipt se confirmă prestarea pe un NIR doar de servicii, separat de marfă.
+        var services = chosen.Count(c => !c.Row.IsStockable);
+        if (services > 0)
         {
-            throw new ErpException(ErpErrorKind.Validation, PurchaseReceiptErrorCodes.ReceiptServiceNotAllowed, "O linie aleasă e de serviciu; serviciile se confirmă pe factură.");
+            if (!(await settingsProvider.GetAsync(companyId, cancellationToken).ConfigureAwait(false)).ReceiveServicesOnReceipt)
+            {
+                throw new ErpException(ErpErrorKind.Validation, PurchaseReceiptErrorCodes.ReceiptServiceNotAllowed, "O linie aleasă e de serviciu; serviciile se confirmă pe factură.");
+            }
+
+            if (services != chosen.Count)
+            {
+                throw new ErpException(ErpErrorKind.Validation, PurchaseReceiptErrorCodes.ReceiptMixedSources,
+                    "Confirmarea prestării (servicii) se face pe un NIR separat de marfă.");
+            }
         }
 
         var partnerId = chosen[0].Row.PartnerId;
@@ -342,8 +353,8 @@ internal sealed class GenerateGoodsReceiptHandler(IGoodsReceiptStore store, Good
 
 internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, SourceStateRefresher refresher, IDocumentLinkService links, IStockLedger ledger,
     INumberSeriesService numbers, IPurchaseSettingsProvider settingsProvider, IWarehouseLookup warehouses, IOutbox outbox, ReceiptDiscrepancyService discrepancies,
-    IReceiptCommitteeStore committees, IEnumerable<IStockPolicyProvider> policies, ICurrentContext context, TimeProvider time, IAuditScope audit)
-    : ICommandHandler<ValidateGoodsReceipt, GoodsReceiptValidated>
+    IReceiptCommitteeStore committees, IEnumerable<IStockPolicyProvider> policies, IPeriodLock periods, ReceiptRetailService retail, ICurrentContext context, TimeProvider time,
+    IAuditScope audit) : ICommandHandler<ValidateGoodsReceipt, GoodsReceiptValidated>
 {
     private const string MovementType = "RECEIPT_PURCHASE";
 
@@ -379,6 +390,16 @@ internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, Sour
             throw new ErpException(ErpErrorKind.Conflict, PurchaseReceiptErrorCodes.ReceiptExchangeRateMissing, "NIR-ul în valută nu are curs BNR la data recepției.");
         }
 
+        // Luna închisă se refuză aici, nu doar în Stocuri: fără Stocuri licențiate nu se scrie nicio mișcare (A4 4.12), iar nota ar ajunge târziu la contare.
+        await ReceiptPeriods.EnsureOpenAsync(periods, companyId, h.AccountingDate, cancellationToken).ConfigureAwait(false);
+        // Gestiunea la preț cu amănuntul (A4 4.8): adaosul negativ nu blochează, dar cere confirmarea explicită; prețul lipsă îl refuză Stocurile (54008).
+        var retailView = await retail.ComputeAsync(detail, cancellationToken).ConfigureAwait(false);
+        if (retailView.IsRetail && !request.ConfirmNegativeMarkup && retailView.Lines.Any(l => !l.MissingPrice && l.Markup < 0m))
+        {
+            throw new ErpException(ErpErrorKind.Conflict, ReceiptRetailRules.NegativeMarkup,
+                "O linie are adaosul negativ (prețul de vânzare fără TVA sub cost); confirmați validarea sau corectați prețul.");
+        }
+
         var number = (await numbers.NextAsync(companyId, PurchaseDocumentTypes.GoodsReceipt, h.ReceiptDate, cancellationToken).ConfigureAwait(false)).Formatted;
         await store.ValidateAsync(companyId, h.Id, number, OrderDays.Today(time), context.UserId, cancellationToken).ConfigureAwait(false);
         if (report is not null)
@@ -412,7 +433,7 @@ internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, Sour
         var h = detail.Header;
         if (ledger.IsEnabled && policies.FirstOrDefault() is { } provider)
         {
-            var accepted = detail.Lines.Where(l => l.AcceptedQty > 0m).ToList();
+            var accepted = detail.Lines.Where(l => l.AcceptedQty > 0m && l.IsStockable).ToList();
             var policy = await provider.GetManyAsync(h.WarehouseId, [.. accepted.Select(l => l.ItemVariantId).Distinct()], ct).ConfigureAwait(false);
             var tracking = detail.Tracking.ToLookup(t => t.LineId);
             foreach (var line in accepted)
@@ -457,7 +478,8 @@ internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, Sour
         var h = detail.Header;
         var tracking = detail.Tracking.ToLookup(t => t.LineId);
         var lines = new List<StockMovementRequest>();
-        foreach (var line in detail.Lines.Where(l => l.AcceptedQty > 0m))
+        // Liniile de servicii (confirmarea prestării, A4 4.9) nu mișcă stocul.
+        foreach (var line in detail.Lines.Where(l => l.AcceptedQty > 0m && l.IsStockable))
         {
             foreach (var t in tracking[line.Id])
             {
@@ -566,7 +588,7 @@ internal sealed class CancelGoodsReceiptHandler(IGoodsReceiptStore store, IDocum
 /// Un NIR cu factură legată (53310) sau cu retur (53311) nu se mai storneaza; fara Stocuri licentiat nu se scrie nicio miscare.
 /// </summary>
 internal sealed class ReverseGoodsReceiptHandler(IGoodsReceiptStore store, IDocumentLinkService links, IStockLedger ledger, INumberSeriesService numbers, SourceStateRefresher refresher,
-    ReceiptWarehouseAccess access, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    ReceiptWarehouseAccess access, IPeriodLock periods, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<ReverseGoodsReceipt, GoodsReceiptReversed>
 {
     public async Task<GoodsReceiptReversed> Handle(ReverseGoodsReceipt request, CancellationToken cancellationToken)
@@ -582,6 +604,7 @@ internal sealed class ReverseGoodsReceiptHandler(IGoodsReceiptStore store, IDocu
 
         var today = OrderDays.Today(time);
         var date = request.ReversalDate ?? today;
+        await ReceiptPeriods.EnsureOpenAsync(periods, companyId, date, cancellationToken).ConfigureAwait(false);
         var number = (await numbers.NextAsync(companyId, PurchaseDocumentTypes.GoodsReceipt, date, cancellationToken).ConfigureAwait(false)).Formatted;
         var written = await store.ReverseAsync(companyId, h.Id, request.LineIds, number, date, today, request.Reason, context.UserId, cancellationToken).ConfigureAwait(false);
         var pickedLines = written.LineMap.Keys.ToHashSet();

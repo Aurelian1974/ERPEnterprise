@@ -10,13 +10,15 @@ import { t } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { isoToRo } from '../partners/partnerModel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
+import { transactionApi } from '../transactions/transactionsApi';
+import { RETURN_STATUS_LABEL, RETURN_STATUS_PILL, returnApi, returnKeys, returnLabel, returnPicks, useReturns } from './returnsApi';
 import { dateTimeText } from './OrderPage';
 import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { parseDecimal, problemText } from './purchasingApi';
 import {
   DECISION_LABEL, DISCREPANCY_LABEL, Decision, ROLE_LABEL, ReceiptStatus, Role, STATUS_LABEL, STATUS_PILL, canPrint, hasDifference, isCounting, isEditable,
-  acceptedOf, acceptedValue, qtyPatch, receiptApi, receiptKeys, receiptLabel, useReceipt, useReceiptCommittee, useReceiptReport,
+  acceptedOf, acceptedValue, qtyPatch, receiptApi, receiptKeys, receiptLabel, useReceipt, useReceiptCommittee, useReceiptReport, useReceiptRetail, type ReceiptRetailView,
   type DiscrepancyInput, type ReceiptDetail, type ReceiptLine, type ReceiptReportMember, type ReceiptTrackingInput, type SaveReceipt,
 } from './receiptsApi';
 
@@ -95,13 +97,19 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
   const { notify } = useNotifier();
   const user = useCurrentUser();
   const warehouses = useWarehouses('');
+  const returns = useReturns(h.status === ReceiptStatus.validated ? h.id : -1);
   const can = (permission: string) => user.data?.permissions.includes(permission) ?? false;
   const editable = isEditable(h) && can('Purch.Receipt.Edit');
   const counting = isCounting(h);
+  const retail = useReceiptRetail(counting ? undefined : h.id);
+  const [confirmMarkup, setConfirmMarkup] = useState(false);
   const [tab, setTab] = useState<Tab>('lines');
   const [drafts, setDrafts] = useState<Record<number, LineDraft>>({});
   const [recount, setRecount] = useState<ReadonlySet<number>>(new Set());
   const [reversing, setReversing] = useState(false);
+  const [returning, setReturning] = useState(false);
+  const [returnQty, setReturnQty] = useState<Record<number, string>>({});
+  const [returnReason, setReturnReason] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -130,6 +138,18 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
   const saveThen = (next: () => Promise<unknown>) => async () => { if (dirty) await save(); await next(); };
 
   const diffLines = receipt.lines.filter((l) => hasDifference(l));
+  const returnable = receipt.lines.filter((l) => l.acceptedQty > 0 && !l.isReversed);
+  const picks = returnPicks(h.id, returnable, returnQty);
+  // Returul din NIR (A4 4.11): tranzactia din surse a utilizatorului (implicita lui, altfel prima RT-NIR), cantitatile alese pe linii si motivul.
+  const createReturn = async () => {
+    const transactions = await transactionApi.forDocument('Purchasing.SupplierReturn', new AbortController().signal);
+    const fromReceipt = transactions.filter((x) => x.mode === 2);
+    const transaction = fromReceipt.find((x) => x.isDefault) ?? fromReceipt[0];
+    if (transaction === undefined) throw new Error(t('purch.return.noTransaction'));
+    const saved = await returnApi.generate(transaction.id, picks, returnReason);
+    await queryClient.invalidateQueries({ queryKey: returnKeys.all });
+    void navigate(`/achizitii/retururi/${saved.id}`);
+  };
   const canRecount = counting === false && h.isBlind && !h.recountUsed && h.status === ReceiptStatus.draft && diffLines.length > 0;
 
   return (
@@ -141,6 +161,7 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
           <div className="sub2">
             {h.partnerName} <span className={STATUS_PILL[h.status] ?? 'pill'}>{t(STATUS_LABEL[h.status] ?? 'purch.receipt.status.1')}</span>
             {h.isReversal && <> <span className="pill off">{t('purch.receipt.isReversal')}</span></>}
+            {receipt.lines.length > 0 && receipt.lines.every((l) => !l.isStockable) && <> <span className="pill info">{t('purch.receipt.serviceConfirmation')}</span></>}
           </div>
         </div>
       </div>
@@ -174,11 +195,14 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
             </button>
           )}
           {h.status === ReceiptStatus.draft && can('Purch.Receipt.Validate') && (
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void run(saveThen(() => receiptApi.validate(h.id)), t('purch.receipt.validated'))}>{t('purch.receipt.act.validate')}</button>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => void run(saveThen(() => receiptApi.validate(h.id, confirmMarkup)), t('purch.receipt.validated'))}>{t('purch.receipt.act.validate')}</button>
           )}
           {canPrint(h) && <Link className="btn" to={`/achizitii/receptii/${h.id}/tipar`}>{t('purch.receipt.act.print')}</Link>}
           {h.status === ReceiptStatus.validated && !h.isReversal && can('Purch.Receipt.Reverse') && (
             <button type="button" className="btn" disabled={busy} onClick={() => setReversing(true)}>{t('purch.receipt.act.reverse')}</button>
+          )}
+          {h.status === ReceiptStatus.validated && !h.isReversal && can('Purch.Return.Edit') && (
+            <button type="button" className="btn" disabled={busy} onClick={() => setReturning(true)}>{t('purch.receipt.act.return')}</button>
           )}
           {isEditable(h) && can('Purch.Receipt.Edit') && (
             <button type="button" className="btn danger" disabled={busy}
@@ -197,6 +221,48 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
             </div>
             <p className="muted small">{t('purch.receipt.reverse.note')}</p>
           </div>
+        )}
+        {retail.data?.isRetail === true && <RetailPanel view={retail.data} receipt={receipt} draft={h.status === ReceiptStatus.draft} confirm={confirmMarkup} onConfirm={setConfirmMarkup} />}
+        {returning && (
+          <div className="banner warn reason-form">
+            <table className="simple">
+              <thead>
+                <tr>
+                  <th scope="col">{t('purch.receipt.col.item')}</th><th scope="col">{t('purch.receipt.col.uom')}</th>
+                  <th scope="col" className="num">{t('purch.return.col.received')}</th><th scope="col" className="num">{t('purch.return.col.qty')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {returnable.map((l) => (
+                  <tr key={l.id}>
+                    <td><strong>{l.variantCode}</strong> {l.variantName}</td><td>{l.uomCode}</td><td className="num">{qtyText(l.acceptedQty)}</td>
+                    <td className="num">
+                      <input className="cell-input num" inputMode="decimal" aria-label={t('purch.return.qtyOf', { item: l.variantCode })} value={returnQty[l.id] ?? ''}
+                        onChange={(e) => setReturnQty({ ...returnQty, [l.id]: e.target.value })} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <label className="stacked">{t('purch.return.reasonLabel')}
+              <textarea className="cell-input" rows={2} value={returnReason} maxLength={500} onChange={(e) => setReturnReason(e.target.value)} />
+            </label>
+            <div className="actions">
+              <button type="button" className="btn" disabled={busy} onClick={() => setReturning(false)}>{t('common.cancel')}</button>
+              <button type="button" className="btn primary" disabled={busy || picks.length === 0 || returnReason.trim() === ''}
+                onClick={() => void run(createReturn, t('purch.return.created'))}>{t('purch.return.act.create')}</button>
+            </div>
+          </div>
+        )}
+        {returns.data !== undefined && returns.data.length > 0 && (
+          <p className="small">
+            {t('purch.return.linked')}: {returns.data.map((r, i) => (
+              <span key={r.id}>
+                {i > 0 && ', '}<Link to={`/achizitii/retururi/${r.id}`}>{returnLabel(r.number, r.id)}</Link>{' '}
+                <span className={RETURN_STATUS_PILL[r.status] ?? 'pill'}>{t(RETURN_STATUS_LABEL[r.status] ?? 'purch.return.status.1')}</span>
+              </span>
+            ))}
+          </p>
         )}
       </section>
 
@@ -472,5 +538,53 @@ function ReportTab({ receipt, editable, run, busy }: {
       )}
       <p className="muted small">{t('purch.receipt.report.note')}</p>
     </>
+  );
+}
+
+/** Gestiunea la preț cu amănuntul (A4 4.8): prețul de vânzare cu TVA, valoarea, TVA-ul inclus și adaosul pe linie; adaosul negativ cere confirmarea la validare. */
+function RetailPanel({ view, receipt, draft, confirm, onConfirm }: {
+  readonly view: ReceiptRetailView; readonly receipt: ReceiptDetail; readonly draft: boolean; readonly confirm: boolean; readonly onConfirm: (value: boolean) => void;
+}) {
+  const negative = view.lines.some((l) => !l.missingPrice && l.markup < 0);
+  const line = (id: number) => receipt.lines.find((l) => l.id === id);
+  return (
+    <div className="retail-panel">
+      <h2 className="section-title">{t('purch.receipt.retail.title')}</h2>
+      <table className="simple">
+        <thead>
+          <tr>
+            <th scope="col">{t('purch.receipt.col.item')}</th><th scope="col" className="num">{t('purch.receipt.retail.price')}</th>
+            <th scope="col" className="num">{t('purch.receipt.retail.amount')}</th><th scope="col" className="num">{t('purch.receipt.retail.vat')}</th>
+            <th scope="col" className="num">{t('purch.receipt.retail.markup')}</th><th scope="col" className="num">%</th>
+          </tr>
+        </thead>
+        <tbody>
+          {view.lines.map((l) => (
+            <tr key={l.lineId} className={l.missingPrice || l.markup < 0 ? 'row-warn' : ''}>
+              <td><strong>{line(l.lineId)?.variantCode}</strong> {line(l.lineId)?.variantName}</td>
+              {l.missingPrice
+                ? <td colSpan={5}>{t('purch.receipt.retail.missing')}</td>
+                : <>
+                    <td className="num">{priceText(l.retailPrice ?? 0)}</td><td className="num">{moneyText(l.retailAmount)}</td>
+                    <td className="num">{moneyText(l.retailVatAmount)}</td><td className="num">{moneyText(l.markup)}</td>
+                    <td className="num">{l.markupPct === null ? '—' : moneyText(l.markupPct)}</td>
+                  </>}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">{t('purch.receipt.retail.total')}</th><td /><td className="num">{moneyText(view.retailAmount)}</td>
+            <td className="num">{moneyText(view.retailVatAmount)}</td><td className="num">{moneyText(view.markup)}</td>
+            <td className="num">{view.markupPct === null ? '—' : moneyText(view.markupPct)}</td>
+          </tr>
+        </tfoot>
+      </table>
+      {draft && negative && (
+        <label className="check banner warn">
+          <input type="checkbox" checked={confirm} onChange={(e) => onConfirm(e.target.checked)} /> {t('purch.receipt.retail.confirm')}
+        </label>
+      )}
+    </div>
   );
 }

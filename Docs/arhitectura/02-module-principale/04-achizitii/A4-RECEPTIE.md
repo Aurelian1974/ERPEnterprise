@@ -582,7 +582,7 @@ Ce s-a livrat și precizările față de schiță (pentru A4.3–A4.4 și A5):
 7. **Setările** (`GetReceiptSettings`, `SaveReceiptSettings`) sunt o pereche separată de `SavePurchaseSettings`, fără versiune de rând (ultima salvare câștigă).
 8. **Teste**: `ReceiptCountingIntegrationTests` (A4-A3, A4-A4 cu PV și trimitere, A4-A5 cu urmărirea și termenul scurt) și `ReceiptCountingRulesTests`. Un test A4.1 (lipsa reclamată la `NIR-AV`) oprește comisia, fiindcă lipsa reclamată o cere implicit.
 
-## Nota de implementare A4.3 (02.12.2026) — în lucru: stornarea NIR-ului livrată
+## Nota de implementare A4.3 (02.12.2026)
 
 Livrat până acum (4.10, decizia 13, criteriul A4-A8):
 
@@ -592,7 +592,27 @@ Livrat până acum (4.10, decizia 13, criteriul A4-A8):
 4. **Efecte asupra citirilor**: `usp_GoodsReceipt_Source` expune `Qty = 0` pe liniile stornate și nu mai arată NIR-urile de stornare ca surse; `usp_ReceivedNotInvoiced` scade liniile stornate de la data NIR-ului de stornare.
 5. **Teste**: `GoodsReceiptReversalIntegrationTests` (stocul stornat, comanda redeschisă, `53310`, `53311`, stornarea parțială).
 
-**Nefăcut, urmează la A4.3** (nu sunt începute): (1) returul la furnizor (4.11, A4-A9) — cere întâi „costul impus al ieșirii” în `CostEngine`-ul Stocurilor (precizarea S3, decizia 14): `InboundUnitCost` e citit acum doar pe intrări, deci `RT 0031` n-ar ieși la costul NIR-ului dacă CMP-ul gestiunii e altul; (2) verificarea UIT (`53322`, `TransportUitCheck`) — nu există marcaj e-Transport pe articol, rămâne deoparte până apare; (3) recepția la amănunt (4.8, A4-A7); (4) confirmarea serviciilor (4.9).
+**Returul la furnizor** (4.11, A4-A9), livrat ulterior în A4.3:
+
+6. **Schema** (migrarea `2026.12.115`): `purch.SupplierReturn` și `purch.SupplierReturnLine`. Linia din NIR (`RT-NIR`) e un rând de urmărire al liniei NIR-ului (`SourceTrackingId`), deci lotul și seria vin din NIR, cu prețul și costul liniei NIR-ului; cantitatea returnată dintr-un rând (ciorne și validate) nu-l depășește (`53318`). Motivul e `ReasonId` (nomenclatorul Nucleului) sau text liber, cel puțin unul (`53320`).
+7. **Comenzile**: `GenerateSupplierReturn` (asistentul, picks pe liniile NIR-ului; cantitatea se împarte pe loturile liniei, în ordine), `SaveSupplierReturn` (ciorna; returul manual `RT-MAN` cere `Purch.Return.Manual` și o tranzacție cu linii manuale), `ValidateSupplierReturn` (numărul `RT`, mișcarea `RETURN_TO_SUPPLIER`, legăturile `RETURN` active, `ReturFurnizorValidat`), `CancelSupplierReturn`; rutele `/api/purchasing/returns`. Luna închisă se refuză la validare și fără Stocuri licențiate (`IPeriodLock`). Seria `RT` lipsă se creează la validare (`usp_PurchaseSettings_Ensure`), pentru firmele activate înainte de retur.
+8. **Costul impus** (precizarea S3, decizia 14): liniile din NIR ies cu `InboundUnitCost` = costul liniei NIR-ului; `CostEngine` îl aplică doar pe `RETURN_TO_SUPPLIER` (la CMP ca intrare negativă, la straturi cu diferența ca ajustare de recalculare, Kind 1), și la recalculare. Stratul NIR-ului se alege prin cheia de cost (lotul); fără lot, straturile în ordinea metodei. Linia manuală iese la costul metodei.
+9. **Contarea**: ieșirea din stoc o contează mișcarea (`408 = 371`); `ReturFurnizorValidat` trimite TVA-ul liniilor NIR încă nefacturate (`408 = 4428`, componenta `Vat`, în proporția cantității nefacturate) și, fără Stocuri, marfa (`StockDirect`); modelul de contare e în `17_PurchasingPostingModels.sql`. Consumatorii contabili ai Achizițiilor (`PostReceiptEvents`, `PostReceiptReversalEvents`, `PostReturnEvents`) sunt acum înregistrați în `Erp.Worker` (lipseau, deci NIR-urile nu se contau în producție).
+10. **Precizare în Stocuri** (S2 regula 6): unicitatea sursei mișcării include tipul documentului (`2026.12.116`), iar rezolvarea loturilor și reluarea compară și tipul: linia unui retur cu același Id ca rândul unui NIR primea mișcarea NIR-ului.
+11. **Ecranele**: pe NIR-ul validat „Retur la furnizor” (cantitatea pe linii și motivul), fișa returului `/achizitii/retururi/:id` (cantitățile în ciornă, validarea, anularea, drumul documentului) și lista `/achizitii/retururi` (meniul Achiziții). Teste: `SupplierReturnIntegrationTests`, `CostEngineTests` (costul impus), `returnsApi.test.ts`, E2E `purchasing-return.spec.ts`. Rămân: tipărirea ca aviz de însoțire și trimiterea pe email, retururile clienților destinate furnizorului (V6).
+
+**Recepția la amănunt** (4.8, A4-A7, decizia 11), livrată ulterior în A4.3:
+
+12. **Vederea la amănunt** (`GetReceiptRetailView`, `GET /receipts/{id}/retail`): în gestiunile cu `ValuationBasis = 2`, pe fiecare linie acceptată prețul de vânzare cu TVA din lista gestiunii la data recepției (contractul nou al Stocurilor `IRetailPriceReader`, peste `inv.RetailPrice`), valoarea la amănunt, TVA-ul inclus (după cota liniei), adaosul în lei și procente față de valoarea netă în lei; varianta fără preț e marcată (`MissingPrice`), iar validarea o refuză prin Stocuri (`54008`). Formulele sunt cele ale înregistrării mișcării, deci exemplul NIR 4492 dă 1.076,40 / 106,67 / 453,73 / 87,93%.
+13. **Adaosul negativ** cere confirmarea explicită: `ValidateGoodsReceipt(Id, ConfirmNegativeMarkup)` (`?confirmNegativeMarkup=true`), altfel `PURCH_RECEIPT_NEGATIVE_MARKUP` (409, aruncat de handler). Fișa NIR-ului arată secțiunea „La amănunt” și bifa de confirmare. Teste: `RetailReceiptIntegrationTests`. Rămâne formularul tipărit a4-05 în varianta la amănunt.
+14. **Luna închisă** se verifică acum și la validarea și stornarea NIR-ului (`IPeriodLock`), nu doar în Stocuri: fără Stocuri licențiate nota ajungea abia la contare.
+
+**Confirmarea prestării** (4.9), livrată ulterior în A4.3:
+
+15. **Setarea** `PurchaseSettings.ReceiveServicesOnReceipt` (migrarea `2026.12.117`, implicit 0; bifa „Confirmarea serviciilor pe NIR” din Configurare › Achiziții). Cu 1, generarea NIR-ului din comandă acceptă liniile de servicii, dar numai pe un NIR doar de servicii (amestecul cu marfa: `PURCH_RECEIPT_MIXED_SOURCES`); cu 0 rămâne `PURCH_RECEIPT_SERVICE_NOT_ALLOWED`. În locul filtrului `SERVICE_LINES_ONLY` pe o copie a tranzacției decide setarea, cu aceeași tranzacție `NIR-CF`: confirmarea se recunoaște după linii (toate nestocabile, `IsStockable` pe linia NIR-ului).
+16. **Validarea**: liniile de servicii nu mișcă stocul și nu cer urmărire după modelul articolului; blocul contabil al `ReceptieNIRValidata` trimite cheltuiala (componenta `Expense`, `628 = 408` implicit, pe centrul de cost al liniei) și TVA-ul nefacturat. Liniile `Expense` se adaugă idempotent și modelelor `ReceptieNIRValidata` / `ReceptieNIRStornata` deja create. Teste: `ServiceConfirmationIntegrationTests`.
+
+**Nefăcut în A4.3**: verificarea UIT (`53322`, `TransportUitCheck`) — nu există marcaj e-Transport pe articol, rămâne deoparte până apare.
 
 ## Nota de implementare A4.4 (02.12.2026) — parțial
 
@@ -604,4 +624,4 @@ Ecranele livrate: `a4-01` (`/achizitii/receptii`), fișa NIR-ului pentru `a4-02`
 2. **Tranzacția documentelor create direct** (avizul și NIR-ul manual): manuală, a firmei, pe tipul documentului și permisă rolurilor utilizatorului (Nucleu 3.6, aceleași coduri ca generarea: `CORE_TRANSACTION_NOT_ALLOWED`, `CORE_SOURCE_TYPE_NOT_ALLOWED`); fără alegere, implicita utilizatorului. Înainte, salvarea directă nu verifica drepturile pe roluri (`ManualTransactions`).
 3. **Setările recepției** (`GetReceiptSettings` / `SaveReceiptSettings`) au `RowVersion`, a rândului de setări al firmei, comună cu Configurare › Achiziții: ambele ecrane scriu `BlindReceipt`, deci a doua salvare cu versiunea veche e refuzată (`53014`). Citirea inițializează firma ca setările generale; salvarea întoarce versiunea nouă.
 4. **Comisia de recepție**: salvările simultane ale aceleiași comisii se serializează (blocarea membrilor gestiunii), fără cheie dublă.
-5. Rămas: fără Stocuri licențiate, validarea NIR-ului nu scrie mișcări, deci perioada închisă o verifică doar Finanțele la contare.
+5. Luna închisă: validarea NIR-ului și a returului o verifică acum direct (`IPeriodLock`), și fără Stocuri licențiate (A4.3, punctul 14).
