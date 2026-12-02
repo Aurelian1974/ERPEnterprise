@@ -67,6 +67,8 @@ export const priceApi = {
 export interface LineDraft {
   readonly key: number;
   readonly itemVariantId: number | null;
+  /** Articolul variantei alese (pentru setul de UM); gol la liniile citite din server. */
+  readonly itemId: number | null;
   readonly variantLabel: string;
   readonly uomId: number | null;
   readonly minQty: string;
@@ -100,7 +102,7 @@ let nextKey = 1;
 export const newKey = () => nextKey++;
 
 export const emptyLine = (): LineDraft => ({
-  key: newKey(), itemVariantId: null, variantLabel: '', uomId: null, minQty: '0', unitPrice: '', discountPct: '0', validFrom: null, validTo: null,
+  key: newKey(), itemVariantId: null, itemId: null, variantLabel: '', uomId: null, minQty: '0', unitPrice: '', discountPct: '0', validFrom: null, validTo: null,
 });
 
 export function newDraft(today: string): ListDraft {
@@ -121,7 +123,7 @@ export function draftOfList(detail: PriceListDetail): ListDraft {
       validFrom: h.validFrom, validTo: h.validTo ?? '', notes: h.notes ?? '', status: h.status, rowVersion: h.rowVersion,
     },
     lines: detail.lines.map((l) => ({
-      key: newKey(), itemVariantId: l.itemVariantId, variantLabel: `${l.variantCode} · ${l.variantName}`, uomId: l.uomId, minQty: text(l.minQty), unitPrice: text(l.unitPrice),
+      key: newKey(), itemVariantId: l.itemVariantId, itemId: null, variantLabel: `${l.variantCode} · ${l.variantName}`, uomId: l.uomId, minQty: text(l.minQty), unitPrice: text(l.unitPrice),
       discountPct: text(l.discountPct), validFrom: l.validFrom, validTo: l.validTo,
     })),
   };

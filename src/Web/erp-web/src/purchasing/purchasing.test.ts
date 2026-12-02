@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogStats, ItemSource, toSaveItem, validateItem, emptyItem, type SupplierItem } from './catalogApi';
+import { allowedUnits, catalogStats, ItemSource, toSaveItem, validateItem, emptyItem, type SupplierItem } from './catalogApi';
 import { copyOfList, draftOfList, newDraft, priceText, toSaveList, validateList, PriceListStatus, type PriceListDetail } from './pricesApi';
 import { decimalText, draftOfSettings, parseDecimal, settingsErrors, toSaveSettings, type PurchaseSettings } from './purchasingApi';
 import { groupTotals, LinkState, trailSteps, type DocumentTrail, type TrailLink } from './trailApi';
@@ -91,6 +91,13 @@ describe('catalogul furnizorului (a1-04)', () => {
     const ok = { ...emptyItem(), itemVariantId: 11, purchaseUomId: 2, supplierCode: 'X1', gtin: '5941234000123', countryOfOriginCode: 'ro', minOrderQty: '40,5' };
     expect(validateItem(ok)).toEqual({});
     expect(toSaveItem(ok, 7)).toMatchObject({ partnerId: 7, minOrderQty: 40.5, countryOfOriginCode: 'RO', source: ItemSource.manual, supplierName: null });
+  });
+
+  it('UM-urile propuse sunt cele din setul articolului; fără set, toate', () => {
+    const units = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    expect(allowedUnits(units, [2, 3], null)).toEqual([{ id: 2 }, { id: 3 }]);
+    expect(allowedUnits(units, [2], 1)).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(allowedUnits(units, undefined, null)).toHaveLength(3);
   });
 
   it('GTIN-ul și țara de origine greșite sunt erori', () => {

@@ -5,11 +5,11 @@ import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
-import { useItemLookups } from '../items/itemApi';
+import { useItem, useItemLookups } from '../items/itemApi';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
-  ItemSource, catalogApi, catalogKeys, catalogStats, draftOfItem, emptyItem, toSaveItem, useMatchRules, useSupplierItems, useSupplierTermsList, useUomMaps, validateItem,
+  ItemSource, allowedUnits, catalogApi, catalogKeys, catalogStats, draftOfItem, emptyItem, toSaveItem, useMatchRules, useSupplierItems, useSupplierTermsList, useUomMaps, validateItem,
   type ItemDraft, type MatchRule, type SupplierItem, type UomMap,
 } from './catalogApi';
 import { ImportRunner } from './ImportPanel';
@@ -115,7 +115,9 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const units = lookups.data?.units.filter((u) => u.isActive || u.id === draft?.purchaseUomId) ?? [];
+  const item = useItem(draft?.itemId ?? undefined);
+  const units = allowedUnits(lookups.data?.units.filter((u) => u.isActive || u.id === draft?.purchaseUomId) ?? [],
+    item.data?.uoms.map((u) => u.uomId), draft?.purchaseUomId ?? null);
   const errors = draft === undefined ? {} : validateItem(draft);
   const stats = catalogStats(items.data ?? []);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['purchasing', 'supplier-items'] });
@@ -229,7 +231,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
           <div className="form-grid">
             <label>{t('purch.cat.col.sku')}
               {draft.id === null
-                ? <VariantPicker value={draft.itemVariantId === null ? undefined : { id: draft.itemVariantId, label: draft.variantLabel }} onChange={(v) => set({ itemVariantId: v?.id ?? null, variantLabel: v?.label ?? '' })} />
+                ? <VariantPicker value={draft.itemVariantId === null ? undefined : { id: draft.itemVariantId, label: draft.variantLabel }} onChange={(v) => set({ itemVariantId: v?.id ?? null, itemId: v?.itemId ?? null, variantLabel: v?.label ?? '', purchaseUomId: null })} />
                 : <input className="cell-input" value={draft.variantLabel} readOnly disabled />}
               {shown('variant') && <span className="field-error" role="alert">{t('common.required')}</span>}
             </label>

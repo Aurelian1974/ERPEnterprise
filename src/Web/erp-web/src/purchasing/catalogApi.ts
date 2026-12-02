@@ -92,6 +92,8 @@ export const catalogApi = {
 export interface ItemDraft {
   readonly id: number | null;
   readonly itemVariantId: number | null;
+  /** Articolul variantei alese; din el vine setul de UM permis (53005). Gol la modificare: atunci se propun toate unitatile. */
+  readonly itemId: number | null;
   readonly variantLabel: string;
   readonly supplierCode: string;
   readonly supplierName: string;
@@ -109,7 +111,7 @@ export interface ItemDraft {
 }
 
 export const emptyItem = (): ItemDraft => ({
-  id: null, itemVariantId: null, variantLabel: '', supplierCode: '', supplierName: '', gtin: '', purchaseUomId: null, minOrderQty: '', orderMultiple: '',
+  id: null, itemVariantId: null, itemId: null, variantLabel: '', supplierCode: '', supplierName: '', gtin: '', purchaseUomId: null, minOrderQty: '', orderMultiple: '',
   leadTimeDays: '', isPreferred: false, allCompanies: false, countryOfOriginCode: '', source: ItemSource.manual, isActive: true, rowVersion: null,
 });
 
@@ -117,7 +119,7 @@ const text = (value: number | null) => (value === null ? '' : String(value).repl
 
 export function draftOfItem(i: SupplierItem): ItemDraft {
   return {
-    id: i.id, itemVariantId: i.itemVariantId, variantLabel: `${i.variantCode} · ${i.variantName}`, supplierCode: i.supplierCode ?? '', supplierName: i.supplierName ?? '',
+    id: i.id, itemVariantId: i.itemVariantId, itemId: null, variantLabel: `${i.variantCode} · ${i.variantName}`, supplierCode: i.supplierCode ?? '', supplierName: i.supplierName ?? '',
     gtin: i.gtin ?? '', purchaseUomId: i.purchaseUomId, minOrderQty: text(i.minOrderQty), orderMultiple: text(i.orderMultiple), leadTimeDays: i.leadTimeDays === null ? '' : String(i.leadTimeDays),
     isPreferred: i.isPreferred, allCompanies: i.companyId === null, countryOfOriginCode: i.countryOfOriginCode ?? '', source: i.source, isActive: i.isActive, rowVersion: i.rowVersion,
   };
@@ -158,4 +160,10 @@ export function catalogStats(items: readonly SupplierItem[]) {
     learned: active.filter((i) => i.source === ItemSource.learned).length,
     preferred: active.filter((i) => i.isPreferred).length,
   };
+}
+
+/** UM-urile de ales pentru un rand: cele din setul articolului (cu cea implicita de achizitie prima), altfel toate cele active. */
+export function allowedUnits<T extends { id: number }>(units: readonly T[], setUomIds: readonly number[] | undefined, keep: number | null): T[] {
+  if (setUomIds === undefined) return [...units];
+  return units.filter((u) => setUomIds.includes(u.id) || u.id === keep);
 }

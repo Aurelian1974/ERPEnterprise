@@ -6,11 +6,11 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
-import { useItemLookups } from '../items/itemApi';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
 import { ImportPanel } from './ImportPanel';
+import { UomSelect } from './UomSelect';
 import {
   PriceListStatus, copyOfList, draftOfList, emptyLine, hasErrors, newDraft, priceApi, priceKeys, priceText, qtyText, toSaveList, usePriceList, usePriceLists,
   validateList, type LineDraft, type ListDraft, type ListErrors, type PriceListRow, type ProposedPrice,
@@ -127,7 +127,6 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const lookups = useItemLookups();
   const currencies = useCurrencies();
   const [draft, setDraft] = useState<ListDraft>(initial);
   const [error, setError] = useState<string | undefined>();
@@ -142,7 +141,6 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
   const errors = validateList(draft);
   const [showErrors, setShowErrors] = useState(false);
   const shown: ListErrors = showErrors ? errors : { header: {}, lines: new Map() };
-  const units = lookups.data?.units.filter((u) => u.isActive) ?? [];
   const setHeader = (patch: Partial<ListDraft['header']>) => setDraft({ ...draft, header: { ...h, ...patch } });
   const setLine = (key: number, patch: Partial<LineDraft>) => setDraft({ ...draft, lines: draft.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: priceKeys.all });
@@ -267,16 +265,13 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
                     <td>
                       {editable
                         ? <VariantPicker value={l.itemVariantId === null ? undefined : { id: l.itemVariantId, label: l.variantLabel }}
-                            onChange={(v) => setLine(l.key, { itemVariantId: v?.id ?? null, variantLabel: v?.label ?? '' })} />
+                            onChange={(v) => setLine(l.key, { itemVariantId: v?.id ?? null, itemId: v?.itemId ?? null, variantLabel: v?.label ?? '', uomId: null })} />
                         : l.variantLabel}
                       {e?.duplicate === true && <span className="field-error" role="alert">{t('purch.price.err.duplicate')}</span>}
                     </td>
                     <td>
-                      <select className="cell-input" value={l.uomId ?? ''} disabled={!editable} aria-label={t('purch.price.col.uom')} aria-invalid={e?.uom === true}
-                        onChange={(ev) => setLine(l.key, { uomId: ev.target.value === '' ? null : Number(ev.target.value) })}>
-                        <option value="" />
-                        {units.map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
-                      </select>
+                      <UomSelect itemId={l.itemId} value={l.uomId} disabled={!editable} invalid={e?.uom === true} label={t('purch.price.col.uom')}
+                        onChange={(id) => setLine(l.key, { uomId: id })} />
                     </td>
                     <td className="num"><input className="cell-input num" inputMode="decimal" value={l.minQty} disabled={!editable} aria-label={t('purch.price.col.minQty')} aria-invalid={e?.minQty === true} onChange={(ev) => setLine(l.key, { minQty: ev.target.value })} /></td>
                     <td className="num"><input className="cell-input num" inputMode="decimal" value={l.unitPrice} disabled={!editable} aria-label={t('purch.price.col.unitPrice')} aria-invalid={e?.unitPrice === true} onChange={(ev) => setLine(l.key, { unitPrice: ev.target.value })} /></td>
@@ -316,15 +311,15 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
         {!isNew && editable && <button type="button" className="btn ghost" disabled={busy || dirty} title={dirty ? t('purch.price.saveFirst') : undefined} onClick={activate}>{t('purch.price.activate')}</button>}
         {editable && <button type="button" className="btn primary" disabled={busy || !dirty} onClick={save}>{t('common.save')}</button>}
       </div>
-      {!isNew && <Simulation draft={draft} units={units} />}
+      {!isNew && <Simulation draft={draft} />}
       {editable && <ImportPanel header={draft.header} onDone={(id) => { void refresh(); if (id !== null) onSaved(id); }} />}
     </section>
   );
 }
 
 /** „Simulare: ce pret se propune pe comanda” (3.6): variantA, UM, cantitatea si data comenzii; raspunsul vine de la server. */
-function Simulation({ draft, units }: { readonly draft: ListDraft; readonly units: readonly { id: number; code: string }[] }) {
-  const [variant, setVariant] = useState<{ id: number; label: string } | undefined>();
+function Simulation({ draft }: { readonly draft: ListDraft }) {
+  const [variant, setVariant] = useState<{ id: number; label: string; itemId?: number } | undefined>();
   const [uomId, setUomId] = useState<number | undefined>();
   const [qty, setQty] = useState('1');
   const [date, setDate] = useState(today());
@@ -348,12 +343,9 @@ function Simulation({ draft, units }: { readonly draft: ListDraft; readonly unit
     <div className="simulation">
       <h3>{t('purch.price.simulation')}</h3>
       <div className="form-grid four">
-        <label>{t('purch.price.col.item')}<VariantPicker value={variant} onChange={(v) => { setVariant(v); setResult(undefined); }} /></label>
+        <label>{t('purch.price.col.item')}<VariantPicker value={variant} onChange={(v) => { setVariant(v); setUomId(undefined); setResult(undefined); }} /></label>
         <label>{t('purch.price.col.uom')}
-          <select className="cell-input" value={uomId ?? ''} onChange={(e) => { setUomId(e.target.value === '' ? undefined : Number(e.target.value)); setResult(undefined); }}>
-            <option value="" />
-            {units.map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
-          </select>
+          <UomSelect itemId={variant?.itemId ?? null} value={uomId ?? null} label={t('purch.price.col.uom')} onChange={(id) => { setUomId(id ?? undefined); setResult(undefined); }} />
         </label>
         <label>{t('purch.price.qty')}<input className="cell-input num" inputMode="decimal" value={qty} onChange={(e) => { setQty(e.target.value); setResult(undefined); }} /></label>
         <label>{t('purch.price.orderDate')}<DateInput value={date} required onChange={(v) => { setDate(v); setResult(undefined); }} aria-label={t('purch.price.orderDate')} /></label>
