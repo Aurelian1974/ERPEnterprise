@@ -16,9 +16,17 @@ namespace Erp.Purchasing.Application.Invoices;
 /// </summary>
 public sealed class InvoiceMatching(ISupplierInvoiceStore store, IPurchaseSettingsProvider settings, ICurrentContext context)
 {
-    public async Task<(IReadOnlyList<MatchOutcome> Outcomes, InvoiceMatchStatus Status, MatchData Data)> RunAsync(SupplierInvoiceDetail invoice, CancellationToken ct)
+    /// <returns>Rezultatele, starea antetului, datele surselor și versiunea nouă a facturii (scrierea potrivirii o schimbă; null când nu s-a scris nimic).</returns>
+    public async Task<(IReadOnlyList<MatchOutcome> Outcomes, InvoiceMatchStatus Status, MatchData Data, byte[]? RowVersion)> RunAsync(SupplierInvoiceDetail invoice,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(invoice);
+        if (invoice.Header.DocKind != SupplierInvoiceKind.Invoice)
+        {
+            // Avansurile și notele de credit nu se potrivesc cu NIR-urile (A5 4.4 privește factura de marfă și servicii).
+            return ([], InvoiceMatchStatus.NoSources, new MatchData([], []), null);
+        }
+
         var s = await settings.GetAsync(context.CompanyId, ct).ConfigureAwait(false);
         var data = await store.GetMatchDataAsync(context.CompanyId, invoice.Header.Id, ct).ConfigureAwait(false);
         var byLine = data.Lines.ToDictionary(l => l.LineId);
@@ -33,8 +41,8 @@ public sealed class InvoiceMatching(ISupplierInvoiceStore store, IPurchaseSettin
 
         var decided = (invoice.Matches ?? []).Where(m => m.Decision is not null).ToDictionary(m => m.LineId);
         var status = InvoiceMatcher.Status([.. outcomes.Select(o => decided.TryGetValue(o.LineId, out var m) ? (m.Result, m.Decision) : (o.Result, (MatchDecision?)null))]);
-        await store.SaveMatchesAsync(context.CompanyId, invoice.Header.Id, outcomes, status, ct).ConfigureAwait(false);
-        return (outcomes, status, data);
+        var rowVersion = await store.SaveMatchesAsync(context.CompanyId, invoice.Header.Id, outcomes, status, ct).ConfigureAwait(false);
+        return (outcomes, status, data, rowVersion);
     }
 
     /// <summary>Avertizările de potrivire pentru ecran: diferențele peste toleranță și liniile fără comandă.</summary>

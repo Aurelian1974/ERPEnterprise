@@ -7,7 +7,7 @@ AS
 BEGIN
     -- Rezultatele potrivirii (02.04, A5 4.4): inlocuiesc potrivirea nedecisa a facturii (ciorna la salvare, factura la validare) si scriu MatchStatus pe antet.
     -- @Matches = JSON {LineId, OrderLineId, ReceiptLineId, MatchedQty, OrderPrice, ReceiptPrice, InvoicePrice, QtyDiff, PriceDiffAmountRon, Result}. Lipsa: 53017.
-    -- Diferentele deja decise raman neschimbate (decizia se ia pe factura validata).
+    -- Diferentele deja decise raman neschimbate (decizia se ia pe factura validata). Intoarce versiunea noua a facturii.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -25,4 +25,5 @@ BEGIN
     WHERE NOT EXISTS (SELECT 1 FROM purch.SupplierInvoiceMatch AS d WHERE d.LineId = x.LineId AND d.Decision IS NOT NULL);
 
     UPDATE purch.SupplierInvoice SET MatchStatus = @MatchStatus WHERE Id = @InvoiceId;
+    SELECT RowVersion FROM purch.SupplierInvoice WHERE Id = @InvoiceId;
 END;

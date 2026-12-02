@@ -25,7 +25,14 @@ internal sealed class GetSupplierInvoiceHandler(ISupplierInvoiceStore store, ICu
 /// <summary>O linie de calculat: ce vine din sursă sau din utilizator, înainte de valori și de TVA.</summary>
 public sealed record InvoiceLineDraft(InvoiceLineKind LineKind, int ItemVariantId, int UomId, decimal UomFactor, decimal Qty, decimal UnitPrice, decimal DiscountPct, int VatRateId,
     decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType,
-    long? SourceDocumentId, long? SourceLineId, string? Notes);
+    long? SourceDocumentId, long? SourceLineId, string? Notes, long? AdvanceInvoiceId = null);
+
+/// <summary>Tipul de document al facturii în legături și în serie: notele de credit sunt „Purchasing.SupplierCreditNote” (seria FS).</summary>
+public static class InvoiceDocs
+{
+    public static string DocumentType(SupplierInvoiceKind kind) =>
+        kind == SupplierInvoiceKind.CreditNote ? PurchaseDocumentTypes.SupplierCreditNote : PurchaseDocumentTypes.SupplierInvoice;
+}
 
 /// <summary>
 /// Calculează factura de salvat (A5 4.7, SP-13): valorile liniilor rotunjite prin IPrecisionService, TVA-ul pe cotă și tip (EN 16931) împărțit înapoi pe linii, TVA-ul
@@ -115,7 +122,7 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
             var d = l.Draft;
             return new InvoiceLineSave(l.Number, d.LineKind, d.ItemVariantId, d.UomId, d.UomFactor, d.Qty, l.QtyBase, d.UnitPrice, d.DiscountPct, l.Net, l.NetRon, d.VatRateId,
                 d.VatOperationType, d.DeductiblePct, v, vatRon, d.ReceiptVatAmountRon, d.CostCenterId, d.ProjectId, d.SourceDocumentType, d.SourceDocumentId, d.SourceLineId,
-                d.Notes);
+                d.Notes, d.AdvanceInvoiceId);
         }).ToList();
 
         // TVA-ul din antet e cel datorat furnizorului: taxarea inversă (A-AE) se autolichidează, nu se plătește furnizorului.
@@ -140,7 +147,7 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
         var open = data?.Lines.Where(l => l.ReceiptLineId is not null).ToDictionary(l => l.LineId, l => l.ReceiptOpenQtyBase ?? 0m) ?? [];
         return [.. save.Lines.Where(l => l.SourceLineId is not null)
             .Select(l => (Line: l, LineId: lineIds[l.LineNumber]))
-            .Select(x => (x.Line, x.LineId, Qty: open.TryGetValue(x.LineId, out var max) ? Math.Min(x.Line.QtyBase, max) : x.Line.QtyBase))
+            .Select(x => (x.Line, x.LineId, Qty: open.TryGetValue(x.LineId, out var max) ? Math.Min(Math.Abs(x.Line.QtyBase), max) : Math.Abs(x.Line.QtyBase)))
             .Where(x => x.Qty > 0m)
             .Select(x => new LinkRequest(new SourceLineKey(PurchaseDocumentTypes.Module, x.Line.SourceDocumentType!, x.Line.SourceDocumentId!.Value,
                 x.Line.SourceLineId!.Value, PurchaseConsumptionGroups.Invoice), x.LineId, x.Qty, null, null))];
@@ -182,13 +189,40 @@ internal sealed class GenerateSupplierInvoiceHandler(ISupplierInvoiceStore store
         var save = await builder.BuildAsync(null, SupplierInvoiceKind.Invoice, request.TransactionTypeId, partner, first.CurrencyCode.Trim(), request.Header, drafts, null, null,
             cancellationToken).ConfigureAwait(false);
         var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
+
+        // Regularizarea avansurilor (A5 4.9): avansurile validate ale comenzilor din spatele liniilor, încă neregularizate, în moneda facturii; fiecare linie (cantitate −1)
+        // ia restul avansului, fără să treacă de valoarea liniilor de marfă și servicii.
+        var advances = (await store.GetOpenAdvancesAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false))
+            .Where(a => a.RemainingNet > 0m && string.Equals(a.CurrencyCode.Trim(), save.CurrencyCode, StringComparison.Ordinal)).ToList();
+        if (advances.Count > 0)
+        {
+            var advancePercents = await store.GetVatPercentsAsync([.. advances.Select(a => a.VatRateId).Distinct()], cancellationToken).ConfigureAwait(false);
+            var room = save.NetAmount;
+            foreach (var a in advances)
+            {
+                var amount = Math.Min(a.RemainingNet, room);
+                if (amount <= 0m)
+                {
+                    break;
+                }
+
+                drafts.Add(new InvoiceLineDraft(InvoiceLineKind.AdvanceSettlement, a.ItemVariantId, a.UomId, 1m, -1m, amount, 0m, a.VatRateId, advancePercents[a.VatRateId],
+                    a.VatOperationType, 100m, 0m, null, null, null, null, null, $"Regularizare avans {a.Number}", a.AdvanceInvoiceId));
+                room -= amount;
+            }
+
+            save = await builder.BuildAsync(written.Id, SupplierInvoiceKind.Invoice, request.TransactionTypeId, partner, first.CurrencyCode.Trim(), request.Header, drafts, null,
+                written.RowVersion, cancellationToken).ConfigureAwait(false);
+            written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
+        }
+
         await links.ConsumeAsync(companyId, new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, written.Id), request.TransactionTypeId,
             SupplierInvoiceBuilder.Links(save, written.LineIds, await store.GetMatchDataAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false)), LinkState.Draft,
             cancellationToken).ConfigureAwait(false);
         var detail = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
-        var (outcomes, status, _) = await matching.RunAsync(detail, cancellationToken).ConfigureAwait(false);
+        var (outcomes, status, _, rowVersion) = await matching.RunAsync(detail, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierInvoice", written.Id, new { Generated = true, save.PartnerId, save.SupplierDocNo, Lines = save.Lines.Count, save.NetAmountRon, MatchStatus = status });
-        return new SupplierInvoiceSaved(written.Id, written.RowVersion, InvoiceMatching.Warnings(outcomes));
+        return new SupplierInvoiceSaved(written.Id, rowVersion ?? detail.Header.RowVersion, InvoiceMatching.Warnings(outcomes));
     }
 }
 
@@ -199,8 +233,12 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
     {
         var companyId = context.CompanyId;
         var existing = request.Id is { } id ? await store.GetAsync(companyId, id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound() : null;
+        // Tranzacția manuală: factura (FF-MAN) sau nota de credit fără sursă (FS-MAN, reducerea comercială primită).
+        var requested = existing is null && request.TransactionTypeId is { } tid ? await transactions.GetAsync(tid, cancellationToken).ConfigureAwait(false) : null;
+        var kind = existing?.Header.DocKind
+            ?? (requested?.DocumentType == PurchaseDocumentTypes.SupplierCreditNote ? SupplierInvoiceKind.CreditNote : SupplierInvoiceKind.Invoice);
         var transaction = existing is null
-            ? await ManualTransactions.RequireAsync(transactions, companyId, request.TransactionTypeId, PurchaseDocumentTypes.SupplierInvoice, cancellationToken).ConfigureAwait(false)
+            ? await ManualTransactions.RequireAsync(transactions, companyId, request.TransactionTypeId, InvoiceDocs.DocumentType(kind), cancellationToken).ConfigureAwait(false)
             : await transactions.GetAsync(existing.Header.TransactionTypeId, cancellationToken).ConfigureAwait(false);
         var partnerId = existing?.Lines.Any(l => l.SourceLineId is not null) == true ? existing.Header.PartnerId : request.PartnerId;
         var partner = await builder.PartnerAsync(partnerId, cancellationToken).ConfigureAwait(false);
@@ -231,7 +269,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
                     percents[vatRateId], line.VatOperationType, input.DeductiblePct ?? line.DeductiblePct,
                     line.QtyBase == 0m ? 0m : decimal.Round(line.ReceiptVatAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, 2, MidpointRounding.AwayFromZero),
                     input.CostCenterId ?? line.CostCenterId, input.ProjectId ?? line.ProjectId, line.SourceDocumentType, line.SourceDocumentId, line.SourceLineId,
-                    input.Notes?.Trim());
+                    input.Notes?.Trim(), line.AdvanceInvoiceId);
             }
             else
             {
@@ -257,12 +295,14 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
 
             drafts.Add(draft with
             {
+                // Nota de credit are cantitățile cu minus (A5 4.11), oricum ar fi introduse.
+                Qty = kind == SupplierInvoiceKind.CreditNote ? -Math.Abs(draft.Qty) : draft.Qty,
                 VatOperationType = chosen,
                 DeductiblePct = input.DeductiblePct ?? (chosen == "A-NOD" ? 0m : draft.DeductiblePct),
             });
         }
 
-        var save = await builder.BuildAsync(request.Id, existing?.Header.DocKind ?? SupplierInvoiceKind.Invoice, transaction.Id, partner, currency, request.Header, drafts, request.Vat,
+        var save = await builder.BuildAsync(request.Id, kind, transaction.Id, partner, currency, request.Header, drafts, request.Vat,
             request.RowVersion, cancellationToken).ConfigureAwait(false);
 
         // Repartizarea pe centre de cost (A5 4.6): lista trimisă o înlocuiește; lipsa ei păstrează repartizarea liniei existente, lista goală o șterge.
@@ -278,7 +318,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
 
         save = save with { Splits = splits };
         var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
-        var dest = new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, written.Id);
+        var dest = new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(kind), written.Id);
         var requests = SupplierInvoiceBuilder.Links(save, written.LineIds, await store.GetMatchDataAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false));
         if (requests.Count > 0)
         {
@@ -290,12 +330,12 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
         }
 
         var detail = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
-        var (outcomes, status, _) = await matching.RunAsync(detail, cancellationToken).ConfigureAwait(false);
+        var (outcomes, status, _, rowVersion) = await matching.RunAsync(detail, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierInvoice", written.Id, new
         {
             save.PartnerId, save.SupplierDocNo, Lines = save.Lines.Count, save.NetAmountRon, save.VatAmountRon, Splits = splits.Count, MatchStatus = status,
         });
-        return new SupplierInvoiceSaved(written.Id, detail.Header.RowVersion, InvoiceMatching.Warnings(outcomes));
+        return new SupplierInvoiceSaved(written.Id, rowVersion ?? detail.Header.RowVersion, InvoiceMatching.Warnings(outcomes));
     }
 }
 
@@ -369,7 +409,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         }
 
         // Potrivirea finală (A5 4.4): diferențele peste toleranță blochează plata după PaymentBlockOnDifferences.
-        var (outcomes, matchStatus, matchData) = await matching.RunAsync(invoice, cancellationToken).ConfigureAwait(false);
+        var (outcomes, matchStatus, matchData, _) = await matching.RunAsync(invoice, cancellationToken).ConfigureAwait(false);
         warnings.AddRange(InvoiceMatching.Warnings(outcomes));
         var blockReason = InvoiceControlRules.BlockReason(settings, matchStatus, (invoice.Matches ?? []).Select(m => m.Decision), approvalPending, null);
 
@@ -386,13 +426,20 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
                 tolerance.Sum(t => t.ManualAmountRon ?? 0m), AllocationBasis.Manual, tolerance, true), cancellationToken).ConfigureAwait(false);
         }
 
-        var dest = new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, h.Id);
+        var dest = new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(h.DocKind), h.Id);
         await links.ActivateAsync(dest, cancellationToken).ConfigureAwait(false);
         var sources = invoice.Lines.Where(l => l.SourceDocumentType is not null).Select(l => (l.SourceDocumentType!, l.SourceDocumentId!.Value)).Distinct().ToList();
         await refresher.RefreshAsync(sources, null, cancellationToken).ConfigureAwait(false);
 
         var validated = await store.GetAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(validated, number, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
+
+        // Nota de credit din factură (FS-FF) închide diferențele „notă de credit cerută” ale facturilor sursă și le deblochează plata, dacă nu mai rămâne alt motiv.
+        foreach (var sourceInvoice in invoice.Lines.Where(l => l.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).Select(l => l.SourceDocumentId!.Value).Distinct())
+        {
+            await CreditNoteRules.CloseRequestsAsync(store, settings, outbox, context, sourceInvoice, number, cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("Purch.SupplierInvoice", h.Id, new { Number = number, validated.Header.TotalAmountRon, Warnings = warnings.Count, MatchStatus = matchStatus, blockReason });
         return new SupplierInvoiceValidated(h.Id, number, validated.Header.TotalAmountRon, validated.Header.PaymentBlockReason, warnings, validated.Header.RowVersion);
     }
@@ -403,8 +450,10 @@ internal sealed class CancelSupplierInvoiceHandler(ISupplierInvoiceStore store, 
 {
     public async Task<bool> Handle(CancelSupplierInvoice request, CancellationToken cancellationToken)
     {
+        var invoice = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         await store.CancelAsync(context.CompanyId, request.Id, context.UserId, cancellationToken).ConfigureAwait(false);
-        await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, request.Id), cancellationToken).ConfigureAwait(false);
+        await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(invoice.Header.DocKind), request.Id), cancellationToken)
+            .ConfigureAwait(false);
         audit.Describe("Purch.SupplierInvoice", request.Id, new { Cancelled = true });
         return true;
     }
@@ -443,7 +492,29 @@ public static class SupplierInvoiceRules
             total += line.NetAmount + supplierVat;
             totalRon += line.NetAmountRon + supplierVatRon;
 
-            if (line.LineKind == InvoiceLineKind.Goods)
+            // Reducerea comercială fără legătură pe livrări (FS-MAN, A5 4.11): 401 = 609, cu TVA-ul stornat; stornarea internă rămâne oglinda facturii.
+            var rebate = h.DocKind == SupplierInvoiceKind.CreditNote && !h.IsInternalReversal && line.SourceLineId is null
+                && line.LineKind != InvoiceLineKind.AdvanceSettlement;
+            if (rebate)
+            {
+                var nonDeductible = reverse ? 0m : line.VatAmount - deductible;
+                var nonDeductibleRon = reverse ? 0m : line.VatAmountRon - deductibleRon;
+                components.Add(Component("Rebate", -(line.NetAmount + nonDeductible), -(line.NetAmountRon + nonDeductibleRon)));
+                if (!reverse && deductibleRon != 0m)
+                {
+                    components.Add(Component("Vat", deductible, deductibleRon));
+                }
+            }
+            else if (line.LineKind == InvoiceLineKind.AdvanceSettlement)
+            {
+                // Avansul (A5 4.9): 409 = 401 pe factura de avans, cu minus pe regularizarea din factura finală; TVA-ul avansului se deduce și se stornează la fel.
+                components.Add(Component("Advance", line.NetAmount, line.NetAmountRon));
+                if (!reverse && line.VatAmountRon != 0m)
+                {
+                    components.Add(Component("Vat", line.VatAmount, line.VatAmountRon));
+                }
+            }
+            else if (line.LineKind == InvoiceLineKind.Goods)
             {
                 var receiptVat = line.ReceiptVatAmountRon;
                 if (reverse)

@@ -335,3 +335,14 @@ public sealed class PartnerBalanceQueries(ISettlementStore store) : IPartnerBala
         .Select(i => new OpenItemDto(i.OpenItemId, i.SourceDocumentType, i.SourceDocumentId, i.DocumentNo, i.DocumentDate, i.DueDate, i.CurrencyCode,
             Money.ParseOptional(i.Amount) ?? 0, Money.ParseOptional(i.OpenAmount) ?? 0, i.IsDisputed, i.IsBlockedForPayment, (byte)i.EInvoiceStatus)).ToList();
 }
+
+/// <summary>Partea alocata din partidele unui document sursa: |Amount| − |OpenAmount| pe toate partidele lui (F3).</summary>
+public sealed class OpenItemAllocationQuery(IDbSession session) : IOpenItemAllocationQuery
+{
+    public Task<decimal> GetAllocatedAmountAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<decimal>(new CommandDefinition("""
+            SELECT CAST(ISNULL(SUM(ABS(Amount) - ABS(OpenAmount)), 0) AS decimal(19,2))
+            FROM fin.OpenItem
+            WHERE CompanyId = @companyId AND SourceDocumentType = @sourceDocumentType AND SourceDocumentId = @sourceDocumentId;
+            """, new { companyId, sourceDocumentType, sourceDocumentId }, session.Transaction, cancellationToken: ct));
+}

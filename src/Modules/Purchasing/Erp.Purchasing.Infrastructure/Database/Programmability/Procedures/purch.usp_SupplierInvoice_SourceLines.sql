@@ -4,7 +4,8 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierInvoice_SourceLines
 AS
 BEGIN
     -- Liniile sursa ale unei facturi generate (02.04, A5 4.2, 4.3): din NIR (FF-NIR, linia NIR-ului validat, cu TVA-ul pus de NIR pe 4428 pe unitatea de baza) sau din
-    -- comanda (FF-CF, linia comenzii trimise sau confirmate, cu pretul confirmat daca exista). @Picks = JSON {SourceDocumentType, SourceDocumentId, SourceLineId, Qty}
+    -- comanda (FF-CF, linia comenzii trimise sau confirmate, cu pretul confirmat daca exista), din factura validata (FS-FF, cu tipul TVA, procentul deductibil si felul liniei)
+    -- sau din returul validat (FS-RT, la pretul cerut furnizorului). @Picks = JSON {SourceDocumentType, SourceDocumentId, SourceLineId, Qty}
     -- (cantitatea de baza aleasa in asistent). Doar documentele firmei; furnizorul, moneda si cursul vin din document.
     SET NOCOUNT ON;
 
@@ -12,7 +13,8 @@ BEGIN
            l.CostCenterId, l.ProjectId, r.PartnerId, r.CurrencyCode, r.ExchangeRate, it.IsStockable, r.Number AS SourceNumber,
            CASE WHEN l.AcceptedQtyBase = 0 THEN CAST(0 AS decimal(19,6)) ELSE CONVERT(decimal(19,6), l.VatAmountRon / l.AcceptedQtyBase) END AS ReceiptVatPerBaseRon,
            CASE WHEN EXISTS (SELECT 1 FROM purch.GoodsReceiptLineSource AS s WHERE s.LineId = l.Id AND s.SourceDocumentType = 'Purchasing.SupplierInvoice') THEN 1 ELSE 0 END
-               AS AlreadyInvoicedAtReceipt
+               AS AlreadyInvoicedAtReceipt,
+           CAST(NULL AS varchar(10)) AS VatOperationType, CAST(NULL AS decimal(5,2)) AS DeductiblePct, CAST(NULL AS tinyint) AS LineKind
     FROM OPENJSON(@Picks) WITH (SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Qty decimal(19,6)) AS p
     JOIN purch.GoodsReceiptLine AS l ON p.SourceDocumentType = 'Purchasing.GoodsReceipt' AND l.Id = p.SourceLineId AND l.ReceiptId = p.SourceDocumentId
     JOIN purch.GoodsReceipt AS r ON r.Id = l.ReceiptId AND r.CompanyId = @CompanyId
@@ -21,10 +23,27 @@ BEGIN
     UNION ALL
     SELECT p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, p.Qty, l.ItemVariantId, l.UomId, CONVERT(decimal(19,6), l.QtyBase / l.Qty),
            COALESCE(l.ConfirmedUnitPrice, l.UnitPrice), l.DiscountPct, l.VatRateId, l.CostCenterId, l.ProjectId, o.PartnerId, o.CurrencyCode, CAST(1 AS decimal(19,8)),
-           it.IsStockable, o.Number, CAST(0 AS decimal(19,6)), 0
+           it.IsStockable, o.Number, CAST(0 AS decimal(19,6)), 0, NULL, NULL, NULL
     FROM OPENJSON(@Picks) WITH (SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Qty decimal(19,6)) AS p
     JOIN purch.PurchaseOrderLine AS l ON p.SourceDocumentType = 'Purchasing.PurchaseOrder' AND l.Id = p.SourceLineId AND l.OrderId = p.SourceDocumentId
     JOIN purch.PurchaseOrder AS o ON o.Id = l.OrderId AND o.CompanyId = @CompanyId
+    JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+    JOIN core.Item AS it ON it.Id = v.ItemId
+    UNION ALL
+    SELECT p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, p.Qty, l.ItemVariantId, l.UomId, l.UomFactor, l.UnitPrice, l.DiscountPct, l.VatRateId,
+           l.CostCenterId, l.ProjectId, i.PartnerId, i.CurrencyCode, i.ExchangeRate, it.IsStockable, i.Number, CAST(0 AS decimal(19,6)), 0,
+           l.VatOperationType, l.DeductiblePct, l.LineKind
+    FROM OPENJSON(@Picks) WITH (SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Qty decimal(19,6)) AS p
+    JOIN purch.SupplierInvoiceLine AS l ON p.SourceDocumentType = 'Purchasing.SupplierInvoice' AND l.Id = p.SourceLineId AND l.InvoiceId = p.SourceDocumentId
+    JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId AND i.CompanyId = @CompanyId AND i.[Status] = 3 AND i.DocKind IN (1, 2)
+    JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+    JOIN core.Item AS it ON it.Id = v.ItemId
+    UNION ALL
+    SELECT p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, p.Qty, l.ItemVariantId, l.UomId, l.UomFactor, l.UnitPrice, l.DiscountPct, l.VatRateId,
+           l.CostCenterId, l.ProjectId, r.PartnerId, r.CurrencyCode, r.ExchangeRate, it.IsStockable, r.Number, CAST(0 AS decimal(19,6)), 0, NULL, NULL, CAST(1 AS tinyint)
+    FROM OPENJSON(@Picks) WITH (SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Qty decimal(19,6)) AS p
+    JOIN purch.SupplierReturnLine AS l ON p.SourceDocumentType = 'Purchasing.SupplierReturn' AND l.Id = p.SourceLineId AND l.ReturnId = p.SourceDocumentId
+    JOIN purch.SupplierReturn AS r ON r.Id = l.ReturnId AND r.CompanyId = @CompanyId AND r.[Status] = 3
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
     JOIN core.Item AS it ON it.Id = v.ItemId;
 END;

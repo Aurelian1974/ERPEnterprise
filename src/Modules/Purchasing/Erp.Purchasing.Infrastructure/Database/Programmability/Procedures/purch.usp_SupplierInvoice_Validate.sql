@@ -9,7 +9,7 @@ AS
 BEGIN
     -- Validarea facturii (02.04, A5 4.8 pasii 1–2): verificarile SQL (stare, dublura, total de control, date), starea, numarul din seria FF si motivul blocarii la plata.
     -- Legaturile, evenimentul si partida (F3) sunt ale handlerului, in aceeasi tranzactie (NET-07). Factura care nu e ciorna: 53403; dublura: 53401; totalul calculat
-    -- diferit de totalul documentului furnizorului: 53405; data facturii in viitor: 53416; lipsa: 53017. Intoarce versiunea noua.
+    -- diferit de totalul documentului furnizorului: 53405; data facturii in viitor: 53416; regularizarea peste avans: 53412; lipsa: 53017. Intoarce versiunea noua.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -29,8 +29,18 @@ BEGIN
         THROW 53016, N'Factura nu are linii.', 1;
     IF EXISTS (SELECT 1 FROM purch.SupplierInvoice WITH (UPDLOCK, HOLDLOCK)
                WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND SupplierDocKey = @Key AND DocKind = @DocKind AND FiscalYear = @Year
-                 AND [Status] <> 9 AND IsInternalReversal = 0 AND Id <> @Id)
+                 AND [Status] NOT IN (4, 9) AND IsInternalReversal = 0 AND Id <> @Id)
         THROW 53401, N'Factura furnizorului cu acest număr este deja înregistrată în anul ei.', 1;
+
+    -- Regularizarea avansului (A5 4.9): fara depasirea avansului facturat si neregularizat inca de alte facturi validate (53412).
+    IF EXISTS (SELECT 1
+               FROM (SELECT AdvanceInvoiceId, SUM(-NetAmount) AS Settled FROM purch.SupplierInvoiceLine
+                     WHERE InvoiceId = @Id AND AdvanceInvoiceId IS NOT NULL GROUP BY AdvanceInvoiceId) AS x
+               JOIN purch.SupplierInvoice AS a ON a.Id = x.AdvanceInvoiceId
+               WHERE a.[Status] <> 3 OR x.Settled > a.NetAmount - ISNULL((SELECT SUM(-r.NetAmount) FROM purch.SupplierInvoiceLine AS r
+                                                                          JOIN purch.SupplierInvoice AS ri ON ri.Id = r.InvoiceId
+                                                                          WHERE r.AdvanceInvoiceId = a.Id AND ri.[Status] = 3 AND ri.Id <> @Id), 0))
+        THROW 53412, N'Regularizarea depășește avansul facturat și încă neregularizat.', 1;
 
     UPDATE purch.SupplierInvoice
     SET [Status] = 3, Number = @Number, PaymentBlockReason = @PaymentBlockReason, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @ActorId,

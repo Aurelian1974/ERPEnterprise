@@ -275,6 +275,17 @@ public static class PurchasingApiRegistration
             .WithName("CancelSupplierInvoice").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // Avansurile, notele de credit si stornarea interna (A5.3, 4.9, 4.11).
+        purchasing.MapPost("/invoices/credit-notes/generate", (GenerateSupplierCreditNote body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateSupplierCreditNote").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/advance", (CreateAdvanceInvoice body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateAdvanceInvoice").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/{id:long}/reverse", (long id, ReverseSupplierInvoice body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("ReverseSupplierInvoice").Produces<SupplierInvoiceValidated>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
         // Potrivirea, blocarea la plata si aprobarea facturii (A5.2, 4.4, 4.5).
         purchasing.MapPost("/invoices/{id:long}/matches/{matchId:long}/decide", (long id, long matchId, DecideInvoiceDifference body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { InvoiceId = id, MatchId = matchId }, ct))

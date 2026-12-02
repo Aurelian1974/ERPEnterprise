@@ -48,7 +48,8 @@ public sealed record SupplierInvoiceHeaderDto(long Id, SupplierInvoiceKind DocKi
 public sealed record SupplierInvoiceLineDto(long Id, short LineNumber, InvoiceLineKind LineKind, int ItemVariantId, string VariantCode, string VariantName, int ItemId,
     bool IsStockable, int UomId, string UomCode, decimal UomFactor, decimal Qty, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, decimal NetAmount,
     decimal NetAmountRon, int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon,
-    decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, string? Notes);
+    decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, string? Notes,
+    long? AdvanceInvoiceId = null);
 
 public sealed record InvoiceVatDto(int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal? VatDocument,
     decimal VatAmount);
@@ -74,7 +75,8 @@ public sealed record SupplierInvoiceValidated(long Id, string Number, decimal To
 
 public sealed record InvoiceLineSave(short LineNumber, InvoiceLineKind LineKind, int ItemVariantId, int UomId, decimal UomFactor, decimal Qty, decimal QtyBase, decimal UnitPrice,
     decimal DiscountPct, decimal NetAmount, decimal NetAmountRon, int VatRateId, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon,
-    decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? Notes);
+    decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? Notes,
+    long? AdvanceInvoiceId = null);
 
 public sealed record InvoiceVatSave(int VatRateId, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal? VatDocument, decimal VatAmount);
 
@@ -86,14 +88,15 @@ public sealed record InvoiceSave(long? Id, SupplierInvoiceKind DocKind, int Tran
     DateOnly AccountingDate, string CurrencyCode, decimal ExchangeRate, DateOnly? ExchangeRateDate, bool IsVatOnCollection, byte EInvoiceStatus, string? EInvoiceIndexNo,
     decimal? SupplierTotalAmount, int? CostCenterId, int? ProjectId, int? WarehouseId, long? ReversedInvoiceId, string? Notes, decimal NetAmount, decimal VatAmount,
     decimal NetAmountRon, decimal VatAmountRon, IReadOnlyList<InvoiceLineSave> Lines, IReadOnlyList<InvoiceVatSave> Vat, IReadOnlyList<InvoiceScheduleSave> Schedule,
-    byte[]? RowVersion, IReadOnlyList<InvoiceSplitSave>? Splits = null);
+    byte[]? RowVersion, IReadOnlyList<InvoiceSplitSave>? Splits = null, long? AdvanceOrderId = null);
 
 public sealed record InvoiceWritten(long Id, byte[] RowVersion, IReadOnlyDictionary<int, long> LineIds);
 
 /// <summary>O linie sursă aleasă în asistent: din NIR (cu TVA-ul pus de NIR pe 4428 pe unitatea de bază) sau din comandă.</summary>
 public sealed record InvoiceSourceLine(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
     decimal UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, decimal ExchangeRate, bool IsStockable,
-    string? SourceNumber, decimal ReceiptVatPerBaseRon, bool AlreadyInvoicedAtReceipt);
+    string? SourceNumber, decimal ReceiptVatPerBaseRon, bool AlreadyInvoicedAtReceipt, string? VatOperationType = null, decimal? DeductiblePct = null,
+    byte? LineKind = null);
 
 /// <summary>Furnizorul facturii: țara și atributele fiscale din Nucleu, blocarea și termenul de plată din condițiile lui în firmă.</summary>
 public sealed record InvoicePartnerData(int PartnerId, string CountryCode, bool IsEu, bool VatPayer, bool VatOnCollection, bool AnafInactive, bool IsActive, bool IsSupplier, bool IsBlocked,
@@ -127,8 +130,8 @@ public interface ISupplierInvoiceStore
     /// <summary>Responsabilii centrelor de cost (Nucleu, DimensionValue.ResponsibleUserId), după Id.</summary>
     Task<IReadOnlyDictionary<int, int?>> GetCostCenterResponsiblesAsync(IReadOnlyCollection<int> costCenterIds, CancellationToken ct);
 
-    /// <summary>Rezultatele potrivirii unei ciorne (se înlocuiesc) sau ale validării, cu starea antetului.</summary>
-    Task SaveMatchesAsync(int companyId, long invoiceId, IReadOnlyList<MatchOutcome> outcomes, InvoiceMatchStatus status, CancellationToken ct);
+    /// <summary>Rezultatele potrivirii unei ciorne (se înlocuiesc) sau ale validării, cu starea antetului; întoarce versiunea nouă a facturii.</summary>
+    Task<byte[]> SaveMatchesAsync(int companyId, long invoiceId, IReadOnlyList<MatchOutcome> outcomes, InvoiceMatchStatus status, CancellationToken ct);
 
     /// <summary>Decizia pe o diferență a facturii validate; întoarce starea potrivirii recalculată.</summary>
     Task<InvoiceMatchStatus> DecideMatchAsync(int companyId, long invoiceId, long matchId, MatchDecision decision, string? reason, int? landedCostId, int userId,
@@ -136,9 +139,22 @@ public interface ISupplierInvoiceStore
 
     Task SetPaymentBlockAsync(int companyId, long invoiceId, byte? reason, CancellationToken ct);
 
+    /// <summary>Avansurile validate ale comenzilor din spatele facturii, încă neregularizate (A5 4.9), cu restul fără TVA (fără această factură).</summary>
+    Task<IReadOnlyList<OpenAdvance>> GetOpenAdvancesAsync(int companyId, long invoiceId, CancellationToken ct);
+
+    /// <summary>Stornarea internă (A5 4.11): documentul cu liniile, TVA-ul, scadențele și repartizările cu minus, validat cu numărul dat; factura sursă devine stornată.</summary>
+    Task<long> ReverseAsync(int companyId, long id, string number, DateOnly accountingDate, string? reason, int userId, CancellationToken ct);
+
+    /// <summary>Închide diferențele „notă de credit cerută” ale unei facturi (decizia devine „corectat prin alt document”); întoarce starea potrivirii.</summary>
+    Task<InvoiceMatchStatus> CloseCreditRequestsAsync(int companyId, long invoiceId, string reason, int userId, CancellationToken ct);
+
     /// <summary>Aprobarea facturii (A5 4.5, regulile din A2 3.2 pe tipul „SupplierInvoice”): 1 trimiterea, 2 decizia, 3 retragerea; întoarce starea aprobării.</summary>
     Task<byte> ApprovalAsync(int companyId, long invoiceId, byte action, byte? decision, string? comment, int userId, CancellationToken ct);
 }
+
+/// <summary>Un avans validat și încă neregularizat al comenzii (A5 4.9): factura de avans, linia ei și restul fără TVA, în moneda avansului.</summary>
+public sealed record OpenAdvance(long AdvanceInvoiceId, string Number, int ItemVariantId, int UomId, int VatRateId, string VatOperationType, string CurrencyCode,
+    decimal RemainingNet);
 
 /// <summary>Datele potrivirii unei facturi: liniile și rândurile de urmărire ale NIR-urilor.</summary>
 public sealed record MatchData(IReadOnlyList<MatchSourceData> Lines, IReadOnlyList<ReceiptTrackingRow> Tracking);
@@ -244,6 +260,34 @@ public sealed record WithdrawSupplierInvoice(long Id) : ICommand<byte>;
 [Audited("Purch.SupplierInvoice.Approve")]
 public sealed record DecideSupplierInvoiceApproval(long Id, byte Decision, string? Comment) : ICommand<byte>;
 
+/// <summary>
+/// Nota de credit din factura furnizorului (FS-FF) sau din retur (FS-RT), A5 4.11: asistentul alege liniile (grupul CREDIT, fără depășire); cantitățile devin negative, prețul,
+/// cota și tipul TVA vin din sursă. FS-FF închide la validare diferențele „notă de credit cerută” ale facturii sursă.
+/// </summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.InvoiceEdit)]
+[Audited("Purch.SupplierCreditNote.Generate")]
+public sealed record GenerateSupplierCreditNote(int TransactionTypeId, IReadOnlyList<GenerationPick> Picks, InvoiceHeaderInput Header)
+    : GenerateFromSourcesCommand<SupplierInvoiceSaved>(TransactionTypeId, Picks);
+
+/// <summary>
+/// Factura de avans din comandă (A5 4.9): o linie pe articolul de serviciu ales pentru avans (LineKind 4), cu suma fără TVA dată sau procentul de avans al comenzii; furnizorul
+/// și moneda vin din comandă. Contare 409 = 401 și 4426 = 401.
+/// </summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.InvoiceEdit)]
+[Audited("Purch.SupplierInvoice.Advance")]
+public sealed record CreateAdvanceInvoice(long OrderId, int ItemVariantId, decimal? NetAmount, int? VatRateId, InvoiceHeaderInput Header) : ICommand<SupplierInvoiceSaved>;
+
+/// <summary>
+/// Stornarea internă a unei facturi validate înregistrate greșit (A5 4.11): un document FS cu aceleași linii cu minus, în aceeași lună contabilă dacă e deschisă; legăturile
+/// se dezactivează (NIR-urile redevin nefacturate). Refuzată dacă partida facturii are plăți alocate (53413).
+/// </summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.InvoiceReverse)]
+[Audited("Purch.SupplierInvoice.Reverse")]
+public sealed record ReverseSupplierInvoice(long Id, string? Reason) : ICommand<SupplierInvoiceValidated>;
+
 internal sealed class InvoiceHeaderValidator : AbstractValidator<InvoiceHeaderInput>
 {
     public InvoiceHeaderValidator()
@@ -254,7 +298,6 @@ internal sealed class InvoiceHeaderValidator : AbstractValidator<InvoiceHeaderIn
             .OverridePropertyName("AccountingDate");
         RuleFor(x => x).Must(x => x.DueDate is null || x.DueDate >= x.DocumentDate).WithMessage("Scadența nu poate fi înaintea datei facturii.").OverridePropertyName("DueDate");
         RuleFor(x => x.EInvoiceStatus).Must(s => s is null or 0 or 4 or 5).WithMessage("Starea e-Factura este 0, 4 sau 5.");
-        RuleFor(x => x.SupplierTotalAmount).GreaterThanOrEqualTo(0m).When(x => x.SupplierTotalAmount is not null).WithMessage("Totalul de control nu poate fi negativ.");
         RuleFor(x => x.Notes).MaximumLength(500).WithMessage("Observațiile au cel mult 500 de caractere.");
     }
 }
@@ -309,4 +352,6 @@ public static class InvoiceErrorCodes
     public const string ApprovalRequired = "PURCH_INVOICE_APPROVAL_REQUIRED";
     public const string DifferenceUndecided = "PURCH_INVOICE_DIFFERENCE_UNDECIDED";
     public const string ApproverInvalid = "PURCH_INVOICE_APPROVER_INVALID";
+    public const string AdvanceExceeded = "PURCH_INVOICE_ADVANCE_EXCEEDED";
+    public const string ReversalHasPayments = "PURCH_INVOICE_REVERSAL_HAS_PAYMENTS";
 }

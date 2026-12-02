@@ -125,6 +125,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Contracts.Accounts.IGlAccountValidator>(sp => sp.GetRequiredService<Application.Accounts.ChartOfAccountsQueries>());
         services.AddScoped<ICommercialPaperStore, CommercialPaperStore>();
         services.AddScoped<IPartnerBalanceQueries, PartnerBalanceQueries>();
+        services.AddScoped<IOpenItemAllocationQuery, OpenItemAllocationQuery>();
         return services;
     }
 }

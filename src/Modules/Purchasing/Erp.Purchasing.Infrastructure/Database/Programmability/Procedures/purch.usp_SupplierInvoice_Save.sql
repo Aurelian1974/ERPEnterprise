@@ -29,6 +29,7 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierInvoice_Save
     @Schedule            nvarchar(max),
     @RowVersion          binary(8) = NULL,
     @Splits              nvarchar(max) = NULL,
+    @AdvanceOrderId      bigint = NULL,
     @ActorId             int
 AS
 BEGIN
@@ -38,6 +39,7 @@ BEGIN
     -- @Schedule = JSON {Seq, DueDate, Amount}. Valorile le calculeaza handlerul (SP-13); liniile, cotele si scadentele se inlocuiesc integral. Numarul furnizorului e obligatoriu,
     -- dublura (acelasi numar normalizat, furnizor, tip, an fiscal, fara facturile anulate si stornarile interne): 53401. Factura care nu e ciorna: 53403; linie fara
     -- varianta: 53404; data in viitor sau data contabila inaintea datei facturii: 53416; furnizor inactiv sau fara rol: 53407; lipsa: 53017; versiune diferita: 53014.
+    -- @AdvanceOrderId: comanda facturii de avans (A5.3, 4.9; doar la creare); linia de regularizare poarta AdvanceInvoiceId (factura de avans a firmei, 53016).
     -- @Splits = JSON {LineNumber, CostCenterId, ProjectId, Pct, Amount, AmountRon} (A5.2, repartizarea liniilor; sumele le verifica handlerul, 53408). Potrivirile ciornei
     -- se sterg odata cu liniile (handlerul le recalculeaza dupa salvare).
     -- Intoarce Id-ul si versiunea, iar pe al doilea set liniile (LineNumber, Id).
@@ -61,15 +63,15 @@ BEGIN
         Qty decimal(19,6) NOT NULL, QtyBase decimal(19,6) NOT NULL, UnitPrice decimal(19,6) NOT NULL, DiscountPct decimal(9,4) NOT NULL, NetAmount decimal(19,4) NOT NULL,
         NetAmountRon decimal(19,4) NOT NULL, VatRateId int NOT NULL, VatOperationType varchar(10) NOT NULL, DeductiblePct decimal(5,2) NOT NULL, VatAmount decimal(19,4) NOT NULL,
         VatAmountRon decimal(19,4) NOT NULL, ReceiptVatAmountRon decimal(19,4) NOT NULL, CostCenterId int NULL, ProjectId int NULL, SourceDocumentType varchar(40) NULL,
-        SourceDocumentId bigint NULL, SourceLineId bigint NULL, Notes nvarchar(500) NULL);
+        SourceDocumentId bigint NULL, SourceLineId bigint NULL, Notes nvarchar(500) NULL, AdvanceInvoiceId bigint NULL);
     INSERT INTO #Lines
     SELECT LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, ISNULL(DiscountPct, 0), NetAmount, NetAmountRon, VatRateId, VatOperationType,
            ISNULL(DeductiblePct, 100), VatAmount, VatAmountRon, ISNULL(ReceiptVatAmountRon, 0), CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId,
-           NULLIF(LTRIM(RTRIM(Notes)), N'')
+           NULLIF(LTRIM(RTRIM(Notes)), N''), AdvanceInvoiceId
     FROM OPENJSON(@Lines) WITH (LineNumber smallint, LineKind tinyint, ItemVariantId int, UomId int, UomFactor decimal(19,6), Qty decimal(19,6), QtyBase decimal(19,6),
         UnitPrice decimal(19,6), DiscountPct decimal(9,4), NetAmount decimal(19,4), NetAmountRon decimal(19,4), VatRateId int, VatOperationType varchar(10),
         DeductiblePct decimal(5,2), VatAmount decimal(19,4), VatAmountRon decimal(19,4), ReceiptVatAmountRon decimal(19,4), CostCenterId int, ProjectId int,
-        SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Notes nvarchar(500));
+        SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Notes nvarchar(500), AdvanceInvoiceId bigint);
 
     IF NOT EXISTS (SELECT 1 FROM #Lines)
         THROW 53016, N'Factura are cel puțin o linie.', 1;
@@ -80,6 +82,9 @@ BEGIN
         THROW 53016, N'O linie a facturii are felul, prețul, reducerea sau procentul deductibil în afara limitelor.', 1;
     IF EXISTS (SELECT 1 FROM #Lines AS l WHERE NOT EXISTS (SELECT 1 FROM core.VatRate AS r WHERE r.Id = l.VatRateId))
         THROW 53015, N'O linie are o cotă de TVA inexistentă.', 1;
+    IF EXISTS (SELECT 1 FROM #Lines AS l WHERE l.AdvanceInvoiceId IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM purch.SupplierInvoice AS a WHERE a.Id = l.AdvanceInvoiceId AND a.CompanyId = @CompanyId AND a.DocKind = 2))
+        THROW 53016, N'Linia de regularizare trimite la o factură de avans inexistentă.', 1;
 
     DECLARE @Status tinyint;
     IF @Id IS NOT NULL
@@ -97,7 +102,7 @@ BEGIN
     DECLARE @Key nvarchar(40) = UPPER(REPLACE(REPLACE(REPLACE(REPLACE(@SupplierDocNo, N' ', N''), N'-', N''), N'/', N''), N'.', N''));
     IF EXISTS (SELECT 1 FROM purch.SupplierInvoice WITH (UPDLOCK, HOLDLOCK)
                WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND SupplierDocKey = @Key AND DocKind = @DocKind AND FiscalYear = YEAR(@DocumentDate)
-                 AND [Status] <> 9 AND IsInternalReversal = 0 AND (@Id IS NULL OR Id <> @Id))
+                 AND [Status] NOT IN (4, 9) AND IsInternalReversal = 0 AND (@Id IS NULL OR Id <> @Id))
         THROW 53401, N'Factura furnizorului cu acest număr este deja înregistrată în anul ei.', 1;
 
     -- TVA-ul din antet e cel datorat furnizorului: handlerul lasa afara TVA-ul liniilor cu taxare inversa (A-AE), autolichidat (4426 = 4427).
@@ -108,10 +113,10 @@ BEGIN
     BEGIN
         INSERT INTO purch.SupplierInvoice (CompanyId, DocKind, TransactionTypeId, PartnerId, SupplierDocNo, DocumentDate, ReceivedDate, AccountingDate, CurrencyCode, ExchangeRate,
             ExchangeRateDate, IsVatOnCollection, IsReverseCharge, EInvoiceStatus, EInvoiceIndexNo, ReversedInvoiceId, NetAmount, VatAmount, TotalAmount, NetAmountRon,
-            VatAmountRon, TotalAmountRon, SupplierTotalAmount, CostCenterId, ProjectId, WarehouseId, Notes, CreatedBy)
+            VatAmountRon, TotalAmountRon, SupplierTotalAmount, CostCenterId, ProjectId, WarehouseId, Notes, AdvanceOrderId, CreatedBy)
         VALUES (@CompanyId, @DocKind, @TransactionTypeId, @PartnerId, @SupplierDocNo, @DocumentDate, @ReceivedDate, @AccountingDate, @CurrencyCode, @ExchangeRate,
             @ExchangeRateDate, @IsVatOnCollection, @ReverseCharge, @EInvoiceStatus, NULLIF(LTRIM(RTRIM(@EInvoiceIndexNo)), N''), @ReversedInvoiceId, @NetAmount, @VatAmount,
-            @Total, @NetAmountRon, @VatAmountRon, @TotalRon, @SupplierTotalAmount, @CostCenterId, @ProjectId, @WarehouseId, @Notes, @ActorId);
+            @Total, @NetAmountRon, @VatAmountRon, @TotalRon, @SupplierTotalAmount, @CostCenterId, @ProjectId, @WarehouseId, @Notes, @AdvanceOrderId, @ActorId);
         SET @Id = SCOPE_IDENTITY();
         EXEC core.usp_DocumentStatusLog_Write @CompanyId = @CompanyId, @Module = 'purch', @DocumentType = 'Purchasing.SupplierInvoice', @DocumentId = @Id,
             @FromStatus = NULL, @ToStatus = 1, @Reason = NULL, @UserId = @ActorId;
@@ -134,9 +139,10 @@ BEGIN
     END;
 
     INSERT INTO purch.SupplierInvoiceLine (InvoiceId, LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, DiscountPct, NetAmount, NetAmountRon,
-        VatRateId, VatOperationType, DeductiblePct, VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId, Notes)
+        VatRateId, VatOperationType, DeductiblePct, VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId, Notes,
+        AdvanceInvoiceId)
     SELECT @Id, LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, DiscountPct, NetAmount, NetAmountRon, VatRateId, VatOperationType, DeductiblePct,
-           VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId, Notes
+           VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId, Notes, AdvanceInvoiceId
     FROM #Lines;
 
     INSERT INTO purch.SupplierInvoiceVat (InvoiceId, VatRateId, VatOperationType, BaseAmount, VatCalculated, VatDocument, VatAmount)

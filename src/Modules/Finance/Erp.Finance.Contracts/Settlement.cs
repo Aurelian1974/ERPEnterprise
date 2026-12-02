@@ -143,3 +143,12 @@ public interface IPartnerBalanceQueries
 
     Task<IReadOnlyList<OpenItemDto>> GetOpenItemsAsync(int companyId, int partnerId, PartnerRole role, CancellationToken ct);
 }
+
+/// <summary>
+/// Cat s-a alocat (platit, compensat) din partidele unui document sursa, in moneda partidei (F3; Achizitii A5 4.11: stornarea interna a facturii cu plati alocate e
+/// refuzata). Zero si cand documentul nu are inca partida.
+/// </summary>
+public interface IOpenItemAllocationQuery
+{
+    Task<decimal> GetAllocatedAmountAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct);
+}

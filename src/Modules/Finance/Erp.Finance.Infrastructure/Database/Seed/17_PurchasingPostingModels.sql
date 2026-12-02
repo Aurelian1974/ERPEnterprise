@@ -136,3 +136,36 @@ JOIN @DifferenceModel AS n ON 1 = 1
 JOIN fin.PostingModel AS pm ON pm.EventType = n.EventType
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = l.DefaultCode;
+
+-- Avansul si reducerea comerciala pe factura de furnizor (A5 4.9, 4.11): „Advance” = avansul facturat (409 = 401) si regularizarea lui cu minus pe factura finala;
+-- „Rebate” = nota de credit fara legatura pe livrari (FS-MAN), „401 = 609”. Cheia PurchaseDiscount (609) e noua. Se adauga variantelor existente doar daca lipsesc.
+MERGE fin.AccountKey AS target
+USING (VALUES ('PurchaseDiscount', N'Reduceri comerciale primite (609)', N'Override → implicit')) AS source (Code, Name, Chain)
+ON target.Code = source.Code
+WHEN MATCHED AND (target.Name <> source.Name OR target.Chain <> source.Chain) THEN UPDATE SET Name = source.Name, Chain = source.Chain
+WHEN NOT MATCHED BY TARGET THEN INSERT (Code, Name, Chain) VALUES (source.Code, source.Name, source.Chain);
+
+-- Rolul implicit SupplierAdvance trimitea la 409, cont sintetic cu analitice (nu primeste note): avansul pentru bunuri merge pe 4091 (clientul il poate schimba).
+UPDATE r SET AccountId = a4091.Id
+FROM fin.GlAccountRoleAssignment AS r
+JOIN fin.GlAccount AS a409 ON a409.Id = r.AccountId AND a409.ChartId = @Chart AND a409.Code = N'409'
+JOIN fin.GlAccount AS a4091 ON a4091.ChartId = @Chart AND a4091.Code = N'4091'
+WHERE r.CompanyId IS NULL AND r.Role = 'SupplierAdvance';
+
+DECLARE @AdvanceLines TABLE (Priority int, Component varchar(40), Side tinyint, AccountKey varchar(40), DefaultCode nvarchar(20), CopyDimensions tinyint);
+INSERT INTO @AdvanceLines VALUES
+    (10, 'Advance', 1, 'SupplierAdvance',  N'4091', 1),
+    (20, 'Advance', 1, 'SupplierAdvance',  N'4091', 1),
+    (90, 'Advance', 1, 'SupplierAdvance',  N'4091', 1),
+    (10, 'Rebate',  2, 'PurchaseDiscount', N'609', 60),
+    (20, 'Rebate',  2, 'PurchaseDiscount', N'609', 60),
+    (90, 'Rebate',  2, 'PurchaseDiscount', N'609', 60);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id)
+              + ROW_NUMBER() OVER (PARTITION BY pv.Id ORDER BY x.Component), x.Component, NULL, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+FROM @AdvanceLines AS x
+JOIN fin.PostingModel AS pm ON pm.EventType = 'FacturaFurnizorValidata'
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = x.Priority
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = x.Component);

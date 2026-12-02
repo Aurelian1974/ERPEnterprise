@@ -150,6 +150,7 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53404] = (ErpErrorKind.Validation, "PURCH_INVOICE_LINE_NO_VARIANT"),
         [53405] = (ErpErrorKind.Conflict, "PURCH_INVOICE_TOTAL_MISMATCH"),
         [53407] = (ErpErrorKind.Conflict, "PURCH_INVOICE_SUPPLIER_INVALID"),
+        [53412] = (ErpErrorKind.Conflict, "PURCH_INVOICE_ADVANCE_EXCEEDED"),
         [53416] = (ErpErrorKind.Validation, "PURCH_INVOICE_DATE_INVALID"),
         [53419] = (ErpErrorKind.Forbidden, "PURCH_INVOICE_APPROVER_INVALID"),
     };
