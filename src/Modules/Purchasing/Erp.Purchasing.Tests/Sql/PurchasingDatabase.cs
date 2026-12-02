@@ -150,6 +150,7 @@ public abstract class PurchasingTestBase(PurchasingDatabase database)
         PurchasingPermissions.DeliveryNoteManage, PurchasingPermissions.ReceiptView, PurchasingPermissions.ReceiptEdit, PurchasingPermissions.ReceiptValidate,
         PurchasingPermissions.ReceiptEditPrice, PurchasingPermissions.ReceiptNoSupplierDoc, PurchasingPermissions.ReceiptReverse,
         PurchasingPermissions.ReturnEdit, PurchasingPermissions.ReturnValidate, PurchasingPermissions.ReturnManual,
+        PurchasingPermissions.InvoiceView, PurchasingPermissions.InvoiceEdit, PurchasingPermissions.InvoiceValidate, PurchasingPermissions.InvoiceEditVat,
     };
 
     static PurchasingTestBase() => Erp.Pdf.PdfSetup.Configure(null);

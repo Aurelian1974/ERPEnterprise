@@ -74,6 +74,11 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<Application.Returns.SupplierReturnBuilder>();
         services.AddScoped<ILinkableDocumentSource, Returns.SupplierReturnLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Returns.SupplierReturnUsageProbe>();
+        // Facturile de furnizor (A5.1): store-ul, calculul, sursa pentru nota de credit si NIR-ul din factura, proba de folosire a tranzactiilor.
+        services.AddScoped<Application.Invoices.ISupplierInvoiceStore, Invoices.SupplierInvoiceStore>();
+        services.AddScoped<Application.Invoices.SupplierInvoiceBuilder>();
+        services.AddScoped<ILinkableDocumentSource, Invoices.SupplierInvoiceLinkSource>();
+        services.AddScoped<ITransactionUsageProbe, Invoices.SupplierInvoiceUsageProbe>();
         services.AddScoped<ReceivedNotInvoiced>();
         services.AddScoped<IReceivedNotInvoiced>(sp => sp.GetRequiredService<ReceivedNotInvoiced>());
         services.AddScoped<Erp.Finance.Contracts.Periods.ISubledgerBalanceProvider>(sp => sp.GetRequiredService<ReceivedNotInvoiced>());
@@ -139,5 +144,11 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53318] = (ErpErrorKind.Conflict, "PURCH_RETURN_TRACKING_MISMATCH"),
         [53319] = (ErpErrorKind.Conflict, "PURCH_RETURN_STOCK_INSUFFICIENT"),
         [53320] = (ErpErrorKind.Validation, "PURCH_RETURN_REASON_REQUIRED"),
+        [53401] = (ErpErrorKind.Conflict, "PURCH_INVOICE_DUPLICATE"),
+        [53403] = (ErpErrorKind.Conflict, "PURCH_INVOICE_NOT_EDITABLE"),
+        [53404] = (ErpErrorKind.Validation, "PURCH_INVOICE_LINE_NO_VARIANT"),
+        [53405] = (ErpErrorKind.Conflict, "PURCH_INVOICE_TOTAL_MISMATCH"),
+        [53407] = (ErpErrorKind.Conflict, "PURCH_INVOICE_SUPPLIER_INVALID"),
+        [53416] = (ErpErrorKind.Validation, "PURCH_INVOICE_DATE_INVALID"),
     };
 }

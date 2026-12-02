@@ -1,6 +1,7 @@
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
+using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
 using Erp.Purchasing.Application.Receipts;
@@ -251,6 +252,27 @@ public static class PurchasingApiRegistration
             .ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/receipts/{id:long}/cancel", (long id, ISender sender, CancellationToken ct) => sender.Send(new CancelGoodsReceipt(id), ct))
             .WithName("CancelGoodsReceipt").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Facturile de furnizor (A5.1): din NIR-uri sau din comanda (asistentul de generare) ori fara sursa, validate cu partida in F3 si contarea.
+        purchasing.MapGet("/invoices", ([AsParameters] ListSupplierInvoices query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListSupplierInvoices").Produces<IReadOnlyList<SupplierInvoiceRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/invoices/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSupplierInvoice(id), ct))
+            .WithName("GetSupplierInvoice").Produces<SupplierInvoiceDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/invoices", (SaveSupplierInvoice body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
+            .WithName("CreateSupplierInvoice").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPut("/invoices/{id:long}", (long id, SaveSupplierInvoice body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateSupplierInvoice").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/generate", (GenerateSupplierInvoice body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateSupplierInvoice").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/{id:long}/validate", (long id, ISender sender, CancellationToken ct) => sender.Send(new ValidateSupplierInvoice(id), ct))
+            .WithName("ValidateSupplierInvoice").Produces<SupplierInvoiceValidated>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/{id:long}/cancel", (long id, ISender sender, CancellationToken ct) => sender.Send(new CancelSupplierInvoice(id), ct))
+            .WithName("CancelSupplierInvoice").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         // Returul la furnizor (A4.3, 4.11): din NIR (asistentul de generare) sau manual, validat cu iesirea din stoc la costul NIR-ului.

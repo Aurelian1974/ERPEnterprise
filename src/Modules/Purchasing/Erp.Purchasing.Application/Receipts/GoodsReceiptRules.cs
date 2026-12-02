@@ -300,7 +300,9 @@ public static class GoodsReceiptRules
                 SourceLineRef = line.Id.ToString(CultureInfo.InvariantCulture),
             };
 
-            if (line.VatAmountRon != 0m)
+            // TVA-ul de cumpărare stă pe 4428 doar pentru cantitatea încă nefacturată: linia luată dintr-o factură (NIR-FF, FF-REC) e deja facturată (A4 4.7).
+            var invoiced = receipt.Sources.Any(s => s.LineId == line.Id && s.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice);
+            if (line.VatAmountRon != 0m && !invoiced)
             {
                 components.Add(Component("Vat", line.VatAmountRon));
             }

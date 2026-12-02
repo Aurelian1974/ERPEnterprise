@@ -39,6 +39,17 @@ public static class PurchasingPermissions
     public const string ReturnEdit = "Purch.Return.Edit";
     public const string ReturnValidate = "Purch.Return.Validate";
     public const string ReturnManual = "Purch.Return.Manual";
+    public const string InboxView = "Purch.Inbox.View";
+    public const string InboxProcess = "Purch.Inbox.Process";
+    public const string InvoiceView = "Purch.Invoice.View";
+    public const string InvoiceEdit = "Purch.Invoice.Edit";
+    public const string InvoiceValidate = "Purch.Invoice.Validate";
+    public const string InvoiceReverse = "Purch.Invoice.Reverse";
+    public const string InvoiceDecideDifferences = "Purch.Invoice.DecideDifferences";
+    public const string InvoiceEditVat = "Purch.Invoice.EditVat";
+    public const string InvoiceValidateWithoutSpv = "Purch.Invoice.ValidateWithoutSpv";
+    public const string InvoiceValidateBeforeApproval = "Purch.Invoice.ValidateBeforeApproval";
+    public const string CostSplitTemplateManage = "Purch.CostSplitTemplate.Manage";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

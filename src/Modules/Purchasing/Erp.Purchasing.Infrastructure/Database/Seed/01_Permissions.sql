@@ -31,7 +31,19 @@ USING (VALUES
     (N'Purch.ReceiptCommittee.Manage', N'Comisia de recepție a gestiunii'),
     (N'Purch.Return.Edit',          N'Returul la furnizor din NIR'),
     (N'Purch.Return.Validate',      N'Validarea returului la furnizor'),
-    (N'Purch.Return.Manual',        N'Returul la furnizor fără NIR')
+    (N'Purch.Return.Manual',        N'Returul la furnizor fără NIR'),
+    -- Facturile de furnizor (A5 8).
+    (N'Purch.Inbox.View',           N'Inbox-ul e-Factura: vizualizarea facturilor primite'),
+    (N'Purch.Inbox.Process',        N'Inbox-ul e-Factura: potrivire, ignorare, respingere comercială, legare'),
+    (N'Purch.Invoice.View',         N'Facturile de furnizor ale firmei'),
+    (N'Purch.Invoice.Edit',         N'Crearea și modificarea ciornelor de facturi și proforme'),
+    (N'Purch.Invoice.Validate',     N'Validarea facturilor de furnizor'),
+    (N'Purch.Invoice.Reverse',      N'Stornarea internă a unei facturi înregistrate greșit'),
+    (N'Purch.Invoice.DecideDifferences', N'Decizia pe diferențele de potrivire comandă–NIR–factură'),
+    (N'Purch.Invoice.EditVat',      N'Tipul de operațiune TVA și procentul deductibil pe linia facturii'),
+    (N'Purch.Invoice.ValidateWithoutSpv', N'Validarea unei facturi interne fără e-Factura, când setarea blochează'),
+    (N'Purch.Invoice.ValidateBeforeApproval', N'Validarea de urgență înaintea aprobării (plata rămâne blocată)'),
+    (N'Purch.CostSplitTemplate.Manage', N'Șabloanele de repartizare pe centre de cost')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

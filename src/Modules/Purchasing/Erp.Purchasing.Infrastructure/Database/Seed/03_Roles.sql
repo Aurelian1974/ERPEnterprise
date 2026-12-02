@@ -65,7 +65,31 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'ACHIZITOR',          N'Purch.Return.Edit'),
         (N'ACHIZITOR',          N'Purch.Return.Manual'),
         (N'CONTABIL_FURNIZORI', N'Purch.Receipt.View'),
-        (N'CONTABIL_FURNIZORI', N'Purch.Receipt.EditPrice')
+        (N'CONTABIL_FURNIZORI', N'Purch.Receipt.EditPrice'),
+        -- Facturile (A5 8): contabilul de furnizori are tot, fara validarea fara SPV si inaintea aprobarii; achizitorul vede si decide diferentele; contabilul sef are tot.
+        (N'CONTABIL_FURNIZORI', N'Purch.Inbox.View'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Inbox.Process'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Invoice.View'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Invoice.Edit'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Invoice.Validate'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Invoice.Reverse'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Invoice.DecideDifferences'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Invoice.EditVat'),
+        (N'CONTABIL_FURNIZORI', N'Purch.CostSplitTemplate.Manage'),
+        (N'ACHIZITOR',          N'Purch.Inbox.View'),
+        (N'ACHIZITOR',          N'Purch.Invoice.View'),
+        (N'ACHIZITOR',          N'Purch.Invoice.DecideDifferences'),
+        (N'CONTABIL_SEF',       N'Purch.Inbox.View'),
+        (N'CONTABIL_SEF',       N'Purch.Inbox.Process'),
+        (N'CONTABIL_SEF',       N'Purch.Invoice.View'),
+        (N'CONTABIL_SEF',       N'Purch.Invoice.Edit'),
+        (N'CONTABIL_SEF',       N'Purch.Invoice.Validate'),
+        (N'CONTABIL_SEF',       N'Purch.Invoice.Reverse'),
+        (N'CONTABIL_SEF',       N'Purch.Invoice.DecideDifferences'),
+        (N'CONTABIL_SEF',       N'Purch.Invoice.EditVat'),
+        (N'CONTABIL_SEF',       N'Purch.Invoice.ValidateWithoutSpv'),
+        (N'CONTABIL_SEF',       N'Purch.Invoice.ValidateBeforeApproval'),
+        (N'CONTABIL_SEF',       N'Purch.CostSplitTemplate.Manage')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

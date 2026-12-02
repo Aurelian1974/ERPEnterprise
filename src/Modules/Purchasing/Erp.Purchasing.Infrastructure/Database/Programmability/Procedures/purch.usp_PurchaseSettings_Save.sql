@@ -22,7 +22,14 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseSettings_Save
     @OverdueReminderDays           tinyint = 1,
     @OrderReapprovalTolerancePct   decimal(9,4) = 0,
     @OrderSendMode                 tinyint = 1,
-    @ReceiveServicesOnReceipt      bit = 0
+    @ReceiveServicesOnReceipt      bit = 0,
+    @InvoiceApprovalWithoutOrderAboveRon decimal(19,4) = 5000,
+    @PaymentBlockOnDifferences     bit = 1,
+    @DomesticEInvoiceRequired      tinyint = 1,
+    @VatRoundingToleranceRon       decimal(19,4) = 1,
+    @GoodsInTransitReclass         bit = 1,
+    @InboxAssignment               tinyint = 1,
+    @RegistrationDeadlineDays      tinyint = 5
 AS
 BEGIN
     -- Setarile de achizitii ale firmei (02.04, A1 3.7). Valori lipsa sau in afara intervalelor: 53008; versiune diferita: 53014.
@@ -39,6 +46,7 @@ BEGIN
        OR @PriceVarianceToleranceAmount < 0 OR @RequiresOrderAboveAmount < 0
        OR @RequiresOrder NOT IN (0, 1, 2) OR @ReceiptDateRule NOT IN (1, 2)
        OR @OrderReapprovalTolerancePct NOT BETWEEN 0 AND 100 OR @OrderSendMode NOT IN (1, 2)
+       OR @InvoiceApprovalWithoutOrderAboveRon < 0 OR @DomesticEInvoiceRequired NOT IN (0, 1, 2) OR @VatRoundingToleranceRon < 0 OR @InboxAssignment NOT IN (1, 2, 3)
         THROW 53008, N'Setările de achiziții nu sunt valide: toleranțele sunt între 0 și 100, pragurile nu sunt negative.', 1;
 
     UPDATE purch.PurchaseSettings
@@ -52,6 +60,9 @@ BEGIN
         OrderConfirmationRequired = @OrderConfirmationRequired, OrderConfirmationReminderDays = @OrderConfirmationReminderDays,
         OverdueReminderDays = @OverdueReminderDays, OrderReapprovalTolerancePct = @OrderReapprovalTolerancePct, OrderSendMode = @OrderSendMode,
         ReceiveServicesOnReceipt = ISNULL(@ReceiveServicesOnReceipt, 0),
+        InvoiceApprovalWithoutOrderAboveRon = ISNULL(@InvoiceApprovalWithoutOrderAboveRon, 5000), PaymentBlockOnDifferences = ISNULL(@PaymentBlockOnDifferences, 1),
+        DomesticEInvoiceRequired = ISNULL(@DomesticEInvoiceRequired, 1), VatRoundingToleranceRon = ISNULL(@VatRoundingToleranceRon, 1),
+        GoodsInTransitReclass = ISNULL(@GoodsInTransitReclass, 1), InboxAssignment = ISNULL(@InboxAssignment, 1), RegistrationDeadlineDays = ISNULL(@RegistrationDeadlineDays, 5),
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId AND RowVersion = @RowVersion;
 
