@@ -1,0 +1,90 @@
+CREATE OR ALTER PROCEDURE purch.usp_PurchaseApproval_Decide
+    @CompanyId    int,
+    @DocumentType varchar(40),
+    @DocumentId   bigint,
+    @UserId       int,
+    @Decision     tinyint,
+    @Comment      nvarchar(1000) = NULL,
+    @ChangedLines nvarchar(max) = NULL
+AS
+BEGIN
+    -- Decizia unui aprobator pe nivelul curent al unui document (02.04, A2 3.2, A3 4.2); comuna referatelor si comenzilor, azi doar comenzile
+    -- (DocumentType = 'PurchaseOrder'; referatul se adauga la A2). @Decision: 1 Aprobat, 2 Returnat (inapoi in ciorna), 3 Respins (comanda se anuleaza);
+    -- returnarea si respingerea cer comentariu (53016). Aprobatorul nu modifica liniile comenzii (A3 4.2 punctul 3): @ChangedLines ramane gol.
+    -- Documentul nu e „De aprobat”: 53104 (si cand utilizatorul a decis deja nivelul); autorul (creatorul sau cel care a trimis comanda), un utilizator
+    -- care a aprobat deja alt nivel sau care nu e aprobator al nivelului curent (rol din firma, lista sau responsabilul centrului de cost): 53103;
+    -- documentul lipseste: 53017. Cu MinApprovers > 1 nivelul se incheie cand l-au aprobat destui utilizatori distincti.
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @DocumentType <> 'PurchaseOrder'
+        THROW 53016, N'Tipul de document nu are aprobare în această versiune.', 1;
+    IF @Decision NOT IN (1, 2, 3) OR (@Decision IN (2, 3) AND NULLIF(LTRIM(RTRIM(@Comment)), N'') IS NULL)
+        THROW 53016, N'Decizia nu este validă; returnarea și respingerea cer un comentariu.', 1;
+
+    DECLARE @Status tinyint, @Level tinyint, @Required tinyint, @Author int, @Submitter int, @NetRon decimal(19,4), @SubmittedAt datetime2(3), @Number nvarchar(30);
+    SELECT @Status = [Status], @Level = CurrentLevel, @Required = RequiredLevel, @Author = CreatedBy, @Submitter = SubmittedBy, @NetRon = NetAmountRon,
+           @SubmittedAt = SubmittedAt, @Number = Number
+    FROM purch.PurchaseOrder WITH (UPDLOCK, HOLDLOCK) WHERE Id = @DocumentId AND CompanyId = @CompanyId;
+    IF @Status IS NULL
+        THROW 53017, N'Comanda nu există.', 1;
+    IF @Status <> 2
+        THROW 53104, N'Comanda nu este în starea „De aprobat”.', 1;
+    IF @UserId IN (@Author, ISNULL(@Submitter, 0))
+        THROW 53103, N'Autorul comenzii nu o poate aproba.', 1;
+    IF EXISTS (SELECT 1 FROM purch.PurchaseApproval WHERE CompanyId = @CompanyId AND DocumentType = @DocumentType AND DocumentId = @DocumentId
+                 AND UserId = @UserId AND Decision = 1 AND DecidedAt >= @SubmittedAt AND [Level] <> @Level)
+        THROW 53103, N'Același utilizator nu poate aproba două niveluri ale aceleiași comenzi.', 1;
+    IF EXISTS (SELECT 1 FROM purch.PurchaseApproval WHERE CompanyId = @CompanyId AND DocumentType = @DocumentType AND DocumentId = @DocumentId
+                 AND UserId = @UserId AND [Level] = @Level AND DecidedAt >= @SubmittedAt)
+        THROW 53104, N'Utilizatorul a decis deja acest nivel.', 1;
+
+    DECLARE @CostCenter int = (SELECT CASE WHEN COUNT(DISTINCT ISNULL(CostCenterId, 0)) = 1 THEN MAX(CostCenterId) END FROM purch.PurchaseOrderLine WHERE OrderId = @DocumentId);
+    DECLARE @RuleId int, @Kind tinyint, @RoleId int, @Min tinyint;
+    SELECT @RuleId = RuleId, @Kind = ApproverKind, @RoleId = ApproverRoleId, @Min = MinApprovers
+    FROM purch.fn_ApprovalSteps(@CompanyId, @DocumentType, @CostCenter) WHERE [Level] = @Level;
+
+    IF @RuleId IS NULL OR NOT (
+           (@Kind = 1 AND EXISTS (SELECT 1 FROM core.UserRoleAssignment AS a JOIN core.[User] AS u ON u.Id = a.UserId
+                                  WHERE a.UserId = @UserId AND a.RoleId = @RoleId AND (a.CompanyId = @CompanyId OR a.CompanyId IS NULL) AND u.IsActive = 1))
+        OR (@Kind = 2 AND EXISTS (SELECT 1 FROM purch.PurchaseApprovalRuleUser WHERE RuleId = @RuleId AND UserId = @UserId))
+        OR (@Kind = 3 AND EXISTS (SELECT 1 FROM core.DimensionValue WHERE Id = @CostCenter AND ResponsibleUserId = @UserId)))
+        THROW 53103, N'Utilizatorul nu este aprobator al nivelului curent.', 1;
+
+    INSERT INTO purch.PurchaseApproval (CompanyId, DocumentType, DocumentId, [Level], UserId, Decision, Comment, ChangedLinesJson)
+    VALUES (@CompanyId, @DocumentType, @DocumentId, @Level, @UserId, @Decision, NULLIF(LTRIM(RTRIM(@Comment)), N''), @ChangedLines);
+
+    DECLARE @NewStatus tinyint = @Status, @NewLevel tinyint = @Level, @LevelDone bit = 0;
+    IF @Decision = 1
+    BEGIN
+        DECLARE @Approved int = (SELECT COUNT(DISTINCT UserId) FROM purch.PurchaseApproval
+                                 WHERE CompanyId = @CompanyId AND DocumentType = @DocumentType AND DocumentId = @DocumentId AND [Level] = @Level AND Decision = 1
+                                   AND DecidedAt >= @SubmittedAt);
+        IF @Approved >= @Min
+        BEGIN
+            SET @LevelDone = 1;
+            IF @Level >= @Required
+                SET @NewStatus = 5;
+            ELSE
+                SET @NewLevel = @Level + 1;
+        END;
+    END
+    ELSE IF @Decision = 2
+        SELECT @NewStatus = 1, @NewLevel = 0;
+    ELSE
+        SELECT @NewStatus = 9, @NewLevel = @Level;
+
+    UPDATE purch.PurchaseOrder
+    SET [Status] = @NewStatus, CurrentLevel = @NewLevel,
+        RequiredLevel = CASE WHEN @NewStatus = 1 THEN 0 ELSE RequiredLevel END,
+        ApprovedNetAmountRon = CASE WHEN @NewStatus = 5 THEN NetAmountRon END,
+        CancelledAt = CASE WHEN @NewStatus = 9 THEN SYSUTCDATETIME() END, CancelReason = CASE WHEN @NewStatus = 9 THEN LEFT(@Comment, 500) END,
+        ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    WHERE Id = @DocumentId;
+
+    IF @NewStatus <> @Status
+        EXEC core.usp_DocumentStatusLog_Write @CompanyId = @CompanyId, @Module = 'purch', @DocumentType = 'Purchasing.PurchaseOrder', @DocumentId = @DocumentId,
+            @FromStatus = @Status, @ToStatus = @NewStatus, @Reason = @Comment, @UserId = @UserId;
+
+    SELECT Id, Number, [Status], CurrentLevel, RequiredLevel, @LevelDone AS LevelDone, PartnerId, RowVersion FROM purch.PurchaseOrder WHERE Id = @DocumentId;
+END;

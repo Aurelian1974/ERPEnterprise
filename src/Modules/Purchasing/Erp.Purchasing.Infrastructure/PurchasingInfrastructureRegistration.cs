@@ -2,11 +2,13 @@ using Erp.Core.Contracts;
 using Erp.Purchasing.Application.Behaviors;
 using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
+using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
 using Erp.Purchasing.Infrastructure.Catalog;
+using Erp.Purchasing.Infrastructure.Orders;
 using Erp.Purchasing.Infrastructure.Prices;
 using Erp.Purchasing.Infrastructure.Settings;
 using Erp.Purchasing.Infrastructure.Suppliers;
@@ -37,13 +39,18 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<ISupplierCatalog, SupplierCatalogService>();
         services.AddScoped<ISupplierPriceStore, SupplierPriceStore>();
         services.AddScoped<ISupplierPriceProvider, SupplierPriceProvider>();
+        services.AddScoped<IPurchaseOrderStore, PurchaseOrderStore>();
+        services.AddSingleton<IPurchaseOrderPrinter, PurchaseOrderPrinter>();
+        services.AddScoped<IPurchaseOrderSender, PurchaseOrderSender>();
+        services.AddScoped<IPurchaseApprovalService, PurchaseApprovalService>();
+        services.AddScoped<IPurchaseOrderSupply, PurchaseOrderSupply>();
         return services;
     }
 }
 
 /// <summary>
 /// Codurile THROW ale Achizitiilor (02.04, A1 7): plaja 53000–53999, impartita pe parti (A1 53000–53099, A2 53100–53199, A3 53200–53299,
-/// A4 53300–53449, A5 53450–53649, A6 53650–53799, A7 53800–53899). 53011–53015 sunt adaugate la implementarea A1.1, 53016–53017 la A1.2 (A1.3 nu adauga coduri noi).
+/// A4 53300–53449, A5 53450–53649, A6 53650–53799, A7 53800–53899). 53011–53015 sunt adaugate la implementarea A1.1, 53016–53017 la A1.2 (A1.3 nu adauga coduri noi). A3.1 adauga 53103–53104 si 53106 (aprobari, comune cu A2) si 53201–53213 (comenzi).
 /// </summary>
 public sealed class PurchasingSqlErrors : ISqlErrorMap
 {
@@ -66,5 +73,21 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53015] = (ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE"),
         [53016] = (ErpErrorKind.Validation, "PURCH_INVALID_DATA"),
         [53017] = (ErpErrorKind.NotFound, "PURCH_NOT_FOUND"),
+        [53103] = (ErpErrorKind.Forbidden, "PURCH_APPROVER_NOT_ALLOWED"),
+        [53104] = (ErpErrorKind.Conflict, "PURCH_APPROVAL_NOT_PENDING"),
+        [53106] = (ErpErrorKind.Validation, "PURCH_APPROVAL_RULE_INVALID"),
+        [53201] = (ErpErrorKind.Conflict, "PURCH_ORDER_NOT_EDITABLE"),
+        [53202] = (ErpErrorKind.Validation, "PURCH_ORDER_LINE_NO_VARIANT"),
+        [53203] = (ErpErrorKind.Conflict, "PURCH_ORDER_NOT_APPROVED"),
+        [53204] = (ErpErrorKind.Validation, "PURCH_ORDER_PRICE_REASON_REQUIRED"),
+        [53205] = (ErpErrorKind.Conflict, "PURCH_ORDER_QTY_BELOW_LINKED"),
+        [53206] = (ErpErrorKind.Conflict, "PURCH_ORDER_CANCEL_NOT_ALLOWED"),
+        [53207] = (ErpErrorKind.Validation, "PURCH_ORDER_SCHEDULE_MISMATCH"),
+        [53208] = (ErpErrorKind.Validation, "PURCH_ORDER_CONFIRMATION_INVALID"),
+        [53209] = (ErpErrorKind.Conflict, "PURCH_ORDER_NO_RECIPIENT"),
+        [53210] = (ErpErrorKind.Conflict, "PURCH_ORDER_HEADER_LOCKED"),
+        [53211] = (ErpErrorKind.Conflict, "PURCH_ORDER_DIFFERENCES_PENDING"),
+        [53212] = (ErpErrorKind.Conflict, "PURCH_ORDER_WAREHOUSE_INVALID"),
+        [53213] = (ErpErrorKind.Conflict, "PURCH_ORDER_REAPPROVAL_PENDING"),
     };
 }

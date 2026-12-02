@@ -3,6 +3,7 @@ using Erp.Core.Application;
 using Erp.Core.Contracts;
 using Erp.Core.Infrastructure;
 using Erp.Core.Infrastructure.Licensing;
+using Erp.Inventory.Contracts;
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Infrastructure;
 using MediatR;
@@ -70,13 +71,31 @@ public sealed class PurchasingDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
+    /// <summary>Un utilizator nou al firmei curente, cu rolurile date (coduri de rol), pentru aprobatori si alte persoane ale testelor.</summary>
+    public async Task<int> CreateUser(string namePrefix, params string[] roleCodes)
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        var id = await NewUser(connection, namePrefix + Guid.NewGuid().ToString("N")[..6], namePrefix);
+        foreach (var role in roleCodes)
+        {
+            await Assign(connection, id, role, CompanyId);
+        }
+
+        return id;
+    }
+
     private static Task<int> NewCompany(SqlConnection connection, string code, string name, string fiscalCode) =>
         connection.ExecuteScalarAsync<int>("""
             INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
                 DefaultPrecisionPolicyId, IncludeInConsolidation, IsActive, CreatedBy)
             SELECT @Code, @Name, @FiscalCode, 1, 0, N'J40/1234/2015', N'Str. Exemplu 1', N'București', N'B', 'RO', Id, 1, 1, 1
             FROM core.PrecisionPolicy WHERE Code = N'STANDARD';
-            SELECT CAST(SCOPE_IDENTITY() AS int);
+            DECLARE @Id int = SCOPE_IDENTITY();
+            -- Datele firmei pentru documente (core.CompanyVersion), ca la salvarea firmei din ecran: PDF-ul comenzii le cere.
+            INSERT INTO core.CompanyVersion (CompanyId, ValidFrom, Name, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
+                ModifiedAt, ModifiedBy)
+            VALUES (@Id, '2020-01-01', @Name, 1, 0, N'J40/1234/2015', N'Str. Exemplu 1', N'București', N'B', 'RO', SYSUTCDATETIME(), 1);
+            SELECT @Id;
             """, new { Code = code, Name = name, FiscalCode = fiscalCode });
 
     // Utilizatorii non-sistem sunt angajati (CK_User_Kind), ca la Stocuri.
@@ -123,8 +142,11 @@ public abstract class PurchasingTestBase(PurchasingDatabase database)
     {
         PurchasingPermissions.SupplierTermsView, PurchasingPermissions.SupplierTermsManage, PurchasingPermissions.SupplierBlock,
         PurchasingPermissions.SupplierItemManage, PurchasingPermissions.PriceListView, PurchasingPermissions.PriceListManage,
-        PurchasingPermissions.SettingsManage, PurchasingPermissions.BuyerManage,
+        PurchasingPermissions.SettingsManage, PurchasingPermissions.BuyerManage, PurchasingPermissions.OrderView, PurchasingPermissions.OrderManage,
+        PurchasingPermissions.OrderSend, PurchasingPermissions.OrderCancel, PurchasingPermissions.OrderEditVat, PurchasingPermissions.ApprovalManage,
     };
+
+    static PurchasingTestBase() => Erp.Pdf.PdfSetup.Configure(null);
 
     protected async Task<T> Send<T>(IRequest<T> request, int? userId = null, int? companyId = null)
     {
@@ -176,6 +198,7 @@ public abstract class PurchasingTestBase(PurchasingDatabase database)
         services.AddErpMediator(PurchasingApplication.Assembly);
         services.AddCoreInfrastructure(Database.ConnectionString, new LicenseOptions(Development: true));
         services.AddPurchasingInfrastructure();
+        services.AddSingleton<IWarehouseLookup, FakeWarehouseLookup>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILicenseInfo>(new FakeLicense());
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };

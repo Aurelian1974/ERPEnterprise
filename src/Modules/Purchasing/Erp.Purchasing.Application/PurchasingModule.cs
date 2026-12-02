@@ -20,10 +20,19 @@ public static class PurchasingPermissions
     public const string PriceListManage = "Purch.PriceList.Manage";
     public const string SettingsManage = "Purch.Settings.Manage";
     public const string BuyerManage = "Purch.Buyer.Manage";
+    public const string OrderView = "Purch.Order.View";
+    public const string OrderManage = "Purch.Order.Manage";
+    public const string OrderSend = "Purch.Order.Send";
+    public const string OrderCancel = "Purch.Order.Cancel";
+    public const string OrderEditVat = "Purch.Order.EditVat";
+    public const string ApprovalManage = "Purch.Approval.Manage";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>
 public sealed record PurchasingSaved(int Id, byte[] RowVersion);
+
+/// <summary>Rezultatul salvarii unei comenzi (identificator bigint) cu avertizarile care nu blocheaza (A3 4.1).</summary>
+public sealed record PurchaseOrderSaved(long Id, byte[] RowVersion, IReadOnlyList<string> Warnings);
 
 /// <summary>Assembly-ul cazurilor de utilizare, dat pipeline-ului comun (AddErpMediator) de gazda.</summary>
 public static class PurchasingApplication

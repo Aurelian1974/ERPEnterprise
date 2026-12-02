@@ -87,11 +87,14 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
 
         Assert.Equal(all, await Of("SEF_ACHIZITII"));
         Assert.Equal(all, await Of("ADMIN"));
-        Assert.Equal(["Purch.PriceList.Manage", "Purch.PriceList.View", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.Manage", "Purch.SupplierTerms.View"],
-            await Of("ACHIZITOR"));
-        Assert.Equal(["Purch.PriceList.View", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.View"], await Of("CONTABIL_FURNIZORI"));
-        Assert.Equal(["Purch.PriceList.View"], await Of("GESTIONAR"));
-        Assert.Equal(["Purch.PriceList.View", "Purch.SupplierTerms.View"], await Of("AUDITOR"));
+        // A3 8: Achizitorul gestioneaza si trimite comenzile; directorii si ceilalti le consulta; AUDITOR primeste toate permisiunile „.View”.
+        Assert.Equal(["Purch.Order.Manage", "Purch.Order.Send", "Purch.Order.View", "Purch.PriceList.Manage", "Purch.PriceList.View", "Purch.SupplierItem.Manage",
+            "Purch.SupplierTerms.Manage", "Purch.SupplierTerms.View"], await Of("ACHIZITOR"));
+        Assert.Equal(["Purch.Order.View", "Purch.PriceList.View", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.View"], await Of("CONTABIL_FURNIZORI"));
+        Assert.Equal(["Purch.Order.View", "Purch.PriceList.View"], await Of("GESTIONAR"));
+        Assert.Equal(["Purch.Order.View"], await Of("DIRECTOR_FINANCIAR"));
+        Assert.Equal(["Purch.Order.View"], await Of("DIRECTOR_GENERAL"));
+        Assert.Equal(["Purch.Order.View", "Purch.PriceList.View", "Purch.SupplierTerms.View"], await Of("AUDITOR"));
     }
 
     [Fact]

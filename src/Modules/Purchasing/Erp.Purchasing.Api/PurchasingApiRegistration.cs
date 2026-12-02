@@ -1,6 +1,7 @@
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
+using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Application.Settings;
@@ -23,6 +24,8 @@ public static class PurchasingApiRegistration
         MapSuppliers(purchasing);
         MapCatalog(purchasing);
         MapPrices(purchasing);
+        MapOrders(purchasing);
+        MapApprovals(purchasing);
         return endpoints;
     }
 
@@ -131,7 +134,57 @@ public static class PurchasingApiRegistration
     public sealed record CloseBody(DateOnly ClosedOn);
 
     /// <summary>Corpul cererii de activare/dezactivare a unui rand de catalog.</summary>
+    // Comenzile la furnizor (A3 3–4): lista cu vederile, fisa, salvarea, trimiterea spre aprobare, retragerea, stergerea ciornei si trimiterea catre furnizor.
+    private static void MapOrders(RouteGroupBuilder purchasing)
+    {
+        purchasing.MapGet("/orders", ([AsParameters] ListPurchaseOrders query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListPurchaseOrders").Produces<IReadOnlyList<PurchaseOrderRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/orders/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseOrder(id), ct))
+            .WithName("GetPurchaseOrder").Produces<PurchaseOrderDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/orders", (SavePurchaseOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
+            .WithName("CreatePurchaseOrder").SavesOrder();
+        purchasing.MapPut("/orders/{id:long}", (long id, SavePurchaseOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdatePurchaseOrder").SavesOrder();
+        purchasing.MapPost("/orders/{id:long}/submit", (long id, ISender sender, CancellationToken ct) => sender.Send(new SubmitPurchaseOrder(id), ct))
+            .WithName("SubmitPurchaseOrder").Produces<PurchaseOrderSubmitted>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/orders/{id:long}/withdraw", (long id, ReasonBody body, ISender sender, CancellationToken ct) => sender.Send(new WithdrawPurchaseOrder(id, body.Reason), ct))
+            .WithName("WithdrawPurchaseOrder").Produces<PurchaseOrderWithdrawn>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapDelete("/orders/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new DeletePurchaseOrder(id), ct))
+            .WithName("DeletePurchaseOrder").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/orders/{id:long}/send", (long id, ISender sender, CancellationToken ct) => sender.Send(new SendPurchaseOrder(id), ct))
+            .WithName("SendPurchaseOrder").Produces<PurchaseOrderSent>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/orders/{id:long}/approval-plan", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetApprovalPlan(id), ct))
+            .WithName("GetPurchaseOrderApprovalPlan").Produces<ApprovalPlan>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    // Aprobarile comune referatelor si comenzilor (A2 3.2): „De rezolvat”, decizia si regulile (ecranul a2-06).
+    private static void MapApprovals(RouteGroupBuilder purchasing)
+    {
+        purchasing.MapGet("/approvals/pending", (ISender sender, CancellationToken ct) => sender.Send(new GetPendingApprovals(), ct))
+            .WithName("GetPendingApprovals").Produces<IReadOnlyList<PendingApprovalDto>>();
+        purchasing.MapPost("/approvals/decide", (DecidePurchaseApproval body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("DecidePurchaseApproval").Produces<ApprovalDecided>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/approval-rules", ([AsParameters] GetApprovalRules query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetApprovalRules").Produces<IReadOnlyList<ApprovalRuleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPut("/approval-rules", (SavePurchaseApprovalRules body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SavePurchaseApprovalRules").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+    }
+
+    public sealed record ReasonBody(string? Reason);
+
     public sealed record SetActiveBody(bool IsActive);
+
+    private static RouteHandlerBuilder SavesOrder(this RouteHandlerBuilder builder) => builder
+        .Produces<PurchaseOrderSaved>()
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status403Forbidden)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
 
     private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder
         .Produces<PurchasingSaved>()

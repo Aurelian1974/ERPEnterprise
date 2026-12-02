@@ -12,7 +12,13 @@ USING (VALUES
     (N'Purch.PriceList.View',       N'Listele de prețuri ale furnizorilor'),
     (N'Purch.PriceList.Manage',     N'Crearea, importul și activarea listelor de prețuri ale furnizorilor'),
     (N'Purch.Settings.Manage',      N'Setările de achiziții ale firmei'),
-    (N'Purch.Buyer.Manage',         N'Achizitorii responsabili pe furnizor și pe grupă de articole')
+    (N'Purch.Buyer.Manage',         N'Achizitorii responsabili pe furnizor și pe grupă de articole'),
+    (N'Purch.Order.View',           N'Comenzile la furnizor ale firmei'),
+    (N'Purch.Order.Manage',         N'Crearea, modificarea și trimiterea spre aprobare a comenzilor la furnizor'),
+    (N'Purch.Order.Send',           N'Trimiterea comenzilor aprobate către furnizor'),
+    (N'Purch.Order.Cancel',         N'Anularea comenzilor la furnizor'),
+    (N'Purch.Order.EditVat',        N'Schimbarea cotei de TVA pe linia comenzii (taxare inversă, scutiri)'),
+    (N'Purch.Approval.Manage',      N'Regulile de aprobare ale achizițiilor (praguri, niveluri, aprobatori)')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

@@ -39,4 +39,7 @@ BEGIN
     END;
     CLOSE series_cursor;
     DEALLOCATE series_cursor;
+
+    -- Regulile de aprobare ale comenzilor (A3 4.2), daca firma nu are inca nicio regula.
+    EXEC purch.usp_PurchaseApprovalRule_EnsureDefaults @CompanyId = @CompanyId, @UserId = @UserId;
 END;
