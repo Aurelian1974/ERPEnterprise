@@ -1,6 +1,7 @@
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
+using Erp.Purchasing.Application.Prices;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
@@ -21,6 +22,7 @@ public static class PurchasingApiRegistration
         MapBuyers(purchasing);
         MapSuppliers(purchasing);
         MapCatalog(purchasing);
+        MapPrices(purchasing);
         return endpoints;
     }
 
@@ -92,6 +94,41 @@ public static class PurchasingApiRegistration
         purchasing.MapDelete("/supplier-uom-maps/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DeleteUomMap(id), ct))
             .WithName("DeleteUomMap").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
     }
+
+    // Preturile furnizorilor, importurile din Excel si propunerea de pret (A1 3.6, 4.4).
+    private static void MapPrices(RouteGroupBuilder purchasing)
+    {
+        purchasing.MapGet("/price-lists", ([AsParameters] GetSupplierPriceLists query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetSupplierPriceLists").Produces<IReadOnlyList<PriceListRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/price-lists/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetSupplierPriceList(id), ct))
+            .WithName("GetSupplierPriceList").Produces<PriceListDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/price-lists", (SaveSupplierPriceList body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateSupplierPriceList").Saves();
+        purchasing.MapPut("/price-lists/{id:int}", (int id, SaveSupplierPriceList body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateSupplierPriceList").Saves();
+        purchasing.MapPost("/price-lists/{id:int}/activate", (int id, ISender sender, CancellationToken ct) => sender.Send(new ActivateSupplierPriceList(id), ct))
+            .WithName("ActivateSupplierPriceList").Produces<PriceListChange>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/price-lists/{id:int}/close", (int id, CloseBody body, ISender sender, CancellationToken ct) => sender.Send(new CloseSupplierPriceList(id, body.ClosedOn), ct))
+            .WithName("CloseSupplierPriceList").Produces<PriceListChange>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapDelete("/price-lists/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DeleteSupplierPriceList(id), ct))
+            .WithName("DeleteSupplierPriceList").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/price-lists/propose", (ProposeSupplierPrices body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ProposeSupplierPrices").Produces<IReadOnlyList<ProposedPrice?>>().ProducesProblem(StatusCodes.Status403Forbidden);
+
+        purchasing.MapGet("/supplier-items/import-template", (ISender sender, CancellationToken ct) => sender.Send(new GetSupplierCatalogImportTemplate(), ct))
+            .WithName("GetSupplierCatalogImportTemplate").Produces<ImportFile>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/supplier-items/import", (ImportSupplierCatalog body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ImportSupplierCatalog").Produces<SupplierImportDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/price-lists/import-template", (ISender sender, CancellationToken ct) => sender.Send(new GetSupplierPriceImportTemplate(), ct))
+            .WithName("GetSupplierPriceImportTemplate").Produces<ImportFile>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/price-lists/import", (ImportSupplierPriceList body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ImportSupplierPriceList").Produces<SupplierImportDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    /// <summary>Corpul cererii de inchidere a unei liste de preturi la o data.</summary>
+    public sealed record CloseBody(DateOnly ClosedOn);
 
     /// <summary>Corpul cererii de activare/dezactivare a unui rand de catalog.</summary>
     public sealed record SetActiveBody(bool IsActive);

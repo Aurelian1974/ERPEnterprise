@@ -147,3 +147,27 @@ public sealed record CatalogFurnizorModificat(int PartnerId, int ItemVariantId, 
 
 /// <summary>Blocarea sau deblocarea furnizorului in firma (A1 5.1). Consumatori: Finante (avertizare la plati), MRP, Raportare.</summary>
 public sealed record FurnizorBlocat(int PartnerId, bool IsBlocked, string? BlockReason) : Erp.Core.Contracts.IntegrationEvent;
+
+/// <summary>
+/// Pretul propus pe o linie de comanda (A1 3.6). Source: 1 contract-cadru (A3, inca neimplementat), 2 lista de preturi, 3 ultimul pret de achizitie
+/// (cu data lui in PriceDate). IsConverted: pretul a fost convertit in alta moneda sau in alta UM decat cea din sursa; DiscountPct se afiseaza separat.
+/// </summary>
+public sealed record ProposedPrice(decimal UnitPrice, string CurrencyCode, decimal DiscountPct, byte Source, int? PriceListId, bool IsConverted, DateOnly? PriceDate);
+
+/// <summary>Propunerea de pret pentru liniile unei comenzi, citita de Achizitii (A3) si de MRP.</summary>
+public interface ISupplierPriceProvider
+{
+    /// <summary>
+    /// Rezultatul e indexat dupa pozitia liniei in <paramref name="lines"/> (aceeasi varianta poate aparea de mai multe ori, cu cantitati diferite);
+    /// null = linie fara pret, de completat de om. Pretul e fara TVA, in moneda ceruta, la cursul zilei <paramref name="date"/>.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, ProposedPrice?>> ProposeAsync(int companyId, int partnerId, DateOnly date, string currencyCode,
+        IReadOnlyList<(int ItemVariantId, int UomId, decimal Qty)> lines, CancellationToken ct);
+}
+
+/// <summary>
+/// Activarea, inlocuirea sau inchiderea unei liste de preturi (A1 5.1). CompanyId din anvelopa e firma listei. Consumatori: MRP (costul planificat),
+/// Raportare.
+/// </summary>
+public sealed record PreturiFurnizorModificate(int PartnerId, int PriceListId, DateOnly ValidFrom, DateOnly? ValidTo, string CurrencyCode, int LineCount)
+    : Erp.Core.Contracts.IntegrationEvent;
