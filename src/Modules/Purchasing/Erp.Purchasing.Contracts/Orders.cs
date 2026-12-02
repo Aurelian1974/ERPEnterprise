@@ -2,7 +2,7 @@ using Erp.Core.Contracts;
 
 namespace Erp.Purchasing.Contracts;
 
-// Contractele comenzii la furnizor (02.04, A3 6). Partile A3.2–A3.3 adauga IPurchaseCommitments si evenimentele de confirmare, modificare si inchidere.
+// Contractele comenzii la furnizor (02.04, A3 6). Evenimentele de confirmare, modificare si inchidere (A3.2) si IPurchaseCommitments (A3.3).
 
 /// <summary>Starile comenzii (A3 3.2); „partial primita”, „intarziata” si „neconfirmata de X zile” sunt calculate, nu stari.</summary>
 public enum PurchaseOrderStatus : byte
@@ -109,3 +109,19 @@ public sealed record OrderClosedLine(int ItemVariantId, decimal ClosedQtyBase);
 
 /// <summary>Comanda s-a inchis sau a fost anulata (A3 5.1): Reason 1 primita integral, 2 rest inchis, 3 anulata. Consumatori: MRP, Finante F5, Raportare.</summary>
 public sealed record ComandaFurnizorInchisa(long OrderId, string Number, byte Reason, IReadOnlyList<OrderClosedLine> Lines) : IntegrationEvent;
+
+/// <summary>
+/// Un angajament la furnizor pentru prognoza F5 (A3 4.8): valoarea comandata si inca nefacturata, cu TVA, in moneda comenzii si in lei (cursul comenzii),
+/// la data estimata a platii. IsAdvance = partea de avans (data comenzii); IsConfirmed = 0 pentru comenzile trimise si neconfirmate.
+/// </summary>
+public sealed record PurchaseCommitmentRow(long OrderId, string Number, int PartnerId, string CurrencyCode, decimal AmountWithVat, decimal AmountWithVatRon,
+    DateOnly ExpectedPaymentDate, bool IsAdvance, bool IsConfirmed);
+
+/// <summary>
+/// Citit de Finante F5 (prognoza de trezorerie). Intoarce platile viitoare pana la <c>to</c>; cele cu data dinaintea lui <c>from</c> sunt restante si se intorc
+/// ca atare (apelantul le aduce la ziua de pornire). Odata facturata, suma trece in partidele F3 si dispare de aici (decizia 9).
+/// </summary>
+public interface IPurchaseCommitments
+{
+    Task<IReadOnlyList<PurchaseCommitmentRow>> GetOpenAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
+}

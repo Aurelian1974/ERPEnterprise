@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Erp.Finance.Domain\Erp.Finance.Domain.csproj" />
+    <ProjectReference Include="..\..\Purchasing\Erp.Purchasing.Contracts\Erp.Purchasing.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

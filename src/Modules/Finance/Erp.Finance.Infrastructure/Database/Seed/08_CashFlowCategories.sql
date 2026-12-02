@@ -8,6 +8,7 @@ USING (VALUES
     (N'INC-CLIENTI',      N'Încasări clienți',         1, 10),
     (N'INC-ALTE',         N'Alte încasări',            1, 20),
     (N'PLATI-FURNIZORI',  N'Plăți furnizori',          2, 30),
+    (N'PLATI-COMENZI',    N'Comenzi la furnizor (angajamente)', 2, 35),
     (N'SALARII',          N'Salarii și contribuții',   2, 40),
     (N'TAXE',             N'Taxe și impozite',         2, 50),
     (N'CREDITE',          N'Rate și dobânzi',          2, 60),

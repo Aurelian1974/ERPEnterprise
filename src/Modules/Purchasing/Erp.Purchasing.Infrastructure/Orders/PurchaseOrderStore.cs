@@ -112,6 +112,13 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
         }, ct)).ConfigureAwait(false)).Select(r => new PurchaseSupplyRow(r.PurchaseOrderId, r.Number, r.PartnerId, r.ItemVariantId, r.WarehouseId, r.OpenQtyBase,
             DateOnly.FromDateTime(r.ExpectedDate), r.IsConfirmed))];
 
+    public async Task<IReadOnlyList<PurchaseCommitmentRow>> GetOpenCommitmentsAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
+        [.. (await session.Connection.QueryAsync<CommitmentRow>(Command("purch.usp_PurchaseCommitment_Open", new
+        {
+            CompanyId = companyId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue),
+        }, ct)).ConfigureAwait(false)).Select(r => new PurchaseCommitmentRow(r.OrderId, r.Number, r.PartnerId, r.CurrencyCode.Trim(), r.AmountWithVat, r.AmountWithVatRon,
+            DateOnly.FromDateTime(r.ExpectedPaymentDate), r.IsAdvance, r.IsConfirmed))];
+
     public async Task<ApprovalPlan> PlanAsync(int companyId, string documentType, long documentId, CancellationToken ct)
     {
         using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseApproval_Plan",
@@ -297,6 +304,9 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 
     private sealed record SentRow(long Id, string Number, byte Status, short Revision, int PartnerId, string CurrencyCode, decimal NetAmount, decimal NetAmountRon,
         int DeliveryWarehouseId, byte[] RowVersion);
+
+    private sealed record CommitmentRow(long OrderId, string Number, int PartnerId, string CurrencyCode, decimal AmountWithVat, decimal AmountWithVatRon, DateTime ExpectedPaymentDate,
+        bool IsAdvance, bool IsConfirmed);
 
     private sealed record SupplyRow(long PurchaseOrderId, string Number, int PartnerId, int ItemVariantId, int WarehouseId, decimal OpenQtyBase, DateTime ExpectedDate, bool IsConfirmed);
 

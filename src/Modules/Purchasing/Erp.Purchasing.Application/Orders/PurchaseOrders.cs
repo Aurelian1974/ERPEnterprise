@@ -129,6 +129,8 @@ public interface IPurchaseOrderStore
 
     Task<IReadOnlyList<PurchaseSupplyRow>> GetOpenSupplyAsync(int companyId, IReadOnlyCollection<int> itemVariantIds, int? warehouseId, CancellationToken ct);
 
+    Task<IReadOnlyList<PurchaseCommitmentRow>> GetOpenCommitmentsAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
+
     Task<ApprovalPlan> PlanAsync(int companyId, string documentType, long documentId, CancellationToken ct);
 
     Task<IReadOnlyList<PendingApprovalDto>> ListPendingAsync(int companyId, int userId, CancellationToken ct);

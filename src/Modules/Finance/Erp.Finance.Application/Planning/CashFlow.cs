@@ -2,11 +2,12 @@ using Erp.Core.Contracts;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Domain;
 using Erp.Finance.Domain.Planning;
+using Erp.Purchasing.Contracts;
 using FluentValidation;
 
 namespace Erp.Finance.Application.Planning;
 
-/// <summary>Sursa unei sume din prognoza (F5 3.6): 1 sold, 2 partida deschisa, 3 OP neconfirmat (ciorna), 4 propunere, 5 suma planificata.</summary>
+/// <summary>Sursa unei sume din prognoza (F5 3.6): 1 sold, 2 partida deschisa, 3 OP neconfirmat (ciorna), 4 propunere, 5 suma planificata, 6 comanda la furnizor (angajament, A3 4.8).</summary>
 public enum CashFlowSource : byte
 {
     Balance = 1,
@@ -14,6 +15,7 @@ public enum CashFlowSource : byte
     PaymentOrder = 3,
     Proposal = 4,
     PlanItem = 5,
+    Commitment = 6,
 }
 
 public sealed record ForecastAccountRow(int TreasuryAccountId, string Code, string Name, byte Kind, string CurrencyCode, decimal Balance);
@@ -88,11 +90,12 @@ public sealed record CashFlowComputation(IReadOnlyList<(ForecastAccountRow Accou
 /// (CashFlowRules), platile asteptate la scadenta, propunerile la data planificata, OP-urile in ciorna, sumele planificate desfasurate pe
 /// recurenta si inmultite cu probabilitatea si decontarile de card. Valuta se converteste la cursul BNR al zilei de pornire.
 /// </summary>
-public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvider rates)
+public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvider rates, IPurchaseCommitments? commitments = null)
 {
     public const string CustomersCategory = "INC-CLIENTI";
     public const string OtherInflowsCategory = "INC-ALTE";
     public const string SuppliersCategory = "PLATI-FURNIZORI";
+    public const string CommitmentsCategory = "PLATI-COMENZI";
 
     public async Task<CashFlowComputation> ComputeAsync(int companyId, DateOnly start, DateOnly to, int? treasuryAccountId, string? currencyCode,
         bool prudent, int extraDays, CancellationToken ct)
@@ -157,6 +160,16 @@ public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvid
                 CashFlowSource.OpenItem, false));
         }
 
+        if (commitments is not null)
+        {
+            // Angajamentele din comenzile la furnizor (A3 4.8): cele confirmate intra in sold, cele trimise neconfirmate raman pe un rand separat, in afara lui.
+            foreach (var row in await commitments.GetOpenAsync(companyId, start, to, ct).ConfigureAwait(false))
+            {
+                common.Add(new CashFlowEntry(Clamp(row.ExpectedPaymentDate), categories[CommitmentsCategory], null, row.CurrencyCode, -row.AmountWithVat,
+                    -row.AmountWithVatRon, CashFlowSource.Commitment, !row.IsConfirmed));
+            }
+        }
+
         var distributions = inputs.Behavior.GroupBy(b => b.PartnerId).ToDictionary(g => g.Key ?? 0, g => (Sample: g.First().SampleInvoices,
             Shares: (IReadOnlyList<DelayShare>)g.Select(b => new DelayShare(b.DaysFrom ?? int.MinValue, b.DaysTo, b.AmountShare,
                 (int)Math.Round(b.AvgDaysLate, MidpointRounding.AwayFromZero), b.IsUncollectible)).ToList()));
@@ -197,7 +210,7 @@ public sealed record CashFlowRowDto(int CategoryId, string Code, string Name, by
 
 /// <summary>Un scenariu: perioadele cu soldurile, randurile pe categorii si randul separat al incasarilor incerte (nu intra in sold).</summary>
 public sealed record CashFlowScenarioDto(IReadOnlyList<CashFlowPeriodDto> Periods, IReadOnlyList<CashFlowRowDto> Rows, IReadOnlyList<string> UncertainRon,
-    string MinimumBalanceRon, DateOnly? MinimumBalanceDate);
+    string MinimumBalanceRon, DateOnly? MinimumBalanceDate, IReadOnlyList<string> UnconfirmedCommitmentsRon);
 
 public sealed record CashFlowAccountDto(int TreasuryAccountId, string Code, string Name, string CurrencyCode, string Balance, string BalanceRon);
 
@@ -287,9 +300,10 @@ public static class CashFlowReport
         }).ToList();
 
         var uncertain = new decimal[periods.Count];
+        var unconfirmed = new decimal[periods.Count];
         foreach (var e in entries.Where(e => e.IsUncertain))
         {
-            uncertain[e.Date < from ? 0 : Period(e)] += e.AmountRon;
+            (e.Source == CashFlowSource.Commitment ? unconfirmed : uncertain)[e.Date < from ? 0 : Period(e)] += e.AmountRon;
         }
 
         var result = new List<CashFlowPeriodDto>();
@@ -313,7 +327,7 @@ public static class CashFlowReport
             balance = closing;
         }
 
-        return new CashFlowScenarioDto(result, rows, uncertain.Select(Money.Format).ToList(), Money.Format(minimum), minimumDate);
+        return new CashFlowScenarioDto(result, rows, uncertain.Select(Money.Format).ToList(), Money.Format(minimum), minimumDate, unconfirmed.Select(Money.Format).ToList());
     }
 }
 

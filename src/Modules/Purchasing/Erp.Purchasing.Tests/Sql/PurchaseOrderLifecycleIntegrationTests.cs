@@ -396,4 +396,63 @@ public sealed class PurchaseOrderLifecycleIntegrationTests(PurchasingDatabase da
         Assert.Equal(5, await Query<int>("SELECT purch.fn_BusinessDays('2026-12-07', '2026-12-14')"));
         Assert.Equal(0, await Query<int>("SELECT purch.fn_BusinessDays('2026-12-05', '2026-12-06')"));
     }
+
+    private async Task<IReadOnlyList<PurchaseCommitmentRow>> Commitments(long orderId)
+    {
+        IReadOnlyList<PurchaseCommitmentRow> rows = [];
+        await InTransaction(async services => rows = await services.GetRequiredService<IPurchaseCommitments>()
+            .GetOpenAsync(Database.CompanyId, Today, Today.AddDays(400), Ct));
+        return [.. rows.Where(r => r.OrderId == orderId)];
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A3-A11")]
+    public async Task Commitments_return_the_uninvoiced_amount_with_vat_at_delivery_plus_payment_term_and_vanish_once_invoiced()
+    {
+        var (variant, uom) = await NewVariant();
+        var schedules = new[] { new OrderScheduleInput(1, Today.AddDays(5), 60m), new OrderScheduleInput(2, Today.AddDays(10), 40m) };
+        var id = await SentOrder(await NewSupplier(), Line(variant, uom, 100m, 2m, schedules: schedules));
+        var order = await Get(id);
+        var term = order.Header.PaymentTermDays;
+        var total = order.Header.TotalAmount;
+        Assert.True(total > order.Header.NetAmount);
+
+        // Comanda confirmata si nefacturata: cate un rand pe livrare, cu TVA, la data livrarii + termenul de plata.
+        var rows = await Commitments(id);
+        Assert.Equal([Today.AddDays(5 + term), Today.AddDays(10 + term)], rows.Select(r => r.ExpectedPaymentDate));
+        Assert.Equal([Math.Round(total * 0.6m, 2), Math.Round(total * 0.4m, 2)], rows.Select(r => r.AmountWithVat));
+        Assert.All(rows, r => Assert.True(r.IsConfirmed && !r.IsAdvance && r.CurrencyCode == "RON" && r.AmountWithVatRon == r.AmountWithVat));
+
+        // Factura acopera intai livrarea cea mai apropiata: ramane 30% din valoare.
+        var line = order.Lines[0];
+        await AddLink(id, line.Id, "INVOICE", 70m);
+        Assert.Equal(Math.Round(total * 0.3m, 2), Assert.Single(await Commitments(id)).AmountWithVat);
+
+        // O legatura in ciorna (stare 1) nu conteaza; restul facturat sau inchis face angajamentul sa dispara.
+        await AddLink(id, line.Id, "INVOICE", 30m, state: 1);
+        Assert.Single(await Commitments(id));
+        await AddLink(id, line.Id, "INVOICE", 30m);
+        Assert.Empty(await Commitments(id));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A3-A11")]
+    public async Task Commitments_split_the_advance_at_the_order_date_and_flag_unconfirmed_orders()
+    {
+        var (variant, uom) = await NewVariant();
+        var id = await SentOrder(await NewSupplier(confirmationRequired: true), Line(variant, uom, 10m, 10m));
+        await Query<int>("UPDATE purch.PurchaseOrder SET AdvancePct = 25 WHERE Id = @id; SELECT 1", new { id });
+        var total = (await Get(id)).Header.TotalAmount;
+
+        var rows = await Commitments(id);
+        Assert.Equal(2, rows.Count);
+        var advance = Assert.Single(rows, r => r.IsAdvance);
+        Assert.Equal((Today, Math.Round(total * 0.25m, 2)), (advance.ExpectedPaymentDate, advance.AmountWithVat));
+        Assert.Equal(Math.Round(total * 0.75m, 2), Assert.Single(rows, r => !r.IsAdvance).AmountWithVat);
+        Assert.All(rows, r => Assert.False(r.IsConfirmed));
+
+        // Dupa anulare comanda nu mai angajeaza nimic.
+        await Query<int>("UPDATE purch.PurchaseOrder SET [Status] = 9 WHERE Id = @id; SELECT 1", new { id });
+        Assert.Empty(await Commitments(id));
+    }
 }

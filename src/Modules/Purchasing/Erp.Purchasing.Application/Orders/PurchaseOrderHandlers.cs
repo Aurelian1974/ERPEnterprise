@@ -311,6 +311,13 @@ public sealed class PurchaseOrderSupply(IPurchaseOrderStore store) : IPurchaseOr
         store.GetOpenSupplyAsync(companyId, itemVariantIds, warehouseId, ct);
 }
 
+/// <summary>IPurchaseCommitments (A3 4.8): comandat si nefacturat, cu TVA, la data estimata a platii, pentru prognoza F5.</summary>
+public sealed class PurchaseCommitments(IPurchaseOrderStore store) : IPurchaseCommitments
+{
+    public Task<IReadOnlyList<PurchaseCommitmentRow>> GetOpenAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
+        store.GetOpenCommitmentsAsync(companyId, from, to, ct);
+}
+
 internal static class OrderErrors
 {
     public static ErpException NotFound() => new(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Comanda nu există.");

@@ -44,6 +44,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IPurchaseOrderSender, PurchaseOrderSender>();
         services.AddScoped<IPurchaseApprovalService, PurchaseApprovalService>();
         services.AddScoped<IPurchaseOrderSupply, PurchaseOrderSupply>();
+        services.AddScoped<IPurchaseCommitments, PurchaseCommitments>();
         services.AddScoped<PurchaseOrderBuilder>();
         services.AddScoped<PurchaseOrderReviser>();
         services.AddScoped<ILinkableDocumentSource, PurchaseOrderLinkSource>();

@@ -463,3 +463,13 @@ Implementat ca pasul A3.2 din [planul Achizițiilor](PLAN-ACHIZITII.md): confirm
 6. **Consumatorii** `ReceptieNIRValidata` (închiderea automată, A3-A10), `FacturaFurnizorValidata`, `FurnizorBlocat` și `UtilizatorDezactivat` nu sunt scriși: evenimentele NIR și factură apar la A4–A5, iar mutarea comenzilor la achizitorul furnizorului împreună cu notificarea la `FurnizorBlocat` rămân pentru un pas ulterior. Jurnalul de excepții (`IPurchaseExceptionWriter`) vine cu A7.1.
 
 Teste: `PurchaseOrderLifecycleIntegrationTests` (A3-A5, A3-A6, A3-A7, A3-A9, închiderea restului, zilele lucrătoare). Rămase la A3.3–A3.4: `IPurchaseCommitments` și rândul din F5, ecranele `a3-01…a3-05` (cu `DocumentTrailPanel` pe fișa comenzii), setările A3 în ecranele de configurare.
+
+### A3.3 (02.12.2026)
+
+Implementat ca pasul A3.3 din [planul Achizițiilor](PLAN-ACHIZITII.md): `IPurchaseCommitments` și rândul din prognoza F5.
+
+1. **`IPurchaseCommitments`** (`purch.usp_PurchaseCommitment_Open`): comenzile „Trimisă” (neconfirmate) și „Confirmată”, cu linia deschisă. Nefacturat = cantitatea de bază − facturată (legăturile `INVOICE` active) − restul închis manual, repartizat pe livrări în ordinea datelor, deci factura acoperă întâi livrarea cea mai apropiată. Un rând pe comandă și dată de plată: avansul (`AdvancePct`) la data comenzii, restul la data așteptată a livrării (cea confirmată, altfel cea cerută) + `PaymentTermDays`. Suma în lei folosește cursul comenzii (`NetAmountRon / NetAmount`). Restanțele (data de plată înainte de `from`) se întorc ca atare, iar F5 le aduce la ziua de pornire; se taie doar ce depășește `to`.
+2. **F5**: `CashFlowForecaster` primește opțional `IPurchaseCommitments`. Angajamentele confirmate intră în sold pe categoria nouă `PLATI-COMENZI` („Comenzi la furnizor (angajamente)”, seed `08_CashFlowCategories`), cu sursa `Commitment` (6); cele neconfirmate au `IsUncertain` și apar în `CashFlowScenarioDto.UnconfirmedCommitmentsRon`, separat de încasările incerte și în afara soldului. Migrația `2026.12.112` lărgește `CK_CashFlowSnapshotLine_SourceKind` la 1–6. Ecranul F5 nu afișează încă rândul „angajamente neconfirmate” (câmpul e în API; `schema.d.ts` se regenerează la A3.4).
+
+Teste: `PurchaseOrderLifecycleIntegrationTests` (A3-A11: valoarea cu TVA la livrare + termen, factura parțială și totală, avansul, comanda neconfirmată, anularea). Verificat: Purchasing (37 teste de comandă) și Finance (8 teste cash-flow) pe SQL Server `Valeria`; prognoza cu angajamente nu are încă un test propriu în Finance.
+
