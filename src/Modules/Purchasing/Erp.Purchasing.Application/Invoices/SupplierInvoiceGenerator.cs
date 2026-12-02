@@ -1,0 +1,107 @@
+using Erp.Core.Contracts;
+using Erp.Purchasing.Contracts;
+
+namespace Erp.Purchasing.Application.Invoices;
+
+/// <summary>Cantitatea și prețul de pe documentul furnizorului pentru o linie din sursă (e-Factura), pe unitatea de bază: înlocuiesc cantitatea și prețul sursei.</summary>
+public sealed record InvoiceLineOverride(decimal QtyBase, decimal NetPricePerBase);
+
+/// <summary>
+/// Generarea facturii din surse (A5 4.2, 4.3), comună asistentului (GenerateSupplierInvoice) și inbox-ului e-Factura (A5 4.1 pasul 6): liniile NIR-urilor și comenzilor alese,
+/// eventual cu cantitatea și prețul furnizorului, liniile fără sursă date de apelant, regularizarea avansurilor comenzilor (4.9), legăturile INVOICE în ciornă și potrivirea.
+/// Rulează în tranzacția comenzii care o cheamă (fără comenzi MediatR imbricate).
+/// </summary>
+public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, InvoiceMatching matching,
+    ICurrentContext context)
+{
+    /// <param name="overrides">Pe poziția fiecărei alegeri, cantitatea și prețul furnizorului (null: ale sursei).</param>
+    /// <param name="partner">Furnizorul, când nu se alege nicio sursă.</param>
+    /// <param name="currency">Moneda, când nu se alege nicio sursă.</param>
+    /// <param name="manualLines">Liniile fără sursă (tranzacția trebuie să le permită).</param>
+    public async Task<SupplierInvoiceSaved> GenerateAsync(int transactionTypeId, IReadOnlyList<GenerationPick> picks, InvoiceHeaderInput header,
+        IReadOnlyList<InvoiceLineOverride?>? overrides, InvoicePartnerData? partner, string? currency, IReadOnlyList<InvoiceLineDraft>? manualLines, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(picks);
+        var companyId = context.CompanyId;
+        var rows = picks.Count == 0 ? [] : await store.GetSourceLinesAsync(companyId, picks, ct).ConfigureAwait(false);
+        if (rows.Count != picks.Count)
+        {
+            throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE", "O linie aleasă nu există în firma curentă.");
+        }
+
+        if (rows.Count > 0)
+        {
+            var first = rows[0];
+            if (rows.Any(r => r.PartnerId != first.PartnerId || r.CurrencyCode.Trim() != first.CurrencyCode.Trim())
+                || (partner is not null && partner.PartnerId != first.PartnerId) || (currency is not null && currency != first.CurrencyCode.Trim()))
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CurrencyMismatch, "Factura preia surse ale unui singur furnizor și într-o singură monedă.");
+            }
+
+            partner ??= await builder.PartnerAsync(first.PartnerId, ct).ConfigureAwait(false);
+            currency = first.CurrencyCode.Trim();
+        }
+
+        if (partner is null || currency is null)
+        {
+            throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_DATA", "Factura fără surse cere furnizorul și moneda.");
+        }
+
+        var vatPercents = await store.GetVatPercentsAsync([.. rows.Select(r => r.VatRateId).Distinct()], ct).ConfigureAwait(false);
+        var drafts = rows.Select((r, i) =>
+        {
+            var service = !r.IsStockable;
+            var percent = vatPercents[r.VatRateId];
+            var type = SupplierInvoiceBuilder.ProposeVatType(partner, percent, service);
+            var fromReceipt = r.SourceDocumentType == PurchaseDocumentTypes.GoodsReceipt && !r.AlreadyInvoicedAtReceipt;
+            var given = overrides is not null && i < overrides.Count ? overrides[i] : null;
+            var qtyBase = given?.QtyBase ?? r.PickQtyBase;
+            return new InvoiceLineDraft(service ? InvoiceLineKind.Service : InvoiceLineKind.Goods, r.ItemVariantId, r.UomId, r.UomFactor, qtyBase / r.UomFactor,
+                given is null ? r.UnitPrice : given.NetPricePerBase * r.UomFactor, given is null ? r.DiscountPct : 0m, r.VatRateId, percent, type,
+                type == "A-NOD" ? 0m : 100m,
+                fromReceipt ? decimal.Round(r.ReceiptVatPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), 2, MidpointRounding.AwayFromZero) : 0m, r.CostCenterId,
+                r.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null);
+        }).ToList();
+        drafts.AddRange(manualLines ?? []);
+
+        var save = await builder.BuildAsync(null, SupplierInvoiceKind.Invoice, transactionTypeId, partner, currency, header, drafts, null, null, ct).ConfigureAwait(false);
+        var written = await store.SaveAsync(companyId, save, context.UserId, ct).ConfigureAwait(false);
+
+        // Regularizarea avansurilor (A5 4.9): avansurile validate ale comenzilor din spatele liniilor, încă neregularizate, în moneda facturii; fiecare linie (cantitate −1)
+        // ia restul avansului, fără să treacă de valoarea liniilor de marfă și servicii.
+        var advances = (await store.GetOpenAdvancesAsync(companyId, written.Id, ct).ConfigureAwait(false))
+            .Where(a => a.RemainingNet > 0m && string.Equals(a.CurrencyCode.Trim(), save.CurrencyCode, StringComparison.Ordinal)).ToList();
+        if (advances.Count > 0)
+        {
+            var advancePercents = await store.GetVatPercentsAsync([.. advances.Select(a => a.VatRateId).Distinct()], ct).ConfigureAwait(false);
+            var room = save.NetAmount;
+            foreach (var a in advances)
+            {
+                var amount = Math.Min(a.RemainingNet, room);
+                if (amount <= 0m)
+                {
+                    break;
+                }
+
+                drafts.Add(new InvoiceLineDraft(InvoiceLineKind.AdvanceSettlement, a.ItemVariantId, a.UomId, 1m, -1m, amount, 0m, a.VatRateId, advancePercents[a.VatRateId],
+                    a.VatOperationType, 100m, 0m, null, null, null, null, null, $"Regularizare avans {a.Number}", a.AdvanceInvoiceId));
+                room -= amount;
+            }
+
+            save = await builder.BuildAsync(written.Id, SupplierInvoiceKind.Invoice, transactionTypeId, partner, currency, header, drafts, null, written.RowVersion, ct)
+                .ConfigureAwait(false);
+            written = await store.SaveAsync(companyId, save, context.UserId, ct).ConfigureAwait(false);
+        }
+
+        var requests = SupplierInvoiceBuilder.Links(save, written.LineIds, await store.GetMatchDataAsync(companyId, written.Id, ct).ConfigureAwait(false));
+        if (requests.Count > 0)
+        {
+            await links.ConsumeAsync(companyId, new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, written.Id), transactionTypeId, requests,
+                LinkState.Draft, ct).ConfigureAwait(false);
+        }
+
+        var detail = await store.GetAsync(companyId, written.Id, ct).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
+        var (outcomes, _, _, rowVersion) = await matching.RunAsync(detail, ct).ConfigureAwait(false);
+        return new SupplierInvoiceSaved(written.Id, rowVersion ?? detail.Header.RowVersion, InvoiceMatching.Warnings(outcomes));
+    }
+}

@@ -1,8 +1,25 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
-/** Autentificarea cu parola temporara, schimbarea ei si a doua autentificare (paginile Razor /account/*). */
+/** Parola nouă a utilizatorului, după prima schimbare din rularea curentă (fișierul de lângă parola temporară, mai nou decât ea). */
+function changedPasswordFile(passwordFile: string): string {
+  return `${passwordFile}.changed`;
+}
+
+/**
+ * Autentificarea cu parola temporara, schimbarea ei si a doua autentificare (paginile Razor /account/*). Parola temporară se resetează o singură dată pe rulare (global-setup),
+ * deci testele următoare ale aceluiași utilizator se autentifică direct cu parola schimbată.
+ */
 export async function signInFirstTime(page: Page, userName: string, passwordFile: string): Promise<void> {
+  const changed = changedPasswordFile(passwordFile);
+  if (existsSync(changed) && statSync(changed).mtimeMs > statSync(passwordFile).mtimeMs) {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/account\/login/);
+    await signIn(page, userName, readFileSync(changed, 'utf8').trim());
+    await expect(page).toHaveURL(/\/$/);
+    return;
+  }
+
   const temporary = readFileSync(passwordFile, 'utf8').trim();
   const newPassword = `Nou#${Date.now().toString(36)}Ab9`;
   await page.goto('/');
@@ -13,6 +30,7 @@ export async function signInFirstTime(page: Page, userName: string, passwordFile
   await page.locator('#ConfirmPassword').fill(newPassword);
   await page.locator('form button[type="submit"].primary').click();
   await expect(page).toHaveURL(/\/account\/login\?Message=changed/);
+  writeFileSync(changed, newPassword, 'utf8');
   await signIn(page, userName, newPassword);
   await expect(page).toHaveURL(/\/$/);
 }

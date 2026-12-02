@@ -46,8 +46,13 @@ export interface SettingsDraft {
   readonly orderReapprovalTolerancePct: string;
   readonly orderSendMode: number;
   readonly receiveServicesOnReceipt: boolean;
+  /** Setările facturilor (A5 3.5), păstrate neschimbate de formularul A1–A4. */
+  readonly invoiceSettings: InvoiceSettings;
   readonly rowVersion: string;
 }
+
+export type InvoiceSettings = Pick<PurchaseSettings, 'invoiceApprovalWithoutOrderAboveRon' | 'paymentBlockOnDifferences' | 'domesticEInvoiceRequired'
+  | 'vatRoundingToleranceRon' | 'goodsInTransitReclass' | 'inboxAssignment' | 'registrationDeadlineDays'>;
 
 /** Numar din text romanesc („0,50”) sau invariant („0.50”); gol sau invalid → NaN. */
 export function parseDecimal(text: string): number {
@@ -69,6 +74,11 @@ export function draftOfSettings(s: PurchaseSettings): SettingsDraft {
     orderConfirmationRequired: s.orderConfirmationRequired, orderConfirmationReminderDays: String(s.orderConfirmationReminderDays),
     overdueReminderDays: String(s.overdueReminderDays), orderReapprovalTolerancePct: decimalText(s.orderReapprovalTolerancePct),
     orderSendMode: s.orderSendMode, receiveServicesOnReceipt: s.receiveServicesOnReceipt,
+    invoiceSettings: {
+      invoiceApprovalWithoutOrderAboveRon: s.invoiceApprovalWithoutOrderAboveRon, paymentBlockOnDifferences: s.paymentBlockOnDifferences,
+      domesticEInvoiceRequired: s.domesticEInvoiceRequired, vatRoundingToleranceRon: s.vatRoundingToleranceRon, goodsInTransitReclass: s.goodsInTransitReclass,
+      inboxAssignment: s.inboxAssignment, registrationDeadlineDays: s.registrationDeadlineDays,
+    },
   };
 }
 
@@ -105,7 +115,7 @@ export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
     defaultReceiptWarehouseId: d.defaultReceiptWarehouseId, orderPdfTemplateId: d.orderPdfTemplateId, rowVersion: d.rowVersion,
     orderConfirmationRequired: d.orderConfirmationRequired, orderConfirmationReminderDays: parseDecimal(d.orderConfirmationReminderDays),
     overdueReminderDays: parseDecimal(d.overdueReminderDays), orderReapprovalTolerancePct: parseDecimal(d.orderReapprovalTolerancePct),
-    orderSendMode: d.orderSendMode, receiveServicesOnReceipt: d.receiveServicesOnReceipt,
+    orderSendMode: d.orderSendMode, receiveServicesOnReceipt: d.receiveServicesOnReceipt, ...d.invoiceSettings,
   };
 }
 

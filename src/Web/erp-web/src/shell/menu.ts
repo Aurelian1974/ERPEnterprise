@@ -172,6 +172,8 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'purchase-orders', label: 'menu.purchaseOrders', path: '/achizitii/comenzi', module: 'Purchasing', permission: 'Purch.Order.View' },
       { id: 'purchase-receipts', label: 'menu.receipts.purch', path: '/achizitii/receptii', module: 'Purchasing', permission: 'Purch.Receipt.View' },
       { id: 'purchase-returns', label: 'menu.returns.purch', path: '/achizitii/retururi', module: 'Purchasing', permission: 'Purch.Receipt.View' },
+      { id: 'purchase-invoices', label: 'menu.invoices.purch', path: '/achizitii/facturi', module: 'Purchasing', permission: 'Purch.Invoice.View' },
+      { id: 'purchase-inbox', label: 'menu.inbox.purch', path: '/achizitii/facturi/inbox', module: 'Purchasing', permission: 'Purch.Inbox.View' },
       { id: 'supplier-catalog', label: 'menu.supplierCatalog', path: '/achizitii/furnizori/catalog', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.SupplierTerms.View' },
       { id: 'supplier-prices', label: 'menu.supplierPrices', path: '/achizitii/furnizori/preturi', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.PriceList.View' },
     ],

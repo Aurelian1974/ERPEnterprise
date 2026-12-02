@@ -1,0 +1,151 @@
+using System.Globalization;
+using System.Text;
+using Erp.Core.Contracts;
+using Erp.Purchasing.Application;
+using Erp.Purchasing.Application.Catalog;
+using Erp.Purchasing.Application.Invoices;
+using Erp.Purchasing.Application.Orders;
+using Erp.Purchasing.Application.Receipts;
+using Erp.Purchasing.Contracts;
+
+namespace Erp.Purchasing.Tests.Sql;
+
+/// <summary>Inbox-ul e-Factura pe SQL Server real (02.04, A5.4): importul idempotent, furnizorul după CUI, potrivirea din catalog, sursa NIR, înregistrarea FF-EF (A5-A1).</summary>
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class EInvoiceInboxIntegrationTests : ReceiptTestBase, IClassFixture<PurchasingDatabase>
+{
+    public EInvoiceInboxIntegrationTests(PurchasingDatabase database) : base(database) =>
+        Permissions.UnionWith([PurchasingPermissions.InboxView, PurchasingPermissions.InboxProcess, PurchasingPermissions.SupplierItemManage]);
+
+    private static async Task<ErpException> Refused(Func<Task> action) => await Assert.ThrowsAnyAsync<ErpException>(action);
+
+    private static string Money(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+
+    /// <summary>O factură UBL CIUS-RO cu liniile date (codul furnizorului, cantitatea, prețul net), TVA-ul pe procentul dat.</summary>
+    private static string Xml(string number, string fiscalCode, decimal vatPct, params (string Code, string Name, decimal Qty, decimal Price)[] lines)
+    {
+        var net = lines.Sum(l => decimal.Round(l.Qty * l.Price, 2, MidpointRounding.AwayFromZero));
+        var vat = decimal.Round(net * vatPct / 100m, 2, MidpointRounding.AwayFromZero);
+        var body = new StringBuilder();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var l = lines[i];
+            body.Append(CultureInfo.InvariantCulture, $"""
+                <cac:InvoiceLine><cbc:ID>{i + 1}</cbc:ID><cbc:InvoicedQuantity unitCode="H87">{l.Qty.ToString(CultureInfo.InvariantCulture)}</cbc:InvoicedQuantity>
+                <cbc:LineExtensionAmount currencyID="RON">{Money(decimal.Round(l.Qty * l.Price, 2, MidpointRounding.AwayFromZero))}</cbc:LineExtensionAmount>
+                <cac:Item><cbc:Name>{l.Name}</cbc:Name><cac:SellersItemIdentification><cbc:ID>{l.Code}</cbc:ID></cac:SellersItemIdentification>
+                <cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>{vatPct.ToString(CultureInfo.InvariantCulture)}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item>
+                <cac:Price><cbc:PriceAmount currencyID="RON">{l.Price.ToString(CultureInfo.InvariantCulture)}</cbc:PriceAmount></cac:Price></cac:InvoiceLine>
+                """);
+        }
+
+        var today = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return $"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+                     xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+              <cbc:ID>{number}</cbc:ID><cbc:IssueDate>{today}</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>RON</cbc:DocumentCurrencyCode>
+              <cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>RO{fiscalCode}</cbc:CompanyID></cac:PartyTaxScheme>
+                <cac:PartyLegalEntity><cbc:RegistrationName>Izvorul Carpaților SA</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
+              <cac:TaxTotal><cbc:TaxAmount currencyID="RON">{Money(vat)}</cbc:TaxAmount></cac:TaxTotal>
+              <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="RON">{Money(net)}</cbc:TaxExclusiveAmount>
+                <cbc:TaxInclusiveAmount currencyID="RON">{Money(net + vat)}</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="RON">{Money(net + vat)}</cbc:PayableAmount>
+              </cac:LegalMonetaryTotal>
+              {body}
+            </Invoice>
+            """;
+    }
+
+    private static ImportEInvoices Upload(string xml, string name = "factura.xml") => new(name, Convert.ToBase64String(Encoding.UTF8.GetBytes(xml)));
+
+    private async Task<GoodsReceiptDetail> ReceiptFrom(PurchaseOrderDetail order, int line, decimal qty)
+    {
+        var generated = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[line].Id, qty)], null, null));
+        var draft = await Send(new GetGoodsReceipt(generated.Single().Id));
+        var h = draft.Header;
+        await Send(new SaveGoodsReceipt(h.Id, null, h.PartnerId, h.DepotId, h.WarehouseId, h.ReceiptDate, null, SupplierDocKind.DeliveryNote, Unique("AV "), Today, null,
+            [CountedLine(draft.Lines[0], qty)], h.RowVersion));
+        await Send(new ValidateGoodsReceipt(h.Id));
+        return await Send(new GetGoodsReceipt(h.Id));
+    }
+
+    private async Task<string> FiscalCode(int supplier)
+    {
+        var code = Random.Shared.Next(10_000_000, 99_999_999).ToString(CultureInfo.InvariantCulture);
+        await Execute("UPDATE core.Partner SET FiscalCode = @code WHERE Id = @supplier", new { code, supplier });
+        return code;
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A5-A1")]
+    public async Task An_spv_invoice_is_imported_once_matched_from_the_catalog_and_registered_from_its_receipts()
+    {
+        var warehouse = await NewWarehouse();
+        var supplier = await NewSupplier();
+        var fiscal = await FiscalCode(supplier);
+        var (apa05, uom05) = await NewStockItem();
+        var (apa15, uom15) = await NewStockItem();
+        var code05 = Unique("IC-0500-");
+        var code15 = Unique("IC-1500-");
+        await Send(new SaveSupplierItem(null, supplier, apa05, false, code05, "Apă plată 0,5 l PET", null, uom05, null, null, null, true, null, 1, true, null));
+        await Send(new SaveSupplierItem(null, supplier, apa15, false, code15, "Apă plată 1,5 l", null, uom15, null, null, null, true, null, 1, true, null));
+        var order = await SentOrder(supplier, warehouse, OrderLine(apa05, uom05, 1200m, 1.21m), OrderLine(apa15, uom15, 864m, 2.45m));
+        var first = await ReceiptFrom(order, 0, 1200m);
+        var second = await ReceiptFrom(order, 1, 864m);
+        var vatPct = await Query<decimal>("SELECT vr.[Percent] FROM core.VatRate AS vr WHERE vr.Id = @Id", new { Id = first.Lines[0].VatRateId });
+
+        var xml = Xml(Unique("IC "), fiscal, vatPct, (code05, "Apă plată 0,5 l PET", 1200m, 1.21m), (code15, "Apă plată 1,5 l", 864m, 2.45m));
+        var imported = await Send(Upload(xml));
+        var id = Assert.Single(imported.Created);
+        // Același fișier a doua oară, chiar sub alt nume, nu creează alt element (53402).
+        Assert.Equal(InboxErrorCodes.Duplicate, (await Refused(() => Send(Upload(xml, "alt-nume.xml")))).Code);
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM purch.EInvoiceInboxItem WHERE CompanyId = @CompanyId AND InvoiceNo = @no",
+            new { Database.CompanyId, no = (await Send(new GetInboxItem(id))).Header.InvoiceNo }));
+
+        var item = await Send(new GetInboxItem(id));
+        Assert.Equal((InboxStatus.Ready, supplier), (item.Header.Status, item.Header.PartnerId!.Value));
+        Assert.All(item.Lines, l => Assert.Equal((byte)MatchConfidence.Certain, l.Confidence));
+        Assert.Equal([first.Header.Id, second.Header.Id], item.Lines.Select(l => l.SourceDocumentId!.Value));
+        Assert.Equal([apa05, apa15], item.Lines.Select(l => l.ItemVariantId!.Value));
+
+        // Înregistrarea: FF-EF din cele două NIR-uri, cu indexul SPV; factura se validează fără diferențe.
+        var saved = await Send(new RegisterInboxItem(id));
+        var invoice = await Send(new GetSupplierInvoice(saved.Id));
+        Assert.Equal(("FF-EF", (byte)4, item.Header.SpvIndexNo), (invoice.Header.TransactionCode, invoice.Header.EInvoiceStatus, invoice.Header.EInvoiceIndexNo));
+        Assert.All(invoice.Lines, l => Assert.Equal(PurchaseDocumentTypes.GoodsReceipt, l.SourceDocumentType));
+        Assert.Equal(item.NetAmount, invoice.Header.NetAmountRon);
+        var registered = await Send(new GetInboxItem(id));
+        Assert.Equal((InboxStatus.Registered, saved.Id), (registered.Header.Status, registered.Header.InvoiceId!.Value));
+        var validated = await Send(new ValidateSupplierInvoice(saved.Id));
+        Assert.Null(validated.PaymentBlockReason);
+        Assert.Equal((byte)InvoiceMatchStatus.Matched, (await Send(new GetSupplierInvoice(saved.Id))).Header.MatchStatus);
+    }
+
+    [Fact]
+    public async Task An_unknown_supplier_stays_new_a_line_can_be_matched_by_hand_and_an_item_is_ignored_with_a_reason()
+    {
+        var supplier = await NewSupplier();
+        var (item, _) = await NewStockItem();
+        var unknown = await Send(Upload(Xml(Unique("TL "), "19999999", 21m, ("X-1", "Transport Cluj", 1m, 500m))));
+        var stranger = await Send(new GetInboxItem(unknown.Created[0]));
+        Assert.Equal((InboxStatus.New, (int?)null), (stranger.Header.Status, stranger.Header.PartnerId));
+        Assert.Equal(InboxErrorCodes.PartnerUnknown, (await Refused(() => Send(new RegisterInboxItem(stranger.Header.Id)))).Code);
+
+        var fiscal = await FiscalCode(supplier);
+        var known = await Send(Upload(Xml(Unique("OL "), fiscal, 21m, ("NECUNOSCUT", "Hârtie A4", 10m, 25m))));
+        var detail = await Send(new GetInboxItem(known.Created[0]));
+        Assert.Equal(InboxStatus.PartiallyMatched, detail.Header.Status);
+        Assert.Null(detail.Lines.Single().ItemVariantId);
+        Assert.Equal(InboxErrorCodes.LineUnmatched, (await Refused(() => Send(new RegisterInboxItem(detail.Header.Id)))).Code);
+
+        var matched = await Send(new MatchInboxLine(detail.Header.Id, detail.Lines.Single().Id, item, null));
+        Assert.Equal((item, (byte)MatchConfidence.Certain), (matched.Lines.Single().ItemVariantId!.Value, matched.Lines.Single().Confidence));
+
+        Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(new IgnoreInboxItem(stranger.Header.Id, " ")))).Code);
+        await Send(new IgnoreInboxItem(stranger.Header.Id, "Factură de test"));
+        Assert.Equal(InboxStatus.Ignored, (await Send(new GetInboxItem(stranger.Header.Id))).Header.Status);
+        Assert.DoesNotContain(await Send(new ListInboxItems()), r => r.Id == stranger.Header.Id);
+        Assert.Contains(await Send(new ListInboxItems(InboxStatus.Ignored)), r => r.Id == stranger.Header.Id);
+    }
+}

@@ -275,6 +275,31 @@ public static class PurchasingApiRegistration
             .WithName("CancelSupplierInvoice").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // Inbox-ul e-Factura (A5.4, 4.1): incarcarea manuala a XML-ului sau a arhivei SPV, potrivirea, inregistrarea, legarea, ignorarea.
+        purchasing.MapGet("/inbox", ([AsParameters] ListInboxItems query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListInboxItems").Produces<IReadOnlyList<InboxItemRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/inbox/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetInboxItem(id), ct))
+            .WithName("GetInboxItem").Produces<InboxItemDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/inbox/import", (ImportEInvoices body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ImportEInvoices").Produces<InboxImportResult>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/inbox/{id:long}/refresh", (long id, ISender sender, CancellationToken ct) => sender.Send(new RefreshInboxItem(id), ct))
+            .WithName("RefreshInboxItem").Produces<InboxItemDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/inbox/{id:long}/lines/{lineId:long}/match", (long id, long lineId, MatchInboxLine body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { ItemId = id, LineId = lineId }, ct))
+            .WithName("MatchInboxLine").Produces<InboxItemDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/inbox/{id:long}/register", (long id, ISender sender, CancellationToken ct) => sender.Send(new RegisterInboxItem(id), ct))
+            .WithName("RegisterInboxItem").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/inbox/{id:long}/link", (long id, LinkInboxItem body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("LinkInboxItem").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/inbox/{id:long}/ignore", (long id, IgnoreInboxItem body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("IgnoreInboxItem").Produces<bool>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
         // Avansurile, notele de credit si stornarea interna (A5.3, 4.9, 4.11).
         purchasing.MapPost("/invoices/credit-notes/generate", (GenerateSupplierCreditNote body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("GenerateSupplierCreditNote").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)

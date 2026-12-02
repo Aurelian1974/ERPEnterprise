@@ -154,7 +154,8 @@ internal sealed class CreateAdvanceInvoiceHandler(ISupplierInvoiceStore store, S
 /// dezactivează (NIR-urile și comenzile redevin nefacturate), iar FacturaFurnizorValidata a stornării închide partida și inversează nota.
 /// </summary>
 internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, INumberSeriesService numbers,
-    IPurchaseSettingsStore settingsStore, IOpenItemAllocationQuery allocations, SourceStateRefresher refresher, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+    IPurchaseSettingsStore settingsStore, IOpenItemAllocationQuery allocations, SourceStateRefresher refresher, IEInvoiceInboxStore inbox, IOutbox outbox,
+    ICurrentContext context, IAuditScope audit)
     : ICommandHandler<ReverseSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ReverseSupplierInvoice request, CancellationToken cancellationToken)
@@ -180,6 +181,7 @@ internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store,
         await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(h.DocKind), h.Id), cancellationToken).ConfigureAwait(false);
         var sources = invoice.Lines.Where(l => l.SourceDocumentType is not null).Select(l => (l.SourceDocumentType!, l.SourceDocumentId!.Value)).Distinct().ToList();
         await refresher.RefreshAsync(sources, null, cancellationToken).ConfigureAwait(false);
+        await inbox.ReopenForInvoiceAsync(companyId, h.Id, context.UserId, cancellationToken).ConfigureAwait(false);
 
         var reversal = await store.GetAsync(companyId, reversalId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(reversal, number, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);

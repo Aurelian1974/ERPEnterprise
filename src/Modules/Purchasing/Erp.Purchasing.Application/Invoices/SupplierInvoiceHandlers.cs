@@ -154,75 +154,14 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
     }
 }
 
-internal sealed class GenerateSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, InvoiceMatching matching,
-    ICurrentContext context, IAuditScope audit) : ICommandHandler<GenerateSupplierInvoice, SupplierInvoiceSaved>
+internal sealed class GenerateSupplierInvoiceHandler(SupplierInvoiceGenerator generator, IAuditScope audit)
+    : ICommandHandler<GenerateSupplierInvoice, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(GenerateSupplierInvoice request, CancellationToken cancellationToken)
     {
-        var companyId = context.CompanyId;
-        var rows = await store.GetSourceLinesAsync(companyId, request.Picks, cancellationToken).ConfigureAwait(false);
-        if (rows.Count != request.Picks.Count)
-        {
-            throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE", "O linie aleasă nu există în firma curentă.");
-        }
-
-        var first = rows[0];
-        if (rows.Any(r => r.PartnerId != first.PartnerId || r.CurrencyCode.Trim() != first.CurrencyCode.Trim()))
-        {
-            throw InvoiceErrors.Conflict(InvoiceErrorCodes.CurrencyMismatch, "Factura preia surse ale unui singur furnizor și într-o singură monedă.");
-        }
-
-        var partner = await builder.PartnerAsync(first.PartnerId, cancellationToken).ConfigureAwait(false);
-        var vatPercents = await store.GetVatPercentsAsync([.. rows.Select(r => r.VatRateId).Distinct()], cancellationToken).ConfigureAwait(false);
-        var drafts = rows.Select(r =>
-        {
-            var service = !r.IsStockable;
-            var percent = vatPercents[r.VatRateId];
-            var type = SupplierInvoiceBuilder.ProposeVatType(partner, percent, service);
-            var fromReceipt = r.SourceDocumentType == PurchaseDocumentTypes.GoodsReceipt && !r.AlreadyInvoicedAtReceipt;
-            return new InvoiceLineDraft(service ? InvoiceLineKind.Service : InvoiceLineKind.Goods, r.ItemVariantId, r.UomId, r.UomFactor, r.PickQtyBase / r.UomFactor,
-                r.UnitPrice, r.DiscountPct, r.VatRateId, percent, type, type == "A-NOD" ? 0m : 100m,
-                fromReceipt ? decimal.Round(r.ReceiptVatPerBaseRon * r.PickQtyBase, 2, MidpointRounding.AwayFromZero) : 0m, r.CostCenterId, r.ProjectId, r.SourceDocumentType,
-                r.SourceDocumentId, r.SourceLineId, null);
-        }).ToList();
-
-        var save = await builder.BuildAsync(null, SupplierInvoiceKind.Invoice, request.TransactionTypeId, partner, first.CurrencyCode.Trim(), request.Header, drafts, null, null,
-            cancellationToken).ConfigureAwait(false);
-        var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
-
-        // Regularizarea avansurilor (A5 4.9): avansurile validate ale comenzilor din spatele liniilor, încă neregularizate, în moneda facturii; fiecare linie (cantitate −1)
-        // ia restul avansului, fără să treacă de valoarea liniilor de marfă și servicii.
-        var advances = (await store.GetOpenAdvancesAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false))
-            .Where(a => a.RemainingNet > 0m && string.Equals(a.CurrencyCode.Trim(), save.CurrencyCode, StringComparison.Ordinal)).ToList();
-        if (advances.Count > 0)
-        {
-            var advancePercents = await store.GetVatPercentsAsync([.. advances.Select(a => a.VatRateId).Distinct()], cancellationToken).ConfigureAwait(false);
-            var room = save.NetAmount;
-            foreach (var a in advances)
-            {
-                var amount = Math.Min(a.RemainingNet, room);
-                if (amount <= 0m)
-                {
-                    break;
-                }
-
-                drafts.Add(new InvoiceLineDraft(InvoiceLineKind.AdvanceSettlement, a.ItemVariantId, a.UomId, 1m, -1m, amount, 0m, a.VatRateId, advancePercents[a.VatRateId],
-                    a.VatOperationType, 100m, 0m, null, null, null, null, null, $"Regularizare avans {a.Number}", a.AdvanceInvoiceId));
-                room -= amount;
-            }
-
-            save = await builder.BuildAsync(written.Id, SupplierInvoiceKind.Invoice, request.TransactionTypeId, partner, first.CurrencyCode.Trim(), request.Header, drafts, null,
-                written.RowVersion, cancellationToken).ConfigureAwait(false);
-            written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
-        }
-
-        await links.ConsumeAsync(companyId, new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, written.Id), request.TransactionTypeId,
-            SupplierInvoiceBuilder.Links(save, written.LineIds, await store.GetMatchDataAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false)), LinkState.Draft,
-            cancellationToken).ConfigureAwait(false);
-        var detail = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
-        var (outcomes, status, _, rowVersion) = await matching.RunAsync(detail, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Purch.SupplierInvoice", written.Id, new { Generated = true, save.PartnerId, save.SupplierDocNo, Lines = save.Lines.Count, save.NetAmountRon, MatchStatus = status });
-        return new SupplierInvoiceSaved(written.Id, rowVersion ?? detail.Header.RowVersion, InvoiceMatching.Warnings(outcomes));
+        var saved = await generator.GenerateAsync(request.TransactionTypeId, request.Picks, request.Header, null, null, null, null, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Purch.SupplierInvoice", saved.Id, new { Generated = true, Lines = request.Picks.Count, request.Header.SupplierDocNo });
+        return saved;
     }
 }
 
@@ -445,7 +384,8 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
     }
 }
 
-internal sealed class CancelSupplierInvoiceHandler(ISupplierInvoiceStore store, IDocumentLinkService links, ICurrentContext context, IAuditScope audit)
+internal sealed class CancelSupplierInvoiceHandler(ISupplierInvoiceStore store, IDocumentLinkService links, IEInvoiceInboxStore inbox, ICurrentContext context,
+    IAuditScope audit)
     : ICommandHandler<CancelSupplierInvoice, bool>
 {
     public async Task<bool> Handle(CancelSupplierInvoice request, CancellationToken cancellationToken)
@@ -454,6 +394,7 @@ internal sealed class CancelSupplierInvoiceHandler(ISupplierInvoiceStore store, 
         await store.CancelAsync(context.CompanyId, request.Id, context.UserId, cancellationToken).ConfigureAwait(false);
         await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(invoice.Header.DocKind), request.Id), cancellationToken)
             .ConfigureAwait(false);
+        await inbox.ReopenForInvoiceAsync(context.CompanyId, request.Id, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierInvoice", request.Id, new { Cancelled = true });
         return true;
     }

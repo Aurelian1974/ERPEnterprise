@@ -45,7 +45,10 @@ test('administratorul creează un grup, o firmă cu cont bancar și o serie de f
   const suffix = Date.now().toString(36).toUpperCase().slice(-5);
   await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
 
-  await page.getByRole('navigation', { name: 'Meniul principal' }).getByRole('link', { name: 'Firme și structură' }).click();
+  const nav = page.getByRole('navigation', { name: 'Meniul principal' });
+  // Grupul „Administrare” poate fi strâns în meniu.
+  if (!(await nav.getByRole('link', { name: 'Firme și structură' }).isVisible())) await nav.getByRole('button', { name: 'Administrare' }).click();
+  await nav.getByRole('link', { name: 'Firme și structură' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Firme și structură organizatorică' })).toBeVisible();
 
   // Grup nou

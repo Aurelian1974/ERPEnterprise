@@ -78,6 +78,10 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<Application.Invoices.ISupplierInvoiceStore, Invoices.SupplierInvoiceStore>();
         services.AddScoped<Application.Invoices.SupplierInvoiceBuilder>();
         services.AddScoped<Application.Invoices.InvoiceMatching>();
+        services.AddScoped<Application.Invoices.SupplierInvoiceGenerator>();
+        services.AddScoped<Application.Invoices.IEInvoiceInboxStore, Invoices.EInvoiceInboxStore>();
+        services.AddScoped<Application.Invoices.InboxProcessor>();
+        services.AddScoped<Application.Invoices.InboxRegistration>();
         services.AddScoped<ILinkableDocumentSource, Invoices.SupplierInvoiceLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Invoices.SupplierInvoiceUsageProbe>();
         services.AddScoped<ReceivedNotInvoiced>();
