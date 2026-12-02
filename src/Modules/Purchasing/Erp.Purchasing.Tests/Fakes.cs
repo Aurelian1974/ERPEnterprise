@@ -21,7 +21,11 @@ public sealed class FakeContext : ICurrentContext
 
     public HashSet<string> Permissions { get; } = new(StringComparer.Ordinal);
 
-    public bool HasPermission(string permission, DimensionRef? scope = null) => IsAuthenticated && Permissions.Contains(permission);
+    /// <summary>Valorile de dimensiune (gestiuni) la care utilizatorul nu are acces (DimensionScope); restul sunt permise.</summary>
+    public HashSet<int> DeniedDimensionValues { get; } = [];
+
+    public bool HasPermission(string permission, DimensionRef? scope = null) =>
+        IsAuthenticated && Permissions.Contains(permission) && (scope is null || !DeniedDimensionValues.Contains(scope.DimensionValueId));
 }
 
 /// <summary>Licenta in teste: modulele Core, Purchasing, Inventory si Finance active.</summary>

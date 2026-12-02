@@ -279,7 +279,7 @@ public static class PurchasingApiRegistration
         purchasing.MapGet("/receipt-settings", (ISender sender, CancellationToken ct) => sender.Send(new GetReceiptSettings(), ct))
             .WithName("GetReceiptSettings").Produces<ReceiptSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPut("/receipt-settings", (SaveReceiptSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
-            .WithName("SaveReceiptSettings").Produces<bool>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+            .WithName("SaveReceiptSettings").Produces<byte[]>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
     public sealed record RecountBody(IReadOnlyList<long> LineIds);

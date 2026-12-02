@@ -18,7 +18,9 @@ public sealed record ReceiptReportDto(long Id, long ReceiptId, string? Number, D
     IReadOnlyList<ReceiptReportMemberDto> Members, byte[] RowVersion);
 
 /// <summary>Setările recepției ale firmei (A4 3.6): recepția oarbă, renumărarea, comisia, termenul minim rămas.</summary>
-public sealed record ReceiptSettingsDto(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct);
+/// <summary>Setările recepției (A4 3.6); RowVersion e a rândului de setări al firmei, comună cu Configurare › Achiziții (aceeași concurență optimistă).</summary>
+public sealed record ReceiptSettingsDto(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct,
+    byte[] RowVersion);
 
 /// <summary>Accesul la date pentru comisie, procese-verbale și setările recepției (usp_ReceiptCommittee_*, usp_ReceiptReport_*, usp_ReceiptSettings_*).</summary>
 public interface IReceiptCommitteeStore
@@ -37,7 +39,8 @@ public interface IReceiptCommitteeStore
 
     Task<ReceiptSettingsDto> GetSettingsAsync(int companyId, CancellationToken ct);
 
-    Task SaveSettingsAsync(int companyId, ReceiptSettingsDto settings, int userId, CancellationToken ct);
+    /// <summary>Salvează setările recepției cu versiunea văzută (53014 dacă altcineva a salvat între timp); întoarce versiunea nouă.</summary>
+    Task<byte[]> SaveSettingsAsync(int companyId, ReceiptSettingsDto settings, int userId, CancellationToken ct);
 }
 
 /// <summary>
@@ -157,8 +160,8 @@ public sealed record GetReceiptSettings : IQuery<ReceiptSettingsDto>;
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.SettingsManage)]
 [Audited("Purch.ReceiptSettings.Save")]
-public sealed record SaveReceiptSettings(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct)
-    : ICommand<bool>;
+public sealed record SaveReceiptSettings(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct,
+    byte[] RowVersion) : ICommand<byte[]>;
 
 internal sealed class SaveReceiptCommitteeValidator : AbstractValidator<SaveReceiptCommittee>
 {
@@ -196,18 +199,20 @@ internal sealed class SaveReceiptSettingsValidator : AbstractValidator<SaveRecei
         RuleFor(x => x.ReceiptCommitteeMode).InclusiveBetween((byte)0, (byte)2).WithMessage("Alegeți când se cere comisia: niciodată, la diferențe sau și peste un prag.");
         RuleFor(x => x.ReceiptMinShelfLifePct).InclusiveBetween(0m, 100m).WithMessage("Termenul rămas minim este între 0 și 100%.");
         RuleFor(x => x.ReceiptCommitteeAboveRon).GreaterThanOrEqualTo(0m).When(x => x.ReceiptCommitteeAboveRon is not null).WithMessage("Pragul comisiei nu poate fi negativ.");
+        RuleFor(x => x.RowVersion).NotEmpty().WithMessage("Lipsește versiunea înregistrării.");
     }
 }
 
 // ---------- Handlere ----------
 
-internal sealed class FinishReceiptCountHandler(IGoodsReceiptStore store, ReceiptDiscrepancyService discrepancies, ICurrentContext context, IAuditScope audit)
+internal sealed class FinishReceiptCountHandler(IGoodsReceiptStore store, ReceiptDiscrepancyService discrepancies, ReceiptWarehouseAccess access, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<FinishReceiptCount, GoodsReceiptSaved>
 {
     public async Task<GoodsReceiptSaved> Handle(FinishReceiptCount request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
         var detail = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
+        await access.EnsureAsync(detail.Header.WarehouseId, ReceiptErrors.NotFound, cancellationToken).ConfigureAwait(false);
         if (detail.Header.Status != GoodsReceiptStatus.Counting)
         {
             throw ReceiptErrors.NotEditable();
@@ -221,13 +226,14 @@ internal sealed class FinishReceiptCountHandler(IGoodsReceiptStore store, Receip
     }
 }
 
-internal sealed class RequestRecountHandler(IGoodsReceiptStore store, ReceiptDiscrepancyService discrepancies, ICurrentContext context, IAuditScope audit)
+internal sealed class RequestRecountHandler(IGoodsReceiptStore store, ReceiptDiscrepancyService discrepancies, ReceiptWarehouseAccess access, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<RequestRecount, GoodsReceiptSaved>
 {
     public async Task<GoodsReceiptSaved> Handle(RequestRecount request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
         var detail = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
+        await access.EnsureAsync(detail.Header.WarehouseId, ReceiptErrors.NotFound, cancellationToken).ConfigureAwait(false);
         var rule = await store.GetRuleDataAsync(companyId, detail.Header.PartnerId, cancellationToken).ConfigureAwait(false);
         if (!rule.BlindRecountAllowed)
         {
@@ -248,13 +254,14 @@ internal sealed class RequestRecountHandler(IGoodsReceiptStore store, ReceiptDis
     }
 }
 
-internal sealed class DecideReceiptDiscrepancyHandler(IGoodsReceiptStore store, ReceiptDiscrepancyService discrepancies, ICurrentContext context, IAuditScope audit)
+internal sealed class DecideReceiptDiscrepancyHandler(IGoodsReceiptStore store, ReceiptDiscrepancyService discrepancies, ReceiptWarehouseAccess access, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<DecideReceiptDiscrepancy, GoodsReceiptSaved>
 {
     public async Task<GoodsReceiptSaved> Handle(DecideReceiptDiscrepancy request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
         var detail = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
+        await access.EnsureAsync(detail.Header.WarehouseId, ReceiptErrors.NotFound, cancellationToken).ConfigureAwait(false);
         if (detail.Header.Status != GoodsReceiptStatus.Draft)
         {
             throw ReceiptErrors.NotEditable();
@@ -312,10 +319,14 @@ internal sealed class DecideReceiptDiscrepancyHandler(IGoodsReceiptStore store, 
     }
 }
 
-internal sealed class GetReceiptCommitteeHandler(IReceiptCommitteeStore store, ICurrentContext context) : IQueryHandler<GetReceiptCommittee, IReadOnlyList<ReceiptCommitteeMemberDto>>
+internal sealed class GetReceiptCommitteeHandler(IReceiptCommitteeStore store, ReceiptWarehouseAccess access, ICurrentContext context)
+    : IQueryHandler<GetReceiptCommittee, IReadOnlyList<ReceiptCommitteeMemberDto>>
 {
-    public Task<IReadOnlyList<ReceiptCommitteeMemberDto>> Handle(GetReceiptCommittee request, CancellationToken cancellationToken) =>
-        store.GetCommitteeAsync(context.CompanyId, request.WarehouseId, cancellationToken);
+    public async Task<IReadOnlyList<ReceiptCommitteeMemberDto>> Handle(GetReceiptCommittee request, CancellationToken cancellationToken)
+    {
+        await access.EnsureAsync(request.WarehouseId, ReceiptErrors.WarehouseInvalid, cancellationToken).ConfigureAwait(false);
+        return await store.GetCommitteeAsync(context.CompanyId, request.WarehouseId, cancellationToken).ConfigureAwait(false);
+    }
 }
 
 internal sealed class SaveReceiptCommitteeHandler(IReceiptCommitteeStore store, Erp.Inventory.Contracts.IWarehouseLookup warehouses, ICurrentContext context, IAuditScope audit)
@@ -323,25 +334,31 @@ internal sealed class SaveReceiptCommitteeHandler(IReceiptCommitteeStore store, 
 {
     public async Task<bool> Handle(SaveReceiptCommittee request, CancellationToken cancellationToken)
     {
-        await ReceiptWarehouses.EnsureUsableAsync(warehouses, context.CompanyId, request.WarehouseId, cancellationToken).ConfigureAwait(false);
+        await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, request.WarehouseId, cancellationToken).ConfigureAwait(false);
         await store.SaveCommitteeAsync(context.CompanyId, request.WarehouseId, request.Members, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.ReceiptCommittee", request.WarehouseId, new { Members = request.Members.Count });
         return true;
     }
 }
 
-internal sealed class GetReceiptReportHandler(IReceiptCommitteeStore store, ICurrentContext context) : IQueryHandler<GetReceiptReport, ReceiptReportDto?>
+internal sealed class GetReceiptReportHandler(IReceiptCommitteeStore store, IGoodsReceiptStore receipts, ReceiptWarehouseAccess access, ICurrentContext context)
+    : IQueryHandler<GetReceiptReport, ReceiptReportDto?>
 {
-    public Task<ReceiptReportDto?> Handle(GetReceiptReport request, CancellationToken cancellationToken) =>
-        store.GetReportAsync(context.CompanyId, request.ReceiptId, cancellationToken);
+    public async Task<ReceiptReportDto?> Handle(GetReceiptReport request, CancellationToken cancellationToken)
+    {
+        var detail = await receipts.GetAsync(context.CompanyId, request.ReceiptId, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
+        await access.EnsureAsync(detail.Header.WarehouseId, ReceiptErrors.NotFound, cancellationToken).ConfigureAwait(false);
+        return await store.GetReportAsync(context.CompanyId, request.ReceiptId, cancellationToken).ConfigureAwait(false);
+    }
 }
 
-internal sealed class SaveReceiptReportHandler(IReceiptCommitteeStore store, IGoodsReceiptStore receipts, TimeProvider time, ICurrentContext context, IAuditScope audit)
+internal sealed class SaveReceiptReportHandler(IReceiptCommitteeStore store, IGoodsReceiptStore receipts, TimeProvider time, ReceiptWarehouseAccess access, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SaveReceiptReport, byte[]>
 {
     public async Task<byte[]> Handle(SaveReceiptReport request, CancellationToken cancellationToken)
     {
         var detail = await receipts.GetAsync(context.CompanyId, request.ReceiptId, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
+        await access.EnsureAsync(detail.Header.WarehouseId, ReceiptErrors.NotFound, cancellationToken).ConfigureAwait(false);
         if (detail.Header.Status != GoodsReceiptStatus.Draft)
         {
             throw ReceiptErrors.NotEditable();
@@ -354,13 +371,14 @@ internal sealed class SaveReceiptReportHandler(IReceiptCommitteeStore store, IGo
     }
 }
 
-internal sealed class SendReceiptReportHandler(IReceiptCommitteeStore store, IGoodsReceiptStore receipts, IPurchaseOrderStore orders, IEmailOutbox email, ICurrentContext context, IAuditScope audit)
+internal sealed class SendReceiptReportHandler(IReceiptCommitteeStore store, IGoodsReceiptStore receipts, IPurchaseOrderStore orders, IEmailOutbox email, ReceiptWarehouseAccess access, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SendReceiptReport, bool>
 {
     public async Task<bool> Handle(SendReceiptReport request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
         var detail = await receipts.GetAsync(companyId, request.ReceiptId, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
+        await access.EnsureAsync(detail.Header.WarehouseId, ReceiptErrors.NotFound, cancellationToken).ConfigureAwait(false);
         var report = await store.GetReportAsync(companyId, request.ReceiptId, cancellationToken).ConfigureAwait(false)
             ?? throw ReceiptErrors.Invalid("NIR-ul nu are proces-verbal.");
         if (detail.Header.Status != GoodsReceiptStatus.Validated || report.Number is null)
@@ -383,19 +401,26 @@ internal sealed class SendReceiptReportHandler(IReceiptCommitteeStore store, IGo
     }
 }
 
-internal sealed class GetReceiptSettingsHandler(IReceiptCommitteeStore store, ICurrentContext context) : IQueryHandler<GetReceiptSettings, ReceiptSettingsDto>
+/// <summary>Ca la setările generale: firma neactivată primește setările și seriile la prima deschidere, ca ecranul să aibă o versiune reală de salvat.</summary>
+internal sealed class GetReceiptSettingsHandler(IReceiptCommitteeStore store, Settings.IPurchaseSettingsStore settings, ICurrentContext context)
+    : IQueryHandler<GetReceiptSettings, ReceiptSettingsDto>
 {
-    public Task<ReceiptSettingsDto> Handle(GetReceiptSettings request, CancellationToken cancellationToken) => store.GetSettingsAsync(context.CompanyId, cancellationToken);
+    public async Task<ReceiptSettingsDto> Handle(GetReceiptSettings request, CancellationToken cancellationToken)
+    {
+        await settings.EnsureAsync(context.CompanyId, context.UserId, cancellationToken).ConfigureAwait(false);
+        return await store.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+    }
 }
 
-internal sealed class SaveReceiptSettingsHandler(IReceiptCommitteeStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveReceiptSettings, bool>
+internal sealed class SaveReceiptSettingsHandler(IReceiptCommitteeStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveReceiptSettings, byte[]>
 {
-    public async Task<bool> Handle(SaveReceiptSettings request, CancellationToken cancellationToken)
+    public async Task<byte[]> Handle(SaveReceiptSettings request, CancellationToken cancellationToken)
     {
-        var settings = new ReceiptSettingsDto(request.BlindReceipt, request.BlindRecountAllowed, request.ReceiptCommitteeMode, request.ReceiptCommitteeAboveRon, request.ReceiptMinShelfLifePct);
+        var settings = new ReceiptSettingsDto(request.BlindReceipt, request.BlindRecountAllowed, request.ReceiptCommitteeMode, request.ReceiptCommitteeAboveRon,
+            request.ReceiptMinShelfLifePct, request.RowVersion);
         var before = await store.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
-        await store.SaveSettingsAsync(context.CompanyId, settings, context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Purch.ReceiptSettings", context.CompanyId, new { Before = before, After = settings });
-        return true;
+        var version = await store.SaveSettingsAsync(context.CompanyId, settings, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Purch.ReceiptSettings", context.CompanyId, new { Before = before with { RowVersion = [] }, After = settings with { RowVersion = [] } });
+        return version;
     }
 }

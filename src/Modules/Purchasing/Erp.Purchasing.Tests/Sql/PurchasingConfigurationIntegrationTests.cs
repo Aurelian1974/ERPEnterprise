@@ -16,7 +16,7 @@ namespace Erp.Purchasing.Tests.Sql;
 [Trait("Category", "Integration")]
 public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase database) : PurchasingTestBase(database), IClassFixture<PurchasingDatabase>
 {
-    private sealed record TransactionRow(int Id, string Code, string Behavior, string DocumentType, byte Mode, string? ConsumptionGroup, bool LimitsConsumption,
+    private sealed record TransactionRow(int Id, string Code, string Name, string Behavior, string DocumentType, byte Mode, string? ConsumptionGroup, bool LimitsConsumption,
         decimal OverTolerancePct, bool IsSystem, bool IsActive, int? CompanyId);
 
     private sealed record SourceRow(int TransactionTypeId, string SourceDocumentType, bool IsPrimary, byte Level, byte Measure, string? AllowedStatuses);
@@ -28,7 +28,7 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
     public async Task Every_behavior_has_a_system_transaction_that_matches_its_declaration()
     {
         var rows = await QueryList<TransactionRow>("""
-            SELECT Id, Code, Behavior, DocumentType, Mode, ConsumptionGroup, LimitsConsumption, OverTolerancePct, IsSystem, IsActive, CompanyId
+            SELECT Id, Code, Name, Behavior, DocumentType, Mode, ConsumptionGroup, LimitsConsumption, OverTolerancePct, IsSystem, IsActive, CompanyId
             FROM core.TransactionType WHERE Module = 'purch';
             """);
         var sources = await QueryList<SourceRow>("""
@@ -41,8 +41,8 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         {
             var behavior = PurchaseBehaviors.All.Single(b => b.Behavior == shipped.Behavior);
             var row = rows.Single(r => r.Code == shipped.Code);
-            Assert.Equal((behavior.Behavior, behavior.DocumentType, (byte)behavior.Mode, behavior.ConsumptionGroup, behavior.LimitsConsumption),
-                (row.Behavior, row.DocumentType, row.Mode, row.ConsumptionGroup, row.LimitsConsumption));
+            Assert.Equal((shipped.Name, behavior.Behavior, behavior.DocumentType, (byte)behavior.Mode, behavior.ConsumptionGroup, behavior.LimitsConsumption),
+                (row.Name, row.Behavior, row.DocumentType, row.Mode, row.ConsumptionGroup, row.LimitsConsumption));
             Assert.True(row.IsSystem && row.IsActive && row.CompanyId is null && row.OverTolerancePct == 0m, shipped.Code);
 
             var seeded = sources.Where(s => s.TransactionTypeId == row.Id).OrderBy(s => s.SourceDocumentType, StringComparer.Ordinal)
@@ -119,12 +119,46 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         Assert.Equal(("Purchasing.ReceiptReport", "PVR"), series.Single(s => s.Code == PurchaseDocumentTypes.ReceiptReport));
         Assert.Equal(("Purchasing.GoodsReceipt", "NIR"), series.Single(s => s.Code == PurchaseDocumentTypes.GoodsReceipt));
         Assert.Equal(("Purchasing.PurchaseOrder", "CF"), series.Single(s => s.Code == PurchaseDocumentTypes.PurchaseOrder));
+        // Facturile si stornarile primite au registre separate, deci prefixe diferite (altfel FF000001 ar aparea de doua ori).
+        Assert.Equal(("Purchasing.SupplierInvoice", "FF"), series.Single(s => s.Code == PurchaseDocumentTypes.SupplierInvoice));
+        Assert.Equal(("Purchasing.SupplierCreditNote", "FS"), series.Single(s => s.Code == PurchaseDocumentTypes.SupplierCreditNote));
         Assert.DoesNotContain(series, s => s.Code is PurchaseDocumentTypes.SupplierProforma or PurchaseDocumentTypes.ImportCustomsDeclaration);
 
         var saved = await Send(new GetPurchaseSettings(), companyId: company);
         Assert.Equal((RequiresOrderPolicy.Warn, 0.5m, 10m, true, true, false), (saved.RequiresOrder, saved.PriceVarianceTolerancePct,
             saved.PriceVarianceToleranceAmount, saved.AllowInvoiceWithReceipt, saved.EInvoiceAutoMatch, saved.EInvoiceAutoDraft));
         Assert.NotEmpty(saved.RowVersion);
+    }
+
+    [Fact]
+    public async Task An_inactive_company_is_skipped_without_error_so_the_FirmaModificata_consumer_does_not_fail()
+    {
+        var company = await NewCompany();
+        await Query<int>("UPDATE core.Company SET IsActive = 0 WHERE Id = @company; SELECT @@ROWCOUNT;", new { company });
+
+        await InTransaction(services => new Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing(
+            services.GetRequiredService<IPurchaseSettingsStore>()).HandleAsync(new FirmaModificata("1", "Firmă inactivă", true, false) { CompanyId = company }, Ct),
+            company);
+
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM purch.PurchaseSettings WHERE CompanyId = @company", new { company }));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.NumberSeries WHERE CompanyId = @company", new { company }));
+
+        // Firma inexistenta ramane o eroare.
+        var missing = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Query<int>(
+            "EXEC purch.usp_PurchaseSettings_Ensure @CompanyId = -1, @UserId = 1; SELECT 0;"));
+        Assert.Equal(53015, missing.Number);
+    }
+
+    [Fact]
+    public async Task Simultaneous_first_opens_of_the_settings_initialize_the_company_once()
+    {
+        // Citirea setarilor (interogare, fara tranzactia pipeline-ului) initializeaza firma; procedura isi deschide tranzactia si serializeaza.
+        var company = await NewCompany();
+        var reads = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Send(new GetPurchaseSettings(), companyId: company)));
+
+        Assert.All(reads, r => Assert.Equal(reads[0].RowVersion, r.RowVersion));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM purch.PurchaseSettings WHERE CompanyId = @company", new { company }));
+        Assert.Equal(12, await Query<int>("SELECT COUNT(*) FROM core.NumberSeries WHERE CompanyId = @company", new { company }));
     }
 
     private static SavePurchaseSettings Edit(PurchaseSettingsDto s, Func<SavePurchaseSettings, SavePurchaseSettings>? change = null)
@@ -174,7 +208,13 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         Assert.Equal(CoreErrorCodes.Validation, tooHigh.Code);
         Assert.Equal(2m, (await Send(new GetPurchaseSettings(), companyId: company)).ReceiptTolerancePct);
 
-        // Procedura refuza si singura valorile in afara intervalului (53008), chiar fara validatorul aplicatiei.
+        // Procedura refuza si singura valorile lipsa sau in afara intervalului (53008), chiar fara validatorul aplicatiei.
+        var missingValue = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Query<int>("""
+            EXEC purch.usp_PurchaseSettings_Save @CompanyId = @company, @AllowInvoiceWithReceipt = 1, @ReceiptTolerancePct = NULL, @UnderDeliveryAutoClosePct = 0,
+                @RequiresOrder = 1, @BlindReceipt = 0, @ReceiptDateRule = 1, @PriceVarianceTolerancePct = 0, @PriceVarianceToleranceAmount = 0,
+                @QtyVarianceTolerancePct = 0, @EInvoiceAutoMatch = 1, @EInvoiceAutoLearn = 1, @EInvoiceAutoDraft = 0, @RowVersion = @rowVersion, @UserId = 1;
+            """, new { company, rowVersion = current.RowVersion }));
+        Assert.Equal(53008, missingValue.Number);
         var error = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Query<int>("""
             EXEC purch.usp_PurchaseSettings_Save @CompanyId = @company, @AllowInvoiceWithReceipt = 1, @ReceiptTolerancePct = 0, @UnderDeliveryAutoClosePct = 0,
                 @RequiresOrder = 1, @BlindReceipt = 0, @ReceiptDateRule = 1, @PriceVarianceTolerancePct = 0, @PriceVarianceToleranceAmount = -1,
@@ -229,6 +269,8 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
             null, null, null, null)))).Code);
         Assert.Equal("PURCH_BUYER_ASSIGNMENT_INVALID", (await Refused(() => Send(new SaveBuyerAssignment(null, Database.BuyerId, Database.SupplierId, null, false,
             null, null, null, null), companyId: Database.OtherCompanyId))).Code);
+        Assert.Equal("PURCH_BUYER_ASSIGNMENT_INVALID", (await Refused(() => Send(new SaveBuyerAssignment(null, Database.BuyerId, Database.SupplierId, null, false,
+            Database.AdminId, null, null, null)))).Code);   // inlocuitorul fara rolul de achizitor
         Assert.Equal("PURCH_PARTNER_NOT_SUPPLIER", (await Refused(() => Send(new SaveBuyerAssignment(null, Database.BuyerId, Database.CustomerId, null, false,
             null, null, null, null)))).Code);
         Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(new SaveBuyerAssignment(null, Database.BuyerId, Database.SupplierId, Database.ItemGroupId,

@@ -12,8 +12,8 @@ CREATE OR ALTER PROCEDURE purch.usp_BuyerAssignment_Save
     @ActorId          int
 AS
 BEGIN
-    -- Achizitorul responsabil (02.04, A1 3.8): exact unul din furnizor si grupa de articole (53011); utilizatorul are rolul Achizitor sau Sef achizitii
-    -- in firma (53011); furnizorul are rolul de furnizor (53002); cel mult un responsabil principal pe furnizor si pe grupa (53012);
+    -- Achizitorul responsabil (02.04, A1 3.8): exact unul din furnizor si grupa de articole (53011); utilizatorul si inlocuitorul au rolul Achizitor
+    -- sau Sef achizitii in firma (53011); furnizorul are rolul de furnizor (53002); cel mult un responsabil principal pe furnizor si pe grupa (53012);
     -- versiune diferita (53014); randul lipseste (53013); referinta inexistenta (53015).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -39,6 +39,14 @@ BEGIN
         JOIN core.Role AS r ON r.Id = a.RoleId
         WHERE a.UserId = @UserId AND (a.CompanyId IS NULL OR a.CompanyId = @CompanyId) AND r.Code IN (N'ACHIZITOR', N'SEF_ACHIZITII'))
         THROW 53011, N'Utilizatorul nu are rolul Achizitor sau Șef achiziții în firmă.', 1;
+
+    -- Inlocuitorul preia lucrul achizitorului (referatele, notificarile), deci are aceleasi roluri in firma.
+    IF @SubstituteUserId IS NOT NULL AND NOT EXISTS (
+        SELECT 1
+        FROM core.UserRoleAssignment AS a
+        JOIN core.Role AS r ON r.Id = a.RoleId
+        WHERE a.UserId = @SubstituteUserId AND (a.CompanyId IS NULL OR a.CompanyId = @CompanyId) AND r.Code IN (N'ACHIZITOR', N'SEF_ACHIZITII'))
+        THROW 53011, N'Înlocuitorul nu are rolul Achizitor sau Șef achiziții în firmă.', 1;
 
     IF @PartnerId IS NOT NULL
     BEGIN

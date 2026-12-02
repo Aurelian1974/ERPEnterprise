@@ -59,6 +59,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IGoodsReceiptReader, GoodsReceiptReader>();
         services.AddScoped<GoodsReceiptBuilder>();
         services.AddScoped<ReceiptLinker>();
+        services.AddScoped<ReceiptWarehouseAccess>();
         services.AddScoped<ReceiptLineResolver>();
         services.AddScoped<SourceStateRefresher>();
         services.AddScoped<ReceiptDiscrepancyService>();

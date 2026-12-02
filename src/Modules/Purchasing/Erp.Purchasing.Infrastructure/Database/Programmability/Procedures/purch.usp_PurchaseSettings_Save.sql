@@ -24,11 +24,16 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseSettings_Save
     @OrderSendMode                 tinyint = 1
 AS
 BEGIN
-    -- Setarile de achizitii ale firmei (02.04, A1 3.7). Valori in afara intervalelor: 53008; versiune diferita: 53014.
+    -- Setarile de achizitii ale firmei (02.04, A1 3.7). Valori lipsa sau in afara intervalelor: 53008; versiune diferita: 53014.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    IF @ReceiptTolerancePct NOT BETWEEN 0 AND 100 OR @UnderDeliveryAutoClosePct NOT BETWEEN 0 AND 100
+    IF @AllowInvoiceWithReceipt IS NULL OR @ReceiptTolerancePct IS NULL OR @UnderDeliveryAutoClosePct IS NULL OR @RequiresOrder IS NULL
+       OR @BlindReceipt IS NULL OR @ReceiptDateRule IS NULL OR @PriceVarianceTolerancePct IS NULL OR @PriceVarianceToleranceAmount IS NULL
+       OR @QtyVarianceTolerancePct IS NULL OR @EInvoiceAutoMatch IS NULL OR @EInvoiceAutoLearn IS NULL OR @EInvoiceAutoDraft IS NULL
+       OR @OrderConfirmationRequired IS NULL OR @OrderConfirmationReminderDays IS NULL OR @OverdueReminderDays IS NULL
+       OR @OrderReapprovalTolerancePct IS NULL OR @OrderSendMode IS NULL
+       OR @ReceiptTolerancePct NOT BETWEEN 0 AND 100 OR @UnderDeliveryAutoClosePct NOT BETWEEN 0 AND 100
        OR @PriceVarianceTolerancePct NOT BETWEEN 0 AND 100 OR @QtyVarianceTolerancePct NOT BETWEEN 0 AND 100
        OR @PriceVarianceToleranceAmount < 0 OR @RequiresOrderAboveAmount < 0
        OR @RequiresOrder NOT IN (0, 1, 2) OR @ReceiptDateRule NOT IN (1, 2)

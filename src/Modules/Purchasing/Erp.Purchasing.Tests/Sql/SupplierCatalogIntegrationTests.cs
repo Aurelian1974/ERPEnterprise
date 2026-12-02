@@ -159,6 +159,14 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
         var conflict = await Assert.ThrowsAsync<SqlException>(() => InTransaction(services =>
             services.GetRequiredService<ISupplierCatalog>().LearnAsync(Database.CompanyId, supplier, withCode, other, otherBase, Ct)));
         Assert.Equal(53001, conflict.Number);
+
+        // Fara tranzactia apelantului, invatarea e refuzata: randul s-ar salva fara evenimentul din outbox (SP-03).
+        var outside = await Assert.ThrowsAsync<SqlException>(() => Query<int>("""
+            EXEC purch.usp_SupplierItem_Learn @CompanyId = @company, @PartnerId = @supplier, @SellerCode = N'ZH-78', @ItemVariantId = @variant,
+                @UomId = @uom, @ActorId = 1;
+            SELECT 0;
+            """, new { company = Database.CompanyId, supplier, variant, uom = baseUom }));
+        Assert.Equal(53016, outside.Number);
     }
 
     [Fact]

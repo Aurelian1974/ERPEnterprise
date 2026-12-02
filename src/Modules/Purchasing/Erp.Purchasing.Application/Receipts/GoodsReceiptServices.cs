@@ -25,10 +25,12 @@ internal static class ReceiptErrors
 /// <summary>Gestiunea unui NIR: din firma curentă, activă și neblocată (A4 3.2, 53302).</summary>
 internal static class ReceiptWarehouses
 {
-    public static async Task EnsureUsableAsync(IWarehouseLookup warehouses, int companyId, int warehouseId, CancellationToken ct)
+    /// <summary>Gestiunea de recepție: a firmei, activă, neblocată și permisă utilizatorului (DimensionScope, A4 8).</summary>
+    public static async Task EnsureUsableAsync(IWarehouseLookup warehouses, ICurrentContext context, int warehouseId, CancellationToken ct)
     {
         var warehouse = await warehouses.GetAsync(warehouseId, ct).ConfigureAwait(false);
-        if (warehouse is null || warehouse.CompanyId != companyId || !warehouse.IsActive || warehouse.IsBlocked)
+        if (warehouse is null || warehouse.CompanyId != context.CompanyId || !warehouse.IsActive || warehouse.IsBlocked
+            || !context.HasPermission(PurchasingPermissions.ReceiptView, new DimensionRef(DimensionTypes.Warehouse, warehouse.DimensionValueId)))
         {
             throw ReceiptErrors.WarehouseInvalid();
         }

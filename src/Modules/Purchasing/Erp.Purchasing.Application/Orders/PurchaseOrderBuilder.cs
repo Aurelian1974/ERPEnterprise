@@ -124,11 +124,19 @@ public sealed class PurchaseOrderBuilder(IPurchaseOrderStore store, ISupplierPri
     }
 }
 
-internal sealed class SavePurchaseOrderHandler(IPurchaseOrderStore store, PurchaseOrderBuilder builder, ICurrentContext context, IAuditScope audit)
-    : ICommandHandler<SavePurchaseOrder, PurchaseOrderSaved>
+internal sealed class SavePurchaseOrderHandler(IPurchaseOrderStore store, PurchaseOrderBuilder builder, ITransactionTypeService transactions, ICurrentContext context,
+    IAuditScope audit) : ICommandHandler<SavePurchaseOrder, PurchaseOrderSaved>
 {
     public async Task<PurchaseOrderSaved> Handle(SavePurchaseOrder request, CancellationToken cancellationToken)
     {
+        // Tranzactia se fixeaza la creare: manuala, a firmei si permisa rolurilor utilizatorului (Nucleu 3.6); la modificare ramane cea a comenzii.
+        if (request.Id is null)
+        {
+            var transaction = await ManualTransactions.RequireAsync(transactions, context.CompanyId, request.TransactionTypeId, PurchaseDocumentTypes.PurchaseOrder,
+                cancellationToken).ConfigureAwait(false);
+            request = request with { TransactionTypeId = transaction.Id };
+        }
+
         var build = await builder.BuildAsync(request, keepLineNumbers: false, cancellationToken).ConfigureAwait(false);
         var order = build.Order;
         var (id, rowVersion) = await store.SaveAsync(context.CompanyId, order, context.UserId, cancellationToken).ConfigureAwait(false);

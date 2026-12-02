@@ -16,6 +16,11 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Randul de catalog si evenimentul CatalogFurnizorModificat (scris de ISupplierCatalog in outbox) trebuie sa fie in aceeasi tranzactie (SP-03):
+    -- apelantul (comanda din A5) o deschide; fara ea, randul s-ar salva fara eveniment.
+    IF @@TRANCOUNT = 0
+        THROW 53016, N'purch.usp_SupplierItem_Learn se apelează doar în tranzacție.', 1;
+
     SET @SellerCode = NULLIF(LTRIM(RTRIM(@SellerCode)), N'');
     SET @SupplierName = NULLIF(LTRIM(RTRIM(@SupplierName)), N'');
     SET @Gtin = NULLIF(LTRIM(RTRIM(@Gtin)), '');

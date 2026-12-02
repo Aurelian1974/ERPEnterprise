@@ -28,6 +28,9 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
 {
     protected static readonly DateOnly Today = OrderDays.Today(TimeProvider.System);
 
+    /// <summary>Gestiunile (valorile de dimensiune) ascunse utilizatorului din test.</summary>
+    protected HashSet<int> DeniedDimensionValues { get; } = [];
+
     public async ValueTask InitializeAsync()
     {
         Permissions.UnionWith([
@@ -55,6 +58,7 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
         services.AddSingleton<ILicenseInfo>(new FakeLicense());
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };
         context.Permissions.UnionWith(Permissions);
+        context.DeniedDimensionValues.UnionWith(DeniedDimensionValues);
         services.AddSingleton<ICurrentContext>(context);
         return services.BuildServiceProvider();
     }

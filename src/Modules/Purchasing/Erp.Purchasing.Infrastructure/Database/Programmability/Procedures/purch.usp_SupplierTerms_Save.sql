@@ -49,9 +49,12 @@ BEGIN
     IF @BuyerUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.[User] WHERE Id = @BuyerUserId AND IsActive = 1)
         THROW 53015, N'Achizitorul nu există sau este inactiv.', 1;
 
-    IF EXISTS (SELECT 1 FROM (VALUES (@DefaultOrderTransactionTypeId), (@DefaultReceiptTransactionTypeId), (@DefaultInvoiceTransactionTypeId)) AS v (Id)
-               WHERE v.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.TransactionType AS t WHERE t.Id = v.Id AND t.IsActive = 1))
-        THROW 53015, N'O tranzacție aleasă nu există sau este inactivă.', 1;
+    -- Fiecare tranzactie implicita e activa, a firmei (sau de sistem) si pe tipul ei de document: comanda, NIR, factura.
+    IF EXISTS (SELECT 1 FROM (VALUES (@DefaultOrderTransactionTypeId, 'Purchasing.PurchaseOrder'), (@DefaultReceiptTransactionTypeId, 'Purchasing.GoodsReceipt'),
+                                     (@DefaultInvoiceTransactionTypeId, 'Purchasing.SupplierInvoice')) AS v (Id, DocumentType)
+               WHERE v.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.TransactionType AS t WHERE t.Id = v.Id AND t.IsActive = 1
+                                                        AND t.DocumentType = v.DocumentType AND (t.CompanyId IS NULL OR t.CompanyId = @CompanyId)))
+        THROW 53015, N'O tranzacție aleasă nu există, este inactivă, aparține altei firme sau nu este pentru tipul ei de document.', 1;
 
     IF @IsBlocked = 1 AND NULLIF(LTRIM(RTRIM(@BlockReason)), N'') IS NULL
         THROW 53016, N'Motivul blocării este obligatoriu.', 1;

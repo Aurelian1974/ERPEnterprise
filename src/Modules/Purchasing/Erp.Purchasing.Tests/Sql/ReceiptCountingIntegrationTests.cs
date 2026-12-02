@@ -158,7 +158,10 @@ public sealed class ReceiptCountingIntegrationTests(PurchasingDatabase database)
         Assert.Equal("PURCH_RECEIPT_TRACKING_INCOMPLETE", (await Refused(() => Send(new ValidateGoodsReceipt(created.Id)))).Code);
 
         // Cu pragul de 66%: lotul A (jumătate din termen) primește diferența „termen prea scurt”, refuzată implicit și scoasă din urmărire; lotul B rămâne.
-        await Send(new SaveReceiptSettings(false, true, 1, null, 66m));
+        var seen = await Send(new GetReceiptSettings());
+        await Send(new SaveReceiptSettings(false, true, 1, null, 66m, seen.RowVersion));
+        // Versiunea e comuna cu setarile generale: a doua salvare cu versiunea veche e refuzata, ca sa nu suprascrie BlindReceipt pe nevazute.
+        Assert.Equal("PURCH_CONCURRENCY_CONFLICT", (await Refused(() => Send(new SaveReceiptSettings(true, true, 1, null, 66m, seen.RowVersion)))).Code);
         await Save(draft, CountedLine(draft.Lines[0], 10m, tracking: [new ReceiptTrackingInput(1, 6m, lotA, Today.AddDays(-180), Today.AddDays(180), null, null),
             new ReceiptTrackingInput(2, 4m, lotB, Today.AddDays(-10), Today.AddDays(350), null, null)]));
         var refreshed = await Receipt(created.Id);
@@ -173,5 +176,20 @@ public sealed class ReceiptCountingIntegrationTests(PurchasingDatabase database)
         Permissions.Add(PurchasingPermissions.ReceiptAcceptShortShelfLife);
         var accepted = await Send(new ValidateGoodsReceipt(created.Id));
         Assert.Equal(GoodsReceiptStatus.Validated, accepted.Status);
+    }
+
+    [Fact]
+    public async Task Simultaneous_saves_of_the_same_committee_do_not_collide_on_the_member_key()
+    {
+        // Upsert-ul pe (firma, gestiune, utilizator) blocheaza membrii gestiunii; fara blocare, sub RCSI, doua salvari inserau acelasi membru (2627).
+        Permissions.Add(PurchasingPermissions.ReceiptCommitteeManage);
+        var warehouse = await NewWarehouse();
+        var members = new[] { new ReceiptCommitteeMemberDto(Database.ChiefBuyerId, CommitteeRole.Chairperson), new ReceiptCommitteeMemberDto(Database.BuyerId, CommitteeRole.Member) };
+
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Send(new SaveReceiptCommittee(warehouse, members))));
+
+        Assert.Equal(2, await Query<int>(
+            "SELECT COUNT(*) FROM purch.ReceiptCommitteeMember WHERE CompanyId = @company AND WarehouseId = @warehouse AND IsActive = 1",
+            new { company = Database.CompanyId, warehouse }));
     }
 }

@@ -190,4 +190,26 @@ public sealed class GoodsReceiptIntegrationTests(PurchasingDatabase database) : 
 
     private async Task<IReadOnlyList<ReconciliationRowDto>> Reconciliation408() =>
         [.. (await WithService<IPeriodCloseStore, IReadOnlyList<ReconciliationRowDto>>(s => s.ReconciliationAsync(Database.CompanyId, Today, Ct))).Where(r => r.Area == 5)];
+
+    [Fact]
+    public async Task Receipts_and_delivery_notes_of_a_warehouse_outside_the_user_scope_are_hidden_and_refused()
+    {
+        // A4 8: Purch.Receipt.View arata NIR-urile gestiunilor la care utilizatorul are acces (DimensionScope pe gestiune).
+        var warehouse = await NewWarehouse();
+        var supplier = await NewSupplier();
+        var (variant, uom) = await NewStockItem();
+        var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 10m, 2m));
+        var generated = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, 10m)], null, null));
+        var id = generated.Single().Id;
+        Assert.Contains(await Send(new ListGoodsReceipts(null, supplier, null, null, null)), r => r.Id == id);
+
+        DeniedDimensionValues.Add(await Query<int>("SELECT DimensionValueId FROM inv.Warehouse WHERE Id = @warehouse", new { warehouse }));
+        Assert.DoesNotContain(await Send(new ListGoodsReceipts(null, supplier, null, null, null)), r => r.Id == id);
+        Assert.Equal("PURCH_NOT_FOUND", (await Refused(() => Send(new GetGoodsReceipt(id)))).Code);
+        Assert.Equal("PURCH_NOT_FOUND", (await Refused(() => Send(new CancelGoodsReceipt(id)))).Code);
+        Assert.Equal("PURCH_RECEIPT_WAREHOUSE_INVALID", (await Refused(() => Send(new ValidateGoodsReceipt(id)))).Code);
+
+        DeniedDimensionValues.Clear();
+        Assert.Equal(id, (await Send(new GetGoodsReceipt(id))).Header.Id);
+    }
 }

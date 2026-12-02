@@ -47,13 +47,13 @@ public sealed class ReceiptCommitteeStore(IDbSession session) : IReceiptCommitte
     public async Task<ReceiptSettingsDto> GetSettingsAsync(int companyId, CancellationToken ct)
     {
         var r = await session.Connection.QuerySingleAsync<SettingsRow>(Command("purch.usp_ReceiptSettings_Get", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
-        return new ReceiptSettingsDto(r.BlindReceipt, r.BlindRecountAllowed, r.ReceiptCommitteeMode, r.ReceiptCommitteeAboveRon, r.ReceiptMinShelfLifePct);
+        return new ReceiptSettingsDto(r.BlindReceipt, r.BlindRecountAllowed, r.ReceiptCommitteeMode, r.ReceiptCommitteeAboveRon, r.ReceiptMinShelfLifePct, r.RowVersion);
     }
 
-    public Task SaveSettingsAsync(int companyId, ReceiptSettingsDto s, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_ReceiptSettings_Save", new
+    public Task<byte[]> SaveSettingsAsync(int companyId, ReceiptSettingsDto s, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<byte[]>(Command("purch.usp_ReceiptSettings_Save", new
         {
-            CompanyId = companyId, s.BlindReceipt, s.BlindRecountAllowed, s.ReceiptCommitteeMode, s.ReceiptCommitteeAboveRon, s.ReceiptMinShelfLifePct, UserId = userId,
+            CompanyId = companyId, s.BlindReceipt, s.BlindRecountAllowed, s.ReceiptCommitteeMode, s.ReceiptCommitteeAboveRon, s.ReceiptMinShelfLifePct, s.RowVersion, UserId = userId,
         }, ct));
 
     private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
@@ -65,5 +65,6 @@ public sealed class ReceiptCommitteeStore(IDbSession session) : IReceiptCommitte
 
     private sealed record MemberRow(int? UserId, string? ExternalName, string? ExternalDocument, string? ExternalCapacity, byte Role, bool Signed);
 
-    private sealed record SettingsRow(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct);
+    private sealed record SettingsRow(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct,
+        byte[] RowVersion);
 }

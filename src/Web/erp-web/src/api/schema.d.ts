@@ -16022,6 +16022,8 @@ export interface components {
             receiptCommitteeAboveRon: null | number;
             /** Format: double */
             receiptMinShelfLifePct: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         ReceiptSourceDto: {
             /** Format: int64 */
@@ -18005,6 +18007,8 @@ export interface components {
             receiptCommitteeAboveRon: null | number;
             /** Format: double */
             receiptMinShelfLifePct: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         SaveRecurringTemplate: {
             /** Format: int32 */
@@ -56096,7 +56100,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": boolean;
+                    "application/json": string;
                 };
             };
             /** @description Bad Request */

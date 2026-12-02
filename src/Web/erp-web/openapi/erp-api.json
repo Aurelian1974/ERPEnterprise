@@ -46345,7 +46345,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "boolean"
+                  "type": "string",
+                  "format": "byte"
                 }
               }
             }
@@ -73139,7 +73140,8 @@
           "blindRecountAllowed",
           "receiptCommitteeMode",
           "receiptCommitteeAboveRon",
-          "receiptMinShelfLifePct"
+          "receiptMinShelfLifePct",
+          "rowVersion"
         ],
         "type": "object",
         "properties": {
@@ -73163,6 +73165,10 @@
           "receiptMinShelfLifePct": {
             "type": "number",
             "format": "double"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -80712,7 +80718,8 @@
           "blindRecountAllowed",
           "receiptCommitteeMode",
           "receiptCommitteeAboveRon",
-          "receiptMinShelfLifePct"
+          "receiptMinShelfLifePct",
+          "rowVersion"
         ],
         "type": "object",
         "properties": {
@@ -80736,6 +80743,10 @@
           "receiptMinShelfLifePct": {
             "type": "number",
             "format": "double"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },

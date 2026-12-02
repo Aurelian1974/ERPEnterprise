@@ -17,6 +17,11 @@ BEGIN
     IF @Given <> (SELECT COUNT(*) FROM @New) OR EXISTS (SELECT 1 FROM @New WHERE [Role] NOT IN (1, 2)) OR (SELECT COUNT(*) FROM @New WHERE [Role] = 1) > 1
         THROW 53016, N'Comisia are cel mult un președinte, roluri valide și membri fără dubluri.', 1;
 
+    -- Upsert pe (CompanyId, WarehouseId, UserId): sub RCSI, NOT EXISTS de mai jos citeste versiunea veche; blocarea membrilor gestiunii (si a
+    -- intervalului cheii, UQ_ReceiptCommitteeMember) serializeaza doua salvari simultane ale aceleiasi comisii, fara cheie dubla (2627).
+    DECLARE @Current int = (SELECT COUNT(*) FROM purch.ReceiptCommitteeMember WITH (UPDLOCK, HOLDLOCK)
+                            WHERE CompanyId = @CompanyId AND WarehouseId = @WarehouseId);
+
     UPDATE m SET IsActive = 0 FROM purch.ReceiptCommitteeMember AS m
     WHERE m.CompanyId = @CompanyId AND m.WarehouseId = @WarehouseId AND NOT EXISTS (SELECT 1 FROM @New AS n WHERE n.UserId = m.UserId);
     UPDATE m SET [Role] = n.[Role], IsActive = 1 FROM purch.ReceiptCommitteeMember AS m JOIN @New AS n ON n.UserId = m.UserId

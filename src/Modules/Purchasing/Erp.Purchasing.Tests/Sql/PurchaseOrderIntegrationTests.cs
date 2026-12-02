@@ -519,4 +519,24 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
         Assert.Equal("PURCH_CONCURRENCY_CONFLICT", (await Refused(() => Send(edit with { RowVersion = approved.Header.RowVersion }, Database.BuyerId))).Code);
         Assert.Equal("PURCH_NOT_FOUND", (await Refused(() => Send(new GetPurchaseOrder(toSend), companyId: Database.OtherCompanyId))).Code);
     }
+
+    [Fact]
+    public async Task A_manual_order_takes_only_a_manual_order_transaction_and_the_supplier_defaults_keep_their_document_type()
+    {
+        // Salvarea directa: tranzactie manuala de comanda, permisa utilizatorului (Nucleu 3.6); CF-NC e din surse, NIR-MAN e a altui document.
+        var supplier = await NewSupplier();
+        var (variant, baseUom, _) = await NewVariant();
+        var fromNeed = await Query<int>("SELECT Id FROM core.TransactionType WHERE CompanyId IS NULL AND Code = N'CF-NC'");
+        var receiptTx = await Query<int>("SELECT Id FROM core.TransactionType WHERE CompanyId IS NULL AND Code = N'NIR-MAN'");
+        var draft = Draft(supplier, Warehouse(), Line(variant, baseUom, 1m, 1m));
+        Assert.Equal(DocumentLinkErrorCodes.SourceTypeNotAllowed, (await Refused(() => Send(draft with { TransactionTypeId = fromNeed }, Database.BuyerId))).Code);
+        Assert.Equal(DocumentLinkErrorCodes.SourceTypeNotAllowed, (await Refused(() => Send(draft with { TransactionTypeId = receiptTx }, Database.BuyerId))).Code);
+        var saved = await Send(draft, Database.BuyerId);
+        Assert.Equal(await Query<int>("SELECT Id FROM core.TransactionType WHERE CompanyId IS NULL AND Code = N'CF-MAN'"),
+            await Query<int>("SELECT TransactionTypeId FROM purch.PurchaseOrder WHERE Id = @Id", new { saved.Id }));
+
+        // Tranzactia implicita de comanda a furnizorului trebuie sa fie una de comanda.
+        Assert.Equal("PURCH_INVALID_REFERENCE", (await Refused(() => Send(new Erp.Purchasing.Application.Suppliers.SaveSupplierTerms(supplier, "RON", 30, null, 7, null, null, null, null, null, null, null,
+            receiptTx, null, null, 1, null, null, null, null, false, null, false, null, null, null)))).Code);
+    }
 }

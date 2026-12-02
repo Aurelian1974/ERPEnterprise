@@ -6,11 +6,14 @@ using Erp.Purchasing.Contracts;
 
 namespace Erp.Purchasing.Application.Receipts;
 
-internal sealed class ListGoodsReceiptsHandler(IGoodsReceiptStore store, ICurrentContext context) : IQueryHandler<ListGoodsReceipts, IReadOnlyList<GoodsReceiptRow>>
+internal sealed class ListGoodsReceiptsHandler(IGoodsReceiptStore store, ReceiptWarehouseAccess access, ICurrentContext context)
+    : IQueryHandler<ListGoodsReceipts, IReadOnlyList<GoodsReceiptRow>>
 {
     public async Task<IReadOnlyList<GoodsReceiptRow>> Handle(ListGoodsReceipts request, CancellationToken cancellationToken)
     {
-        var rows = await store.ListAsync(context.CompanyId, request.Status, request.PartnerId, request.WarehouseId, request.From, request.To, cancellationToken).ConfigureAwait(false);
+        // Doar NIR-urile gestiunilor permise utilizatorului (A4 8).
+        var rows = await access.FilterAsync(await store.ListAsync(context.CompanyId, request.Status, request.PartnerId, request.WarehouseId, request.From, request.To,
+            cancellationToken).ConfigureAwait(false), r => r.WarehouseId, cancellationToken).ConfigureAwait(false);
         // Recepția oarbă: cât NIR-ul e „În numărare”, valorile nu se văd fără dreptul de prețuri (A4 4.3 pasul 1).
         return context.HasPermission(PurchasingPermissions.PriceListView)
             ? rows
@@ -18,11 +21,12 @@ internal sealed class ListGoodsReceiptsHandler(IGoodsReceiptStore store, ICurren
     }
 }
 
-internal sealed class GetGoodsReceiptHandler(IGoodsReceiptStore store, ICurrentContext context) : IQueryHandler<GetGoodsReceipt, GoodsReceiptDetail>
+internal sealed class GetGoodsReceiptHandler(IGoodsReceiptStore store, ReceiptWarehouseAccess access, ICurrentContext context) : IQueryHandler<GetGoodsReceipt, GoodsReceiptDetail>
 {
     public async Task<GoodsReceiptDetail> Handle(GetGoodsReceipt request, CancellationToken cancellationToken)
     {
         var detail = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
+        await access.EnsureAsync(detail.Header.WarehouseId, ReceiptErrors.NotFound, cancellationToken).ConfigureAwait(false);
         return GoodsReceiptRules.MaskForCounting(detail, context.HasPermission(PurchasingPermissions.PriceListView));
     }
 }
@@ -149,16 +153,21 @@ public sealed class ReceiptLineResolver(IPurchaseOrderStore orders, ISupplierPri
 }
 
 internal sealed class SaveGoodsReceiptHandler(IGoodsReceiptStore store, ReceiptLineResolver resolver, GoodsReceiptBuilder builder, ReceiptLinker linker, SourceStateRefresher refresher,
-    IPurchaseOrderStore orders, IWarehouseLookup warehouses, ReceiptDiscrepancyService discrepancies, ICurrentContext context, IAuditScope audit)
-    : ICommandHandler<SaveGoodsReceipt, GoodsReceiptSaved>
+    IPurchaseOrderStore orders, IWarehouseLookup warehouses, ReceiptDiscrepancyService discrepancies, ITransactionTypeService transactions, ICurrentContext context,
+    IAuditScope audit) : ICommandHandler<SaveGoodsReceipt, GoodsReceiptSaved>
 {
     public async Task<GoodsReceiptSaved> Handle(SaveGoodsReceipt request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
-        await ReceiptWarehouses.EnsureUsableAsync(warehouses, companyId, request.WarehouseId, cancellationToken).ConfigureAwait(false);
+        await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, request.WarehouseId, cancellationToken).ConfigureAwait(false);
         var existing = request.Id is { } id
             ? await store.GetAsync(companyId, id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound()
             : null;
+        if (existing is not null)
+        {
+            await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, existing.Header.WarehouseId, cancellationToken).ConfigureAwait(false);
+        }
+
         if (existing is not null && existing.Header.Status is not (GoodsReceiptStatus.Draft or GoodsReceiptStatus.Counting))
         {
             throw ReceiptErrors.NotEditable();
@@ -169,13 +178,12 @@ internal sealed class SaveGoodsReceiptHandler(IGoodsReceiptStore store, ReceiptL
         {
             transaction = await linker.TransactionAsync(existing.Header.TransactionTypeId, cancellationToken).ConfigureAwait(false);
         }
-        else if (request.TransactionTypeId is { } txId)
+        else
         {
-            transaction = await linker.TransactionAsync(txId, cancellationToken).ConfigureAwait(false);
-            if (transaction.DocumentType != PurchaseDocumentTypes.GoodsReceipt || transaction.Mode != TransactionMode.Manual)
-            {
-                throw ReceiptErrors.Reference("Un NIR din surse se creează prin generare; salvarea directă folosește o tranzacție manuală de NIR.");
-            }
+            // NIR nou fara surse: tranzactie manuala de NIR, a firmei si permisa rolurilor utilizatorului (Nucleu 3.6); fara alegere, implicita lui.
+            transaction = await ManualTransactions.RequireAsync(transactions, companyId, request.TransactionTypeId, PurchaseDocumentTypes.GoodsReceipt,
+                cancellationToken).ConfigureAwait(false);
+            request = request with { TransactionTypeId = transaction.Id };
         }
 
         var partnerId = existing?.Header.PartnerId ?? request.PartnerId;
@@ -274,7 +282,7 @@ internal sealed class GenerateGoodsReceiptHandler(IGoodsReceiptStore store, Good
         var allTouched = new List<(string, long)>();
         foreach (var group in chosen.GroupBy(c => request.WarehouseId ?? c.Row.WarehouseId))
         {
-            await ReceiptWarehouses.EnsureUsableAsync(warehouses, companyId, group.Key, cancellationToken).ConfigureAwait(false);
+            await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, group.Key, cancellationToken).ConfigureAwait(false);
             var note = group.Select(c => c.Row).FirstOrDefault(r => r.NoteId is not null);
             var drafts = group.Select(c =>
             {
@@ -359,7 +367,7 @@ internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, Sour
         h = detail.Header;
         var report = await CheckReceiptRulesAsync(detail, cancellationToken).ConfigureAwait(false);
 
-        await ReceiptWarehouses.EnsureUsableAsync(warehouses, companyId, h.WarehouseId, cancellationToken).ConfigureAwait(false);
+        await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, h.WarehouseId, cancellationToken).ConfigureAwait(false);
         if (h.SupplierDocKind == SupplierDocKind.None && !context.HasPermission(PurchasingPermissions.ReceiptNoSupplierDoc))
         {
             throw new ErpException(ErpErrorKind.Forbidden, "PURCH_RECEIPT_NO_SUPPLIER_DOC",
@@ -535,12 +543,14 @@ internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, Sour
     }
 }
 
-internal sealed class CancelGoodsReceiptHandler(IGoodsReceiptStore store, IDocumentLinkService links, SourceStateRefresher refresher, ICurrentContext context, IAuditScope audit)
-    : ICommandHandler<CancelGoodsReceipt, bool>
+internal sealed class CancelGoodsReceiptHandler(IGoodsReceiptStore store, IDocumentLinkService links, SourceStateRefresher refresher, ReceiptWarehouseAccess access,
+    ICurrentContext context, IAuditScope audit) : ICommandHandler<CancelGoodsReceipt, bool>
 {
     public async Task<bool> Handle(CancelGoodsReceipt request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        var receipt = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
+        await access.EnsureAsync(receipt.Header.WarehouseId, ReceiptErrors.NotFound, cancellationToken).ConfigureAwait(false);
         var sources = await store.GetSourcesAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false);
         await store.CancelAsync(companyId, request.Id, context.UserId, cancellationToken).ConfigureAwait(false);
         await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.GoodsReceipt, request.Id), cancellationToken).ConfigureAwait(false);
@@ -556,13 +566,14 @@ internal sealed class CancelGoodsReceiptHandler(IGoodsReceiptStore store, IDocum
 /// Un NIR cu factură legată (53310) sau cu retur (53311) nu se mai storneaza; fara Stocuri licentiat nu se scrie nicio miscare.
 /// </summary>
 internal sealed class ReverseGoodsReceiptHandler(IGoodsReceiptStore store, IDocumentLinkService links, IStockLedger ledger, INumberSeriesService numbers, SourceStateRefresher refresher,
-    IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    ReceiptWarehouseAccess access, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<ReverseGoodsReceipt, GoodsReceiptReversed>
 {
     public async Task<GoodsReceiptReversed> Handle(ReverseGoodsReceipt request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
         var detail = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
+        await access.EnsureAsync(detail.Header.WarehouseId, ReceiptErrors.NotFound, cancellationToken).ConfigureAwait(false);
         var h = detail.Header;
         if (h.Status != GoodsReceiptStatus.Validated || h.IsReversal)
         {

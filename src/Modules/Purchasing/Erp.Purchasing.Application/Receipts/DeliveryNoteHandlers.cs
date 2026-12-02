@@ -18,29 +18,47 @@ internal static class ReceiptClock
     public static DateTime Now(TimeProvider time) => TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime;
 }
 
-internal sealed class ListSupplierDeliveryNotesHandler(ISupplierDeliveryNoteStore store, ICurrentContext context)
+internal sealed class ListSupplierDeliveryNotesHandler(ISupplierDeliveryNoteStore store, ReceiptWarehouseAccess access, ICurrentContext context)
     : IQueryHandler<ListSupplierDeliveryNotes, IReadOnlyList<DeliveryNoteRow>>
 {
-    public Task<IReadOnlyList<DeliveryNoteRow>> Handle(ListSupplierDeliveryNotes request, CancellationToken cancellationToken) =>
-        store.ListAsync(context.CompanyId, request.Status, request.PartnerId, request.OnlyPending, cancellationToken);
+    public async Task<IReadOnlyList<DeliveryNoteRow>> Handle(ListSupplierDeliveryNotes request, CancellationToken cancellationToken) =>
+        await access.FilterAsync(await store.ListAsync(context.CompanyId, request.Status, request.PartnerId, request.OnlyPending, cancellationToken).ConfigureAwait(false),
+            r => r.WarehouseId, cancellationToken).ConfigureAwait(false);
 }
 
-internal sealed class GetSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore store, ICurrentContext context) : IQueryHandler<GetSupplierDeliveryNote, DeliveryNoteDetail>
+internal sealed class GetSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore store, ReceiptWarehouseAccess access, ICurrentContext context)
+    : IQueryHandler<GetSupplierDeliveryNote, DeliveryNoteDetail>
 {
-    public async Task<DeliveryNoteDetail> Handle(GetSupplierDeliveryNote request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw DeliveryNoteErrors.NotFound();
+    public async Task<DeliveryNoteDetail> Handle(GetSupplierDeliveryNote request, CancellationToken cancellationToken)
+    {
+        var detail = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw DeliveryNoteErrors.NotFound();
+        await access.EnsureAsync(detail.Header.WarehouseId, DeliveryNoteErrors.NotFound, cancellationToken).ConfigureAwait(false);
+        return detail;
+    }
 }
 
 internal sealed class SaveSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore store, IPurchaseOrderStore orders, INumberSeriesService numbers, IPrecisionService precision,
-    IWarehouseLookup warehouses, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<SaveSupplierDeliveryNote, DeliveryNoteSaved>
+    IWarehouseLookup warehouses, ITransactionTypeService transactions, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    : ICommandHandler<SaveSupplierDeliveryNote, DeliveryNoteSaved>
 {
     public async Task<DeliveryNoteSaved> Handle(SaveSupplierDeliveryNote request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
-        await ReceiptWarehouses.EnsureUsableAsync(warehouses, companyId, request.WarehouseId, cancellationToken).ConfigureAwait(false);
+        if (request.Id is null)
+        {
+            var transaction = await ManualTransactions.RequireAsync(transactions, companyId, request.TransactionTypeId, PurchaseDocumentTypes.SupplierDeliveryNote,
+                cancellationToken).ConfigureAwait(false);
+            request = request with { TransactionTypeId = transaction.Id };
+        }
+
+        await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, request.WarehouseId, cancellationToken).ConfigureAwait(false);
         var existing = request.Id is { } id
             ? await store.GetAsync(companyId, id, cancellationToken).ConfigureAwait(false) ?? throw DeliveryNoteErrors.NotFound()
             : null;
+        if (existing is not null)
+        {
+            await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, existing.Header.WarehouseId, cancellationToken).ConfigureAwait(false);
+        }
 
         IReadOnlyList<DeliveryNoteLineSave>? lines = null;
         if (request.Lines is { Count: > 0 })
@@ -115,7 +133,7 @@ internal sealed class GenerateSupplierDeliveryNoteHandler(ISupplierDeliveryNoteS
         }
 
         var warehouseId = request.WarehouseId ?? first.WarehouseId;
-        await ReceiptWarehouses.EnsureUsableAsync(warehouses, companyId, warehouseId, cancellationToken).ConfigureAwait(false);
+        await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, warehouseId, cancellationToken).ConfigureAwait(false);
         var info = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var lines = picks.Select((p, i) =>
         {
@@ -144,11 +162,13 @@ internal sealed class GenerateSupplierDeliveryNoteHandler(ISupplierDeliveryNoteS
     }
 }
 
-internal sealed class CancelSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore store, IDocumentLinkService links, ICurrentContext context, IAuditScope audit)
-    : ICommandHandler<CancelSupplierDeliveryNote, bool>
+internal sealed class CancelSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore store, IDocumentLinkService links, ReceiptWarehouseAccess access, ICurrentContext context,
+    IAuditScope audit) : ICommandHandler<CancelSupplierDeliveryNote, bool>
 {
     public async Task<bool> Handle(CancelSupplierDeliveryNote request, CancellationToken cancellationToken)
     {
+        var note = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw DeliveryNoteErrors.NotFound();
+        await access.EnsureAsync(note.Header.WarehouseId, DeliveryNoteErrors.NotFound, cancellationToken).ConfigureAwait(false);
         await store.CancelAsync(context.CompanyId, request.Id, context.UserId, cancellationToken).ConfigureAwait(false);
         // Cantitatea preluata din comanda redevine disponibila (A4 3.1): legaturile DELIVER ale avizului se dezactiveaza in aceeasi tranzactie.
         await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierDeliveryNote, request.Id), cancellationToken).ConfigureAwait(false);

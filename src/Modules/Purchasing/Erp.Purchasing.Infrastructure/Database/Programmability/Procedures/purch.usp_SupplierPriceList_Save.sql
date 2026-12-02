@@ -63,7 +63,8 @@ BEGIN
     IF EXISTS (SELECT 1 FROM #Lines GROUP BY ItemVariantId, UomId, MinQty, ValidFrom HAVING COUNT(*) > 1)
         THROW 53006, N'Pragurile unei variante, în aceeași unitate de măsură, trebuie să fie unice.', 1;
 
-    IF EXISTS (SELECT 1 FROM purch.SupplierPriceList WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND CodeKey = UPPER(@Code) AND (@Id IS NULL OR Id <> @Id))
+    IF EXISTS (SELECT 1 FROM purch.SupplierPriceList WITH (UPDLOCK, HOLDLOCK)   -- sub RCSI, fara blocare doua salvari simultane trec de verificare
+               WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND CodeKey = UPPER(@Code) AND (@Id IS NULL OR Id <> @Id))
         THROW 53016, N'Furnizorul are deja o listă cu acest cod.', 1;
 
     IF @Id IS NULL

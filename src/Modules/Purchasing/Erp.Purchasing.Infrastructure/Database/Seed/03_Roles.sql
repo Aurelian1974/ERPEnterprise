@@ -1,6 +1,7 @@
 -- Rolurile de sistem ale Achizitiilor si permisiunile lor (02.04, A1 8). Rolurile se creeaza daca lipsesc; legaturile se adauga doar daca lipsesc
--- (MIG-06). GESTIONAR e definit de Stocuri (seed-ul inv ruleaza dupa acesta); aici se repeta definitia lui identica, ca sa primeasca dreptul
--- din Achizitii si la prima instalare. ADMIN primeste toate permisiunile Purch, AUDITOR consultarea.
+-- (MIG-06). Rolurile altor module (GESTIONAR, SEF_DEPOZIT, MEMBRU_COMISIE, RESP_CALITATE ale Stocurilor; DIRECTOR_FINANCIAR, DIRECTOR_GENERAL ale
+-- Finantelor) sunt definite de modulele lor, al caror seed ruleaza inaintea acestuia (ModuleOrder); aici primesc doar drepturile din Achizitii.
+-- ADMIN primeste toate permisiunile Purch, AUDITOR consultarea.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
@@ -8,12 +9,7 @@ MERGE core.Role AS target
 USING (VALUES
     (N'SEF_ACHIZITII',     N'Șef achiziții',       N'Toate permisiunile Achizițiilor din configurare, plus aprobările din A2 și A3.'),
     (N'ACHIZITOR',         N'Achizitor',           N'Condițiile furnizorilor, catalogul și prețurile lor; consultare pe restul configurării.'),
-    (N'CONTABIL_FURNIZORI', N'Contabil furnizori', N'Consultarea configurării Achizițiilor și potrivirea facturilor prin catalogul furnizorului.'),
-    (N'GESTIONAR',         N'Gestionar',           N'Consultarea gestiunilor, de obicei limitată la gestiunea proprie.'),
-    -- Rolurile Stocurilor folosite la recepție (A4 8), cu definiția lor identică, ca să existe și la prima instalare (seed-ul inv ruleaza dupa acesta).
-    (N'SEF_DEPOZIT',       N'Șef depozit',         N'Gestiunile, blocarea lor, gestionarii și predarea, setările de stoc ale articolelor.'),
-    (N'MEMBRU_COMISIE',    N'Membru comisie inventar', N'Inventarele, numărarea și stabilirea cauzelor diferențelor.'),
-    (N'RESP_CALITATE',     N'Responsabil calitate', N'Loturile: carantina și eliberarea, blocarea, atributele, retragerile.')
+    (N'CONTABIL_FURNIZORI', N'Contabil furnizori', N'Consultarea configurării Achizițiilor și potrivirea facturilor prin catalogul furnizorului.')
 ) AS source (Code, Name, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR ISNULL(target.Description, N'') <> source.Description) THEN

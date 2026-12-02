@@ -96,7 +96,7 @@ public sealed class DeliveryNoteIntegrationTests(PurchasingDatabase database) : 
     {
         // Lipsa reclamată cere comisie la modul implicit (A4 3.6); testul vizează comanda, nu comisia, deci o oprește.
         Permissions.Add(PurchasingPermissions.SettingsManage);
-        await Send(new SaveReceiptSettings(false, true, 0, null, 0m));
+        await Send(new SaveReceiptSettings(false, true, 0, null, 0m, (await Send(new GetReceiptSettings())).RowVersion));
         var (open, openNote, _, _, _) = await OrderWithNote(100m, "IC 6001");
         var (closed, closedNote, _, _, _) = await OrderWithNote(100m, "IC 6002");
         var nirAv = await TransactionId("NIR-AV");
