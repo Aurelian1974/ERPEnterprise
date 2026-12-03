@@ -37,6 +37,8 @@
     <PackageVersion Include="MediatR" Version="12.5.0" />
     <!-- Excel pentru export si import (07 Stack tehnologic: „ClosedXML pentru Excel”), licenta MIT. -->
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
+    <!-- Citirea registrului INS .xls (BIFF, nomenclatoarele de comert exterior, 02.04 A6 3.7); ClosedXML citeste doar .xlsx. Licenta MIT. -->
+    <PackageVersion Include="ExcelDataReader" Version="3.7.0" />
     <!-- Emailul prin SMTP (Nucleu 4.7), licenta MIT; inlocuitorul recomandat al System.Net.Mail.SmtpClient. -->
     <PackageVersion Include="MailKit" Version="4.18.2" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />

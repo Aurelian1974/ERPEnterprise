@@ -51,8 +51,8 @@ function itemSchema(definitions: readonly PropertyDefinition[], isNew: boolean) 
       if (v.code === null ? !isNew : !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,49}$/.test(v.code)) {
         ctx.addIssue({ code: 'custom', path: ['code'], message: v.code === null ? t('common.required') : t('validation.partnerCode') });
       }
-      if (v.cnCode !== null && !/^\d{4,10}$/.test(v.cnCode.replace(/ /g, ''))) {
-        ctx.addIssue({ code: 'custom', path: ['cnCode'], message: 'Codul NC are 4–10 cifre (de exemplu 2201 10 11).' });
+      if (v.cnCode !== null && !/^\d{8}$/.test(v.cnCode.replace(/ /g, ''))) {
+        ctx.addIssue({ code: 'custom', path: ['cnCode'], message: 'Codul NC8 are 8 cifre (de exemplu 2201 10 11).' });
       }
       for (const definition of definitions) {
         const message = propError(definition, v.props[propKey(definition.id)], true);

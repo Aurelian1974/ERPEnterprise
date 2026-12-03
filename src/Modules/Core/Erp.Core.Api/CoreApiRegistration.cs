@@ -336,6 +336,36 @@ public static class CoreApiRegistration
                 sender.Send(body with { Id = id, ItemId = itemId }, ct))
             .WithName("UpdateItemBarcode").Saves();
 
+        // Nomenclatoarele INS de comert exterior (02.04 A6 3.6 si 3.7; ecranele a6-06, a6-08, a6-09).
+        core.MapGet("/cn-codes", ([AsParameters] SearchCnCodes query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchCnCodes").Produces<IReadOnlyList<CnCodeDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/cn-codes/review", (ISender sender, CancellationToken ct) => sender.Send(new ListCnCodesToReview(), ct))
+            .WithName("ListCnCodesToReview").Produces<IReadOnlyList<CnReviewRowDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/trade-nomenclatures", (ISender sender, CancellationToken ct) => sender.Send(new GetTradeNomenclatures(), ct))
+            .WithName("GetTradeNomenclatures").Produces<TradeNomenclaturesDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPut("/trade-nomenclatures/delivery-terms/{code}", (string code, SaveDeliveryTermFlags body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Code = code }, ct))
+            .WithName("SaveDeliveryTermFlags").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapPost("/trade-nomenclatures/imports", (AnalyzeNomenclatureImport body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("AnalyzeNomenclatureImport").Produces<NomenclatureImportBatchDto>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/trade-nomenclatures/imports/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetNomenclatureImport(id), ct))
+            .WithName("GetNomenclatureImport").Produces<NomenclatureImportBatchDto>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapPost("/trade-nomenclatures/imports/{id:int}/decisions", (int id, DecideNomenclatureImport body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { BatchId = id }, ct))
+            .WithName("DecideNomenclatureImport").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapPost("/trade-nomenclatures/imports/{id:int}/apply", (int id, ISender sender, CancellationToken ct) =>
+                sender.Send(new ApplyNomenclatureImport(id), ct))
+            .WithName("ApplyNomenclatureImport").Produces<NomenclatureImportBatchDto>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        core.MapPut("/item-variants/{id:int}/cn-code", (int id, SetItemVariantCnCode body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { VariantId = id }, ct))
+            .WithName("SetItemVariantCnCode").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         core.MapPut("/vat-rates", (SaveVatRates body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveVatRates").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);

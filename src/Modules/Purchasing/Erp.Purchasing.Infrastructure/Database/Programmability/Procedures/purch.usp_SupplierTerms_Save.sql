@@ -37,6 +37,12 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Nomenclatoarele INS (02.04 A6 3.7): termenul de livrare, natura tranzactiei si modul de transport din tabelele Nucleului, active.
+    IF (@Incoterm IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DeliveryTerm WHERE Code = @Incoterm AND IsActive = 1))
+       OR (@TransportModeCode IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.TransportMode WHERE Code = @TransportModeCode AND IsActive = 1))
+       OR (@TransactionNatureCode IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.TransactionNature WHERE Code = @TransactionNatureCode AND IsActive = 1))
+        THROW 50021, N'Termenul de livrare, natura tranzacției sau modul de transport nu există în nomenclatoarele INS active.', 1;
+
     DECLARE @IsSupplier bit = (SELECT IsSupplier FROM core.Partner WHERE Id = @PartnerId AND IsActive = 1);
     IF @IsSupplier IS NULL
         THROW 53015, N'Furnizorul nu există sau este inactiv.', 1;

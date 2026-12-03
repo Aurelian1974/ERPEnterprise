@@ -18,6 +18,7 @@ USING (VALUES
     (N'Core.ExchangeRate.ManageManual',    N'Cursuri manuale (nu BNR)'),
     (N'Core.NumberSeries.Manage',          N'Creare și modificare serii de numerotare'),
     (N'Core.TransactionType.Manage',       N'Tranzacțiile documentelor și drepturile lor pe roluri'),
+    (N'Core.CnNomenclature.Manage',        N'Importul anual al nomenclatoarelor INS (NC8, termeni de livrare, natura tranzacției, transport) și revizuirea codurilor NC8'),
     (N'Core.Precision.Manage',             N'Politici de zecimale'),
     (N'Core.Import.Run',                   N'Importuri din Excel'),
     (N'Core.Employee.View',                N'Vizualizare fișe de angajat'),

@@ -112,6 +112,6 @@ public static partial class CombinedNomenclature
 
     public static bool IsValid(string? value) => value is not null && Shape().IsMatch(Normalize(value));
 
-    [GeneratedRegex("^[0-9]{4,10}$")]
+    [GeneratedRegex("^[0-9]{8}$")]
     private static partial Regex Shape();
 }

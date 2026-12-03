@@ -61,3 +61,23 @@ public interface IItemCatalog
     /// <summary>Traducerea in limba data (ISO 639-1), altfel denumirea in romana; language null sau „ro” = romana.</summary>
     Task<string> GetItemNameAsync(int itemId, string? language, CancellationToken ct);
 }
+
+/// <summary>Codul NC8 efectiv al unei variante (al ei, altfel al articolului), daca e in vigoare, si UM suplimentara ceruta de cod.</summary>
+public sealed record EffectiveCnCode(string? CnCode, bool IsValid, string? SupplementaryUom);
+
+/// <summary>Termenul de livrare cu marcajele ERP-ului: transportul principal si asigurarea sunt in pretul vanzatorului (02.04 A6 3.7).</summary>
+public sealed record DeliveryTermInfo(string Code, bool MainCarriagePaidBySeller, bool InsurancePaidBySeller, bool IsActive);
+
+/// <summary>
+/// Nomenclatoarele INS de comert exterior pentru celelalte module (02.04 A6 3.6 si 3.7): codul NC8 efectiv al variantelor (copiat pe
+/// liniile documentelor), validitatea unui cod la o data (DVI-ul, Intrastat) si marcajele termenului de livrare (valoarea in vama si
+/// valoarea statistica).
+/// </summary>
+public interface ITradeNomenclatureQuery
+{
+    Task<IReadOnlyDictionary<int, EffectiveCnCode>> GetEffectiveCnCodesAsync(IReadOnlyCollection<int> variantIds, CancellationToken ct);
+
+    Task<bool> IsValidCnCodeAsync(string code, DateOnly date, CancellationToken ct);
+
+    Task<DeliveryTermInfo?> GetDeliveryTermAsync(string code, CancellationToken ct);
+}

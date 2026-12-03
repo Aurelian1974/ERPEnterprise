@@ -14,6 +14,7 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'NOMENCLATOARE', N'Core.Item.View'),
         (N'NOMENCLATOARE', N'Core.Item.Manage'),
         (N'NOMENCLATOARE', N'Core.Nomenclature.Manage'),
+        (N'NOMENCLATOARE', N'Core.CnNomenclature.Manage'),
         (N'NOMENCLATOARE', N'Core.Dimension.Manage'),
         (N'NOMENCLATOARE', N'Core.Import.Run'),
         (N'AUDITOR',       N'Core.Company.View'),

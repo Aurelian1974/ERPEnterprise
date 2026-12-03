@@ -186,7 +186,7 @@ internal sealed class SaveItemValidator : AbstractValidator<SaveItem>
         RuleFor(x => x.PricePrecision).LessThanOrEqualTo((byte)6).WithMessage("Zecimalele prețului sunt între 0 și 6.");
         RuleFor(x => x.QuantityPrecision).LessThanOrEqualTo((byte)6).WithMessage("Zecimalele cantității sunt între 0 și 6.");
         RuleFor(x => x.CnCode).Must(CombinedNomenclature.IsValid).When(x => !string.IsNullOrWhiteSpace(x.CnCode))
-            .WithMessage("Codul NC are 4–10 cifre (de exemplu 2201 10 11).");
+            .WithMessage("Codul NC8 are 8 cifre (de exemplu 2201 10 11).");
         RuleFor(x => x.NetWeightKg).Must(ItemRules.IsMeasure).WithMessage("Masa e un număr pozitiv cu cel mult 6 zecimale.");
         RuleFor(x => x.GrossWeightKg).Must(ItemRules.IsMeasure).WithMessage("Masa e un număr pozitiv cu cel mult 6 zecimale.");
         RuleFor(x => x.VolumeM3).Must(ItemRules.IsMeasure).WithMessage("Volumul e un număr pozitiv cu cel mult 6 zecimale.");

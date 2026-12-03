@@ -34,7 +34,7 @@ public sealed partial class UserIntegrationTests
         Assert.Equal(6, variants.Variants.Count);
         Assert.Equal(new[] { size.Id, color.Id }.Order(), variants.AttributeIds.Order());
         var mRed = variants.Variants.Single(v => v.Code == "M-ROSU");
-        Assert.Equal("Tricou Basic — M / Roșu", mRed.Name);
+        Assert.Equal("M / Roșu", mRed.Name);   // denumirea articolului se afiseaza separat (A4.4)
 
         var barcode = "2" + Random.Shared.NextInt64(10_000_000_000, 99_999_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
         await Send(new SaveItemBarcode(null, item.Id, barcode, 4, null, true, null, mRed.Id));

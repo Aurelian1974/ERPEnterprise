@@ -53,6 +53,12 @@ BEGIN
         OR NOT EXISTS (SELECT 1 FROM core.Item WHERE Id = @DepositItemId AND ItemType = 7 AND IsActive = 1))
         THROW 50021, N'Garanția SGR este un articol activ de tip ambalaj, diferit de articol.', 1;
 
+    -- Codul NC8 se alege din nomenclatorul in vigoare (02.04 A6 3.6); un cod vechi neschimbat ramane, iar articolul apare la revizuit.
+    IF @CnCode IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM core.CnCode WHERE Code = @CnCode AND Kind = 5 AND ValidTo IS NULL)
+       AND NOT EXISTS (SELECT 1 FROM core.Item WHERE Id = @Id AND CnCode = @CnCode)
+        THROW 50051, N'Codul NC8 nu există în nomenclatorul în vigoare.', 1;
+
     IF EXISTS (SELECT 1 FROM core.Item WITH (UPDLOCK, HOLDLOCK) WHERE CodeKey = UPPER(@Code) AND (@Id IS NULL OR Id <> @Id))
         THROW 50004, N'Codul de articol există deja.', 1;
 

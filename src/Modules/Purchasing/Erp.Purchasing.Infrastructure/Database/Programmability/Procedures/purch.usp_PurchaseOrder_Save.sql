@@ -38,6 +38,11 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Nomenclatoarele INS (02.04 A6 3.7): termenul de livrare si modul de transport din tabelele Nucleului, active.
+    IF (@Incoterm IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DeliveryTerm WHERE Code = @Incoterm AND IsActive = 1))
+       OR (@TransportModeCode IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.TransportMode WHERE Code = @TransportModeCode AND IsActive = 1))
+        THROW 50021, N'Termenul de livrare sau modul de transport nu există în nomenclatoarele INS active.', 1;
+
     SET @IncotermPlace = NULLIF(LTRIM(RTRIM(@IncotermPlace)), N'');
     SET @SupplierEmail = NULLIF(LTRIM(RTRIM(@SupplierEmail)), N'');
     SET @NoteToSupplier = NULLIF(LTRIM(RTRIM(@NoteToSupplier)), N'');
