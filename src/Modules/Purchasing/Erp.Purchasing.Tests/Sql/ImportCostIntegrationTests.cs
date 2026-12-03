@@ -210,4 +210,42 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
         Assert.Equal(ImportErrorCodes.LandedCostSumMismatch, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new AllocateLandedCost(other.Header.Id,
             [other.Lines[0].Id], [draft.Header.Id], LandedCostComponent.Other, null, [new ManualLandedAmount(draft.Lines[0].Id, 60m)], null)))).Code);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A6-A7")]
+    public async Task Intrastat_values_add_the_freight_paid_by_the_buyer_to_the_invoiced_value()
+    {
+        await NoApproval();
+        await Rate("EUR", Today, 5.0910m);
+        var code = Unique("WT");
+        var supplier = await Query<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, @Code, 1, @Code, 0, 1, 1, N'Industriestr. 4', N'Stuttgart', 'DE', 1, 1);
+            DECLARE @Id int = SCOPE_IDENTITY();
+            INSERT INTO purch.SupplierTerms (CompanyId, PartnerId, CurrencyCode, LeadTimeDays, OrderEmail, ConfirmationRequired, AutoEmailSupplier, Incoterm,
+                IncotermPlace, TransportModeCode, TransactionNatureCode, CreatedBy)
+            VALUES (@CompanyId, @Id, 'EUR', 0, N'orders@wasser.test', 0, 1, 'FCA', N'Stuttgart', '3', '11', 1);
+            SELECT @Id;
+            """, new { Code = code, Database.CompanyId });
+        var warehouse = await NewWarehouse();
+        var (filter10, uom10) = await TradeItem("84212100", 0.40m);
+        var (filter20, uom20) = await TradeItem("84212100", 0.60m);
+        var order = await SentOrder(supplier, warehouse, OrderLine(filter10, uom10, 1500m, 9.50m), OrderLine(filter20, uom20, 500m, 13.20m));
+        var generated = await Send(new GenerateGoodsReceipt(await PalletTransaction(),
+            [OrderPick(order.Header.Id, order.Lines[0].Id, 1500m), OrderPick(order.Header.Id, order.Lines[1].Id, 500m)], null, null));
+        var draft = await Send(new GetGoodsReceipt(generated.Single().Id));
+        await SaveCounted(draft, 1500m, null, CountedLine(draft.Lines[1], 500m));
+        await Send(new ValidateGoodsReceipt(draft.Header.Id));
+
+        var transport = await AuxiliaryInvoice(2400m);
+        await Send(new AllocateLandedCost(transport.Header.Id, [transport.Lines[0].Id], [draft.Header.Id], LandedCostComponent.FreightExternal, null, null, null));
+
+        var values = await WithService<IImportCostReader, IReadOnlyList<IntrastatPurchaseValueDto>>(r => r.GetIntrastatValuesAsync(Database.CompanyId, Today, Ct));
+        var mine = values.Where(v => draft.Lines.Any(l => l.Id == v.ReceiptLineId)).ToList();
+        Assert.Equal(2, mine.Count);
+        Assert.Equal(106147.35m, mine.Sum(v => v.InvoicedValueRon));
+        Assert.Equal(108547.35m, mine.Sum(v => v.StatisticalValueRon));       // FCA: transportul principal îl plătește cumpărătorul
+        Assert.All(mine, v => Assert.Equal(("FCA", "3", "11", "DE"), (v.Incoterm, v.TransportModeCode, v.TransactionNatureCode, v.OriginCountryCode)));
+        Assert.Equal(2, (await WithService<IImportCostReader, IReadOnlyList<ReceiptLineCostDto>>(r => r.GetReceiptLineCostsAsync(draft.Header.Id, Ct))).Count);
+    }
 }

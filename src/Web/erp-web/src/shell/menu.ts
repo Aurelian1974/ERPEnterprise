@@ -50,6 +50,9 @@ export const menuGroups: readonly MenuGroup[] = [
     items: [
       { id: 'partners', label: 'menu.partners', path: '/nomenclatoare/parteneri', module: 'Core', permission: 'Core.Partner.View' },
       { id: 'items', label: 'menu.items', path: '/nomenclatoare/articole', module: 'Core', permission: 'Core.Item.View' },
+      { id: 'cn-codes', label: 'menu.cnCodes', path: '/configurare/nomenclatoare/nc8', module: 'Core', permission: 'Core.Item.View' },
+      { id: 'trade-nomenclatures', label: 'menu.tradeNomenclatures', path: '/configurare/nomenclatoare/comert-exterior', module: 'Core', permission: 'Core.Item.View' },
+      { id: 'ins-import', label: 'menu.insImport', path: '/configurare/nomenclatoare/import-ins', module: 'Core', permission: 'Core.CnNomenclature.Manage' },
     ],
   },
   // Finanțe (F1-F5) si Contabilitate (C1-C5) sunt acelasi modul licentiat, dar meniuri separate:
@@ -174,6 +177,9 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'purchase-returns', label: 'menu.returns.purch', path: '/achizitii/retururi', module: 'Purchasing', permission: 'Purch.Receipt.View' },
       { id: 'purchase-invoices', label: 'menu.invoices.purch', path: '/achizitii/facturi', module: 'Purchasing', permission: 'Purch.Invoice.View' },
       { id: 'purchase-inbox', label: 'menu.inbox.purch', path: '/achizitii/facturi/inbox', module: 'Purchasing', permission: 'Purch.Inbox.View' },
+      { id: 'customs', label: 'menu.customs', path: '/achizitii/dvi', section: 'purch.menu.import', module: 'Purchasing', permission: 'Purch.Customs.View' },
+      { id: 'purchase-landed-costs', label: 'menu.landedCosts.purch', path: '/achizitii/repartizari', section: 'purch.menu.import', module: 'Purchasing', permission: 'Purch.LandedCost.Edit' },
+      { id: 'import-shipments', label: 'menu.importShipments', path: '/achizitii/importuri', section: 'purch.menu.import', module: 'Purchasing', permission: 'Purch.ImportShipment.Manage' },
       { id: 'supplier-catalog', label: 'menu.supplierCatalog', path: '/achizitii/furnizori/catalog', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.SupplierTerms.View' },
       { id: 'supplier-prices', label: 'menu.supplierPrices', path: '/achizitii/furnizori/preturi', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.PriceList.View' },
     ],

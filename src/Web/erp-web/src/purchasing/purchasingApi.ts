@@ -52,7 +52,8 @@ export interface SettingsDraft {
 }
 
 export type InvoiceSettings = Pick<PurchaseSettings, 'invoiceApprovalWithoutOrderAboveRon' | 'paymentBlockOnDifferences' | 'domesticEInvoiceRequired'
-  | 'vatRoundingToleranceRon' | 'goodsInTransitReclass' | 'inboxAssignment' | 'registrationDeadlineDays'>;
+  | 'vatRoundingToleranceRon' | 'goodsInTransitReclass' | 'inboxAssignment' | 'registrationDeadlineDays' | 'importCostRate' | 'intraEuCostRate'
+  | 'waitForCostsOnImportReceipt' | 'viesCheckOnInvoice' | 'defaultCustomsBrokerId' | 'landedCostAutoValidateBelowRon'>;
 
 /** Numar din text romanesc („0,50”) sau invariant („0.50”); gol sau invalid → NaN. */
 export function parseDecimal(text: string): number {
@@ -77,7 +78,9 @@ export function draftOfSettings(s: PurchaseSettings): SettingsDraft {
     invoiceSettings: {
       invoiceApprovalWithoutOrderAboveRon: s.invoiceApprovalWithoutOrderAboveRon, paymentBlockOnDifferences: s.paymentBlockOnDifferences,
       domesticEInvoiceRequired: s.domesticEInvoiceRequired, vatRoundingToleranceRon: s.vatRoundingToleranceRon, goodsInTransitReclass: s.goodsInTransitReclass,
-      inboxAssignment: s.inboxAssignment, registrationDeadlineDays: s.registrationDeadlineDays,
+      inboxAssignment: s.inboxAssignment, registrationDeadlineDays: s.registrationDeadlineDays, importCostRate: s.importCostRate,
+      intraEuCostRate: s.intraEuCostRate, waitForCostsOnImportReceipt: s.waitForCostsOnImportReceipt, viesCheckOnInvoice: s.viesCheckOnInvoice,
+      defaultCustomsBrokerId: s.defaultCustomsBrokerId ?? null, landedCostAutoValidateBelowRon: s.landedCostAutoValidateBelowRon,
     },
   };
 }

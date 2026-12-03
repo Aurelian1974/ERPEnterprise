@@ -30,6 +30,7 @@ Planul pașilor, aprobat pe 02.12.2026: [PLAN-ACHIZITII.md](PLAN-ACHIZITII.md). 
 | A6.1 | Nomenclatoarele INS în Nucleu (NC8 livrat ca seed, termeni de livrare, natura tranzacției, transport), importul anual cu propuneri, codul NC8 pe variantă, codurile de revizuit | Parțial (fără moștenirea pe familie) |
 | A6.2 | Achiziția intracomunitară (VIES, taxarea inversă, exigibilitatea) și factura de import fără TVA, cu datele de comerț exterior pe factură | Implementat |
 | A6.3 | DVI-ul cu taxele propuse și contarea, NIR-ul de import cu costul pe componente, repartizarea costurilor după recepție (CA-NIR), dosarele de import | Implementat |
+| A6.4 | `IImportCostReader` (Intrastat), ecranele a6-01…a6-09 | Implementat (editarea DVI-ului pe API) |
 
 ## Machete de ecran (`ecrane/`)
 

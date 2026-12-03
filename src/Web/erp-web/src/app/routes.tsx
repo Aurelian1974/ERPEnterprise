@@ -91,6 +91,7 @@ import { ReceiptPage } from '../purchasing/ReceiptPage';
 import { ReceiptPrintPage } from '../purchasing/ReceiptPrintPage';
 import { ReturnPage, ReturnsPage } from '../purchasing/ReturnPage';
 import { DeliveryNotePage } from '../purchasing/DeliveryNotePage';
+import { CnCodesPage, CustomsDeclarationPage, CustomsDeclarationsPage, ImportShipmentsPage, LandedCostPage, NomenclatureImportPage, TradeNomenclaturesPage } from '../purchasing/ImportPages';
 import { NewManualNotePage, NewManualReceiptPage } from '../purchasing/ManualDocPages';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -213,6 +214,13 @@ export const routes = [
       { path: 'achizitii/receptii/:id', element: <ReceiptPage /> },
       { path: 'achizitii/receptii/:id/tipar', element: <ReceiptPrintPage /> },
       { path: 'achizitii/retururi', element: <ReturnsPage /> },
+      { path: 'achizitii/dvi', element: <CustomsDeclarationsPage /> },
+      { path: 'achizitii/dvi/:id', element: <CustomsDeclarationPage /> },
+      { path: 'achizitii/repartizari', element: <LandedCostPage /> },
+      { path: 'achizitii/importuri', element: <ImportShipmentsPage /> },
+      { path: 'configurare/nomenclatoare/nc8', element: <CnCodesPage /> },
+      { path: 'configurare/nomenclatoare/import-ins', element: <NomenclatureImportPage /> },
+      { path: 'configurare/nomenclatoare/comert-exterior', element: <TradeNomenclaturesPage /> },
       { path: 'achizitii/retururi/:id', element: <ReturnPage /> },
       { path: 'achizitii/facturi', element: <InvoicesPage /> },
       { path: 'achizitii/facturi/inbox', element: <InboxPage /> },

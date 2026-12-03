@@ -1,0 +1,519 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCurrentUser } from '../api/session';
+import { ErrorBanner } from '../components/Field';
+import { useNotifier } from '../components/Notifier';
+import { t } from '../i18n';
+import { isoToRo } from '../partners/partnerModel';
+import { DocumentTrailPanel } from './DocumentTrailPanel';
+import { moneyText } from './ordersApi';
+import { fileToBase64, qtyText } from './pricesApi';
+import { problemText } from './purchasingApi';
+import { invoiceKeys } from './invoicesApi';
+import {
+  BASIS_LABEL, CHANGE_LABEL, COMPONENT_LABEL, CUSTOMS_STATUS_LABEL, CUSTOMS_STATUS_PILL, CustomsStatus, DECISION_LABEL, REVIEW_REASON_LABEL, SHIPMENT_STATUS_LABEL,
+  VAT_MODE_LABEL, batchSummary, cnText, dutyGap, importApi, importKeys, useCnCodes, useCnReview, useCustomsDeclaration, useCustomsDeclarations, useImportShipments,
+  useInvoiceTrade, useNomenclatureBatch, useReceiptCosts, useTradeNomenclatures,
+} from './importApi';
+
+/** Rulează o acțiune cu starea comună: ocupat, eroare, notificare și reîmprospătarea datelor importului. */
+function useAction() {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void) => {
+    setError(undefined);
+    setBusy(true);
+    try {
+      const result = await work();
+      await queryClient.invalidateQueries({ queryKey: importKeys.all });
+      await queryClient.invalidateQueries({ queryKey: invoiceKeys.all });
+      await queryClient.invalidateQueries({ queryKey: ['core'] });
+      notify(done);
+      after?.(result);
+    } catch (e) {
+      setError(problemText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { error, busy, run };
+}
+
+/** a6-01: registrul DVI. */
+export function CustomsDeclarationsPage() {
+  const list = useCustomsDeclarations();
+  return (
+    <div className="page wide purchasing-page">
+      <div className="crumb">{t('module.Purchasing')} › {t('menu.customs')}</div>
+      <div className="head"><h1>{t('menu.customs')}</h1></div>
+      <section className="card">
+        {list.isError && <ErrorBanner message={problemText(list.error)} />}
+        <table className="grid">
+          <thead><tr><th>{t('purch.customs.number')}</th><th>MRN</th><th>{t('purch.customs.date')}</th><th>{t('purch.customs.partner')}</th>
+            <th className="num">{t('purch.customs.value')}</th><th className="num">{t('purch.customs.duty')}</th><th className="num">{t('purch.customs.vat')}</th>
+            <th>{t('purch.customs.vatMode')}</th><th>{t('purch.customs.status')}</th></tr></thead>
+          <tbody>
+            {(list.data ?? []).map((r) => (
+              <tr key={r.id}>
+                <td><Link to={`/achizitii/dvi/${r.id}`}>{r.number ?? t('purch.customs.draft')}</Link></td><td className="mono">{r.mrn}</td>
+                <td>{isoToRo(r.declarationDate)}</td><td>{r.partnerName}</td><td className="num">{moneyText(r.customsValueRon)}</td>
+                <td className="num">{moneyText(r.dutyRon)}</td><td className="num">{moneyText(r.vatRon)}</td><td>{t(VAT_MODE_LABEL[r.vatPaymentMode] ?? 'purch.customs.vatMode.1')}</td>
+                <td><span className={CUSTOMS_STATUS_PILL[r.status] ?? 'pill'}>{t(CUSTOMS_STATUS_LABEL[r.status] ?? 'purch.customs.status.1')}</span></td>
+              </tr>
+            ))}
+            {list.data?.length === 0 && <tr><td colSpan={9} className="muted">{t('purch.customs.empty')}</td></tr>}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
+/** a6-01: fișa DVI-ului, cu taxa din DVI lângă cea propusă, validarea, stornarea și drumul documentului. */
+export function CustomsDeclarationPage() {
+  const { id } = useParams();
+  const declarationId = Number(id);
+  const detail = useCustomsDeclaration(Number.isInteger(declarationId) && declarationId > 0 ? declarationId : undefined);
+  const permissions = useCurrentUser().data?.permissions ?? [];
+  const { error, busy, run } = useAction();
+  const [warnings, setWarnings] = useState<readonly string[]>([]);
+  if (detail.data === undefined) return <div className="page"><p className="muted" role="status">{detail.isError ? problemText(detail.error) : t('app.loading')}</p></div>;
+  const { header: h, lines } = detail.data;
+  return (
+    <div className="page wide purchasing-page">
+      <div className="crumb">{t('module.Purchasing')} › <Link to="/achizitii/dvi">{t('menu.customs')}</Link> › {h.number ?? h.mrn}</div>
+      <div className="head">
+        <div>
+          <h1>{t('purch.customs.heading', { number: h.number ?? t('purch.customs.draft') })}</h1>
+          <div className="sub2">{h.partnerName} · MRN <span className="mono">{h.mrn}</span>{' '}
+            <span className={CUSTOMS_STATUS_PILL[h.status] ?? 'pill'}>{t(CUSTOMS_STATUS_LABEL[h.status] ?? 'purch.customs.status.1')}</span></div>
+        </div>
+      </div>
+      {error !== undefined && <ErrorBanner message={error} />}
+      {warnings.length > 0 && <div className="banner warn" role="status">{warnings.map((w) => <div key={w}>{w}</div>)}</div>}
+      <section className="card">
+        <div className="kpi-row compact">
+          <div className="kpi"><span className="kpi-label">{t('purch.customs.value')}</span><span className="kpi-value">{moneyText(h.customsValueRon)}</span></div>
+          <div className="kpi"><span className="kpi-label">{t('purch.customs.duty')}</span><span className="kpi-value">{moneyText(h.dutyRon)}</span></div>
+          <div className="kpi"><span className="kpi-label">{t('purch.customs.vatBase')}</span><span className="kpi-value">{moneyText(h.vatBaseRon)}</span></div>
+          <div className="kpi"><span className="kpi-label">{t('purch.customs.vat')}</span><span className="kpi-value">{moneyText(h.vatRon)}</span></div>
+        </div>
+        <p className="muted small">
+          {t('purch.customs.meta', { date: isoToRo(h.declarationDate), rate: String(h.customsExchangeRate), currency: h.customsCurrencyCode,
+            dispatch: h.dispatchCountryCode ?? '—', origin: h.originCountryCode ?? '—', regime: h.customsRegime })}
+          {' · '}{t(VAT_MODE_LABEL[h.vatPaymentMode] ?? 'purch.customs.vatMode.1')}
+        </p>
+        <div className="actions">
+          {h.status === CustomsStatus.draft && permissions.includes('Purch.Customs.Validate') && (
+            <button type="button" className="btn primary" disabled={busy}
+              onClick={() => void run(() => importApi.validateCustoms(h.id), t('purch.customs.validated'), (r) => setWarnings(r.warnings))}>
+              {t('purch.customs.act.validate')}</button>
+          )}
+          {h.status === CustomsStatus.validated && permissions.includes('Purch.Customs.Reverse') && (
+            <button type="button" className="btn danger" disabled={busy} onClick={() => void run(() => importApi.reverseCustoms(h.id), t('purch.customs.reversed'))}>
+              {t('purch.customs.act.reverse')}</button>
+          )}
+        </div>
+      </section>
+      <section className="card">
+        <h2>{t('purch.customs.lines')}</h2>
+        <table className="grid">
+          <thead><tr><th>#</th><th>{t('purch.customs.cn')}</th><th>{t('purch.customs.origin')}</th><th>{t('purch.customs.preference')}</th>
+            <th className="num">{t('purch.customs.mass')}</th><th className="num">{t('purch.customs.value')}</th><th className="num">{t('purch.customs.proposed')}</th>
+            <th className="num">{t('purch.customs.duty')}</th><th className="num">{t('purch.customs.vatBase')}</th><th className="num">{t('purch.customs.vat')}</th></tr></thead>
+          <tbody>
+            {lines.map((l) => {
+              const gap = dutyGap(l);
+              return (
+                <tr key={l.id}>
+                  <td>{l.itemNo}</td><td className="mono">{cnText(l.ncCode)}</td><td>{l.originCountryCode ?? '—'}</td><td>{l.preferenceCode}</td>
+                  <td className="num">{qtyText(l.netMassKg)}</td><td className="num">{moneyText(l.customsValueRon)}</td>
+                  <td className="num">{l.proposedDutyRon === null || l.proposedDutyRon === undefined ? '—' : `${moneyText(l.proposedDutyRon)} (${String(l.proposedDutyRatePct ?? 0)}%)`}</td>
+                  <td className="num">{moneyText(l.dutyRon + l.additionalDutyRon)}{gap !== null && <span className="pill warn" title={t('purch.customs.gap')}> Δ {moneyText(gap)}</span>}</td>
+                  <td className="num">{moneyText(l.vatBaseRon)}</td><td className="num">{moneyText(l.vatRon)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+      <section className="card">
+        <DocumentTrailPanel document={{ module: 'purch', documentType: 'Purchasing.ImportCustomsDeclaration', documentId: h.id }} />
+      </section>
+    </div>
+  );
+}
+
+/** a6-04 / a6-07: datele de comerț exterior ale facturii, VIES, taxarea inversă păstrată și DVI-ul generat din factura de import. */
+export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoiceId: number; draft: boolean; validatedImport: boolean }) {
+  const trade = useInvoiceTrade(invoiceId);
+  const permissions = useCurrentUser().data?.permissions ?? [];
+  const navigate = useNavigate();
+  const { error, busy, run } = useAction();
+  const [reason, setReason] = useState('');
+  const [mrn, setMrn] = useState('');
+  const [date, setDate] = useState('');
+  const [rate, setRate] = useState('');
+  const [mode, setMode] = useState(2);
+  const data = trade.data;
+  if (data === undefined || data === null) return null;
+  const vies = data.viesCheck;
+  return (
+    <section className="card" aria-label={t('purch.trade.title')}>
+      <h2>{t('purch.trade.title')}</h2>
+      {error !== undefined && <ErrorBanner message={error} />}
+      <p className="small">
+        {t('purch.trade.meta', { incoterm: data.incoterm ?? '—', place: data.incotermPlace ?? '', transport: data.transportModeCode ?? '—',
+          nature: data.transactionNatureCode ?? '—', dispatch: data.dispatchCountryCode ?? '—' })}
+        {data.containerOrVehicleNo !== null && data.containerOrVehicleNo !== undefined && <> · {t('purch.trade.container', { value: data.containerOrVehicleNo })}</>}
+        {data.vatExigibilityDate !== null && data.vatExigibilityDate !== undefined && <> · {t('purch.trade.exigibility', { date: isoToRo(data.vatExigibilityDate) })}</>}
+      </p>
+      {data.partnerIsEu && (
+        <p className="small">
+          {vies === null || vies === undefined ? t('purch.trade.vies.none')
+            : t(vies.isValid === true ? 'purch.trade.vies.valid' : vies.isValid === false ? 'purch.trade.vies.invalid' : 'purch.trade.vies.unknown',
+              { number: `${vies.countryCode}${vies.vatNumber}`, date: isoToRo(vies.requestDate) })}
+          {data.reverseChargeReason !== null && data.reverseChargeReason !== undefined && <> · {t('purch.trade.kept', { reason: data.reverseChargeReason })}</>}
+        </p>
+      )}
+      <table className="grid compact">
+        <thead><tr><th>#</th><th>{t('purch.trade.vatType')}</th><th>{t('purch.customs.cn')}</th><th>{t('purch.customs.origin')}</th><th className="num">{t('purch.customs.mass')}</th></tr></thead>
+        <tbody>
+          {data.lines.map((l) => (
+            <tr key={l.lineId}><td>{l.lineNumber}</td><td>{l.vatOperationType}</td><td className="mono">{cnText(l.cnCode)}</td><td>{l.originCountryCode ?? '—'}</td>
+              <td className="num">{l.netMassKg === null || l.netMassKg === undefined ? '—' : qtyText(l.netMassKg)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="actions">
+        {draft && data.partnerIsEu && (
+          <button type="button" className="btn" disabled={busy} onClick={() => void run(() => importApi.checkVies(invoiceId), t('purch.trade.vies.checked'))}>
+            {t('purch.trade.vies.check')}</button>
+        )}
+        {draft && vies?.isValid === false && permissions.includes('Purch.Invoice.EditVat') && (
+          <>
+            <input aria-label={t('purch.trade.keepReason')} placeholder={t('purch.trade.keepReason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <button type="button" className="btn" disabled={busy || reason.trim() === ''}
+              onClick={() => void run(() => importApi.keepReverseCharge(invoiceId, reason), t('purch.trade.keptDone'), () => setReason(''))}>{t('purch.trade.keep')}</button>
+          </>
+        )}
+      </div>
+      {validatedImport && permissions.includes('Purch.Customs.Edit') && (
+        <div className="actions">
+          <input aria-label="MRN" placeholder="MRN" value={mrn} maxLength={18} onChange={(e) => setMrn(e.target.value.toUpperCase())} />
+          <input aria-label={t('purch.customs.date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input aria-label={t('purch.customs.rate')} placeholder={t('purch.customs.rate')} value={rate} onChange={(e) => setRate(e.target.value)} />
+          <select aria-label={t('purch.customs.vatMode')} value={mode} onChange={(e) => setMode(Number(e.target.value))}>
+            <option value={1}>{t('purch.customs.vatMode.1')}</option><option value={2}>{t('purch.customs.vatMode.2')}</option>
+          </select>
+          <button type="button" className="btn primary" disabled={busy || mrn.length !== 18 || date === '' || !(Number(rate.replace(',', '.')) > 0)}
+            onClick={() => void run(() => importApi.generateCustoms(invoiceId, mrn, date, Number(rate.replace(',', '.')), mode), t('purch.customs.generated'),
+              (saved) => void navigate(`/achizitii/dvi/${saved.id}`))}>{t('purch.customs.act.generate')}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** a6-02: structura costului NIR-ului (componentele pe linii) și aplicarea costurilor de import pe ciornă. */
+export function ReceiptCostsPanel({ receiptId, draft }: { receiptId: number; draft: boolean }) {
+  const costs = useReceiptCosts(receiptId);
+  const permissions = useCurrentUser().data?.permissions ?? [];
+  const { error, busy, run } = useAction();
+  const [declarationId, setDeclarationId] = useState('');
+  const [costLines, setCostLines] = useState('');
+  const rows = costs.data ?? [];
+  const byComponent = new Map<number, number>();
+  for (const r of rows) byComponent.set(r.component, (byComponent.get(r.component) ?? 0) + r.amountRon);
+  if (rows.length === 0 && !(draft && permissions.includes('Purch.Receipt.Edit'))) return null;
+  const picks = costLines.split(/[\s,;]+/).filter((x) => x !== '').map((x) => {
+    const [line, component] = x.split(':');
+    return { invoiceLineId: Number(line), component: Number(component ?? 9) };
+  });
+  return (
+    <section className="card" aria-label={t('purch.cost.title')}>
+      <h2>{t('purch.cost.title')}</h2>
+      {error !== undefined && <ErrorBanner message={error} />}
+      {rows.length > 0 && (
+        <table className="grid compact">
+          <thead><tr><th>{t('purch.cost.component')}</th><th className="num">{t('purch.cost.amount')}</th></tr></thead>
+          <tbody>
+            {[...byComponent.entries()].sort((a, b) => a[0] - b[0]).map(([component, amount]) => (
+              <tr key={component}><td>{t(COMPONENT_LABEL[component] ?? 'purch.cost.component.9')}</td><td className="num">{moneyText(amount)}</td></tr>
+            ))}
+            <tr className="total"><td>{t('purch.cost.total')}</td><td className="num">{moneyText(rows.reduce((s, r) => s + r.amountRon, 0))}</td></tr>
+          </tbody>
+        </table>
+      )}
+      {draft && permissions.includes('Purch.Receipt.Edit') && (
+        <div className="actions">
+          <input aria-label={t('purch.cost.declaration')} placeholder={t('purch.cost.declaration')} value={declarationId} onChange={(e) => setDeclarationId(e.target.value)} />
+          <input aria-label={t('purch.cost.lines')} placeholder={t('purch.cost.lines')} value={costLines} onChange={(e) => setCostLines(e.target.value)} />
+          <button type="button" className="btn" disabled={busy || picks.some((p) => !Number.isInteger(p.invoiceLineId))}
+            onClick={() => void run(() => importApi.applyImportCosts(receiptId, declarationId === '' ? null : Number(declarationId), picks), t('purch.cost.applied'))}>
+            {t('purch.cost.apply')}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** a6-03: repartizarea unei facturi de cost pe NIR-uri validate (CA-NIR). */
+export function LandedCostPage() {
+  const navigate = useNavigate();
+  const { error, busy, run } = useAction();
+  const [invoiceId, setInvoiceId] = useState('');
+  const [lineIds, setLineIds] = useState('');
+  const [receiptIds, setReceiptIds] = useState('');
+  const [component, setComponent] = useState(4);
+  const [basis, setBasis] = useState(0);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof importApi.allocate>> | undefined>();
+  const ids = (text: string) => text.split(/[\s,;]+/).filter((x) => x !== '').map(Number);
+  return (
+    <div className="page wide purchasing-page">
+      <div className="crumb">{t('module.Purchasing')} › {t('menu.landedCosts.purch')}</div>
+      <div className="head"><h1>{t('menu.landedCosts.purch')}</h1></div>
+      {error !== undefined && <ErrorBanner message={error} />}
+      <section className="card">
+        <div className="form-grid">
+          <label>{t('purch.cost.invoice')}<input value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)} /></label>
+          <label>{t('purch.cost.invoiceLines')}<input value={lineIds} onChange={(e) => setLineIds(e.target.value)} /></label>
+          <label>{t('purch.cost.receipts')}<input value={receiptIds} onChange={(e) => setReceiptIds(e.target.value)} /></label>
+          <label>{t('purch.cost.component')}
+            <select value={component} onChange={(e) => setComponent(Number(e.target.value))}>
+              {[2, 3, 4, 5, 6, 7, 8, 9].map((c) => <option key={c} value={c}>{t(COMPONENT_LABEL[c] ?? 'purch.cost.component.9')}</option>)}
+            </select></label>
+          <label>{t('purch.cost.basis')}
+            <select value={basis} onChange={(e) => setBasis(Number(e.target.value))}>
+              <option value={0}>{t('purch.cost.basis.proposed')}</option>
+              {[1, 2, 3, 4].map((b) => <option key={b} value={b}>{t(BASIS_LABEL[b] ?? 'purch.cost.basis.1')}</option>)}
+            </select></label>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" disabled={busy || !(Number(invoiceId) > 0) || ids(lineIds).length === 0 || ids(receiptIds).length === 0}
+            onClick={() => void run(() => importApi.allocate(Number(invoiceId), ids(lineIds), ids(receiptIds), component, basis === 0 ? null : basis),
+              t('purch.cost.allocated'), setResult)}>{t('purch.cost.allocate')}</button>
+        </div>
+      </section>
+      {result !== undefined && (
+        <section className="card">
+          <h2>{t('purch.cost.result', { basis: t(BASIS_LABEL[result.basis] ?? 'purch.cost.basis.1'), amount: moneyText(result.amountRon) })}</h2>
+          <table className="grid compact">
+            <thead><tr><th>{t('purch.cost.receipt')}</th><th className="num">{t('purch.cost.basisValue')}</th><th className="num">{t('purch.cost.amount')}</th></tr></thead>
+            <tbody>
+              {result.targets.map((x) => (
+                <tr key={x.receiptLineId}><td><button type="button" className="link" onClick={() => void navigate(`/achizitii/receptii/${x.receiptId}`)}>#{x.receiptId}</button></td>
+                  <td className="num">{qtyText(x.basisValue)}</td><td className="num">{moneyText(x.amountRon)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** a6-05: importurile deschise, cu etapa, ETA și documentele dosarului. */
+export function ImportShipmentsPage() {
+  const [openOnly, setOpenOnly] = useState(true);
+  const list = useImportShipments(openOnly);
+  return (
+    <div className="page wide purchasing-page">
+      <div className="crumb">{t('module.Purchasing')} › {t('menu.importShipments')}</div>
+      <div className="head"><h1>{t('menu.importShipments')}</h1>
+        <label className="check"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> {t('purch.shipment.openOnly')}</label></div>
+      <section className="card">
+        {list.isError && <ErrorBanner message={problemText(list.error)} />}
+        <table className="grid">
+          <thead><tr><th>{t('purch.shipment.number')}</th><th>{t('purch.customs.partner')}</th><th>Incoterm</th><th>{t('purch.shipment.container')}</th>
+            <th>ETA</th><th>{t('purch.shipment.status')}</th><th>{t('purch.shipment.documents')}</th><th>{t('purch.shipment.expected')}</th></tr></thead>
+          <tbody>
+            {(list.data ?? []).map((s) => (
+              <tr key={s.id}>
+                <td>{s.number}</td><td>{s.partnerName}</td><td>{s.incoterm ?? '—'} {s.incotermPlace ?? ''}</td><td className="mono">{s.containerOrVehicleNo ?? '—'}</td>
+                <td>{s.eta === null || s.eta === undefined ? '—' : isoToRo(s.eta)}</td>
+                <td><span className="pill info">{t(SHIPMENT_STATUS_LABEL[s.status] ?? 'purch.shipment.status.1')}</span></td>
+                <td>{s.documents.map((d) => d.number ?? `#${d.documentId}`).join(', ')}</td>
+                <td>{s.expectedCosts.filter((c) => c.invoiceId === null || c.invoiceId === undefined).map((c) => c.description).join(', ')}</td>
+              </tr>
+            ))}
+            {list.data?.length === 0 && <tr><td colSpan={8} className="muted">{t('purch.shipment.empty')}</td></tr>}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
+/** a6-06: nomenclatorul NC8 (căutare și ramuri) și „Coduri NC8 de revizuit”. */
+export function CnCodesPage() {
+  const [query, setQuery] = useState('');
+  const [parent, setParent] = useState('');
+  const codes = useCnCodes(query.trim(), parent);
+  const review = useCnReview();
+  return (
+    <div className="page wide">
+      <div className="crumb">{t('menu.config')} › {t('menu.cnCodes')}</div>
+      <div className="head"><h1>{t('menu.cnCodes')}</h1></div>
+      <section className="card">
+        <div className="actions">
+          <input aria-label={t('nomen.cn.search')} placeholder={t('nomen.cn.search')} value={query} onChange={(e) => { setQuery(e.target.value); setParent(''); }} />
+          {parent !== '' && <button type="button" className="btn" onClick={() => setParent('')}>{t('nomen.cn.root')}</button>}
+        </div>
+        {codes.isError && <ErrorBanner message={problemText(codes.error)} />}
+        <table className="grid compact">
+          <thead><tr><th>{t('nomen.cn.code')}</th><th>{t('nomen.cn.name')}</th><th>{t('nomen.cn.su')}</th></tr></thead>
+          <tbody>
+            {(codes.data ?? []).map((c) => (
+              <tr key={c.key}>
+                <td className="mono">{c.hasChildren
+                  ? <button type="button" className="link" onClick={() => { setQuery(''); setParent(c.key); }}>{c.code === null || c.code === undefined ? '—' : cnText(c.code)}</button>
+                  : cnText(c.code)}</td>
+                <td style={{ paddingLeft: `${(c.dashLevel ?? 0) * 12}px` }}>{c.nameRo}</td><td>{c.supplementaryUom ?? ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section className="card">
+        <h2>{t('nomen.cn.review')}</h2>
+        <table className="grid compact">
+          <thead><tr><th>{t('nomen.cn.item')}</th><th>{t('nomen.cn.code')}</th><th>{t('nomen.cn.reason')}</th><th>{t('nomen.cn.proposed')}</th></tr></thead>
+          <tbody>
+            {(review.data ?? []).map((r) => (
+              <tr key={`${r.itemId}-${r.variantId ?? 0}`}>
+                <td><Link to="/nomenclatoare/articole">{r.itemCode}{r.variantCode === null || r.variantCode === undefined ? '' : ` / ${r.variantCode}`}</Link> {r.name}</td>
+                <td className="mono">{cnText(r.cnCode)}</td><td>{t(REVIEW_REASON_LABEL[r.reason] ?? 'nomen.cn.review.1')}</td><td>{r.proposedCodes ?? ''}</td>
+              </tr>
+            ))}
+            {review.data?.length === 0 && <tr><td colSpan={4} className="muted">{t('nomen.cn.reviewEmpty')}</td></tr>}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
+/** a6-08: importul nomenclatoarelor INS — sursa, analiza cu propuneri, deciziile și aplicarea. */
+export function NomenclatureImportPage() {
+  const { error, busy, run } = useAction();
+  const [year, setYear] = useState(new Date().getFullYear());
+  const [selected, setSelected] = useState<string[]>(['CN', 'DT', 'TN', 'TM']);
+  const [batchId, setBatchId] = useState<number | undefined>();
+  const batch = useNomenclatureBatch(batchId);
+  const lines = batch.data?.lines ?? [];
+  const toggle = (code: string) => setSelected((s) => (s.includes(code) ? s.filter((x) => x !== code) : [...s, code]));
+  return (
+    <div className="page wide">
+      <div className="crumb">{t('menu.config')} › {t('menu.insImport')}</div>
+      <div className="head"><h1>{t('menu.insImport')}</h1></div>
+      {error !== undefined && <ErrorBanner message={error} />}
+      <section className="card">
+        <div className="actions">
+          <label>{t('nomen.ins.year')} <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} /></label>
+          {['CN', 'DT', 'TN', 'TM'].map((code) => (
+            <label key={code} className="check"><input type="checkbox" checked={selected.includes(code)} onChange={() => toggle(code)} /> {t(`nomen.ins.nomenclature.${code}` as 'nomen.ins.nomenclature.CN')}</label>
+          ))}
+          <input type="file" accept=".xls,.xml" aria-label={t('nomen.ins.file')} disabled={busy || selected.length === 0}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file !== undefined) {
+                void run(async () => importApi.analyzeNomenclatures(year, file.name, await fileToBase64(file), selected), t('nomen.ins.analyzed'), (b) => setBatchId(b.id));
+              }
+            }} />
+        </div>
+      </section>
+      {batch.data !== undefined && (
+        <section className="card">
+          <h2>{t('nomen.ins.batch', { file: batch.data.fileName, year: String(batch.data.year) })}</h2>
+          <table className="grid compact">
+            <thead><tr><th>{t('nomen.ins.nomenclature')}</th><th>{t('nomen.ins.change')}</th><th className="num">{t('nomen.ins.count')}</th>
+              <th className="num">NC8</th><th className="num">{t('nomen.ins.decided')}</th><th /></tr></thead>
+            <tbody>
+              {batchSummary(lines).map((g) => (
+                <tr key={`${g.nomenclature}-${g.changeKind}`}>
+                  <td>{t(`nomen.ins.nomenclature.${g.nomenclature}` as 'nomen.ins.nomenclature.CN')}</td><td>{t(CHANGE_LABEL[g.changeKind] ?? 'nomen.ins.change.1')}</td>
+                  <td className="num">{g.total}</td><td className="num">{g.nc8}</td><td className="num">{g.decided}</td>
+                  <td>{batch.data.status === 1 && (
+                    <button type="button" className="btn" disabled={busy}
+                      onClick={() => void run(() => importApi.decideNomenclature(batch.data.id, null, g.nomenclature, g.changeKind, 1, null, null, false), t('nomen.ins.acceptedAll'))}>
+                      {t('nomen.ins.acceptAll')}</button>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <table className="grid compact">
+            <thead><tr><th>{t('nomen.cn.code')}</th><th>{t('nomen.ins.change')}</th><th>{t('nomen.ins.old')}</th><th>{t('nomen.ins.new')}</th>
+              <th>{t('nomen.ins.replacements')}</th><th className="num">{t('nomen.ins.usage')}</th><th>{t('nomen.ins.decision')}</th><th /></tr></thead>
+            <tbody>
+              {lines.filter((l) => l.nomenclature !== 'CN' || l.kind === 5 || l.changeKind !== 1).slice(0, 500).map((l) => (
+                <tr key={l.id}>
+                  <td className="mono">{l.code === null || l.code === undefined ? l.key : cnText(l.code)}</td><td>{t(CHANGE_LABEL[l.changeKind] ?? 'nomen.ins.change.1')}</td>
+                  <td>{l.oldNameRo ?? ''}</td><td>{l.newNameRo ?? ''}</td><td>{l.replacements ?? ''}{l.replacementCode !== null && l.replacementCode !== undefined && ` → ${l.replacementCode}`}</td>
+                  <td className="num">{l.usageCount}</td><td>{t(DECISION_LABEL[l.decision] ?? 'nomen.ins.decision.0')}</td>
+                  <td>{batch.data.status === 1 && l.decision !== 2 && (
+                    <button type="button" className="btn" disabled={busy}
+                      onClick={() => void run(() => importApi.decideNomenclature(batch.data.id, l.id, null, null, 2, t('nomen.ins.rejectReason'), null, false), t('nomen.ins.rejected'))}>
+                      {t('nomen.ins.reject')}</button>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {batch.data.status === 1 && (
+            <div className="actions">
+              <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => importApi.applyNomenclatures(batch.data.id), t('nomen.ins.applied'))}>
+                {t('nomen.ins.apply')}</button>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** a6-09: nomenclatoarele de comerț exterior — termenii de livrare cu marcajele ERP-ului, natura tranzacției, modurile de transport. */
+export function TradeNomenclaturesPage() {
+  const data = useTradeNomenclatures();
+  const permissions = useCurrentUser().data?.permissions ?? [];
+  const { error, busy, run } = useAction();
+  const canEdit = permissions.includes('Core.CnNomenclature.Manage');
+  return (
+    <div className="page wide">
+      <div className="crumb">{t('menu.config')} › {t('menu.tradeNomenclatures')}</div>
+      <div className="head"><h1>{t('menu.tradeNomenclatures')}</h1><Link className="btn" to="/configurare/nomenclatoare/import-ins">{t('menu.insImport')}</Link></div>
+      {error !== undefined && <ErrorBanner message={error} />}
+      <section className="card">
+        <h2>{t('nomen.trade.deliveryTerms')}</h2>
+        <table className="grid compact">
+          <thead><tr><th>{t('nomen.cn.code')}</th><th>{t('nomen.cn.name')}</th><th>{t('nomen.trade.carriage')}</th><th>{t('nomen.trade.insurance')}</th></tr></thead>
+          <tbody>
+            {(data.data?.deliveryTerms ?? []).map((d) => (
+              <tr key={d.code}>
+                <td className="mono">{d.code}</td><td>{d.nameRo}</td>
+                <td><input type="checkbox" aria-label={t('nomen.trade.carriage')} checked={d.mainCarriagePaidBySeller} disabled={!canEdit || busy}
+                  onChange={(e) => void run(() => importApi.saveDeliveryTermFlags(d.code, e.target.checked, e.target.checked && d.insurancePaidBySeller), t('nomen.trade.saved'))} /></td>
+                <td><input type="checkbox" aria-label={t('nomen.trade.insurance')} checked={d.insurancePaidBySeller} disabled={!canEdit || busy || !d.mainCarriagePaidBySeller}
+                  onChange={(e) => void run(() => importApi.saveDeliveryTermFlags(d.code, d.mainCarriagePaidBySeller, e.target.checked), t('nomen.trade.saved'))} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section className="card">
+        <h2>{t('nomen.trade.natures')}</h2>
+        <table className="grid compact"><tbody>
+          {(data.data?.transactionNatures ?? []).map((n) => <tr key={n.code}><td className="mono">{n.code}</td><td style={{ paddingLeft: n.parentCode === null || n.parentCode === undefined ? 0 : 16 }}>{n.nameRo}</td></tr>)}
+        </tbody></table>
+      </section>
+      <section className="card">
+        <h2>{t('nomen.trade.transport')}</h2>
+        <table className="grid compact"><tbody>
+          {(data.data?.transportModes ?? []).map((m) => <tr key={m.code}><td className="mono">{m.code}</td><td>{m.nameRo}</td></tr>)}
+        </tbody></table>
+      </section>
+    </div>
+  );
+}

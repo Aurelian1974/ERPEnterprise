@@ -6281,6 +6281,512 @@
         }
       }
     },
+    "/api/core/cn-codes": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SearchCnCodes",
+        "parameters": [
+          {
+            "name": "Query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ParentKey",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "OnlyNc8",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "Top",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CnCodeDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/cn-codes/review": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "ListCnCodesToReview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CnReviewRowDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/trade-nomenclatures": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetTradeNomenclatures",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeNomenclaturesDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/trade-nomenclatures/delivery-terms/{code}": {
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SaveDeliveryTermFlags",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDeliveryTermFlags"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/trade-nomenclatures/imports": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "AnalyzeNomenclatureImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeNomenclatureImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NomenclatureImportBatchDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/trade-nomenclatures/imports/{id}": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetNomenclatureImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NomenclatureImportBatchDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/trade-nomenclatures/imports/{id}/decisions": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "DecideNomenclatureImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideNomenclatureImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/trade-nomenclatures/imports/{id}/apply": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "ApplyNomenclatureImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NomenclatureImportBatchDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/item-variants/{id}/cn-code": {
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SetItemVariantCnCode",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetItemVariantCnCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/core/vat-rates": {
       "put": {
         "tags": [
@@ -47090,6 +47596,1257 @@
         }
       }
     },
+    "/api/purchasing/customs-declarations": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListCustomsDeclarations",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "Status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CustomsDeclarationStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CustomsDeclarationRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/customs-declarations/{id}": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetCustomsDeclaration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomsDeclarationDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SaveCustomsDeclaration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCustomsDeclaration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomsSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/customs-declarations/generate": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GenerateCustomsDeclaration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateCustomsDeclaration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomsSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/customs-declarations/{id}/validate": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ValidateCustomsDeclaration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomsValidated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/customs-declarations/{id}/reverse": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ReverseCustomsDeclaration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomsValidated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/customs-duty-rates": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListCustomsDutyRates",
+        "parameters": [
+          {
+            "name": "cnCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DutyRateDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SaveCustomsDutyRate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCustomsDutyRate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/customs-country-groups": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListCustomsCountryGroups",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CountryGroupDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SaveCustomsCountryGroup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCustomsCountryGroup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/receipts/{id}/costs": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetReceiptLineCosts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReceiptLineCostDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/receipts/{id}/import-costs": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ApplyImportCosts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyImportCosts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReceiptLineCostDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/landed-costs": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "AllocateLandedCost",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllocateLandedCost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LandedCostAllocationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/landed-costs/{id}": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetLandedCostAllocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LandedCostAllocationDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/import-shipments": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListImportShipments",
+        "parameters": [
+          {
+            "name": "openOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportShipmentDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SaveImportShipment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveImportShipment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/import-shipments/{id}": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetImportShipment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportShipmentDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/invoices/{id}/trade": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetSupplierInvoiceTrade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTradeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SaveSupplierInvoiceTrade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceTradeSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTradeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/invoices/{id}/vies": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "CheckSupplierInvoiceVies",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViesCheckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/invoices/{id}/keep-reverse-charge": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "KeepInvoiceReverseCharge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepInvoiceReverseCharge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/vies-checks": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListViesChecks",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ViesCheckDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/suppliers/{partnerId}/vies": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "CheckSupplierVies",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViesCheckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/invoices/{id}/submit": {
       "post": {
         "tags": [
@@ -48859,6 +50616,67 @@
           }
         }
       },
+      "AllocateLandedCost": {
+        "required": [
+          "invoiceId",
+          "invoiceLineIds",
+          "receiptIds",
+          "component",
+          "basis",
+          "manualAmounts",
+          "allocationDate"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invoiceLineIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "receiptIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "component": {
+            "$ref": "#/components/schemas/LandedCostComponent"
+          },
+          "basis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AllocationBasis"
+              }
+            ]
+          },
+          "manualAmounts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ManualLandedAmount"
+            }
+          },
+          "allocationDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "AllocateManually": {
         "required": [
           "partnerId",
@@ -48885,6 +50703,9 @@
             "default": false
           }
         }
+      },
+      "AllocationBasis": {
+        "type": "integer"
       },
       "AllocationPairInput": {
         "required": [
@@ -49212,6 +51033,60 @@
           "checkedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AnalyzeNomenclatureImport": {
+        "required": [
+          "year",
+          "fileName",
+          "fileBase64",
+          "nomenclatures"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "fileBase64": {
+            "type": "string"
+          },
+          "nomenclatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApplyImportCosts": {
+        "required": [
+          "receiptId",
+          "declarationId",
+          "costLines"
+        ],
+        "type": "object",
+        "properties": {
+          "receiptId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "declarationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "costLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LandedCostPick"
+            }
           }
         }
       },
@@ -53984,6 +55859,130 @@
           }
         }
       },
+      "CnCodeDto": {
+        "required": [
+          "key",
+          "code",
+          "kind",
+          "parentKey",
+          "dashLevel",
+          "nameRo",
+          "nameEn",
+          "supplementaryUom",
+          "validFrom",
+          "validTo",
+          "hasChildren"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "parentKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dashLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "nameRo": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "supplementaryUom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "hasChildren": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CnReviewRowDto": {
+        "required": [
+          "itemId",
+          "variantId",
+          "itemCode",
+          "variantCode",
+          "name",
+          "cnCode",
+          "reason",
+          "proposedCodes"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "variantCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "cnCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "proposedCodes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CommercialPaperDetailDto": {
         "required": [
           "id",
@@ -55906,6 +57905,37 @@
           }
         }
       },
+      "CountryGroupDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "isActive",
+          "countries"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "CountStarted": {
         "required": [
           "id",
@@ -56559,6 +58589,617 @@
           }
         }
       },
+      "CustomsDeclarationDetail": {
+        "required": [
+          "header",
+          "lines",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/CustomsDeclarationHeaderDto"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomsDeclarationLineDto"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomsSourceDto"
+            }
+          }
+        }
+      },
+      "CustomsDeclarationHeaderDto": {
+        "required": [
+          "id",
+          "number",
+          "transactionTypeId",
+          "partnerId",
+          "partnerName",
+          "mrn",
+          "declarationDate",
+          "customsOfficeCode",
+          "brokerPartnerId",
+          "dispatchCountryCode",
+          "originCountryCode",
+          "preferenceCode",
+          "proofOfOriginType",
+          "proofOfOriginNo",
+          "customsCurrencyCode",
+          "customsExchangeRate",
+          "customsRegime",
+          "vatPaymentMode",
+          "customsValueRon",
+          "dutyRon",
+          "exciseRon",
+          "otherTaxesRon",
+          "vatBaseRon",
+          "vatRon",
+          "status",
+          "reversalOfId",
+          "notes",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transactionTypeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "mrn": {
+            "type": "string"
+          },
+          "declarationDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "customsOfficeCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "brokerPartnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "dispatchCountryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originCountryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preferenceCode": {
+            "type": "string"
+          },
+          "proofOfOriginType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proofOfOriginNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customsCurrencyCode": {
+            "type": "string"
+          },
+          "customsExchangeRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "customsRegime": {
+            "type": "string"
+          },
+          "vatPaymentMode": {
+            "$ref": "#/components/schemas/ImportVatPaymentMode"
+          },
+          "customsValueRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "dutyRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "exciseRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "otherTaxesRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatBaseRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CustomsDeclarationStatus"
+          },
+          "reversalOfId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "CustomsDeclarationLineDto": {
+        "required": [
+          "id",
+          "itemNo",
+          "ncCode",
+          "originCountryCode",
+          "preferenceCode",
+          "proofOfOriginType",
+          "proofOfOriginNo",
+          "netMassKg",
+          "supplementaryQty",
+          "invoiceValueCurrency",
+          "customsValueRon",
+          "proposedDutyRatePct",
+          "proposedDutyRon",
+          "proposedAdditionalRon",
+          "proposedVatRon",
+          "dutyRatePct",
+          "dutyRon",
+          "additionalDutyRatePct",
+          "additionalDutyRon",
+          "exciseRon",
+          "otherTaxesRon",
+          "vatBaseRon",
+          "vatRatePct",
+          "vatRon"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "itemNo": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "ncCode": {
+            "type": "string"
+          },
+          "originCountryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preferenceCode": {
+            "type": "string"
+          },
+          "proofOfOriginType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proofOfOriginNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "netMassKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "supplementaryQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "invoiceValueCurrency": {
+            "type": "number",
+            "format": "double"
+          },
+          "customsValueRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "proposedDutyRatePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "proposedDutyRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "proposedAdditionalRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "proposedVatRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dutyRatePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "dutyRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "additionalDutyRatePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "additionalDutyRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "exciseRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "otherTaxesRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatBaseRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatRatePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatRon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CustomsDeclarationRow": {
+        "required": [
+          "id",
+          "number",
+          "mrn",
+          "declarationDate",
+          "partnerId",
+          "partnerName",
+          "vatPaymentMode",
+          "customsValueRon",
+          "dutyRon",
+          "vatRon",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mrn": {
+            "type": "string"
+          },
+          "declarationDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "vatPaymentMode": {
+            "$ref": "#/components/schemas/ImportVatPaymentMode"
+          },
+          "customsValueRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "dutyRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CustomsDeclarationStatus"
+          }
+        }
+      },
+      "CustomsDeclarationStatus": {
+        "type": "integer"
+      },
+      "CustomsLineInput": {
+        "required": [
+          "id",
+          "ncCode",
+          "originCountryCode",
+          "preferenceCode",
+          "proofOfOriginType",
+          "proofOfOriginNo",
+          "netMassKg",
+          "supplementaryQty",
+          "invoiceValueCurrency",
+          "customsValueRon",
+          "dutyRatePct",
+          "dutyRon",
+          "additionalDutyRatePct",
+          "additionalDutyRon",
+          "exciseRon",
+          "otherTaxesRon",
+          "vatRatePct",
+          "vatRon",
+          "invoiceLineIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "ncCode": {
+            "type": "string"
+          },
+          "originCountryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preferenceCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proofOfOriginType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proofOfOriginNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "netMassKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "supplementaryQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "invoiceValueCurrency": {
+            "type": "number",
+            "format": "double"
+          },
+          "customsValueRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "dutyRatePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dutyRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "additionalDutyRatePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "additionalDutyRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "exciseRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "otherTaxesRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatRatePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "invoiceLineIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "CustomsSaved": {
+        "required": [
+          "id",
+          "rowVersion",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CustomsSourceDto": {
+        "required": [
+          "lineId",
+          "invoiceId",
+          "invoiceLineId",
+          "itemVariantId",
+          "netAmountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invoiceLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CustomsValidated": {
+        "required": [
+          "id",
+          "number",
+          "warnings",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "DecideInvoiceDifference": {
         "required": [
           "invoiceId",
@@ -56584,6 +59225,64 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DecideNomenclatureImport": {
+        "required": [
+          "batchId",
+          "lineId",
+          "nomenclature",
+          "changeKind",
+          "decision",
+          "reason",
+          "replacementCode",
+          "reviewItems"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lineId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "nomenclature": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changeKind": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "decision": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replacementCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewItems": {
+            "type": "boolean"
           }
         }
       },
@@ -57278,6 +59977,37 @@
       },
       "DeliveryNoteStatus": {
         "type": "integer"
+      },
+      "DeliveryTermDto": {
+        "required": [
+          "code",
+          "nameRo",
+          "nameEn",
+          "mainCarriagePaidBySeller",
+          "insurancePaidBySeller",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameRo": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "mainCarriagePaidBySeller": {
+            "type": "boolean"
+          },
+          "insurancePaidBySeller": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
       },
       "DepotItemDto": {
         "required": [
@@ -58246,6 +60976,76 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DutyRateDto": {
+        "required": [
+          "id",
+          "cnCode",
+          "countryCode",
+          "countryGroupId",
+          "preferenceCode",
+          "measureType",
+          "ratePct",
+          "proofOfOriginType",
+          "validFrom",
+          "validTo",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cnCode": {
+            "type": "string"
+          },
+          "countryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "countryGroupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "preferenceCode": {
+            "type": "string"
+          },
+          "measureType": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "ratePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "proofOfOriginType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "source": {
+            "type": "integer",
+            "format": "uint8"
           }
         }
       },
@@ -60495,6 +63295,67 @@
           }
         }
       },
+      "GenerateCustomsDeclaration": {
+        "required": [
+          "invoiceId",
+          "mrn",
+          "declarationDate",
+          "customsExchangeRate",
+          "vatPaymentMode"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mrn": {
+            "type": "string"
+          },
+          "declarationDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "customsExchangeRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatPaymentMode": {
+            "$ref": "#/components/schemas/ImportVatPaymentMode"
+          },
+          "brokerPartnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "customsOfficeCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preferenceCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proofOfOriginType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proofOfOriginNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "GeneratedOrdersDto": {
         "required": [
           "paymentOrderIds",
@@ -62705,6 +65566,123 @@
           }
         }
       },
+      "ImportShipmentDto": {
+        "required": [
+          "id",
+          "number",
+          "partnerId",
+          "partnerName",
+          "incoterm",
+          "incotermPlace",
+          "transportModeCode",
+          "containerOrVehicleNo",
+          "uit",
+          "etd",
+          "eta",
+          "arrivedAt",
+          "status",
+          "notes",
+          "documents",
+          "expectedCosts",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "incoterm": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incotermPlace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transportModeCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "containerOrVehicleNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "uit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etd": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "eta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "arrivedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportShipmentStatus"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShipmentDocumentDto"
+            }
+          },
+          "expectedCosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShipmentExpectedCostDto"
+            }
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "ImportShipmentStatus": {
+        "type": "integer"
+      },
       "ImportSupplierCatalog": {
         "required": [
           "fileName",
@@ -62780,6 +65758,9 @@
             "type": "boolean"
           }
         }
+      },
+      "ImportVatPaymentMode": {
+        "type": "integer"
       },
       "ImputationDto": {
         "required": [
@@ -64443,6 +67424,104 @@
       "InvoiceLineKind": {
         "type": "integer"
       },
+      "InvoiceLineTradeDto": {
+        "required": [
+          "lineId",
+          "lineNumber",
+          "itemVariantId",
+          "vatOperationType",
+          "originCountryCode",
+          "cnCode",
+          "netMassKg",
+          "supplementaryQty"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineNumber": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vatOperationType": {
+            "type": "string"
+          },
+          "originCountryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cnCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "netMassKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "supplementaryQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "InvoiceLineTradeInput": {
+        "required": [
+          "lineId",
+          "originCountryCode",
+          "cnCode",
+          "netMassKg",
+          "supplementaryQty"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "originCountryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cnCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "netMassKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "supplementaryQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "InvoiceMatchDto": {
         "required": [
           "id",
@@ -64671,6 +67750,178 @@
               "number"
             ],
             "format": "double"
+          }
+        }
+      },
+      "InvoiceTradeDto": {
+        "required": [
+          "invoiceId",
+          "partnerCountryCode",
+          "partnerIsEu",
+          "documentDate",
+          "incoterm",
+          "incotermPlace",
+          "transportModeCode",
+          "transactionNatureCode",
+          "containerOrVehicleNo",
+          "dispatchCountryCode",
+          "supplyDate",
+          "vatExigibilityDate",
+          "reverseChargeReason",
+          "viesCheck",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "partnerCountryCode": {
+            "type": "string"
+          },
+          "partnerIsEu": {
+            "type": "boolean"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "incoterm": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incotermPlace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transportModeCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transactionNatureCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "containerOrVehicleNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dispatchCountryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplyDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "vatExigibilityDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "reverseChargeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "viesCheck": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ViesCheckDto"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLineTradeDto"
+            }
+          }
+        }
+      },
+      "InvoiceTradeSave": {
+        "required": [
+          "incoterm",
+          "incotermPlace",
+          "transportModeCode",
+          "transactionNatureCode",
+          "containerOrVehicleNo",
+          "dispatchCountryCode",
+          "supplyDate",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "incoterm": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incotermPlace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transportModeCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transactionNatureCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "containerOrVehicleNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dispatchCountryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplyDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLineTradeInput"
+            }
           }
         }
       },
@@ -66220,6 +69471,80 @@
           }
         }
       },
+      "KeepInvoiceReverseCharge": {
+        "required": [
+          "invoiceId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "LandedCostAllocationDto": {
+        "required": [
+          "id",
+          "sourceInvoiceId",
+          "allocationDate",
+          "basis",
+          "component",
+          "amountRon",
+          "status",
+          "stockAdjustmentId",
+          "targets"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sourceInvoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "allocationDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/AllocationBasis"
+          },
+          "component": {
+            "$ref": "#/components/schemas/LandedCostComponent"
+          },
+          "amountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "stockAdjustmentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LandedCostTargetDto"
+            }
+          }
+        }
+      },
+      "LandedCostComponent": {
+        "type": "integer"
+      },
       "LandedCostDto": {
         "required": [
           "id",
@@ -66496,6 +69821,59 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "LandedCostPick": {
+        "required": [
+          "invoiceLineId",
+          "component"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "component": {
+            "$ref": "#/components/schemas/LandedCostComponent"
+          },
+          "basis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AllocationBasis"
+              }
+            ]
+          }
+        }
+      },
+      "LandedCostTargetDto": {
+        "required": [
+          "receiptLineId",
+          "receiptId",
+          "basisValue",
+          "amountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "receiptLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "receiptId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "basisValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "amountRon": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -67768,6 +71146,23 @@
           }
         }
       },
+      "ManualLandedAmount": {
+        "required": [
+          "receiptLineId",
+          "amountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "receiptLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "amountRon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "ManualRateDto": {
         "required": [
           "id",
@@ -68872,6 +72267,170 @@
       },
       "NegativeStockPolicy": {
         "type": "integer"
+      },
+      "NomenclatureImportBatchDto": {
+        "required": [
+          "id",
+          "year",
+          "sourceKind",
+          "fileName",
+          "nomenclatures",
+          "status",
+          "createdAt",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "sourceKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "nomenclatures": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NomenclatureImportLineDto"
+            }
+          }
+        }
+      },
+      "NomenclatureImportLineDto": {
+        "required": [
+          "id",
+          "nomenclature",
+          "changeKind",
+          "key",
+          "code",
+          "kind",
+          "oldNameRo",
+          "newNameRo",
+          "oldSupplementaryUom",
+          "newSupplementaryUom",
+          "oldParentKey",
+          "parentKey",
+          "replacements",
+          "replacementCode",
+          "reviewItems",
+          "decision",
+          "decisionReason",
+          "usageCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nomenclature": {
+            "type": "string"
+          },
+          "changeKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "key": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "oldNameRo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newNameRo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oldSupplementaryUom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newSupplementaryUom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oldParentKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replacements": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replacementCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewItems": {
+            "type": "boolean"
+          },
+          "decision": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "decisionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usageCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "NotificationPreferenceDto": {
         "required": [
@@ -75636,6 +79195,36 @@
             "type": "integer",
             "format": "uint8",
             "default": 5
+          },
+          "importCostRate": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          },
+          "intraEuCostRate": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          },
+          "waitForCostsOnImportReceipt": {
+            "type": "boolean",
+            "default": false
+          },
+          "viesCheckOnInvoice": {
+            "type": "boolean",
+            "default": true
+          },
+          "defaultCustomsBrokerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "landedCostAutoValidateBelowRon": {
+            "type": "number",
+            "format": "double",
+            "default": 500
           }
         }
       },
@@ -76064,6 +79653,36 @@
           },
           "isAuto": {
             "type": "boolean"
+          }
+        }
+      },
+      "ReceiptLineCostDto": {
+        "required": [
+          "receiptLineId",
+          "component",
+          "sourceType",
+          "sourceLineId",
+          "amountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "receiptLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "component": {
+            "$ref": "#/components/schemas/LandedCostComponent"
+          },
+          "sourceType": {
+            "type": "string"
+          },
+          "sourceLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "amountRon": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -80100,6 +83719,217 @@
           }
         }
       },
+      "SaveCustomsCountryGroup": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "isActive",
+          "countries"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SaveCustomsDeclaration": {
+        "required": [
+          "id",
+          "mrn",
+          "declarationDate",
+          "customsOfficeCode",
+          "brokerPartnerId",
+          "dispatchCountryCode",
+          "originCountryCode",
+          "preferenceCode",
+          "proofOfOriginType",
+          "proofOfOriginNo",
+          "customsExchangeRate",
+          "customsRegime",
+          "vatPaymentMode",
+          "notes",
+          "lines",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mrn": {
+            "type": "string"
+          },
+          "declarationDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "customsOfficeCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "brokerPartnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "dispatchCountryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originCountryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preferenceCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proofOfOriginType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proofOfOriginNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customsExchangeRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "customsRegime": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vatPaymentMode": {
+            "$ref": "#/components/schemas/ImportVatPaymentMode"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomsLineInput"
+            }
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "SaveCustomsDutyRate": {
+        "required": [
+          "id",
+          "cnCode",
+          "countryCode",
+          "countryGroupId",
+          "preferenceCode",
+          "measureType",
+          "ratePct",
+          "proofOfOriginType",
+          "validFrom",
+          "validTo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "cnCode": {
+            "type": "string"
+          },
+          "countryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "countryGroupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "preferenceCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "measureType": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "ratePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "proofOfOriginType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "SaveDefaultDimensions": {
         "required": [
           "source",
@@ -80121,6 +83951,25 @@
             "items": {
               "$ref": "#/components/schemas/DefaultDimensionInput"
             }
+          }
+        }
+      },
+      "SaveDeliveryTermFlags": {
+        "required": [
+          "code",
+          "mainCarriagePaidBySeller",
+          "insurancePaidBySeller"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "mainCarriagePaidBySeller": {
+            "type": "boolean"
+          },
+          "insurancePaidBySeller": {
+            "type": "boolean"
           }
         }
       },
@@ -80869,6 +84718,125 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GoodsReceiptLineInput"
+            }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
+      "SaveImportShipment": {
+        "required": [
+          "id",
+          "number",
+          "partnerId",
+          "incoterm",
+          "incotermPlace",
+          "transportModeCode",
+          "containerOrVehicleNo",
+          "uit",
+          "etd",
+          "eta",
+          "arrivedAt",
+          "status",
+          "notes",
+          "documents",
+          "expectedCosts",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "incoterm": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incotermPlace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transportModeCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "containerOrVehicleNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "uit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etd": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "eta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "arrivedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportShipmentStatus"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShipmentDocumentDto"
+            }
+          },
+          "expectedCosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShipmentExpectedCostDto"
             }
           },
           "rowVersion": {
@@ -83819,6 +87787,36 @@
             "type": "integer",
             "format": "uint8",
             "default": 5
+          },
+          "importCostRate": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          },
+          "intraEuCostRate": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          },
+          "waitForCostsOnImportReceipt": {
+            "type": "boolean",
+            "default": false
+          },
+          "viesCheckOnInvoice": {
+            "type": "boolean",
+            "default": true
+          },
+          "defaultCustomsBrokerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "landedCostAutoValidateBelowRon": {
+            "type": "number",
+            "format": "double",
+            "default": 500
           }
         }
       },
@@ -86583,6 +90581,25 @@
           }
         }
       },
+      "SetItemVariantCnCode": {
+        "required": [
+          "variantId",
+          "cnCode"
+        ],
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cnCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SetOpenItemDispute": {
         "required": [
           "openItemId",
@@ -87141,6 +91158,76 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "ShipmentDocumentDto": {
+        "required": [
+          "documentType",
+          "documentId",
+          "number",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          }
+        }
+      },
+      "ShipmentExpectedCostDto": {
+        "required": [
+          "id",
+          "component",
+          "description",
+          "estimatedRon",
+          "invoiceId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "component": {
+            "$ref": "#/components/schemas/LandedCostComponent"
+          },
+          "description": {
+            "type": "string"
+          },
+          "estimatedRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "invoiceId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -92041,6 +96128,64 @@
       "TrackingMode": {
         "type": "integer"
       },
+      "TradeCodeDto": {
+        "required": [
+          "code",
+          "parentCode",
+          "nameRo",
+          "nameEn",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "parentCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameRo": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TradeNomenclaturesDto": {
+        "required": [
+          "deliveryTerms",
+          "transactionNatures",
+          "transportModes"
+        ],
+        "type": "object",
+        "properties": {
+          "deliveryTerms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTermDto"
+            }
+          },
+          "transactionNatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeCodeDto"
+            }
+          },
+          "transportModes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeCodeDto"
+            }
+          }
+        }
+      },
       "TrailLink": {
         "required": [
           "direction",
@@ -95229,6 +99374,76 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "ViesCheckDto": {
+        "required": [
+          "id",
+          "partnerId",
+          "countryCode",
+          "vatNumber",
+          "requestDate",
+          "isValid",
+          "traderName",
+          "traderAddress",
+          "consultationNumber",
+          "errorMessage",
+          "checkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "countryCode": {
+            "type": "string"
+          },
+          "vatNumber": {
+            "type": "string"
+          },
+          "requestDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "isValid": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "traderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "traderAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "consultationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errorMessage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

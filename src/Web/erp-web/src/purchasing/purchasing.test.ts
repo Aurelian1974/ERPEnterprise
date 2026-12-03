@@ -9,6 +9,7 @@ const settings: PurchaseSettings = {
   receiptDateRule: 1, priceVarianceTolerancePct: 0.5, priceVarianceToleranceAmount: 10, qtyVarianceTolerancePct: 0, eInvoiceAutoMatch: true, eInvoiceAutoLearn: true,
   eInvoiceAutoDraft: false, defaultReceiptWarehouseId: 3, orderPdfTemplateId: null, rowVersion: 'AAA=', orderConfirmationRequired: true, orderConfirmationReminderDays: 3, overdueReminderDays: 2, orderReapprovalTolerancePct: 5, orderSendMode: 2, receiveServicesOnReceipt: true,
   invoiceApprovalWithoutOrderAboveRon: 5000, paymentBlockOnDifferences: true, domesticEInvoiceRequired: 1, vatRoundingToleranceRon: 1, goodsInTransitReclass: true, inboxAssignment: 1, registrationDeadlineDays: 5,
+  importCostRate: 1, intraEuCostRate: 1, waitForCostsOnImportReceipt: false, viesCheckOnInvoice: true, defaultCustomsBrokerId: null, landedCostAutoValidateBelowRon: 500,
 };
 
 describe('setările de achiziții (a1-06)', () => {

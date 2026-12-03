@@ -1301,6 +1301,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/cn-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchCnCodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/cn-codes/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCnCodesToReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/trade-nomenclatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetTradeNomenclatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/trade-nomenclatures/delivery-terms/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveDeliveryTermFlags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/trade-nomenclatures/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AnalyzeNomenclatureImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/trade-nomenclatures/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetNomenclatureImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/trade-nomenclatures/imports/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DecideNomenclatureImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/trade-nomenclatures/imports/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApplyNomenclatureImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/item-variants/{id}/cn-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetItemVariantCnCode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/vat-rates": {
         parameters: {
             query?: never;
@@ -8965,6 +9109,294 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/customs-declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCustomsDeclarations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/customs-declarations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCustomsDeclaration"];
+        put: operations["SaveCustomsDeclaration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/customs-declarations/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateCustomsDeclaration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/customs-declarations/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateCustomsDeclaration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/customs-declarations/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseCustomsDeclaration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/customs-duty-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCustomsDutyRates"];
+        put?: never;
+        post: operations["SaveCustomsDutyRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/customs-country-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCustomsCountryGroups"];
+        put?: never;
+        post: operations["SaveCustomsCountryGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReceiptLineCosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/{id}/import-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApplyImportCosts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/landed-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AllocateLandedCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/landed-costs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetLandedCostAllocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/import-shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListImportShipments"];
+        put?: never;
+        post: operations["SaveImportShipment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/import-shipments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetImportShipment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/invoices/{id}/trade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierInvoiceTrade"];
+        put: operations["SaveSupplierInvoiceTrade"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/invoices/{id}/vies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CheckSupplierInvoiceVies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/invoices/{id}/keep-reverse-charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["KeepInvoiceReverseCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/vies-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListViesChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/suppliers/{partnerId}/vies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CheckSupplierVies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/invoices/{id}/submit": {
         parameters: {
             query?: never;
@@ -9379,6 +9811,17 @@ export interface components {
             /** Format: double */
             depreciationPct: number;
         };
+        AllocateLandedCost: {
+            /** Format: int64 */
+            invoiceId: number;
+            invoiceLineIds: number[];
+            receiptIds: number[];
+            component: components["schemas"]["LandedCostComponent"];
+            basis: null | components["schemas"]["AllocationBasis"];
+            manualAmounts: null | components["schemas"]["ManualLandedAmount"][];
+            /** Format: date */
+            allocationDate: null | string;
+        };
         AllocateManually: {
             /** Format: int32 */
             partnerId: number;
@@ -9387,6 +9830,7 @@ export interface components {
             /** @default false */
             confirmWarnings: boolean;
         };
+        AllocationBasis: number;
         AllocationPairInput: {
             /** Format: int64 */
             debitOpenItemId: number;
@@ -9475,6 +9919,20 @@ export interface components {
             phone: null | string;
             /** Format: date-time */
             checkedAt: string;
+        };
+        AnalyzeNomenclatureImport: {
+            /** Format: int16 */
+            year: number;
+            fileName: string;
+            fileBase64: string;
+            nomenclatures: string[];
+        };
+        ApplyImportCosts: {
+            /** Format: int64 */
+            receiptId: number;
+            /** Format: int64 */
+            declarationId: null | number;
+            costLines: components["schemas"]["LandedCostPick"][];
         };
         ApprovalDecided: {
             /** Format: int64 */
@@ -10731,6 +11189,36 @@ export interface components {
             vatSettlement: components["schemas"]["ClosingLineDto"][];
             profitAndLoss: components["schemas"]["ClosingLineDto"][];
         };
+        CnCodeDto: {
+            key: string;
+            code: null | string;
+            /** Format: uint8 */
+            kind: number;
+            parentKey: null | string;
+            /** Format: uint8 */
+            dashLevel: null | number;
+            nameRo: string;
+            nameEn: string;
+            supplementaryUom: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            hasChildren: boolean;
+        };
+        CnReviewRowDto: {
+            /** Format: int32 */
+            itemId: number;
+            /** Format: int32 */
+            variantId: null | number;
+            itemCode: string;
+            variantCode: null | string;
+            name: string;
+            cnCode: null | string;
+            /** Format: uint8 */
+            reason: number;
+            proposedCodes: null | string;
+        };
         CommercialPaperDetailDto: {
             /** Format: int32 */
             id: number;
@@ -11242,6 +11730,14 @@ export interface components {
             code: string;
             name: string;
         };
+        CountryGroupDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            isActive: boolean;
+            countries: string[];
+        };
         CountStarted: {
             /** Format: int64 */
             id: number;
@@ -11426,6 +11922,181 @@ export interface components {
             wholeCompany: boolean;
             nodes: components["schemas"]["ContextNodeDto"][];
         };
+        CustomsDeclarationDetail: {
+            header: components["schemas"]["CustomsDeclarationHeaderDto"];
+            lines: components["schemas"]["CustomsDeclarationLineDto"][];
+            sources: components["schemas"]["CustomsSourceDto"][];
+        };
+        CustomsDeclarationHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            mrn: string;
+            /** Format: date */
+            declarationDate: string;
+            customsOfficeCode: null | string;
+            /** Format: int32 */
+            brokerPartnerId: null | number;
+            dispatchCountryCode: null | string;
+            originCountryCode: null | string;
+            preferenceCode: string;
+            proofOfOriginType: null | string;
+            proofOfOriginNo: null | string;
+            customsCurrencyCode: string;
+            /** Format: double */
+            customsExchangeRate: number;
+            customsRegime: string;
+            vatPaymentMode: components["schemas"]["ImportVatPaymentMode"];
+            /** Format: double */
+            customsValueRon: number;
+            /** Format: double */
+            dutyRon: number;
+            /** Format: double */
+            exciseRon: number;
+            /** Format: double */
+            otherTaxesRon: number;
+            /** Format: double */
+            vatBaseRon: number;
+            /** Format: double */
+            vatRon: number;
+            status: components["schemas"]["CustomsDeclarationStatus"];
+            /** Format: int64 */
+            reversalOfId: null | number;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CustomsDeclarationLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            itemNo: number;
+            ncCode: string;
+            originCountryCode: null | string;
+            preferenceCode: string;
+            proofOfOriginType: null | string;
+            proofOfOriginNo: null | string;
+            /** Format: double */
+            netMassKg: number;
+            /** Format: double */
+            supplementaryQty: null | number;
+            /** Format: double */
+            invoiceValueCurrency: number;
+            /** Format: double */
+            customsValueRon: number;
+            /** Format: double */
+            proposedDutyRatePct: null | number;
+            /** Format: double */
+            proposedDutyRon: null | number;
+            /** Format: double */
+            proposedAdditionalRon: null | number;
+            /** Format: double */
+            proposedVatRon: null | number;
+            /** Format: double */
+            dutyRatePct: number;
+            /** Format: double */
+            dutyRon: number;
+            /** Format: double */
+            additionalDutyRatePct: number;
+            /** Format: double */
+            additionalDutyRon: number;
+            /** Format: double */
+            exciseRon: number;
+            /** Format: double */
+            otherTaxesRon: number;
+            /** Format: double */
+            vatBaseRon: number;
+            /** Format: double */
+            vatRatePct: number;
+            /** Format: double */
+            vatRon: number;
+        };
+        CustomsDeclarationRow: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            mrn: string;
+            /** Format: date */
+            declarationDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            vatPaymentMode: components["schemas"]["ImportVatPaymentMode"];
+            /** Format: double */
+            customsValueRon: number;
+            /** Format: double */
+            dutyRon: number;
+            /** Format: double */
+            vatRon: number;
+            status: components["schemas"]["CustomsDeclarationStatus"];
+        };
+        CustomsDeclarationStatus: number;
+        CustomsLineInput: {
+            /** Format: int64 */
+            id: null | number;
+            ncCode: string;
+            originCountryCode: null | string;
+            preferenceCode: null | string;
+            proofOfOriginType: null | string;
+            proofOfOriginNo: null | string;
+            /** Format: double */
+            netMassKg: number;
+            /** Format: double */
+            supplementaryQty: null | number;
+            /** Format: double */
+            invoiceValueCurrency: number;
+            /** Format: double */
+            customsValueRon: number;
+            /** Format: double */
+            dutyRatePct: null | number;
+            /** Format: double */
+            dutyRon: null | number;
+            /** Format: double */
+            additionalDutyRatePct: null | number;
+            /** Format: double */
+            additionalDutyRon: null | number;
+            /** Format: double */
+            exciseRon: number;
+            /** Format: double */
+            otherTaxesRon: number;
+            /** Format: double */
+            vatRatePct: number;
+            /** Format: double */
+            vatRon: null | number;
+            invoiceLineIds: number[];
+        };
+        CustomsSaved: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            warnings: string[];
+        };
+        CustomsSourceDto: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int64 */
+            invoiceId: number;
+            /** Format: int64 */
+            invoiceLineId: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: double */
+            netAmountRon: number;
+        };
+        CustomsValidated: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            warnings: string[];
+            /** Format: byte */
+            rowVersion: string;
+        };
         DecideInvoiceDifference: {
             /** Format: int64 */
             invoiceId: number;
@@ -11433,6 +12104,20 @@ export interface components {
             matchId: number;
             decision: components["schemas"]["MatchDecision"];
             reason: null | string;
+        };
+        DecideNomenclatureImport: {
+            /** Format: int32 */
+            batchId: number;
+            /** Format: int32 */
+            lineId: null | number;
+            nomenclature: null | string;
+            /** Format: uint8 */
+            changeKind: null | number;
+            /** Format: uint8 */
+            decision: number;
+            reason: null | string;
+            replacementCode: null | string;
+            reviewItems: boolean;
         };
         DecidePaymentProposal: {
             /** Format: int32 */
@@ -11629,6 +12314,14 @@ export interface components {
             rowVersion: string;
         };
         DeliveryNoteStatus: number;
+        DeliveryTermDto: {
+            code: string;
+            nameRo: string;
+            nameEn: string;
+            mainCarriagePaidBySeller: boolean;
+            insurancePaidBySeller: boolean;
+            isActive: boolean;
+        };
         DepotItemDto: {
             /** Format: int32 */
             id: number;
@@ -11887,6 +12580,26 @@ export interface components {
             secondCode: string;
             secondName: string;
             secondFiscalCode: null | string;
+        };
+        DutyRateDto: {
+            /** Format: int32 */
+            id: number;
+            cnCode: string;
+            countryCode: null | string;
+            /** Format: int32 */
+            countryGroupId: null | number;
+            preferenceCode: string;
+            /** Format: uint8 */
+            measureType: number;
+            /** Format: double */
+            ratePct: number;
+            proofOfOriginType: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: uint8 */
+            source: number;
         };
         EditSerialIdentifier: {
             /** Format: int32 */
@@ -12463,6 +13176,22 @@ export interface components {
             role: null | components["schemas"]["PartnerRole"];
             minBalance: string;
             partnerIds: null | number[];
+        };
+        GenerateCustomsDeclaration: {
+            /** Format: int64 */
+            invoiceId: number;
+            mrn: string;
+            /** Format: date */
+            declarationDate: string;
+            /** Format: double */
+            customsExchangeRate: number;
+            vatPaymentMode: components["schemas"]["ImportVatPaymentMode"];
+            /** Format: int32 */
+            brokerPartnerId?: null | number;
+            customsOfficeCode?: null | string;
+            preferenceCode?: null | string;
+            proofOfOriginType?: null | string;
+            proofOfOriginNo?: null | string;
         };
         GeneratedOrdersDto: {
             paymentOrderIds: number[];
@@ -13084,6 +13813,32 @@ export interface components {
             id: number;
             rows: components["schemas"]["PrecompletedValue"][];
         };
+        ImportShipmentDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            incoterm: null | string;
+            incotermPlace: null | string;
+            transportModeCode: null | string;
+            containerOrVehicleNo: null | string;
+            uit: null | string;
+            /** Format: date */
+            etd: null | string;
+            /** Format: date */
+            eta: null | string;
+            /** Format: date */
+            arrivedAt: null | string;
+            status: components["schemas"]["ImportShipmentStatus"];
+            notes: null | string;
+            documents: components["schemas"]["ShipmentDocumentDto"][];
+            expectedCosts: components["schemas"]["ShipmentExpectedCostDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ImportShipmentStatus: number;
         ImportSupplierCatalog: {
             fileName: string;
             fileBase64: string;
@@ -13105,6 +13860,7 @@ export interface components {
             activate: boolean;
             confirm: boolean;
         };
+        ImportVatPaymentMode: number;
         ImputationDto: {
             /** Format: int32 */
             id: number;
@@ -13520,6 +14276,31 @@ export interface components {
             notes: null | string;
         };
         InvoiceLineKind: number;
+        InvoiceLineTradeDto: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            vatOperationType: string;
+            originCountryCode: null | string;
+            cnCode: null | string;
+            /** Format: double */
+            netMassKg: null | number;
+            /** Format: double */
+            supplementaryQty: null | number;
+        };
+        InvoiceLineTradeInput: {
+            /** Format: int64 */
+            lineId: number;
+            originCountryCode: null | string;
+            cnCode: null | string;
+            /** Format: double */
+            netMassKg: null | number;
+            /** Format: double */
+            supplementaryQty: null | number;
+        };
         InvoiceMatchDto: {
             /** Format: int64 */
             id: number;
@@ -13584,6 +14365,38 @@ export interface components {
             pct: null | number;
             /** Format: double */
             amount: null | number;
+        };
+        InvoiceTradeDto: {
+            /** Format: int64 */
+            invoiceId: number;
+            partnerCountryCode: string;
+            partnerIsEu: boolean;
+            /** Format: date */
+            documentDate: string;
+            incoterm: null | string;
+            incotermPlace: null | string;
+            transportModeCode: null | string;
+            transactionNatureCode: null | string;
+            containerOrVehicleNo: null | string;
+            dispatchCountryCode: null | string;
+            /** Format: date */
+            supplyDate: null | string;
+            /** Format: date */
+            vatExigibilityDate: null | string;
+            reverseChargeReason: null | string;
+            viesCheck: null | components["schemas"]["ViesCheckDto"];
+            lines: components["schemas"]["InvoiceLineTradeDto"][];
+        };
+        InvoiceTradeSave: {
+            incoterm: null | string;
+            incotermPlace: null | string;
+            transportModeCode: null | string;
+            transactionNatureCode: null | string;
+            containerOrVehicleNo: null | string;
+            dispatchCountryCode: null | string;
+            /** Format: date */
+            supplyDate: null | string;
+            lines: components["schemas"]["InvoiceLineTradeInput"][];
         };
         InvoiceVatDto: {
             /** Format: int32 */
@@ -13982,6 +14795,29 @@ export interface components {
             /** Format: date */
             leaveDate: null | string;
         };
+        KeepInvoiceReverseCharge: {
+            /** Format: int64 */
+            invoiceId: number;
+            reason: string;
+        };
+        LandedCostAllocationDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sourceInvoiceId: number;
+            /** Format: date */
+            allocationDate: string;
+            basis: components["schemas"]["AllocationBasis"];
+            component: components["schemas"]["LandedCostComponent"];
+            /** Format: double */
+            amountRon: number;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            stockAdjustmentId: null | number;
+            targets: components["schemas"]["LandedCostTargetDto"][];
+        };
+        LandedCostComponent: number;
         LandedCostDto: {
             /** Format: int32 */
             id: number;
@@ -14057,6 +14893,22 @@ export interface components {
             /** Format: int64 */
             movementId: number;
             manualAmount: null | string;
+        };
+        LandedCostPick: {
+            /** Format: int64 */
+            invoiceLineId: number;
+            component: components["schemas"]["LandedCostComponent"];
+            basis?: null | components["schemas"]["AllocationBasis"];
+        };
+        LandedCostTargetDto: {
+            /** Format: int64 */
+            receiptLineId: number;
+            /** Format: int64 */
+            receiptId: number;
+            /** Format: double */
+            basisValue: number;
+            /** Format: double */
+            amountRon: number;
         };
         LedgerLineDto: {
             /** Format: int64 */
@@ -14385,6 +15237,12 @@ export interface components {
             /** Format: date */
             firstReceiptDate: null | string;
         };
+        ManualLandedAmount: {
+            /** Format: int64 */
+            receiptLineId: number;
+            /** Format: double */
+            amountRon: number;
+        };
         ManualRateDto: {
             /** Format: int32 */
             id: number;
@@ -14683,6 +15541,46 @@ export interface components {
             isActive: boolean;
         };
         NegativeStockPolicy: number;
+        NomenclatureImportBatchDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int16 */
+            year: number;
+            /** Format: uint8 */
+            sourceKind: number;
+            fileName: string;
+            nomenclatures: string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: date-time */
+            createdAt: string;
+            lines: components["schemas"]["NomenclatureImportLineDto"][];
+        };
+        NomenclatureImportLineDto: {
+            /** Format: int32 */
+            id: number;
+            nomenclature: string;
+            /** Format: uint8 */
+            changeKind: number;
+            key: string;
+            code: null | string;
+            /** Format: uint8 */
+            kind: null | number;
+            oldNameRo: null | string;
+            newNameRo: null | string;
+            oldSupplementaryUom: null | string;
+            newSupplementaryUom: null | string;
+            oldParentKey: null | string;
+            parentKey: null | string;
+            replacements: null | string;
+            replacementCode: null | string;
+            reviewItems: boolean;
+            /** Format: uint8 */
+            decision: number;
+            decisionReason: null | string;
+            /** Format: int32 */
+            usageCount: number;
+        };
         NotificationPreferenceDto: {
             code: string;
             inApp: boolean;
@@ -16592,6 +17490,27 @@ export interface components {
              * @default 5
              */
             registrationDeadlineDays: number;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            importCostRate: number;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            intraEuCostRate: number;
+            /** @default false */
+            waitForCostsOnImportReceipt: boolean;
+            /** @default true */
+            viesCheckOnInvoice: boolean;
+            /** Format: int32 */
+            defaultCustomsBrokerId?: null | number;
+            /**
+             * Format: double
+             * @default 500
+             */
+            landedCostAutoValidateBelowRon: number;
         };
         PurchasingSaved: {
             /** Format: int32 */
@@ -16714,6 +17633,16 @@ export interface components {
             reasonId: null | number;
             notes: null | string;
             isAuto: boolean;
+        };
+        ReceiptLineCostDto: {
+            /** Format: int64 */
+            receiptLineId: number;
+            component: components["schemas"]["LandedCostComponent"];
+            sourceType: string;
+            /** Format: int64 */
+            sourceLineId: number;
+            /** Format: double */
+            amountRon: number;
         };
         ReceiptLineInput: {
             /** Format: int64 */
@@ -17787,12 +18716,66 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveCustomsCountryGroup: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            isActive: boolean;
+            countries: string[];
+        };
+        SaveCustomsDeclaration: {
+            /** Format: int64 */
+            id: number;
+            mrn: string;
+            /** Format: date */
+            declarationDate: string;
+            customsOfficeCode: null | string;
+            /** Format: int32 */
+            brokerPartnerId: null | number;
+            dispatchCountryCode: null | string;
+            originCountryCode: null | string;
+            preferenceCode: null | string;
+            proofOfOriginType: null | string;
+            proofOfOriginNo: null | string;
+            /** Format: double */
+            customsExchangeRate: number;
+            customsRegime: null | string;
+            vatPaymentMode: components["schemas"]["ImportVatPaymentMode"];
+            notes: null | string;
+            lines: components["schemas"]["CustomsLineInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SaveCustomsDutyRate: {
+            /** Format: int32 */
+            id: null | number;
+            cnCode: string;
+            countryCode: null | string;
+            /** Format: int32 */
+            countryGroupId: null | number;
+            preferenceCode: null | string;
+            /** Format: uint8 */
+            measureType: number;
+            /** Format: double */
+            ratePct: number;
+            proofOfOriginType: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+        };
         SaveDefaultDimensions: {
             /** Format: uint8 */
             source: number;
             /** Format: int32 */
             sourceId: number;
             rows: components["schemas"]["DefaultDimensionInput"][];
+        };
+        SaveDeliveryTermFlags: {
+            code: string;
+            mainCarriagePaidBySeller: boolean;
+            insurancePaidBySeller: boolean;
         };
         SavedEntity: {
             /** Format: int32 */
@@ -17990,6 +18973,30 @@ export interface components {
             supplierDocDate: null | string;
             notes: null | string;
             lines: components["schemas"]["GoodsReceiptLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveImportShipment: {
+            /** Format: int64 */
+            id: null | number;
+            number: null | string;
+            /** Format: int32 */
+            partnerId: number;
+            incoterm: null | string;
+            incotermPlace: null | string;
+            transportModeCode: null | string;
+            containerOrVehicleNo: null | string;
+            uit: null | string;
+            /** Format: date */
+            etd: null | string;
+            /** Format: date */
+            eta: null | string;
+            /** Format: date */
+            arrivedAt: null | string;
+            status: components["schemas"]["ImportShipmentStatus"];
+            notes: null | string;
+            documents: components["schemas"]["ShipmentDocumentDto"][];
+            expectedCosts: components["schemas"]["ShipmentExpectedCostDto"][];
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -18770,6 +19777,27 @@ export interface components {
              * @default 5
              */
             registrationDeadlineDays: number;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            importCostRate: number;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            intraEuCostRate: number;
+            /** @default false */
+            waitForCostsOnImportReceipt: boolean;
+            /** @default true */
+            viesCheckOnInvoice: boolean;
+            /** Format: int32 */
+            defaultCustomsBrokerId?: null | number;
+            /**
+             * Format: double
+             * @default 500
+             */
+            landedCostAutoValidateBelowRon: number;
         };
         SaveRecall: {
             /** Format: int32 */
@@ -19471,6 +20499,11 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SetItemVariantCnCode: {
+            /** Format: int32 */
+            variantId: number;
+            cnCode: null | string;
+        };
         SetOpenItemDispute: {
             /** Format: int64 */
             openItemId: number;
@@ -19629,6 +20662,24 @@ export interface components {
             publishesAvailability: boolean;
             /** Format: byte */
             rowVersion: string;
+        };
+        ShipmentDocumentDto: {
+            documentType: string;
+            /** Format: int64 */
+            documentId: number;
+            number: null | string;
+            /** Format: uint8 */
+            status: null | number;
+        };
+        ShipmentExpectedCostDto: {
+            /** Format: int64 */
+            id: null | number;
+            component: components["schemas"]["LandedCostComponent"];
+            description: string;
+            /** Format: double */
+            estimatedRon: null | number;
+            /** Format: int64 */
+            invoiceId: null | number;
         };
         ShrinkageNormDto: {
             /** Format: int32 */
@@ -20929,6 +21980,18 @@ export interface components {
             noteTemplate: null | string;
         };
         TrackingMode: number;
+        TradeCodeDto: {
+            code: string;
+            parentCode: null | string;
+            nameRo: string;
+            nameEn: string;
+            isActive: boolean;
+        };
+        TradeNomenclaturesDto: {
+            deliveryTerms: components["schemas"]["DeliveryTermDto"][];
+            transactionNatures: components["schemas"]["TradeCodeDto"][];
+            transportModes: components["schemas"]["TradeCodeDto"][];
+        };
         TrailLink: {
             /** Format: int32 */
             direction: number;
@@ -21749,6 +22812,23 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        ViesCheckDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            countryCode: string;
+            vatNumber: string;
+            /** Format: date */
+            requestDate: string;
+            isValid: null | boolean;
+            traderName: null | string;
+            traderAddress: null | string;
+            consultationNumber: null | string;
+            errorMessage: null | string;
+            /** Format: date-time */
+            checkedAt: string;
         };
         VsActualPeriodDto: {
             /** Format: date */
@@ -26493,6 +27573,388 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchCnCodes: {
+        parameters: {
+            query?: {
+                Query?: string;
+                ParentKey?: string;
+                OnlyNc8?: boolean;
+                Top?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CnCodeDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListCnCodesToReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CnReviewRowDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTradeNomenclatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeNomenclaturesDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveDeliveryTermFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDeliveryTermFlags"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AnalyzeNomenclatureImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyzeNomenclatureImport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NomenclatureImportBatchDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetNomenclatureImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NomenclatureImportBatchDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DecideNomenclatureImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideNomenclatureImport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApplyNomenclatureImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NomenclatureImportBatchDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetItemVariantCnCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetItemVariantCnCode"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -57872,6 +59334,979 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListCustomsDeclarations: {
+        parameters: {
+            query?: {
+                From?: string;
+                To?: string;
+                Status?: components["schemas"]["CustomsDeclarationStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomsDeclarationRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCustomsDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomsDeclarationDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveCustomsDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCustomsDeclaration"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomsSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateCustomsDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateCustomsDeclaration"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomsSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateCustomsDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomsValidated"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseCustomsDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomsValidated"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListCustomsDutyRates: {
+        parameters: {
+            query?: {
+                cnCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DutyRateDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveCustomsDutyRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCustomsDutyRate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListCustomsCountryGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryGroupDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveCustomsCountryGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCustomsCountryGroup"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReceiptLineCosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptLineCostDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApplyImportCosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyImportCosts"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptLineCostDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AllocateLandedCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllocateLandedCost"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandedCostAllocationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetLandedCostAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandedCostAllocationDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListImportShipments: {
+        parameters: {
+            query?: {
+                openOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportShipmentDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveImportShipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveImportShipment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetImportShipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportShipmentDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierInvoiceTrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceTradeDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveSupplierInvoiceTrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceTradeSave"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceTradeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CheckSupplierInvoiceVies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViesCheckDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    KeepInvoiceReverseCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepInvoiceReverseCharge"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListViesChecks: {
+        parameters: {
+            query?: {
+                partnerId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViesCheckDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CheckSupplierVies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partnerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViesCheckDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -7,6 +7,7 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
+import { InvoiceTradePanel } from './ImportPages';
 import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
@@ -372,6 +373,10 @@ export function InvoicePage() {
         </table>
         <p className="muted small">{t('purch.invoice.schedule')}: {invoice.schedule.map((s) => `${isoToRo(s.dueDate)} — ${moneyText(s.amount)}`).join(' · ') || '—'}</p>
       </section>
+      {h.docKind !== 3 && (
+        <InvoiceTradePanel invoiceId={h.id} draft={draft || h.status === InvoiceStatus.inApproval}
+          validatedImport={validated && invoice.lines.some((l) => l.vatOperationType === 'A-IMP')} />
+      )}
       {!draft && (
         <section className="card">
           <DocumentTrailPanel document={{ module: 'purch', documentType: h.docKind === 3 ? 'Purchasing.SupplierCreditNote' : 'Purchasing.SupplierInvoice', documentId: h.id }} />

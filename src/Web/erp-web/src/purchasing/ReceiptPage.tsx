@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { isoToRo } from '../partners/partnerModel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
+import { ReceiptCostsPanel } from './ImportPages';
 import { transactionApi } from '../transactions/transactionsApi';
 import { RETURN_STATUS_LABEL, RETURN_STATUS_PILL, returnApi, returnKeys, returnLabel, returnPicks, useReturns } from './returnsApi';
 import { dateTimeText } from './OrderPage';
@@ -286,6 +287,7 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
           {tab === 'trail' && <DocumentTrailPanel document={{ module: 'purch', documentType: 'Purchasing.GoodsReceipt', documentId: h.id }} />}
         </div>
       </section>
+      <ReceiptCostsPanel receiptId={h.id} draft={editable} />
     </div>
   );
 }
