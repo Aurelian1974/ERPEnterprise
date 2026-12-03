@@ -18,9 +18,17 @@ public sealed class PurchaseNeedIntegrationTests(PurchasingDatabase database) : 
 {
     private async Task<int> ItemId(int variant) => await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @variant", new { variant });
 
-    private async Task Thresholds(int variant, string? min, string? max, ReplenishmentMethod method) =>
+    /// <summary>
+    /// Pragurile sunt pe articol, deci valabile în toate gestiunile: cele lăsate de testele anterioare din clasă (aceeași bază)
+    /// ar intra în calculul gestiunii noi, după ordinea de rulare. Celelalte articole ies din min/max înainte de pragurile noi.
+    /// </summary>
+    private async Task Thresholds(int variant, string? min, string? max, ReplenishmentMethod method)
+    {
+        await Execute("UPDATE inv.ItemStockSettings SET ReplenishmentMethod = 0 WHERE CompanyId = @CompanyId AND ItemId <> @id AND ReplenishmentMethod = 1;",
+            new { Database.CompanyId, id = await ItemId(variant) });
         await Send(new SaveItemStockSettings(await ItemId(variant), null, ValuationMethod.Fifo, TrackingMode.None, min, max, method, false,
             await Query<byte[]?>("SELECT RowVersion FROM inv.ItemStockSettings WHERE ItemId = @id", new { id = await ItemId(variant) })));
+    }
 
     /// <summary>Furnizorul preferat al variantei, cu multiplul de comandă și lista de prețuri pe praguri (A1 3.5, 3.6).</summary>
     private async Task Catalog(int supplier, int variant, int uom, decimal multiple, params (decimal MinQty, decimal Price)[] breaks)
