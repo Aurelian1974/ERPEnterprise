@@ -82,9 +82,33 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Setup instaleaza baza de la zero in aproape fiecare test (asta testeaza), deci e cel mai lent: impartit pe clase in 3 joburi.
+        # Ultimul ia tot ce nu e in primele doua (--filter-not-class), ca o clasa noua sa nu ramana netestata.
         include:
-          - name: Setup
+          - name: Setup 1 (actualizare, reluare)
             project: src/Setup/Erp.Setup.Tests/Erp.Setup.Tests.csproj
+            filter: >-
+              --output Detailed
+              --filter-class Erp.Setup.Tests.Sql.UpgradeIntegrationTests
+              --filter-class Erp.Setup.Tests.Sql.InstallResumeIntegrationTests
+          - name: Setup 2 (baza, migrari, administrator)
+            project: src/Setup/Erp.Setup.Tests/Erp.Setup.Tests.csproj
+            filter: >-
+              --output Detailed
+              --filter-class Erp.Setup.Tests.Sql.DatabaseSetupIntegrationTests
+              --filter-class Erp.Setup.Tests.Sql.MigrationRunnerIntegrationTests
+              --filter-class Erp.Setup.Tests.Sql.ScriptVersionIntegrationTests
+              --filter-class Erp.Setup.Tests.Sql.InitialAdminIntegrationTests
+          - name: Setup 3 (restul)
+            project: src/Setup/Erp.Setup.Tests/Erp.Setup.Tests.csproj
+            filter: >-
+              --output Detailed
+              --filter-not-class Erp.Setup.Tests.Sql.UpgradeIntegrationTests
+              --filter-not-class Erp.Setup.Tests.Sql.InstallResumeIntegrationTests
+              --filter-not-class Erp.Setup.Tests.Sql.DatabaseSetupIntegrationTests
+              --filter-not-class Erp.Setup.Tests.Sql.MigrationRunnerIntegrationTests
+              --filter-not-class Erp.Setup.Tests.Sql.ScriptVersionIntegrationTests
+              --filter-not-class Erp.Setup.Tests.Sql.InitialAdminIntegrationTests
           - name: Core
             project: src/Modules/Core/Erp.Core.Tests/Erp.Core.Tests.csproj
           - name: Auth
@@ -110,4 +134,4 @@ jobs:
         run: dotnet build ${{ matrix.project }} -c Release
 
       - name: Teste de integrare SQL
-        run: dotnet test --project ${{ matrix.project }} -c Release --no-build --filter-trait "Category=Integration"
+        run: dotnet test --project ${{ matrix.project }} -c Release --no-build --filter-trait "Category=Integration" ${{ matrix.filter }}
