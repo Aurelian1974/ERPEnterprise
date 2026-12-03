@@ -467,6 +467,15 @@ public static class SupplierInvoiceRules
                     components.Add(Component("Vat", line.VatAmount, line.VatAmountRon));
                 }
             }
+            else if (line.LineKind == InvoiceLineKind.LandedCost)
+            {
+                // Costul de achiziție (A6 4.3): „408 = 401”, mutat în stoc de NIR-ul de import sau de CA; TVA-ul deductibil ca la orice serviciu.
+                components.Add(Component("GoodsReceived", line.NetAmount, line.NetAmountRon));
+                if (!reverse && deductibleRon != 0m)
+                {
+                    components.Add(Component("Vat", deductible, deductibleRon));
+                }
+            }
             else if (line.LineKind == InvoiceLineKind.Goods)
             {
                 var receiptVat = line.ReceiptVatAmountRon;

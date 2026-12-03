@@ -353,8 +353,8 @@ internal sealed class GenerateGoodsReceiptHandler(IGoodsReceiptStore store, Good
 
 internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, SourceStateRefresher refresher, IDocumentLinkService links, IStockLedger ledger,
     INumberSeriesService numbers, IPurchaseSettingsProvider settingsProvider, IWarehouseLookup warehouses, IOutbox outbox, ReceiptDiscrepancyService discrepancies,
-    IReceiptCommitteeStore committees, IEnumerable<IStockPolicyProvider> policies, IPeriodLock periods, ReceiptRetailService retail, ICurrentContext context, TimeProvider time,
-    IAuditScope audit) : ICommandHandler<ValidateGoodsReceipt, GoodsReceiptValidated>
+    IReceiptCommitteeStore committees, IEnumerable<IStockPolicyProvider> policies, IPeriodLock periods, ReceiptRetailService retail,
+    Import.ImportReceiptCosts importCosts, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<ValidateGoodsReceipt, GoodsReceiptValidated>
 {
     private const string MovementType = "RECEIPT_PURCHASE";
 
@@ -400,6 +400,13 @@ internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, Sour
                 "O linie are adaosul negativ (prețul de vânzare fără TVA sub cost); confirmați validarea sau corectați prețul.");
         }
 
+        // NIR-ul de import (A6 4.4): costul unitar din componente, DVI-ul validat (53654), diferența de curs de închis la contare.
+        var importFx = await importCosts.PrepareAsync(h.Id, cancellationToken).ConfigureAwait(false);
+        if (importFx is not null)
+        {
+            detail = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
+        }
+
         var number = (await numbers.NextAsync(companyId, PurchaseDocumentTypes.GoodsReceipt, h.ReceiptDate, cancellationToken).ConfigureAwait(false)).Formatted;
         await store.ValidateAsync(companyId, h.Id, number, OrderDays.Today(time), context.UserId, cancellationToken).ConfigureAwait(false);
         if (report is not null)
@@ -417,7 +424,7 @@ internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, Sour
         await refresher.RefreshAsync(sources.Select(s => (s.SourceDocumentType, s.SourceDocumentId)), closedByOrder, cancellationToken).ConfigureAwait(false);
 
         var validated = await store.GetAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
-        var accounting = GoodsReceiptRules.Accounting(validated, number, ledger.IsEnabled);
+        var accounting = Import.ImportReceiptCosts.WithFx(GoodsReceiptRules.Accounting(validated, number, ledger.IsEnabled), validated, number, importFx ?? 0m);
         await outbox.EnqueueAsync(GoodsReceiptRules.ToEvent(validated, number, accounting, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
 
         audit.Describe("Purch.GoodsReceipt", h.Id, new { Number = number, validated.Header.NetAmountRon, validated.Header.VatAmountRon, Movements = movementIds.Count });

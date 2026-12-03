@@ -81,6 +81,12 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<Application.Invoices.SupplierInvoiceGenerator>();
         services.AddScoped<Application.Invoices.IInvoiceTradeStore, Invoices.InvoiceTradeStore>();
         services.AddScoped<Application.Invoices.InvoiceTradeService>();
+        services.AddScoped<Application.Import.ICustomsStore, Import.CustomsStore>();
+        services.AddScoped<Import.LandedCostStore>();
+        services.AddScoped<Application.Import.ILandedCostStore>(sp => sp.GetRequiredService<Import.LandedCostStore>());
+        services.AddScoped<IImportCostReader>(sp => sp.GetRequiredService<Import.LandedCostStore>());
+        services.AddScoped<Application.Import.CustomsCalculator>();
+        services.AddScoped<Application.Import.ImportReceiptCosts>();
         services.AddSingleton<Application.Invoices.IViesClient, Invoices.ViesRestClient>();
         services.AddScoped<Application.Invoices.IEInvoiceInboxStore, Invoices.EInvoiceInboxStore>();
         services.AddScoped<Application.Invoices.InboxProcessor>();
@@ -160,6 +166,9 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53412] = (ErpErrorKind.Conflict, "PURCH_INVOICE_ADVANCE_EXCEEDED"),
         [53416] = (ErpErrorKind.Validation, "PURCH_INVOICE_DATE_INVALID"),
         [53419] = (ErpErrorKind.Forbidden, "PURCH_INVOICE_APPROVER_INVALID"),
+        [53651] = (ErpErrorKind.Conflict, ImportErrorCodes.MrnDuplicate),
+        [53653] = (ErpErrorKind.Conflict, ImportErrorCodes.LineAlreadyDeclared),
+        [53655] = (ErpErrorKind.Conflict, ImportErrorCodes.LandedCostConsumed),
         [53660] = (ErpErrorKind.Conflict, Application.Invoices.InvoiceTradeErrorCodes.ViesInvalid),
     };
 }

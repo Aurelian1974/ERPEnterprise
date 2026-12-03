@@ -4,7 +4,7 @@ CREATE OR ALTER PROCEDURE purch.usp_GoodsReceipt_SourceLines
 AS
 BEGIN
     -- Maparea liniilor sursa alese in asistentul de generare pe liniile NIR-ului (02.04, A4 4.2 pasul 3; comportamentele GoodsReceipt.FromOrder si
-    -- GoodsReceipt.FromDeliveryNote). @Picks = tablou JSON {SourceDocumentType, SourceDocumentId, SourceLineId, Qty}, cu Qty in UM de baza a sursei. Intoarce pe fiecare
+    -- GoodsReceipt.FromDeliveryNote; din A6.3 si GoodsReceipt.FromImport, din factura de import). @Picks = tablou JSON {SourceDocumentType, SourceDocumentId, SourceLineId, Qty}, cu Qty in UM de baza a sursei. Intoarce pe fiecare
     -- linie varianta, UM si factorul ei (UM de cumparare → baza), pretul, reducerea, TVA-ul, dimensiunile, furnizorul, moneda, gestiunea propusa (a comenzii sau a
     -- avizului), comanda din spatele liniei (pe aviz: prin legatura DELIVER), lotul si termenul declarate pe aviz, si daca articolul e stocabil. Doar liniile din firma data.
     SET NOCOUNT ON;
@@ -43,5 +43,16 @@ BEGIN
     LEFT JOIN purch.PurchaseOrderLine AS ol ON ol.Id = dl.OrderLineId
     LEFT JOIN purch.PurchaseOrder AS o ON o.Id = ol.OrderId
     WHERE p.SourceDocumentType = 'Purchasing.SupplierDeliveryNote'
+    UNION ALL
+    -- Factura de import validata (GoodsReceipt.FromImport, NIR-IMP, A6 4.4): linia de marfa a facturii, cu pretul si moneda ei; gestiunea o da asistentul.
+    SELECT p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, p.Qty, il.ItemVariantId, il.UomId, il.UomFactor, il.UnitPrice, il.DiscountPct, il.VatRateId,
+           il.CostCenterId, il.ProjectId, i.PartnerId, i.CurrencyCode, CAST(NULL AS int), CAST(NULL AS int), CAST(NULL AS bigint), CAST(NULL AS bigint), i.DocumentDate,
+           CAST(NULL AS bigint), i.SupplierDocNo, i.DocumentDate, CAST(NULL AS nvarchar(60)), CAST(NULL AS date), it.IsStockable
+    FROM @P AS p
+    JOIN purch.SupplierInvoiceLine AS il ON il.Id = p.SourceLineId AND il.LineKind = 1
+    JOIN purch.SupplierInvoice AS i ON i.Id = il.InvoiceId AND i.CompanyId = @CompanyId AND i.Id = p.SourceDocumentId AND i.[Status] = 3
+    JOIN core.ItemVariant AS v ON v.Id = il.ItemVariantId
+    JOIN core.Item AS it ON it.Id = v.ItemId
+    WHERE p.SourceDocumentType = 'Purchasing.SupplierInvoice'
     ORDER BY SourceDocumentId, SourceLineId;
 END;

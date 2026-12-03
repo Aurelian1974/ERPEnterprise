@@ -1,0 +1,213 @@
+using System.Text.Json;
+using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Settlement;
+using Erp.Purchasing.Application;
+using Erp.Purchasing.Application.Import;
+using Erp.Purchasing.Application.Invoices;
+using Erp.Purchasing.Application.Receipts;
+using Erp.Purchasing.Contracts;
+
+namespace Erp.Purchasing.Tests.Sql;
+
+/// <summary>
+/// Importul pe SQL Server real, cu Stocurile (02.04 A6.3): DVI-ul Ningbo cu taxele propuse și contarea (A6-A1, A6-A12, A6-A10, A6-A13 partea DVI), NIR-ul de import cu
+/// costul complet din patru componente și diferența de curs (A6-A2), repartizarea după greutate și consumul liniilor de cost (A6-A3, A6-A4).
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly DateOnly InvoiceDate = new(2026, 11, 20);
+    private static readonly DateOnly DviDate = new(2026, 11, 24);
+
+    private Task NoApproval() =>
+        Execute("UPDATE purch.PurchaseSettings SET InvoiceApprovalWithoutOrderAboveRon = 100000000 WHERE CompanyId = @CompanyId", new { Database.CompanyId });
+
+    private async Task Rate(string currency, DateOnly date, decimal rate)
+    {
+        for (var day = date.AddDays(-3); day <= date; day = day.AddDays(1))
+        {
+            await Execute("""
+                IF NOT EXISTS (SELECT 1 FROM core.ExchangeRate WHERE CurrencyCode = @currency AND RateDate = @date)
+                    INSERT INTO core.ExchangeRate (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES (@currency, @date, @rate, 1, 'BNR', 1);
+                """, new { currency, date = day.ToDateTime(TimeOnly.MinValue), rate });
+        }
+    }
+
+    private async Task<int> Supplier(string country, string currency)
+    {
+        var code = Unique("NB");
+        return await Query<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, @Code, 1, @Code, 0, 1, 1, N'Port Rd 1', N'Ningbo', @Country, 1, 1);
+            DECLARE @Id int = SCOPE_IDENTITY();
+            INSERT INTO purch.SupplierTerms (CompanyId, PartnerId, CurrencyCode, LeadTimeDays, OrderEmail, ConfirmationRequired, AutoEmailSupplier, Incoterm, TransportModeCode, CreatedBy)
+            VALUES (@CompanyId, @Id, @Currency, 0, N'sales@supplier.test', 0, 1, 'CIF', '1', 1);
+            SELECT @Id;
+            """, new { Code = code, Country = country, Currency = currency, Database.CompanyId });
+    }
+
+    /// <summary>Articolul stocabil cu codul NC8, masa și cota TVA 21%.</summary>
+    private async Task<(int Variant, int Uom)> TradeItem(string? cn, decimal weightKg)
+    {
+        var (variant, uom) = await NewStockItem();
+        await Execute("""
+            UPDATE i SET CnCode = @cn, NetWeightKg = @weightKg, GrossWeightKg = @weightKg,
+                DefaultVatRateId = (SELECT TOP (1) Id FROM core.VatRate WHERE [Percent] = 21 AND ValidTo IS NULL ORDER BY Id)
+            FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @variant
+            """, new { cn, weightKg, variant });
+        return (variant, uom);
+    }
+
+    private async Task<SupplierInvoiceDetail> ValidatedInvoice(int supplier, string currency, DateOnly date, params SupplierInvoiceLineInput[] lines)
+    {
+        var saved = await Send(new SaveSupplierInvoice(null, null, supplier, currency, new InvoiceHeaderInput(Unique("NP-"), date, null, null, 0, null, null, null, null, null, null),
+            lines, null, null));
+        await Send(new ValidateSupplierInvoice(saved.Id));
+        return await Send(new GetSupplierInvoice(saved.Id));
+    }
+
+    /// <summary>O factură de serviciu de cost (transport, comision) de la un furnizor român, cu linia de tip cost de achiziție.</summary>
+    private async Task<SupplierInvoiceDetail> AuxiliaryInvoice(decimal amount)
+    {
+        var supplier = await NewSupplier();
+        var (service, uom) = await NewStockItem();
+        await Execute("UPDATE i SET IsStockable = 0, ItemType = 6 FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @service", new { service });
+        var saved = await Send(new SaveSupplierInvoice(null, null, supplier, "RON",
+            new InvoiceHeaderInput(Unique("TL "), InvoiceDate, null, null, 4, null, null, null, null, null, null),
+            [new SupplierInvoiceLineInput(null, service, uom, 1m, amount, null, null, null, null, null, null, null)], null, null));
+        await Execute("UPDATE purch.SupplierInvoiceLine SET LineKind = 3 WHERE InvoiceId = @Id", new { saved.Id });
+        await Send(new ValidateSupplierInvoice(saved.Id));
+        return await Send(new GetSupplierInvoice(saved.Id));
+    }
+
+    private async Task<T> Payload<T>(string eventType, string idField, long id) =>
+        JsonSerializer.Deserialize<T>(await Query<string>($"SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.{eventType}' AND Payload LIKE @id ORDER BY Id DESC",
+            new { id = $"%\"{idField}\":{id},%" }), Json)!;
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A6-A12")]
+    public void Duty_proposals_follow_origin_preference_proof_and_add_antidumping()
+    {
+        DutyRate R(string? country, string pref, byte measure, decimal rate, string? proof = null) =>
+            new(1, "39191080", country, null, [], pref, measure, rate, proof, new DateOnly(2026, 1, 1), null);
+        var rates = new[] { R(null, "100", 1, 6.5m), R("TR", "300", 1, 0m, "A.TR"), R("CN", "100", 2, 10m) };
+
+        Assert.Equal(6.5m, ImportCostRules.Propose(rates, "39191080", "CN", "100", false, DviDate).DutyRatePct);
+        Assert.Equal(10m, ImportCostRules.Propose(rates, "39191080", "CN", "100", false, DviDate).AdditionalRatePct);
+        Assert.Equal(0m, ImportCostRules.Propose(rates, "3919108000", "TR", "300", true, DviDate).DutyRatePct);
+        Assert.Equal(6.5m, ImportCostRules.Propose(rates, "39191080", "TR", "300", false, DviDate).DutyRatePct);   // fara dovada: erga omnes
+        Assert.Null(ImportCostRules.Propose(rates, "84713000", "CN", "100", false, DviDate).DutyRatePct);
+        Assert.Equal([1600m, 800m], ImportCostRules.Split(2400m, [600m, 300m]));
+        Assert.Equal([1640.29m, 759.71m], ImportCostRules.Split(2400m, [14250m, 6600m]));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A6-A1")]
+    [Trait("Criteriu", "02.04-A6-A2")]
+    [Trait("Criteriu", "02.04-A6-A10")]
+    [Trait("Criteriu", "02.04-A6-A13")]
+    public async Task The_customs_declaration_and_the_import_receipt_build_the_full_cost_and_close_408()
+    {
+        await NoApproval();
+        await Rate("USD", InvoiceDate, 4.4085m);
+        var supplier = await Supplier("CN", "USD");
+        var (band, uom) = await TradeItem("39191080", 0.05m);
+        await Send(new SaveCustomsDutyRate(null, "39191080", null, null, "100", 1, 6.5m, null, new DateOnly(2026, 1, 1), null));
+        var invoice = await ValidatedInvoice(supplier, "USD", InvoiceDate, new SupplierInvoiceLineInput(null, band, uom, 24000m, 0.42m, null, null, null, null, null, null, null));
+        Assert.Equal((44437.68m, 0m), (invoice.Header.TotalAmountRon, invoice.Header.VatAmountRon));
+
+        // DVI-ul generat preia codul NC8 și țara de origine de pe linia facturii; taxa propusă 6,5% e egală cu cea din DVI.
+        var mrn = await Assert.ThrowsAsync<ErpValidationException>(() =>
+            Send(new GenerateCustomsDeclaration(invoice.Header.Id, "26ROCT", DviDate, 4.4120m, ImportVatPaymentMode.DeferralCertificate)));
+        Assert.Contains("mrn", mrn.Errors.Keys);
+        var generated = await Send(new GenerateCustomsDeclaration(invoice.Header.Id, "26ROCT1900I0047812", DviDate, 4.4120m, ImportVatPaymentMode.DeferralCertificate));
+        var dvi = await Send(new GetCustomsDeclaration(generated.Id));
+        var line = Assert.Single(dvi.Lines);
+        Assert.Equal(("39191080", "CN", "CN"), (line.NcCode, line.OriginCountryCode, dvi.Header.DispatchCountryCode));
+        Assert.Equal((44472.96m, 2890.74m, 2890.74m, 47363.70m, 9946.38m), (line.CustomsValueRon, line.ProposedDutyRon, line.DutyRon, line.VatBaseRon, line.VatRon));
+        Assert.Equal(ImportErrorCodes.LineAlreadyDeclared, (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new GenerateCustomsDeclaration(invoice.Header.Id, "26ROCT1900I0047813", DviDate, 4.4120m, ImportVatPaymentMode.PaidAtCustoms)))).Code);
+
+        // Un cod TARIC cu primele 8 cifre invalide e refuzat (53663); un cod diferit de al articolului dă doar avertizare.
+        var h = dvi.Header;
+        CustomsLineInput Input(string nc) => new(line.Id, nc, line.OriginCountryCode, null, null, null, line.NetMassKg, line.SupplementaryQty, line.InvoiceValueCurrency,
+            line.CustomsValueRon, line.DutyRatePct, line.DutyRon, null, null, 0m, 0m, line.VatRatePct, null, [.. dvi.Sources.Select(s => s.InvoiceLineId)]);
+        SaveCustomsDeclaration Save(string nc, byte[] version) => new(h.Id, h.Mrn, h.DeclarationDate, "ROCT1900", null, h.DispatchCountryCode, h.OriginCountryCode, null, null,
+            null, h.CustomsExchangeRate, null, h.VatPaymentMode, null, [Input(nc)], version);
+        var invalid = await Send(Save("3919109900", h.RowVersion));
+        Assert.Equal(ImportErrorCodes.CustomsCnInvalid, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateCustomsDeclaration(h.Id)))).Code);
+        var other = await Send(Save("3919101900", invalid.RowVersion));
+        var validated = await Send(new ValidateCustomsDeclaration(h.Id));
+        Assert.Contains(validated.Warnings, w => w.Contains("diferă de codul articolului", StringComparison.Ordinal));
+        Assert.StartsWith("DVI", validated.Number, StringComparison.Ordinal);
+
+        // Contarea: 4426 = 4427 9.946,38 (certificat de amânare) și 408 = 446 2.890,74.
+        var evt = await Payload<DVIValidat>("DVIValidat", "declarationId", h.Id);
+        Assert.Equal(9946.38m, evt.Accounting!.Components.Single(c => c.Component == "CustomsVatDeferred").AmountRon);
+        Assert.Equal(2890.74m, evt.Accounting.Components.Single(c => c.Component == "CustomsDuty").AmountRon);
+
+        // NIR-ul de import: marfa la cursul vamal, taxa din DVI, comisionul vamal și transportul intern.
+        var brokerage = await AuxiliaryInvoice(650m);
+        var freight = await AuxiliaryInvoice(3100m);
+        var warehouse = await NewWarehouse();
+        var receipt = (await Send(new GenerateGoodsReceipt(await TransactionId("NIR-IMP"),
+            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, invoice.Header.Id, invoice.Lines[0].Id, 24000m, null, null)], DviDate.AddDays(3), warehouse))).Single();
+        var draft = await Send(new GetGoodsReceipt(receipt.Id));
+        await SaveCounted(draft, 24000m);
+        var costs = await Send(new ApplyImportCosts(receipt.Id, h.Id, [new LandedCostPick(brokerage.Lines[0].Id, LandedCostComponent.CustomsBrokerage),
+            new LandedCostPick(freight.Lines[0].Id, LandedCostComponent.FreightDomestic)]));
+        Assert.Equal(4, costs.Count);
+        Assert.Equal(51113.70m, costs.Sum(c => c.AmountRon));
+        var nir = await Send(new ValidateGoodsReceipt(receipt.Id));
+        // Linia de cost consumată de NIR-ul de import nu mai intră într-un CA (53655).
+        Assert.Equal(ImportErrorCodes.LandedCostConsumed, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new AllocateLandedCost(brokerage.Header.Id,
+            [brokerage.Lines[0].Id], [receipt.Id], LandedCostComponent.CustomsBrokerage, null, null, null)))).Code);
+        var validatedReceipt = await Send(new GetGoodsReceipt(receipt.Id));
+        Assert.Equal(2.1297m, decimal.Round(validatedReceipt.Lines.Single().UnitCostRon, 4));
+        var receiptEvent = await Payload<ReceptieNIRValidata>("ReceptieNIRValidata", "receiptId", receipt.Id);
+        Assert.Equal(35.28m, receiptEvent.Accounting!.Components.Single(c => c.Component == "ImportFxGain").AmountRon);
+
+        // Stornarea DVI-ului consumat de un NIR validat e refuzată (53661).
+        Assert.Equal(ImportErrorCodes.CustomsReversalHasReceipt, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ReverseCustomsDeclaration(h.Id)))).Code);
+        Assert.NotNull(nir.Number);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A6-A3")]
+    [Trait("Criteriu", "02.04-A6-A4")]
+    public async Task A_late_transport_invoice_is_allocated_by_weight_and_a_cost_line_is_allocated_only_once()
+    {
+        await NoApproval();
+        var supplier = await NewSupplier();
+        var warehouse = await NewWarehouse();
+        var (filter10, uom10) = await TradeItem("84212100", 0.40m);
+        var (filter20, uom20) = await TradeItem("84212100", 0.60m);
+        var order = await SentOrder(supplier, warehouse, OrderLine(filter10, uom10, 1500m, 48.3645m), OrderLine(filter20, uom20, 500m, 67.18m));
+        var generated = await Send(new GenerateGoodsReceipt(await PalletTransaction(),
+            [OrderPick(order.Header.Id, order.Lines[0].Id, 1500m), OrderPick(order.Header.Id, order.Lines[1].Id, 500m)], null, null));
+        var draft = await Send(new GetGoodsReceipt(generated.Single().Id));
+        await SaveCounted(draft, 1500m, null, CountedLine(draft.Lines[1], 500m));
+        await Send(new ValidateGoodsReceipt(draft.Header.Id));
+
+        var transport = await AuxiliaryInvoice(2400m);
+        var allocation = await Send(new AllocateLandedCost(transport.Header.Id, [transport.Lines[0].Id], [draft.Header.Id], LandedCostComponent.FreightExternal,
+            null, null, null));
+        Assert.Equal(AllocationBasis.Weight, allocation.Basis);
+        Assert.Equal([1600m, 800m], allocation.Targets.OrderBy(t => t.ReceiptLineId).Select(t => t.AmountRon));
+        Assert.Equal(ImportErrorCodes.LandedCostConsumed, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new AllocateLandedCost(transport.Header.Id,
+            [transport.Lines[0].Id], [draft.Header.Id], LandedCostComponent.FreightExternal, null, null, null)))).Code);
+        var costs = await Send(new GetReceiptLineCosts(draft.Header.Id));
+        Assert.Equal(2400m, costs.Where(c => c.Component == LandedCostComponent.FreightExternal).Sum(c => c.AmountRon));
+
+        // Baza „greutate” cu o linie fără greutate e refuzată (53657).
+        var other = await AuxiliaryInvoice(100m);
+        await Execute("UPDATE i SET NetWeightKg = NULL, GrossWeightKg = NULL FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @filter20",
+            new { filter20 });
+        Assert.Equal(ImportErrorCodes.LandedCostNoBasis, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new AllocateLandedCost(other.Header.Id,
+            [other.Lines[0].Id], [draft.Header.Id], LandedCostComponent.FreightExternal, AllocationBasis.Weight, null, null)))).Code);
+        Assert.Equal(ImportErrorCodes.LandedCostSumMismatch, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new AllocateLandedCost(other.Header.Id,
+            [other.Lines[0].Id], [draft.Header.Id], LandedCostComponent.Other, null, [new ManualLandedAmount(draft.Lines[0].Id, 60m)], null)))).Code);
+    }
+}

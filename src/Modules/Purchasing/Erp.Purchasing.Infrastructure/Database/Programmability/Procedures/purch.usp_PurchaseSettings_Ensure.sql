@@ -32,7 +32,8 @@ BEGIN
             (N'Purchasing.PurchaseRequest', N'RF'), (N'Purchasing.PurchaseNeed', N'NC'), (N'Purchasing.RequestForQuotation', N'CO'),
             (N'Purchasing.SupplierQuotation', N'OF'), (N'Purchasing.PurchaseOrder', N'CF'), (N'Purchasing.SupplierDeliveryNote', N'AV'),
             (N'Purchasing.GoodsReceipt', N'NIR'), (N'Purchasing.SupplierReturn', N'RT'), (N'Purchasing.SupplierInvoice', N'FF'),
-            (N'Purchasing.SupplierCreditNote', N'FS'), (N'Purchasing.LandedCostAllocation', N'CA'), (N'Purchasing.ReceiptReport', N'PVR');
+            (N'Purchasing.SupplierCreditNote', N'FS'), (N'Purchasing.LandedCostAllocation', N'CA'), (N'Purchasing.ReceiptReport', N'PVR'),
+            (N'Purchasing.ImportCustomsDeclaration', N'DVI');
 
         DECLARE @Code nvarchar(50), @Prefix nvarchar(20);
         DECLARE @Saved TABLE (Id int, RowVersion binary(8));

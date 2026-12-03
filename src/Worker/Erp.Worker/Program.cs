@@ -86,6 +86,8 @@ builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, 
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerModificat, Erp.Purchasing.Infrastructure.Events.DeactivateCatalogForPartner>();
 // Contarea documentelor Achizitiilor (02.04, A4 4.7): NIR-ul, NIR-ul de stornare si returul trimit TVA-ul nefacturat (si, fara Stocuri, marfa) la C2.
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRValidata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DVIValidat, Erp.Purchasing.Infrastructure.Import.PostCustomsEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DVIStornat, Erp.Purchasing.Infrastructure.Import.PostCustomsReversalEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRStornata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptReversalEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReturFurnizorValidat, Erp.Purchasing.Infrastructure.Returns.PostReturnEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DiferentaFacturaFurnizorAcceptata, Erp.Purchasing.Infrastructure.Invoices.PostInvoiceDifferenceEvents>();

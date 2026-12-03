@@ -92,16 +92,20 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
             "Purch.PriceList.Manage", "Purch.PriceList.View", "Purch.Receipt.View", "Purch.Return.Edit", "Purch.Return.Manual", "Purch.SupplierItem.Manage",
             "Purch.SupplierTerms.Manage", "Purch.SupplierTerms.View"], await Of("ACHIZITOR"));
         // A5 8: contabilul de furnizori are facturile, fără validarea fără SPV și înaintea aprobării; contabilul șef are tot.
-        Assert.Equal(["Purch.CostSplitTemplate.Manage", "Purch.Inbox.Process", "Purch.Inbox.View", "Purch.Invoice.DecideDifferences", "Purch.Invoice.Edit",
-            "Purch.Invoice.EditVat", "Purch.Invoice.Reverse", "Purch.Invoice.Validate", "Purch.Invoice.View", "Purch.Order.View", "Purch.PriceList.View",
-            "Purch.Receipt.EditPrice", "Purch.Receipt.View", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.View"], await Of("CONTABIL_FURNIZORI"));
+        // A6 8: și DVI-ul, ratele vamale și repartizarea costurilor.
+        Assert.Equal(["Purch.CostSplitTemplate.Manage", "Purch.Customs.Edit", "Purch.Customs.Reverse", "Purch.Customs.Validate", "Purch.Customs.View",
+            "Purch.CustomsTariff.Manage", "Purch.Inbox.Process", "Purch.Inbox.View", "Purch.Invoice.DecideDifferences", "Purch.Invoice.Edit",
+            "Purch.Invoice.EditVat", "Purch.Invoice.Reverse", "Purch.Invoice.Validate", "Purch.Invoice.View", "Purch.LandedCost.Edit", "Purch.Order.View",
+            "Purch.PriceList.View", "Purch.Receipt.EditPrice", "Purch.Receipt.View", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.View"], await Of("CONTABIL_FURNIZORI"));
+        Assert.Equal(["Purch.Customs.View", "Purch.ImportShipment.Manage", "Purch.Invoice.View", "Purch.LandedCost.Edit", "Purch.Order.View", "Purch.Receipt.View"],
+            await Of("ACHIZITOR_IMPORT"));
         Assert.Contains("Purch.Invoice.ValidateWithoutSpv", await Of("CONTABIL_SEF"));
         // A4 8: gestionarul inregistreaza avizele, numara, valideaza NIR-urile si face retururi.
         Assert.Equal(["Purch.DeliveryNote.Manage", "Purch.Order.View", "Purch.PriceList.View", "Purch.Receipt.Edit", "Purch.Receipt.Validate", "Purch.Receipt.View", "Purch.Return.Edit"],
             await Of("GESTIONAR"));
         Assert.Equal(["Purch.Order.View"], await Of("DIRECTOR_FINANCIAR"));
         Assert.Equal(["Purch.Order.View"], await Of("DIRECTOR_GENERAL"));
-        Assert.Equal(["Purch.Inbox.View", "Purch.Invoice.View", "Purch.Order.View", "Purch.PriceList.View", "Purch.Receipt.View", "Purch.SupplierTerms.View"],
+        Assert.Equal(["Purch.Customs.View", "Purch.Inbox.View", "Purch.Invoice.View", "Purch.Order.View", "Purch.PriceList.View", "Purch.Receipt.View", "Purch.SupplierTerms.View"],
             await Of("AUDITOR"));
     }
 
@@ -119,14 +123,15 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
             SELECT t.Code, n.Prefix FROM core.NumberSeries AS n JOIN core.DocumentType AS t ON t.Id = n.DocumentTypeId
             WHERE n.CompanyId = @company AND t.ModuleCode = N'Purchasing' AND n.[Year] = YEAR(SYSDATETIME()) AND n.IsDefault = 1 ORDER BY t.Code;
             """, new { company });
-        Assert.Equal(12, series.Count);
+        Assert.Equal(13, series.Count);
         Assert.Equal(("Purchasing.ReceiptReport", "PVR"), series.Single(s => s.Code == PurchaseDocumentTypes.ReceiptReport));
         Assert.Equal(("Purchasing.GoodsReceipt", "NIR"), series.Single(s => s.Code == PurchaseDocumentTypes.GoodsReceipt));
         Assert.Equal(("Purchasing.PurchaseOrder", "CF"), series.Single(s => s.Code == PurchaseDocumentTypes.PurchaseOrder));
         // Facturile si stornarile primite au registre separate, deci prefixe diferite (altfel FF000001 ar aparea de doua ori).
         Assert.Equal(("Purchasing.SupplierInvoice", "FF"), series.Single(s => s.Code == PurchaseDocumentTypes.SupplierInvoice));
         Assert.Equal(("Purchasing.SupplierCreditNote", "FS"), series.Single(s => s.Code == PurchaseDocumentTypes.SupplierCreditNote));
-        Assert.DoesNotContain(series, s => s.Code is PurchaseDocumentTypes.SupplierProforma or PurchaseDocumentTypes.ImportCustomsDeclaration);
+        Assert.DoesNotContain(series, s => s.Code is PurchaseDocumentTypes.SupplierProforma);
+        Assert.Equal(("Purchasing.ImportCustomsDeclaration", "DVI"), series.Single(s => s.Code == PurchaseDocumentTypes.ImportCustomsDeclaration));
 
         var saved = await Send(new GetPurchaseSettings(), companyId: company);
         Assert.Equal((RequiresOrderPolicy.Warn, 0.5m, 10m, true, true, false), (saved.RequiresOrder, saved.PriceVarianceTolerancePct,
@@ -162,7 +167,7 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
 
         Assert.All(reads, r => Assert.Equal(reads[0].RowVersion, r.RowVersion));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM purch.PurchaseSettings WHERE CompanyId = @company", new { company }));
-        Assert.Equal(12, await Query<int>("SELECT COUNT(*) FROM core.NumberSeries WHERE CompanyId = @company", new { company }));
+        Assert.Equal(13, await Query<int>("SELECT COUNT(*) FROM core.NumberSeries WHERE CompanyId = @company", new { company }));
     }
 
     private static SavePurchaseSettings Edit(PurchaseSettingsDto s, Func<SavePurchaseSettings, SavePurchaseSettings>? change = null)

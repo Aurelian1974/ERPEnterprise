@@ -43,7 +43,15 @@ USING (VALUES
     (N'Purch.Invoice.EditVat',      N'Tipul de operațiune TVA și procentul deductibil pe linia facturii'),
     (N'Purch.Invoice.ValidateWithoutSpv', N'Validarea unei facturi interne fără e-Factura, când setarea blochează'),
     (N'Purch.Invoice.ValidateBeforeApproval', N'Validarea de urgență înaintea aprobării (plata rămâne blocată)'),
-    (N'Purch.CostSplitTemplate.Manage', N'Șabloanele de repartizare pe centre de cost')
+    (N'Purch.CostSplitTemplate.Manage', N'Șabloanele de repartizare pe centre de cost'),
+    (N'Purch.Customs.View',          N'Consultarea DVI-urilor'),
+    (N'Purch.Customs.Edit',          N'Înregistrarea și corectarea DVI-urilor în ciornă'),
+    (N'Purch.Customs.Validate',      N'Validarea DVI-urilor'),
+    (N'Purch.Customs.Reverse',       N'Stornarea DVI-urilor'),
+    (N'Purch.CustomsTariff.Manage',  N'Ratele de taxe vamale, preferențiale și antidumping, grupurile de țări'),
+    (N'Purch.LandedCost.Edit',       N'Costurile NIR-ului de import și repartizarea costurilor de achiziție (CA-NIR)'),
+    (N'Purch.LandedCost.Validate',   N'Validarea repartizărilor de costuri de achiziție'),
+    (N'Purch.ImportShipment.Manage', N'Dosarele de import')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

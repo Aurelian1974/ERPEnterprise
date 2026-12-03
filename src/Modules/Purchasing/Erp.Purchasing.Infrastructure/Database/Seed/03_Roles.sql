@@ -9,7 +9,8 @@ MERGE core.Role AS target
 USING (VALUES
     (N'SEF_ACHIZITII',     N'Șef achiziții',       N'Toate permisiunile Achizițiilor din configurare, plus aprobările din A2 și A3.'),
     (N'ACHIZITOR',         N'Achizitor',           N'Condițiile furnizorilor, catalogul și prețurile lor; consultare pe restul configurării.'),
-    (N'CONTABIL_FURNIZORI', N'Contabil furnizori', N'Consultarea configurării Achizițiilor și potrivirea facturilor prin catalogul furnizorului.')
+    (N'CONTABIL_FURNIZORI', N'Contabil furnizori', N'Consultarea configurării Achizițiilor și potrivirea facturilor prin catalogul furnizorului.'),
+    (N'ACHIZITOR_IMPORT',  N'Achizitor import',    N'Dosarele de import, consultarea DVI-urilor și repartizarea costurilor de achiziție.')
 ) AS source (Code, Name, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR ISNULL(target.Description, N'') <> source.Description) THEN
@@ -89,7 +90,22 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'CONTABIL_SEF',       N'Purch.Invoice.EditVat'),
         (N'CONTABIL_SEF',       N'Purch.Invoice.ValidateWithoutSpv'),
         (N'CONTABIL_SEF',       N'Purch.Invoice.ValidateBeforeApproval'),
-        (N'CONTABIL_SEF',       N'Purch.CostSplitTemplate.Manage')
+        (N'CONTABIL_SEF',       N'Purch.CostSplitTemplate.Manage'),
+        -- Importul (A6 8): contabilul de furnizori face DVI-ul și repartizarea; contabilul de stocuri validează repartizarea; achizitorul de import urmărește dosarele.
+        (N'CONTABIL_FURNIZORI', N'Purch.Customs.View'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Customs.Edit'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Customs.Validate'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Customs.Reverse'),
+        (N'CONTABIL_FURNIZORI', N'Purch.CustomsTariff.Manage'),
+        (N'CONTABIL_FURNIZORI', N'Purch.LandedCost.Edit'),
+        (N'CONTABIL_STOCURI',   N'Purch.LandedCost.Validate'),
+        (N'CONTABIL_STOCURI',   N'Purch.Customs.View'),
+        (N'ACHIZITOR_IMPORT',   N'Purch.ImportShipment.Manage'),
+        (N'ACHIZITOR_IMPORT',   N'Purch.Customs.View'),
+        (N'ACHIZITOR_IMPORT',   N'Purch.LandedCost.Edit'),
+        (N'ACHIZITOR_IMPORT',   N'Purch.Order.View'),
+        (N'ACHIZITOR_IMPORT',   N'Purch.Invoice.View'),
+        (N'ACHIZITOR_IMPORT',   N'Purch.Receipt.View')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

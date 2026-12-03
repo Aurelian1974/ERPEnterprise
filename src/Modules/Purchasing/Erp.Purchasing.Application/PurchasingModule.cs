@@ -50,6 +50,14 @@ public static class PurchasingPermissions
     public const string InvoiceValidateWithoutSpv = "Purch.Invoice.ValidateWithoutSpv";
     public const string InvoiceValidateBeforeApproval = "Purch.Invoice.ValidateBeforeApproval";
     public const string CostSplitTemplateManage = "Purch.CostSplitTemplate.Manage";
+    public const string CustomsView = "Purch.Customs.View";
+    public const string CustomsEdit = "Purch.Customs.Edit";
+    public const string CustomsValidate = "Purch.Customs.Validate";
+    public const string CustomsReverse = "Purch.Customs.Reverse";
+    public const string CustomsTariffManage = "Purch.CustomsTariff.Manage";
+    public const string LandedCostEdit = "Purch.LandedCost.Edit";
+    public const string LandedCostValidate = "Purch.LandedCost.Validate";
+    public const string ImportShipmentManage = "Purch.ImportShipment.Manage";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

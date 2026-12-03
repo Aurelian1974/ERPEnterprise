@@ -1,6 +1,7 @@
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
+using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
@@ -320,6 +321,49 @@ public static class PurchasingApiRegistration
                 sender.Send(body with { Id = id }, ct))
             .WithName("SetSupplierInvoicePaymentBlock").Produces<byte?>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        // Importul (A6 4.2–4.6): DVI-ul, ratele vamale, costurile NIR-ului de import, CA-NIR, dosarele.
+        purchasing.MapGet("/customs-declarations", ([AsParameters] ListCustomsDeclarations query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListCustomsDeclarations").Produces<IReadOnlyList<CustomsDeclarationRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/customs-declarations/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetCustomsDeclaration(id), ct))
+            .WithName("GetCustomsDeclaration").Produces<CustomsDeclarationDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/customs-declarations/generate", (GenerateCustomsDeclaration body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateCustomsDeclaration").Produces<CustomsSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPut("/customs-declarations/{id:long}", (long id, SaveCustomsDeclaration body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("SaveCustomsDeclaration").Produces<CustomsSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/customs-declarations/{id:long}/validate", (long id, ISender sender, CancellationToken ct) => sender.Send(new ValidateCustomsDeclaration(id), ct))
+            .WithName("ValidateCustomsDeclaration").Produces<CustomsValidated>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/customs-declarations/{id:long}/reverse", (long id, ISender sender, CancellationToken ct) => sender.Send(new ReverseCustomsDeclaration(id), ct))
+            .WithName("ReverseCustomsDeclaration").Produces<CustomsValidated>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/customs-duty-rates", (string? cnCode, ISender sender, CancellationToken ct) => sender.Send(new ListCustomsDutyRates(cnCode), ct))
+            .WithName("ListCustomsDutyRates").Produces<IReadOnlyList<DutyRateDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/customs-duty-rates", (SaveCustomsDutyRate body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveCustomsDutyRate").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/customs-country-groups", (ISender sender, CancellationToken ct) => sender.Send(new ListCustomsCountryGroups(), ct))
+            .WithName("ListCustomsCountryGroups").Produces<IReadOnlyList<CountryGroupDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/customs-country-groups", (SaveCustomsCountryGroup body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveCustomsCountryGroup").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/receipts/{id:long}/costs", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetReceiptLineCosts(id), ct))
+            .WithName("GetReceiptLineCosts").Produces<IReadOnlyList<ReceiptLineCostDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/receipts/{id:long}/import-costs", (long id, ApplyImportCosts body, ISender sender, CancellationToken ct) => sender.Send(body with { ReceiptId = id }, ct))
+            .WithName("ApplyImportCosts").Produces<IReadOnlyList<ReceiptLineCostDto>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/landed-costs", (AllocateLandedCost body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("AllocateLandedCost").Produces<LandedCostAllocationDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/landed-costs/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetLandedCostAllocation(id), ct))
+            .WithName("GetLandedCostAllocation").Produces<LandedCostAllocationDto>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapGet("/import-shipments", (bool? openOnly, ISender sender, CancellationToken ct) => sender.Send(new ListImportShipments(openOnly ?? true), ct))
+            .WithName("ListImportShipments").Produces<IReadOnlyList<ImportShipmentDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/import-shipments/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetImportShipment(id), ct))
+            .WithName("GetImportShipment").Produces<ImportShipmentDto>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/import-shipments", (SaveImportShipment body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveImportShipment").Produces<long>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         // Datele de comerț exterior și VIES (A6 4.1, 4.1.1).
         purchasing.MapGet("/invoices/{id:long}/trade", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSupplierInvoiceTrade(id), ct))
             .WithName("GetSupplierInvoiceTrade").Produces<InvoiceTradeDto>().ProducesProblem(StatusCodes.Status403Forbidden);

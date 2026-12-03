@@ -1,0 +1,12 @@
+CREATE OR ALTER PROCEDURE purch.usp_ImportReceipt_Costs
+    @ReceiptId bigint
+AS
+BEGIN
+    -- Componentele costului pe liniile unui NIR (02.04 A6 3.2; IImportCostReader, raportul „Structura costului de achizitie”).
+    SET NOCOUNT ON;
+
+    SELECT c.ReceiptLineId, c.Component, c.SourceType, c.SourceLineId, c.AmountRon
+    FROM purch.GoodsReceiptLineCost AS c JOIN purch.GoodsReceiptLine AS l ON l.Id = c.ReceiptLineId
+    WHERE l.ReceiptId = @ReceiptId
+    ORDER BY l.LineNumber, c.Component, c.Id;
+END;
