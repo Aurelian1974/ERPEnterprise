@@ -2,6 +2,7 @@ using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
 using Erp.Purchasing.Application.Import;
+using Erp.Purchasing.Application.Needs;
 using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
@@ -322,6 +323,20 @@ public static class PurchasingApiRegistration
                 sender.Send(body with { Id = id }, ct))
             .WithName("SetSupplierInvoicePaymentBlock").Produces<byte?>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        // Necesarul de aprovizionare (A2 3.3, 4.2, 4.3).
+        purchasing.MapGet("/needs", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new ListPurchaseNeeds(status), ct))
+            .WithName("ListPurchaseNeeds").Produces<IReadOnlyList<PurchaseNeedRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/needs/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseNeed(id), ct))
+            .WithName("GetPurchaseNeed").Produces<PurchaseNeedDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/needs/calculate", (CalculatePurchaseNeed body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CalculatePurchaseNeed").Produces<long>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPut("/needs/lines/{lineId:long}", (long lineId, SavePurchaseNeedLine body, ISender sender, CancellationToken ct) => sender.Send(body with { LineId = lineId }, ct))
+            .WithName("SavePurchaseNeedLine").Produces<int>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/needs/{id:long}/validate", (long id, ISender sender, CancellationToken ct) => sender.Send(new ValidatePurchaseNeed(id), ct))
+            .WithName("ValidatePurchaseNeed").Produces<string>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/needs/{id:long}/orders", (long id, ISender sender, CancellationToken ct) => sender.Send(new GenerateOrdersFromNeed(id), ct))
+            .WithName("GenerateOrdersFromNeed").Produces<NeedGenerated>().ProducesProblem(StatusCodes.Status409Conflict);
+
         // Referatele de necesitate (A2 3.1, 3.2).
         purchasing.MapGet("/requests", ([AsParameters] ListPurchaseRequests query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("ListPurchaseRequests").Produces<IReadOnlyList<PurchaseRequestRow>>().ProducesProblem(StatusCodes.Status403Forbidden);

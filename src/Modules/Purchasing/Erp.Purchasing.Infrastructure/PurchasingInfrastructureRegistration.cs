@@ -88,6 +88,11 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<Application.Import.CustomsCalculator>();
         services.AddScoped<Application.Import.ImportReceiptCosts>();
         services.AddScoped<Application.Requests.IPurchaseRequestStore, Requests.PurchaseRequestStore>();
+        services.AddScoped<Needs.PurchaseNeedStore>();
+        services.AddScoped<Application.Needs.IPurchaseNeedStore>(sp => sp.GetRequiredService<Needs.PurchaseNeedStore>());
+        services.AddScoped<IPurchaseNeedReader>(sp => sp.GetRequiredService<Needs.PurchaseNeedStore>());
+        services.AddScoped<ILinkableDocumentSource, Needs.PurchaseRequestLinkSource>();
+        services.AddScoped<ILinkableDocumentSource, Needs.PurchaseNeedLinkSource>();
         services.AddSingleton<Application.Invoices.IViesClient, Invoices.ViesRestClient>();
         services.AddScoped<Application.Invoices.IEInvoiceInboxStore, Invoices.EInvoiceInboxStore>();
         services.AddScoped<Application.Invoices.InboxProcessor>();
@@ -131,6 +136,9 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53101] = (ErpErrorKind.Validation, PurchaseRequestErrorCodes.FieldRequired),
         [53102] = (ErpErrorKind.Conflict, PurchaseRequestErrorCodes.NotEditable),
         [53105] = (ErpErrorKind.Validation, PurchaseRequestErrorCodes.ApprovedQtyInvalid),
+        [53107] = (ErpErrorKind.Conflict, "PURCH_NEED_LINE_UNCODED"),
+        [53108] = (ErpErrorKind.Conflict, "PURCH_NEED_LINE_NO_SUPPLIER"),
+        [53109] = (ErpErrorKind.Conflict, "PURCH_NEED_CALC_BUSY"),
         [53106] = (ErpErrorKind.Validation, "PURCH_APPROVAL_RULE_INVALID"),
         [53201] = (ErpErrorKind.Conflict, "PURCH_ORDER_NOT_EDITABLE"),
         [53202] = (ErpErrorKind.Validation, "PURCH_ORDER_LINE_NO_VARIANT"),

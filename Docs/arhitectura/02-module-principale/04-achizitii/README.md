@@ -32,6 +32,7 @@ Planul pașilor, aprobat pe 02.12.2026: [PLAN-ACHIZITII.md](PLAN-ACHIZITII.md). 
 | A6.3 | DVI-ul cu taxele propuse și contarea, NIR-ul de import cu costul pe componente, repartizarea costurilor după recepție (CA-NIR), dosarele de import | Implementat |
 | A6.4 | `IImportCostReader` (Intrastat), ecranele a6-01…a6-09 | Implementat (editarea DVI-ului pe API) |
 | A2.1 | Referatul de necesitate cu aprobarea pe niveluri | Implementat |
+| A2.2 | Calculul necesarului (referate, stoc minim, MRP), validarea și comenzile `CF-NC` | Implementat (MRP prin punct de legătură) |
 
 ## Machete de ecran (`ecrane/`)
 
