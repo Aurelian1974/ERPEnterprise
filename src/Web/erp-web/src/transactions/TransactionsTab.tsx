@@ -5,6 +5,7 @@ import type { CurrentUser } from '../api/session';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { LoadError } from '../components/LoadError';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
@@ -45,7 +46,9 @@ export function TransactionsTab({ user }: { readonly user: CurrentUser }) {
   }, [page, search, documentType, onlyActive]);
 
   if (page === undefined) {
-    return <p className="muted" role="status">{query.isError ? problem(query.error) : t('app.loading')}</p>;
+    return query.isError
+      ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+      : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   const documentTypes = [...new Set(page.transactions.map((x) => x.documentType))].sort();
   const current = selected === 'copy' ? undefined : page.transactions.find((x) => x.id === (selected ?? rows[0]?.id));

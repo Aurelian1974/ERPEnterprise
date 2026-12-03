@@ -25,7 +25,9 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM core.Partner WHERE Id = @PartnerId)
         THROW 50027, N'Partenerul nu există.', 1;
 
-    IF NOT EXISTS (SELECT 1 FROM core.AddressType WHERE Id = @AddressType AND (IsActive = 1 OR @Id IS NOT NULL))
+    -- Un tip inactiv nu se mai alege pentru adrese noi; adresele existente pe el se pot edita doar fara a schimba tipul (ca la firme).
+    IF NOT EXISTS (SELECT 1 FROM core.AddressType t WHERE t.Id = @AddressType AND (t.IsActive = 1
+            OR EXISTS (SELECT 1 FROM core.PartnerAddress a WHERE a.Id = @Id AND a.PartnerId = @PartnerId AND a.AddressType = t.Id)))
         THROW 50021, N'Tipul de adresă nu există sau este inactiv.', 1;
 
     IF NOT EXISTS (SELECT 1 FROM core.Country WHERE Code = @CountryCode AND IsActive = 1)

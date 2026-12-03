@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
@@ -129,7 +130,9 @@ function OperationTypes() {
       : unwrap(await api.PUT('/api/finance/operation-types/{id}', { params: { path: { id: d.id } }, body })), keys.operations);
     if (ok) setDraft(undefined);
   };
-  if (list.data === undefined) return <p role="status">{list.isError ? list.error.message : t('app.loading')}</p>;
+  if (list.data === undefined) {
+    return list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>;
+  }
   return (
     <>
       <div className="banner dashed">{t('settings.operations.hint')}</div>
@@ -218,7 +221,9 @@ function ExpenseTypes() {
       : unwrap(await api.PUT('/api/finance/expense-types/{id}', { params: { path: { id: draft.id } }, body })), keys.expenses);
     if (ok) setDraft(undefined);
   };
-  if (list.data === undefined) return <p role="status">{list.isError ? list.error.message : t('app.loading')}</p>;
+  if (list.data === undefined) {
+    return list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>;
+  }
   return (
     <>
       <div className="banner dashed">{t('settings.expenses.hint')}</div>
@@ -301,7 +306,9 @@ function CashLimits() {
       : unwrap(await api.PUT('/api/finance/cash-limits/{id}', { params: { path: { id: draft.id } }, body })), keys.limits);
     if (ok) setDraft(undefined);
   };
-  if (list.data === undefined) return <p role="status">{list.isError ? list.error.message : t('app.loading')}</p>;
+  if (list.data === undefined) {
+    return list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>;
+  }
   const edit = (l: CashLimit) => setDraft({ id: l.id, category: l.category, amount: l.amount.replace('.', ','), action: l.action, from: isoToRo(l.validFrom),
     to: l.validTo == null ? '' : isoToRo(l.validTo), rowVersion: l.rowVersion });
   return (
@@ -364,6 +371,9 @@ function BankSettings() {
     queryKey: keys.bank,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/settings', { signal })),
   });
+  if (query.isError && query.data === undefined) {
+    return <LoadError message={query.error.message} onRetry={() => void query.refetch()} />;
+  }
   return query.data === undefined ? <p role="status" className="muted">{t('app.loading')}</p> : <BankSettingsForm key={JSON.stringify(query.data)} value={query.data} />;
 }
 

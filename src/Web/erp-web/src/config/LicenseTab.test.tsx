@@ -6,11 +6,12 @@ import type { License } from './licenseApi';
 import { LicenseTab } from './LicenseTab';
 
 const upload = vi.fn();
-let current: License;
+const refetch = vi.fn();
+let current: License | undefined;
 
 vi.mock('./licenseApi', async (original) => ({
   ...(await original<typeof import('./licenseApi')>()),
-  useLicense: () => ({ data: current, isError: false }),
+  useLicense: () => (current === undefined ? { data: undefined, isError: true, error: new Error('Serverul nu răspunde.'), refetch } : { data: current, isError: false }),
   licenseApi: { upload: (file: Blob) => upload(file) },
 }));
 
@@ -30,6 +31,8 @@ const sample: License = {
   state: 'Valid',
   clockBehind: false,
   history: [],
+  activeUsers: 42,
+  activeCompanies: 2,
 };
 
 function renderTab() {
@@ -55,7 +58,35 @@ describe('Configurare › Licență', () => {
     expect(screen.getByText('Validă')).toBeInTheDocument();
     expect(screen.getByText('Finanțe și contabilitate')).toHaveClass('on');
     expect(screen.getByText('Vânzări')).toHaveClass('off');
+    expect(screen.getByText('42 din 100')).toBeInTheDocument();
+    expect(screen.getByText('2 din 2')).toBeInTheDocument();
+    expect(screen.queryByText(/La limită/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('avertizează de la 90% din utilizatori', () => {
+    current = { ...sample, activeUsers: 90 };
+    renderTab();
+
+    expect(screen.getByText(/Utilizatori activi: 90 din 100/)).toBeInTheDocument();
+  });
+
+  it('eroarea de încărcare are „Reîncearcă”', () => {
+    current = undefined;
+    renderTab();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Serverul nu răspunde.');
+    fireEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuză în browser un fișier prea mare, fără să-l trimită', async () => {
+    renderTab();
+
+    fireEvent.change(screen.getByLabelText('Fișierul de licență (.lic)'), { target: { files: [new File([new Uint8Array(200 * 1024)], 'a.lic')] } });
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('o licență are câteva sute de octeți'));
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it('avertizează când ceasul serverului e în urmă', () => {

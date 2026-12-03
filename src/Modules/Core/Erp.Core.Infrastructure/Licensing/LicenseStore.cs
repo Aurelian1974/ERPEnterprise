@@ -42,6 +42,10 @@ public sealed class LicenseStore(IDbSession session) : ILicenseStore
             DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc)))];
     }
 
+    public Task<LicenseUsage> GetUsageAsync(CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<LicenseUsage>(new CommandDefinition("core.usp_InstallationLicense_Usage", null,
+            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
     private sealed record SavedRow(int Id, string LicenseId, DateTime? ValidUntil);
 
     private sealed record HistoryRow(int Id, string LicenseId, string KeyId, string CustomerName, int LimitCompanies, DateTime IssuedDate,

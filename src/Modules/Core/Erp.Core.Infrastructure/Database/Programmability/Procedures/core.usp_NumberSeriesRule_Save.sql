@@ -14,7 +14,8 @@ CREATE OR ALTER PROCEDURE core.usp_NumberSeriesRule_Save
 AS
 BEGIN
     -- Regula de alegere a seriei (02.01, 3.6 punctul 16). Prefixul trebuie sa fie al unei serii a firmei pentru acelasi tip de
-    -- document (din orice an), ca regula sa aiba o tinta. Punctul de lucru si locatia sunt ale firmei (cheile compuse).
+    -- document (din orice an), ca regula sa aiba o tinta. Punctul de lucru si locatia sunt ale firmei (cheile compuse), utilizatorul
+    -- are acces la firma.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -27,6 +28,10 @@ BEGIN
         THROW 50021, N'Punctul de lucru nu este al firmei.', 1;
     IF @LocationId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Location WHERE Id = @LocationId AND CompanyId = @CompanyId)
         THROW 50021, N'Locația nu este a firmei.', 1;
+    -- Utilizatorul conditiei: activ si cu un rol care acopera firma (aceeasi lista ca in usp_NumberSeriesRule_List).
+    IF @UserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.[User] AS u WHERE u.Id = @UserId AND u.IsActive = 1 AND u.Id <> 1
+                                           AND EXISTS (SELECT 1 FROM core.fn_AssignmentScope(@UserId) AS s WHERE s.CompanyId = @CompanyId))
+        THROW 50021, N'Utilizatorul nu este activ sau nu are acces la firmă.', 1;
 
     IF @Id IS NULL
     BEGIN

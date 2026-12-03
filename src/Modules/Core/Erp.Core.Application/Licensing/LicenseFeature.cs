@@ -15,6 +15,19 @@ public interface ILicenseSnapshot
     DateOnly ReferenceDate { get; }
 }
 
+/// <summary>Starea licentei dupa 02.01, 4.4: avertizare cu 30 de zile inainte, gratie 15 zile dupa expirare, apoi doar citire.</summary>
+public static class LicenseStates
+{
+    public const int ExpiringSoonDays = 30;
+    public const int GraceDays = 15;
+
+    public static LicenseState For(DateOnly? validUntil, DateOnly referenceDate) => validUntil is not { } until ? LicenseState.Valid
+        : referenceDate > until.AddDays(GraceDays) ? LicenseState.ReadOnly
+        : referenceDate > until ? LicenseState.Grace
+        : referenceDate > until.AddDays(-ExpiringSoonDays) ? LicenseState.ExpiringSoon
+        : LicenseState.Valid;
+}
+
 /// <summary>Cererea de reincarcare a licentei dupa o modificare (08, 4.3 pasul 2).</summary>
 public interface ILicenseRefresh
 {
@@ -31,14 +44,23 @@ public interface ILicenseStore
     Task<int> SaveAsync(byte[] file, License license, byte keyId, int userId, CancellationToken ct);
 
     Task<IReadOnlyList<LicenseHistoryItem>> ListAsync(CancellationToken ct);
+
+    /// <summary>Ce consuma instalarea din limitele licentei (core.usp_InstallationLicense_Usage).</summary>
+    Task<LicenseUsage> GetUsageAsync(CancellationToken ct);
 }
+
+/// <summary>Utilizatorii activi (fara conturile de sistem, ca la limita din usp_User_Save) si firmele active.</summary>
+public sealed record LicenseUsage(int ActiveUsers, int ActiveCompanies);
 
 /// <param name="FiscalCodes">CUI-urile, cu prefixul RO doar la afisare (08, 4.1).</param>
 /// <param name="State">Valid, ExpiringSoon, Grace sau ReadOnly (02.01, 4.4).</param>
 /// <param name="ClockBehind">Ceasul serverului e in urma celei mai mari date vazute (08, 4.4).</param>
+/// <param name="ActiveUsers">Utilizatorii activi, fata de limita <paramref name="Users"/> (macheta 07j).</param>
+/// <param name="ActiveCompanies">Firmele active, fata de CUI-urile din licenta (<paramref name="FiscalCodes"/>).</param>
 public sealed record LicenseDto(bool HasLicense, string? LicenseId, string? KeyId, string? CustomerName, IReadOnlyList<string> FiscalCodes,
     IReadOnlyList<string> Modules, int Users, int PayrollEmployees, int PosTerminals, DateOnly? IssuedAt, DateOnly? ValidUntil,
-    DateOnly? UpdatesUntil, string State, bool ClockBehind, IReadOnlyList<LicenseHistoryItem> History);
+    DateOnly? UpdatesUntil, string State, bool ClockBehind, IReadOnlyList<LicenseHistoryItem> History, int ActiveUsers,
+    int ActiveCompanies);
 
 /// <summary>Administrare › Configurare › Licenta (08, 4.1): licenta activa si istoricul.</summary>
 [Module("Core")]
@@ -60,17 +82,24 @@ internal static class LicenseViews
     /// <summary>Un fisier .lic are cateva sute de octeti; limita protejeaza serverul de incarcari mari.</summary>
     public const int MaxFileBytes = 128 * 1024;
 
-    public static LicenseDto From(License? license, byte keyId, ILicenseInfo info, IReadOnlyList<LicenseHistoryItem> history) => license is null
-        ? new LicenseDto(false, null, null, null, [], [], 0, 0, 0, null, null, null, info.State.ToString(), info.ClockBehind, history)
+    /// <summary>Base64 nu trece de 4/3 din octeti; cererea mai mare e refuzata inainte de decodare.</summary>
+    public const int MaxBase64Length = (MaxFileBytes + 2) / 3 * 4;
+
+    public static LicenseDto From(License? license, byte keyId, LicenseState state, bool clockBehind, IReadOnlyList<LicenseHistoryItem> history,
+        LicenseUsage usage) => license is null
+        ? new LicenseDto(false, null, null, null, [], [], 0, 0, 0, null, null, null, state.ToString(), clockBehind, history, usage.ActiveUsers,
+            usage.ActiveCompanies)
         : new LicenseDto(true, license.LicenseId, keyId.ToString(CultureInfo.InvariantCulture), license.CustomerName,
             [.. license.FiscalCodeList.Select(c => "RO" + c)], [.. license.Modules], license.Limits.Users, license.Limits.PayrollEmployees,
-            license.Limits.PosTerminals, license.IssuedAt, license.ValidUntil, license.UpdatesUntil, info.State.ToString(), info.ClockBehind, history);
+            license.Limits.PosTerminals, license.IssuedAt, license.ValidUntil, license.UpdatesUntil, state.ToString(), clockBehind, history,
+            usage.ActiveUsers, usage.ActiveCompanies);
 }
 
 internal sealed class GetLicenseHandler(ILicenseSnapshot snapshot, ILicenseInfo info, ILicenseStore store) : IQueryHandler<GetLicense, LicenseDto>
 {
     public async Task<LicenseDto> Handle(GetLicense request, CancellationToken cancellationToken) =>
-        LicenseViews.From(snapshot.Current, snapshot.KeyId, info, await store.ListAsync(cancellationToken).ConfigureAwait(false));
+        LicenseViews.From(snapshot.Current, snapshot.KeyId, info.State, info.ClockBehind, await store.ListAsync(cancellationToken).ConfigureAwait(false),
+            await store.GetUsageAsync(cancellationToken).ConfigureAwait(false));
 }
 
 internal sealed class UploadLicenseHandler(ILicenseReader reader, ILicenseSnapshot snapshot, ILicenseInfo info, ILicenseStore store,
@@ -78,6 +107,12 @@ internal sealed class UploadLicenseHandler(ILicenseReader reader, ILicenseSnapsh
 {
     public async Task<LicenseDto> Handle(UploadLicense request, CancellationToken cancellationToken)
     {
+        // Fisierul se verifica dupa lungimea textului, nu dupa decodare: o cerere mare nu ajunge sa fie alocata a doua oara.
+        if (string.IsNullOrWhiteSpace(request.FileBase64) || request.FileBase64.Length > LicenseViews.MaxBase64Length)
+        {
+            throw Invalid("Fișierul nu este o licență ERP.");
+        }
+
         byte[] file;
         try
         {
@@ -111,10 +146,9 @@ internal sealed class UploadLicenseHandler(ILicenseReader reader, ILicenseSnapsh
             license.LicenseId, license.CustomerName, license.Companies, license.Modules, license.ValidUntil, license.UpdatesUntil, result.KeyId,
         });
         refresh.RequestRefresh();
-        return LicenseViews.From(license, result.KeyId, info, await store.ListAsync(cancellationToken).ConfigureAwait(false)) with
-        {
-            State = LicenseState.Valid.ToString(),
-        };
+        // Starea licentei noi (poate expira in curand), nu a celei din cache, reincarcata dupa tranzactie.
+        return LicenseViews.From(license, result.KeyId, LicenseStates.For(license.ValidUntil, snapshot.ReferenceDate), info.ClockBehind,
+            await store.ListAsync(cancellationToken).ConfigureAwait(false), await store.GetUsageAsync(cancellationToken).ConfigureAwait(false));
     }
 
     private static ErpValidationException Invalid(string message) =>

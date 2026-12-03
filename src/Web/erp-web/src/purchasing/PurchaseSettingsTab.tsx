@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
-import { ApiError } from '../api/problem';
+import { problemMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { LoadError } from '../components/LoadError';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { t, type TextKey } from '../i18n';
@@ -20,7 +21,9 @@ type NumberKey = 'receiptTolerancePct' | 'underDeliveryAutoClosePct' | 'priceVar
 export function PurchaseSettingsTab({ user }: { readonly user: CurrentUser }) {
   const settings = usePurchaseSettings();
   if (settings.data === undefined) {
-    return <p className="muted" role="status">{settings.isError ? settings.error.message : t('app.loading')}</p>;
+    return settings.isError
+      ? <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} />
+      : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   return <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={user.permissions.includes('Purch.Settings.Manage')} />;
 }
@@ -49,7 +52,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings
       queryClient.setQueryData(purchasingKeys.settings, { ...body, rowVersion: saved.rowVersion });
       notify(t('purch.cfg.saved'));
     } catch (e) {
-      setError(e instanceof ApiError ? [...new Set([...Object.values(e.fieldErrors).flat(), e.message])].join(' · ') : t('common.notSaved'));
+      setError(problemMessage(e));
     } finally {
       setSaving(false);
     }

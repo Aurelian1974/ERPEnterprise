@@ -36,7 +36,7 @@ public sealed class TransactionTypeAdminStore(IDbSession session) : ITransaction
             Mode = (byte)args.Mode, ConsumptionGroup = args.ConsumptionGroup is null ? null : DocumentLinkSql.Ansi(args.ConsumptionGroup, 20),
             args.OverTolerancePct, args.LimitsConsumption, args.AllowManualLines, args.AllowCostCenter, PostingFlags = args.PostingFlagsJson,
             args.DefaultsJson, args.Description, args.IsActive, args.SortOrder, args.SourcesJson, args.RolesJson, args.UsedDocuments, args.RowVersion,
-            UserId = userId,
+            args.ContextCompanyId, UserId = userId,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private sealed record Row(int Id, int? CompanyId, string? CompanyName, string Module, string DocumentType, string Behavior, string Code, string Name,

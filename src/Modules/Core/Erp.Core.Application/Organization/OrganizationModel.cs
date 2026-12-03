@@ -140,11 +140,11 @@ internal static class CompanyScope
         }
     }
 
-    public static void EnsureInstallation(ICurrentContext context)
+    public static void EnsureInstallation(ICurrentContext context, string? message = null)
     {
         if (context.CompanyId != 0)
         {
-            throw Forbidden("Grupurile și firmele noi se administrează la nivelul instalării, de către administrator.");
+            throw Forbidden(message ?? "Grupurile și firmele noi se administrează la nivelul instalării, de către administrator.");
         }
     }
 

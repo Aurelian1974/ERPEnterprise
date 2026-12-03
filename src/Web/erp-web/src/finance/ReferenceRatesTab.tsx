@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -35,7 +36,7 @@ export function ReferenceRatesTab() {
     <section className="card" aria-labelledby="rates-title">
       <h2 id="rates-title">{t('pen.rates')}</h2>
       <p className="muted small">{t('pen.ratesHelp')}</p>
-      {rates.isError && <ErrorBanner message={rates.error.message} />}
+      {rates.isError && <LoadError message={rates.error.message} onRetry={() => void rates.refetch()} />}
       <table className="partner-list cash-list">
         <thead>
           <tr><th scope="col">{t('pen.rateFrom')}</th><th scope="col" className="num">{t('pen.rateValue')}</th><th scope="col" className="num">{t('pen.legalRate')}</th><th /></tr>

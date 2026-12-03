@@ -5,9 +5,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { problemMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner, TextField } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors } from '../components/forms';
@@ -16,7 +17,7 @@ import { t } from '../i18n';
 const settingsKey = ['core', 'settings'] as const;
 
 const schema = z.object({
-  anafVatRegistryUrl: z.string().trim().max(500).refine((value) => {
+  anafVatRegistryUrl: z.string().trim().max(500, t('validation.maxLength', { max: 500 })).refine((value) => {
     try {
       return new URL(value).protocol === 'https:';
     } catch {
@@ -51,7 +52,9 @@ function AnafSettings() {
   const guard = useUnsavedChanges(form.formState.isDirty);
 
   if (data === undefined) {
-    return <p className="muted" role="status">{settings.isError ? t('app.loadError') : t('app.loading')}</p>;
+    return settings.isError
+      ? <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} />
+      : <p className="muted" role="status">{t('app.loading')}</p>;
   }
 
   const submit = form.handleSubmit(async (values) => {
@@ -113,15 +116,24 @@ const smtpKey = ['core', 'settings', 'smtp'] as const;
  */
 function SmtpSettings() {
   const smtp = useQuery({ queryKey: smtpKey, queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/settings/smtp', { signal })) });
-  return smtp.data === undefined ? <p className="muted" role="status">{smtp.isError ? t('app.loadError') : t('app.loading')}</p>
-    : <SmtpForm key={smtp.data.rowVersion ?? 'new'} value={smtp.data} />;
+  if (smtp.data === undefined) {
+    return smtp.isError
+      ? <LoadError message={smtp.error.message} onRetry={() => void smtp.refetch()} />
+      : <p className="muted" role="status">{t('app.loading')}</p>;
+  }
+  return <SmtpForm key={smtp.data.rowVersion ?? 'new'} value={smtp.data} />;
 }
 
 function SmtpForm({ value }: { readonly value: Smtp }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [draft, setDraft] = useState({ host: value.host ?? '', port: value.port, security: value.security, userName: value.userName ?? '', password: '',
-    fromAddress: value.fromAddress ?? '', fromName: value.fromName ?? '', replyTo: value.replyTo ?? '' });
+  const initial = { host: value.host ?? '', port: value.port, security: value.security, userName: value.userName ?? '', password: '',
+    fromAddress: value.fromAddress ?? '', fromName: value.fromName ?? '', replyTo: value.replyTo ?? '' };
+  const [draft, setDraft] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  // Testul trimite cu setarile salvate: cu modificari nesalvate, intai „Salvează”.
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const guard = useUnsavedChanges(dirty);
   const [testTo, setTestTo] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [result, setResult] = useState<string | undefined>();
@@ -130,25 +142,32 @@ function SmtpForm({ value }: { readonly value: Smtp }) {
 
   const save = async () => {
     setError(undefined);
+    setBusy(true);
     try {
       const saved = unwrap(await api.PUT('/api/core/settings/smtp', { body: { host: draft.host, port: draft.port, security: draft.security,
         userName: optional(draft.userName), password: draft.password === '' ? null : draft.password, fromAddress: draft.fromAddress, fromName: optional(draft.fromName),
         replyTo: optional(draft.replyTo), rowVersion: value.rowVersion ?? null } }));
+      guard.markClean();
       queryClient.setQueryData(smtpKey, saved);
       notify(t('common.saved'));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
     }
   };
 
   const test = async () => {
     setError(undefined);
     setResult(undefined);
+    setBusy(true);
     try {
       const sent = unwrap(await api.POST('/api/core/settings/smtp/test', { body: { to: testTo } }));
       setResult(t('settings.smtp.testOk', { to: sent.to, ms: sent.elapsedMilliseconds }));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -180,14 +199,19 @@ function SmtpForm({ value }: { readonly value: Smtp }) {
         <div className="form-body settings-form">
           <ErrorBanner message={error} />
           {result !== undefined && <div className="banner info" role="status">{result}</div>}
+          {dirty && <p className="muted small">{t('settings.smtp.saveFirst')}</p>}
         </div>
         <div className="form-footer">
           <span className="test-email">
             <input className="cell-input" type="email" value={testTo} placeholder={t('settings.smtp.testTo')} aria-label={t('settings.smtp.testTo')}
               onChange={(e) => setTestTo(e.target.value)} />
-            <button type="button" className="btn ghost" disabled={testTo.trim() === ''} onClick={() => void test()}><Mail size={14} aria-hidden="true" /> {t('settings.smtp.test')}</button>
+            <button type="button" className="btn ghost" disabled={busy || dirty || testTo.trim() === ''} title={dirty ? t('settings.smtp.saveFirst') : undefined}
+              onClick={() => void test()}><Mail size={14} aria-hidden="true" /> {t('settings.smtp.test')}</button>
           </span>
-          <div className="actions"><button type="button" className="btn primary" onClick={() => void save()}>{t('common.save')}</button></div>
+          <div className="actions">
+            <button type="button" className="btn ghost" disabled={!dirty} onClick={() => setDraft(initial)}>{t('common.cancel')}</button>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{t('common.save')}</button>
+          </div>
         </div>
       </div>
     </section>

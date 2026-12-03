@@ -9,12 +9,13 @@ CREATE OR ALTER PROCEDURE core.usp_AddressType_Save
 AS
 BEGIN
     -- Tipul de adresa al firmei (02.01, 3.1). Codul tehnic e unic si nu se schimba; tipurile de sistem nu se dezactiveaza.
+    -- Verificarea codului cu UPDLOCK, HOLDLOCK: doua creari simultane nu ajung la eroarea bruta a constrangerii UQ_AddressType_Code.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     IF @Id IS NULL
     BEGIN
-        IF EXISTS (SELECT 1 FROM core.AddressType WHERE Code = @Code)
+        IF EXISTS (SELECT 1 FROM core.AddressType WITH (UPDLOCK, HOLDLOCK) WHERE Code = @Code)
             THROW 50029, N'Există deja un tip de adresă cu acest cod.', 1;
 
         INSERT INTO core.AddressType (Code, Name, SortOrder, IsActive, CreatedBy)

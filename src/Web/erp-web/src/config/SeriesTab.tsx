@@ -7,7 +7,9 @@ import { ColumnDirective, ColumnsDirective, GridComponent, Inject, Sort } from '
 import { z } from 'zod';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, required } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
@@ -62,7 +64,9 @@ export function SeriesTab({ user }: { readonly user: CurrentUser }) {
             </button>
           </div>
         </div>
-        {rows.length === 0 ? (
+        {series.isError ? (
+          <LoadError message={series.error.message} onRetry={() => void series.refetch()} />
+        ) : rows.length === 0 ? (
           <p className="muted">{series.isPending ? t('app.loading') : t('series.empty')}</p>
         ) : (
           <GridComponent dataSource={rows} allowSorting height="auto" rowSelected={(args: { data: NumberSeries }) => setSelected(args.data)}>
@@ -81,7 +85,9 @@ export function SeriesTab({ user }: { readonly user: CurrentUser }) {
         )}
       </section>
       <section className="card detail-card">
-        {selected === undefined || lookups.data === undefined || tree.data === undefined ? (
+        {lookups.isError || tree.isError ? (
+          <LoadError onRetry={() => { void lookups.refetch(); void tree.refetch(); }} />
+        ) : selected === undefined || lookups.data === undefined || tree.data === undefined ? (
           <p className="muted empty-detail">{t('org.selectNode')}</p>
         ) : (
           <SeriesForm
@@ -107,7 +113,7 @@ const format = (prefix: string, year: number, number: number, padding: number) =
 const seriesSchema = z.object({
   documentTypeCode: required,
   branchId: z.number().nullable(),
-  prefix: required.regex(/^[A-Za-z0-9]{1,20}$/, 'Prefixul are 1–20 litere sau cifre.'),
+  prefix: required.regex(/^[A-Za-z0-9]{1,20}$/, t('series.prefixInvalid')),
   year: z.number().int().min(2000).max(2999),
   nextNumber: z.number().int().min(1),
   padding: z.number().int().min(1).max(12),
@@ -137,6 +143,7 @@ function SeriesForm({ companyId, series, documentTypes, branches, onDone }: {
   const closed = series?.closedAt !== null && series?.closedAt !== undefined;
   const used = series !== undefined && series.usedCount > 0;
   const locked = closed || (used && series.isFiscal);
+  const guard = useUnsavedChanges(form.formState.isDirty);
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: orgKeys.series(companyId) });
@@ -146,6 +153,7 @@ function SeriesForm({ companyId, series, documentTypes, branches, onDone }: {
     setError(undefined);
     try {
       await orgApi.saveSeries({ ...values, id: series?.id ?? null, companyId, rowVersion: series?.rowVersion ?? null });
+      guard.markClean();
       await refresh();
       notify(t('common.saved'));
       onDone(undefined);
@@ -163,6 +171,7 @@ function SeriesForm({ companyId, series, documentTypes, branches, onDone }: {
     setError(undefined);
     try {
       await orgApi.closeSeries(companyId, series.id, series.rowVersion);
+      guard.markClean();
       await refresh();
       notify(t('series.closedNotice'));
       onDone(undefined);

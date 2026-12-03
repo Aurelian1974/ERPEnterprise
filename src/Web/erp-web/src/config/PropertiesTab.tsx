@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { LoadError } from '../components/LoadError';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
@@ -26,17 +27,17 @@ export const listTypes: readonly number[] = [5, 6];
 const optionSchema = z.object({
   id: z.number().nullable(),
   code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/, t('property.option.required')),
-  label: required.max(100),
+  label: required.max(100, t('validation.maxLength', { max: 100 })),
   isActive: z.boolean(),
 });
 
 const schema = z
   .object({
-    code: required.regex(/^[A-Za-z][A-Za-z0-9_]{0,29}$/, 'Codul are 1–30 caractere: litere, cifre sau „_”, începând cu literă.'),
-    name: required.max(100),
+    code: required.regex(/^[A-Za-z][A-Za-z0-9_]{0,29}$/, t('property.codeInvalid')),
+    name: required.max(100, t('validation.maxLength', { max: 100 })),
     dataType: z.number().int().min(1).max(7),
     appliesTo: z.number().int().min(1).max(3),
-    section: required.max(50),
+    section: required.max(50, t('validation.maxLength', { max: 50 })),
     sortOrder: z.number().int().min(0).max(9999),
     isRequired: z.boolean(),
     isFilterable: z.boolean(),
@@ -46,7 +47,7 @@ const schema = z
   })
   .superRefine((v, ctx) => {
     if (listTypes.includes(v.dataType) && !v.options.some((o) => o.isActive)) {
-      ctx.addIssue({ code: 'custom', path: ['options'], message: 'O listă are cel puțin o opțiune activă.' });
+      ctx.addIssue({ code: 'custom', path: ['options'], message: t('property.listNeedsOption') });
     }
   });
 type Values = z.infer<typeof schema>;
@@ -106,7 +107,9 @@ export function PropertiesTab() {
           </div>
         </div>
         <h2 id="properties-title" className="sr-only">{t('property.title')}</h2>
-        {visible.length === 0 ? (
+        {definitions.isError ? (
+          <LoadError onRetry={() => void definitions.refetch()} />
+        ) : visible.length === 0 ? (
           <p className="muted">{definitions.isPending ? t('app.loading') : t('property.empty')}</p>
         ) : (
           <table className="simple properties-table">

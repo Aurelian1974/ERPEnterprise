@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../api/problem';
-import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { t } from '../i18n';
 import { AUDIT_PAGE_SIZE, useAuditEntry, useAuditPage, useLoginEvents, type AuditFilter, type LoginEvent } from './auditApi';
 import {
@@ -108,7 +108,7 @@ export function AuditTab() {
             </button>
           )}
         </div>
-        {error !== null && <ErrorBanner message={problem(error)} />}
+        {error !== null && <LoadError message={problem(error)} onRetry={() => void (logins ? loginQuery : audit).refetch()} />}
         {allCompanies === false && <p className="banner dashed small">{t('audit.partialScope')}</p>}
         <div className="matrix-scroll">
           {logins ? (
@@ -241,7 +241,7 @@ function EntryDetail({ id, onRecordHistory }: { readonly id: number; readonly on
   const query = useAuditEntry(id);
   const entry = query.data;
   if (entry === undefined) {
-    return query.isError ? <ErrorBanner message={problem(query.error)} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   const isFirst = entry.entityId != null && entry.previousChanges == null;
   const rows = diffChanges(entry.changes, entry.previousChanges);

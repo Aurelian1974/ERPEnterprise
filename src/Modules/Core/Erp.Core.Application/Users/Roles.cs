@@ -132,10 +132,35 @@ internal sealed class SaveUserPermissionOverridesValidator : AbstractValidator<S
     }
 }
 
-internal sealed class GetRoleMatrixHandler(IRoleStore store, ILicenseInfo license) : IQueryHandler<GetRoleMatrix, RoleMatrixDto>
+/// <summary>
+/// Rolurile sunt ale instalarii (aceleasi pe toate firmele): crearea, modificarea si stergerea lor, ca si exceptiile pe toate firmele,
+/// cer Core.Role.Manage la nivelul instalarii (X-Company-Id: 0, doar rolurile fara firma); o exceptie pe o firma cere dreptul pe acea
+/// firma. Altfel cine are dreptul pe o singura firma si-ar putea extinde, prin rolurile pe care le are, drepturile pe toate firmele
+/// (revizia CFG-09, 03.12.2026).
+/// </summary>
+internal static class RoleScope
+{
+    public const string InstallationOnly =
+        "Rolurile și drepturile pe toate firmele sunt comune instalării și se administrează la nivelul instalării, de către administrator.";
+
+    public static void EnsureCompanyOrInstallation(ICurrentContext context, int? companyId)
+    {
+        if (companyId is { } id)
+        {
+            Organization.CompanyScope.Ensure(context, id);
+        }
+        else
+        {
+            Organization.CompanyScope.EnsureInstallation(context, InstallationOnly);
+        }
+    }
+}
+
+internal sealed class GetRoleMatrixHandler(IRoleStore store, ILicenseInfo license, ICurrentContext context) : IQueryHandler<GetRoleMatrix, RoleMatrixDto>
 {
     public async Task<RoleMatrixDto> Handle(GetRoleMatrix request, CancellationToken cancellationToken)
     {
+        RoleScope.EnsureCompanyOrInstallation(context, request.CompanyId);
         var matrix = await store.GetMatrixAsync(request.CompanyId, cancellationToken).ConfigureAwait(false);
         // Modulele nelicentiate nu apar in matrice (02.01, 11); drepturile lor raman salvate pe roluri.
         return matrix with { Permissions = [.. matrix.Permissions.Where(p => license.IsModuleActive(p.ModuleCode))] };
@@ -157,6 +182,7 @@ internal sealed class SaveRoleHandler(IRoleStore store, ICurrentContext context,
 {
     public async Task<SavedEntity> Handle(SaveRole request, CancellationToken cancellationToken)
     {
+        Organization.CompanyScope.EnsureInstallation(context, RoleScope.InstallationOnly);
         var record = new RoleRecord(request.Id, request.Code.Trim(), request.Name.Trim(), UserRules.Clean(request.Description),
             request.PermissionIds, request.RowVersion);
         var saved = await store.SaveAsync(record, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -165,10 +191,11 @@ internal sealed class SaveRoleHandler(IRoleStore store, ICurrentContext context,
     }
 }
 
-internal sealed class DeleteRoleHandler(IRoleStore store, IAuditScope audit) : ICommandHandler<DeleteRole, bool>
+internal sealed class DeleteRoleHandler(IRoleStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<DeleteRole, bool>
 {
     public async Task<bool> Handle(DeleteRole request, CancellationToken cancellationToken)
     {
+        Organization.CompanyScope.EnsureInstallation(context, RoleScope.InstallationOnly);
         await store.DeleteAsync(request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.Role", request.Id, new { Deleted = true });
         return true;
@@ -185,6 +212,8 @@ internal sealed class SaveUserPermissionOverridesHandler(IRoleStore store, ICurr
         {
             throw ErpException.Conflict("CORE_USER_SELF_ROLES", "Nu vă puteți schimba propriile drepturi; cereți altui administrator.");
         }
+
+        RoleScope.EnsureCompanyOrInstallation(context, request.CompanyId);
 
         var overrides = request.Overrides
             .Select(o => o with { Reason = UserRules.Clean(o.Reason) })

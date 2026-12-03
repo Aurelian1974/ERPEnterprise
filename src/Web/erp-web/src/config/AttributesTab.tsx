@@ -3,6 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { useItemAttributes, variantKeys, type Attribute, type AttributePage } from '../items/variantsApi';
@@ -22,7 +24,7 @@ export function AttributesTab() {
   const query = useItemAttributes();
   const [selected, setSelected] = useState<number | 'new' | undefined>();
   if (query.data === undefined) {
-    return query.isError ? <ErrorBanner message={problem(query.error)} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   const data = query.data;
   const current = typeof selected === 'number' ? data.attributes.find((a) => a.id === selected) : undefined;
@@ -66,6 +68,8 @@ function AttributeForm({ page, attribute, onSaved }: { readonly page: AttributeP
     .map((v) => ({ id: v.id, code: v.code, name: v.name, sortOrder: v.sortOrder, isActive: v.isActive })));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [initial] = useState(() => JSON.stringify([code, name, order, isActive, values]));
+  const guard = useUnsavedChanges(JSON.stringify([code, name, order, isActive, values]) !== initial);
   const set = (index: number, change: Partial<ValueRow>) => setValues(values.map((v, i) => (i === index ? { ...v, ...change } : v)));
 
   const save = async () => {
@@ -77,6 +81,7 @@ function AttributeForm({ page, attribute, onSaved }: { readonly page: AttributeP
       const saved = attribute === undefined
         ? unwrap(await api.POST('/api/core/item-attributes', { body }))
         : unwrap(await api.PUT('/api/core/item-attributes/{id}', { params: { path: { id: attribute.id } }, body }));
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: variantKeys.attributes });
       notify(t('common.saved'));
       onSaved(saved.id);

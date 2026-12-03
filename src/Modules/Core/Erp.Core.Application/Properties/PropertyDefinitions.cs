@@ -75,7 +75,8 @@ internal sealed class SavePropertyDefinitionValidator : AbstractValidator<SavePr
         {
             option.RuleFor(o => o.Code).NotEmpty().Matches("^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$")
                 .WithMessage("Codul opțiunii are 1–30 caractere: litere, cifre, „_” sau „-”.");
-            option.RuleFor(o => o.Label).NotEmpty().WithMessage("Eticheta opțiunii este obligatorie.").MaximumLength(100);
+            option.RuleFor(o => o.Label).NotEmpty().WithMessage("Eticheta opțiunii este obligatorie.").MaximumLength(100)
+                .WithMessage("Eticheta opțiunii are cel mult 100 de caractere.");
         });
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
     }

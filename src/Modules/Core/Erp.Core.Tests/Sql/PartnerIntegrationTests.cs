@@ -337,6 +337,27 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
     }
 
     [Fact]
+    public async Task Existing_partner_address_cannot_move_to_an_inactive_type_but_keeps_its_own()
+    {
+        var partner = await Send(Legal(Code(), "Adrese Inactive SRL", NewFiscalCode(), properties: await Segment()));
+        var delivery = (await Send(new GetOrgLookups())).AddressTypes.Single(t => t.Code == "DELIVERY").Id;
+        // Tipul se configureaza cu Core.Company.Manage (alt context de test): direct in tabel.
+        await using var connection = new SqlConnection(database.ConnectionString);
+        var typeId = await connection.ExecuteScalarAsync<int>(
+            "INSERT INTO core.AddressType (Code, Name, SortOrder, IsActive) OUTPUT INSERTED.Id VALUES (@Code, N'Punct de ridicare', 50, 1);",
+            new { Code = $"TIP_{Guid.NewGuid():N}"[..20].ToUpperInvariant() });
+        var onType = await Send(new SavePartnerAddress(null, partner.Id, typeId, null, "Str. 1", "Cluj-Napoca", "CJ", "RO", null, null, null, false, true, null));
+        var onDelivery = await Send(new SavePartnerAddress(null, partner.Id, delivery, null, "Str. 2", "Cluj-Napoca", "CJ", "RO", null, null, null, false, true, null));
+        await connection.ExecuteAsync("UPDATE core.AddressType SET IsActive = 0 WHERE Id = @typeId;", new { typeId });
+
+        // Adresa de pe tipul dezactivat se poate edita in continuare; alta adresa nu poate trece pe el.
+        await Send(new SavePartnerAddress(onType.Id, partner.Id, typeId, null, "Str. 1A", "Cluj-Napoca", "CJ", "RO", null, null, null, false, true, onType.RowVersion));
+        var moved = await Assert.ThrowsAsync<ErpException>(() =>
+            Send(new SavePartnerAddress(onDelivery.Id, partner.Id, typeId, null, "Str. 2", "Cluj-Napoca", "CJ", "RO", null, null, null, false, true, onDelivery.RowVersion)));
+        Assert.Equal("CORE_INVALID_REFERENCE", moved.Code);
+    }
+
+    [Fact]
     public async Task Addresses_bank_accounts_and_contacts_keep_one_default_and_appear_in_history()
     {
         var partner = await Send(Legal(Code(), "Transport Rapid SRL", NewFiscalCode(), properties: await Segment()));
@@ -465,6 +486,14 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
         Assert.Equal("CORE_ENTITY_IN_USE", typeChange.Code);
         var codeChange = await Assert.ThrowsAsync<ErpException>(() => Send(definition with { Id = saved.Id, Code = code + "Y", RowVersion = used.RowVersion }));
         Assert.Equal("CORE_INVALID_REFERENCE", codeChange.Code);
+
+        // Nici codul unei optiuni existente nu se schimba.
+        var optionCode = await Assert.ThrowsAsync<ErpException>(() => Send(definition with
+        {
+            Id = saved.Id, RowVersion = used.RowVersion,
+            Options = [new(north.Id, "NORDVEST", north.Label, north.SortOrder, true), new(used.Options[1].Id, "SUD", "Sud", 20, true)],
+        }));
+        Assert.Equal("CORE_INVALID_REFERENCE", optionCode.Code);
 
         // O optiune dezactivata si una noua; definitia dezactivata dispare din fisa partenerului.
         var updated = await Send(definition with

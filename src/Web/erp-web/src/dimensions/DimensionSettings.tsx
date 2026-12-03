@@ -4,6 +4,8 @@ import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { dimensionKeys, useDimensions, type DimensionPage } from './dimensionsApi';
@@ -28,6 +30,8 @@ export function DimensionTypeForm({ type, onDone }: { readonly type: DimensionTy
   const [isActive, setIsActive] = useState(type?.isActive ?? true);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const guard = useUnsavedChanges(code !== (type?.code ?? '') || name !== (type?.name ?? '') || order !== String(type?.sortOrder ?? 100)
+    || isActive !== (type?.isActive ?? true));
 
   const save = async () => {
     setError(undefined);
@@ -39,6 +43,7 @@ export function DimensionTypeForm({ type, onDone }: { readonly type: DimensionTy
       } else {
         unwrap(await api.PUT('/api/core/dimension-types/{code}', { params: { path: { code: type.code } }, body }));
       }
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: dimensionKeys.all });
       notify(t('common.saved'));
       onDone(code);
@@ -120,7 +125,8 @@ export function DimensionCombinations({ page, companyId }: { readonly page: Dime
     <section className="card dimension-combinations" aria-labelledby="dim-comb-title">
       <div className="card-head"><h2 id="dim-comb-title">{t('dimComb.title')}</h2></div>
       <p className="muted small">{t('dimComb.hint')}</p>
-      <ErrorBanner message={error ?? (query.isError ? problem(query.error) : undefined)} />
+      <ErrorBanner message={error} />
+      {query.isError && <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />}
       {query.data !== undefined && query.data.length > 0 && (
         <table className="simple">
           <thead>

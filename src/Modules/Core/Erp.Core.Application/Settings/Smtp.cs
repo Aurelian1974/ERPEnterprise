@@ -97,14 +97,17 @@ internal sealed class SaveSmtpSettingsValidator : AbstractValidator<SaveSmtpSett
 {
     public SaveSmtpSettingsValidator()
     {
-        RuleFor(x => x.Host).NotEmpty().WithMessage("Serverul SMTP este obligatoriu.").MaximumLength(200)
+        RuleFor(x => x.Host).NotEmpty().WithMessage("Serverul SMTP este obligatoriu.").MaximumLength(200).WithMessage("Serverul SMTP are cel mult 200 de caractere.")
             .Must(h => Uri.CheckHostName(h?.Trim()) != UriHostNameType.Unknown).WithMessage("Serverul SMTP nu este un nume de calculator valid.");
-        RuleFor(x => x.Port).InclusiveBetween(1, 65535);
-        RuleFor(x => x.Security).IsInEnum();
-        RuleFor(x => x.UserName).MaximumLength(200);
-        RuleFor(x => x.Password).MaximumLength(500);
+        RuleFor(x => x.Port).InclusiveBetween(1, 65535).WithMessage("Portul este între 1 și 65535.");
+        RuleFor(x => x.Security).IsInEnum().WithMessage("Criptarea conexiunii nu este validă.");
+        RuleFor(x => x.UserName).MaximumLength(200).WithMessage("Utilizatorul are cel mult 200 de caractere.");
+        // Fara criptare, utilizatorul si parola ar circula in clar (NET-17): autentificarea cere STARTTLS sau SSL/TLS.
+        RuleFor(x => x.UserName).Empty().When(x => x.Security == SmtpSecurity.None)
+            .WithMessage("Autentificarea SMTP cere o conexiune criptată (STARTTLS sau SSL/TLS); fără criptare, lăsați utilizatorul gol.");
+        RuleFor(x => x.Password).MaximumLength(500).WithMessage("Parola are cel mult 500 de caractere.");
         RuleFor(x => x.FromAddress).Must(SmtpSettings.IsEmail).WithMessage("Adresa expeditorului nu este validă.");
-        RuleFor(x => x.FromName).MaximumLength(200);
+        RuleFor(x => x.FromName).MaximumLength(200).WithMessage("Numele expeditorului are cel mult 200 de caractere.");
         RuleFor(x => x.ReplyTo).Must(r => string.IsNullOrWhiteSpace(r) || SmtpSettings.IsEmail(r)).WithMessage("Adresa de răspuns nu este validă.");
     }
 }

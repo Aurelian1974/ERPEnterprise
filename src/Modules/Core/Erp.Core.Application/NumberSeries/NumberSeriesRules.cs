@@ -72,7 +72,8 @@ internal sealed class SaveNumberSeriesRuleHandler(INumberSeriesRuleStore store, 
     public async Task<SavedEntity> Handle(SaveNumberSeriesRule request, CancellationToken cancellationToken)
     {
         CompanyScope.Ensure(context, request.CompanyId);
-        var rule = request with { Prefix = request.Prefix.Trim() };
+        // Prefixul ca in serie (PrefixKey), ca lista regulilor sa-l arate la fel.
+        var rule = request with { Prefix = request.Prefix.Trim().ToUpperInvariant() };
         var saved = await store.SaveAsync(rule, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.NumberSeriesRule", saved.Id, new
         {

@@ -78,6 +78,27 @@ public sealed partial class PartnerIntegrationTests
     }
 
     [Fact]
+    public async Task Vat_rate_referenced_by_a_document_of_another_module_keeps_its_percent()
+    {
+        var code = "D" + Random.Shared.Next(100, 999);
+        await Send(new SaveVatRates([new VatRateInput(null, code, "Doc", "9.00", "S", new DateOnly(2028, 1, 1), null, null)]));
+        var rate = (await ItemLookups()).VatRates.Single(v => v.Code == code);
+
+        // Ca o linie de factura de furnizor (purch): o cheie straina catre core.VatRate, fara articol cu cota implicita.
+        await using var connection = new Microsoft.Data.SqlClient.SqlConnection(database.ConnectionString);
+        await Dapper.SqlMapper.ExecuteAsync(connection, """
+            IF OBJECT_ID(N'dbo.TestVatDocumentLine') IS NULL
+                CREATE TABLE dbo.TestVatDocumentLine (Id int IDENTITY PRIMARY KEY, VatRateId int NOT NULL REFERENCES core.VatRate (Id));
+            INSERT INTO dbo.TestVatDocumentLine (VatRateId) VALUES (@Id);
+            """, new { rate.Id });
+
+        var changed = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveVatRates([new VatRateInput(rate.Id, rate.Code, rate.Name, "11.00", "S",
+            rate.ValidFrom, null, rate.RowVersion)])));
+        Assert.Equal("CORE_ENTITY_IN_USE", changed.Code);
+        await Send(new SaveVatRates([new VatRateInput(rate.Id, rate.Code, "Doc redenumită", rate.Percent, "S", rate.ValidFrom, null, rate.RowVersion)]));
+    }
+
+    [Fact]
     public async Task Units_have_unique_unece_codes_and_sets_have_one_base_that_items_follow()
     {
         var unece = "Z" + (char)('A' + Random.Shared.Next(26)) + (char)('A' + Random.Shared.Next(26));

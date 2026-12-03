@@ -16198,6 +16198,10 @@ export interface components {
             state: string;
             clockBehind: boolean;
             history: components["schemas"]["LicenseHistoryItem"][];
+            /** Format: int32 */
+            activeUsers: number;
+            /** Format: int32 */
+            activeCompanies: number;
         };
         LicenseHistoryItem: {
             licenseId: string;

@@ -35,7 +35,7 @@ public sealed record TransactionsPageDto(IReadOnlyList<TransactionAdminDto> Tran
 public sealed record TransactionSaveArgs(int? Id, int? CopiedFromId, int? CompanyId, string Module, string DocumentType, string Behavior, string Code,
     string Name, TransactionMode Mode, string? ConsumptionGroup, decimal OverTolerancePct, bool LimitsConsumption, bool AllowManualLines,
     bool AllowCostCenter, string? PostingFlagsJson, string? DefaultsJson, string? Description, bool IsActive, int SortOrder, string SourcesJson,
-    string RolesJson, int UsedDocuments, byte[]? RowVersion);
+    string RolesJson, int UsedDocuments, byte[]? RowVersion, int ContextCompanyId = 0);
 
 public interface ITransactionTypeAdminStore
 {
@@ -123,6 +123,12 @@ internal sealed class SaveTransactionTypeHandler(
 
     public async Task<SavedEntity> Handle(SaveTransactionType request, CancellationToken cancellationToken)
     {
+        // Firma tranzactiei: toate firmele sau firma curenta; o tranzactie a altei firme nu se vede si nu se modifica de aici.
+        if (request.CompanyId is { } companyId)
+        {
+            CompanyScope.Ensure(context, companyId);
+        }
+
         var behavior = behaviors.Find(request.Behavior)
             ?? throw Invalid("behavior", $"Comportamentul {request.Behavior} nu există în această versiune.");
         if (!string.Equals(behavior.DocumentType, request.DocumentType, StringComparison.Ordinal))
@@ -154,7 +160,7 @@ internal sealed class SaveTransactionTypeHandler(
             behavior.LimitsConsumption, request.AllowManualLines, request.AllowCostCenter,
             request.PostingFlags.Count == 0 ? null : JsonSerializer.Serialize(request.PostingFlags.Distinct(StringComparer.Ordinal)),
             defaults, string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(), request.IsActive, request.SortOrder,
-            JsonSerializer.Serialize(sources, Json), JsonSerializer.Serialize(request.Roles, Json), used, request.RowVersion);
+            JsonSerializer.Serialize(sources, Json), JsonSerializer.Serialize(request.Roles, Json), used, request.RowVersion, context.CompanyId);
         var saved = await store.SaveAsync(args, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.TransactionType", saved.Id, new
         {

@@ -74497,7 +74497,9 @@
           "updatesUntil",
           "state",
           "clockBehind",
-          "history"
+          "history",
+          "activeUsers",
+          "activeCompanies"
         ],
         "type": "object",
         "properties": {
@@ -74578,6 +74580,14 @@
             "items": {
               "$ref": "#/components/schemas/LicenseHistoryItem"
             }
+          },
+          "activeUsers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeCompanies": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

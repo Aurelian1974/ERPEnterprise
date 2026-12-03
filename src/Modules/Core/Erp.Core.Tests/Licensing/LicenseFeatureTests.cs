@@ -81,6 +81,28 @@ public sealed class LicenseFeatureTests : IDisposable
     }
 
     [Fact]
+    public async Task Uploaded_license_reports_its_own_state_and_the_usage()
+    {
+        feature.Usage = new LicenseUsage(86, 2);
+        var expiring = Base64(Sample(new DateOnly(2026, 11, 15), validUntil: new DateOnly(2026, 12, 10)));
+
+        var result = await Sender().Send(new UploadLicense(expiring), Ct);
+
+        Assert.Equal(nameof(LicenseState.ExpiringSoon), result.State);
+        Assert.Equal((100, 2, 86, 2), (result.Users, result.FiscalCodes.Count, result.ActiveUsers, result.ActiveCompanies));
+    }
+
+    [Fact]
+    public async Task Oversized_file_is_refused_before_decoding()
+    {
+        var ex = await Assert.ThrowsAsync<ErpValidationException>(() =>
+            Sender().Send(new UploadLicense(new string('A', LicenseViews.MaxBase64Length + 4)), Ct));
+
+        Assert.Equal(["Fișierul nu este o licență ERP."], ex.Errors["fileBase64"]);
+        Assert.Empty(feature.Saved);
+    }
+
+    [Fact]
     public async Task Upload_is_allowed_when_the_installation_is_read_only()
     {
         license.State = LicenseState.ReadOnly;

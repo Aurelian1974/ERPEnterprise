@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { fileToBase64 } from './bankApi';
@@ -76,7 +77,9 @@ export function OpeningBalancesTab() {
           <button type="button" className="btn primary" disabled={file === undefined || busy} onClick={() => void upload()}>{t('open.upload')}</button>
         </div>
       ) : job.data === undefined ? (
-        <p className="muted" role="status">{job.isError ? job.error.message : t('app.loading')}</p>
+        job.isError
+          ? <LoadError message={job.error.message} onRetry={() => void job.refetch()} />
+          : <p className="muted" role="status">{t('app.loading')}</p>
       ) : (
         <Report job={job.data} busy={busy} run={run} />
       )}

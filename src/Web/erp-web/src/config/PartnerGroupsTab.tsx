@@ -5,14 +5,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ColumnDirective, ColumnsDirective, GridComponent, Inject, Sort } from '@syncfusion/ej2-react-grids';
 import { z } from 'zod';
 import { ErrorBanner, NumberField, SwitchField, TextField } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, code, required } from '../components/forms';
 import { t } from '../i18n';
 import { partnerApi, partnerKeys, usePartnerLookups, type PartnerGroup } from '../partners/partnerApi';
 
 const groupSchema = z.object({
   code,
-  name: required.max(100),
+  name: required.max(100, t('validation.maxLength', { max: 100 })),
   sortOrder: z.number().int().min(0).max(9999),
   isActive: z.boolean(),
 });
@@ -34,7 +36,9 @@ export function PartnerGroupsTab() {
           </button>
         </div>
         <p className="muted">{t('partnerGroup.hint')}</p>
-        {rows.length === 0 ? (
+        {lookups.isError ? (
+          <LoadError onRetry={() => void lookups.refetch()} />
+        ) : rows.length === 0 ? (
           <p className="muted">{lookups.isPending ? t('app.loading') : t('partnerGroup.empty')}</p>
         ) : (
           <GridComponent dataSource={rows} allowSorting height="auto" rowSelected={(args: { data: PartnerGroup }) => setSelected(args.data)}>
@@ -69,11 +73,13 @@ function GroupForm({ group, onDone }: { readonly group: PartnerGroup | undefined
     : { code: group.code, name: group.name, sortOrder: group.sortOrder, isActive: group.isActive };
   const form = useForm<GroupValues>({ resolver: zodResolver(groupSchema) as Resolver<GroupValues>, defaultValues: defaults });
   useEffect(() => form.reset(defaults), [group?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const guard = useUnsavedChanges(form.formState.isDirty);
 
   const submit = form.handleSubmit(async (values) => {
     setError(undefined);
     try {
       await partnerApi.saveGroup({ ...values, id: group?.id ?? null, rowVersion: group?.rowVersion ?? null });
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: partnerKeys.lookups });
       notify(t('common.saved'));
       onDone();

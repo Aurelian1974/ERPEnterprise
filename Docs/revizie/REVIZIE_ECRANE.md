@@ -52,33 +52,33 @@ Pagini Razor din `Erp.Auth` (nu sunt rute React), adăugate la 2026-12-03; texte
 
 | ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
 |---|---|---|---|---|---|---|---|
-| CFG-01 | Serii | `/admin/config/serii` | [SeriesTab](../../src/Web/erp-web/src/config/SeriesTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-02 | Licență | `/admin/config/licenta` | [LicenseTab](../../src/Web/erp-web/src/config/LicenseTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-03 | Tipuri de adrese | `/admin/config/tipuri-adrese` | [AddressTypesTab](../../src/Web/erp-web/src/config/AddressTypesTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-04 | Grupe de parteneri | `/admin/config/grupe-parteneri` | [PartnerGroupsTab](../../src/Web/erp-web/src/config/PartnerGroupsTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-05 | Setări | `/admin/config/setari` | [SettingsTab](../../src/Web/erp-web/src/config/SettingsTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-06 | Proprietăți | `/admin/config/proprietati` | [PropertiesTab](../../src/Web/erp-web/src/config/PropertiesTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-07 | Import | `/admin/config/import` | [ImportTab](../../src/Web/erp-web/src/config/ImportTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-08 | Nomenclatoare | `/admin/config/nomenclatoare` | [NomenclaturesTab](../../src/Web/erp-web/src/config/NomenclaturesTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-09 | Roluri | `/admin/config/roluri` | [RolesTab](../../src/Web/erp-web/src/roles/RolesTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-10 | Cursuri valutare | `/admin/config/cursuri` | [ExchangeRatesTab](../../src/Web/erp-web/src/rates/ExchangeRatesTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-11 | Dimensiuni | `/admin/config/dimensiuni` | [DimensionsTab](../../src/Web/erp-web/src/dimensions/DimensionsTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-12 | Precizie | `/admin/config/precizie` | [PrecisionTab](../../src/Web/erp-web/src/precision/PrecisionTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-13 | Tranzacții | `/admin/config/tranzactii` | [TransactionsTab](../../src/Web/erp-web/src/transactions/TransactionsTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-14 | Audit | `/admin/config/audit` | [AuditTab](../../src/Web/erp-web/src/audit/AuditTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-15 | Dubluri | `/admin/config/dubluri` | [DuplicatesTab](../../src/Web/erp-web/src/config/DuplicatesTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-16 | Atribute variante | `/admin/config/atribute` | [AttributesTab](../../src/Web/erp-web/src/config/AttributesTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-17 | Trezorerie | `/admin/config/finante-trezorerie` | [TreasurySettingsTab](../../src/Web/erp-web/src/finance/TreasurySettingsTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-18 | Rate de referință BNR | `/admin/config/finante-rate-referinta` | [ReferenceRatesTab](../../src/Web/erp-web/src/finance/ReferenceRatesTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-19 | Solduri inițiale | `/admin/config/finante-solduri-initiale` | [OpeningBalancesTab](../../src/Web/erp-web/src/finance/OpeningBalancesTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-20 | Valută | `/admin/config/finante-valuta` | [FxSettingsTab](../../src/Web/erp-web/src/finance/FxSettingsTab.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-21 | Stocuri · Generale | `/admin/config/stocuri-generale` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-22 | Stocuri · Documente | `/admin/config/stocuri-documente` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-23 | Stocuri · Loturi și serii | `/admin/config/stocuri-loturi` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-24 | Stocuri · Clienți | `/admin/config/stocuri-clienti` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-25 | Stocuri · Inventar | `/admin/config/stocuri-inventar` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-26 | Stocuri · Rapoarte și declarații | `/admin/config/stocuri-rapoarte` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
-| CFG-27 | Achiziții · Generale | `/admin/config/achizitii-generale` | [PurchaseSettingsTab](../../src/Web/erp-web/src/purchasing/PurchaseSettingsTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-01 | Serii | `/admin/config/serii` | [SeriesTab](../../src/Web/erp-web/src/config/SeriesTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-01.md) |
+| CFG-02 | Licență | `/admin/config/licenta` | [LicenseTab](../../src/Web/erp-web/src/config/LicenseTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-02.md) |
+| CFG-03 | Tipuri de adrese | `/admin/config/tipuri-adrese` | [AddressTypesTab](../../src/Web/erp-web/src/config/AddressTypesTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-03.md) |
+| CFG-04 | Grupe de parteneri | `/admin/config/grupe-parteneri` | [PartnerGroupsTab](../../src/Web/erp-web/src/config/PartnerGroupsTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-04.md) |
+| CFG-05 | Setări | `/admin/config/setari` | [SettingsTab](../../src/Web/erp-web/src/config/SettingsTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-05.md) |
+| CFG-06 | Proprietăți | `/admin/config/proprietati` | [PropertiesTab](../../src/Web/erp-web/src/config/PropertiesTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-06.md) |
+| CFG-07 | Import | `/admin/config/import` | [ImportTab](../../src/Web/erp-web/src/config/ImportTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-07.md) |
+| CFG-08 | Nomenclatoare | `/admin/config/nomenclatoare` | [NomenclaturesTab](../../src/Web/erp-web/src/config/NomenclaturesTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-08.md) |
+| CFG-09 | Roluri | `/admin/config/roluri` | [RolesTab](../../src/Web/erp-web/src/roles/RolesTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-09.md) |
+| CFG-10 | Cursuri valutare | `/admin/config/cursuri` | [ExchangeRatesTab](../../src/Web/erp-web/src/rates/ExchangeRatesTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-10.md) |
+| CFG-11 | Dimensiuni | `/admin/config/dimensiuni` | [DimensionsTab](../../src/Web/erp-web/src/dimensions/DimensionsTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-11.md) |
+| CFG-12 | Precizie | `/admin/config/precizie` | [PrecisionTab](../../src/Web/erp-web/src/precision/PrecisionTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-12.md) |
+| CFG-13 | Tranzacții | `/admin/config/tranzactii` | [TransactionsTab](../../src/Web/erp-web/src/transactions/TransactionsTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-13.md) |
+| CFG-14 | Audit | `/admin/config/audit` | [AuditTab](../../src/Web/erp-web/src/audit/AuditTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-14.md) |
+| CFG-15 | Dubluri | `/admin/config/dubluri` | [DuplicatesTab](../../src/Web/erp-web/src/config/DuplicatesTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-15.md) |
+| CFG-16 | Atribute variante | `/admin/config/atribute` | [AttributesTab](../../src/Web/erp-web/src/config/AttributesTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-16.md) |
+| CFG-17 | Trezorerie | `/admin/config/finante-trezorerie` | [TreasurySettingsTab](../../src/Web/erp-web/src/finance/TreasurySettingsTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-17.md) |
+| CFG-18 | Rate de referință BNR | `/admin/config/finante-rate-referinta` | [ReferenceRatesTab](../../src/Web/erp-web/src/finance/ReferenceRatesTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-18.md) |
+| CFG-19 | Solduri inițiale | `/admin/config/finante-solduri-initiale` | [OpeningBalancesTab](../../src/Web/erp-web/src/finance/OpeningBalancesTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-19.md) |
+| CFG-20 | Valută | `/admin/config/finante-valuta` | [FxSettingsTab](../../src/Web/erp-web/src/finance/FxSettingsTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-20.md) |
+| CFG-21 | Stocuri · Generale | `/admin/config/stocuri-generale` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-21.md) |
+| CFG-22 | Stocuri · Documente | `/admin/config/stocuri-documente` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-22.md) |
+| CFG-23 | Stocuri · Loturi și serii | `/admin/config/stocuri-loturi` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-23.md) |
+| CFG-24 | Stocuri · Clienți | `/admin/config/stocuri-clienti` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-24.md) |
+| CFG-25 | Stocuri · Inventar | `/admin/config/stocuri-inventar` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-25.md) |
+| CFG-26 | Stocuri · Rapoarte și declarații | `/admin/config/stocuri-rapoarte` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-26.md) |
+| CFG-27 | Achiziții · Generale | `/admin/config/achizitii-generale` | [PurchaseSettingsTab](../../src/Web/erp-web/src/purchasing/PurchaseSettingsTab.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/CFG-27.md) |
 
 <a id="nom"></a>
 ## NOM — Nomenclatoare

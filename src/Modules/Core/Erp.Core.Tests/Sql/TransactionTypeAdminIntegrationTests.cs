@@ -169,13 +169,26 @@ public sealed class TransactionTypeAdminIntegrationTests(DocumentLinkDatabase da
 
         Assert.Equal("CORE_TRANSACTION_DEFAULT_DUPLICATE", (await Refused(() => Send(second))).Code);
         // Alta firma, o tranzactie inactiva sau una fara implicita nu se bat cu prima.
-        await Send(Copy(database.Types["NIR-CF"], Code(), roles: [other], companyId: 6));
+        await Send(Copy(database.Types["NIR-CF"], Code(), roles: [other], companyId: 6), companyId: 6);
         await Send(second with { IsActive = false });
         await Send(Copy(database.Types["NIR-CF"], Code(), roles: [other with { IsDefault = false }], companyId: 5));
         // Prima isi poate muta implicita pe alta tranzactie dupa ce o pierde.
         var firstDto = await Find(first.Id);
         await Send(Update(firstDto, roles: [other with { IsDefault = false }]));
         await Send(Copy(database.Types["NIR-CF"], Code(), roles: [other], companyId: 5));
+    }
+
+    [Fact]
+    public async Task A_transaction_of_another_company_is_neither_created_nor_changed_from_the_current_one()
+    {
+        var foreign = await Send(Copy(database.Types["NIR-CF"], Code(), companyId: 6), companyId: 6);
+        var dto = (await Send(new GetTransactionTypes(), companyId: 6)).Transactions.Single(t => t.Id == foreign.Id);
+
+        Assert.Equal("CORE_FORBIDDEN", (await Refused(() => Send(Copy(database.Types["NIR-CF"], Code(), companyId: 6)))).Code);
+        // Mutata pe „toate firmele” sau copiata din firma 5: tranzactia firmei 6 nu exista pentru firma 5.
+        Assert.Equal("CORE_ENTITY_NOT_FOUND", (await Refused(() => Send(Update(dto, name: "Preluata") with { CompanyId = null }))).Code);
+        Assert.Equal("CORE_ENTITY_NOT_FOUND", (await Refused(() => Send(Copy(foreign.Id, Code())))).Code);
+        Assert.DoesNotContain((await Send(new GetTransactionTypes())).Transactions, t => t.Id == foreign.Id);
     }
 
     [Fact]

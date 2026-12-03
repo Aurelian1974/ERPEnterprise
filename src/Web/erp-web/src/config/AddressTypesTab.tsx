@@ -5,14 +5,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ColumnDirective, ColumnsDirective, GridComponent, Inject, Sort } from '@syncfusion/ej2-react-grids';
 import { z } from 'zod';
 import { ErrorBanner, NumberField, SwitchField, TextField } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, required } from '../components/forms';
 import { t } from '../i18n';
 import { orgApi, orgKeys, useOrgLookups, type AddressType } from '../org/orgApi';
 
 const addressTypeSchema = z.object({
-  code: required.regex(/^[A-Z][A-Z0-9_]{0,29}$/, 'Codul are litere mari, cifre sau „_”, începând cu literă (cel mult 30).'),
-  name: required.max(100),
+  code: required.regex(/^[A-Z][A-Z0-9_]{0,29}$/, t('addressType.codeInvalid')),
+  name: required.max(100, t('validation.maxLength', { max: 100 })),
   sortOrder: z.number().int().min(0).max(9999),
   isActive: z.boolean(),
 });
@@ -37,7 +39,9 @@ export function AddressTypesTab() {
           </button>
         </div>
         <p className="muted">{t('addressType.hint')}</p>
-        {rows.length === 0 ? (
+        {lookups.isError ? (
+          <LoadError onRetry={() => void lookups.refetch()} />
+        ) : rows.length === 0 ? (
           <p className="muted">{lookups.isPending ? t('app.loading') : t('addressType.empty')}</p>
         ) : (
           <GridComponent dataSource={rows} allowSorting height="auto" rowSelected={(args: { data: AddressType }) => setSelected(args.data)}>
@@ -76,11 +80,13 @@ function AddressTypeForm({ type, onDone }: { readonly type: AddressType | undefi
     : { code: type.code, name: type.name, sortOrder: type.sortOrder, isActive: type.isActive };
   const form = useForm<AddressTypeValues>({ resolver: zodResolver(addressTypeSchema) as Resolver<AddressTypeValues>, defaultValues: defaults });
   useEffect(() => form.reset(defaults), [type?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const guard = useUnsavedChanges(form.formState.isDirty);
 
   const submit = form.handleSubmit(async (values) => {
     setError(undefined);
     try {
       await orgApi.saveAddressType({ ...values, id: type?.id ?? null, rowVersion: type?.rowVersion ?? null });
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: orgKeys.lookups });
       notify(t('common.saved'));
       onDone();

@@ -242,6 +242,10 @@ public sealed class FakeLicenseFeature : Erp.Core.Application.Licensing.ILicense
     public Task<IReadOnlyList<Erp.Core.Application.Licensing.LicenseHistoryItem>> ListAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Erp.Core.Application.Licensing.LicenseHistoryItem>>([]);
 
+    public Erp.Core.Application.Licensing.LicenseUsage Usage { get; set; } = new(0, 0);
+
+    public Task<Erp.Core.Application.Licensing.LicenseUsage> GetUsageAsync(CancellationToken ct) => Task.FromResult(Usage);
+
     public void RequestRefresh() => RefreshRequests++;
 }
 

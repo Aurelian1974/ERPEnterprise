@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { moduleName, t, type TextKey } from '../i18n';
@@ -58,9 +59,10 @@ export function RolesTab({ user }: { readonly user: CurrentUser }) {
           <button type="button" className="btn primary" onClick={() => setCreating((n) => n + 1)}>{t('role.new')}</button>
         )}
       </div>
-      {matrix.error !== null && <ErrorBanner message={problem(matrix.error)} />}
+      {matrix.error !== null && matrix.data !== undefined && <ErrorBanner message={problem(matrix.error)} />}
       {matrix.data === undefined ? (
-        <p className="muted">{t('app.loading')}</p>
+        // Fara drept la nivelul instalarii, „Pe rol” si „toate firmele” sunt refuzate (CFG-09): mesajul serverului explica de ce.
+        matrix.isError ? <LoadError message={problem(matrix.error)} onRetry={() => void matrix.refetch()} /> : <p className="muted">{t('app.loading')}</p>
       ) : view === 'role' ? (
         <RolesByRole matrix={matrix.data} creating={creating} />
       ) : (

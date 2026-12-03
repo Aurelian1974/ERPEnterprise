@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 
@@ -80,7 +81,8 @@ export function DuplicatesTab({ user }: { readonly user: CurrentUser }) {
         </div>
       </div>
       <p className="muted small">{t(entity === 1 ? 'dup.hint.partners' : 'dup.hint.items')}</p>
-      <ErrorBanner message={error ?? (query.isError ? problem(query.error) : undefined)} />
+      <ErrorBanner message={error} />
+      {query.isError && <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />}
       {confirm !== undefined && (
         <div className="banner warn" role="alertdialog" aria-label={t('dup.confirmTitle')}>
           <p>{t('dup.confirm', { remove: confirm.removeName, keep: confirm.keepName })}</p>

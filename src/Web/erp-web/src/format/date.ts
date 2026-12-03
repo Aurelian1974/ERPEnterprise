@@ -10,6 +10,11 @@ export function formatLongDate(value: Date): string {
   return text.charAt(0).toLocaleUpperCase('ro-RO') + text.slice(1);
 }
 
+/** Data de azi in fusul Europe/Bucharest, AAAA-LL-ZZ (toISOString da ziua UTC, cu o zi in urma intre 00:00 si 02:00/03:00). */
+export function todayIso(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
+}
+
 /** „15.11.2026”. */
 export function formatDate(value: Date): string {
   return shortDate.format(value);

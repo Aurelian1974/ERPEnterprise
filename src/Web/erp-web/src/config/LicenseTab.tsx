@@ -3,6 +3,7 @@ import { Upload } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { formatDate } from '../format/date';
 import { moduleName, t } from '../i18n';
@@ -11,6 +12,12 @@ import { licenseApi, licenseKeys, useLicense, type License } from './licenseApi'
 /** Toate modulele, in ordinea din licenta (08, 3.2); cele nelicentiate apar gri. */
 const allModules = ['Core', 'Finance', 'Sales', 'Purchasing', 'Inventory', 'Integrations', 'Reporting', 'Wms', 'Tms', 'Manufacturing', 'Hr', 'Pos', 'Construction', 'Crm'];
 
+/** Ca pe server (LicenseViews.MaxFileBytes): un fisier .lic are cateva sute de octeti. */
+const maxFileBytes = 128 * 1024;
+
+/** Avertizarea pentru utilizatori apare de la 90% din limita (macheta 07j). */
+export const nearLimit = (used: number, limit: number) => limit > 0 && used * 10 >= limit * 9;
+
 /** O data calendaristica din API (AAAA-LL-ZZ), afisata in formatul romanesc, fara deplasare de fus orar. */
 const day = (value: string | null) => (value === null ? undefined : formatDate(new Date(`${value}T12:00:00`)));
 
@@ -18,8 +25,12 @@ const day = (value: string | null) => (value === null ? undefined : formatDate(n
 export function LicenseTab() {
   const license = useLicense();
   if (license.data === undefined) {
-    return <p className="muted">{license.isError ? t('app.loadError') : t('app.loading')}</p>;
+    return license.isError
+      ? <LoadError message={license.error.message} onRetry={() => void license.refetch()} />
+      : <p className="muted">{t('app.loading')}</p>;
   }
+  const { activeUsers, activeCompanies, hasLicense } = license.data;
+  const usage = (used: number, limit: number) => (hasLicense ? t('license.usage', { used, limit }) : String(used));
   return (
     <div className="split license">
       <section className="card" aria-labelledby="license-modules">
@@ -35,14 +46,17 @@ export function LicenseTab() {
         <h2>{t('license.limits')}</h2>
         <dl className="kv">
           <dt>{t('license.users')}</dt>
-          <dd>{license.data.users}</dd>
+          <dd>{usage(activeUsers, license.data.users)}</dd>
           <dt>{t('license.companies')}</dt>
-          <dd>{license.data.fiscalCodes.length}</dd>
+          <dd>{usage(activeCompanies, license.data.fiscalCodes.length)}</dd>
           <dt>{t('license.posTerminals')}</dt>
           <dd>{license.data.posTerminals}</dd>
           <dt>{t('license.payrollEmployees')}</dt>
           <dd>{license.data.payrollEmployees}</dd>
         </dl>
+        {hasLicense && nearLimit(activeUsers, license.data.users) && (
+          <div className="banner warn">{t('license.usersNearLimit', { used: activeUsers, limit: license.data.users })}</div>
+        )}
       </section>
       <section className="card detail-card" aria-labelledby="license-current">
         <CurrentLicense license={license.data} />
@@ -62,6 +76,13 @@ function CurrentLicense({ license }: { readonly license: License }) {
     if (file === undefined) {
       return;
     }
+    if (file.size > maxFileBytes) {
+      setError(t('license.fileTooLarge'));
+      if (input.current !== null) {
+        input.current.value = '';
+      }
+      return;
+    }
     setBusy(true);
     setError(undefined);
     try {
@@ -70,7 +91,7 @@ function CurrentLicense({ license }: { readonly license: License }) {
       await queryClient.invalidateQueries({ queryKey: ['core', 'me'] });
       notify(t('license.uploaded', { id: saved.licenseId ?? '' }));
     } catch (e) {
-      const message = e instanceof ApiError ? (e.fieldErrors.fileBase64?.[0] ?? e.message) : t('app.loadError');
+      const message = e instanceof ApiError ? (e.fieldErrors.fileBase64?.[0] ?? e.message) : t('common.notSaved');
       setError(message);
       notify(message, 'error');
     } finally {
@@ -118,10 +139,10 @@ function CurrentLicense({ license }: { readonly license: License }) {
           <table className="simple">
             <thead>
               <tr>
-                <th>{t('license.number')}</th>
-                <th>{t('license.issuedAt')}</th>
-                <th>{t('license.validUntil')}</th>
-                <th>{t('license.loadedAt')}</th>
+                <th scope="col">{t('license.number')}</th>
+                <th scope="col">{t('license.issuedAt')}</th>
+                <th scope="col">{t('license.validUntil')}</th>
+                <th scope="col">{t('license.loadedAt')}</th>
               </tr>
             </thead>
             <tbody>

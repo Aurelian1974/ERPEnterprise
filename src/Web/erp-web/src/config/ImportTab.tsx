@@ -4,9 +4,10 @@ import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { downloadFile, fileToBase64 } from '../api/download';
-import { ApiError, unwrap } from '../api/problem';
+import { problemMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
@@ -66,7 +67,9 @@ export function ImportTab() {
       {jobId === undefined ? (
         <UploadStep key={entity} entity={entity} onEntity={(next) => setParams(next === 'Item' ? { entitate: 'Item' } : {})} onValidated={open} />
       ) : job.data === undefined ? (
-        <p className="muted" role="status">{job.isError ? job.error.message : t('app.loading')}</p>
+        job.isError
+          ? <LoadError message={job.error.message} onRetry={() => void job.refetch()} />
+          : <p className="muted" role="status">{t('app.loading')}</p>
       ) : (
         <Report job={job.data} onChanged={open} />
       )}
@@ -138,7 +141,7 @@ function UploadStep({ entity, onEntity, onValidated }: {
         : unwrap(await api.POST('/api/core/import/partners', { body: { fileName: file.name, fileBase64, anafCheck } }));
       onValidated(job);
     } catch (e) {
-      const message = e instanceof ApiError ? (e.fieldErrors.file?.join(' ') ?? e.message) : t('app.loadError');
+      const message = problemMessage(e);
       setError(message);
       notify(message, 'error');
     } finally {

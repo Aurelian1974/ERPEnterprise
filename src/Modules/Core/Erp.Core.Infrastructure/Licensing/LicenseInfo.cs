@@ -5,19 +5,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Erp.Core.Infrastructure.Licensing;
 
-/// <summary>Starea licentei dupa 02.01, 4.4: avertizare cu 30 de zile inainte, gratie 15 zile dupa expirare, apoi doar citire.</summary>
-public static class LicenseStates
-{
-    public const int ExpiringSoonDays = 30;
-    public const int GraceDays = 15;
-
-    public static LicenseState For(DateOnly? validUntil, DateOnly referenceDate) => validUntil is not { } until ? LicenseState.Valid
-        : referenceDate > until.AddDays(GraceDays) ? LicenseState.ReadOnly
-        : referenceDate > until ? LicenseState.Grace
-        : referenceDate > until.AddDays(-ExpiringSoonDays) ? LicenseState.ExpiringSoon
-        : LicenseState.Valid;
-}
-
 /// <summary>
 /// Optiunile licentei pentru Erp.Host. In Development, fara licenta valida, toate modulele sunt active.
 /// LoadFromDatabase = false doar in testele fara baza (licenta ramane cea data de test).

@@ -5,6 +5,7 @@ import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { LoadError } from '../components/LoadError';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 
@@ -49,7 +50,7 @@ export function DefaultDimensionsTab({ source, sourceId, active, canManage }: {
     enabled: active,
   });
   if (query.data === undefined) {
-    return query.isError ? <ErrorBanner message={problem(query.error)} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   return <Editor key={JSON.stringify(query.data.rows)} source={source} sourceId={sourceId} page={query.data} canManage={canManage} />;
 }

@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 
@@ -50,7 +51,10 @@ export function BankProfiles() {
   const run = useRun();
   const [error, setError] = useState<string | undefined>();
   if (profiles.data === undefined || accounts.data === undefined) {
-    return <p role="status" className="muted">{t('app.loading')}</p>;
+    const failed = profiles.isError ? profiles : accounts.isError ? accounts : undefined;
+    return failed !== undefined
+      ? <LoadError message={failed.error?.message ?? t('app.loadError')} onRetry={() => { void profiles.refetch(); void accounts.refetch(); }} />
+      : <p role="status" className="muted">{t('app.loading')}</p>;
   }
   const assign = async (accountId: number, profileId: number | null, folder: string | null) =>
     setError(await run(async () => unwrap(await api.PUT('/api/finance/treasury-accounts/{id}/bank-format', {
@@ -169,7 +173,9 @@ export function CardAcquirers() {
   const [draft, setDraft] = useState<{ id: number | null; code: string; name: string; iban: string; isActive: boolean; rowVersion: string | null }>(
     { id: null, code: '', name: '', iban: '', isActive: true, rowVersion: null });
   if (list.data === undefined) {
-    return <p role="status" className="muted">{t('app.loading')}</p>;
+    return list.isError
+      ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
+      : <p role="status" className="muted">{t('app.loading')}</p>;
   }
   const edit = (a: Acquirer) => setDraft({ id: a.id, code: a.code, name: a.name, iban: a.counterpartyIban ?? '', isActive: a.isActive, rowVersion: a.rowVersion });
   const save = async () => {

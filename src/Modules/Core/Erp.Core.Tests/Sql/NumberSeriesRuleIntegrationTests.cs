@@ -21,6 +21,10 @@ public sealed partial class OrganizationIntegrationTests
         var unknownPrefix = await Assert.ThrowsAsync<ErpException>(() =>
             Send(new SaveNumberSeriesRule(null, companyId, "Sales.Invoice", 10, null, null, null, 3, "NUEXISTA", true, null), companyId));
         Assert.Equal("CORE_INVALID_REFERENCE", unknownPrefix.Code);
+        // Utilizatorul conditiei trebuie sa aiba acces la firma (contul de sistem nu are).
+        var foreignUser = await Assert.ThrowsAsync<ErpException>(() =>
+            Send(new SaveNumberSeriesRule(null, companyId, "Sales.Invoice", 10, 1, null, null, null, "EXP", true, null), companyId));
+        Assert.Equal("CORE_INVALID_REFERENCE", foreignUser.Code);
         await Send(new SaveNumberSeriesRule(null, companyId, "Sales.Invoice", 10, null, null, null, (byte)PartnerScope.NonEu, "exp", true, null), companyId);
 
         Assert.Equal("EXD-2026-000001", (await NextInTransactionAsync(companyId, date)).Formatted);
@@ -38,6 +42,6 @@ public sealed partial class OrganizationIntegrationTests
         Assert.Equal(["EXD-2026-000003", "EXP-2026-000003"], options.Series.Select(o => o.NextFormatted).Order());
         Assert.Equal(export.Id, options.ProposedSeriesId);
         var rules = await Send(new ListNumberSeriesRules(companyId), companyId);
-        Assert.Equal(("exp", (byte?)3), (rules.Rules.Single().Prefix, rules.Rules.Single().PartnerScope));
+        Assert.Equal(("EXP", (byte?)3), (rules.Rules.Single().Prefix, rules.Rules.Single().PartnerScope));
     }
 }

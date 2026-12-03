@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { forCompany, problemMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
@@ -14,14 +15,6 @@ type Rule = components['schemas']['NumberSeriesRuleDto'];
 type RulePage = components['schemas']['NumberSeriesRulePageDto'];
 
 const rulesKey = (companyId: number) => ['core', 'number-series-rules', companyId] as const;
-
-function problem(error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error ? error.message : t('app.loadError');
-  }
-  const messages = Object.values(error.fieldErrors).flat();
-  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
-}
 
 /** Textul conditiilor unei reguli („Utilizator: Ion Popescu · Partener: non-UE”). */
 export function ruleConditions(rule: Pick<Rule, 'userName' | 'branchName' | 'locationName' | 'partnerScope'>): string {
@@ -46,7 +39,7 @@ export function SeriesRules({ companyId, series, tree, documentTypes }: {
 }) {
   const query = useQuery({
     queryKey: rulesKey(companyId),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/companies/{companyId}/number-series-rules', { params: { path: { companyId } }, signal })),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/companies/{companyId}/number-series-rules', { params: { path: { companyId } }, signal, ...forCompany(companyId) })),
   });
   const [selected, setSelected] = useState<Rule | 'new' | undefined>();
 
@@ -57,7 +50,7 @@ export function SeriesRules({ companyId, series, tree, documentTypes }: {
         <button type="button" className="btn ghost small" onClick={() => setSelected('new')}>{t('seriesRule.add')}</button>
       </div>
       <p className="muted small">{t('seriesRule.hint')}</p>
-      {query.isError && <ErrorBanner message={problem(query.error)} />}
+      {query.isError && <LoadError message={problemMessage(query.error, t('app.loadError'))} onRetry={() => void query.refetch()} />}
       {query.data !== undefined && query.data.rules.length === 0 && <p className="muted">{t('seriesRule.empty')}</p>}
       {query.data !== undefined && query.data.rules.length > 0 && (
         <table className="simple dim-table">
@@ -91,6 +84,9 @@ export function SeriesRules({ companyId, series, tree, documentTypes }: {
   );
 }
 
+const documentTypeInitial = (rule: Rule | undefined, documentTypes: readonly { value: string }[]) =>
+  rule?.documentTypeCode ?? documentTypes[0]?.value ?? '';
+
 function RuleForm({ companyId, page, rule, series, tree, documentTypes, onDone }: {
   readonly companyId: number;
   readonly page: RulePage;
@@ -102,7 +98,7 @@ function RuleForm({ companyId, page, rule, series, tree, documentTypes, onDone }
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [documentType, setDocumentType] = useState(rule?.documentTypeCode ?? documentTypes[0]?.value ?? '');
+  const [documentType, setDocumentType] = useState(documentTypeInitial(rule, documentTypes));
   const [priority, setPriority] = useState(String(rule?.priority ?? 10));
   const [userId, setUserId] = useState<number | null>(rule?.userId ?? null);
   const [branchId, setBranchId] = useState<number | null>(rule?.branchId ?? null);
@@ -112,7 +108,14 @@ function RuleForm({ companyId, page, rule, series, tree, documentTypes, onDone }
   const [isActive, setIsActive] = useState(rule?.isActive ?? true);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const guard = useUnsavedChanges(true);
+  const initial = JSON.stringify([documentTypeInitial(rule, documentTypes), String(rule?.priority ?? 10), rule?.userId ?? null, rule?.branchId ?? null,
+    rule?.locationId ?? null, rule?.partnerScope ?? null, rule?.prefix.toUpperCase() ?? '', rule?.isActive ?? true]);
+  const dirty = JSON.stringify([documentType, priority, userId, branchId, locationId, scope, prefix, isActive]) !== initial;
+  const guard = useUnsavedChanges(dirty);
+  // Utilizatorul unei reguli existente care nu mai e in lista (inactiv sau fara acces la firma) ramane vizibil, ca sa poata fi schimbat.
+  const users = rule?.userId == null || page.users.some((u) => u.id === rule.userId)
+    ? page.users
+    : [...page.users, { id: rule.userId, displayName: rule.userName ?? `#${rule.userId}` }];
   // Prefixele seriilor firmei pentru tipul ales (din orice an), ca regula sa aiba o tinta.
   const prefixes = [...new Set(series.filter((s) => s.documentTypeCode === documentType).map((s) => s.prefix.toUpperCase()))].sort();
   const number = (v: string) => (v === '' ? null : Number(v));
@@ -126,16 +129,16 @@ function RuleForm({ companyId, page, rule, series, tree, documentTypes, onDone }
         prefix, isActive, rowVersion: rule?.rowVersion ?? null,
       };
       if (rule === undefined) {
-        unwrap(await api.POST('/api/core/companies/{companyId}/number-series-rules', { params: { path: { companyId } }, body }));
+        unwrap(await api.POST('/api/core/companies/{companyId}/number-series-rules', { params: { path: { companyId } }, body, ...forCompany(companyId) }));
       } else {
-        unwrap(await api.PUT('/api/core/companies/{companyId}/number-series-rules/{id}', { params: { path: { companyId, id: rule.id } }, body }));
+        unwrap(await api.PUT('/api/core/companies/{companyId}/number-series-rules/{id}', { params: { path: { companyId, id: rule.id } }, body, ...forCompany(companyId) }));
       }
       guard.markClean();
       await queryClient.invalidateQueries({ queryKey: rulesKey(companyId) });
       notify(t('common.saved'));
       onDone();
     } catch (e) {
-      setError(problem(e));
+      setError(problemMessage(e));
     } finally {
       setBusy(false);
     }
@@ -166,7 +169,7 @@ function RuleForm({ companyId, page, rule, series, tree, documentTypes, onDone }
           <span className="label">{t('seriesRule.user')}</span>
           <select className="cell-input" value={userId ?? ''} onChange={(e) => setUserId(number(e.target.value))}>
             <option value="">{t('seriesRule.any')}</option>
-            {page.users.map((u) => <option key={u.id} value={u.id}>{u.displayName}</option>)}
+            {users.map((u) => <option key={u.id} value={u.id}>{u.displayName}</option>)}
           </select>
         </label>
         <label className="field">

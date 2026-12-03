@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
@@ -80,7 +81,7 @@ export function DimensionsTab({ user }: { readonly user: CurrentUser }) {
             {t('dim.inactive')}
           </button>
         </div>
-        {query.isError && <ErrorBanner message={problem(query.error)} />}
+        {query.isError && <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />}
         <div className="matrix-scroll">
           <table className="simple dim-table">
             <thead>

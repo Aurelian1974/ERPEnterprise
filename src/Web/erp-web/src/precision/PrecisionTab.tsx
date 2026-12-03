@@ -3,6 +3,7 @@ import { Lock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
@@ -28,7 +29,9 @@ export function PrecisionTab() {
   const [selected, setSelected] = useState<number | 'new' | undefined>();
   const data = query.data;
   if (data === undefined) {
-    return <p className="muted" role="status">{query.isError ? problem(query.error) : t('app.loading')}</p>;
+    return query.isError
+      ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+      : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   const policy = selected === 'new' ? undefined : data.policies.find((p) => p.id === (selected ?? data.policies[0]?.id));
 

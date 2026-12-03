@@ -7,6 +7,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
+import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
@@ -60,7 +62,9 @@ export function NomenclaturesTab() {
       </nav>
       <section className="card nom-body">
         {data === undefined ? (
-          <p className="muted" role="status">{lookups.isError ? t('app.loadError') : t('app.loading')}</p>
+          lookups.isError
+            ? <LoadError message={lookups.error.message} onRetry={() => void lookups.refetch()} />
+            : <p className="muted" role="status">{t('app.loading')}</p>
         ) : list === 'vat' ? (
           <VatRatesEditor key={JSON.stringify(data.vatRates.map((v) => v.rowVersion))} rates={data.vatRates} />
         ) : list === 'units' ? (
@@ -75,19 +79,22 @@ export function NomenclaturesTab() {
   );
 }
 
-/** Erorile pe randuri ale salvarii in tabel („rows[2].percent”) ca mesaje „Randul 3: …”. */
-function rowErrors(error: unknown): string | undefined {
+/**
+ * Erorile pe randuri ale salvarii in tabel („rows[2].percent”) ca mesaje „Randul N: …”. Serverul numara doar randurile trimise (cele
+ * modificate); `rowNumber` le traduce in numarul randului din tabel.
+ */
+function rowErrors(error: unknown, rowNumber: (sentIndex: number) => number): string | undefined {
   if (!(error instanceof ApiError)) {
     return error instanceof Error ? error.message : t('app.loadError');
   }
   const messages = Object.entries(error.fieldErrors).map(([field, list]) => {
     const match = /^rows\[(\d+)\]/.exec(field);
-    return match === null ? list.join(' ') : t('nom.invalidRow', { row: Number(match[1]) + 1, message: list.join(' ') });
+    return match === null ? list.join(' ') : t('nom.invalidRow', { row: rowNumber(Number(match[1])), message: list.join(' ') });
   });
   return messages.length === 0 ? error.message : messages.join(' · ');
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 
 interface VatRow {
   readonly key: string;
@@ -152,7 +159,7 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
       await queryClient.invalidateQueries({ queryKey: itemKeys.lookups });
       notify(t('common.saved'));
     } catch (e) {
-      const message = rowErrors(e);
+      const message = rowErrors(e, (i) => { const row = changed[i]; return row === undefined ? i + 1 : rows.indexOf(row) + 1; });
       setError(message);
       notify(message ?? t('common.notSaved'), 'error');
     } finally {
@@ -275,7 +282,7 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
       await queryClient.invalidateQueries({ queryKey: itemKeys.lookups });
       notify(t('common.saved'));
     } catch (e) {
-      const message = rowErrors(e);
+      const message = rowErrors(e, (i) => { const row = changed[i]; return row === undefined ? i + 1 : rows.indexOf(row) + 1; });
       setError(message);
       notify(message ?? t('common.notSaved'), 'error');
     } finally {
@@ -336,7 +343,7 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
 
 const setSchema = z.object({
   code: required.regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/, t('validation.code')),
-  name: required.max(100),
+  name: required.max(100, t('validation.maxLength', { max: 100 })),
   isActive: z.boolean(),
   lines: z.array(z.object({
     uomId: z.number().int().min(1, t('common.required')),
@@ -348,7 +355,7 @@ const setSchema = z.object({
   })).min(1),
 }).superRefine((v, ctx) => {
   if (v.lines.filter((l) => l.isBase).length !== 1) {
-    ctx.addIssue({ code: 'custom', path: ['lines'], message: 'Setul are exact o UM de bază, cu factorul 1.' });
+    ctx.addIssue({ code: 'custom', path: ['lines'], message: t('nom.set.oneBase') });
   }
   v.lines.forEach((l, i) => {
     const factor = Number(l.factorToBase.trim().replace(',', '.'));
@@ -526,7 +533,7 @@ function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; 
 
 const groupSchema = z.object({
   code: codeRule,
-  name: required.max(100),
+  name: required.max(100, t('validation.maxLength', { max: 100 })),
   parentId: z.number().nullable(),
   sortOrder: z.number().int().min(0).max(9999),
   isActive: z.boolean(),

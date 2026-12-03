@@ -130,6 +130,10 @@ public sealed class EmailIntegrationTests(EmailDatabase database) : IClassFixtur
         var invalid = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SaveSmtpSettings("mail.exemplu.ro", 587, SmtpSecurity.StartTls, null, null,
             "nu-e-adresa", null, null, saved.RowVersion)));
         Assert.Contains("fromAddress", invalid.Errors.Keys);
+        // Utilizatorul si parola nu circula in clar: autentificarea cere o conexiune criptata.
+        var plain = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SaveSmtpSettings("mail.exemplu.ro", 25, SmtpSecurity.None, "erp@exemplu.ro", null,
+            "erp@exemplu.ro", null, null, saved.RowVersion)));
+        Assert.Contains("userName", plain.Errors.Keys);
 
         // Parola nu se schimba cand nu se trimite; emailul de test o foloseste decriptata.
         var kept = await Send(new SaveSmtpSettings("mail.exemplu.ro", 465, SmtpSecurity.SslOnConnect, "erp@exemplu.ro", null, "erp@exemplu.ro", null, null,

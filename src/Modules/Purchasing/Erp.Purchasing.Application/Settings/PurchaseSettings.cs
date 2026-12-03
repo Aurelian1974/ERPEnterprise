@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Inventory.Contracts;
 using Erp.Purchasing.Contracts;
 using FluentValidation;
 
@@ -63,11 +64,21 @@ internal sealed class GetPurchaseSettingsHandler(IPurchaseSettingsStore store, I
     }
 }
 
-internal sealed class SavePurchaseSettingsHandler(IPurchaseSettingsStore store, ICurrentContext context, IAuditScope audit)
+internal sealed class SavePurchaseSettingsHandler(IPurchaseSettingsStore store, IWarehouseLookup warehouses, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SavePurchaseSettings, PurchasingSaved>
 {
     public async Task<PurchasingSaved> Handle(SavePurchaseSettings request, CancellationToken cancellationToken)
     {
+        // Gestiunea implicita a receptiei e propusa pe NIR-urile firmei: trebuie sa fie a firmei curente si activa (coloana n-are cheie straina).
+        if (request.DefaultReceiptWarehouseId is { } warehouseId)
+        {
+            var warehouse = await warehouses.GetAsync(warehouseId, cancellationToken).ConfigureAwait(false);
+            if (warehouse is null || warehouse.CompanyId != context.CompanyId || !warehouse.IsActive)
+            {
+                throw new ErpException(ErpErrorKind.Validation, "PURCH_SETTINGS_WAREHOUSE_INVALID", "Gestiunea implicită a recepției nu există în firmă sau este inactivă.");
+            }
+        }
+
         await store.EnsureAsync(context.CompanyId, context.UserId, cancellationToken).ConfigureAwait(false);
         var before = await store.GetAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
         var saved = await store.SaveAsync(context.CompanyId, request, context.UserId, cancellationToken).ConfigureAwait(false);

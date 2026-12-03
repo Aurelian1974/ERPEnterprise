@@ -3,9 +3,11 @@ import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { problemMessage, unwrap } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 import { methodLabel } from './inventoryApi';
 import { PartnerPicker, VariantPicker } from './LotPickers';
@@ -26,7 +28,7 @@ function SettingsCard({ title, children }: {
     setExtras: (patch: Partial<StockSettingsExtras>) => void) => ReactNode;
 }) {
   const settings = useStockSettings();
-  if (settings.data === undefined) return settings.isError ? <ErrorBanner message={settings.error.message} /> : <p className="muted">{t('app.loading')}</p>;
+  if (settings.data === undefined) return settings.isError ? <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} /> : <p className="muted">{t('app.loading')}</p>;
   return <SettingsForm key={settings.data.rowVersion} initial={settings.data} title={title}>{children}</SettingsForm>;
 }
 
@@ -37,18 +39,25 @@ function SettingsForm({ initial, title, children }: {
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [draft, setDraft] = useState<StockSettings>({ ...initial, extras: initial.extras ?? defaultExtras });
+  const [start] = useState<StockSettings>(() => ({ ...initial, extras: initial.extras ?? defaultExtras }));
+  const [draft, setDraft] = useState<StockSettings>(start);
   const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const guard = useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(start));
   const extras = draft.extras ?? defaultExtras;
 
   const save = async () => {
     setError(undefined);
+    setBusy(true);
     try {
       const saved = await saveStockSettings(draft);
+      guard.markClean();
       queryClient.setQueryData(stockConfigKeys.settings, saved);
       notify(t('inv.cfg.saved'));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -57,7 +66,7 @@ function SettingsForm({ initial, title, children }: {
       <h2>{t(title)}</h2>
       {children(draft, (patch) => setDraft({ ...draft, ...patch }), extras, (patch) => setDraft({ ...draft, extras: { ...extras, ...patch } }))}
       <ErrorBanner message={error} />
-      <div className="actions"><button type="button" className="btn primary" onClick={() => void save()}>{t('common.save')}</button></div>
+      <div className="actions"><button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{t('common.save')}</button></div>
     </section>
   );
 }
@@ -98,7 +107,7 @@ export function StockGeneralTab() {
       await queryClient.invalidateQueries({ queryKey: stockConfigKeys.settings });
       notify(t('inv.cfg.saved'));
     } catch (e) {
-      setDischargeError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setDischargeError(problemMessage(e));
     }
   };
 
@@ -144,7 +153,7 @@ export function StockReasonsTab() {
       <div className="node-form">
         <h2 className="form-title">{t('inv.cfg.reasons')}</h2>
         <p className="muted small">{t('inv.cfg.reasonsHelp')}</p>
-        {reasons.isError && <ErrorBanner message={reasons.error.message} />}
+        {reasons.isError && <LoadError message={reasons.error.message} onRetry={() => void reasons.refetch()} />}
         <table className="inline-table">
           <thead>
             <tr>
@@ -196,7 +205,7 @@ export function StockLotsTab() {
       await queryClient.invalidateQueries({ queryKey: stockConfigKeys.configuration });
       notify(t(body.delete ? 'inv.cfg.deleted' : 'inv.cfg.saved'));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setError(problemMessage(e));
     }
   };
 
@@ -218,6 +227,7 @@ export function StockLotsTab() {
         <div className="node-form">
           <h2 className="form-title">{t('inv.cfg.identifiers')}</h2>
           <p className="muted small">{t('inv.cfg.identifiersHelp')}</p>
+          {configuration.isError && <LoadError message={configuration.error.message} onRetry={() => void configuration.refetch()} />}
           <table className="inline-table">
             <thead>
               <tr>
@@ -296,7 +306,7 @@ export function StockCustomersTab() {
       await queryClient.invalidateQueries({ queryKey: stockConfigKeys.configuration });
       notify(t(deleted ? 'inv.cfg.deleted' : 'inv.cfg.saved'));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setError(problemMessage(e));
     }
   };
   const shelf = (body: { partnerId: number; itemId: number | null; itemGroupId: number | null; minRemainingDays: number | null }) =>
@@ -319,6 +329,7 @@ export function StockCustomersTab() {
       <section className="card">
         <div className="node-form">
           <h2 className="form-title">{t('inv.cfg.shelfLife')}</h2>
+          {configuration.isError && <LoadError message={configuration.error.message} onRetry={() => void configuration.refetch()} />}
           <table className="inline-table">
             <thead>
               <tr>
@@ -445,7 +456,7 @@ export function StockReportsTab() {
       setDraft(undefined);
       notify(t('inv.cfg.saved'));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setError(problemMessage(e));
     }
   };
   const edit = (i: number, patch: Partial<AgingBucketInput>) => setDraft(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -465,6 +476,7 @@ export function StockReportsTab() {
       <section className="card settings-form">
         <h2>{t('inv.cfg.agingBuckets')}</h2>
         <p className="muted small">{t('inv.cfg.agingHelp')}</p>
+        {buckets.isError && <LoadError message={buckets.error.message} onRetry={() => void buckets.refetch()} />}
         <table className="inline-table">
           <thead>
             <tr>

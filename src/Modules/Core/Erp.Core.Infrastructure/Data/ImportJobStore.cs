@@ -6,8 +6,11 @@ using Erp.Core.Contracts;
 
 namespace Erp.Core.Infrastructure.Data;
 
-/// <summary>Joburile de import si cautarea partenerilor existenti prin core.usp_ImportJob_* si core.usp_Partner_FindForImport (NET-06).</summary>
-public sealed class ImportJobStore(IDbSession session) : IImportJobStore
+/// <summary>
+/// Joburile de import si cautarea partenerilor existenti prin core.usp_ImportJob_* si core.usp_Partner_FindForImport (NET-06). Citirea si lista
+/// privesc doar joburile firmei curente: raportul si randurile unui import al altei firme nu se vad si nu se confirma de aici.
+/// </summary>
+public sealed class ImportJobStore(IDbSession session, ICurrentContext context) : IImportJobStore
 {
     public Task<SavedEntity> CreateAsync(NewImportJob job, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<SavedEntity>(Command("core.usp_ImportJob_Create", new
@@ -19,7 +22,7 @@ public sealed class ImportJobStore(IDbSession session) : IImportJobStore
     public async Task<ImportJobRecord?> GetAsync(int id, bool forUpdate, bool withData, CancellationToken ct)
     {
         var row = await session.Connection.QuerySingleOrDefaultAsync<Row>(Command("core.usp_ImportJob_Get",
-            new { Id = id, ForUpdate = forUpdate, WithData = withData }, ct)).ConfigureAwait(false);
+            new { Id = id, ForUpdate = forUpdate, WithData = withData, context.CompanyId }, ct)).ConfigureAwait(false);
         return row is null ? null : new ImportJobRecord(row.ToDto(), row.CompanyId, row.ErrorReport, row.Payload);
     }
 
@@ -31,7 +34,7 @@ public sealed class ImportJobStore(IDbSession session) : IImportJobStore
 
     public async Task<IReadOnlyList<ImportJobDto>> ListAsync(string? entityType, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<Row>(Command("core.usp_ImportJob_List",
-            new { EntityType = entityType is null ? null : Ansi(entityType), Top = 20 }, ct)).ConfigureAwait(false)).Select(r => r.ToDto())];
+            new { EntityType = entityType is null ? null : Ansi(entityType), Top = 20, context.CompanyId }, ct)).ConfigureAwait(false)).Select(r => r.ToDto())];
 
     public async Task<IReadOnlyList<ExistingPartner>> FindPartnersAsync(IReadOnlyList<(int Row, string? Code, string? FiscalCode)> keys, CancellationToken ct)
     {

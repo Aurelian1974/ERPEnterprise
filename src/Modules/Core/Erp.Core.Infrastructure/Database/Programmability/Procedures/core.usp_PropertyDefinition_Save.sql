@@ -68,17 +68,21 @@ BEGIN
                AND NOT EXISTS (SELECT 1 FROM core.PropertyOption AS p WHERE p.Id = o.Id AND p.PropertyDefinitionId = @Id))
         THROW 50021, N'O opțiune nu aparține acestei proprietăți.', 1;
 
+    -- Codul unei optiuni existente nu se schimba (importurile si filtrele o gasesc dupa cod), ca si codul proprietatii.
+    IF EXISTS (SELECT 1 FROM @Options AS o JOIN core.PropertyOption AS p ON p.Id = o.Id WHERE p.CodeKey <> UPPER(o.Code))
+        THROW 50021, N'Codul unei opțiuni nu se schimbă după creare; dezactivați-o și adăugați alta.', 1;
+
     IF EXISTS (SELECT 1 FROM core.PropertyOption AS p
                JOIN @Options AS o ON UPPER(o.Code) = p.CodeKey AND (o.Id IS NULL OR o.Id <> p.Id)
                WHERE p.PropertyDefinitionId = @Id AND NOT EXISTS (SELECT 1 FROM @Options AS x WHERE x.Id = p.Id))
         THROW 50018, N'Codul opțiunii există deja la această proprietate.', 1;
 
     UPDATE p
-    SET Code = o.Code, Label = o.Label, SortOrder = o.SortOrder, IsActive = o.IsActive, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    SET Label = o.Label, SortOrder = o.SortOrder, IsActive = o.IsActive, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM core.PropertyOption AS p
     JOIN @Options AS o ON o.Id = p.Id
     WHERE p.PropertyDefinitionId = @Id
-      AND (p.Code <> o.Code OR p.Label <> o.Label OR p.SortOrder <> o.SortOrder OR p.IsActive <> o.IsActive);
+      AND (p.Label <> o.Label OR p.SortOrder <> o.SortOrder OR p.IsActive <> o.IsActive);
 
     INSERT INTO core.PropertyOption (PropertyDefinitionId, Code, Label, SortOrder, IsActive, CreatedBy)
     SELECT @Id, o.Code, o.Label, o.SortOrder, o.IsActive, @UserId

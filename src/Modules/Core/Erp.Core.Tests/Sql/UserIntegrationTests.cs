@@ -75,9 +75,9 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private async Task<T> Send<T>(IRequest<T> request, int? userId = null)
+    private async Task<T> Send<T>(IRequest<T> request, int? userId = null, int? companyId = null)
     {
-        using var provider = Services(userId);
+        using var provider = Services(userId, companyId);
         using var scope = provider.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<ISender>().Send(request, Ct);
     }
@@ -85,12 +85,15 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
     /// <summary>Un serviciu al Nucleului (de exemplu IItemCatalog), cu acelasi context ca Send.</summary>
     private async Task<T> Use<TService, T>(Func<TService, Task<T>> action) where TService : notnull
     {
-        using var provider = Services(null);
+        using var provider = Services(null, null);
         using var scope = provider.CreateScope();
         return await action(scope.ServiceProvider.GetRequiredService<TService>());
     }
 
-    private ServiceProvider Services(int? userId)
+    /// <summary>La nivelul instalarii (X-Company-Id: 0): rolurile si drepturile pe toate firmele (revizia CFG-09).</summary>
+    private Task<T> Install<T>(IRequest<T> request, int? userId = null) => Send(request, userId, 0);
+
+    private ServiceProvider Services(int? userId, int? companyId)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -101,7 +104,7 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
         services.AddScoped<IIdentityAccountAdmin, IdentityAccountAdmin>();
         services.AddSingleton<Erp.Core.Application.Partners.IPersonalDataProtector>(
             new Erp.Core.Api.PersonalDataProtector(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()));
-        var context = new FakeContext { UserId = userId ?? database.AdminId, CompanyId = database.CompanyId };
+        var context = new FakeContext { UserId = userId ?? database.AdminId, CompanyId = companyId ?? database.CompanyId };
         context.Permissions.UnionWith([CorePermissions.UserManage, CorePermissions.RoleManage, CorePermissions.EmployeeView, CorePermissions.EmployeeManage,
             CorePermissions.ItemView, CorePermissions.ItemManage, CorePermissions.PartnerView, CorePermissions.PartnerManage,
             CorePermissions.ExchangeRateManageManual, CorePermissions.NomenclatureManage, CorePermissions.DimensionManage, CorePermissions.PrecisionManage,
@@ -144,7 +147,7 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
     {
         // Un administrator de utilizatori doar pe firma A (rol propriu cu Core.User.Manage) si o a doua firma, B.
         var permissionId = await Query<int>("SELECT Id FROM core.Permission WHERE Code = N'Core.User.Manage'");
-        var role = await Send(new SaveRole(null, Unique("UADM"), "Administrator utilizatori firmă", null, [permissionId], null));
+        var role = await Install(new SaveRole(null, Unique("UADM"), "Administrator utilizatori firmă", null, [permissionId], null));
         var otherCompany = await Query<int>("""
             INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
                 DefaultPrecisionPolicyId, IncludeInConsolidation, IsActive, CreatedBy)
@@ -202,7 +205,7 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
         // Un utilizator cu Core.Employee.View / Manage doar pe firma A si o a doua firma, B, cu un angajat.
         var permissions = await Query<int>("SELECT Id FROM core.Permission WHERE Code = N'Core.Employee.View'");
         var manage = await Query<int>("SELECT Id FROM core.Permission WHERE Code = N'Core.Employee.Manage'");
-        var role = await Send(new SaveRole(null, Unique("EADM"), "Personal firmă", null, [permissions, manage], null));
+        var role = await Install(new SaveRole(null, Unique("EADM"), "Personal firmă", null, [permissions, manage], null));
         var otherCompany = await Query<int>("""
             INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
                 DefaultPrecisionPolicyId, IncludeInConsolidation, IsActive, CreatedBy)
@@ -344,19 +347,13 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
         var other = await Send(Employee(await NewEmployee()));
         var admin = await Send(new GetUser(database.AdminId));
 
-        // Alt administrator activ exista doar daca il cream; pana atunci administratorul integrat e ultimul.
-        var activeAdmins = await Query<int>("""
-            SELECT COUNT(*) FROM core.UserRoleAssignment AS a JOIN core.Role AS r ON r.Id = a.RoleId
-            JOIN core.v_UserLoginStatus AS s ON s.UserId = a.UserId
-            WHERE r.Code = N'ADMIN' AND a.CompanyId IS NULL AND s.CanSignIn = 1
-            """);
-        if (activeAdmins == 1)
-        {
-            var deactivate = await Assert.ThrowsAsync<ErpException>(() => Send(UpdateOf(admin) with { IsActive = false }, userId: other.Id));
-            Assert.Equal("CORE_LAST_ADMINISTRATOR", deactivate.Code);
-            var removeRole = await Assert.ThrowsAsync<ErpException>(() => Send(UpdateOf(admin) with { Roles = [] }, userId: other.Id));
-            Assert.Equal("CORE_LAST_ADMINISTRATOR", removeRole.Code);
-        }
+        // Un utilizator fara rol pe instalare nu ajunge la administratorul instalarii (aria administratorului, ADM-02): refuzul vine inaintea
+        // regulii „ultimul administrator” (pastrata in SQL ca a doua aparare). Inainte, ramura depindea de cati administratori lasasera
+        // celelalte teste si picea in functie de ordine.
+        var deactivate = await Assert.ThrowsAsync<ErpException>(() => Send(UpdateOf(admin) with { IsActive = false }, userId: other.Id));
+        Assert.Equal("CORE_USER_OUT_OF_SCOPE", deactivate.Code);
+        var removeRole = await Assert.ThrowsAsync<ErpException>(() => Send(UpdateOf(admin) with { Roles = [] }, userId: other.Id));
+        Assert.Equal("CORE_USER_OUT_OF_SCOPE", removeRole.Code);
 
         var selfDeactivate = await Assert.ThrowsAsync<ErpValidationException>(() => Send(UpdateOf(admin) with { IsActive = false }));
         Assert.Contains("isActive", selfDeactivate.Errors.Keys);
@@ -525,52 +522,73 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
 
     [Fact]
     [Trait("Criteriu", "02.01-8")]
+    public async Task Roles_and_all_company_overrides_are_managed_only_at_installation_level()
+    {
+        // Cu Core.Role.Manage doar pe o firma: rolurile (comune tuturor firmelor) si exceptiile pe toate firmele sunt refuzate.
+        var create = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveRole(null, Unique("FIRMA"), "Rol de firmă", null, [], null)));
+        Assert.Equal(ErpErrorKind.Forbidden, create.Kind);
+        var catalog = await Assert.ThrowsAsync<ErpException>(() => Send(new GetRoleMatrix()));
+        Assert.Equal(ErpErrorKind.Forbidden, catalog.Kind);
+
+        var user = await Send(Employee(await NewEmployee(), roles: []));
+        var allCompanies = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveUserPermissionOverrides(user.Id, null, [])));
+        Assert.Equal(ErpErrorKind.Forbidden, allCompanies.Kind);
+        var otherCompany = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveUserPermissionOverrides(user.Id, database.CompanyId + 100_000, [])));
+        Assert.Equal(ErpErrorKind.Forbidden, otherCompany.Kind);
+
+        // Pe firma curenta, exceptiile si matricea firmei raman permise.
+        await Send(new SaveUserPermissionOverrides(user.Id, database.CompanyId, []));
+        Assert.NotEmpty((await Send(new GetRoleMatrix(database.CompanyId))).Roles);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-8")]
     public async Task Role_save_replaces_permissions_and_system_roles_are_protected()
     {
         var code = Unique("OPV");
-        var saved = await Send(new SaveRole(null, code, "Operatori vânzări", null,
+        var saved = await Install(new SaveRole(null, code, "Operatori vânzări", null,
             [await PermissionId(CorePermissions.PartnerView), await PermissionId(CorePermissions.ItemView)], null));
-        var role = (await Send(new GetRoleMatrix())).Roles.Single(r => r.Id == saved.Id);
+        var role = (await Install(new GetRoleMatrix())).Roles.Single(r => r.Id == saved.Id);
         Assert.Equal(new[] { await PermissionId(CorePermissions.PartnerView), await PermissionId(CorePermissions.ItemView) }.Order(), role.PermissionIds);
 
-        var updated = await Send(new SaveRole(saved.Id, code, "Operatori vânzări", "Facturare",
+        var updated = await Install(new SaveRole(saved.Id, code, "Operatori vânzări", "Facturare",
             [await PermissionId(CorePermissions.PartnerView), await PermissionId(CorePermissions.PartnerManage)], saved.RowVersion));
-        role = (await Send(new GetRoleMatrix())).Roles.Single(r => r.Id == saved.Id);
+        role = (await Install(new GetRoleMatrix())).Roles.Single(r => r.Id == saved.Id);
         Assert.Equal(new[] { await PermissionId(CorePermissions.PartnerView), await PermissionId(CorePermissions.PartnerManage) }.Order(), role.PermissionIds);
         Assert.Equal("Facturare", role.Description);
 
-        var stale = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveRole(saved.Id, code, "Alt nume", null, [], saved.RowVersion)));
+        var stale = await Assert.ThrowsAsync<ErpException>(() => Install(new SaveRole(saved.Id, code, "Alt nume", null, [], saved.RowVersion)));
         Assert.Equal(CoreErrorCodes.ConcurrencyConflict, stale.Code);
-        var duplicate = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveRole(null, code.ToLowerInvariant(), "Dublură", null, [], null)));
+        var duplicate = await Assert.ThrowsAsync<ErpException>(() => Install(new SaveRole(null, code.ToLowerInvariant(), "Dublură", null, [], null)));
         Assert.Equal("CORE_DUPLICATE_CODE", duplicate.Code);
 
-        var matrix = await Send(new GetRoleMatrix());
+        var matrix = await Install(new GetRoleMatrix());
         var admin = matrix.Roles.Single(r => r.Code == "ADMIN");
         Assert.True(admin.HasAllPermissions);
-        var adminChange = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveRole(admin.Id, "ADMIN", admin.Name, null, [], admin.RowVersion)));
+        var adminChange = await Assert.ThrowsAsync<ErpException>(() => Install(new SaveRole(admin.Id, "ADMIN", admin.Name, null, [], admin.RowVersion)));
         Assert.Equal("CORE_ROLE_PROTECTED", adminChange.Code);
         var standard = matrix.Roles.Single(r => r.Code == "STANDARD");
         var codeChange = await Assert.ThrowsAsync<ErpException>(() =>
-            Send(new SaveRole(standard.Id, "STANDARD2", standard.Name, null, standard.PermissionIds, standard.RowVersion)));
+            Install(new SaveRole(standard.Id, "STANDARD2", standard.Name, null, standard.PermissionIds, standard.RowVersion)));
         Assert.Equal("CORE_ROLE_PROTECTED", codeChange.Code);
-        var systemDelete = await Assert.ThrowsAsync<ErpException>(() => Send(new DeleteRole(standard.Id, standard.RowVersion)));
+        var systemDelete = await Assert.ThrowsAsync<ErpException>(() => Install(new DeleteRole(standard.Id, standard.RowVersion)));
         Assert.Equal("CORE_ROLE_PROTECTED", systemDelete.Code);
 
         var user = await Send(Employee(await NewEmployee(), roles: [new UserRoleInput(saved.Id, database.CompanyId)]));
-        var inUse = await Assert.ThrowsAsync<ErpException>(() => Send(new DeleteRole(saved.Id, updated.RowVersion)));
+        var inUse = await Assert.ThrowsAsync<ErpException>(() => Install(new DeleteRole(saved.Id, updated.RowVersion)));
         Assert.Equal("CORE_ENTITY_IN_USE", inUse.Code);
         Assert.Equal(1, (await Send(new GetRoleMatrix(database.CompanyId))).Roles.Single(r => r.Id == saved.Id).UserCount);
 
         await Send(UpdateOf(await Send(new GetUser(user.Id))) with { Roles = [] });
-        Assert.True(await Send(new DeleteRole(saved.Id, updated.RowVersion)));
-        Assert.DoesNotContain((await Send(new GetRoleMatrix())).Roles, r => r.Id == saved.Id);
+        Assert.True(await Install(new DeleteRole(saved.Id, updated.RowVersion)));
+        Assert.DoesNotContain((await Install(new GetRoleMatrix())).Roles, r => r.Id == saved.Id);
     }
 
     [Fact]
     [Trait("Criteriu", "02.01-3.4")]
     public async Task Permission_overrides_add_and_revoke_rights_on_top_of_roles_and_revocation_wins()
     {
-        var role = await Send(new SaveRole(null, Unique("GEST"), "Gestionari", null,
+        var role = await Install(new SaveRole(null, Unique("GEST"), "Gestionari", null,
             [await PermissionId(CorePermissions.PartnerView), await PermissionId(CorePermissions.ItemView)], null));
         var user = await Send(Employee(await NewEmployee(), roles: [new UserRoleInput(role.Id, database.CompanyId)]));
         Assert.Equal([CorePermissions.ItemView, CorePermissions.PartnerView], await Effective(user.Id));
@@ -588,7 +606,7 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
         Assert.Equal([CorePermissions.PartnerManage, CorePermissions.PartnerView], await Effective(user.Id));
 
         // Pe toate firmele: revocarea castiga si asupra rolului; un drept adaugat se aplica pe orice firma.
-        await Send(new SaveUserPermissionOverrides(user.Id, null,
+        await Install(new SaveUserPermissionOverrides(user.Id, null,
         [
             new PermissionOverrideInput(await PermissionId(CorePermissions.PartnerView), "R", "Fără acces la parteneri"),
             new PermissionOverrideInput(await PermissionId(CorePermissions.CompanyView), "G", "Vede datele firmei"),
@@ -600,15 +618,15 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
         Assert.Equal(4, mine.Count);
         Assert.Equal(2, mine.Count(o => o.CompanyId is null));
         Assert.Contains(matrix.Users, u => u.Id == user.Id && u.RoleIds.SequenceEqual([role.Id]));
-        Assert.Equal(2, (await Send(new GetRoleMatrix())).Overrides.Count(o => o.UserId == user.Id));
+        Assert.Equal(2, (await Install(new GetRoleMatrix())).Overrides.Count(o => o.UserId == user.Id));
 
         // Lista goala pe firma sterge doar exceptiile firmei; cele pentru toate firmele raman.
         await Send(new SaveUserPermissionOverrides(user.Id, database.CompanyId, []));
         Assert.Equal([CorePermissions.CompanyView, CorePermissions.ItemView], await Effective(user.Id));
 
-        var self = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveUserPermissionOverrides(user.Id, null, []), user.Id));
+        var self = await Assert.ThrowsAsync<ErpException>(() => Install(new SaveUserPermissionOverrides(user.Id, null, []), user.Id));
         Assert.Equal("CORE_USER_SELF_ROLES", self.Code);
-        var admin = await Assert.ThrowsAsync<ErpException>(async () => await Send(new SaveUserPermissionOverrides(database.AdminId, null,
+        var admin = await Assert.ThrowsAsync<ErpException>(async () => await Install(new SaveUserPermissionOverrides(database.AdminId, null,
             [new PermissionOverrideInput(await PermissionId(CorePermissions.PartnerView), "R", null)]), user.Id));
         Assert.Equal("CORE_PERMISSION_OVERRIDE_INVALID", admin.Code);
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.AuditEntry WHERE EntityType = N'Core.User' AND EntityId = @Id AND Action = N'Core.User.PermissionOverride' AND Changes LIKE N'%concediu%'",

@@ -103,6 +103,12 @@ public sealed class LicenseIntegrationTests(LicenseDatabase database) : IClassFi
         Assert.Equal("LIC-2026-000202", history[0].LicenseId);
         Assert.True(history[0].IsCurrent);
         Assert.Single(history, h => h.LicenseId == "LIC-2026-000201" && !h.IsCurrent);
+
+        // Consumul din limite (macheta 07j): utilizatorii activi fara cei de sistem, ca la limita din usp_User_Save.
+        var usage = await new LicenseStore(session).GetUsageAsync(Ct);
+        Assert.Equal(await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM core.[User] WHERE IsActive = 1 AND IsSystem = 0;"), usage.ActiveUsers);
+        Assert.Equal(await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM core.Company WHERE IsActive = 1;"), usage.ActiveCompanies);
+        Assert.True(usage.ActiveCompanies >= 2);
     }
 
     [Fact]

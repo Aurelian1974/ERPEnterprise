@@ -131,6 +131,21 @@ public sealed partial class PartnerIntegrationTests
     }
 
     [Fact]
+    public async Task Import_job_of_one_company_is_not_visible_or_actionable_from_another()
+    {
+        var job = await Upload(File([SheetRow(Code(), "Firma A SRL", "Juridică RO", NewFiscalCode())]));
+        var other = database.CompanyId + 100_000;
+
+        // Raportul si randurile (date de parteneri) raman ale firmei care a incarcat fisierul.
+        var get = await Assert.ThrowsAsync<ErpException>(() => Send(new GetImportJob(job.Id), other));
+        Assert.Equal(ErpErrorKind.NotFound, get.Kind);
+        await Assert.ThrowsAsync<ErpException>(() => Send(new CancelImportJob(job.Id), other));
+        await Assert.ThrowsAsync<ErpException>(() => Send(new DownloadImportErrors(job.Id), other));
+        Assert.DoesNotContain(await Send(new ListImportJobs("Partner"), other), h => h.Id == job.Id);
+        Assert.Contains(await Send(new ListImportJobs("Partner")), h => h.Id == job.Id);
+    }
+
+    [Fact]
     public async Task Anaf_check_fills_blanks_and_takes_the_fiscal_state_from_anaf()
     {
         var cui = NewFiscalCode();

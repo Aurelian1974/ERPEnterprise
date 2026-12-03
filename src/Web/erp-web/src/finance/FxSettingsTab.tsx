@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { problemMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 
 type Settings = components['schemas']['FxSettingsDto'];
@@ -15,7 +17,7 @@ type Settings = components['schemas']['FxSettingsDto'];
  */
 export function FxSettingsTab({ canSave }: { readonly canSave: boolean }) {
   const settings = useQuery({ queryKey: ['finance', 'fx', 'settings'], queryFn: async () => unwrap(await api.GET('/api/finance/fx/settings')) });
-  if (settings.data === undefined) return settings.isError ? <ErrorBanner message={settings.error.message} /> : <p className="muted">{t('app.loading')}</p>;
+  if (settings.data === undefined) return settings.isError ? <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} /> : <p className="muted">{t('app.loading')}</p>;
   return <Form initial={settings.data} canSave={canSave} />;
 }
 
@@ -24,16 +26,22 @@ function Form({ initial, canSave }: { readonly initial: Settings; readonly canSa
   const { notify } = useNotifier();
   const [draft, setDraft] = useState<Settings>(initial);
   const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const guard = useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(initial));
 
   const save = async () => {
     setError(undefined);
+    setBusy(true);
     try {
       const saved = unwrap(await api.PUT('/api/finance/fx/settings', { body: draft }));
+      guard.markClean();
       setDraft(saved);
       queryClient.setQueryData(['finance', 'fx', 'settings'], saved);
       notify(t('fx.set.saved'));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -58,7 +66,7 @@ function Form({ initial, canSave }: { readonly initial: Settings; readonly canSa
       </fieldset>
       <p className="muted small">{t('fx.set.fixed')}</p>
       <ErrorBanner message={error} />
-      {canSave && <div className="actions"><button type="button" className="btn primary" onClick={() => void save()}>{t('common.save')}</button></div>}
+      {canSave && <div className="actions"><button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{t('common.save')}</button></div>}
     </section>
   );
 }

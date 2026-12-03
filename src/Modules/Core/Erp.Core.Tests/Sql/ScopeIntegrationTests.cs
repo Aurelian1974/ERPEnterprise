@@ -45,7 +45,7 @@ public sealed partial class UserIntegrationTests
             SET @L0 = SCOPE_IDENTITY();
             SELECT @G, @Z, @B1, @B2, @L1, @L0;
             """, new { Tag = tag, database.CompanyId, FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
-        var role = await Send(new SaveRole(null, Unique("NOM"), "Nomenclatoare locale", null,
+        var role = await Install(new SaveRole(null, Unique("NOM"), "Nomenclatoare locale", null,
         [
             await PermissionId(CorePermissions.ItemView), await PermissionId(CorePermissions.ItemManage),
             await PermissionId(CorePermissions.PartnerView), await PermissionId(CorePermissions.PartnerManage),
@@ -90,7 +90,7 @@ public sealed partial class UserIntegrationTests
         await Assert.ThrowsAsync<ErpValidationException>(async () => await Send(Employee(await NewEmployee(),
             roles: [new UserRoleInput(org.RoleId, null, BranchId: org.Branch1, LocationId: org.Location1)])));
 
-        var matrix = await Send(new GetRoleMatrix(org.OtherCompanyId));
+        var matrix = await Install(new GetRoleMatrix(org.OtherCompanyId));
         Assert.Contains(matrix.Users, u => u.Id == groupUser.Id);
         Assert.DoesNotContain(matrix.Users, u => u.Id == branchUser.Id);
     }

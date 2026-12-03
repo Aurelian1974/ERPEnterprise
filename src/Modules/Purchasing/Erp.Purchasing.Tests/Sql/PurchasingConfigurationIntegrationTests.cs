@@ -225,6 +225,16 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         Assert.Equal(CoreErrorCodes.Validation, tooHigh.Code);
         Assert.Equal(2m, (await Send(new GetPurchaseSettings(), companyId: company)).ReceiptTolerancePct);
 
+        // Gestiunea implicita a receptiei: a firmei si activa; a altei firme sau inactiva e refuzata.
+        Assert.Equal("PURCH_SETTINGS_WAREHOUSE_INVALID", (await Refused(() => Send(Edit(current, s => s with {
+            DefaultReceiptWarehouseId = FakeWarehouseLookup.Add(Database.CompanyId) }), companyId: company))).Code);
+        Assert.Equal("PURCH_SETTINGS_WAREHOUSE_INVALID", (await Refused(() => Send(Edit(current, s => s with {
+            DefaultReceiptWarehouseId = FakeWarehouseLookup.Add(company, isActive: false) }), companyId: company))).Code);
+        var own = FakeWarehouseLookup.Add(company);
+        await Send(Edit(current, s => s with { DefaultReceiptWarehouseId = own }), companyId: company);
+        current = await Send(new GetPurchaseSettings(), companyId: company);
+        Assert.Equal(own, current.DefaultReceiptWarehouseId);
+
         // Procedura refuza si singura valorile lipsa sau in afara intervalului (53008), chiar fara validatorul aplicatiei.
         var missingValue = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Query<int>("""
             EXEC purch.usp_PurchaseSettings_Save @CompanyId = @company, @AllowInvoiceWithReceipt = 1, @ReceiptTolerancePct = NULL, @UnderDeliveryAutoClosePct = 0,

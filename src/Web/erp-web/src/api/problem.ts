@@ -18,6 +18,18 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Mesajul unei erori pentru un banner, cand formularul nu are campuri legate de server: erorile pe camp (unice, unite cu „ · ”),
+ * altfel titlul; o eroare care nu vine de la API devine `fallback`.
+ */
+export function problemMessage(error: unknown, fallback: string = t('common.notSaved')): string {
+  if (!(error instanceof ApiError)) {
+    return fallback;
+  }
+  const messages = Object.values(error.fieldErrors).flat();
+  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
+}
+
 /** Datele raspunsului sau ApiError; folosit de toate apelurile din ecrane. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
   if (result.data !== undefined) {

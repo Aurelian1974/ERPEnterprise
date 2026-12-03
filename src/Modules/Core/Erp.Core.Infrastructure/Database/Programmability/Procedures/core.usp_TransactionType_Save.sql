@@ -22,6 +22,7 @@ CREATE OR ALTER PROCEDURE core.usp_TransactionType_Save
     @RolesJson         nvarchar(max) = NULL,
     @UsedDocuments     int = 0,
     @RowVersion        binary(8) = NULL,
+    @ContextCompanyId  int = 0,
     @UserId            int
 AS
 BEGIN
@@ -30,6 +31,7 @@ BEGIN
     -- create cu tranzactia (probele modulelor), la care se adauga legaturile din core.DocumentLink. Cel mult o tranzactie implicita
     -- pentru acelasi rol si tip de document, pe firme care se suprapun (50048). Cod unic pe (firma, tip document), fara diferenta de
     -- majuscule (50018). O tranzactie livrata isi schimba doar denumirea, descrierea, ordinea, activitatea si drepturile.
+    -- @ContextCompanyId: firma din antet (0 = instalarea); tranzactia salvata si cea copiata sunt ale tuturor firmelor sau ale ei (50027).
     -- @SourcesJson: [{"type","isPrimary","level","measure","statuses":[..],"filter","required"}]; @RolesJson: [{"roleId","isDefault"}].
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -48,14 +50,16 @@ BEGIN
 
     IF @Id IS NULL
     BEGIN
-        IF @CopiedFromId IS NULL OR NOT EXISTS (SELECT 1 FROM core.TransactionType WHERE Id = @CopiedFromId)
+        IF @CopiedFromId IS NULL OR NOT EXISTS (SELECT 1 FROM core.TransactionType WHERE Id = @CopiedFromId
+                                                AND (@ContextCompanyId = 0 OR CompanyId IS NULL OR CompanyId = @ContextCompanyId))
             THROW 50027, N'Tranzacția se creează prin copierea uneia existente.', 1;
     END
     ELSE
     BEGIN
         DECLARE @OldBehavior varchar(60), @OldDocumentType varchar(40), @OldRowVersion binary(8);
         SELECT @OldBehavior = Behavior, @OldDocumentType = DocumentType, @IsSystem = IsSystem, @OldRowVersion = RowVersion
-        FROM core.TransactionType WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id;
+        FROM core.TransactionType WITH (UPDLOCK, HOLDLOCK)
+        WHERE Id = @Id AND (@ContextCompanyId = 0 OR CompanyId IS NULL OR CompanyId = @ContextCompanyId);
         IF @OldBehavior IS NULL
             THROW 50027, N'Tranzacția nu există.', 1;
         IF @OldRowVersion <> @RowVersion
