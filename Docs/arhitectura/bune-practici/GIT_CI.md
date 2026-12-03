@@ -1,0 +1,12 @@
+# Bune practici · Git, revizuire și integrare continuă (`GIT-`)
+
+Parte din [Bune practici](BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo. Se citește la commit, pull request, CI (`.github/workflows`) și livrare. Reguli legate: [teste](TESTE.md), [checklist de revizuire](CHECKLIST_REVIZUIRE.md).
+
+| ID | Nivel | Regulă |
+| --- | --- | --- |
+| `GIT-01` | O | Un singur depozit (monorepo) pentru backend, frontend, migrații, installer și documentație. Ramura principală `main` e mereu livrabilă. Schimbările mici, verificate local, se pot face direct pe `main` (echipa e un om plus Claude); cele mari sau riscante se fac pe ramuri scurte (`feat/sales-invoice-validate`, `claude/…`), unite prin pull request. |
+| `GIT-02` | O | Mesajele de commit, în română, încep cu modulul și partea atinsă, apoi spun ce s-a făcut: `Achizitii A7.3: evaluarea furnizorilor…`, `Nucleu: gol în serie la rollback`. Codurile de eroare, regulile și criteriile atinse se pot cita prin ID. Din ele se alcătuiește nota de versiune pentru clienți. |
+| `GIT-03` | O | Orice schimbare trece prin revizuire (și în echipa de un om plus Claude: Claude revizuiește codul scris de om și invers), folosind [checklist-ul de revizuire](CHECKLIST_REVIZUIRE.md). |
+| `GIT-04` | O | CI la fiecare pull request și la fiecare push pe `main`: compilare fără avertismente, teste unitare, de integrare și de arhitectură, migrații pe bază goală și pe bază din versiunea anterioară (`MIG-07`), lint frontend, scanare de dependențe vulnerabile. Fără CI verde nu se unește un pull request, iar un `main` roșu se repară înaintea oricărei alte lucrări. CI-ul e împărțit după zonele atinse: `ci.yml` (backend, installer, integrare SQL) și `ci-web.yml` (UI); o schimbare numai de UI rulează doar `ci-web.yml`, iar una numai de documentație nu rulează CI (Aurelian, 29.11.2026). |
+| `GIT-05` | O | Versiunea produsului are 5 componente: `AAAA.LL.Major.Release.ServicePack` (de exemplu `2026.11.8.2.3`); fiecare versiune livrată are tag în Git și pachet de instalare reproductibil. Formele mai scurte se compară completate cu zero. |
+| `GIT-06` | O | La fiecare commit trimis pe GitHub se construiește un kit nou și commitul primește tag cu versiunea kitului (decizia lui Aurelian, 20.11.2026; `build/eod.ps1`). Procedura: [ghidul de instalare, 3.2 și 3.5](../08-instalare-actualizare/GHID_INSTALARE_ACTUALIZARE.md). |

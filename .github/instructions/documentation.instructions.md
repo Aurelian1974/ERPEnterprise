@@ -4,7 +4,7 @@ applyTo: 'Docs/**/*.md,AGENTS.md,CLAUDE.md,.github/**/*.md'
 ---
 # Documentatie si personalizari
 
-Surse: [index](../../Docs/arhitectura/README.md), [Module principale](../../Docs/arhitectura/02-module-principale/MODULE_PRINCIPALE.md), sectiunea Documente detaliate; [Bune practici](../../Docs/arhitectura/bune-practici/BUNE_PRACTICI.md), sectiunile 1 si 8.2.
+Surse: [index](../../Docs/arhitectura/README.md), [Module principale](../../Docs/arhitectura/02-module-principale/MODULE_PRINCIPALE.md), sectiunea Documente detaliate; [Bune practici](../../Docs/arhitectura/bune-practici/BUNE_PRACTICI.md) (cum se aplica) si [checklist-ul pentru documente](../../Docs/arhitectura/bune-practici/CHECKLIST_REVIZUIRE.md), sectiunea 2.
 
 - Nu transforma o schita, ipoteza, propunere sau pagina „de facut” in decizie validata. Validarea apartine responsabilului proiectului; nu adauga automat date sau aprobari.
 - Specificatiile de modul urmeaza cele 12 sectiuni comune. Citeaza ID-uri P/SQL/SP/MIG/NET/UI/TST/SEC/GIT si criterii A/IA in locul copierii regulilor.

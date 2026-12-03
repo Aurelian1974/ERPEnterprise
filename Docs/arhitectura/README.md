@@ -7,8 +7,11 @@ Pentru lucru asistat de agenți: [instrucțiuni comune](../../AGENTS.md) și [gh
 ```
 arhitectura/
 ├── README.md                          ← acest index
-├── bune-practici/                     ✓ validat · reguli SQL și cod, inclusiv SQL-21–25 bază case sensitive
-│   └── BUNE_PRACTICI.md
+├── bune-practici/                     ✓ validat · reguli SQL și cod, un fișier per parte (revizuire 03.12.2026 de validat)
+│   ├── BUNE_PRACTICI.md               ← indexul părților și cum se aplică
+│   ├── SQL_SCHEMA.md · SQL_PROCEDURI.md · SQL_MIGRATII.md
+│   ├── BACKEND_NET.md · FRONTEND_REACT.md · TESTE.md
+│   └── GIT_CI.md · SECURITATE.md · CHECKLIST_REVIZUIRE.md
 ├── 00-schita/                         schița de arhitectură (punctul de plecare)
 │   ├── ARHITECTURA_ERP.md
 │   ├── harta-contextelor.png
@@ -56,7 +59,7 @@ arhitectura/
 
 | # | Secțiune | Stare | Document | Editabil |
 | --- | --- | --- | --- | --- |
-| — | Bune practici (SQL și cod) | Validat (14.11.2026), inclusiv regulile pentru baza case sensitive | [BUNE_PRACTICI.md](bune-practici/BUNE_PRACTICI.md) | [Claude Docs](https://claude.ai/artifact/JP7yeX8cA7AP8PRRMJGiTA) |
+| — | Bune practici (SQL și cod) | Validat (14.11.2026), inclusiv regulile pentru baza case sensitive; împărțit pe părți și revizuit pe 03.12.2026 (de validat) | [BUNE_PRACTICI.md](bune-practici/BUNE_PRACTICI.md) (index) | [Claude Docs](https://claude.ai/artifact/JP7yeX8cA7AP8PRRMJGiTA) |
 | 00 | Schița de arhitectură | Aprobată | [ARHITECTURA_ERP.md](00-schita/ARHITECTURA_ERP.md) | [Claude Docs](https://claude.ai/artifact/NNYXW6G9eaLaxHFHkCZAJQ) |
 | 01 | Scop și principii | Validat (14.11.2026) | [SCOP_SI_PRINCIPII.md](01-scop-si-principii/SCOP_SI_PRINCIPII.md) | [Claude Docs](https://claude.ai/artifact/TR4QjvsTBdvETfGgozK4we) |
 | 02 | Module principale | Validat (14.11.2026) | [MODULE_PRINCIPALE.md](02-module-principale/MODULE_PRINCIPALE.md) | [Claude Docs](https://claude.ai/artifact/6wZzKpXDTAbPBPmTwUZRSY) |

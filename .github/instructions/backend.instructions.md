@@ -4,7 +4,7 @@ applyTo: '**/*.cs,**/*.csproj,**/*.props,**/*.razor,**/*.cshtml'
 ---
 # Backend
 
-Surse: [Bune practici](../../Docs/arhitectura/bune-practici/BUNE_PRACTICI.md), sectiunea 4 (`NET-01`-`NET-21`); [Nucleu](../../Docs/arhitectura/02-module-principale/01-nucleu/NUCLEU.md), sectiunile 4-6.
+Surse: [Bune practici backend](../../Docs/arhitectura/bune-practici/BACKEND_NET.md) (`NET-01`-`NET-21`); [Nucleu](../../Docs/arhitectura/02-module-principale/01-nucleu/NUCLEU.md), sectiunile 4-6.
 
 - Proiecte `Erp.<Modul>.Contracts`, `.Domain`, `.Application`, `.Infrastructure`, `.Api`; organizare vertical slice. Nu aplica mecanic acest sablon proiectelor tehnice Auth/Setup/Shared.
 - Endpoint-uri subtiri -> MediatR. `Application` nu contine SQL/Dapper; handler-ele folosesc interfete de store/query, implementate in `Infrastructure`, cu `IDbSession` comun.

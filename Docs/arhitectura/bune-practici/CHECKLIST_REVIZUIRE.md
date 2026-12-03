@@ -1,0 +1,44 @@
+# Bune practici · Checklist de revizuire
+
+Parte din [Bune practici](BUNE_PRACTICI.md). Se folosește la revizuirea unei schimbări de cod (`GIT-03`) și la validarea unui document de arhitectură. Bifează doar punctele atinse de schimbare; pentru textul complet al unei reguli deschide partea ei.
+
+## 1. Pentru fiecare schimbare de cod
+
+**SQL** ([schema](SQL_SCHEMA.md), [proceduri](SQL_PROCEDURI.md), [migrații](SQL_MIGRATII.md))
+
+- [ ] Schema nouă respectă denumirile, tipurile și cheile (`SQL-01`–`SQL-20`).
+- [ ] SQL-ul e scris pentru baza case sensitive: identificatori exacți, `COLLATE DATABASE_DEFAULT` în `#t`, unicitate pe `CodeKey`, căutare pe `NameSearch` (`SQL-21`–`SQL-25`, `NET-21`).
+- [ ] Procedurile au `NOCOUNT`, `XACT_ABORT`, erori cu `THROW` din plaja modulului, fără `SELECT *`, condiții SARGable (`SP-02`, `SP-04`, `SP-05`, `SP-09`).
+- [ ] Actualizările concurente blochează rândul și verifică `RowVersion` (`SP-16`, `SP-18`).
+- [ ] Migrația e nouă, nu modifică una livrată, și e compatibilă în urmă; obiectele programabile sunt în `Programmability`, datele livrate în `Seed` (`MIG-01`, `MIG-02`, `MIG-04`–`MIG-06`).
+
+**Backend** ([backend](BACKEND_NET.md))
+
+- [ ] Comanda are modul, permisiune și audit declarate; endpoint-ul e subțire (`NET-03`, `NET-04`).
+- [ ] Banii și cantitățile sunt `decimal`, rotunjite doar prin `IPrecisionService` (`NET-14`, `UI-05`).
+- [ ] Evenimentele pleacă prin outbox, în aceeași tranzacție; nimic extern în tranzacție (`SP-15`).
+- [ ] Erorile de business au cod stabil și ajung ca ProblemDetails cu statusul corect (`NET-09`, `NET-10`).
+
+**Interfață** ([frontend](FRONTEND_REACT.md))
+
+- [ ] Orice salvare are feedback, fără flicker la reîncărcare (`UI-11`, `UI-12`).
+- [ ] Fișele nu pierd modificările nesalvate fără confirmare (`UI-18`).
+- [ ] Culorile vin din tokeni, nicio suprafață nu e albă, zonele se diferențiază și contrastul e calculat (`UI-13`–`UI-17`).
+- [ ] Textele sunt în fișierul de traduceri; tipurile API sunt regenerate după o schimbare de contract (`UI-03`, `UI-06`).
+
+**Teste și securitate** ([teste](TESTE.md), [securitate](SECURITATE.md))
+
+- [ ] Există teste pentru drumul bun, pentru fiecare eroare și pentru criteriile de acceptare atinse (`TST-01`, `TST-03`).
+- [ ] Nicio dată personală sau secret în jurnale, cod sau mesaje de eroare (`NET-18`, `SEC-02`).
+- [ ] Intrările și fișierele încărcate sunt validate și limitate (`SEC-01`, `SEC-05`).
+
+## 2. Pentru fiecare document de arhitectură
+
+(Fostul „Bune practici 8.2”.)
+
+- [ ] Tabelele din secțiunea 7 (Schema SQL) respectă `SQL-01`–`SQL-25`; exemplele `CREATE TABLE` și procedurile respectă [șablonul de procedură](SQL_PROCEDURI.md#4-șablon-de-procedură).
+- [ ] Contractele din secțiunea 6 respectă `NET-01`, `NET-05`, `NET-14`, `NET-15`.
+- [ ] Erorile de business ale modulului au sub-plaja de coduri SQL a fiecărei părți (din [plaja modulului](SQL_PROCEDURI.md#5-plaje-de-coduri-de-eroare-sql-per-modul)) și codurile stabile listate (`SP-04`, `NET-09`).
+- [ ] Vederile publicate pentru Raportare au prefixul `vw_` și sunt declarate ca contract (`SQL-05`).
+- [ ] Criteriile de acceptare pot fi testate automat (`TST-01`).
+- [ ] Abaterile de la Bune practici sunt scrise explicit, cu motiv ([cum se aplică](BUNE_PRACTICI.md#cum-se-aplică)).
