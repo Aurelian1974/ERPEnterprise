@@ -109,3 +109,4 @@ Notele pașilor se adaugă aici, în ordinea implementării.
   - Propunerile de termen de livrare se acceptă sau se resping. `BuyerDataScope` se aplică pe `BuyerAssignment` (`53810`).
   - `ISupplierPerformanceReader` dă ratingul din compararea ofertelor.
   - Detaliile sunt în [A7, nota A7.2](A7-RAPOARTE-TRASABILITATE.md).
+- **A7.3 (03.12.2026)**: implementat. Evaluarea furnizorilor (migrarea `2026.12.131`, seria `EVF`): campania cu furnizorii eligibili, indicatorii copiați din performanță, criteriile manuale, scorul final 80/20, decizia propusă din clasă (`53804`), planul de acțiuni (`53805`), aprobarea și blocarea furnizorului la „Neaprobat”. Detaliile sunt în [A7, nota A7.3](A7-RAPOARTE-TRASABILITATE.md).

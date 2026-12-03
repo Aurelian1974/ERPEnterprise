@@ -130,7 +130,8 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
             SELECT t.Code, n.Prefix FROM core.NumberSeries AS n JOIN core.DocumentType AS t ON t.Id = n.DocumentTypeId
             WHERE n.CompanyId = @company AND t.ModuleCode = N'Purchasing' AND n.[Year] = YEAR(SYSDATETIME()) AND n.IsDefault = 1 ORDER BY t.Code;
             """, new { company });
-        Assert.Equal(13, series.Count);
+        Assert.Equal(14, series.Count);
+        Assert.Equal(("Purchasing.SupplierEvaluation", "EVF"), series.Single(s => s.Code == PurchaseDocumentTypes.SupplierEvaluation));
         Assert.Equal(("Purchasing.ReceiptReport", "PVR"), series.Single(s => s.Code == PurchaseDocumentTypes.ReceiptReport));
         Assert.Equal(("Purchasing.GoodsReceipt", "NIR"), series.Single(s => s.Code == PurchaseDocumentTypes.GoodsReceipt));
         Assert.Equal(("Purchasing.PurchaseOrder", "CF"), series.Single(s => s.Code == PurchaseDocumentTypes.PurchaseOrder));
@@ -174,7 +175,7 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
 
         Assert.All(reads, r => Assert.Equal(reads[0].RowVersion, r.RowVersion));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM purch.PurchaseSettings WHERE CompanyId = @company", new { company }));
-        Assert.Equal(13, await Query<int>("SELECT COUNT(*) FROM core.NumberSeries WHERE CompanyId = @company", new { company }));
+        Assert.Equal(14, await Query<int>("SELECT COUNT(*) FROM core.NumberSeries WHERE CompanyId = @company", new { company }));
     }
 
     private static SavePurchaseSettings Edit(PurchaseSettingsDto s, Func<SavePurchaseSettings, SavePurchaseSettings>? change = null)

@@ -669,3 +669,26 @@ Implementat ca pasul A7.2 din [planul Achizițiilor](PLAN-ACHIZITII.md); se livr
 8. **Teste**:
    - `SupplierScoreRulesTests`: A7-A1, 81,6 / B; A7-A2, sume, nu medii; A7-A3, date insuficiente și redistribuirea ponderii.
    - `SupplierPerformanceIntegrationTests`: A7-A4, luna înghețată și livrarea târzie; A7-A8, vizibilitatea; A7-A9, propunerea 6,2 → 6 acceptată și cea respinsă.
+
+## Nota de implementare A7.3 (03.12.2026)
+
+Implementat ca pasul A7.3 din [planul Achizițiilor](PLAN-ACHIZITII.md). Precizări:
+
+1. **Schema** (migrarea `2026.12.131`): `purch.EvaluationCriterionDef`, `purch.SupplierEvaluationCampaign`, `purch.SupplierEvaluation`, `purch.SupplierEvaluationCriterion` și `purch.SupplierEvaluationAction`.
+   - Indexul unic al evaluării active pe furnizor și perioadă dă `53802`.
+   - Cele cinci criterii livrate se creează la prima evaluare a firmei (certificările au dată de expirare).
+   - Tipul de document `Purchasing.SupplierEvaluation` are seria `EVF`.
+2. **Comenzile**:
+   - `CreateSupplierEvaluation`: implicit pe ultimele 12 luni încheiate, cu indicatorii copiați din instantaneele lunare.
+   - `LaunchEvaluationCampaign`: furnizorii cu cheltuiala de cel puțin `EvaluationMinSpendRon` sau critici, fără evaluare activă pe perioadă.
+   - `RefreshEvaluationIndicators`, doar în ciornă.
+   - `SaveSupplierEvaluation`: criteriile, decizia și planul de acțiuni, doar în ciornă (`53807`).
+   - `SubmitSupplierEvaluation`, care alocă numărul `EVF`: criteriile obligatorii trebuie notate (`53806`), iar „Aprobat condiționat” cere plan de acțiuni (`53805`).
+   - `ApproveSupplierEvaluation`: următoarea evaluare e peste `EvaluationFrequencyMonths` (6 luni la „condiționat”). „Neaprobat” blochează furnizorul (`SupplierTerms.IsBlocked`), după care comenzile noi primesc `53010`. Se publică `EvaluareFurnizorValidata` și `FurnizorBlocat`.
+   - `ReturnSupplierEvaluation`.
+3. **Scorurile** (`EvaluationRules`):
+   - Media criteriilor 1–5 adusă la 0–100 ca (media − 1) / 4 × 100. Așa, media 3,8 dă 70,0, ca în exemplul `EVF 0012`; secțiunea 3.3 spunea doar „adusă la 0–100”.
+   - Scorul final = calculat × `AutoWeightPct` + manual × restul. Cu „date insuficiente” contează doar scorul manual.
+   - Decizia propusă vine din clasă; o altă decizie cere motiv (`53804`).
+4. **Abateri**: trimiterea evaluării către furnizor ca PDF și editarea listei de criterii (`SaveEvaluationCriteria`) rămân pentru A7.4 sau mai târziu.
+5. **Teste**: `SupplierEvaluationIntegrationTests` (A7-A5: 81,6 → 79,3, decizia propusă „Aprobat condiționat”, `53805`, `53804`, `53807`, `53802`; „Neaprobat” blochează furnizorul și comanda nouă e refuzată).

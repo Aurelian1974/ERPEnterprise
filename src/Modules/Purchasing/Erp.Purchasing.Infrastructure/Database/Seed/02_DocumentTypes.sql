@@ -19,7 +19,8 @@ USING (VALUES
     (N'Purchasing.SupplierCreditNote',       N'Purchasing', N'Factură de stornare furnizor',     0),
     (N'Purchasing.SupplierProforma',         N'Purchasing', N'Factură proforma furnizor',        0),
     (N'Purchasing.ImportCustomsDeclaration', N'Purchasing', N'Declarație vamală de import (DVI)', 0),
-    (N'Purchasing.LandedCostAllocation',     N'Purchasing', N'Repartizare costuri de achiziție', 0)
+    (N'Purchasing.LandedCostAllocation',     N'Purchasing', N'Repartizare costuri de achiziție', 0),
+    (N'Purchasing.SupplierEvaluation',       N'Purchasing', N'Evaluare furnizor',                0)
 ) AS source (Code, ModuleCode, Name, IsFiscalDefault)
 ON target.Code = source.Code
 WHEN MATCHED AND (target.Name <> source.Name OR target.IsFiscalDefault <> source.IsFiscalDefault) THEN

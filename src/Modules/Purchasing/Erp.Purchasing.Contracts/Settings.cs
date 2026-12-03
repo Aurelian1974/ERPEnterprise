@@ -22,6 +22,7 @@ public enum PurchaseDocumentType : byte
     ImportCustomsDeclaration = 12,
     LandedCostAllocation = 13,
     ReceiptReport = 14,
+    SupplierEvaluation = 15,
 }
 
 /// <summary>Codurile tipurilor de documente, ca in core.DocumentType (comparate exact, SQL-21).</summary>
