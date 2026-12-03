@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_GlAccount_SetActive
     @Id          int,
     @IsActive    bit,
     @RowVersion  binary(8),
+    @ContextCompanyId int = 0,
     @UserId      int
 AS
 BEGIN
@@ -11,7 +12,8 @@ BEGIN
     SET XACT_ABORT ON;
 
     DECLARE @Chart int, @Parent int, @Version binary(8);
-    SELECT @Chart = ChartId, @Parent = ParentId, @Version = RowVersion FROM fin.GlAccount WHERE Id = @Id;
+    SELECT @Chart = ChartId, @Parent = ParentId, @Version = RowVersion FROM fin.GlAccount
+    WHERE Id = @Id AND (@ContextCompanyId = 0 OR CompanyId IS NULL OR CompanyId = @ContextCompanyId);
     IF @Chart IS NULL
         THROW 51801, N'Contul nu există.', 1;
     IF @Version <> @RowVersion

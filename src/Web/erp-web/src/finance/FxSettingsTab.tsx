@@ -8,6 +8,7 @@ import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
+import { useExclusive } from '../components/useExclusive';
 
 type Settings = components['schemas']['FxSettingsDto'];
 
@@ -22,6 +23,7 @@ export function FxSettingsTab({ canSave }: { readonly canSave: boolean }) {
 }
 
 function Form({ initial, canSave }: { readonly initial: Settings; readonly canSave: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [draft, setDraft] = useState<Settings>(initial);
@@ -29,7 +31,7 @@ function Form({ initial, canSave }: { readonly initial: Settings; readonly canSa
   const [busy, setBusy] = useState(false);
   const guard = useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(initial));
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setBusy(true);
     try {
@@ -43,7 +45,7 @@ function Form({ initial, canSave }: { readonly initial: Settings; readonly canSa
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <section className="card settings-form" aria-labelledby="fx-settings-title">

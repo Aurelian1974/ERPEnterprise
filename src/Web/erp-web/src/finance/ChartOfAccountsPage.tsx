@@ -13,6 +13,8 @@ import { isoToRo } from '../partners/partnerModel';
 import { fileToBase64 } from './bankApi';
 import { accountTypeKey, levelKey, nextAnalyticCode, visibleRows, type ChartFilter, type GlAccountItem } from './chartModel';
 import { downloadFile } from './paymentOrderApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Detail = components['schemas']['GlAccountDetailDto'];
 type ImportResult = components['schemas']['GlAccountImportDto'];
@@ -81,7 +83,7 @@ export function ChartOfAccountsPage() {
                 onClick={() => setFilter(f.value)}>{t(f.label)}</button>
             ))}
           </div>
-          <ErrorBanner message={list.isError ? list.error.message : undefined} />
+          {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           <table className="partner-list cash-list chart-tree" aria-busy={list.isFetching}>
             <thead><tr><th scope="col">{t('chart.col.account')}</th><th scope="col">{t('chart.col.type')}</th></tr></thead>
             <tbody>
@@ -117,6 +119,7 @@ export function ChartOfAccountsPage() {
 }
 
 function NewAnalytic({ parent, code: proposed, onSaved }: { readonly parent: GlAccountItem; readonly code: string; readonly onSaved: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [code, setCode] = useState(proposed);
@@ -125,7 +128,7 @@ function NewAnalytic({ parent, code: proposed, onSaved }: { readonly parent: GlA
   const [onlyCompany, setOnlyCompany] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     try {
       const saved = unwrap(await api.POST('/api/finance/gl-accounts', {
@@ -141,7 +144,7 @@ function NewAnalytic({ parent, code: proposed, onSaved }: { readonly parent: GlA
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="settings-form">
@@ -165,7 +168,7 @@ function AccountDetail({ id, canManage }: { readonly id: number; readonly canMan
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts/{id}', { params: { path: { id } } })),
   });
-  if (detail.isError) return <ErrorBanner message={detail.error.message} />;
+  if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
   const a = detail.data;
   if (a === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
   const tabs: readonly { value: typeof tab; label: TextKey }[] = [
@@ -210,6 +213,7 @@ function AccountDetail({ id, canManage }: { readonly id: number; readonly canMan
 }
 
 function General({ a, canManage }: { readonly a: Detail; readonly canManage: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [name, setName] = useState(a.name);
@@ -220,7 +224,7 @@ function General({ a, canManage }: { readonly a: Detail; readonly canManage: boo
   const [error, setError] = useState<string | undefined>();
   const editable = canManage;
 
-  const run = async (action: () => Promise<unknown>, message: TextKey) => {
+  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -229,7 +233,7 @@ function General({ a, canManage }: { readonly a: Detail; readonly canManage: boo
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   const save = () => run(async () => unwrap(await api.PUT('/api/finance/gl-accounts/{id}', {
     params: { path: { id: a.id } },
     body: {
@@ -276,6 +280,7 @@ function General({ a, canManage }: { readonly a: Detail; readonly canManage: boo
 }
 
 function Dimensions({ a, canManage }: { readonly a: Detail; readonly canManage: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const own = a.dimensions.filter((d) => !d.isInherited);
@@ -283,7 +288,7 @@ function Dimensions({ a, canManage }: { readonly a: Detail; readonly canManage: 
   const [error, setError] = useState<string | undefined>();
   const inherited = (type: string) => a.dimensions.find((d) => d.dimensionType === type && d.isInherited);
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     try {
       const rules = Object.entries(modes).flatMap(([dimensionType, mode]) => (mode === undefined ? [] : [{ dimensionType, mode }]));
@@ -293,7 +298,7 @@ function Dimensions({ a, canManage }: { readonly a: Detail; readonly canManage: 
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="settings-form">

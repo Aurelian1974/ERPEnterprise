@@ -12,6 +12,8 @@ import { isoToRo } from '../partners/partnerModel';
 import { bankApi, bankKeys, filterLines, LineStatus, lineStatusLabel, lineStatusPill, remainder, useBankAccounts, useBankLine, useBankReconciliation, type BankLineDetail,
   type BankReconciliation, type LineFilter } from './bankApi';
 import { formatAmount } from './cashApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 const lineFilters: readonly { readonly value: LineFilter; readonly label: Parameters<typeof t>[0] }[] = [
   { value: 'all', label: 'bank.filter.all' },
@@ -132,7 +134,7 @@ export function BankReconcilePage() {
             </label>
             {data !== undefined && <Summary data={data} />}
           </section>
-          {screen.isError && <ErrorBanner message={screen.error.message} />}
+          {screen.isError && <LoadError message={screen.error.message} onRetry={() => void screen.refetch()} />}
           {data !== undefined && (
             <div className="split cash-document bank-split">
               <section className="card" aria-label={t('bank.openLines')}>
@@ -230,13 +232,14 @@ function LinePanel({ id, data, canReconcile, onChanged }: { readonly id: number;
   const line = useBankLine(id);
   const detail = line.data;
   if (detail === undefined) {
-    return <p role="status" className="muted">{line.isError ? line.error.message : t('app.loading')}</p>;
+    return line.isError ? <LoadError message={line.error.message} onRetry={() => void line.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>;
   }
   return <LineEditor key={detail.rowVersion} line={detail} data={data} canReconcile={canReconcile} onChanged={onChanged} />;
 }
 
 function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: BankLineDetail; readonly data: BankReconciliation;
   readonly canReconcile: boolean; readonly onChanged: () => Promise<void> }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [parts, setParts] = useState<PartDraft[]>(() => line.parts.map((p) => ({
@@ -251,7 +254,7 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
   const rest = remainder(line.amount, parts);
   const locked = line.matchStatus === LineStatus.Validated || !canReconcile;
 
-  const save = async (draft: readonly PartDraft[]) => {
+  const save = exclusive(async (draft: readonly PartDraft[]) => {
     setError(undefined);
     try {
       await bankApi.explain(line.id, draft.map((p) => ({
@@ -268,7 +271,7 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
     } catch (e) {
       setError(e instanceof Error ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   const unknownType = data.operationTypes.find((ty) => ty.code === 'BANK-NEIDENTIFICAT');
   const supplierType = data.operationTypes.find((ty) => ty.code === 'PLATA-FURNIZOR');

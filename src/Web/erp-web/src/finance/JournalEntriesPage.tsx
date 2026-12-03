@@ -13,6 +13,8 @@ import { formatAmount, monthRange } from './cashApi';
 import { formula } from './entryModel';
 import { DateInput } from '../components/DateInput';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Entry = components['schemas']['JournalEntryDto'];
 
@@ -70,7 +72,7 @@ export function JournalEntriesPage() {
           )}
         </div>
       </div>
-      <ErrorBanner message={page.isError ? page.error.message : undefined} />
+      {page.isError && <LoadError message={page.error.message} onRetry={() => void page.refetch()} />}
       <div className="split">
         <section className="card" aria-label={t('entry.title')}>
           <div className="row-between">
@@ -109,13 +111,14 @@ export function JournalEntriesPage() {
 }
 
 function EntryDetail({ id, can, onGone }: { readonly id: number; readonly can: (permission: string) => boolean; readonly onGone: () => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
   const [reversing, setReversing] = useState(false);
   const entry = useQuery({ queryKey: [...entryKeys.all, id], queryFn: async () => unwrap(await api.GET('/api/finance/journal-entries/{id}', { params: { path: { id } } })) });
   const e = entry.data;
-  const run = async (action: () => Promise<unknown>, message: TextKey, after?: () => void) => {
+  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey, after?: () => void) => {
     setError(undefined);
     try {
       await action();
@@ -125,9 +128,9 @@ function EntryDetail({ id, can, onGone }: { readonly id: number; readonly can: (
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('common.notSaved'));
     }
-  };
+  });
   if (e === undefined) {
-    return <section className="card"><ErrorBanner message={entry.isError ? entry.error.message : undefined} /></section>;
+    return <section className="card">{entry.isError ? <LoadError message={entry.error.message} onRetry={() => void entry.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>}</section>;
   }
   const manual = e.sourceKind === 2 || e.sourceKind === 3;
   const canReverse = e.status === 2 && can('Fin.JournalEntry.Reverse') && (manual || can('Fin.JournalEntry.ReverseAutomatic'));

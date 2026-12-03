@@ -12,6 +12,8 @@ import { t, type TextKey } from '../i18n';
 import { formatAmount } from './cashApi';
 import { blocks, defaultPeriod, runSummary } from './closingModel';
 import { monthName, periodStateKey } from './AccountingPeriodsPage';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Step = components['schemas']['CloseStepDto'];
 type Run = components['schemas']['CloseRunDto'];
@@ -43,6 +45,7 @@ const iconClass = (s: Step) => (s.outcome === 1 ? 'check-ok' : blocks(s) ? 'chec
  * trecerea peste un pas blocant cu motiv (unde se poate), inchiderea operativa si inchiderea lunii (cu notele de inchidere).
  */
 export function MonthClosePage() {
+  const exclusive = useExclusive();
   const user = useOutletContext<CurrentUser>();
   const can = (permission: string) => user.permissions.includes(permission);
   const queryClient = useQueryClient();
@@ -60,7 +63,7 @@ export function MonthClosePage() {
   const summary = runSummary(steps);
   const current = steps.find((s) => s.stepCode === selected) ?? steps.find(blocks) ?? steps[0];
 
-  const act = async (action: () => Promise<unknown>, message: TextKey) => {
+  const act = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -70,7 +73,7 @@ export function MonthClosePage() {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
       await queryClient.invalidateQueries({ queryKey: ['finance', 'close-run'] });
     }
-  };
+  });
   const p = period;
 
   return (
@@ -94,7 +97,9 @@ export function MonthClosePage() {
           )}
         </div>
       </div>
-      <ErrorBanner message={years.isError ? years.error.message : run.isError ? run.error.message : error} />
+      <ErrorBanner message={error} />
+      {years.isError && <LoadError message={years.error.message} onRetry={() => void years.refetch()} />}
+      {run.isError && <LoadError message={run.error.message} onRetry={() => void run.refetch()} />}
       {r == null ? <p className="muted">{t('close.notRun')}</p> : (
         <>
           <div className="kpi-row">

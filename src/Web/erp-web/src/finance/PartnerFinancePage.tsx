@@ -10,8 +10,10 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
+import { LoadError } from '../components/LoadError';
 import { allocationSourceLabel, eInvoiceLabel, eInvoicePill, kindLabel, overdueDays, Role, settlementKeys, useFinanceProfile, useOpenItems,
   usePartnerAllocations, usePartnerBalance, type FinanceProfile, type OpenItem, type PartnerAllocation } from './settlementApi';
+import { useExclusive } from '../components/useExclusive';
 
 type Tab = 'open' | 'documents' | 'allocations' | 'profile';
 
@@ -50,7 +52,7 @@ export function PartnerFinancePage() {
           <Link to={`/finante/decontari/alocare?partener=${partnerId}`} className="btn ghost">{t('menu.allocation')}</Link>
         </div>
       </div>
-      {partner.isError && <ErrorBanner message={partner.error.message} />}
+      {partner.isError && <LoadError message={partner.error.message} onRetry={() => void partner.refetch()} />}
       <div className="kpi-row" role="group" aria-label={t('settle.sheet.balances')}>
         <div className="kpi"><div className="kpi-label">{t('settle.sheet.customerBalance')}</div><div className="kpi-value">{formatAmount(customer.toFixed(2))}</div></div>
         <div className="kpi bad"><div className="kpi-label">{t('settle.kpi.overdue')}</div><div className="kpi-value">{formatAmount(overdue.toFixed(2))}</div></div>
@@ -77,7 +79,7 @@ export function PartnerFinancePage() {
 
 function OpenItemsTab({ partnerId, user }: { readonly partnerId: number; readonly user: CurrentUser }) {
   const items = useOpenItems(partnerId);
-  if (items.isError) return <ErrorBanner message={items.error.message} />;
+  if (items.isError) return <LoadError message={items.error.message} onRetry={() => void items.refetch()} />;
   if (items.data === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
   const customer = items.data.filter((i) => i.role === Role.Customer);
   const supplier = items.data.filter((i) => i.role === Role.Supplier);
@@ -185,7 +187,7 @@ function ItemsTable({ title, items, partnerId, user }: { readonly title: string;
 
 function DocumentsTab({ partnerId }: { readonly partnerId: number }) {
   const items = useOpenItems(partnerId, false);
-  if (items.isError) return <ErrorBanner message={items.error.message} />;
+  if (items.isError) return <LoadError message={items.error.message} onRetry={() => void items.refetch()} />;
   if (items.data === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
   return (
     <table className="partner-list cash-list">
@@ -217,7 +219,7 @@ function DocumentsTab({ partnerId }: { readonly partnerId: number }) {
 
 function AllocationsTab({ partnerId, canUndo }: { readonly partnerId: number; readonly canUndo: boolean }) {
   const allocations = usePartnerAllocations(partnerId);
-  if (allocations.isError) return <ErrorBanner message={allocations.error.message} />;
+  if (allocations.isError) return <LoadError message={allocations.error.message} onRetry={() => void allocations.refetch()} />;
   if (allocations.data === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
   if (allocations.data.length === 0) return <p className="muted">{t('settle.sheet.noAllocations')}</p>;
   return <AllocationTable allocations={allocations.data} partnerId={partnerId} canUndo={canUndo} />;
@@ -302,6 +304,7 @@ function ProfileForm({ partnerId, role, user }: { readonly partnerId: number; re
 
 function ProfileEditor({ partnerId, role, profile, user }: { readonly partnerId: number; readonly role: number; readonly profile: FinanceProfile;
   readonly user: CurrentUser }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [draft, setDraft] = useState(profile);
@@ -310,7 +313,7 @@ function ProfileEditor({ partnerId, role, profile, user }: { readonly partnerId:
   const canBlock = user.permissions.includes('Fin.OpenItem.BlockPayment');
   const set = (patch: Partial<FinanceProfile>) => setDraft({ ...draft, ...patch });
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     try {
       unwrap(await api.PUT('/api/finance/partners/{partnerId}/finance-profile/{role}', { params: { path: { partnerId, role } }, body: {
@@ -324,7 +327,7 @@ function ProfileEditor({ partnerId, role, profile, user }: { readonly partnerId:
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="settings-form">

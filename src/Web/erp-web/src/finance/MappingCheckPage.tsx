@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
-import { ErrorBanner } from '../components/Field';
 import { t } from '../i18n';
 import { chartKeys, useAltCharts } from './AltChartsPage';
 import { ChartPicker } from './MappingRulesPage';
+import { LoadError } from '../components/LoadError';
 
 /**
  * Contabilitate › Verificarea mapării (02.02, C1 4.5; macheta c1-04): regulile care nu se aplică niciodată (acoperite de o regulă de mai
@@ -31,7 +31,7 @@ export function MappingCheckPage() {
         <div><h1>{t('check.title')}</h1><div className="sub2">{t('check.subtitle')}</div></div>
         <div className="actions"><ChartPicker value={chartId} onChange={setPicked} /></div>
       </div>
-      <ErrorBanner message={check.isError ? check.error.message : undefined} />
+      {check.isError && <LoadError message={check.error.message} onRetry={() => void check.refetch()} />}
       {charts.data !== undefined && charts.data.length === 0 ? <p className="muted">{t('map.noCharts')}</p> : c !== undefined && (
         <>
           <div className="kpi-row">

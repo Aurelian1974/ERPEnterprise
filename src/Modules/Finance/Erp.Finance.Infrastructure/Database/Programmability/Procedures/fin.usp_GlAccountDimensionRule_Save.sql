@@ -1,6 +1,7 @@
 CREATE OR ALTER PROCEDURE fin.usp_GlAccountDimensionRule_Save
     @AccountId  int,
     @Rules      nvarchar(max),
+    @ContextCompanyId int = 0,
     @UserId     int
 AS
 BEGIN
@@ -9,7 +10,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    IF NOT EXISTS (SELECT 1 FROM fin.GlAccount WHERE Id = @AccountId)
+    IF NOT EXISTS (SELECT 1 FROM fin.GlAccount WHERE Id = @AccountId AND (@ContextCompanyId = 0 OR CompanyId IS NULL OR CompanyId = @ContextCompanyId))
         THROW 51801, N'Contul nu există.', 1;
 
     DECLARE @New TABLE (DimensionType varchar(20) PRIMARY KEY, Mode tinyint);

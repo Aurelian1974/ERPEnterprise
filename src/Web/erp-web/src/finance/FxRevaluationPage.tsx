@@ -13,6 +13,8 @@ import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { monthLabel, previousMonth, rateText, signClass, signed } from './fxModel';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Run = components['schemas']['FxRunDto'];
 const keys = { all: ['finance', 'fx', 'runs'] as const };
@@ -78,7 +80,8 @@ export function FxRevaluationPage() {
           </div>
         )}
       </div>
-      <ErrorBanner message={list.isError ? list.error.message : error} />
+      <ErrorBanner message={error} />
+      {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
       <div className="split cash-document penalty-split">
         <section className="card" aria-label={t('fx.run.title')}>
           <div className="chips-row" role="group" aria-label={t('fx.run.year')}>
@@ -130,6 +133,7 @@ function Detail({ id, stale, canRevalue, canReverse, onRegenerate, onDeleted }: 
   readonly onRegenerate: (year: number, month: number) => void;
   readonly onDeleted: () => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
@@ -137,7 +141,7 @@ function Detail({ id, stale, canRevalue, canReverse, onRegenerate, onDeleted }: 
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/fx/revaluations/{id}', { params: { path: { id } } })),
   });
-  if (detail.isError) return <ErrorBanner message={detail.error.message} />;
+  if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
   const r: Run | undefined = detail.data;
   if (r === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
   const net = (Number(r.totalGainRon) - Number(r.totalLossRon)).toFixed(2);
@@ -145,7 +149,7 @@ function Detail({ id, stale, canRevalue, canReverse, onRegenerate, onDeleted }: 
   const loss = r.status === 1 ? (-r.lines.filter((l) => Number(l.differenceRon) < 0).reduce((s, l) => s + Number(l.differenceRon), 0)).toFixed(2) : r.totalLossRon;
   const shownNet = r.status === 1 ? (Number(gain) - Number(loss)).toFixed(2) : net;
 
-  const run = async (action: () => Promise<unknown>, message: TextKey, after?: () => void) => {
+  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey, after?: () => void) => {
     setError(undefined);
     try {
       await action();
@@ -155,7 +159,7 @@ function Detail({ id, stale, canRevalue, canReverse, onRegenerate, onDeleted }: 
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   const body = { id, rowVersion: r.rowVersion };
   const element = (l: Run['lines'][number]): string => l.isCorrection ? t('fx.run.correction')
     : l.elementKind === 2 ? t('fx.run.kind.account') : t(l.role === 2 ? 'fx.run.kind.supplier' : 'fx.run.kind.customer');

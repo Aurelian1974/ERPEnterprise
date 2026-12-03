@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { amountColumns, CashKind, cashKindLabel, filterDay, formatAmount, statusLabel, useCashDesk, type DayFilter } from './cashApi';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
 
 const dayFilters: readonly { readonly value: DayFilter; readonly label: Parameters<typeof t>[0] }[] = [
   { value: 'all', label: 'cash.filter.all' },
@@ -76,7 +77,9 @@ export function CashDeskPage() {
   }, [canClose, canCreate, day, navigate]);
 
   if (data === undefined) {
-    return <div className="page" role="status">{desk.isError ? desk.error.message : t('app.loading')}</div>;
+    return desk.isError
+      ? <div className="page"><LoadError message={desk.error.message} onRetry={() => void desk.refetch()} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
 
   const select = (next: { casa?: number; zi?: string }) =>

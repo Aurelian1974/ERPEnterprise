@@ -15,6 +15,8 @@ import { balance, formula, fromCents, toCents } from './entryModel';
 import { entryKeys } from './JournalEntriesPage';
 import { DateInput } from '../components/DateInput';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Entry = components['schemas']['JournalEntryDto'];
 
@@ -45,12 +47,13 @@ export function ManualEntryPage() {
     queryFn: async () => unwrap(await api.GET('/api/finance/journal-entries/{id}', { params: { path: { id: entryId ?? 0 } } })),
   });
   if (entryId !== undefined && existing.data === undefined) {
-    return <div className="page"><ErrorBanner message={existing.isError ? existing.error.message : undefined} /></div>;
+    return <div className="page">{existing.isError ? <LoadError message={existing.error.message} onRetry={() => void existing.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>}</div>;
   }
   return <Editor key={entryId ?? 0} entry={existing.data} />;
 }
 
 function Editor({ entry }: { readonly entry: Entry | undefined }) {
+  const exclusive = useExclusive();
   const user = useOutletContext<CurrentUser>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -74,7 +77,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
   const unknown = rows.filter((r) => r.accountCode.trim() !== '' && !postable.has(r.accountCode.trim()));
   const update = (key: number, change: Partial<Row>) => setRows((all) => all.map((r) => r.key === key ? { ...r, ...change } : r));
 
-  const save = async (validate: boolean) => {
+  const save = exclusive(async (validate: boolean) => {
     setError(undefined);
     const lines = rows.filter((r) => r.accountCode.trim() !== '' || r.amountRon.trim() !== '').map((r) => ({
       accountId: postable.get(r.accountCode.trim())?.id ?? 0, side: r.side, amountRon: fromCents(toCents(r.amountRon) ?? 0),
@@ -99,7 +102,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="page wide">

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ErrorBanner } from '../components/Field';
 import { t, type TextKey } from '../i18n';
 import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { agingShares, Role, usePartnerBalances, type BalanceFilter, type PartnerBalanceRow } from './settlementApi';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
 
 const filters: readonly { readonly value: BalanceFilter; readonly label: TextKey }[] = [
   { value: 'customers', label: 'settle.filter.customers' },
@@ -60,7 +60,7 @@ export function PartnerBalancesPage() {
             <DateInput value={asOf} onChange={(v) => v !== '' && setAsOf(v)} required />
           </label>
         </div>
-        {list.isError && <ErrorBanner message={list.error.message} />}
+        {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
         {list.data !== undefined && list.data.rows.length === 0 ? <p className="muted">{t('settle.balances.empty')}</p> : (
           <table className="partner-list cash-list" aria-busy={list.isFetching}>
             <thead>

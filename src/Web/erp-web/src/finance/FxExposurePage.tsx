@@ -3,13 +3,13 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
-import { ErrorBanner } from '../components/Field';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { rateText, signClass, signed } from './fxModel';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
 
 /**
  * Valută › Poziția valutară (02.02, F4 10; macheta f4-03): pe monedă conturile și casele, creanțele, efectele, datoriile, poziția netă,
@@ -38,7 +38,7 @@ export function FxExposurePage() {
           <label className="check"><input type="checkbox" checked={advances} onChange={(e) => setAdvances(e.target.checked)} />{t('fx.exp.advances')}</label>
         </div>
       </div>
-      <ErrorBanner message={report.isError ? report.error.message : undefined} />
+      {report.isError && <LoadError message={report.error.message} onRetry={() => void report.refetch()} />}
       <section className="card" aria-label={t('fx.exp.title')}>
         {r !== undefined && r.currencies.length === 0 ? <p className="muted">{t('fx.exp.empty')}</p> : (
           <table className="partner-list cash-list" aria-busy={report.isFetching}>

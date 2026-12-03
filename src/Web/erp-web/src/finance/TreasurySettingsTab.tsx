@@ -12,6 +12,7 @@ import { isoToRo, roToIso } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { BankProfiles, CardAcquirers } from './BankConfigSections';
 import { DateInput } from '../components/DateInput';
+import { useExclusive } from '../components/useExclusive';
 
 type OperationType = components['schemas']['OperationTypeDto'];
 type ExpenseType = components['schemas']['ExpenseTypeDto'];
@@ -117,10 +118,11 @@ function toDraft(o: OperationType): OperationDraft {
 }
 
 function OperationTypes() {
+  const exclusive = useExclusive();
   const list = useQuery({ queryKey: keys.operations, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/operation-types', { signal })) });
   const [draft, setDraft] = useState<OperationDraft | undefined>();
   const save = useSave();
-  const submit = async (d: OperationDraft) => {
+  const submit = exclusive(async (d: OperationDraft) => {
     const body = { id: d.id, code: d.code, name: d.name, direction: d.direction, requiresPartner: d.requires === 'partner',
       requiresEmployee: d.requires === 'employee', requiresCounterAccount: d.requires === 'counter', settlementKind: d.settlementKind,
       counterGlAccountCode: d.counterGlAccountCode === '' ? null : d.counterGlAccountCode, cashLimitCategory: d.cashLimitCategory === '' ? null : d.cashLimitCategory,
@@ -129,7 +131,7 @@ function OperationTypes() {
       ? unwrap(await api.POST('/api/finance/operation-types', { body }))
       : unwrap(await api.PUT('/api/finance/operation-types/{id}', { params: { path: { id: d.id } }, body })), keys.operations);
     if (ok) setDraft(undefined);
-  };
+  });
   if (list.data === undefined) {
     return list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
@@ -201,6 +203,7 @@ function OperationTypes() {
 // ---------- Cheltuieli si diurna (cf-02) ----------
 
 function ExpenseTypes() {
+  const exclusive = useExclusive();
   const list = useQuery({ queryKey: keys.expenses, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/expense-types', { signal })) });
   const [draft, setDraft] = useState<(ExpenseType & { readonly fromText: string; readonly daily: string; readonly limit: string }) | undefined>();
   const save = useSave();
@@ -209,7 +212,7 @@ function ExpenseTypes() {
     vatDeductibleOnReceipt: base?.vatDeductibleOnReceipt ?? false, validFrom: '', validTo: null, counterGlAccountCode: base?.counterGlAccountCode ?? null,
     isSystem: false, isActive: true, rowVersion: '', fromText: '', daily: base?.dailyAmount?.replace('.', ',') ?? '', limit: base?.nonTaxableDailyLimit?.replace('.', ',') ?? '',
   });
-  const submit = async () => {
+  const submit = exclusive(async () => {
     if (draft === undefined) return;
     const isNew = draft.id === 0;
     const body = { id: isNew ? null : draft.id, code: draft.code, name: draft.name, isPerDiem: draft.isPerDiem,
@@ -220,7 +223,7 @@ function ExpenseTypes() {
       ? unwrap(await api.POST('/api/finance/expense-types', { body }))
       : unwrap(await api.PUT('/api/finance/expense-types/{id}', { params: { path: { id: draft.id } }, body })), keys.expenses);
     if (ok) setDraft(undefined);
-  };
+  });
   if (list.data === undefined) {
     return list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
@@ -293,11 +296,12 @@ function ExpenseTypes() {
 // ---------- Plafoane de numerar (cf-03) ----------
 
 function CashLimits() {
+  const exclusive = useExclusive();
   const list = useQuery({ queryKey: keys.limits, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/cash-limits', { signal })) });
   const [draft, setDraft] = useState<{ readonly id: number | null; readonly category: string; readonly amount: string; readonly action: number;
     readonly from: string; readonly to: string; readonly rowVersion: string | null } | undefined>();
   const save = useSave();
-  const submit = async () => {
+  const submit = exclusive(async () => {
     if (draft === undefined) return;
     const body = { id: draft.id, category: draft.category, amount: parseAmount(draft.amount) ?? draft.amount, action: draft.action,
       validFrom: roToIso(draft.from) ?? '', validTo: draft.to === '' ? null : roToIso(draft.to) ?? null, rowVersion: draft.rowVersion };
@@ -305,7 +309,7 @@ function CashLimits() {
       ? unwrap(await api.POST('/api/finance/cash-limits', { body }))
       : unwrap(await api.PUT('/api/finance/cash-limits/{id}', { params: { path: { id: draft.id } }, body })), keys.limits);
     if (ok) setDraft(undefined);
-  };
+  });
   if (list.data === undefined) {
     return list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }

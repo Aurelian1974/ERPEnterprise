@@ -10,18 +10,20 @@ import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { percent } from './PenaltiesPage';
 import { DateInput } from '../components/DateInput';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * Configurare › Finanțe › Rate de referință BNR (02.02, F3 3.10 regula 2, OG 13/2011): rata valabilă de la fiecare dată, din care se
  * calculează dobânda legală penalizatoare (rata + 8 puncte); comună tuturor firmelor instalării.
  */
 export function ReferenceRatesTab() {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const rates = useQuery({ queryKey: ['finance', 'penalties', 'rates'], queryFn: async () => unwrap(await api.GET('/api/finance/reference-rates')) });
   const [draft, setDraft] = useState({ validFrom: isoToday(), rate: '' });
   const [error, setError] = useState<string | undefined>();
-  const save = async (validFrom: string, rate: string, remove: boolean) => {
+  const save = exclusive(async (validFrom: string, rate: string, remove: boolean) => {
     setError(undefined);
     try {
       unwrap(await api.POST('/api/finance/reference-rates', { body: { validFrom, rate: rate.replace(',', '.'), delete: remove } }));
@@ -30,7 +32,7 @@ export function ReferenceRatesTab() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <section className="card" aria-labelledby="rates-title">

@@ -10,6 +10,7 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
+import { LoadError } from '../components/LoadError';
 
 type QueueItem = components['schemas']['PostingQueueItemDto'];
 
@@ -84,7 +85,8 @@ export function PostingQueuePage() {
           {can('Fin.Posting.Retry') && items.length > 0 && <button type="button" className="btn" onClick={() => void retry(null)}>{t('queue.retryAll')}</button>}
         </div>
       </div>
-      <ErrorBanner message={queue.isError ? queue.error.message : error} />
+      <ErrorBanner message={error} />
+      {queue.isError && <LoadError message={queue.error.message} onRetry={() => void queue.refetch()} />}
       {waiting > 0 && (
         <div className="banner warn row-between" role="status">
           <span>{t('queue.inTransit', { count: waiting, since: inTransit.data?.oldestAt == null ? '—' : waitingSince.format(new Date(inTransit.data.oldestAt)) })}</span>

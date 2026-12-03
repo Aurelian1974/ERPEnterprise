@@ -9,6 +9,8 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * Inchideri › Inchiderea anului (02.02, C3 3.6, 4.3; macheta c3-05): anii firmei cu starea lor; pentru anul ales, cifrele rezervei legale si
@@ -26,7 +28,7 @@ export function YearClosePage() {
     <div className="page wide">
       <div className="crumb">{t('menu.accounting')} › {t('menu.closing')} › {t('menu.yearClose')}</div>
       <div className="head"><div><h1>{t('year.title')}</h1><div className="sub2">{t('year.subtitle')}</div></div></div>
-      <ErrorBanner message={years.isError ? years.error.message : undefined} />
+      {years.isError && <LoadError message={years.error.message} onRetry={() => void years.refetch()} />}
       {list.length === 0 ? <p className="muted">{t('period.noYears')}</p> : (
         <div className="split">
           <section className="card" aria-label={t('year.title')}>
@@ -46,6 +48,7 @@ export function YearClosePage() {
 }
 
 function YearDetail({ year, can }: { readonly year: number; readonly can: (permission: string) => boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [amount, setAmount] = useState<string | undefined>();
@@ -53,7 +56,7 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
   const [error, setError] = useState<string | undefined>();
   const state = useQuery({ queryKey: ['finance', 'year-close', year], queryFn: async () => unwrap(await api.GET('/api/finance/fiscal-years/{year}/close', { params: { path: { year } } })) });
   const s = state.data;
-  const act = async (action: () => Promise<unknown>, message: TextKey) => {
+  const act = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -62,9 +65,9 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   if (s === undefined) {
-    return <section className="card"><ErrorBanner message={state.isError ? state.error.message : undefined} /></section>;
+    return <section className="card">{state.isError ? <LoadError message={state.error.message} onRetry={() => void state.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>}</section>;
   }
   const reserve = amount ?? s.proposedReserve;
 

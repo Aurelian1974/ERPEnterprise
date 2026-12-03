@@ -12,6 +12,8 @@ import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
 import { monthRange, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type ReportRow = components['schemas']['ReportRowDto'];
 
@@ -24,10 +26,11 @@ function useCan() {
 }
 
 function useAct() {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const act = async (action: () => Promise<unknown>, message: TextKey) => {
+  const act = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -36,7 +39,7 @@ function useAct() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   return { act, error };
 }
 
@@ -70,7 +73,8 @@ export function FinancialStatementsPage() {
             'stmt.calculated')}>{s === null ? t('stmt.calculate') : t('stmt.recalculate')}</button>
         )}
       </div>
-      <ErrorBanner message={data.isError ? data.error.message : error} />
+      <ErrorBanner message={error} />
+      {data.isError && <LoadError message={data.error.message} onRetry={() => void data.refetch()} />}
       <div className="split">
         <section className="card" aria-label={t('menu.statements')}>
           <div className="chips-row">
@@ -240,7 +244,8 @@ export function DefinedReportsPage() {
         <div><h1>{t('menu.definedReports')}</h1><div className="sub2">{t('rep.subtitle')}</div></div>
         {can('Fin.Report.Define') && <button type="button" className="btn primary" onClick={() => setPicked('new')}>{t('rep.new')}</button>}
       </div>
-      <ErrorBanner message={list.isError ? list.error.message : error} />
+      <ErrorBanner message={error} />
+      {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
       <div className="split">
         <section className="card" aria-label={t('menu.definedReports')}>
           {[1, 2].map((kind) => (
@@ -286,7 +291,7 @@ function ReportDetail({ id, act, canDefine }: { readonly id: number; readonly ac
         <input type="month" className="cell-input" aria-label={t('tax.month')} value={month} onChange={(e) => { if (e.target.value !== '') setMonth(e.target.value); }} />
         {d.kind === 2 && canDefine && <button type="button" className="btn" onClick={() => setEdit(true)}>{t('rep.edit')}</button>}
       </div>
-      <ErrorBanner message={result.isError ? result.error.message : undefined} />
+      {result.isError && <LoadError message={result.error.message} onRetry={() => void result.refetch()} />}
       <table className="partner-list cash-list">
         <thead><tr><th>{t('rep.row')}</th><th>{t('rep.formula')}</th><th className="num">{t('rep.value')}</th></tr></thead>
         <tbody>{d.rows.map((r) => (

@@ -16,6 +16,8 @@ import { downloadFile } from './paymentOrderApi';
 import { Role } from './settlementApi';
 import { parseAmount } from './TreasurySettingsTab';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Confirmation = components['schemas']['BalanceConfirmationDto'];
 export type ConfirmationFilter = 'all' | 'confirmed' | 'contested' | 'unanswered';
@@ -117,7 +119,8 @@ export function BalanceConfirmationsPage() {
           <div className="kpi warn"><div className="kpi-label">{t('conf.kpi.unanswered')}</div><div className="kpi-value">{batch.unanswered}</div></div>
         </div>
       )}
-      <ErrorBanner message={list.isError ? list.error.message : error} />
+      <ErrorBanner message={error} />
+      {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
       {warning !== undefined && <div className="banner warn" role="status">{warning}</div>}
       {list.data !== undefined && batches.length === 0 ? <p className="muted">{t('conf.noBatches')}</p> : (
         <div className="split cash-document">
@@ -215,6 +218,7 @@ function GenerateForm({ onDone }: { readonly onDone: (batchId?: number) => void 
 }
 
 function Detail({ confirmation: c, canManage }: { readonly confirmation: Confirmation; readonly canManage: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [draft, setDraft] = useState({
@@ -234,7 +238,7 @@ function Detail({ confirmation: c, canManage }: { readonly confirmation: Confirm
     }
   };
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     try {
       unwrap(await api.POST('/api/finance/balance-confirmations/{id}/response', { params: { path: { id: c.id } }, body: {
@@ -246,7 +250,7 @@ function Detail({ confirmation: c, canManage }: { readonly confirmation: Confirm
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div>

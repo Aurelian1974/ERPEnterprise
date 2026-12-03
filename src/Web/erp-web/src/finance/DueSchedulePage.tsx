@@ -11,6 +11,7 @@ import { isoToday } from '../users/userModel';
 import { useBankAccounts } from './bankApi';
 import { formatAmount } from './cashApi';
 import { eInvoiceLabel, Role, type DueItem } from './settlementApi';
+import { LoadError } from '../components/LoadError';
 
 type Range = 14 | 28;
 /** Ziua selectata: data ISO sau „overdue” (restantele). */
@@ -66,7 +67,7 @@ export function DueSchedulePage() {
                 {t(r === 14 ? 'due.range2' : 'due.range4')}</button>
             ))}
           </div>
-          {schedule.isError && <ErrorBanner message={schedule.error.message} />}
+          {schedule.isError && <LoadError message={schedule.error.message} onRetry={() => void schedule.refetch()} />}
           {schedule.data !== undefined && days.length === 0 ? <p className="muted">{t('due.empty')}</p> : (
             <table className="partner-list cash-list" aria-busy={schedule.isFetching}>
               <thead>
@@ -150,7 +151,7 @@ function DayDetail({ selected, from, canCreate }: { readonly selected: Selected;
         <button type="button" className={role === Role.Supplier ? 'chip on' : 'chip'} aria-pressed={role === Role.Supplier}
           onClick={() => { setRole(Role.Supplier); setPicked(new Set()); }}>{t('due.payments')}</button>
       </div>
-      {items.isError && <ErrorBanner message={items.error.message} />}
+      {items.isError && <LoadError message={items.error.message} onRetry={() => void items.refetch()} />}
       {items.data !== undefined && list.length === 0 ? <p className="muted">{t('due.noItems')}</p> : (
         <table className="partner-list cash-list">
           <thead>

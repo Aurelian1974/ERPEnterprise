@@ -12,6 +12,8 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { parseAmount } from './TreasurySettingsTab';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Rule = components['schemas']['MatchingRuleDto'];
 type SaveRule = components['schemas']['SaveMatchingRule'];
@@ -110,7 +112,7 @@ export function MatchingRulesPage() {
                 {t(`rules.filter.${f}`)}</button>
             ))}
           </div>
-          {rules.isError && <ErrorBanner message={rules.error.message} />}
+          {rules.isError && <LoadError message={rules.error.message} onRetry={() => void rules.refetch()} />}
           {rules.data !== undefined && visible.length === 0 ? <p className="muted">{t('rules.empty')}</p> : (
             <table className="partner-list cash-list" aria-busy={rules.isFetching}>
               <thead>
@@ -164,6 +166,7 @@ export function MatchingRulesPage() {
 
 function RuleForm({ rule, lookups, canManage, onSaved }: { readonly rule: Rule | undefined; readonly lookups: Lookups; readonly canManage: boolean;
   readonly onSaved: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [draft, setDraft] = useState<SaveRule>(() => ({
@@ -180,7 +183,7 @@ function RuleForm({ rule, lookups, canManage, onSaved }: { readonly rule: Rule |
   const text = (value: string) => (value.trim() === '' ? null : value);
   const set = (patch: Partial<SaveRule>) => setDraft({ ...draft, ...patch });
 
-  const save = async (patch: Partial<SaveRule> = {}) => {
+  const save = exclusive(async (patch: Partial<SaveRule> = {}) => {
     setError(undefined);
     const body = { ...draft, ...patch };
     const from = body.amountFrom == null ? null : parseAmount(body.amountFrom);
@@ -199,7 +202,7 @@ function RuleForm({ rule, lookups, canManage, onSaved }: { readonly rule: Rule |
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   const [testResult, setTestResult] = useState<RuleTest | undefined>();
   const [testing, setTesting] = useState(false);

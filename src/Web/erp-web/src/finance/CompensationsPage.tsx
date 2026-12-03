@@ -14,6 +14,8 @@ import { fileToBase64 } from './bankApi';
 import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
 import { Role } from './settlementApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Compensation = components['schemas']['CompensationDetailDto'];
 type CompensationItem = components['schemas']['CompensationItemDto'];
@@ -108,7 +110,7 @@ export function CompensationsPage() {
                 <input className="cell-input num year-input" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} />
               </label>
             </div>
-            {list.isError && <ErrorBanner message={list.error.message} />}
+            {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
             {list.data !== undefined && items.length === 0 ? <p className="muted">{t('comp.empty')}</p> : (
               <table className="partner-list cash-list" aria-busy={list.isFetching}>
                 <thead>
@@ -167,6 +169,7 @@ function ListRow({ item: c, selected, onSelect }: { readonly item: CompensationI
 }
 
 function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const file = useRef<HTMLInputElement>(null);
@@ -175,7 +178,7 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/compensations/{id}', { params: { path: { id } } })),
   });
-  if (detail.isError) return <ErrorBanner message={detail.error.message} />;
+  if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
   const c = detail.data;
   if (c === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
   const can = (permission: string) => user.permissions.includes(permission);
@@ -184,7 +187,7 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
   const balance = balanceOf(c.lines);
   const vatOnCollection = c.lines.some((l) => l.isVatOnCollection);
 
-  const run = async (action: () => Promise<unknown>, message: TextKey) => {
+  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -194,7 +197,7 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   const attach = async (picked: File | undefined) => {
     if (picked === undefined) return;

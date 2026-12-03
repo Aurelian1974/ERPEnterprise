@@ -50,21 +50,21 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
             account.Id, account.ParentId, account.Code, account.Name, account.CompanyId, account.CurrencyMode, account.CurrencyCode,
             account.PartyRequirement, account.StatutoryReporting, account.ManualPosting, account.TaxTreatment,
             ValidFrom = account.ValidFrom is { } f ? Date(f) : (DateTime?)null, ValidTo = account.ValidTo is { } t ? Date(t) : (DateTime?)null,
-            account.RowVersion, UserId = userId,
+            account.RowVersion, account.ContextCompanyId, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new FinanceSaved(row.Id, row.RowVersion);
     }
 
-    public Task<byte[]> SetActiveAsync(int id, bool isActive, byte[] rowVersion, int userId, CancellationToken ct) =>
+    public Task<byte[]> SetActiveAsync(int id, bool isActive, byte[] rowVersion, int contextCompanyId, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_GlAccount_SetActive", new
         {
-            Id = id, IsActive = isActive, RowVersion = rowVersion, UserId = userId,
+            Id = id, IsActive = isActive, RowVersion = rowVersion, ContextCompanyId = contextCompanyId, UserId = userId,
         }, ct));
 
-    public Task SaveDimensionRulesAsync(int accountId, IReadOnlyList<DimensionRuleInput> rules, int userId, CancellationToken ct) =>
+    public Task SaveDimensionRulesAsync(int accountId, IReadOnlyList<DimensionRuleInput> rules, int contextCompanyId, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("fin.usp_GlAccountDimensionRule_Save", new
         {
-            AccountId = accountId, UserId = userId,
+            AccountId = accountId, ContextCompanyId = contextCompanyId, UserId = userId,
             Rules = JsonSerializer.Serialize(rules.Select(r => new { dimensionType = r.DimensionType, mode = r.Mode })),
         }, ct));
 

@@ -14,6 +14,7 @@ import { formatAmount } from './cashApi';
 import { parseAmount } from './TreasurySettingsTab';
 import { AllocationTable } from './PartnerFinancePage';
 import { kindLabel, pairAllocations, proposeFifo, Role, settlementKeys, smallRemainders, useOpenItems, usePartnerAllocations, type OpenItem } from './settlementApi';
+import { LoadError } from '../components/LoadError';
 
 async function searchPartners(text: string): Promise<Option[]> {
   const page = unwrap(await api.GET('/api/core/partners', { params: { query: { ...(text === '' ? {} : { Search: text }), IsActive: true, PageSize: 30 } } }));
@@ -76,7 +77,7 @@ export function AllocationPage() {
           </div>
         </div>
         {partnerId === undefined ? <p className="muted">{t('settle.alloc.pick')}</p>
-          : items.isError ? <ErrorBanner message={items.error.message} />
+          : items.isError ? <LoadError message={items.error.message} onRetry={() => void items.refetch()} />
             : items.data === undefined ? <p className="muted" role="status">{t('app.loading')}</p>
               : <Workbench key={`${partnerId}-${role}-${items.dataUpdatedAt}`} partnerId={partnerId} role={role} items={items.data}
                 canAllocate={user.permissions.includes('Fin.Allocation.Manage')} canWriteOff={user.permissions.includes('Fin.WriteOff.Create')} />}

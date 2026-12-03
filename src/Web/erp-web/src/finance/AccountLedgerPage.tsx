@@ -5,11 +5,11 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { useDimensions } from '../dimensions/dimensionsApi';
-import { ErrorBanner } from '../components/Field';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount, monthRange } from './cashApi';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
 
 /** Soldul (debit − credit) afisat cu partea lui: „1.200,00 D” sau „300,00 C”, zero fara parte. */
 export function sideBalance(value: string): string {
@@ -66,7 +66,7 @@ export function AccountLedgerPage() {
           <button type="button" className={withClosing ? 'chip on' : 'chip'} aria-pressed={withClosing} onClick={() => setWithClosing(!withClosing)}>{t('balance.withClosing')}</button>
         </div>
       </section>
-      <ErrorBanner message={ledger.isError ? ledger.error.message : undefined} />
+      {ledger.isError && <LoadError message={ledger.error.message} onRetry={() => void ledger.refetch()} />}
       {account === '' ? <p className="muted">{t('ledger.pick')}</p> : l !== undefined && (
         <>
           <div className="kpi-row">

@@ -7,6 +7,7 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
+import { useExclusive } from '../components/useExclusive';
 
 type Profile = components['schemas']['BankFormatProfileDto'];
 type SaveProfile = components['schemas']['SaveBankFormatProfile'];
@@ -114,6 +115,7 @@ export function BankProfiles() {
 const csvSample = '{"separator":";","encoding":"utf-8","headerRow":1,"dateFormat":"dd.MM.yyyy","decimalSeparator":",","columns":{"bookingDate":"Data","amount":"Suma","counterpartyName":"Partener","counterpartyIban":"IBAN","remittanceInfo":"Detalii","bankReference":"Referinta","balance":"Sold"}}';
 
 function ProfileEditor({ profile, onDone }: { readonly profile: Profile | undefined; readonly onDone: () => void }) {
+  const exclusive = useExclusive();
   const run = useRun();
   const [error, setError] = useState<string | undefined>();
   const [draft, setDraft] = useState<SaveProfile>(() => ({
@@ -124,13 +126,13 @@ function ProfileEditor({ profile, onDone }: { readonly profile: Profile | undefi
   }));
   const system = profile?.isSystem === true;
   const set = (patch: Partial<SaveProfile>) => setDraft({ ...draft, ...patch });
-  const save = async () => {
+  const save = exclusive(async () => {
     const message = await run(async () => (draft.id === null
       ? unwrap(await api.POST('/api/finance/bank-format-profiles', { body: draft }))
       : unwrap(await api.PUT('/api/finance/bank-format-profiles/{id}', { params: { path: { id: draft.id } }, body: draft }))), keys.profiles);
     setError(message);
     if (message === undefined) onDone();
-  };
+  });
   return (
     <div className="settings-form card">
       <h3>{profile === undefined ? t('cfg.bank.newProfile') : profile.code}</h3>
@@ -167,6 +169,7 @@ function ProfileEditor({ profile, onDone }: { readonly profile: Profile | undefi
 
 /** Configurare › Finanțe › Bancă › Procesatori de carduri (02.02, F2 3.7): codul folosit de magazine și IBAN-ul de pe care vin decontările. */
 export function CardAcquirers() {
+  const exclusive = useExclusive();
   const list = useQuery({ queryKey: keys.acquirers, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/card-acquirers', { signal })) });
   const run = useRun();
   const [error, setError] = useState<string | undefined>();
@@ -178,7 +181,7 @@ export function CardAcquirers() {
       : <p role="status" className="muted">{t('app.loading')}</p>;
   }
   const edit = (a: Acquirer) => setDraft({ id: a.id, code: a.code, name: a.name, iban: a.counterpartyIban ?? '', isActive: a.isActive, rowVersion: a.rowVersion });
-  const save = async () => {
+  const save = exclusive(async () => {
     const body = { id: draft.id, code: draft.code, name: draft.name, counterpartyIban: draft.iban.trim() === '' ? null : draft.iban, isActive: draft.isActive,
       rowVersion: draft.rowVersion };
     const message = await run(async () => (draft.id === null
@@ -186,7 +189,7 @@ export function CardAcquirers() {
       : unwrap(await api.PUT('/api/finance/card-acquirers/{id}', { params: { path: { id: draft.id } }, body }))), keys.acquirers);
     setError(message);
     if (message === undefined) setDraft({ id: null, code: '', name: '', iban: '', isActive: true, rowVersion: null });
-  };
+  });
   return (
     <div className="settings-section">
       <table className="partner-list">

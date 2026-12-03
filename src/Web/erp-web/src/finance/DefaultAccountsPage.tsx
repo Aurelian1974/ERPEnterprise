@@ -10,6 +10,8 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Assignment = components['schemas']['RoleAssignmentDto'];
 
@@ -40,6 +42,7 @@ export function effective(assignments: readonly Assignment[], role: string): Ass
  * articole si pe gestiuni vin cu modulele Articole si Stocuri.
  */
 export function DefaultAccountsPage() {
+  const exclusive = useExclusive();
   const user = useOutletContext<CurrentUser>();
   const canManage = user.permissions.includes('Fin.Account.Manage');
   const queryClient = useQueryClient();
@@ -54,7 +57,7 @@ export function DefaultAccountsPage() {
     partnerKind: a.partnerKind ?? undefined, currencyCode: a.currencyCode ?? '' }));
   const update = (key: number, change: Partial<Row>) => setRows(own.map((r) => r.key === key ? { ...r, ...change } : r));
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     if (own.some((r) => !postable.has(r.accountCode.trim()))) {
       setError(t('manual.fixAccounts'));
@@ -69,7 +72,7 @@ export function DefaultAccountsPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="page wide">
@@ -79,7 +82,8 @@ export function DefaultAccountsPage() {
         {canManage && rows !== undefined && <div className="actions"><button type="button" className="btn primary" onClick={() => void save()}>{t('common.save')}</button></div>}
       </div>
       <p className="muted small">{t('roles.chain')}</p>
-      <ErrorBanner message={roles.isError ? roles.error.message : error} />
+      <ErrorBanner message={error} />
+      {roles.isError && <LoadError message={roles.error.message} onRetry={() => void roles.refetch()} />}
       <DefaultCostCenter canManage={canManage} />
       <div className="split">
         <section className="card" aria-label={t('roles.effective')}>
@@ -139,6 +143,7 @@ export function DefaultAccountsPage() {
 
 /** Centrul de cost implicit al firmei (C1 3.2, setarea Fin.Posting.DefaultCostCenterId): pus pe clasele 6 și 7 când documentul nu îl dă. */
 function DefaultCostCenter({ canManage }: { readonly canManage: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const defaults = useQuery({ queryKey: ['finance', 'posting-defaults'], queryFn: async () => unwrap(await api.GET('/api/finance/posting-defaults')) });
@@ -148,7 +153,7 @@ function DefaultCostCenter({ canManage }: { readonly canManage: boolean }) {
     return null;
   }
   const value = choice ?? (defaults.data.defaultCostCenterId == null ? '' : String(defaults.data.defaultCostCenterId));
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     try {
       unwrap(await api.PUT('/api/finance/posting-defaults', { body: { defaultCostCenterId: value === '' ? null : Number(value) } }));
@@ -158,7 +163,7 @@ function DefaultCostCenter({ canManage }: { readonly canManage: boolean }) {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   return (
     <section className="card" aria-label={t('roles.costCenter')}>
       <h2>{t('roles.costCenter')}</h2>

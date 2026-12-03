@@ -13,6 +13,8 @@ import { t, type TextKey } from '../i18n';
 import { formatAmount } from './cashApi';
 import { resolvedFromKey } from './JournalEntriesPage';
 import { cleanLines, commonComponents, linesProblem, newLine, optional, startingLines, todayIso, type LineInput } from './postingModelModel';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Model = components['schemas']['PostingModelDto'];
 type Variant = components['schemas']['PostingVariantDto'];
@@ -50,7 +52,7 @@ export function PostingModelsPage() {
         <div><h1>{t('models.title')}</h1><div className="sub2">{t('models.subtitle')}</div></div>
         {canManage && <div className="actions"><button type="button" className="btn primary" onClick={() => setPicked('new')}><Plus size={16} aria-hidden="true" />{t('models.newModel')}</button></div>}
       </div>
-      <ErrorBanner message={models.isError ? models.error.message : undefined} />
+      {models.isError && <LoadError message={models.error.message} onRetry={() => void models.refetch()} />}
       <div className="split">
         <section className="card" aria-label={t('models.title')}>
           <input className="cell-input wide-input" placeholder={t('models.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -76,7 +78,7 @@ function ModelDetail({ id, canManage }: { readonly id: number; readonly canManag
   const [adding, setAdding] = useState(false);
   const m = model.data;
   if (m === undefined) {
-    return <section className="card"><ErrorBanner message={model.isError ? model.error.message : undefined} /></section>;
+    return <section className="card">{model.isError ? <LoadError message={model.error.message} onRetry={() => void model.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>}</section>;
   }
   const variant = m.variants.find((v) => v.id === variantId) ?? m.variants.find((v) => v.isActive) ?? m.variants[0];
   return (
@@ -106,12 +108,13 @@ function conditions(v: Variant): string {
 }
 
 function VariantLines({ model, variant, canManage }: { readonly model: Model; readonly variant: Variant; readonly canManage: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [editing, setEditing] = useState(false);
   const [lines, setLines] = useState<LineInput[]>(() => variant.lines.map((l) => ({ ...l })));
   const [error, setError] = useState<string | undefined>();
-  const save = async () => {
+  const save = exclusive(async () => {
     const problem = linesProblem(lines);
     setError(problem === undefined ? undefined : t(problem));
     if (problem !== undefined) return;
@@ -124,7 +127,7 @@ function VariantLines({ model, variant, canManage }: { readonly model: Model; re
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   return (
     <>
       <p className="small">{t('models.conditions')}: {conditions(variant)}</p>
@@ -200,6 +203,7 @@ function LinesEditor({ lines, accountKeys, onChange }: { readonly lines: readonl
  */
 function NewVariant({ model, from, onCancel, onCreated }: { readonly model: Model; readonly from: Variant | undefined; readonly onCancel: () => void;
   readonly onCreated: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [name, setName] = useState('');
@@ -212,7 +216,7 @@ function NewVariant({ model, from, onCancel, onCreated }: { readonly model: Mode
   const [lines, setLines] = useState<LineInput[]>(() => startingLines(from?.lines));
   const [error, setError] = useState<string | undefined>();
   const taken = model.variants.some((v) => String(v.priority) === priority.trim() && v.validFrom === validFrom);
-  const save = async () => {
+  const save = exclusive(async () => {
     const problem = linesProblem(lines);
     setError(problem === undefined ? undefined : t(problem));
     if (problem !== undefined) return;
@@ -228,7 +232,7 @@ function NewVariant({ model, from, onCancel, onCreated }: { readonly model: Mode
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   return (
     <div className="settings-form">
       <h3>{t('models.newVariant')}</h3>
@@ -268,6 +272,7 @@ function NewVariant({ model, from, onCancel, onCreated }: { readonly model: Mode
  */
 function NewModel({ templateId, onCancel, onCreated }: { readonly templateId: number | undefined; readonly onCancel: () => void;
   readonly onCreated: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const template = useQuery({
@@ -284,7 +289,7 @@ function NewModel({ templateId, onCancel, onCreated }: { readonly templateId: nu
   const [lines, setLines] = useState<LineInput[]>(() => startingLines(undefined));
   const [error, setError] = useState<string | undefined>();
   const journal = journalCode === '' ? shipped[0]?.code ?? '' : journalCode;
-  const save = async () => {
+  const save = exclusive(async () => {
     const problem = linesProblem(lines);
     setError(problem === undefined ? undefined : t(problem));
     if (problem !== undefined) return;
@@ -298,7 +303,7 @@ function NewModel({ templateId, onCancel, onCreated }: { readonly templateId: nu
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   return (
     <section className="card settings-form" aria-label={t('models.newModel')}>
       <h2>{t('models.newModel')}</h2>
@@ -312,7 +317,8 @@ function NewModel({ templateId, onCancel, onCreated }: { readonly templateId: nu
         </select>
       </label>
       <label>{t('models.variantName')}<input className="cell-input" value={variantName} maxLength={200} onChange={(e) => setVariantName(e.target.value)} /></label>
-      <ErrorBanner message={template.isError ? template.error.message : journals.isError ? journals.error.message : undefined} />
+      {template.isError && <LoadError message={template.error.message} onRetry={() => void template.refetch()} />}
+      {journals.isError && <LoadError message={journals.error.message} onRetry={() => void journals.refetch()} />}
       <LinesEditor lines={lines} accountKeys={template.data?.accountKeys ?? []} onChange={setLines} />
       <ErrorBanner message={error} />
       <div className="actions">

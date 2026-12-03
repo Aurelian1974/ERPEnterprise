@@ -13,6 +13,8 @@ import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
 import { calendarSummary, d300Sections, monthRange, pairRows, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type TaxReturn = components['schemas']['TaxReturnDto'];
 
@@ -27,10 +29,11 @@ function useCan() {
 
 /** Actiunile comune: mesajul de succes, eroarea si reimprospatarea datelor Finantelor. */
 function useAct() {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const act = async (action: () => Promise<unknown>, message: TextKey) => {
+  const act = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -39,7 +42,7 @@ function useAct() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   return { act, error };
 }
 
@@ -58,7 +61,7 @@ function ReturnPanel({ id }: { readonly id: number }) {
   const data = useQuery({ queryKey: ['finance', 'tax-return', id], queryFn: async () => unwrap(await api.GET('/api/finance/tax-returns/{id}', { params: { path: { id } } })) });
   const r = data.data;
   if (r === undefined) {
-    return <section className="card"><ErrorBanner message={data.isError ? data.error.message : undefined} /></section>;
+    return <section className="card">{data.isError ? <LoadError message={data.error.message} onRetry={() => void data.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>}</section>;
   }
   const body = { id: r.id, rowVersion: r.rowVersion };
   return (
@@ -148,7 +151,8 @@ export function TaxCalendarPage() {
         <div className="kpi"><div className="kpi-label">{t('tax.ready')}</div><div className="kpi-value">{s.ready}</div></div>
         <div className="kpi"><div className="kpi-label">{t('tax.filed')}</div><div className="kpi-value ok">{s.filed}</div></div>
       </div>
-      <ErrorBanner message={items.isError ? items.error.message : error} />
+      <ErrorBanner message={error} />
+      {items.isError && <LoadError message={items.error.message} onRetry={() => void items.refetch()} />}
       <div className="split">
         <section className="card" aria-label={t('menu.taxCalendar')}>
           <div className="chips-row"><MonthInput value={month} onChange={setMonth} /></div>
@@ -278,7 +282,7 @@ export function VatJournalPage() {
     <div className="page wide">
       <div className="crumb">{t('menu.accounting')} › {t('menu.declarations')} › {t('menu.vatJournal')}</div>
       <div className="head"><div><h1>{t('menu.vatJournal')}</h1><div className="sub2">{t('tax.journalSubtitle')}</div></div></div>
-      <ErrorBanner message={data.isError ? data.error.message : undefined} />
+      {data.isError && <LoadError message={data.error.message} onRetry={() => void data.refetch()} />}
       <section className="card" aria-label={t('menu.vatJournal')}>
         <div className="chips-row">
           <MonthInput value={month} onChange={setMonth} />
@@ -327,7 +331,8 @@ export function SaftPage() {
         <div><h1>{t('menu.saft')}</h1><div className="sub2">{t('tax.saftSubtitle')}</div></div>
         {can('Fin.Tax.Prepare') && <button type="button" className="btn" onClick={() => void act(calculate, 'tax.calculated')}>{id === null ? t('tax.calculate') : t('tax.recalculate')}</button>}
       </div>
-      <ErrorBanner message={checks.isError ? checks.error.message : error} />
+      <ErrorBanner message={error} />
+      {checks.isError && <LoadError message={checks.error.message} onRetry={() => void checks.refetch()} />}
       <div className="split">
         <section className="card" aria-label={t('menu.saft')}>
           <div className="chips-row"><MonthInput value={month} onChange={setMonth} /></div>
@@ -371,7 +376,8 @@ export function ProfitTaxPage() {
         <div><h1>{t('menu.profitTax')}</h1><div className="sub2">{t('tax.profitSubtitle')}</div></div>
         {manage && <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/profit-tax/{year}/{quarter}/calculate', path)), 'tax.calculated')}>{t('tax.recalculate')}</button>}
       </div>
-      <ErrorBanner message={sheet.isError ? sheet.error.message : error} />
+      <ErrorBanner message={error} />
+      {sheet.isError && <LoadError message={sheet.error.message} onRetry={() => void sheet.refetch()} />}
       <div className="split">
         <section className="card" aria-label={t('menu.profitTax')}>
           <div className="chips-row">

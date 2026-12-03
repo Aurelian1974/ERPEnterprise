@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
-import { ErrorBanner } from '../components/Field';
 import { t, type TextKey } from '../i18n';
 import { formatAmount } from './cashApi';
 import { previousMonthEnd } from './closingModel';
@@ -12,6 +11,7 @@ import { usePeriodPicker } from './MonthClosePage';
 import { reasonKey } from './PostingQueuePage';
 import { DateInput } from '../components/DateInput';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
 
 type ClosingLine = components['schemas']['ClosingLineDto'];
 
@@ -33,7 +33,7 @@ export function ReconciliationPage() {
         <div><h1>{t('recon.title')}</h1><div className="sub2">{t('recon.subtitle')}</div></div>
         <div className="actions"><DateInput aria-label={t('recon.asOf')} value={asOf} onChange={setAsOf} /></div>
       </div>
-      <ErrorBanner message={rows.isError ? rows.error.message : undefined} />
+      {rows.isError && <LoadError message={rows.error.message} onRetry={() => void rows.refetch()} />}
       <section className="card" aria-label={t('recon.title')}>
         {rows.data !== undefined && data.length === 0 ? <p className="check-ok"><CircleCheck size={16} aria-hidden="true" /> {t('recon.none')}</p> : (
           <table className="partner-list cash-list">
@@ -90,7 +90,7 @@ export function ClosingEntriesPage() {
         <div><h1>{t('closingEntries.title')}</h1><div className="sub2">{t('closingEntries.subtitle')}</div></div>
         <div className="actions">{picker}</div>
       </div>
-      <ErrorBanner message={preview.isError ? preview.error.message : undefined} />
+      {preview.isError && <LoadError message={preview.error.message} onRetry={() => void preview.refetch()} />}
       {preview.data !== undefined && (
         <div className="split">
           <LinesTable title={t('closingEntries.vat')} lines={preview.data.vatSettlement} />

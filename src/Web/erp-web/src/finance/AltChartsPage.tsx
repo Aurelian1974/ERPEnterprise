@@ -10,6 +10,8 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { fileToBase64 } from './bankApi';
 import { downloadFile } from './paymentOrderApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Chart = components['schemas']['ChartDto'];
 type AltChart = components['schemas']['AltChartDto'];
@@ -45,7 +47,7 @@ export function AltChartsPage() {
       </div>
       <div className="split">
         <section className="card" aria-label={t('alt.title')}>
-          <ErrorBanner message={charts.isError ? charts.error.message : undefined} />
+          {charts.isError && <LoadError message={charts.error.message} onRetry={() => void charts.refetch()} />}
           <table className="partner-list cash-list" aria-busy={charts.isFetching}>
             <thead><tr><th scope="col">{t('alt.col.chart')}</th><th scope="col">{t('alt.col.purpose')}</th><th scope="col">{t('alt.col.state')}</th></tr></thead>
             <tbody>
@@ -79,7 +81,7 @@ function ChartDetail({ id, canManage }: { readonly id: number; readonly canManag
     queryKey: [...chartKeys.all, id],
     queryFn: async () => unwrap(await api.GET('/api/finance/charts/{id}', { params: { path: { id } } })),
   });
-  if (chart.isError) return <ErrorBanner message={chart.error.message} />;
+  if (chart.isError) return <LoadError message={chart.error.message} onRetry={() => void chart.refetch()} />;
   if (chart.data === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
   const c = chart.data;
   return (
@@ -100,6 +102,7 @@ function ChartDetail({ id, canManage }: { readonly id: number; readonly canManag
 }
 
 function ChartForm({ chart, canManage, onSaved }: { readonly chart?: AltChart; readonly canManage: boolean; readonly onSaved: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const companies = useOutletContext<CurrentUser>().companies;
@@ -112,7 +115,7 @@ function ChartForm({ chart, canManage, onSaved }: { readonly chart?: AltChart; r
   const [firms, setFirms] = useState<readonly number[]>(chart?.companies.map((x) => x.companyId) ?? []);
   const [error, setError] = useState<string | undefined>();
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     try {
       const body = { id: chart?.id ?? null, code, name, purpose, languageCode: language, requireCompleteMapping: complete, isActive: active, companies: [...firms],
@@ -125,7 +128,7 @@ function ChartForm({ chart, canManage, onSaved }: { readonly chart?: AltChart; r
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="settings-form">
@@ -156,6 +159,7 @@ function ChartForm({ chart, canManage, onSaved }: { readonly chart?: AltChart; r
 }
 
 function ChartAccounts({ chart, canManage }: { readonly chart: AltChart; readonly canManage: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const accounts = useQuery({
@@ -171,7 +175,7 @@ function ChartAccounts({ chart, canManage }: { readonly chart: AltChart; readonl
   const list = accounts.data ?? [];
   const depth = (id: number | null): number => (id === null ? 0 : 1 + depth(list.find((a) => a.id === id)?.parentId ?? null));
 
-  const run = async (action: () => Promise<unknown>, message: TextKey) => {
+  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -180,7 +184,7 @@ function ChartAccounts({ chart, canManage }: { readonly chart: AltChart; readonl
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   const add = () => run(async () => {
     unwrap(await api.POST('/api/finance/charts/{id}/accounts', {
       params: { path: { id: chart.id } },

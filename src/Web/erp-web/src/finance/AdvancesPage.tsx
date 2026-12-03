@@ -15,6 +15,7 @@ import { advanceApi, advanceKeys, advancePill, advanceStatusLabel, isTrip, Purpo
 import { cashKeys, formatAmount } from './cashApi';
 import { documentPath } from './CashDeskPage';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
 
 const filters = [
   { value: 1, label: 'advance.filter.open' },
@@ -34,7 +35,9 @@ export function AdvancesPage() {
   const [creating, setCreating] = useState(false);
   const data = list.data;
   if (data === undefined) {
-    return <div className="page" role="status">{list.isError ? list.error.message : t('app.loading')}</div>;
+    return list.isError
+      ? <div className="page"><LoadError message={list.error.message} onRetry={() => void list.refetch()} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
   return (
     <div className="page wide">

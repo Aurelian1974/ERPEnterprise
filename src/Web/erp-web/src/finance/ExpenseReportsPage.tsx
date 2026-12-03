@@ -18,6 +18,7 @@ import {
 import { cashKeys, formatAmount } from './cashApi';
 import { documentPath } from './CashDeskPage';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
 
 const amount = z.string().trim().refine((v) => v === '' || /^\d{1,15}([.,]\d{1,2})?$/.test(v), t('validation.money')).transform((v) => v.replace(',', '.'));
 const lineSchema = z.object({
@@ -74,7 +75,9 @@ export function ExpenseReportsPage() {
   const report = useExpenseReport(id);
   const data = page.data;
   if (data === undefined) {
-    return <div className="page" role="status">{page.isError ? page.error.message : t('app.loading')}</div>;
+    return page.isError
+      ? <div className="page"><LoadError message={page.error.message} onRetry={() => void page.refetch()} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
   return (
     <div className="page wide">
@@ -119,7 +122,7 @@ export function ExpenseReportsPage() {
         <section className="card">
           {creating ? <ReportForm key="new" report={undefined} page={data} onSaved={(saved) => setParams({ id: String(saved) })} />
             : id === undefined ? <p className="muted empty-detail">{t('report.select')}</p>
-              : report.data === undefined ? <p role="status">{report.isError ? report.error.message : t('app.loading')}</p>
+              : report.data === undefined ? (report.isError ? <LoadError message={report.error.message} onRetry={() => void report.refetch()} /> : <p role="status">{t('app.loading')}</p>)
                 : <ReportForm key={`${id}-${report.data.rowVersion}`} report={report.data} page={data} onSaved={() => undefined} />}
         </section>
       </div>

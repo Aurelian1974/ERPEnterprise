@@ -11,6 +11,7 @@ import { t, type TextKey } from '../i18n';
 import { fileToBase64 } from './bankApi';
 import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
+import { useExclusive } from '../components/useExclusive';
 
 type OpeningImport = components['schemas']['OpeningImportDto'];
 const shownIssues = 50;
@@ -24,6 +25,7 @@ const download = (file: components['schemas']['DownloadedFile']) =>
  * rândurile cu erori ca Excel. Importul curent stă în URL (?import=12).
  */
 export function OpeningBalancesTab() {
+  const exclusive = useExclusive();
   const [params, setParams] = useSearchParams();
   const jobId = Number(params.get('import')) || undefined;
   const queryClient = useQueryClient();
@@ -37,7 +39,7 @@ export function OpeningBalancesTab() {
     queryFn: async () => unwrap(await api.GET('/api/finance/opening-balances/{id}', { params: { path: { id: jobId ?? 0 } } })),
   });
 
-  const run = async (action: () => Promise<OpeningImport | undefined>, message?: TextKey) => {
+  const run = exclusive(async (action: () => Promise<OpeningImport | undefined>, message?: TextKey) => {
     setError(undefined);
     setBusy(true);
     try {
@@ -53,7 +55,7 @@ export function OpeningBalancesTab() {
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const upload = () => run(async () => {
     if (file === undefined) return undefined;

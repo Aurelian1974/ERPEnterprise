@@ -15,6 +15,8 @@ import { isoToday } from '../users/userModel';
 import { chartKeys, useAltCharts } from './AltChartsPage';
 import { conditionParts, moveRule, sourceText, targetText, type MappingRule } from './mappingModel';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Simulation = components['schemas']['SimulationDto'];
 
@@ -83,7 +85,8 @@ export function MappingRulesPage() {
       {charts.data !== undefined && charts.data.length === 0 ? <p className="muted">{t('map.noCharts')}</p> : (
         <div className="split">
           <section className="card" aria-label={t('map.title')}>
-            <ErrorBanner message={rules.isError ? rules.error.message : error} />
+            <ErrorBanner message={error} />
+            {rules.isError && <LoadError message={rules.error.message} onRetry={() => void rules.refetch()} />}
             {rules.data !== undefined && list.length === 0 ? <p className="muted">{t('map.empty')}</p> : (
               <table className="partner-list cash-list" aria-busy={rules.isFetching}>
                 <thead><tr><th scope="col">{t('map.col.priority')}</th><th scope="col">{t('map.col.source')}</th><th scope="col">{t('map.col.conditions')}</th>
@@ -127,6 +130,7 @@ function RuleForm({ chartId, rule, canManage, nextPriority, onSaved }: {
   readonly chartId: number; readonly rule: MappingRule | undefined; readonly canManage: boolean; readonly nextPriority: number;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const ro = useQuery({ queryKey: ['finance', 'gl-accounts', false], queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts')) });
@@ -154,7 +158,7 @@ function RuleForm({ chartId, rule, canManage, nextPriority, onSaved }: {
   const values = useDimensions({ type: dimType, companyId: undefined, search: '', includeInactive: false }).data?.values ?? [];
   const leaves = (alt.data ?? []).filter((a) => a.isPostable && a.isActive);
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     const codes = source.split(/[,\s]+/).map((c) => c.trim()).filter((c) => c !== '');
     const idOf = (code: string) => ro.data?.find((a) => a.code.toUpperCase() === code.toUpperCase())?.id;
@@ -184,7 +188,7 @@ function RuleForm({ chartId, rule, canManage, nextPriority, onSaved }: {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="settings-form">
@@ -273,6 +277,7 @@ function RuleForm({ chartId, rule, canManage, nextPriority, onSaved }: {
 }
 
 function Simulator({ chartId }: { readonly chartId: number }) {
+  const exclusive = useExclusive();
   const [code, setCode] = useState('');
   const [costCenter, setCostCenter] = useState<number | ''>('');
   const [side, setSide] = useState(0);
@@ -281,7 +286,7 @@ function Simulator({ chartId }: { readonly chartId: number }) {
   const [error, setError] = useState<string | undefined>();
   const centers = useDimensions({ type: 'COST_CENTER', companyId: undefined, search: '', includeInactive: false }).data?.values ?? [];
 
-  const run = async () => {
+  const run = exclusive(async () => {
     setError(undefined);
     try {
       setResult(unwrap(await api.GET('/api/finance/charts/{id}/simulate', {
@@ -290,7 +295,7 @@ function Simulator({ chartId }: { readonly chartId: number }) {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="settings-form simulator">

@@ -5,11 +5,11 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
-import { ErrorBanner } from '../components/Field';
 import { t, type TextKey } from '../i18n';
 import { formatAmount, monthRange } from './cashApi';
 import { useAltCharts } from './AltChartsPage';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
 
 type Row = components['schemas']['TrialBalanceRowDto'];
 
@@ -77,7 +77,7 @@ export function TrialBalancePage() {
           {toggle(withClosing, setWithClosing, 'balance.withClosing')}
           {toggle(onlyBalance, setOnlyBalance, 'balance.onlyBalance')}
         </div>
-        <ErrorBanner message={balance.isError ? balance.error.message : undefined} />
+        {balance.isError && <LoadError message={balance.error.message} onRetry={() => void balance.refetch()} />}
         <div className="table-scroll">
           <table className="partner-list cash-list balance-table">
             <thead>

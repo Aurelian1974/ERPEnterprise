@@ -20,6 +20,7 @@ import {
   treasuryKinds, useTreasuryAccount, useTreasuryAccounts, useTreasuryHistory, type TreasuryDetail, type TreasuryFilter, type TreasuryLookups,
 } from './treasuryApi';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
 
 const ManagePermission = 'Fin.TreasuryAccount.Manage';
 
@@ -60,7 +61,9 @@ export function TreasuryAccountsPage() {
   const groups = useMemo(() => groupAccounts(data?.accounts ?? [], filter), [data?.accounts, filter]);
 
   if (data === undefined) {
-    return <div className="page" role="status">{list.isError ? t('app.loadError') : t('app.loading')}</div>;
+    return list.isError
+      ? <div className="page"><LoadError message={list.error.message} onRetry={() => void list.refetch()} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
 
   return (
@@ -155,7 +158,7 @@ export function TreasuryAccountsPage() {
 function TreasuryPanel({ accountId, lookups, canManage }: { readonly accountId: number; readonly lookups: TreasuryLookups; readonly canManage: boolean }) {
   const account = useTreasuryAccount(accountId);
   if (account.data === undefined) {
-    return <p role="status">{account.isError ? account.error.message : t('app.loading')}</p>;
+    return account.isError ? <LoadError message={account.error.message} onRetry={() => void account.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data = account.data;
   const branch = lookups.branches.find((b) => b.id === data.branchId)?.name;

@@ -13,6 +13,7 @@ CREATE OR ALTER PROCEDURE fin.usp_GlAccount_Save
     @ValidFrom          date = NULL,
     @ValidTo            date = NULL,
     @RowVersion         binary(8) = NULL,
+    @ContextCompanyId   int = 0,
     @UserId             int
 AS
 BEGIN
@@ -57,7 +58,7 @@ BEGIN
     SELECT @OldCode = Code, @OldName = Name, @IsSystem = IsSystem, @OldParent = ParentId, @OldVersion = RowVersion, @OldCompany = CompanyId
     FROM fin.GlAccount WHERE Id = @Id AND ChartId = @Chart;
 
-    IF @OldCode IS NULL
+    IF @OldCode IS NULL OR (@ContextCompanyId <> 0 AND @OldCompany IS NOT NULL AND @OldCompany <> @ContextCompanyId)
         THROW 51801, N'Contul nu există.', 1;
     IF @OldVersion <> @RowVersion
         THROW 51802, N'Contul a fost modificat de altcineva între timp.', 1;

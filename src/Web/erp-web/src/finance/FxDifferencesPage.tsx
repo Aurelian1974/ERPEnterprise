@@ -3,13 +3,13 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
-import { ErrorBanner } from '../components/Field';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { signClass, signed } from './fxModel';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
 
 type Difference = components['schemas']['FxDifferenceDto'];
 const sources: readonly { readonly value: number | undefined; readonly label: TextKey }[] = [
@@ -75,7 +75,7 @@ export function FxDifferencesPage() {
             <button key={s.label} type="button" className={source === s.value ? 'chip on' : 'chip'} aria-pressed={source === s.value} onClick={() => setSource(s.value)}>{t(s.label)}</button>
           ))}
         </div>
-        <ErrorBanner message={list.isError ? list.error.message : undefined} />
+        {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
         {d !== undefined && d.items.length === 0 ? <p className="muted">{t('fx.diff.empty')}</p> : (
           <table className="partner-list cash-list" aria-busy={list.isFetching}>
             <thead>

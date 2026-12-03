@@ -20,6 +20,8 @@ import { BatchStatus, confirmationLabel, documentLabel, downloadFile, filterOrde
   usePaymentBatches, usePaymentOrder, usePaymentOrders, type OrderFilter, type PaymentOrderDetail } from './paymentOrderApi';
 import { parseAmount } from './TreasurySettingsTab';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 const filters: readonly { readonly value: OrderFilter; readonly label: Parameters<typeof t>[0] }[] = [
   { value: 'all', label: 'order.filter.all' },
@@ -101,7 +103,7 @@ export function PaymentOrdersPage() {
                 onClick={() => setFilter(f.value)}>{t(f.label)}</button>
             ))}
           </div>
-          {list.isError && <ErrorBanner message={list.error.message} />}
+          {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           {list.data !== undefined && orders.length === 0 ? <p className="muted">{t('order.empty')}</p> : (
             <table className="partner-list cash-list" aria-busy={list.isFetching}>
               <thead>
@@ -150,20 +152,21 @@ export function PaymentOrdersPage() {
 
 function OrderPanel({ id, accountId, openBatch, can }: { readonly id: number; readonly accountId: number;
   readonly openBatch: { readonly id: number; readonly rowVersion: string } | undefined; readonly can: (permission: string) => boolean }) {
+  const exclusive = useExclusive();
   const query = usePaymentOrder(id);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [editing, setEditing] = useState(false);
   const order = query.data;
   if (order === undefined) {
-    return <p role="status" className="muted">{query.isError ? query.error.message : t('app.loading')}</p>;
+    return query.isError ? <LoadError message={query.error.message} onRetry={() => void query.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>;
   }
   // Ciorna se modifica (F2 3.4); dupa validare OP-ul e doar citire si se corecteaza prin storno.
   if (editing && order.status === OrderStatus.Draft) {
     return <OrderForm accountId={accountId} order={order} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />;
   }
 
-  const run = async (action: () => Promise<unknown>, done: Parameters<typeof t>[0]) => {
+  const run = exclusive(async (action: () => Promise<unknown>, done: Parameters<typeof t>[0]) => {
     try {
       await action();
       notify(t(done));
@@ -171,7 +174,7 @@ function OrderPanel({ id, accountId, openBatch, can }: { readonly id: number; re
     } catch (e) {
       notify(e instanceof ApiError ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const validate = () => run(async () => {
     try {
       await orderApi.validate(order.id, order.rowVersion, false);

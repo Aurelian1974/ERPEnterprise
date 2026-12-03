@@ -16,6 +16,8 @@ import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { addDays } from './DueSchedulePage';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Calculation = components['schemas']['PenaltyCalculationDto'];
 type Line = components['schemas']['PenaltyLineDto'];
@@ -99,7 +101,7 @@ export function PenaltiesPage() {
                 onClick={() => setFilter(f.value)}>{t(f.label)}</button>
             ))}
           </div>
-          {list.isError && <ErrorBanner message={list.error.message} />}
+          {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           {list.data !== undefined && items.length === 0 ? <p className="muted">{t('pen.empty')}</p> : (
             <table className="partner-list cash-list" aria-busy={list.isFetching}>
               <thead>
@@ -172,6 +174,7 @@ function CalculateForm({ onSaved }: { readonly onSaved: (id: number) => void }) 
 }
 
 function Detail({ id, canCalculate, canApprove }: { readonly id: number; readonly canCalculate: boolean; readonly canApprove: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
@@ -179,13 +182,13 @@ function Detail({ id, canCalculate, canApprove }: { readonly id: number; readonl
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/penalties/{id}', { params: { path: { id } } })),
   });
-  if (detail.isError) return <ErrorBanner message={detail.error.message} />;
+  if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
   const c: Calculation | undefined = detail.data;
   if (c === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
   const draft = c.status === 1;
   const partners = new Set(c.lines.map((l) => l.partnerId)).size;
 
-  const run = async (action: () => Promise<unknown>, message: TextKey) => {
+  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -194,7 +197,7 @@ function Detail({ id, canCalculate, canApprove }: { readonly id: number; readonl
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   const body = { id, rowVersion: c.rowVersion };
 
   return (

@@ -8,6 +8,8 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { cashDayApi, cashKeys, cashKindLabel, formatAmount, monthCalendar, monthRange, shiftMonth, useCashDesk, useCashRegister } from './cashApi';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 const weekdays = ['Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ', 'Du'] as const;
 const monthTitle = new Intl.DateTimeFormat('ro-RO', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -23,6 +25,7 @@ function capitalize(text: string): string {
  * fără ciorne) sau se redeschide cu motiv; ziua închisă cu sold peste plafon primește avertizarea serverului.
  */
 export function CashRegisterPage() {
+  const exclusive = useExclusive();
   const user = useOutletContext<CurrentUser>();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -46,7 +49,7 @@ export function CashRegisterPage() {
   const go = (next: { casa?: number; luna?: string; zi?: string }) =>
     setParams({ casa: String(next.casa ?? accountId ?? ''), luna: next.luna ?? month, zi: next.zi ?? selected });
 
-  const run = async (action: () => Promise<string>) => {
+  const run = exclusive(async (action: () => Promise<string>) => {
     setBusy(true);
     try {
       notify(await action());
@@ -56,7 +59,7 @@ export function CashRegisterPage() {
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const close = () => accountId !== undefined && void run(async () => {
     const closed = await cashDayApi.close(accountId, selected);
@@ -73,7 +76,9 @@ export function CashRegisterPage() {
   };
 
   if (desk.data === undefined) {
-    return <div className="page" role="status">{desk.isError ? desk.error.message : t('app.loading')}</div>;
+    return desk.isError
+      ? <div className="page"><LoadError message={desk.error.message} onRetry={() => void desk.refetch()} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
   if (accountId === undefined) {
     return <div className="page"><div className="banner info">{t('cash.noAccounts')}</div></div>;

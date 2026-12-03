@@ -10,6 +10,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { bankApi, bankKeys, Continuity, lineStatusLabel, lineStatusPill, sourceLabel, StatementStatus, statementStatusLabel, useBankAccounts, useBankStatement,
   useBankStatements, type BankImportResult, type BankStatementItem } from './bankApi';
 import { formatAmount } from './cashApi';
+import { LoadError } from '../components/LoadError';
 
 /**
  * Bancă › Extrase bancare (02.02, F2 3.3 și 4.1; macheta f2-01): extrasele pe cont și dată, cu soldurile, liniile (nevalidate),
@@ -53,7 +54,7 @@ export function BankStatementsPage() {
               {t('bank.withOpenLines')}
             </button>
           </div>
-          {list.isError && <ErrorBanner message={list.error.message} />}
+          {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           {list.data !== undefined && statements.length === 0 ? <p className="muted">{t('bank.statements.empty')}</p> : (
             <table className="partner-list cash-list" aria-busy={list.isFetching}>
               <thead>
@@ -92,7 +93,7 @@ function StatementDetail({ id, onClose }: { readonly id: number; readonly onClos
   const query = useBankStatement(id);
   const data = query.data;
   if (data === undefined) {
-    return <section className="card"><p role="status" className="muted">{query.isError ? query.error.message : t('app.loading')}</p></section>;
+    return <section className="card">{query.isError ? <LoadError message={query.error.message} onRetry={() => void query.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>}</section>;
   }
   const s = data.statement;
   return (

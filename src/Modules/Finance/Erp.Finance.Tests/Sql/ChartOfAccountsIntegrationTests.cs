@@ -60,8 +60,18 @@ public sealed class ChartOfAccountsIntegrationTests : FinanceTestBase, IClassFix
             null, null, Today, Ct));
         Assert.Equal("581", role?.Code);
 
-        // Dezactivarea analiticului face parintele din nou frunza.
+        // Din alta firma analiticul restrans nu se modifica, nu se dezactiveaza si nu i se schimba regulile de dimensiuni.
         var detail = await Send(new GetGlAccount(analytic.Id));
+        var other = Database.OtherCompanyId;
+        Assert.Equal("FIN_ACCOUNT_NOT_FOUND", (await Assert.ThrowsAsync<ErpException>(() => Send(new SaveGlAccount(analytic.Id, null, "5125.01", "Preluat",
+            false, 0, null, 0, RowVersion: detail.RowVersion), companyId: other))).Code);
+        Assert.Equal("FIN_ACCOUNT_NOT_FOUND", (await Assert.ThrowsAsync<ErpException>(() => Send(new SetGlAccountActive(analytic.Id, false, detail.RowVersion),
+            companyId: other))).Code);
+        Assert.Equal("FIN_ACCOUNT_NOT_FOUND", (await Assert.ThrowsAsync<ErpException>(() => Send(new SaveGlAccountDimensionRules(analytic.Id, []),
+            companyId: other))).Code);
+        Assert.Equal(Database.CompanyId, (await Send(new GetGlAccount(analytic.Id))).CompanyId);
+
+        // Dezactivarea analiticului face parintele din nou frunza.
         await Send(new SetGlAccountActive(analytic.Id, false, detail.RowVersion));
         Assert.True((await Validate("5125")).IsValid);
     }

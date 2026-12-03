@@ -9,6 +9,8 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Period = components['schemas']['AccountingPeriodDto'];
 
@@ -51,7 +53,7 @@ export function AccountingPeriodsPage() {
           {can('Fin.FiscalYear.Close') && <button type="button" className="btn primary" onClick={() => setCreating(true)}>{t('period.newYear')}</button>}
         </div>
       </div>
-      <ErrorBanner message={years.isError ? years.error.message : undefined} />
+      {years.isError && <LoadError message={years.error.message} onRetry={() => void years.refetch()} />}
       {creating && <NewYear onDone={() => setCreating(false)} />}
       {years.data !== undefined && years.data.length === 0 && !creating ? <p className="muted">{t('period.noYears')}</p> : year !== undefined && (
         <section className="card" aria-label={t('period.title')}>
@@ -72,12 +74,13 @@ export function AccountingPeriodsPage() {
 }
 
 function NewYear({ onDone }: { readonly onDone: () => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [year, setYear] = useState(new Date().getFullYear());
   const [vat, setVat] = useState(1);
   const [error, setError] = useState<string | undefined>();
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     try {
       unwrap(await api.POST('/api/finance/fiscal-years', { body: { year, startDate: null, endDate: null, vatPeriodicity: vat } }));
@@ -87,7 +90,7 @@ function NewYear({ onDone }: { readonly onDone: () => void }) {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   return (
     <section className="card settings-form">
       <h2>{t('period.newYear')}</h2>
@@ -110,6 +113,7 @@ function NewYear({ onDone }: { readonly onDone: () => void }) {
 }
 
 function PeriodDetail({ period: p, year, can }: { readonly period: Period; readonly year: number; readonly can: (permission: string) => boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [reason, setReason] = useState('');
@@ -120,7 +124,7 @@ function PeriodDetail({ period: p, year, can }: { readonly period: Period; reado
     queryFn: async () => unwrap(await api.GET('/api/finance/periods/{id}/history', { params: { path: { id: p.id } } })),
   });
 
-  const run = async (action: () => Promise<unknown>, message: TextKey) => {
+  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -129,7 +133,7 @@ function PeriodDetail({ period: p, year, can }: { readonly period: Period; reado
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   const body = { id: p.id, rowVersion: p.rowVersion };
 
   return (

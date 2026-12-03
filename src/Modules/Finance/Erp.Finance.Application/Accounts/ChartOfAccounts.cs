@@ -34,7 +34,8 @@ public sealed record RoleAssignmentInput(string Role, int AccountId, byte? Partn
 public sealed record DimensionRuleInput(string DimensionType, byte Mode);
 
 public sealed record GlAccountRecord(int? Id, int? ParentId, string Code, string Name, int? CompanyId, byte CurrencyMode, string? CurrencyCode,
-    byte PartyRequirement, bool StatutoryReporting, bool ManualPosting, byte TaxTreatment, DateOnly? ValidFrom, DateOnly? ValidTo, byte[]? RowVersion);
+    byte PartyRequirement, bool StatutoryReporting, bool ManualPosting, byte TaxTreatment, DateOnly? ValidFrom, DateOnly? ValidTo, byte[]? RowVersion,
+    int ContextCompanyId = 0);
 
 /// <summary>De ce nu poate primi note un cod: 0 poate, 1 nu exista (sau e al altei firme), 2 inactiv sau in afara vigorii, 3 are analitice.</summary>
 public enum PostableReason : byte
@@ -56,9 +57,9 @@ public interface IChartOfAccountsStore
 
     Task<FinanceSaved> SaveAsync(GlAccountRecord account, int userId, CancellationToken ct);
 
-    Task<byte[]> SetActiveAsync(int id, bool isActive, byte[] rowVersion, int userId, CancellationToken ct);
+    Task<byte[]> SetActiveAsync(int id, bool isActive, byte[] rowVersion, int contextCompanyId, int userId, CancellationToken ct);
 
-    Task SaveDimensionRulesAsync(int accountId, IReadOnlyList<DimensionRuleInput> rules, int userId, CancellationToken ct);
+    Task SaveDimensionRulesAsync(int accountId, IReadOnlyList<DimensionRuleInput> rules, int contextCompanyId, int userId, CancellationToken ct);
 
     Task<IReadOnlyList<RoleAssignmentDto>> RolesAsync(int companyId, CancellationToken ct);
 
@@ -190,7 +191,7 @@ internal sealed class SaveGlAccountHandler(IChartOfAccountsStore store, ICurrent
         var saved = await store.SaveAsync(new GlAccountRecord(request.Id, request.ParentId, request.Code.Trim(), request.Name.Trim(),
             request.OnlyThisCompany ? context.CompanyId : null, request.CurrencyMode, request.CurrencyMode == 2 ? request.CurrencyCode?.Trim().ToUpperInvariant() : null,
             request.PartyRequirement, request.StatutoryReporting, request.ManualPosting, request.TaxTreatment, request.ValidFrom, request.ValidTo,
-            request.RowVersion), context.UserId, cancellationToken).ConfigureAwait(false);
+            request.RowVersion, context.CompanyId), context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.GlAccount", saved.Id, request with { RowVersion = null });
         return saved;
     }
@@ -207,7 +208,7 @@ internal sealed class SetGlAccountActiveHandler(IChartOfAccountsStore store, ICu
 {
     public async Task<FinanceSaved> Handle(SetGlAccountActive request, CancellationToken cancellationToken)
     {
-        var version = await store.SetActiveAsync(request.Id, request.IsActive, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
+        var version = await store.SetActiveAsync(request.Id, request.IsActive, request.RowVersion, context.CompanyId, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.GlAccount", request.Id, new { request.IsActive });
         return new FinanceSaved(request.Id, version);
     }
@@ -224,7 +225,7 @@ internal sealed class SaveGlAccountDimensionRulesHandler(IChartOfAccountsStore s
 {
     public async Task<bool> Handle(SaveGlAccountDimensionRules request, CancellationToken cancellationToken)
     {
-        await store.SaveDimensionRulesAsync(request.AccountId, request.Rules, context.UserId, cancellationToken).ConfigureAwait(false);
+        await store.SaveDimensionRulesAsync(request.AccountId, request.Rules, context.CompanyId, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.GlAccount", request.AccountId, request.Rules);
         return true;
     }

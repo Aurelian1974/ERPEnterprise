@@ -19,6 +19,8 @@ import { invoiceChoices, invoiceText } from './InvoicePicker';
 import { Role, useOpenItems } from './settlementApi';
 import { parseAmount } from './TreasurySettingsTab';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 type Paper = components['schemas']['CommercialPaperDetailDto'];
 type PaperItem = components['schemas']['CommercialPaperItemDto'];
@@ -104,7 +106,7 @@ export function CommercialPapersPage() {
                 onClick={() => setFilter(f.value)}>{t(f.label)}</button>
             ))}
           </div>
-          {list.isError && <ErrorBanner message={list.error.message} />}
+          {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           {list.data !== undefined && items.length === 0 ? <p className="muted">{t('paper.empty')}</p> : (
             <table className="partner-list cash-list" aria-busy={list.isFetching}>
               <thead>
@@ -159,7 +161,7 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/commercial-papers/{id}', { params: { path: { id } } })),
   });
-  if (detail.isError) return <ErrorBanner message={detail.error.message} />;
+  if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
   const p: Paper | undefined = detail.data;
   if (p === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
   const received = p.direction === 1;
@@ -255,6 +257,7 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
 }
 
 function RegisterForm({ direction, onSaved }: { readonly direction: 1 | 2; readonly onSaved: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const form = useForm<{ partnerId: number | null }>({ defaultValues: { partnerId: null } });
@@ -268,7 +271,7 @@ function RegisterForm({ direction, onSaved }: { readonly direction: 1 | 2; reado
   const set = (patch: Partial<typeof draft>) => setDraft({ ...draft, ...patch });
   const amount = parseAmount(draft.amount);
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     if (partnerId === undefined || amount === null) {
       setError(t('paper.required'));
@@ -285,7 +288,7 @@ function RegisterForm({ direction, onSaved }: { readonly direction: 1 | 2; reado
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="settings-form">

@@ -143,52 +143,52 @@ Pagini Razor din `Erp.Auth` (nu sunt rute React), adăugate la 2026-12-03; texte
 
 | ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
 |---|---|---|---|---|---|---|---|
-| FIN-01 | Conturi de trezorerie | `/finante/trezorerie/conturi` | [TreasuryAccountsPage](../../src/Web/erp-web/src/finance/TreasuryAccountsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-02 | Casa | `/finante/trezorerie/casa` | [CashDeskPage](../../src/Web/erp-web/src/finance/CashDeskPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-03 | Document de casă | `/finante/trezorerie/casa/document` | [CashDocumentPage](../../src/Web/erp-web/src/finance/CashDocumentPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-04 | Registrul de casă | `/finante/trezorerie/registru` | [CashRegisterPage](../../src/Web/erp-web/src/finance/CashRegisterPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-05 | Avansuri spre decontare | `/finante/trezorerie/avansuri` | [AdvancesPage](../../src/Web/erp-web/src/finance/AdvancesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-06 | Deconturi de cheltuieli | `/finante/trezorerie/deconturi` | [ExpenseReportsPage](../../src/Web/erp-web/src/finance/ExpenseReportsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-07 | Extrase bancare | `/finante/banca/extrase` | [BankStatementsPage](../../src/Web/erp-web/src/finance/BankStatementsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-08 | Extras de cont | `/finante/banca/extras-de-cont` | [BankReconcilePage](../../src/Web/erp-web/src/finance/BankReconcilePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-09 | Ordine de plată | `/finante/banca/ordine-de-plata` | [PaymentOrdersPage](../../src/Web/erp-web/src/finance/PaymentOrdersPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-10 | Reguli de potrivire | `/finante/banca/reguli` | [MatchingRulesPage](../../src/Web/erp-web/src/finance/MatchingRulesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-11 | Solduri parteneri | `/finante/decontari/solduri` | [PartnerBalancesPage](../../src/Web/erp-web/src/finance/PartnerBalancesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-12 | Fișa financiară a partenerului | `/finante/decontari/parteneri/:id` | [PartnerFinancePage](../../src/Web/erp-web/src/finance/PartnerFinancePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-13 | Alocare | `/finante/decontari/alocare` | [AllocationPage](../../src/Web/erp-web/src/finance/AllocationPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-14 | Scadențar | `/finante/decontari/scadentar` | [DueSchedulePage](../../src/Web/erp-web/src/finance/DueSchedulePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-15 | Compensări | `/finante/decontari/compensari` | [CompensationsPage](../../src/Web/erp-web/src/finance/CompensationsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-16 | Efecte comerciale | `/finante/decontari/efecte` | [CommercialPapersPage](../../src/Web/erp-web/src/finance/CommercialPapersPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-17 | Confirmări de sold | `/finante/decontari/confirmari` | [BalanceConfirmationsPage](../../src/Web/erp-web/src/finance/BalanceConfirmationsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-18 | Penalități | `/finante/decontari/penalitati` | [PenaltiesPage](../../src/Web/erp-web/src/finance/PenaltiesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-19 | Reevaluare valutară | `/finante/valuta/reevaluare` | [FxRevaluationPage](../../src/Web/erp-web/src/finance/FxRevaluationPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-20 | Diferențe de curs | `/finante/valuta/diferente` | [FxDifferencesPage](../../src/Web/erp-web/src/finance/FxDifferencesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-21 | Poziția valutară | `/finante/valuta/pozitie` | [FxExposurePage](../../src/Web/erp-web/src/finance/FxExposurePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-22 | Note contabile | `/finante/contabilitate/note` | [JournalEntriesPage](../../src/Web/erp-web/src/finance/JournalEntriesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-23 | Notă contabilă manuală (nouă) | `/finante/contabilitate/note/noua` | [ManualEntryPage](../../src/Web/erp-web/src/finance/ManualEntryPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-24 | Notă contabilă (detaliu/editare) | `/finante/contabilitate/note/:id` | [ManualEntryPage](../../src/Web/erp-web/src/finance/ManualEntryPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-25 | De contat | `/finante/contabilitate/de-contat` | [PostingQueuePage](../../src/Web/erp-web/src/finance/PostingQueuePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-26 | Modele de contare | `/finante/contabilitate/modele-contare` | [PostingModelsPage](../../src/Web/erp-web/src/finance/PostingModelsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-27 | Conturi implicite | `/finante/contabilitate/conturi-implicite` | [DefaultAccountsPage](../../src/Web/erp-web/src/finance/DefaultAccountsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-28 | Plan de conturi | `/finante/contabilitate/plan-de-conturi` | [ChartOfAccountsPage](../../src/Web/erp-web/src/finance/ChartOfAccountsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-29 | Planuri alternative | `/finante/contabilitate/planuri-alternative` | [AltChartsPage](../../src/Web/erp-web/src/finance/AltChartsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-30 | Reguli de mapare | `/finante/contabilitate/reguli-mapare` | [MappingRulesPage](../../src/Web/erp-web/src/finance/MappingRulesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-31 | Verificarea mapării | `/finante/contabilitate/verificare-mapare` | [MappingCheckPage](../../src/Web/erp-web/src/finance/MappingCheckPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-32 | Perioade contabile | `/finante/contabilitate/perioade` | [AccountingPeriodsPage](../../src/Web/erp-web/src/finance/AccountingPeriodsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-33 | Închiderea lunii | `/finante/inchideri/luna` | [MonthClosePage](../../src/Web/erp-web/src/finance/MonthClosePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-34 | Concordanțe | `/finante/inchideri/concordante` | [ClosingReportsPages](../../src/Web/erp-web/src/finance/ClosingReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-35 | Note de închidere | `/finante/inchideri/note` | [ClosingReportsPages](../../src/Web/erp-web/src/finance/ClosingReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-36 | Închiderea anului | `/finante/inchideri/anul` | [YearClosePage](../../src/Web/erp-web/src/finance/YearClosePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-37 | Balanță de verificare | `/finante/rapoarte/balanta` | [TrialBalancePage](../../src/Web/erp-web/src/finance/TrialBalancePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-38 | Fișa contului | `/finante/rapoarte/fisa-contului` | [AccountLedgerPage](../../src/Web/erp-web/src/finance/AccountLedgerPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-39 | Situații financiare | `/finante/rapoarte/situatii-financiare` | [ReportsPages](../../src/Web/erp-web/src/finance/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-40 | Balanța de grup | `/finante/rapoarte/balanta-de-grup` | [ReportsPages](../../src/Web/erp-web/src/finance/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-41 | Rapoarte definite | `/finante/rapoarte/rapoarte-definite` | [ReportsPages](../../src/Web/erp-web/src/finance/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-42 | Calendar declarații | `/finante/declaratii/calendar` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-43 | Decont TVA (D300) | `/finante/declaratii/decont-tva` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-44 | Jurnale de TVA | `/finante/declaratii/jurnale-tva` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-45 | SAF-T (D406) | `/finante/declaratii/saf-t` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| FIN-46 | Impozit pe profit | `/finante/declaratii/impozit-profit` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-01 | Conturi de trezorerie | `/finante/trezorerie/conturi` | [TreasuryAccountsPage](../../src/Web/erp-web/src/finance/TreasuryAccountsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-01.md) |
+| FIN-02 | Casa | `/finante/trezorerie/casa` | [CashDeskPage](../../src/Web/erp-web/src/finance/CashDeskPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-02.md) |
+| FIN-03 | Document de casă | `/finante/trezorerie/casa/document` | [CashDocumentPage](../../src/Web/erp-web/src/finance/CashDocumentPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-03.md) |
+| FIN-04 | Registrul de casă | `/finante/trezorerie/registru` | [CashRegisterPage](../../src/Web/erp-web/src/finance/CashRegisterPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-04.md) |
+| FIN-05 | Avansuri spre decontare | `/finante/trezorerie/avansuri` | [AdvancesPage](../../src/Web/erp-web/src/finance/AdvancesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-05.md) |
+| FIN-06 | Deconturi de cheltuieli | `/finante/trezorerie/deconturi` | [ExpenseReportsPage](../../src/Web/erp-web/src/finance/ExpenseReportsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-06.md) |
+| FIN-07 | Extrase bancare | `/finante/banca/extrase` | [BankStatementsPage](../../src/Web/erp-web/src/finance/BankStatementsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-07.md) |
+| FIN-08 | Extras de cont | `/finante/banca/extras-de-cont` | [BankReconcilePage](../../src/Web/erp-web/src/finance/BankReconcilePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-08.md) |
+| FIN-09 | Ordine de plată | `/finante/banca/ordine-de-plata` | [PaymentOrdersPage](../../src/Web/erp-web/src/finance/PaymentOrdersPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-09.md) |
+| FIN-10 | Reguli de potrivire | `/finante/banca/reguli` | [MatchingRulesPage](../../src/Web/erp-web/src/finance/MatchingRulesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-10.md) |
+| FIN-11 | Solduri parteneri | `/finante/decontari/solduri` | [PartnerBalancesPage](../../src/Web/erp-web/src/finance/PartnerBalancesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-11.md) |
+| FIN-12 | Fișa financiară a partenerului | `/finante/decontari/parteneri/:id` | [PartnerFinancePage](../../src/Web/erp-web/src/finance/PartnerFinancePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-12.md) |
+| FIN-13 | Alocare | `/finante/decontari/alocare` | [AllocationPage](../../src/Web/erp-web/src/finance/AllocationPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-13.md) |
+| FIN-14 | Scadențar | `/finante/decontari/scadentar` | [DueSchedulePage](../../src/Web/erp-web/src/finance/DueSchedulePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-14.md) |
+| FIN-15 | Compensări | `/finante/decontari/compensari` | [CompensationsPage](../../src/Web/erp-web/src/finance/CompensationsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-15.md) |
+| FIN-16 | Efecte comerciale | `/finante/decontari/efecte` | [CommercialPapersPage](../../src/Web/erp-web/src/finance/CommercialPapersPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-16.md) |
+| FIN-17 | Confirmări de sold | `/finante/decontari/confirmari` | [BalanceConfirmationsPage](../../src/Web/erp-web/src/finance/BalanceConfirmationsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-17.md) |
+| FIN-18 | Penalități | `/finante/decontari/penalitati` | [PenaltiesPage](../../src/Web/erp-web/src/finance/PenaltiesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-18.md) |
+| FIN-19 | Reevaluare valutară | `/finante/valuta/reevaluare` | [FxRevaluationPage](../../src/Web/erp-web/src/finance/FxRevaluationPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-19.md) |
+| FIN-20 | Diferențe de curs | `/finante/valuta/diferente` | [FxDifferencesPage](../../src/Web/erp-web/src/finance/FxDifferencesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-20.md) |
+| FIN-21 | Poziția valutară | `/finante/valuta/pozitie` | [FxExposurePage](../../src/Web/erp-web/src/finance/FxExposurePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-21.md) |
+| FIN-22 | Note contabile | `/finante/contabilitate/note` | [JournalEntriesPage](../../src/Web/erp-web/src/finance/JournalEntriesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-22.md) |
+| FIN-23 | Notă contabilă manuală (nouă) | `/finante/contabilitate/note/noua` | [ManualEntryPage](../../src/Web/erp-web/src/finance/ManualEntryPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-23.md) |
+| FIN-24 | Notă contabilă (detaliu/editare) | `/finante/contabilitate/note/:id` | [ManualEntryPage](../../src/Web/erp-web/src/finance/ManualEntryPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-24.md) |
+| FIN-25 | De contat | `/finante/contabilitate/de-contat` | [PostingQueuePage](../../src/Web/erp-web/src/finance/PostingQueuePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-25.md) |
+| FIN-26 | Modele de contare | `/finante/contabilitate/modele-contare` | [PostingModelsPage](../../src/Web/erp-web/src/finance/PostingModelsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-26.md) |
+| FIN-27 | Conturi implicite | `/finante/contabilitate/conturi-implicite` | [DefaultAccountsPage](../../src/Web/erp-web/src/finance/DefaultAccountsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-27.md) |
+| FIN-28 | Plan de conturi | `/finante/contabilitate/plan-de-conturi` | [ChartOfAccountsPage](../../src/Web/erp-web/src/finance/ChartOfAccountsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-28.md) |
+| FIN-29 | Planuri alternative | `/finante/contabilitate/planuri-alternative` | [AltChartsPage](../../src/Web/erp-web/src/finance/AltChartsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-29.md) |
+| FIN-30 | Reguli de mapare | `/finante/contabilitate/reguli-mapare` | [MappingRulesPage](../../src/Web/erp-web/src/finance/MappingRulesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-30.md) |
+| FIN-31 | Verificarea mapării | `/finante/contabilitate/verificare-mapare` | [MappingCheckPage](../../src/Web/erp-web/src/finance/MappingCheckPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-31.md) |
+| FIN-32 | Perioade contabile | `/finante/contabilitate/perioade` | [AccountingPeriodsPage](../../src/Web/erp-web/src/finance/AccountingPeriodsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-32.md) |
+| FIN-33 | Închiderea lunii | `/finante/inchideri/luna` | [MonthClosePage](../../src/Web/erp-web/src/finance/MonthClosePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-33.md) |
+| FIN-34 | Concordanțe | `/finante/inchideri/concordante` | [ClosingReportsPages](../../src/Web/erp-web/src/finance/ClosingReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-34.md) |
+| FIN-35 | Note de închidere | `/finante/inchideri/note` | [ClosingReportsPages](../../src/Web/erp-web/src/finance/ClosingReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-35.md) |
+| FIN-36 | Închiderea anului | `/finante/inchideri/anul` | [YearClosePage](../../src/Web/erp-web/src/finance/YearClosePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-36.md) |
+| FIN-37 | Balanță de verificare | `/finante/rapoarte/balanta` | [TrialBalancePage](../../src/Web/erp-web/src/finance/TrialBalancePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-37.md) |
+| FIN-38 | Fișa contului | `/finante/rapoarte/fisa-contului` | [AccountLedgerPage](../../src/Web/erp-web/src/finance/AccountLedgerPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-38.md) |
+| FIN-39 | Situații financiare | `/finante/rapoarte/situatii-financiare` | [ReportsPages](../../src/Web/erp-web/src/finance/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-39.md) |
+| FIN-40 | Balanța de grup | `/finante/rapoarte/balanta-de-grup` | [ReportsPages](../../src/Web/erp-web/src/finance/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-40.md) |
+| FIN-41 | Rapoarte definite | `/finante/rapoarte/rapoarte-definite` | [ReportsPages](../../src/Web/erp-web/src/finance/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-41.md) |
+| FIN-42 | Calendar declarații | `/finante/declaratii/calendar` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-42.md) |
+| FIN-43 | Decont TVA (D300) | `/finante/declaratii/decont-tva` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-43.md) |
+| FIN-44 | Jurnale de TVA | `/finante/declaratii/jurnale-tva` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-44.md) |
+| FIN-45 | SAF-T (D406) | `/finante/declaratii/saf-t` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-45.md) |
+| FIN-46 | Impozit pe profit | `/finante/declaratii/impozit-profit` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/FIN-46.md) |
 
 <a id="ach"></a>
 ## ACH — Achiziții
