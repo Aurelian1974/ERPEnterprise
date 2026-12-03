@@ -1,8 +1,10 @@
 CREATE OR ALTER PROCEDURE core.usp_Employee_Get
-    @Id int
+    @Id      int,
+    @ActorId int
 AS
 BEGIN
-    -- Fisa minima a angajatului (02.01, 3.4) si contul de utilizator legat, daca exista.
+    -- Fisa minima a angajatului (02.01, 3.4) si contul de utilizator legat, daca exista; nimic daca @ActorId nu are
+    -- Core.Employee.View pe firma angajatului (revizia ADM-03, 03.12.2026).
     SET NOCOUNT ON;
 
     SELECT e.Id, e.CompanyId, c.Name AS CompanyName, e.BranchId, b.Name AS BranchName, e.EmployeeNo, e.FirstName, e.LastName,
@@ -15,5 +17,6 @@ BEGIN
     LEFT JOIN core.[User] AS u ON u.EmployeeId = e.Id
     JOIN core.[User] AS cu ON cu.Id = e.CreatedBy
     LEFT JOIN core.[User] AS mu ON mu.Id = e.ModifiedBy
-    WHERE e.Id = @Id;
+    WHERE e.Id = @Id
+      AND EXISTS (SELECT 1 FROM core.fn_UserCompanies(@ActorId, N'Core.Employee.View') AS f WHERE f.CompanyId = e.CompanyId);
 END;

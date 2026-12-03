@@ -21,8 +21,24 @@ BEGIN
     -- utilizator). Firma unui angajat cu cont nu se schimba (fisa noua pentru alta firma). Data incetarii dezactiveaza contul
     -- prin jobul zilnic; autentificarea il refuza deja de la acea data (core.v_UserLoginStatus).
     -- Intoarce si contul legat, ca aplicatia sa sincronizeze emailul in contul de autentificare.
+    -- Izolarea pe firma (revizia ADM-03, 03.12.2026): @UserId trebuie sa aiba Core.Employee.Manage pe firma veche si pe cea noua (50039).
+    -- Emailul unui cont legat (folosit la „Am uitat parola”) il schimba doar cine administreaza acel utilizator
+    -- (core.fn_UserManageableUsers) sau utilizatorul insusi (50038): altfel s-ar putea prelua contul.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+
+    DECLARE @Managed TABLE (Id int NOT NULL PRIMARY KEY);
+    INSERT INTO @Managed (Id) SELECT CompanyId FROM core.fn_UserCompanies(@UserId, N'Core.Employee.Manage');
+    IF NOT EXISTS (SELECT 1 FROM @Managed WHERE Id = @CompanyId)
+       OR EXISTS (SELECT 1 FROM core.Employee AS e WHERE e.Id = @Id AND NOT EXISTS (SELECT 1 FROM @Managed AS m WHERE m.Id = e.CompanyId))
+        THROW 50039, N'Nu aveți dreptul să administrați angajații acestei firme.', 1;
+
+    IF EXISTS (SELECT 1
+               FROM core.[User] AS u
+               WHERE u.EmployeeId = @Id AND u.Id <> @UserId
+                 AND ISNULL(u.Email, N'') <> ISNULL(@WorkEmail, N'')
+                 AND NOT EXISTS (SELECT 1 FROM core.fn_UserManageableUsers(@UserId) AS m WHERE m.UserId = u.Id))
+        THROW 50038, N'Angajatul are cont de utilizator, iar e-mailul contului îl poate schimba doar un administrator al acestui utilizator.', 1;
 
     IF NOT EXISTS (SELECT 1 FROM core.Company WHERE Id = @CompanyId)
         THROW 50021, N'Firma nu există.', 1;
@@ -30,7 +46,8 @@ BEGIN
         THROW 50021, N'Punctul de lucru nu aparține firmei.', 1;
     IF @HireDate IS NOT NULL AND @LeaveDate IS NOT NULL AND @LeaveDate < @HireDate
         THROW 50021, N'Data încetării nu poate fi înaintea datei angajării.', 1;
-    IF EXISTS (SELECT 1 FROM core.Employee WHERE CompanyId = @CompanyId AND EmployeeNoKey = UPPER(@EmployeeNo) AND (@Id IS NULL OR Id <> @Id))
+    IF EXISTS (SELECT 1 FROM core.Employee WITH (UPDLOCK, HOLDLOCK)
+               WHERE CompanyId = @CompanyId AND EmployeeNoKey = UPPER(@EmployeeNo) AND (@Id IS NULL OR Id <> @Id))
         THROW 50018, N'Marca este deja folosită la această firmă.', 1;
 
     IF @Id IS NULL

@@ -68,9 +68,21 @@ BEGIN
             THROW 50020, N'Firma are puncte de lucru sau locații active; dezactivați-le întâi.', 1;
 
         -- Firma-mama a unui grup ramane in acel grup (sau intr-un subgrup al lui).
+        -- Pentru fiecare grup condus de firma, grupul nou al firmei trebuie sa fie acel grup sau unul din subgrupurile lui.
         IF EXISTS (SELECT 1 FROM core.CompanyGroup WHERE ParentCompanyId = @Id)
-           AND NOT EXISTS (SELECT 1 FROM core.Company WHERE Id = @Id AND GroupId IS NOT DISTINCT FROM @GroupId)
-            THROW 50021, N'Firma este firma-mamă a unui grup; alegeți întâi altă firmă-mamă pentru grup.', 1;
+        BEGIN
+            DECLARE @Ancestors TABLE (Id int NOT NULL PRIMARY KEY);
+            IF @GroupId IS NOT NULL
+                WITH Up AS (
+                    SELECT g.Id, g.ParentGroupId FROM core.CompanyGroup AS g WHERE g.Id = @GroupId
+                    UNION ALL
+                    SELECT p.Id, p.ParentGroupId FROM core.CompanyGroup AS p JOIN Up AS u ON u.ParentGroupId = p.Id
+                )
+                INSERT INTO @Ancestors (Id) SELECT Id FROM Up;
+
+            IF EXISTS (SELECT 1 FROM core.CompanyGroup AS g WHERE g.ParentCompanyId = @Id AND NOT EXISTS (SELECT 1 FROM @Ancestors AS a WHERE a.Id = g.Id))
+                THROW 50021, N'Firma este firma-mamă a unui grup; poate fi mutată doar în acel grup sau într-un subgrup al lui. Altfel alegeți întâi altă firmă-mamă pentru grup.', 1;
+        END;
 
         UPDATE core.Company
         SET GroupId = @GroupId, Code = @Code, Name = @Name, FiscalCode = @FiscalCode, VatPayer = @VatPayer,

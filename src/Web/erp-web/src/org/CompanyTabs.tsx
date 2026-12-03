@@ -12,7 +12,8 @@ import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required, requireCountyForRomania, ROMANIA } from '../components/forms';
 import { t } from '../i18n';
 import { api } from '../api/client';
-import { unwrap } from '../api/problem';
+import { forCompany, unwrap } from '../api/problem';
+import { formatAmount } from '../finance/cashApi';
 import { formatDate } from '../format/date';
 import { CityField } from './CityField';
 import { useCompanyHistory } from '../audit/auditApi';
@@ -428,8 +429,9 @@ export function CompanyHistoryTab({ companyId, active, canAudit }: { readonly co
  */
 export function CompanyVersionsTab({ companyId, active }: { readonly companyId: number; readonly active: boolean }) {
   const query = useQuery({
-    queryKey: ['core', 'companies', companyId, 'versions'],
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/companies/{id}/versions', { params: { path: { id: companyId } }, signal })),
+    queryKey: orgKeys.versions(companyId),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/core/companies/{id}/versions', { params: { path: { id: companyId } }, signal, ...forCompany(companyId) })),
     enabled: active,
   });
   if (query.data === undefined) {
@@ -460,7 +462,7 @@ export function CompanyVersionsTab({ companyId, active }: { readonly companyId: 
               <td>{v.name}</td>
               <td>{v.vatPayer ? t('field.vatPayer') : t('company.version.noVat')}{v.vatOnCollection ? ` · ${t('field.vatOnCollection')}` : ''}</td>
               <td>{v.address}, {v.city}{v.countyCode == null ? '' : `, ${v.countyCode}`}</td>
-              <td>{v.tradeRegisterNo}{v.shareCapital == null ? '' : ` · ${Number(v.shareCapital).toLocaleString('ro-RO', { minimumFractionDigits: 2 })} lei`}</td>
+              <td>{v.tradeRegisterNo}{v.shareCapital == null ? '' : ` · ${formatAmount(v.shareCapital)} lei`}</td>
               <td className="muted small">{v.modifiedByName}</td>
             </tr>
           ))}

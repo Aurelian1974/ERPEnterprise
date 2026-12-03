@@ -7,14 +7,14 @@ using Erp.Core.Contracts;
 namespace Erp.Core.Infrastructure.Users;
 
 /// <summary>Utilizatorii prin procedurile core.usp_User* (NET-06), pe conexiunea si tranzactia cererii.</summary>
-public sealed class UserStore(IDbSession session) : IUserStore
+public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlErrorTranslator errors) : IUserStore
 {
     public async Task<UserPageDto> SearchAsync(UserSearchCriteria criteria, int? licensedUsers, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_User_Search", new
         {
             criteria.Search, criteria.Kind, criteria.Filter, criteria.CompanyId, criteria.RoleId, Today = Date(criteria.Today), criteria.Offset,
-            criteria.PageSize,
+            criteria.PageSize, criteria.ActorId,
         }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<SearchRow>().ConfigureAwait(false)).ToList();
         var roles = (await grid.ReadAsync<RoleRow>().ConfigureAwait(false)).ToLookup(r => r.UserId);
@@ -51,16 +51,19 @@ public sealed class UserStore(IDbSession session) : IUserStore
     public Task<UserAccountRef?> GetAccountAsync(int id, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<UserAccountRef>(Command("core.usp_User_GetAccount", new { Id = id }, ct));
 
-    public async Task<UserLookupsDto> GetLookupsAsync(int externalAccessMaxMonths, CancellationToken ct)
+    public async Task<UserLookupsDto> GetLookupsAsync(int actorUserId, int externalAccessMaxMonths, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_UserLookups_Get", null, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_UserLookups_Get", new { ActorId = actorUserId }, ct))
+            .ConfigureAwait(false);
         var roles = (await grid.ReadAsync<RoleOptionDto>().ConfigureAwait(false)).ToList();
         var companies = (await grid.ReadAsync<CompanyOptionDto>().ConfigureAwait(false)).ToList();
         var sponsors = (await grid.ReadAsync<UserOptionDto>().ConfigureAwait(false)).ToList();
         var groups = (await grid.ReadAsync<GroupOptionDto>().ConfigureAwait(false)).ToList();
         var branches = (await grid.ReadAsync<Application.Employees.BranchOptionDto>().ConfigureAwait(false)).ToList();
         var locations = (await grid.ReadAsync<LocationOptionDto>().ConfigureAwait(false)).ToList();
-        return new UserLookupsDto(roles, companies, sponsors, externalAccessMaxMonths, NotificationTypes.All, groups, branches, locations);
+        var canAssignInstallation = await grid.ReadSingleAsync<bool>().ConfigureAwait(false);
+        return new UserLookupsDto(roles, companies, sponsors, externalAccessMaxMonths, NotificationTypes.All, groups, branches, locations,
+            canAssignInstallation);
     }
 
     public async Task<IReadOnlyList<PartnerHistoryEntryDto>> GetHistoryAsync(int id, CancellationToken ct) =>
@@ -78,7 +81,34 @@ public sealed class UserStore(IDbSession session) : IUserStore
             MaxActiveUsers = maxActiveUsers, user.RowVersion, user.SaveNotificationPreferences, user.NotificationPreferences, UserId = actorUserId,
         }, ct));
 
-    public Task<bool> SaveRolesAsync(int userId, IReadOnlyList<UserRoleInput> roles, int actorUserId, CancellationToken ct)
+    public async Task EnsureManageableAsync(int actorUserId, int? targetId, IReadOnlyList<UserRoleInput>? roles, CancellationToken ct)
+    {
+        try
+        {
+            await session.Connection.ExecuteAsync(Command("core.usp_User_EnsureManageable", new
+            {
+                ActorId = actorUserId,
+                TargetId = targetId,
+                Assignments = AssignmentTable(roles ?? []).AsTableValuedParameter("core.UserRoleAssignmentList"),
+                CheckAssignments = roles is not null,
+            }, ct)).ConfigureAwait(false);
+        }
+        catch (Microsoft.Data.SqlClient.SqlException exception) when (errors.Translate(exception) is { } translated)
+        {
+            // Si pe interogari (fara tranzactia comenzii, care traduce erorile): refuzul ajunge ca 403, nu ca 500.
+            throw translated;
+        }
+    }
+
+    public Task<bool> SaveRolesAsync(int userId, IReadOnlyList<UserRoleInput> roles, int actorUserId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<bool>(Command("core.usp_UserRoleAssignment_Save", new
+        {
+            UserId = userId,
+            Assignments = AssignmentTable(roles).AsTableValuedParameter("core.UserRoleAssignmentList"),
+            ModifiedBy = actorUserId,
+        }, ct));
+
+    private static DataTable AssignmentTable(IReadOnlyList<UserRoleInput> roles)
     {
         var table = new DataTable();
         table.Columns.Add("RoleId", typeof(int));
@@ -92,12 +122,7 @@ public sealed class UserStore(IDbSession session) : IUserStore
                 (object?)role.BranchId ?? DBNull.Value, (object?)role.LocationId ?? DBNull.Value);
         }
 
-        return session.Connection.QuerySingleAsync<bool>(Command("core.usp_UserRoleAssignment_Save", new
-        {
-            UserId = userId,
-            Assignments = table.AsTableValuedParameter("core.UserRoleAssignmentList"),
-            ModifiedBy = actorUserId,
-        }, ct));
+        return table;
     }
 
     private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>

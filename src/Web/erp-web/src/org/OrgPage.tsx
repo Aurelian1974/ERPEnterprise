@@ -3,6 +3,7 @@ import { useOutletContext, useSearchParams } from 'react-router';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import type { CurrentUser } from '../api/session';
 import { companyStore } from '../app/company';
+import { LoadError } from '../components/LoadError';
 import { tabKeyTarget } from '../components/tabs';
 import { t } from '../i18n';
 import { AddressesTab, BankAccountsTab, CompanyHistoryTab, CompanyVersionsTab, CompanySeriesTab, ContactsSection, ContactsTab } from './CompanyTabs';
@@ -65,7 +66,14 @@ export function OrgPage() {
   const onSelect = selection.select;
 
   if (tree.data === undefined || lookups.data === undefined) {
-    return <div className="page" role="status">{tree.isError || lookups.isError ? t('app.loadError') : t('app.loading')}</div>;
+    if (tree.isError || lookups.isError) {
+      return (
+        <div className="page">
+          <LoadError onRetry={() => void Promise.all([tree.refetch(), lookups.refetch()])} />
+        </div>
+      );
+    }
+    return <div className="page" role="status">{t('app.loading')}</div>;
   }
   const counts = countNodes(tree.data);
 
@@ -172,7 +180,8 @@ function Detail({ tree, lookups, selection, canManage }: {
     case 'group':
       return <GroupForm tree={tree} groupId={node.id} onSaved={onSaved('group')} onCancel={selection.clear} />;
     case 'company':
-      return <CompanyPanel tree={tree} lookups={lookups} companyId={node.id} selection={selection} canManage={canManage} />;
+      // Cheia pe firma: tab-ul ales, panourile vizitate si data „se aplica de la” nu trec de la o firma la alta.
+      return <CompanyPanel key={node.id} tree={tree} lookups={lookups} companyId={node.id} selection={selection} canManage={canManage} />;
     case 'branch': {
       const branch = tree.branches.find((b) => b.id === node.id);
       return branch === undefined ? null : (
@@ -238,7 +247,7 @@ function CompanyPanel({ tree, lookups, companyId, selection, canManage }: {
   const canSeeUsers = user.permissions.includes('Core.User.Manage');
 
   if (company.data === undefined) {
-    return <p role="status">{company.isError ? company.error.message : t('app.loading')}</p>;
+    return company.isError ? <LoadError message={company.error.message} onRetry={() => void company.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data = company.data;
   const group = tree.groups.find((g) => g.id === data.groupId);

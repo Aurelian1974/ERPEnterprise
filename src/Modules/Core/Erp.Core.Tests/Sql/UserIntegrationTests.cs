@@ -140,6 +140,116 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
     }
 
     [Fact]
+    public async Task Company_user_administrator_manages_only_users_and_roles_of_its_companies()
+    {
+        // Un administrator de utilizatori doar pe firma A (rol propriu cu Core.User.Manage) si o a doua firma, B.
+        var permissionId = await Query<int>("SELECT Id FROM core.Permission WHERE Code = N'Core.User.Manage'");
+        var role = await Send(new SaveRole(null, Unique("UADM"), "Administrator utilizatori firmă", null, [permissionId], null));
+        var otherCompany = await Query<int>("""
+            INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
+                DefaultPrecisionPolicyId, IncludeInConsolidation, IsActive, CreatedBy)
+            SELECT N'UFIRMB' + LEFT(CONVERT(nvarchar(36), NEWID()), 4), N'Altă firmă', CONVERT(nvarchar(20), ABS(CHECKSUM(NEWID())) % 90000000 + 10000000), 1, 0, N'J40/1234/2015',
+                N'Str. 1', N'București', N'B', 'RO', Id, 1, 1, 1
+            FROM core.PrecisionPolicy WHERE Code = N'STANDARD';
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """);
+        var actor = await Send(Employee(await NewEmployee(), roles: [new UserRoleInput(role.Id, database.CompanyId, null, null, null)]));
+        var onCompany = new UserRoleInput(database.StandardRoleId, database.CompanyId, null, null, null);
+
+        async Task OutOfScope<T>(IRequest<T> request)
+        {
+            var error = await Assert.ThrowsAsync<ErpException>(() => Send(request, actor.Id));
+            Assert.Equal("CORE_USER_OUT_OF_SCOPE", error.Code);
+        }
+
+        // Nu acorda roluri pe alta firma si nici rolul Administrator pe instalare (s-ar putea autentifica cu parola temporara a contului nou).
+        await OutOfScope(Employee(await NewEmployee(), roles: [new UserRoleInput(database.StandardRoleId, otherCompany, null, null, null)]));
+        await OutOfScope(Employee(await NewEmployee(), roles: [new UserRoleInput(database.AdminRoleId, null, null, null, null)]));
+        // Nu preia contul administratorului instalarii.
+        await OutOfScope(new ResetUserPassword(database.AdminId));
+        await OutOfScope(new ResetUserTwoFactor(database.AdminId));
+
+        // Pe firma lui, da.
+        var colleague = await Send(Employee(await NewEmployee(), roles: [onCompany]), actor.Id);
+        Assert.NotNull(colleague.TemporaryPassword);
+        Assert.False(string.IsNullOrEmpty((await Send(new ResetUserPassword(colleague.Id), actor.Id)).TemporaryPassword));
+
+        // Un coleg care primeste si un rol pe firma B iese din aria lui.
+        var detail = await Send(new GetUser(colleague.Id));
+        var widened = await Send(Employee(detail.EmployeeId!.Value, detail.UserName,
+            [onCompany, new UserRoleInput(database.StandardRoleId, otherCompany, null, null, null)]) with { Id = colleague.Id, RowVersion = detail.RowVersion });
+        await OutOfScope(new ResetUserPassword(colleague.Id));
+        Assert.NotNull(widened);
+
+        // Vede doar aria lui: nu pe administratorul instalarii si nici colegul cu rol pe B; listele fisei au doar firma A, fara instalare.
+        var visible = await Send(new SearchUsers(PageSize: 200), actor.Id);
+        Assert.DoesNotContain(visible.Items, u => u.Id == database.AdminId || u.Id == colleague.Id);
+        Assert.Contains(visible.Items, u => u.Id == actor.Id);
+        await OutOfScope(new GetUser(database.AdminId));
+        await OutOfScope(new GetUserHistory(colleague.Id));
+        Assert.Equal(actor.Id, (await Send(new GetUser(actor.Id), actor.Id)).Id);
+        var lookups = await Send(new GetUserLookups(), actor.Id);
+        Assert.Equal([database.CompanyId], lookups.Companies.Select(c => c.Id));
+        Assert.False(lookups.CanAssignInstallation);
+        Assert.True((await Send(new GetUserLookups())).CanAssignInstallation);
+        Assert.Contains((await Send(new SearchUsers(PageSize: 200))).Items, u => u.Id == colleague.Id);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-3.4")]
+    public async Task Employee_manager_of_one_company_sees_and_saves_only_employees_of_that_company()
+    {
+        // Un utilizator cu Core.Employee.View / Manage doar pe firma A si o a doua firma, B, cu un angajat.
+        var permissions = await Query<int>("SELECT Id FROM core.Permission WHERE Code = N'Core.Employee.View'");
+        var manage = await Query<int>("SELECT Id FROM core.Permission WHERE Code = N'Core.Employee.Manage'");
+        var role = await Send(new SaveRole(null, Unique("EADM"), "Personal firmă", null, [permissions, manage], null));
+        var otherCompany = await Query<int>("""
+            INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
+                DefaultPrecisionPolicyId, IncludeInConsolidation, IsActive, CreatedBy)
+            SELECT N'EFIRMB' + LEFT(CONVERT(nvarchar(36), NEWID()), 4), N'Altă firmă', CONVERT(nvarchar(20), ABS(CHECKSUM(NEWID())) % 90000000 + 10000000), 1, 0, N'J40/1234/2015',
+                N'Str. 1', N'București', N'B', 'RO', Id, 1, 1, 1
+            FROM core.PrecisionPolicy WHERE Code = N'STANDARD';
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """);
+        var actor = await Send(Employee(await NewEmployee(), roles: [new UserRoleInput(role.Id, database.CompanyId, null, null, null)]));
+        var onB = await Send(new SaveEmployee(null, otherCompany, null, Unique("B"), "Ion", "Popa", null, null, null, null, null, null, true, null));
+
+        async Task OutOfScope<T>(IRequest<T> request, string code)
+        {
+            var error = await Assert.ThrowsAsync<ErpException>(() => Send(request, actor.Id));
+            Assert.Equal(code, error.Code);
+        }
+
+        // Citirile: angajatul firmei B nu apare si nu se poate deschide; listele au doar firma A.
+        var page = await Send(new SearchEmployees(PageSize: 200), actor.Id);
+        Assert.DoesNotContain(page.Items, e => e.CompanyId == otherCompany);
+        Assert.Contains((await Send(new SearchEmployees(PageSize: 200))).Items, e => e.Id == onB.Id);
+        await OutOfScope(new GetEmployee(onB.Id), "CORE_ENTITY_NOT_FOUND");
+        await OutOfScope(new GetEmployeeHistory(onB.Id), "CORE_ENTITY_NOT_FOUND");
+        Assert.Equal([database.CompanyId], (await Send(new GetEmployeeLookups(), actor.Id)).Companies.Select(c => c.Id));
+
+        // Salvarea: nu creeaza pe B si nu muta un angajat de pe A pe B.
+        await OutOfScope(new SaveEmployee(null, otherCompany, null, Unique("B"), "Ana", "Pop", null, null, null, null, null, null, true, null),
+            "CORE_COMPANY_OUT_OF_SCOPE");
+        var mine = await Send(new SaveEmployee(null, database.CompanyId, null, Unique("A"), "Ana", "Pop", null, null, null, null, null, null, true, null),
+            actor.Id);
+        var detail = await Send(new GetEmployee(mine.Id), actor.Id);
+        await OutOfScope(new SaveEmployee(mine.Id, otherCompany, null, detail.EmployeeNo, "Ana", "Pop", null, null, null, null, null, null, true,
+            detail.RowVersion), "CORE_COMPANY_OUT_OF_SCOPE");
+
+        // Emailul contului unui utilizator din afara ariei lui (rol si pe B) nu se schimba prin fisa angajatului.
+        var linkedEmployee = await NewEmployee();
+        await Send(Employee(linkedEmployee, roles: [new UserRoleInput(database.StandardRoleId, database.CompanyId, null, null, null),
+            new UserRoleInput(database.StandardRoleId, otherCompany, null, null, null)]));
+        var linked = await Send(new GetEmployee(linkedEmployee), actor.Id);
+        await OutOfScope(new SaveEmployee(linked.Id, linked.CompanyId, null, linked.EmployeeNo, linked.FirstName, linked.LastName, null, null,
+            $"{Unique("x")}@exemplu.ro", null, null, null, true, linked.RowVersion), "CORE_USER_OUT_OF_SCOPE");
+        // Fara schimbarea emailului, fisa se salveaza.
+        await Send(new SaveEmployee(linked.Id, linked.CompanyId, null, linked.EmployeeNo, linked.FirstName, linked.LastName, "Logistică", null,
+            linked.WorkEmail, null, null, null, true, linked.RowVersion), actor.Id);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.01-3.4")]
     public async Task Employee_user_takes_name_from_employee_gets_temporary_password_and_one_account_per_employee()
     {
@@ -152,7 +262,7 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
         Assert.Equal(("maria.ionescu.t1", "Maria Ionescu", true, employeeId), (detail.UserName, detail.DisplayName, detail.IsEmployee, detail.EmployeeId));
         Assert.True(detail.HasAccount);
         Assert.True(detail.MustChangePassword);
-        Assert.False(detail.TwoFactorRequired);
+        Assert.True(detail.TwoFactorRequired);
 
         // Parola temporara e cea salvata in ids (hash Identity), iar contul se poate autentifica.
         var hash = await Query<string>("SELECT PasswordHash FROM ids.UserAccount WHERE UserName = N'maria.ionescu.t1'");
@@ -212,7 +322,7 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
         var created = await Send(Employee(await NewEmployee(), roles: [new UserRoleInput(database.StandardRoleId, database.CompanyId)]));
         var detail = await Send(new GetUser(created.Id));
         Assert.Equal((database.StandardRoleId, (int?)database.CompanyId), (Assert.Single(detail.Roles).RoleId, detail.Roles[0].CompanyId));
-        Assert.False(detail.TwoFactorRequired);
+        Assert.True(detail.TwoFactorRequired);
 
         var invalid = await Assert.ThrowsAsync<ErpException>(() => Send(UpdateOf(detail) with { Roles = [new UserRoleInput(database.StandardRoleId, null)] }));
         Assert.Equal("CORE_ROLE_SCOPE_INVALID", invalid.Code);

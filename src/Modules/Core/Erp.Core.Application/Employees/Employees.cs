@@ -23,7 +23,8 @@ public sealed record BranchOptionDto(int Id, int CompanyId, string Name);
 
 public sealed record EmployeeLookupsDto(IReadOnlyList<CompanyOptionDto> Companies, IReadOnlyList<BranchOptionDto> Branches);
 
-public sealed record EmployeeSearchCriteria(string? Search, int? CompanyId, bool? IsActive, bool? WithoutUser, int Offset, int PageSize);
+/// <param name="ActorId">Cine cauta: doar firmele pe care are Core.Employee.View (izolarea pe firma).</param>
+public sealed record EmployeeSearchCriteria(string? Search, int? CompanyId, bool? IsActive, bool? WithoutUser, int Offset, int PageSize, int ActorId);
 
 /// <summary>Contul de utilizator legat de fisa salvata (sincronizarea emailului in contul de autentificare).</summary>
 public sealed record EmployeeSaveResult(int Id, byte[] RowVersion, int? LinkedUserId, Guid? LinkedSubjectId, string? LinkedUserName,
@@ -34,9 +35,10 @@ public interface IEmployeeStore
 {
     Task<EmployeePageDto> SearchAsync(EmployeeSearchCriteria criteria, CancellationToken ct);
 
-    Task<EmployeeDetailDto?> GetAsync(int id, CancellationToken ct);
+    /// <summary>Fisa, doar daca actorId are Core.Employee.View pe firma angajatului; altfel null.</summary>
+    Task<EmployeeDetailDto?> GetAsync(int id, int actorId, CancellationToken ct);
 
-    Task<EmployeeLookupsDto> GetLookupsAsync(CancellationToken ct);
+    Task<EmployeeLookupsDto> GetLookupsAsync(int actorId, CancellationToken ct);
 
     Task<IReadOnlyList<PartnerHistoryEntryDto>> GetHistoryAsync(int id, CancellationToken ct);
 
@@ -129,7 +131,8 @@ internal sealed class SaveEmployeeHandler(IEmployeeStore store, IIdentityAccount
     }
 }
 
-internal sealed class SearchEmployeesHandler(IEmployeeStore store) : IQueryHandler<SearchEmployees, EmployeePageDto>
+// Citirile si salvarea se limiteaza la firmele pe care utilizatorul are dreptul (izolarea pe firma; revizia ADM-03, 03.12.2026).
+internal sealed class SearchEmployeesHandler(IEmployeeStore store, ICurrentContext context) : IQueryHandler<SearchEmployees, EmployeePageDto>
 {
     public Task<EmployeePageDto> Handle(SearchEmployees request, CancellationToken cancellationToken)
     {
@@ -139,24 +142,34 @@ internal sealed class SearchEmployeesHandler(IEmployeeStore store) : IQueryHandl
         var pageSize = Math.Clamp(request.PageSize, 1, 200);
         var page = Math.Max(request.Page, 1);
         return store.SearchAsync(new EmployeeSearchCriteria(search, request.CompanyId, request.IsActive, request.WithoutUser, (page - 1) * pageSize,
-            pageSize), cancellationToken);
+            pageSize, context.UserId), cancellationToken);
     }
 }
 
-internal sealed class GetEmployeeHandler(IEmployeeStore store) : IQueryHandler<GetEmployee, EmployeeDetailDto>
+internal sealed class GetEmployeeHandler(IEmployeeStore store, ICurrentContext context) : IQueryHandler<GetEmployee, EmployeeDetailDto>
 {
     public async Task<EmployeeDetailDto> Handle(GetEmployee request, CancellationToken cancellationToken) =>
-        await store.GetAsync(request.Id, cancellationToken).ConfigureAwait(false)
-            ?? throw ErpException.NotFound("CORE_ENTITY_NOT_FOUND", "Angajatul nu există.");
+        await EmployeeAccess.GetAsync(store, context, request.Id, cancellationToken).ConfigureAwait(false);
 }
 
-internal sealed class GetEmployeeLookupsHandler(IEmployeeStore store) : IQueryHandler<GetEmployeeLookups, EmployeeLookupsDto>
+internal sealed class GetEmployeeLookupsHandler(IEmployeeStore store, ICurrentContext context) : IQueryHandler<GetEmployeeLookups, EmployeeLookupsDto>
 {
-    public Task<EmployeeLookupsDto> Handle(GetEmployeeLookups request, CancellationToken cancellationToken) => store.GetLookupsAsync(cancellationToken);
+    public Task<EmployeeLookupsDto> Handle(GetEmployeeLookups request, CancellationToken cancellationToken) =>
+        store.GetLookupsAsync(context.UserId, cancellationToken);
 }
 
-internal sealed class GetEmployeeHistoryHandler(IEmployeeStore store) : IQueryHandler<GetEmployeeHistory, IReadOnlyList<PartnerHistoryEntryDto>>
+internal sealed class GetEmployeeHistoryHandler(IEmployeeStore store, ICurrentContext context) : IQueryHandler<GetEmployeeHistory, IReadOnlyList<PartnerHistoryEntryDto>>
 {
-    public Task<IReadOnlyList<PartnerHistoryEntryDto>> Handle(GetEmployeeHistory request, CancellationToken cancellationToken) =>
-        store.GetHistoryAsync(request.Id, cancellationToken);
+    public async Task<IReadOnlyList<PartnerHistoryEntryDto>> Handle(GetEmployeeHistory request, CancellationToken cancellationToken)
+    {
+        await EmployeeAccess.GetAsync(store, context, request.Id, cancellationToken).ConfigureAwait(false);
+        return await store.GetHistoryAsync(request.Id, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+internal static class EmployeeAccess
+{
+    /// <summary>Fisa vizibila utilizatorului; un angajat al altei firme apare ca inexistent (nu i se dezvaluie existenta).</summary>
+    public static async Task<EmployeeDetailDto> GetAsync(IEmployeeStore store, ICurrentContext context, int id, CancellationToken ct) =>
+        await store.GetAsync(id, context.UserId, ct).ConfigureAwait(false) ?? throw ErpException.NotFound("CORE_ENTITY_NOT_FOUND", "Angajatul nu există.");
 }

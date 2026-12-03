@@ -71,7 +71,8 @@ public sealed record CompanyOptionDto(int Id, string Code, string Name);
 /// </summary>
 public sealed record UserLookupsDto(IReadOnlyList<RoleOptionDto> Roles, IReadOnlyList<CompanyOptionDto> Companies,
     IReadOnlyList<UserOptionDto> Sponsors, int ExternalAccessMaxMonths, IReadOnlyList<NotificationTypeDto> NotificationTypes,
-    IReadOnlyList<GroupOptionDto> Groups, IReadOnlyList<Employees.BranchOptionDto> Branches, IReadOnlyList<LocationOptionDto> Locations);
+    IReadOnlyList<GroupOptionDto> Groups, IReadOnlyList<Employees.BranchOptionDto> Branches, IReadOnlyList<LocationOptionDto> Locations,
+    bool CanAssignInstallation);
 
 /// <summary>Un grup de firme pe care se poate atribui un rol (firmele lui si ale subgrupurilor).</summary>
 public sealed record GroupOptionDto(int Id, string Name, int? ParentGroupId);
@@ -85,7 +86,9 @@ public sealed record UserSavedDto(int Id, byte[] RowVersion, string? TemporaryPa
 
 public sealed record TemporaryPasswordDto(string TemporaryPassword);
 
-public sealed record UserSearchCriteria(string? Search, byte? Kind, byte? Filter, int? CompanyId, int? RoleId, DateOnly Today, int Offset, int PageSize);
+/// <param name="ActorId">Administratorul care cauta: lista si indicatorii se limiteaza la aria lui (core.fn_UserManageableUsers).</param>
+public sealed record UserSearchCriteria(string? Search, byte? Kind, byte? Filter, int? CompanyId, int? RoleId, DateOnly Today, int Offset, int PageSize,
+    int ActorId);
 
 /// <summary>
 /// Utilizatorul pregatit pentru salvare (numele de utilizator cu litere mici, campurile tipului curatate). NotificationPreferences =
@@ -113,7 +116,8 @@ public interface IUserStore
 
     Task<UserAccountRef?> GetAccountAsync(int id, CancellationToken ct);
 
-    Task<UserLookupsDto> GetLookupsAsync(int externalAccessMaxMonths, CancellationToken ct);
+    /// <summary>Listele fisei, cu firmele, grupurile si nodurile din aria administratorului (core.fn_UserManageArea).</summary>
+    Task<UserLookupsDto> GetLookupsAsync(int actorUserId, int externalAccessMaxMonths, CancellationToken ct);
 
     Task<IReadOnlyList<PartnerHistoryEntryDto>> GetHistoryAsync(int id, CancellationToken ct);
 
@@ -121,4 +125,10 @@ public interface IUserStore
 
     /// <summary>Inlocuieste rolurile utilizatorului; intoarce true daca are dupa salvare rolul ADMIN.</summary>
     Task<bool> SaveRolesAsync(int userId, IReadOnlyList<UserRoleInput> roles, int actorUserId, CancellationToken ct);
+
+    /// <summary>
+    /// Refuza (CORE_USER_OUT_OF_SCOPE) un utilizator sau atribuiri din afara ariei administratorului (core.usp_User_EnsureManageable):
+    /// targetId null = cont nou; roles null = rolurile nu se schimba.
+    /// </summary>
+    Task EnsureManageableAsync(int actorUserId, int? targetId, IReadOnlyList<UserRoleInput>? roles, CancellationToken ct);
 }

@@ -25,14 +25,14 @@ function userSchema(maxMonths: number) {
       kind: z.number().int().min(1).max(3),
       userName: required.max(50).regex(/^[A-Za-z0-9][A-Za-z0-9._@-]{1,49}$/, t('user.validation.userName')),
       employeeId: z.number().nullable(),
-      firstName: optionalText,
-      lastName: optionalText,
+      firstName: optionalText.refine((v) => v === null || v.length <= 100, t('validation.maxLength', { max: 100 })),
+      lastName: optionalText.refine((v) => v === null || v.length <= 100, t('validation.maxLength', { max: 100 })),
       email: optionalEmail,
       phone: optionalPhone,
       externalAccessType: z.string().nullable(),
       externalPartnerId: z.number().nullable(),
       sponsorUserId: z.number().nullable(),
-      accessReason: optionalText,
+      accessReason: optionalText.refine((v) => v === null || v.length <= 500, t('validation.maxLength', { max: 500 })),
       validFrom: roDate,
       validUntil: roDate,
       language: z.string(),
@@ -123,6 +123,12 @@ function defaultsFor(user: UserDetail | undefined, lookups: UserLookups): UserIn
   };
 }
 
+/** Rolurile difera de cele incarcate (adaugate, scoase sau schimbate). */
+export function rolesChanged(before: readonly { roleId: number | null; node: string }[], after: readonly { roleId: number | null; node: string }[]): boolean {
+  const key = (rows: readonly { roleId: number | null; node: string }[]) => rows.map((r) => `${r.roleId ?? ''}|${r.node}`).sort().join(',');
+  return key(before) !== key(after);
+}
+
 export type UserSection = 'account' | 'roles' | 'preferences';
 
 async function searchPartners(text: string): Promise<Option[]> {
@@ -186,7 +192,8 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
         lastCompanyId: values.lastCompanyId,
         isActive: values.isActive,
         // Propriile roluri nu se trimit: serverul refuza schimbarea lor (separarea drepturilor, 02.01, 8).
-        roles: self ? null : values.roles.map((r) => ({ roleId: r.roleId ?? 0, ...nodeInput(r.node) })),
+        // Rolurile neschimbate nu se trimit: nu se rescriu peste schimbarile facute intre timp de alt administrator.
+        roles: self || !rolesChanged(defaults.roles, values.roles) ? null : values.roles.map((r) => ({ roleId: r.roleId ?? 0, ...nodeInput(r.node) })),
         // Preferintele se trimit doar daca s-au schimbat: tipurile neatinse raman pe implicitele catalogului.
         notificationPreferences: form.formState.dirtyFields.notificationPreferences === undefined ? null : values.notificationPreferences,
       });
@@ -211,7 +218,8 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
   const languages = useMemo<Option[]>(() => [{ value: 'ro', text: t('user.language.ro') }, { value: 'en', text: t('user.language.en') }], []);
   const roleOptions = useMemo<Option[]>(() => lookups.roles.map((r) => ({ value: String(r.id), text: r.name })), [lookups.roles]);
   const adminRoleId = lookups.roles.find((r) => r.code === 'ADMIN' && r.isSystem)?.id;
-  const nodeOptions = (roleId: number | null): NodeGroup[] => nodeGroups(lookups, roleId !== null && roleId === adminRoleId);
+  // Rolul Administrator pe toata instalarea il atribuie doar un administrator al instalarii (revizia ADM-02).
+  const nodeOptions = (roleId: number | null): NodeGroup[] => nodeGroups(lookups, lookups.canAssignInstallation && roleId !== null && roleId === adminRoleId);
   const employeeCurrent = user?.employeeId == null ? undefined
     : { value: String(user.employeeId), text: `${user.displayName} · ${t('user.employeeNo', { no: user.employeeNo ?? '' })} · ${user.employeeCompanyName ?? ''}` };
   const partnerCurrent = user?.externalPartnerId == null ? undefined

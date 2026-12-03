@@ -385,7 +385,7 @@ END;
 | Un angajat, un cont | UQ filtrat pe `EmployeeId`; numele, emailul și funcția se iau din fișa angajatului, nu se editează pe utilizator |
 | Plecarea angajatului | La `LeaveDate` (completată în HR sau în Nucleu), un job zilnic Hangfire dezactivează contul și închide sesiunile (`ids.UserSession`, `SecurityStamp` nou) |
 | Acces extern limitat în timp | `ValidUntil` obligatoriu, cel mult 12 luni (configurabil); notificare la responsabil cu 14 zile înainte; la expirare contul se dezactivează automat; prelungirea se trece în audit |
-| 2FA | Obligatoriu pentru externi și pentru rolul Administrator |
+| 2FA | Obligatoriu pentru toți utilizatorii (decizie 03.12.2026; înainte doar externi și rolul Administrator). Excepții: accesul extern tehnic (fără autentificare interactivă) și conturile de sistem fără rolul Administrator. Conturile existente îl primesc la următoarea autentificare (migrarea `2026.12.123`); administratorul bazei de dezvoltare rămâne fără 2FA prin `Erp.DevDatabase` (parola din user-secrets) |
 | Conturi tehnice | Externi cu `AccessReason` = integrare (de ex. Power BI), fără parolă interactivă |
 
 **Conturi de sistem și administratorul creat la instalare** (adăugat pe 14.11.2026, la cererea lui Aurelian ca installer-ul să creeze un utilizator cu drepturi de administrator). Pe `User` se adaugă `IsSystem` `bit`; `CK_User_Kind` admite trei tipuri: angajat, extern sau cont de sistem (`IsSystem = 1`, fără `EmployeeId` și fără câmpurile de extern).
@@ -1118,6 +1118,10 @@ Roluri de sistem livrate implicit (clientul le poate copia și adapta):
 
 Regulă de separare: `Core.User.Manage` și `Core.Role.Manage` pot fi date separat, ca nimeni să nu-și poată acorda singur drepturi noi (configurabil).
 
+Aria administratorului de utilizatori (revizia ADM-02, 03.12.2026): administratorul instalării (rolul de sistem ADMIN pe instalare) administrează orice utilizator. Cine are `Core.User.Manage` doar pe firme sau grupuri administrează numai utilizatorii fără rol pe instalare și cu toate rolurile pe firmele lui, și atribuie roluri doar pe acele firme (cu punctele de lucru și locațiile lor) sau pe grupurile pe care are el însuși dreptul, niciodată pe instalare. Regula se aplică la salvare, resetarea parolei și a 2FA, deblocare și închiderea sesiunilor (`core.usp_User_EnsureManageable`, `CORE_USER_OUT_OF_SCOPE`). Administratorii de firmă sau de grup văd doar partea lor (decizie 03.12.2026): lista, indicatorii, fișa, istoricul și sesiunile arată doar utilizatorii din aria lor (și pe cei fără roluri), iar listele fișei doar firmele, grupurile și nodurile lor; aria e definită în `core.fn_UserManageArea` și `core.fn_UserManageableUsers`.
+
+Angajații pe firmă (revizia ADM-03, 03.12.2026): lista, indicatorii, fișa, istoricul și listele fișei angajaților arată doar firmele pe care utilizatorul are `Core.Employee.View` (`core.fn_UserCompanies`); un angajat al altei firme apare ca inexistent. Salvarea cere `Core.Employee.Manage` pe firma nouă și pe cea veche a angajatului (`CORE_COMPANY_OUT_OF_SCOPE`). Emailul de serviciu al unui angajat cu cont se copiază în contul de autentificare, deci schimbarea lui cere ca utilizatorul legat să fie în aria de administrare a celui care salvează (sau să fie chiar el); altfel `CORE_USER_OUT_OF_SCOPE`, ca fișa angajatului să nu devină o cale de a prelua contul altcuiva prin „Am uitat parola”.
+
 ## 9. Cerințe legale și integrări
 
 | Cerință | Ce înseamnă pentru Nucleu |
@@ -1164,7 +1168,7 @@ Toate ecranele urmează același tipar: listă cu filtre și căutare → fișă
 | --- | --- | --- |
 | Autentificare (login) | Utilizator și parolă sau butonul „Autentificare cu contul Windows” (Active Directory, dacă e configurat); pasul al doilea cu cod 2FA dacă e activat; link „Am uitat parola”; blocare temporară după 5 încercări greșite. După autentificare, utilizatorul cu roluri în mai multe firme alege firma (implicit ultima folosită). | Pagină Razor `/account/login` din aplicația ERP; după autentificare se emite cookie-ul de sesiune (08, 8.7). Poartă numele și sigla clientului. Încercările eșuate se jurnalizează. |
 | Parolă: recuperare și schimbare | Email cu link de resetare valabil 30 de minute; schimbare obligatorie la prima autentificare și după resetare de către administrator; reguli de complexitate configurabile. | Doar pentru conturile locale; conturile Active Directory își schimbă parola în Windows. |
-| Activare 2FA | Cod QR pentru o aplicație de autentificare (TOTP) și coduri de rezervă de unică folosință. | Obligatoriu pentru rolul Administrator, opțional pentru restul (configurabil). Valorile de 5 încercări și 30 de minute sunt propuneri. |
+| Activare 2FA | Cod QR pentru o aplicație de autentificare (TOTP) și coduri de rezervă de unică folosință. | Obligatoriu pentru toți utilizatorii (decizie 03.12.2026). Valorile de 5 încercări și 30 de minute sunt propuneri. Parola cerută la activarea sau dezactivarea 2FA din „Contul meu” intră în aceeași numărătoare de încercări greșite ca autentificarea; la blocare se revocă toate sesiunile contului, iar administratorii sunt anunțați (revizia GEN-02, 03.12.2026). |
 | Selector de firmă | În antetul aplicației; schimbă firma curentă pentru toate ecranele | Doar firmele pe care utilizatorul are roluri |
 | Firme | Arbore în stânga (grupuri → firme → puncte de lucru → locații, cu căutare și filtre); în dreapta fișa nodului selectat, cu tab-uri: Date generale, Structură, Conturi bancare, Serii, Setări, Certificat ANAF, Istoric | Certificatul se configurează aici, se folosește în Integrări |
 | Parteneri | Listă cu căutare după nume, cod, CUI; fișă: Date, Adrese, Conturi bancare, Contacte, Istoric | Buton „Preia de la ANAF” după CUI |

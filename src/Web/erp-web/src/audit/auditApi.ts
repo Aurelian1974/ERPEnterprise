@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { unwrap } from '../api/problem';
+import { forCompany, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { HistoryEntry } from '../partners/partnerApi';
 
@@ -92,7 +92,8 @@ export function useCompanyHistory(id: number, enabled: boolean) {
   return useQuery({
     queryKey: auditKeys.companyHistory(id),
     queryFn: async ({ signal }): Promise<HistoryEntry[]> =>
-      unwrap(await api.GET('/api/core/companies/{id}/history', { params: { path: { id } }, signal })),
+      // Fisa poate arata alta firma decat cea curenta: dreptul si firma se verifica pe firma ceruta.
+      unwrap(await api.GET('/api/core/companies/{id}/history', { params: { path: { id } }, signal, ...forCompany(id) })),
     enabled,
   });
 }

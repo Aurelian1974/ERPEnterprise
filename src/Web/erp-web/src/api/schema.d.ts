@@ -24729,6 +24729,7 @@ export interface components {
             groups: components["schemas"]["GroupOptionDto"][];
             branches: components["schemas"]["BranchOptionDto"][];
             locations: components["schemas"]["LocationOptionDto"][];
+            canAssignInstallation: boolean;
         };
         UserOptionDto: {
             /** Format: int32 */

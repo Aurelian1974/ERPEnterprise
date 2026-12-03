@@ -68,6 +68,11 @@ internal static partial class OrgRules
     public static bool IsMoney(string? value) =>
         value is null || System.Text.RegularExpressions.Regex.IsMatch(value, "^[0-9]{1,17}(\\.[0-9]{1,2})?$");
 
+    /// <summary>Judetul e obligatoriu pentru Romania (eroare pe camp; SQL-ul refuza oricum cu un mesaj generic).</summary>
+    public static void CountyForRomania<T>(this AbstractValidator<T> validator, Func<T, string?> country, Func<T, string?> county) =>
+        validator.RuleFor(x => county(x)).NotEmpty().When(x => country(x) == "RO").WithMessage("Județul este obligatoriu pentru România.")
+            .OverridePropertyName("CountyCode");
+
     public static IRuleBuilderOptions<T, string> Code<T>(this IRuleBuilder<T, string> rule) =>
         rule.NotEmpty().WithMessage("Codul este obligatoriu.").Matches(CodePattern).WithMessage(CodeMessage);
 
@@ -129,6 +134,7 @@ internal sealed class SaveCompanyValidator : AbstractValidator<SaveCompany>
         RuleFor(x => x.DefaultPrecisionPolicyId).GreaterThan(0).WithMessage("Alegeți politica de zecimale.");
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
         this.Address(x => x.Address, x => x.City, x => x.CountryCode, x => x.PostalCode, required: true);
+        this.CountyForRomania(x => x.CountryCode, x => x.CountyCode);
         this.ContactDetails(x => x.Phone, x => x.Email);
     }
 }
@@ -137,12 +143,13 @@ internal sealed class SaveBranchValidator : AbstractValidator<SaveBranch>
 {
     public SaveBranchValidator()
     {
-        RuleFor(x => x.CompanyId).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.CompanyId).GreaterThan(0);
         RuleFor(x => x.Code).Code();
         RuleFor(x => x.Name).Name();
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
         this.Address(x => x.Address, x => x.City, x => x.CountryCode, x => x.PostalCode, required: true);
-                this.ContactDetails(x => x.Phone, x => x.Email);
+        this.CountyForRomania(x => x.CountryCode, x => x.CountyCode);
+        this.ContactDetails(x => x.Phone, x => x.Email);
     }
 }
 
@@ -150,7 +157,7 @@ internal sealed class SaveLocationValidator : AbstractValidator<SaveLocation>
 {
     public SaveLocationValidator()
     {
-        RuleFor(x => x.CompanyId).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.CompanyId).GreaterThan(0);
         RuleFor(x => x.Code).Code();
         RuleFor(x => x.Name).Name();
         RuleFor(x => x.LocationType).InclusiveBetween((byte)1, (byte)6).WithMessage("Alegeți tipul locației.");
@@ -158,7 +165,8 @@ internal sealed class SaveLocationValidator : AbstractValidator<SaveLocation>
         this.Address(x => x.Address, x => x.City, x => x.CountryCode, x => x.PostalCode, required: false);
         RuleFor(x => x.City).NotEmpty().When(x => !string.IsNullOrEmpty(x.Address)).WithMessage("Localitatea este obligatorie când se dă adresa.");
         RuleFor(x => x.CountryCode).NotEmpty().When(x => !string.IsNullOrEmpty(x.Address)).WithMessage("Țara este obligatorie când se dă adresa.");
-                this.ContactDetails(x => x.Phone, x => x.Email);
+        this.CountyForRomania(x => x.CountryCode, x => x.CountyCode);
+        this.ContactDetails(x => x.Phone, x => x.Email);
     }
 }
 
@@ -166,7 +174,7 @@ internal sealed class SaveCompanyBankAccountValidator : AbstractValidator<SaveCo
 {
     public SaveCompanyBankAccountValidator()
     {
-        RuleFor(x => x.CompanyId).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.CompanyId).GreaterThan(0);
         RuleFor(x => x.Iban).Must(Iban.IsValid).WithMessage("IBAN-ul nu este valid.");
         RuleFor(x => x.BankName).NotEmpty().WithMessage("Banca este obligatorie.").MaximumLength(100);
         RuleFor(x => x.Currency).Matches("^[A-Z]{3}$").WithMessage("Moneda are 3 litere (ISO 4217, de exemplu RON).");
@@ -179,7 +187,7 @@ internal sealed class SaveCompanyAddressValidator : AbstractValidator<SaveCompan
 {
     public SaveCompanyAddressValidator()
     {
-        RuleFor(x => x.CompanyId).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.CompanyId).GreaterThan(0);
         RuleFor(x => x.AddressType).GreaterThan(0).WithMessage("Alegeți tipul adresei.");
         RuleFor(x => x.Name).MaximumLength(100).WithMessage("Denumirea are cel mult 100 de caractere.");
         RuleFor(x => x.CountyCode).NotEmpty().When(x => x.CountryCode == "RO").WithMessage("Județul este obligatoriu pentru România.");
@@ -321,7 +329,7 @@ internal sealed class SaveCompanyContactValidator : AbstractValidator<SaveCompan
 {
     public SaveCompanyContactValidator()
     {
-        RuleFor(x => x.CompanyId).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.CompanyId).GreaterThan(0);
         RuleFor(x => x.Name).NotEmpty().WithMessage("Numele este obligatoriu.").MaximumLength(150).WithMessage("Numele are cel mult 150 de caractere.");
         RuleFor(x => x.Role).MaximumLength(100).WithMessage("Funcția are cel mult 100 de caractere.");
         RuleFor(x => x.Notes).MaximumLength(500).WithMessage("Observațiile au cel mult 500 de caractere.");

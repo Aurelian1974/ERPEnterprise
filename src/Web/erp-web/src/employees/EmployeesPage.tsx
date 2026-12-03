@@ -7,6 +7,7 @@ import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import { z } from 'zod';
 import type { CurrentUser } from '../api/session';
 import { DateField, type Option, ErrorBanner, SelectField, SwitchField, TextField } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required } from '../components/forms';
@@ -52,7 +53,9 @@ export function EmployeesPage() {
   const canManageUsers = user.permissions.includes('Core.User.Manage');
 
   if (lookups.data === undefined) {
-    return <div className="page" role="status">{lookups.isError ? t('app.loadError') : t('app.loading')}</div>;
+    return lookups.isError
+      ? <div className="page"><LoadError onRetry={() => void lookups.refetch()} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
   const data = list.data;
 
@@ -97,14 +100,7 @@ export function EmployeesPage() {
               {t('partner.filter.showInactive')}
             </button>
           </div>
-          {list.isError && data === undefined && (
-            <div className="banner error" role="alert">
-              {t('app.loadError')}{' '}
-              <button type="button" className="btn ghost" onClick={() => void list.refetch()}>
-                {t('app.retry')}
-              </button>
-            </div>
-          )}
+          {list.isError && data === undefined && <LoadError onRetry={() => void list.refetch()} />}
           {data !== undefined && data.items.length === 0 && <p className="muted">{t('employee.empty')}</p>}
           {data !== undefined && data.items.length > 0 && (
             <table className="partner-list" aria-busy={list.isFetching}>
@@ -169,7 +165,9 @@ function EmployeePanel({ employeeId, lookups, canManage, canManageUsers }: {
   const [tab, setTab] = useState<'general' | 'history'>('general');
   const history = useEmployeeHistory(employeeId, tab === 'history');
   if (employee.data === undefined) {
-    return <p role="status">{employee.isError ? employee.error.message : t('app.loading')}</p>;
+    return employee.isError
+      ? <LoadError message={employee.error.message} onRetry={() => void employee.refetch()} />
+      : <p role="status">{t('app.loading')}</p>;
   }
   const data = employee.data;
   return (
@@ -227,8 +225,8 @@ const employeeSchema = z
     employeeNo: required.max(20).regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,19}$/, t('employee.validation.employeeNo')),
     firstName: required.max(100),
     lastName: required.max(100),
-    department: optionalText,
-    jobTitle: optionalText,
+    department: optionalText.refine((v) => v === null || v.length <= 100, t('validation.maxLength', { max: 100 })),
+    jobTitle: optionalText.refine((v) => v === null || v.length <= 100, t('validation.maxLength', { max: 100 })),
     workEmail: optionalEmail,
     phone: optionalPhone,
     hireDate: roDate,

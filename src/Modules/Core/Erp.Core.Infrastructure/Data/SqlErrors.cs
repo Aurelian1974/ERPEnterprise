@@ -46,6 +46,8 @@ public sealed class CoreSqlErrors : ISqlErrorMap
         [50035] = (ErpErrorKind.Conflict, "CORE_ROLE_PROTECTED"),
         [50036] = (ErpErrorKind.Validation, "CORE_PERMISSION_OVERRIDE_INVALID"),
         [50037] = (ErpErrorKind.Forbidden, "CORE_OWNER_ACCESS_DENIED"),
+        [50038] = (ErpErrorKind.Forbidden, "CORE_USER_OUT_OF_SCOPE"),
+        [50039] = (ErpErrorKind.Forbidden, "CORE_COMPANY_OUT_OF_SCOPE"),
         [50040] = (ErpErrorKind.NotFound, "CORE_ATTACHMENT_NOT_FOUND"),
         [50041] = (ErpErrorKind.Conflict, DocumentLinkErrorCodes.TransactionTypeInactive),
         [50042] = (ErpErrorKind.Forbidden, DocumentLinkErrorCodes.TransactionNotAllowed),

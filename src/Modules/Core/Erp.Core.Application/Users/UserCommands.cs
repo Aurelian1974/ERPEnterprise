@@ -57,9 +57,12 @@ internal static class UserRules
 
     public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    /// <summary>2FA obligatoriu pentru externi si pentru rolul Administrator (3.4); contul tehnic nu se autentifica interactiv.</summary>
+    /// <summary>
+    /// 2FA obligatoriu pentru toti utilizatorii (decizie Aurelian, 03.12.2026; inainte doar externi si Administrator); contul tehnic
+    /// nu se autentifica interactiv, iar conturile de sistem (de exemplu cel pentru testele E2E) raman fara, cu exceptia Administratorului.
+    /// </summary>
     public static bool TwoFactorRequired(bool isEmployee, bool isSystem, string? externalAccessType, bool isAdmin) =>
-        externalAccessType != ExternalAccessTypes.Technical && (isAdmin || (!isEmployee && !isSystem));
+        externalAccessType != ExternalAccessTypes.Technical && (isAdmin || !isSystem);
 
     public static async Task<int> ExternalAccessMaxMonthsAsync(ISettingsStore settings, CancellationToken ct)
     {
@@ -147,6 +150,10 @@ internal sealed class SaveUserHandler(IUserStore store, IIdentityAccountAdmin id
         {
             previous = await store.GetAccountAsync(id, cancellationToken).ConfigureAwait(false)
                 ?? throw ErpException.NotFound("CORE_ENTITY_NOT_FOUND", "Utilizatorul nu există.");
+            if (id != context.UserId)
+            {
+                await store.EnsureManageableAsync(context.UserId, id, request.Roles, cancellationToken).ConfigureAwait(false);
+            }
             if (previous.IsSystem != (request.Kind == UserRules.SystemAccount))
             {
                 throw ErpException.Conflict("CORE_SYSTEM_USER_PROTECTED", "Tipul unui cont de sistem nu se schimbă.");
@@ -164,6 +171,11 @@ internal sealed class SaveUserHandler(IUserStore store, IIdentityAccountAdmin id
                     throw ErpException.Conflict("CORE_USER_SELF_ROLES", "Nu vă puteți schimba propriile roluri; cereți altui administrator.");
                 }
             }
+        }
+
+        if (request.Id is null)
+        {
+            await store.EnsureManageableAsync(context.UserId, null, request.Roles ?? [], cancellationToken).ConfigureAwait(false);
         }
 
         var record = new UserRecord(request.Id, request.Id is null ? Guid.NewGuid() : null, userName, employee,
@@ -228,6 +240,18 @@ internal static class UserAccounts
 {
     public static async Task<UserAccountRef> GetAsync(IUserStore store, int id, CancellationToken ct) =>
         await store.GetAccountAsync(id, ct).ConfigureAwait(false) ?? throw ErpException.NotFound("CORE_ENTITY_NOT_FOUND", "Utilizatorul nu există.");
+
+    /// <summary>Contul pe care se aplica o actiune de securitate, numai din aria administratorului (parola, 2FA, sesiuni, deblocare).</summary>
+    public static async Task<UserAccountRef> GetManageableAsync(IUserStore store, ICurrentContext context, int id, CancellationToken ct)
+    {
+        var user = await GetAsync(store, id, ct).ConfigureAwait(false);
+        await EnsureInAreaAsync(store, context, id, ct).ConfigureAwait(false);
+        return user;
+    }
+
+    /// <summary>Utilizatorul e in aria administratorului (propriul cont, oricand); altfel CORE_USER_OUT_OF_SCOPE.</summary>
+    public static Task EnsureInAreaAsync(IUserStore store, ICurrentContext context, int id, CancellationToken ct) =>
+        id == context.UserId ? Task.CompletedTask : store.EnsureManageableAsync(context.UserId, id, null, ct);
 }
 
 internal sealed class ResetUserPasswordHandler(IUserStore store, IIdentityAccountAdmin identity, ICurrentContext context, IAuditScope audit)
@@ -235,7 +259,7 @@ internal sealed class ResetUserPasswordHandler(IUserStore store, IIdentityAccoun
 {
     public async Task<TemporaryPasswordDto> Handle(ResetUserPassword request, CancellationToken cancellationToken)
     {
-        var user = await UserAccounts.GetAsync(store, request.Id, cancellationToken).ConfigureAwait(false);
+        var user = await UserAccounts.GetManageableAsync(store, context, request.Id, cancellationToken).ConfigureAwait(false);
         if (user.ExternalAccessType == ExternalAccessTypes.Technical)
         {
             throw ErpException.Conflict("CORE_USER_TECHNICAL_ACCOUNT", "Un cont tehnic nu are parolă; se folosește cu o cheie API.");
@@ -254,7 +278,7 @@ internal sealed class UnlockUserHandler(IUserStore store, IIdentityAccountAdmin 
 {
     public async Task<bool> Handle(UnlockUser request, CancellationToken cancellationToken)
     {
-        var user = await UserAccounts.GetAsync(store, request.Id, cancellationToken).ConfigureAwait(false);
+        var user = await UserAccounts.GetManageableAsync(store, context, request.Id, cancellationToken).ConfigureAwait(false);
         await identity.UnlockAsync(user.SubjectId, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.User", user.Id, new { user.UserName, Unlocked = true });
         return true;
@@ -266,7 +290,7 @@ internal sealed class ResetUserTwoFactorHandler(IUserStore store, IIdentityAccou
 {
     public async Task<bool> Handle(ResetUserTwoFactor request, CancellationToken cancellationToken)
     {
-        var user = await UserAccounts.GetAsync(store, request.Id, cancellationToken).ConfigureAwait(false);
+        var user = await UserAccounts.GetManageableAsync(store, context, request.Id, cancellationToken).ConfigureAwait(false);
         await identity.ResetTwoFactorAsync(user.SubjectId, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.User", user.Id, new { user.UserName, TwoFactorReset = true, SessionsRevoked = true });
         return true;
@@ -278,7 +302,7 @@ internal sealed class RevokeUserSessionsHandler(IUserStore store, IIdentityAccou
 {
     public async Task<bool> Handle(RevokeUserSessions request, CancellationToken cancellationToken)
     {
-        var user = await UserAccounts.GetAsync(store, request.Id, cancellationToken).ConfigureAwait(false);
+        var user = await UserAccounts.GetManageableAsync(store, context, request.Id, cancellationToken).ConfigureAwait(false);
         await identity.RevokeSessionsAsync(user.SubjectId, request.SessionId, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.User", user.Id, new { user.UserName, request.SessionId, AllSessions = request.SessionId is null ? true : (bool?)null });
         return true;

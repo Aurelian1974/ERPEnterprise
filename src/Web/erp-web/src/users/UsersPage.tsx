@@ -3,6 +3,7 @@ import { Link, useOutletContext, useSearchParams } from 'react-router';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import type { CurrentUser } from '../api/session';
 import { tabKeyTarget } from '../components/tabs';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
@@ -63,7 +64,9 @@ export function UsersPage() {
   const canSeeEmployees = user.permissions.includes('Core.Employee.View');
 
   if (lookups.data === undefined) {
-    return <div className="page" role="status">{lookups.isError ? t('app.loadError') : t('app.loading')}</div>;
+    return lookups.isError
+      ? <div className="page"><LoadError onRetry={() => void lookups.refetch()} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
   const data = list.data;
   const counters = data?.counters;
@@ -129,14 +132,7 @@ export function UsersPage() {
             ))}
           </div>
           <Filters lookups={lookups.data} companyId={companyId} roleId={roleId} onCompany={setCompanyId} onRole={setRoleId} />
-          {list.isError && data === undefined && (
-            <div className="banner error" role="alert">
-              {t('app.loadError')}{' '}
-              <button type="button" className="btn ghost" onClick={() => void list.refetch()}>
-                {t('app.retry')}
-              </button>
-            </div>
-          )}
+          {list.isError && data === undefined && <LoadError onRetry={() => void list.refetch()} />}
           {data !== undefined && data.items.length === 0 && <p className="muted">{t('user.empty')}</p>}
           {data !== undefined && data.items.length > 0 && (
             <table className="partner-list user-list" aria-busy={list.isFetching}>
@@ -291,7 +287,7 @@ function UserPanel({ userId, lookups, currentUserId, onPassword }: {
   const tabButtons = useRef(new Map<UserTab, HTMLButtonElement>());
 
   if (user.data === undefined) {
-    return <p role="status">{user.isError ? user.error.message : t('app.loading')}</p>;
+    return user.isError ? <LoadError message={user.error.message} onRetry={() => void user.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data: UserDetail = user.data;
   const tabs: [UserTab, string][] = [

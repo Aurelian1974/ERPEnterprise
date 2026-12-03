@@ -50,7 +50,7 @@ function useFieldId(name: string): string {
   return `${prefix}-${name.replace(/[^A-Za-z0-9]/g, '-')}`;
 }
 
-export function TextField<T extends FieldValues>({ control, name, label, disabled, className, upper, hint, password }: FieldProps<T> & { readonly upper?: boolean; readonly hint?: ReactNode; readonly password?: boolean }) {
+export function TextField<T extends FieldValues>({ control, name, label, disabled, className, upper, hint, password, autoComplete }: FieldProps<T> & { readonly upper?: boolean; readonly hint?: ReactNode; readonly password?: boolean; readonly autoComplete?: string }) {
   const id = useFieldId(name);
   return (
     <Controller
@@ -70,6 +70,7 @@ export function TextField<T extends FieldValues>({ control, name, label, disable
               htmlAttributes={{
                 // Syncfusion pune aria-label="textbox"; eticheta vizibila are prioritate prin aria-labelledby.
                 'aria-labelledby': `${id}-label`,
+                ...(autoComplete === undefined ? {} : { autocomplete: autoComplete }),
                 'aria-invalid': fieldState.error === undefined ? 'false' : 'true',
                 ...(fieldState.error === undefined ? {} : { 'aria-describedby': `${id}-error` }),
               }}

@@ -69,6 +69,8 @@ function useSave<TInput extends FieldValues, TOutput>(
         guard.markClean();
         await queryClient.invalidateQueries({ queryKey: orgKeys.tree });
         await queryClient.invalidateQueries({ queryKey: ['core', 'me'] });
+        // Istoricul firmei cuprinde si punctele de lucru, locatiile si contactele ei.
+        await queryClient.invalidateQueries({ queryKey: ['core', 'audit', 'company'] });
         if (companyId !== undefined) {
           await queryClient.invalidateQueries({ queryKey: orgKeys.company(companyId) });
         }
@@ -251,7 +253,8 @@ export function CompanyForm({ company, lookups, tree, groupId, onSaved, onCancel
     form,
     Object.keys(defaults),
     (v) => orgApi.saveCompany({ ...v, id: company?.id ?? null, rowVersion: company?.rowVersion ?? null,
-      effectiveFrom: company === undefined || effectiveFrom === '' ? null : effectiveFrom }),
+      // Azi = ziua serverului (UTC, ca jobul CompanyVersionJob): trimisa explicit, dupa miezul noptii ora Romaniei ar fi iesit „programata”.
+      effectiveFrom: company === undefined || effectiveFrom === '' || effectiveFrom === todayIso() ? null : effectiveFrom }),
     (saved) => { setEffectiveFrom(todayIso()); onSaved(saved); },
     company?.id,
   );

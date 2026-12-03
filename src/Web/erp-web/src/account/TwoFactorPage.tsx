@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner, TextField } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { applyServerErrors, required } from '../components/forms';
 import { t } from '../i18n';
@@ -15,7 +16,7 @@ type TwoFactorStatus = components['schemas']['TwoFactorStatusDto'];
 
 const statusKey = ['account', 'two-factor'] as const;
 
-const enableSchema = z.object({ password: required, code: required.regex(/^[0-9 -]{6,8}$/, 'Codul are 6 cifre.') });
+const enableSchema = z.object({ password: required, code: required.refine((v) => /^[0-9]{6}$/.test(v.replace(/[\s-]/g, '')), t('twoFactor.codeFormat')) });
 type EnableValues = z.infer<typeof enableSchema>;
 const disableSchema = z.object({ password: required });
 type DisableValues = z.infer<typeof disableSchema>;
@@ -26,7 +27,8 @@ function downloadCodes(codes: readonly string[]) {
   link.href = URL.createObjectURL(blob);
   link.download = 'erp-coduri-rezerva.txt';
   link.click();
-  URL.revokeObjectURL(link.href);
+  // Revocarea imediata poate anula descarcarea in unele browsere.
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 /** Contul meu › Autentificare în doi pași (02.01, 11.2): activare si dezactivare cu parola contului. */
@@ -70,7 +72,7 @@ export function TwoFactorPage() {
             </div>
           </div>
         ) : data === undefined ? (
-          <p className="muted">{status.isPending ? t('app.loading') : t('common.notSaved')}</p>
+          status.isPending ? <p className="muted" role="status">{t('app.loading')}</p> : <LoadError onRetry={() => void status.refetch()} />
         ) : data.enabled ? (
           <DisableForm required={data.required} onDone={refresh} />
         ) : (
@@ -110,8 +112,8 @@ function EnableForm({ status, onEnabled }: { readonly status: TwoFactorStatus; r
         <p className="muted">{t('twoFactor.manualKey')} <code>{status.sharedKey}</code></p>
         <h3 className="section">{t('twoFactor.confirm')}</h3>
         <div className="grid g2">
-          <TextField control={form.control} name="password" label={t('twoFactor.password')} password />
-          <TextField control={form.control} name="code" label={t('twoFactor.code')} />
+          <TextField control={form.control} name="password" label={t('twoFactor.password')} password autoComplete="current-password" />
+          <TextField control={form.control} name="code" label={t('twoFactor.code')} autoComplete="one-time-code" />
         </div>
       </div>
       <div className="form-footer">
@@ -160,7 +162,7 @@ function DisableForm({ required: mandatory, onDone }: { readonly required: boole
       <div className="form-body">
         <p className="muted">{t('twoFactor.disableHint')}</p>
         <div className="grid g2">
-          <TextField control={form.control} name="password" label={t('twoFactor.password')} password />
+          <TextField control={form.control} name="password" label={t('twoFactor.password')} password autoComplete="current-password" />
         </div>
       </div>
       <div className="form-footer">

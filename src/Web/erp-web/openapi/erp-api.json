@@ -106023,7 +106023,8 @@
           "notificationTypes",
           "groups",
           "branches",
-          "locations"
+          "locations",
+          "canAssignInstallation"
         ],
         "type": "object",
         "properties": {
@@ -106072,6 +106073,9 @@
             "items": {
               "$ref": "#/components/schemas/LocationOptionDto"
             }
+          },
+          "canAssignInstallation": {
+            "type": "boolean"
           }
         }
       },

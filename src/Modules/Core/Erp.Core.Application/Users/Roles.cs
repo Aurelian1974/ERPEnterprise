@@ -142,10 +142,12 @@ internal sealed class GetRoleMatrixHandler(IRoleStore store, ILicenseInfo licens
     }
 }
 
-internal sealed class GetCompanyAccessHandler(IRoleStore store, ILicenseInfo license) : IQueryHandler<GetCompanyAccess, RoleMatrixDto>
+internal sealed class GetCompanyAccessHandler(IRoleStore store, ILicenseInfo license, ICurrentContext context) : IQueryHandler<GetCompanyAccess, RoleMatrixDto>
 {
     public async Task<RoleMatrixDto> Handle(GetCompanyAccess request, CancellationToken cancellationToken)
     {
+        // Dreptul Core.User.Manage e verificat pe firma curenta: accesul altei firme se cere cu firma ei (X-Company-Id).
+        Organization.CompanyScope.Ensure(context, request.CompanyId);
         var matrix = await store.GetMatrixAsync(request.CompanyId, cancellationToken).ConfigureAwait(false);
         return matrix with { Permissions = [.. matrix.Permissions.Where(p => license.IsModuleActive(p.ModuleCode))] };
     }

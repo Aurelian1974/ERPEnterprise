@@ -6,7 +6,8 @@ CREATE OR ALTER PROCEDURE core.usp_User_Search
     @RoleId    int = NULL,
     @Today     date,
     @Offset    int = 0,
-    @PageSize  int = 50
+    @PageSize  int = 50,
+    @ActorId   int
 AS
 BEGIN
     -- Lista utilizatorilor (macheta 06; 02.01, 11). Cautare prefix SARGable dupa numele afisat (fara majuscule si diacritice),
@@ -14,7 +15,11 @@ BEGIN
     -- @Filter: 1 inactivi, 2 externi activi al caror acces expira in 60 de zile, 3 activi fara 2FA (conturile tehnice nu au 2FA).
     -- @CompanyId / @RoleId: au un rol pe firma (atribuirile la nivelul instalarii se aplica tuturor firmelor) / au rolul.
     -- Contul tehnic „system” (Id = 1) nu apare. Rezultate: pagina, atribuirile de roluri ale randurilor din pagina, indicatorii.
+    -- Doar utilizatorii din aria lui @ActorId (core.fn_UserManageableUsers; revizia ADM-02): lista si indicatorii.
     SET NOCOUNT ON;
+
+    CREATE TABLE #Visible (Id int NOT NULL PRIMARY KEY);
+    INSERT INTO #Visible (Id) SELECT UserId FROM core.fn_UserManageableUsers(@ActorId);
 
     DECLARE @Expiring date = DATEADD(DAY, 60, @Today);
 
@@ -43,6 +48,7 @@ BEGIN
     SELECT u.Id, u.SubjectId, u.UserName, u.DisplayName, u.Email, u.IsActive, u.IsSystem, u.IsEmployee, e.EmployeeNo, e.LeaveDate,
            u.ExternalAccessType, p.Name, u.ValidUntil, s.TwoFactorEnabled, u.LastLoginAt, u.NameSearch, COUNT(*) OVER ()
     FROM core.[User] AS u
+    JOIN #Visible AS v ON v.Id = u.Id
     LEFT JOIN core.Employee AS e ON e.Id = u.EmployeeId
     LEFT JOIN core.Partner AS p ON p.Id = u.ExternalPartnerId
     LEFT JOIN ids.v_UserAccountSecurity AS s ON s.SubjectId = u.SubjectId
@@ -94,6 +100,7 @@ BEGIN
            SUM(CASE WHEN u.IsActive = 1 AND s.HasPassword = 1 AND s.TwoFactorEnabled = 0 THEN 1 ELSE 0 END) AS WithoutTwoFactorCount,
            SUM(CASE WHEN u.IsActive = 0 THEN 1 ELSE 0 END) AS InactiveCount
     FROM core.[User] AS u
+    JOIN #Visible AS v ON v.Id = u.Id
     LEFT JOIN ids.v_UserAccountSecurity AS s ON s.SubjectId = u.SubjectId
     WHERE u.Id <> 1;
 END;

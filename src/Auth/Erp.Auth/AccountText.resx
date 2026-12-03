@@ -109,6 +109,7 @@
   <data name="Setup2fa.DisableSubmit" xml:space="preserve"><value>Dezactivează 2FA</value></data>
   <data name="Setup2fa.DisableRefused" xml:space="preserve"><value>Autentificarea în doi pași nu poate fi dezactivată pentru acest cont.</value></data>
   <data name="Setup2fa.DisableWrongPassword" xml:space="preserve"><value>Parola nu este corectă.</value></data>
+  <data name="Setup2fa.LockedOut" xml:space="preserve"><value>Prea multe parole greșite: contul a fost blocat temporar și sesiunile au fost închise.</value></data>
   <data name="Setup2fa.Disabled" xml:space="preserve"><value>Autentificarea în doi pași a fost dezactivată. O poți reactiva oricând din această pagină.</value></data>
   <data name="Setup2fa.Continue" xml:space="preserve"><value>Continuă în aplicație</value></data>
   <data name="Setup2fa.AlreadyEnabled" xml:space="preserve"><value>Autentificarea în doi pași este deja activă pentru acest cont.</value></data>

@@ -14,7 +14,7 @@ public sealed class EmployeeStore(IDbSession session) : IEmployeeStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_Employee_Search", new
         {
-            criteria.Search, criteria.CompanyId, criteria.IsActive, criteria.WithoutUser, criteria.Offset, criteria.PageSize,
+            criteria.Search, criteria.CompanyId, criteria.IsActive, criteria.WithoutUser, criteria.Offset, criteria.PageSize, criteria.ActorId,
         }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<SearchRow>().ConfigureAwait(false)).ToList();
         var active = await grid.ReadSingleAsync<int>().ConfigureAwait(false);
@@ -29,18 +29,20 @@ public sealed class EmployeeStore(IDbSession session) : IEmployeeStore
             r.UserName))], total, active);
     }
 
-    public async Task<EmployeeDetailDto?> GetAsync(int id, CancellationToken ct)
+    public async Task<EmployeeDetailDto?> GetAsync(int id, int actorId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<DetailRow>(Command("core.usp_Employee_Get", new { Id = id }, ct)).ConfigureAwait(false);
+        var r = await session.Connection.QuerySingleOrDefaultAsync<DetailRow>(Command("core.usp_Employee_Get", new { Id = id, ActorId = actorId }, ct))
+            .ConfigureAwait(false);
         return r is null ? null : new EmployeeDetailDto(r.Id, r.CompanyId, r.CompanyName, r.BranchId, r.BranchName, r.EmployeeNo, r.FirstName,
             r.LastName, r.Department, r.JobTitle, r.WorkEmail, r.Phone, Date(r.HireDate), Date(r.LeaveDate), r.IsActive, r.UserId, r.UserName,
             DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc), DateTime.SpecifyKind(r.LastChangedAt, DateTimeKind.Utc), r.ModifiedByName,
             r.RowVersion);
     }
 
-    public async Task<EmployeeLookupsDto> GetLookupsAsync(CancellationToken ct)
+    public async Task<EmployeeLookupsDto> GetLookupsAsync(int actorId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_EmployeeLookups_Get", null, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_EmployeeLookups_Get", new { ActorId = actorId }, ct))
+            .ConfigureAwait(false);
         var companies = (await grid.ReadAsync<CompanyOptionDto>().ConfigureAwait(false)).ToList();
         var branches = (await grid.ReadAsync<BranchOptionDto>().ConfigureAwait(false)).ToList();
         return new EmployeeLookupsDto(companies, branches);

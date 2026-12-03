@@ -2,6 +2,7 @@ using Dapper;
 using Erp.Core.Application;
 using Erp.Core.Application.NumberSeries;
 using Erp.Core.Application.Organization;
+using Erp.Core.Application.Users;
 using Erp.Core.Contracts;
 using Erp.Core.Infrastructure;
 using Erp.Core.Infrastructure.Data;
@@ -57,7 +58,7 @@ public sealed partial class OrganizationIntegrationTests(OrgDatabase database) :
         services.AddErpMediator(typeof(OrganizationIntegrationTests).Assembly);
         services.AddCoreInfrastructure(database.ConnectionString, new LicenseOptions(Development: true));
         var context = new FakeContext { UserId = userId ?? database.AdminId, CompanyId = companyId };
-        context.Permissions.UnionWith([CorePermissions.CompanyView, CorePermissions.CompanyManage, CorePermissions.NumberSeriesManage]);
+        context.Permissions.UnionWith([CorePermissions.CompanyView, CorePermissions.CompanyManage, CorePermissions.NumberSeriesManage, CorePermissions.UserManage]);
         services.AddSingleton<ICurrentContext>(context);
         services.AddSingleton<Erp.Core.Application.Me.ICurrentUserProfile>(context);
         services.AddScoped<HandlerCalls>();
@@ -187,6 +188,50 @@ public sealed partial class OrganizationIntegrationTests(OrgDatabase database) :
         var newCompany = await Assert.ThrowsAsync<ErpException>(async () => await Send(new SaveCompany(null, null, Code(), "Nouă", NewFiscalCode(), false, false,
             "J40/1/2020", "1", "Str. 1", "Iași", "IS", "RO", null, await PolicyId(), true, true, null), company.Id));
         Assert.Equal(CoreErrorCodes.Forbidden, newCompany.Code);
+    }
+
+    [Fact]
+    public async Task Company_access_is_read_only_for_the_requested_company()
+    {
+        var company = await CreateCompanyAsync(Code());
+        var other = await CreateCompanyAsync(Code());
+
+        var foreign = await Assert.ThrowsAsync<ErpException>(() => Send(new GetCompanyAccess(other.Id), company.Id));
+        Assert.Equal(CoreErrorCodes.Forbidden, foreign.Code);
+        Assert.NotNull(await Send(new GetCompanyAccess(other.Id), other.Id));
+    }
+
+    [Fact]
+    public async Task County_is_a_field_error_for_romanian_addresses()
+    {
+        var company = await CreateCompanyAsync(Code());
+
+        var branch = await Assert.ThrowsAsync<ErpValidationException>(() =>
+            Send(new SaveBranch(null, company.Id, "B1", "Punct", "Str. 1", "Iași", null, "RO", null, true, null), company.Id));
+        Assert.Contains("countyCode", branch.Errors.Keys);
+
+        var location = await Assert.ThrowsAsync<ErpValidationException>(() =>
+            Send(new SaveLocation(null, company.Id, null, "L1", "Depozit", 2, "Str. 1", "Iași", null, "RO", null, true, null), company.Id));
+        Assert.Contains("countyCode", location.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Parent_company_can_move_into_a_subgroup_of_its_group_but_not_out_of_it()
+    {
+        var group = await Send(new SaveCompanyGroup(null, Code(), "Grup", null, null, true, null));
+        var subgroup = await Send(new SaveCompanyGroup(null, Code(), "Subgrup", group.Id, null, true, null));
+        var company = await CreateCompanyAsync(Code(), group.Id);
+        var detail = await Send(new GetCompany(company.Id));
+        var groupCode = (await Send(new GetOrgTree())).Groups.Single(g => g.Id == group.Id).Code;
+        await Send(new SaveCompanyGroup(group.Id, groupCode, "Grup", null, company.Id, true, group.RowVersion));
+
+        async Task<SavedEntity> MoveAsync(int? groupId, byte[] rowVersion) => await Send(new SaveCompany(company.Id, groupId, detail.Code, detail.Name,
+            detail.FiscalCode, true, false, "J40/1234/2015", "200.00", "Str. Exemplului 10", "București", "B", "RO", "010101", await PolicyId(), true, true,
+            rowVersion), company.Id);
+
+        var moved = await MoveAsync(subgroup.Id, company.RowVersion);
+        var outside = await Assert.ThrowsAsync<ErpException>(() => MoveAsync(null, moved.RowVersion));
+        Assert.Equal("CORE_INVALID_REFERENCE", outside.Code);
     }
 
     [Fact]

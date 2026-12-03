@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -57,7 +58,7 @@ public sealed class AuthDatabase(SqlServerFixture sql) : IAsyncLifetime
         var admin = await new InitialAdminCreator(sql.Operator())
             .CreateAsync(connection, new InitialAdminRequest("administrator", "Administrator ERP", null, "test", "IT"), CancellationToken.None);
         AdminTemporaryPassword = admin.TemporaryPassword!;
-        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it" })
+        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it" })
         {
             await CreateUserAsync(connection, user);
         }
@@ -229,6 +230,38 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/test/echo");
         request.Headers.Add(AuthRegistration.AntiforgeryHeader, browser.Cookie(AuthRegistration.AntiforgeryRequestCookie));
         Assert.Equal(HttpStatusCode.NoContent, (await browser.SendAsync(request)).StatusCode);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task Wrong_passwords_on_the_2fa_screen_lock_the_account_and_close_the_session()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString, validateEveryRequest: true);
+        var browser = host.Browser();
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "parola2fa.it", ["Password"] = AuthDatabase.UserPassword });
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.GetAsync("/api/antiforgery")).StatusCode);
+
+        async Task<(HttpStatusCode Status, string? Code)> EnableAsync(string password)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/account/two-factor/enable")
+            {
+                Content = JsonContent.Create(new { password, code = "123456" }),
+            };
+            request.Headers.Add(AuthRegistration.AntiforgeryHeader, browser.Cookie(AuthRegistration.AntiforgeryRequestCookie));
+            using var response = await browser.SendAsync(request);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+            return (response.StatusCode, body.RootElement.GetProperty("code").GetString());
+        }
+
+        for (var attempt = 1; attempt < 5; attempt++)
+        {
+            Assert.Equal((HttpStatusCode.BadRequest, "IDS_PASSWORD_WRONG"), await EnableAsync("Gresita#" + attempt + "xyz"));
+        }
+
+        Assert.Equal((HttpStatusCode.Unauthorized, "IDS_ACCOUNT_LOCKED"), await EnableAsync("Gresita#5xyz"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserAccount WHERE UserName = N'parola2fa.it' AND LockoutEndAt > SYSUTCDATETIME();"));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Auth.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'parola2fa.it';"));
     }
 
     [Fact]

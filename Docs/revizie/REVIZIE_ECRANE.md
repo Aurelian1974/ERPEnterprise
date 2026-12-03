@@ -1,0 +1,240 @@
+# Revizia ecranelor (BE, FE, SQL)
+
+Lista de lucru pentru analiza, corectarea și îmbunătățirea fiecărui ecran. Generată din rutele frontend-ului ([routes.tsx](../../src/Web/erp-web/src/app/routes.tsx)) și registrul tab-urilor de configurare ([configTabs.tsx](../../src/Web/erp-web/src/config/configTabs.tsx)) la 2026-12-03, plus paginile serverului de identitate ([Erp.Auth/Pages/Account](../../src/Auth/Erp.Auth/Pages/Account/)).
+
+Stare pe coloane: ⬜ neînceput · 🔄 în lucru · ✅ revizuit și verificat · ➖ nu se aplică. Ordinea de lucru: cea din document. Pentru fiecare ecran: analiză → fișa cu lista de corecții și îmbunătățiri în [ecrane/](ecrane/) (link în coloana Note) → implementare și bifare → verificare. La final, punctele rămase nefăcute se reiau pe listele comune: FE — stări de încărcare, eroare și gol, validare, permisiuni, texte i18n cu diacritice; BE — handler, validator, autorizare, tranzacție/outbox, teste; SQL — procedura, indecșii, filtrul pe `CompanyId`, precizia valorilor `decimal`.
+
+| Modul | Ecrane |
+|---|---|
+| [Autentificare (server de identitate, Razor)](#auth) | 6 |
+| [Generale (acasă, cont)](#gen) | 2 |
+| [Administrare](#adm) | 3 |
+| [Administrare › Configurare (tab-uri)](#cfg) | 27 |
+| [Nomenclatoare](#nom) | 5 |
+| [Stocuri](#stc) | 41 |
+| [Finanțe](#fin) | 46 |
+| [Achiziții](#ach) | 43 |
+| **Total** | **173** |
+
+<a id="auth"></a>
+## AUTH — Autentificare (server de identitate, Razor)
+
+Pagini Razor din `Erp.Auth` (nu sunt rute React), adăugate la 2026-12-03; textele în [AccountText.resx](../../src/Auth/Erp.Auth/AccountText.resx), fluxul comun în [AccountFlow.cs](../../src/Auth/Erp.Auth/Web/AccountFlow.cs). Coloana FE = pagina Razor.
+
+| ID | Ecran | Rută | Pagină | FE | BE | SQL | Note |
+|---|---|---|---|---|---|---|---|
+| AUTH-01 | Autentificare | `/account/login` | [Login](../../src/Auth/Erp.Auth/Pages/Account/Login.cshtml) | ⬜ | ⬜ | ⬜ | |
+| AUTH-02 | Cod 2FA la autentificare | `/account/login-2fa` | [LoginWith2fa](../../src/Auth/Erp.Auth/Pages/Account/LoginWith2fa.cshtml) | ⬜ | ⬜ | ⬜ | |
+| AUTH-03 | Activarea 2FA obligatorie | `/account/2fa` | [TwoFactor](../../src/Auth/Erp.Auth/Pages/Account/TwoFactor.cshtml) | ⬜ | ⬜ | ⬜ | |
+| AUTH-04 | Schimbarea parolei | `/account/password` | [Password](../../src/Auth/Erp.Auth/Pages/Account/Password.cshtml) | ⬜ | ⬜ | ⬜ | |
+| AUTH-05 | Am uitat parola | `/account/forgot` | [Forgot](../../src/Auth/Erp.Auth/Pages/Account/Forgot.cshtml) | ⬜ | ⬜ | ⬜ | |
+| AUTH-06 | Ieșire | `/account/logout` | [Logout](../../src/Auth/Erp.Auth/Pages/Account/Logout.cshtml) | ⬜ | ⬜ | ⬜ | |
+
+<a id="gen"></a>
+## GEN — Generale (acasă, cont)
+
+| ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
+|---|---|---|---|---|---|---|---|
+| GEN-01 | Acasă | `/` | [HomePage](../../src/Web/erp-web/src/home/HomePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/GEN-01.md) |
+| GEN-02 | Autentificare în doi pași | `/cont/2fa` | [TwoFactorPage](../../src/Web/erp-web/src/account/TwoFactorPage.tsx) | ✅ | ✅ | ➖ | [fișa](ecrane/GEN-02.md) |
+
+<a id="adm"></a>
+## ADM — Administrare
+
+| ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
+|---|---|---|---|---|---|---|---|
+| ADM-01 | Firme și structură | `/admin/firme` | [OrgPage](../../src/Web/erp-web/src/org/OrgPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ADM-01.md) |
+| ADM-02 | Utilizatori | `/admin/utilizatori` | [UsersPage](../../src/Web/erp-web/src/users/UsersPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ADM-02.md) |
+| ADM-03 | Angajați | `/admin/angajati` | [EmployeesPage](../../src/Web/erp-web/src/employees/EmployeesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ADM-03.md) |
+
+<a id="cfg"></a>
+## CFG — Administrare › Configurare (tab-uri)
+
+| ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
+|---|---|---|---|---|---|---|---|
+| CFG-01 | Serii | `/admin/config/serii` | [SeriesTab](../../src/Web/erp-web/src/config/SeriesTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-02 | Licență | `/admin/config/licenta` | [LicenseTab](../../src/Web/erp-web/src/config/LicenseTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-03 | Tipuri de adrese | `/admin/config/tipuri-adrese` | [AddressTypesTab](../../src/Web/erp-web/src/config/AddressTypesTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-04 | Grupe de parteneri | `/admin/config/grupe-parteneri` | [PartnerGroupsTab](../../src/Web/erp-web/src/config/PartnerGroupsTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-05 | Setări | `/admin/config/setari` | [SettingsTab](../../src/Web/erp-web/src/config/SettingsTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-06 | Proprietăți | `/admin/config/proprietati` | [PropertiesTab](../../src/Web/erp-web/src/config/PropertiesTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-07 | Import | `/admin/config/import` | [ImportTab](../../src/Web/erp-web/src/config/ImportTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-08 | Nomenclatoare | `/admin/config/nomenclatoare` | [NomenclaturesTab](../../src/Web/erp-web/src/config/NomenclaturesTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-09 | Roluri | `/admin/config/roluri` | [RolesTab](../../src/Web/erp-web/src/roles/RolesTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-10 | Cursuri valutare | `/admin/config/cursuri` | [ExchangeRatesTab](../../src/Web/erp-web/src/rates/ExchangeRatesTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-11 | Dimensiuni | `/admin/config/dimensiuni` | [DimensionsTab](../../src/Web/erp-web/src/dimensions/DimensionsTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-12 | Precizie | `/admin/config/precizie` | [PrecisionTab](../../src/Web/erp-web/src/precision/PrecisionTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-13 | Tranzacții | `/admin/config/tranzactii` | [TransactionsTab](../../src/Web/erp-web/src/transactions/TransactionsTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-14 | Audit | `/admin/config/audit` | [AuditTab](../../src/Web/erp-web/src/audit/AuditTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-15 | Dubluri | `/admin/config/dubluri` | [DuplicatesTab](../../src/Web/erp-web/src/config/DuplicatesTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-16 | Atribute variante | `/admin/config/atribute` | [AttributesTab](../../src/Web/erp-web/src/config/AttributesTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-17 | Trezorerie | `/admin/config/finante-trezorerie` | [TreasurySettingsTab](../../src/Web/erp-web/src/finance/TreasurySettingsTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-18 | Rate de referință BNR | `/admin/config/finante-rate-referinta` | [ReferenceRatesTab](../../src/Web/erp-web/src/finance/ReferenceRatesTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-19 | Solduri inițiale | `/admin/config/finante-solduri-initiale` | [OpeningBalancesTab](../../src/Web/erp-web/src/finance/OpeningBalancesTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-20 | Valută | `/admin/config/finante-valuta` | [FxSettingsTab](../../src/Web/erp-web/src/finance/FxSettingsTab.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-21 | Stocuri · Generale | `/admin/config/stocuri-generale` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-22 | Stocuri · Documente | `/admin/config/stocuri-documente` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-23 | Stocuri · Loturi și serii | `/admin/config/stocuri-loturi` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-24 | Stocuri · Clienți | `/admin/config/stocuri-clienti` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-25 | Stocuri · Inventar | `/admin/config/stocuri-inventar` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-26 | Stocuri · Rapoarte și declarații | `/admin/config/stocuri-rapoarte` | [StockConfigTabs](../../src/Web/erp-web/src/inventory/StockConfigTabs.tsx) | ⬜ | ⬜ | ⬜ | |
+| CFG-27 | Achiziții · Generale | `/admin/config/achizitii-generale` | [PurchaseSettingsTab](../../src/Web/erp-web/src/purchasing/PurchaseSettingsTab.tsx) | ⬜ | ⬜ | ⬜ | |
+
+<a id="nom"></a>
+## NOM — Nomenclatoare
+
+| ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
+|---|---|---|---|---|---|---|---|
+| NOM-01 | Parteneri | `/nomenclatoare/parteneri` | [PartnersPage](../../src/Web/erp-web/src/partners/PartnersPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| NOM-02 | Coduri NC8 | `/configurare/nomenclatoare/nc8` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| NOM-03 | Import nomenclatoare INS | `/configurare/nomenclatoare/import-ins` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| NOM-04 | Nomenclatoare comerț exterior | `/configurare/nomenclatoare/comert-exterior` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| NOM-05 | Articole | `/nomenclatoare/articole` | [ItemsPage](../../src/Web/erp-web/src/items/ItemsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+
+<a id="stc"></a>
+## STC — Stocuri
+
+| ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
+|---|---|---|---|---|---|---|---|
+| STC-01 | Gestiuni | `/stocuri/gestiuni` | [WarehousesPage](../../src/Web/erp-web/src/inventory/WarehousesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-02 | Depozite | `/stocuri/depozite` | [DepotsPage](../../src/Web/erp-web/src/inventory/DepotsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-03 | Note de predare | `/stocuri/note-predare` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-04 | De primit | `/stocuri/de-primit` | [ReceiptsPage](../../src/Web/erp-web/src/inventory/ReceiptsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-05 | Încărcări și descărcări | `/stocuri/incarcari-descarcari` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-06 | Bonuri de consum | `/stocuri/bonuri-consum` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-07 | Custodie | `/stocuri/custodie` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-08 | Note de predare produse | `/stocuri/predare-produse` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-09 | Registrul de mișcări | `/stocuri/registru` | [MovementsPage](../../src/Web/erp-web/src/inventory/MovementsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-10 | Loturi | `/stocuri/loturi` | [LotsPage](../../src/Web/erp-web/src/inventory/LotsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-11 | Alegerea loturilor | `/stocuri/loturi/alegere` | [LotProposalPage](../../src/Web/erp-web/src/inventory/LotProposalPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-12 | Disponibil | `/stocuri/disponibil` | [AvailabilityPage](../../src/Web/erp-web/src/inventory/AvailabilityPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-13 | Disponibil proiectat | `/stocuri/disponibil/proiectat` | [ProjectedAvailabilityPage](../../src/Web/erp-web/src/inventory/ProjectedAvailabilityPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-14 | Rezervări | `/stocuri/rezervari` | [ReservationsPage](../../src/Web/erp-web/src/inventory/ReservationsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-15 | Preluare rezervări | `/stocuri/rezervari/preluare` | [TakeOverPage](../../src/Web/erp-web/src/inventory/TakeOverPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-16 | Inventare | `/stocuri/inventar` | [InventoryCountsPage](../../src/Web/erp-web/src/inventory/InventoryCountsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-17 | Liste de numărare | `/stocuri/inventar/lista` | [CountListPage](../../src/Web/erp-web/src/inventory/CountListPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-18 | Diferențe de inventar | `/stocuri/inventar/diferente` | [CountDifferencesPage](../../src/Web/erp-web/src/inventory/CountDifferencesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-19 | Finalizare inventar | `/stocuri/inventar/finalizare` | [CountFinalizePage](../../src/Web/erp-web/src/inventory/CountFinalizePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-20 | Norme și grupe de confuzie | `/stocuri/inventar/norme` | [CountNormsPage](../../src/Web/erp-web/src/inventory/CountNormsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-21 | Rapoarte de inventar | `/stocuri/inventar/rapoarte` | [CountReportsPage](../../src/Web/erp-web/src/inventory/CountReportsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-22 | Cereri în așteptare | `/stocuri/cereri-asteptare` | [WaitingRequestsPage](../../src/Web/erp-web/src/inventory/WaitingRequestsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-23 | Serii | `/stocuri/serii` | [SerialsPage](../../src/Web/erp-web/src/inventory/SerialsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-24 | Trasabilitate | `/stocuri/trasabilitate` | [LotTracePage](../../src/Web/erp-web/src/inventory/LotTracePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-25 | Retrageri | `/stocuri/retrageri` | [RecallsPage](../../src/Web/erp-web/src/inventory/RecallsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-26 | Schimbări de lot | `/stocuri/schimbari-lot` | [LotChangesPage](../../src/Web/erp-web/src/inventory/LotChangesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-27 | Expirări | `/stocuri/rapoarte/expirari` | [ExpiriesPage](../../src/Web/erp-web/src/inventory/ExpiriesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-28 | Balanța de stocuri | `/stocuri/rapoarte/balanta` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-29 | Stocul la o dată | `/stocuri/rapoarte/stoc-la-data` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-30 | Stocul pe interval | `/stocuri/rapoarte/stoc-pe-interval` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-31 | Fișa de magazie | `/stocuri/rapoarte/fisa-magazie` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-32 | Concordanța cu contabilitatea | `/stocuri/rapoarte/concordanta` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-33 | Vechimea stocului | `/stocuri/rapoarte/vechime` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-34 | Stoc sub minim | `/stocuri/rapoarte/sub-minim` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-35 | Rotația stocului | `/stocuri/rapoarte/rotatie` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-36 | Costuri adăugate | `/stocuri/evaluare/costuri-adaugate` | [LandedCostsPage](../../src/Web/erp-web/src/inventory/LandedCostsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-37 | Modificări de preț | `/stocuri/evaluare/modificari-pret` | [RetailPriceChangesPage](../../src/Web/erp-web/src/inventory/RetailPriceChangesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-38 | Descărcare amănunt | `/stocuri/evaluare/descarcare-amanunt` | [RetailDischargePage](../../src/Web/erp-web/src/inventory/RetailDischargePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-39 | Straturi de cost | `/stocuri/evaluare/straturi` | [CostLayersPage](../../src/Web/erp-web/src/inventory/CostLayersPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-40 | Schimbare metodă | `/stocuri/evaluare/schimbare-metoda` | [ValuationChangePage](../../src/Web/erp-web/src/inventory/ValuationChangePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-41 | Recalculare cost | `/stocuri/evaluare/recalculare` | [CostRecalcPage](../../src/Web/erp-web/src/inventory/CostRecalcPage.tsx) | ⬜ | ⬜ | ⬜ | |
+
+<a id="fin"></a>
+## FIN — Finanțe
+
+| ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
+|---|---|---|---|---|---|---|---|
+| FIN-01 | Conturi de trezorerie | `/finante/trezorerie/conturi` | [TreasuryAccountsPage](../../src/Web/erp-web/src/finance/TreasuryAccountsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-02 | Casa | `/finante/trezorerie/casa` | [CashDeskPage](../../src/Web/erp-web/src/finance/CashDeskPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-03 | Document de casă | `/finante/trezorerie/casa/document` | [CashDocumentPage](../../src/Web/erp-web/src/finance/CashDocumentPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-04 | Registrul de casă | `/finante/trezorerie/registru` | [CashRegisterPage](../../src/Web/erp-web/src/finance/CashRegisterPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-05 | Avansuri spre decontare | `/finante/trezorerie/avansuri` | [AdvancesPage](../../src/Web/erp-web/src/finance/AdvancesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-06 | Deconturi de cheltuieli | `/finante/trezorerie/deconturi` | [ExpenseReportsPage](../../src/Web/erp-web/src/finance/ExpenseReportsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-07 | Extrase bancare | `/finante/banca/extrase` | [BankStatementsPage](../../src/Web/erp-web/src/finance/BankStatementsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-08 | Extras de cont | `/finante/banca/extras-de-cont` | [BankReconcilePage](../../src/Web/erp-web/src/finance/BankReconcilePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-09 | Ordine de plată | `/finante/banca/ordine-de-plata` | [PaymentOrdersPage](../../src/Web/erp-web/src/finance/PaymentOrdersPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-10 | Reguli de potrivire | `/finante/banca/reguli` | [MatchingRulesPage](../../src/Web/erp-web/src/finance/MatchingRulesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-11 | Solduri parteneri | `/finante/decontari/solduri` | [PartnerBalancesPage](../../src/Web/erp-web/src/finance/PartnerBalancesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-12 | Fișa financiară a partenerului | `/finante/decontari/parteneri/:id` | [PartnerFinancePage](../../src/Web/erp-web/src/finance/PartnerFinancePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-13 | Alocare | `/finante/decontari/alocare` | [AllocationPage](../../src/Web/erp-web/src/finance/AllocationPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-14 | Scadențar | `/finante/decontari/scadentar` | [DueSchedulePage](../../src/Web/erp-web/src/finance/DueSchedulePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-15 | Compensări | `/finante/decontari/compensari` | [CompensationsPage](../../src/Web/erp-web/src/finance/CompensationsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-16 | Efecte comerciale | `/finante/decontari/efecte` | [CommercialPapersPage](../../src/Web/erp-web/src/finance/CommercialPapersPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-17 | Confirmări de sold | `/finante/decontari/confirmari` | [BalanceConfirmationsPage](../../src/Web/erp-web/src/finance/BalanceConfirmationsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-18 | Penalități | `/finante/decontari/penalitati` | [PenaltiesPage](../../src/Web/erp-web/src/finance/PenaltiesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-19 | Reevaluare valutară | `/finante/valuta/reevaluare` | [FxRevaluationPage](../../src/Web/erp-web/src/finance/FxRevaluationPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-20 | Diferențe de curs | `/finante/valuta/diferente` | [FxDifferencesPage](../../src/Web/erp-web/src/finance/FxDifferencesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-21 | Poziția valutară | `/finante/valuta/pozitie` | [FxExposurePage](../../src/Web/erp-web/src/finance/FxExposurePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-22 | Note contabile | `/finante/contabilitate/note` | [JournalEntriesPage](../../src/Web/erp-web/src/finance/JournalEntriesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-23 | Notă contabilă manuală (nouă) | `/finante/contabilitate/note/noua` | [ManualEntryPage](../../src/Web/erp-web/src/finance/ManualEntryPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-24 | Notă contabilă (detaliu/editare) | `/finante/contabilitate/note/:id` | [ManualEntryPage](../../src/Web/erp-web/src/finance/ManualEntryPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-25 | De contat | `/finante/contabilitate/de-contat` | [PostingQueuePage](../../src/Web/erp-web/src/finance/PostingQueuePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-26 | Modele de contare | `/finante/contabilitate/modele-contare` | [PostingModelsPage](../../src/Web/erp-web/src/finance/PostingModelsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-27 | Conturi implicite | `/finante/contabilitate/conturi-implicite` | [DefaultAccountsPage](../../src/Web/erp-web/src/finance/DefaultAccountsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-28 | Plan de conturi | `/finante/contabilitate/plan-de-conturi` | [ChartOfAccountsPage](../../src/Web/erp-web/src/finance/ChartOfAccountsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-29 | Planuri alternative | `/finante/contabilitate/planuri-alternative` | [AltChartsPage](../../src/Web/erp-web/src/finance/AltChartsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-30 | Reguli de mapare | `/finante/contabilitate/reguli-mapare` | [MappingRulesPage](../../src/Web/erp-web/src/finance/MappingRulesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-31 | Verificarea mapării | `/finante/contabilitate/verificare-mapare` | [MappingCheckPage](../../src/Web/erp-web/src/finance/MappingCheckPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-32 | Perioade contabile | `/finante/contabilitate/perioade` | [AccountingPeriodsPage](../../src/Web/erp-web/src/finance/AccountingPeriodsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-33 | Închiderea lunii | `/finante/inchideri/luna` | [MonthClosePage](../../src/Web/erp-web/src/finance/MonthClosePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-34 | Concordanțe | `/finante/inchideri/concordante` | [ClosingReportsPages](../../src/Web/erp-web/src/finance/ClosingReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-35 | Note de închidere | `/finante/inchideri/note` | [ClosingReportsPages](../../src/Web/erp-web/src/finance/ClosingReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-36 | Închiderea anului | `/finante/inchideri/anul` | [YearClosePage](../../src/Web/erp-web/src/finance/YearClosePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-37 | Balanță de verificare | `/finante/rapoarte/balanta` | [TrialBalancePage](../../src/Web/erp-web/src/finance/TrialBalancePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-38 | Fișa contului | `/finante/rapoarte/fisa-contului` | [AccountLedgerPage](../../src/Web/erp-web/src/finance/AccountLedgerPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-39 | Situații financiare | `/finante/rapoarte/situatii-financiare` | [ReportsPages](../../src/Web/erp-web/src/finance/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-40 | Balanța de grup | `/finante/rapoarte/balanta-de-grup` | [ReportsPages](../../src/Web/erp-web/src/finance/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-41 | Rapoarte definite | `/finante/rapoarte/rapoarte-definite` | [ReportsPages](../../src/Web/erp-web/src/finance/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-42 | Calendar declarații | `/finante/declaratii/calendar` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-43 | Decont TVA (D300) | `/finante/declaratii/decont-tva` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-44 | Jurnale de TVA | `/finante/declaratii/jurnale-tva` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-45 | SAF-T (D406) | `/finante/declaratii/saf-t` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| FIN-46 | Impozit pe profit | `/finante/declaratii/impozit-profit` | [DeclarationsPages](../../src/Web/erp-web/src/finance/DeclarationsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+
+<a id="ach"></a>
+## ACH — Achiziții
+
+| ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
+|---|---|---|---|---|---|---|---|
+| ACH-01 | Comenzi | `/achizitii/comenzi` | [OrdersPage](../../src/Web/erp-web/src/purchasing/OrdersPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-02 | Comandă nouă | `/achizitii/comenzi/nou` | [OrderEditPage](../../src/Web/erp-web/src/purchasing/OrderEditPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-03 | Comandă (detaliu) | `/achizitii/comenzi/:id` | [OrderPage](../../src/Web/erp-web/src/purchasing/OrderPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-04 | Comandă (editare) | `/achizitii/comenzi/:id/editeaza` | [OrderEditPage](../../src/Web/erp-web/src/purchasing/OrderEditPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-05 | Trimitere comandă | `/achizitii/comenzi/:id/trimite` | [OrderSendPage](../../src/Web/erp-web/src/purchasing/OrderSendPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-06 | Confirmare comandă | `/achizitii/comenzi/:id/confirmare` | [OrderConfirmationPage](../../src/Web/erp-web/src/purchasing/OrderConfirmationPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-07 | Revizii comandă | `/achizitii/comenzi/:id/revizii` | [OrderRevisionsPage](../../src/Web/erp-web/src/purchasing/OrderRevisionsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-08 | Recepții (NIR) | `/achizitii/receptii` | [ReceiptsPage](../../src/Web/erp-web/src/purchasing/ReceiptsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-09 | Recepție manuală nouă | `/achizitii/receptii/nou` | [ManualDocPages](../../src/Web/erp-web/src/purchasing/ManualDocPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-10 | Aviz manual nou | `/achizitii/receptii/avize/nou` | [ManualDocPages](../../src/Web/erp-web/src/purchasing/ManualDocPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-11 | Aviz de însoțire (detaliu) | `/achizitii/receptii/avize/:id` | [DeliveryNotePage](../../src/Web/erp-web/src/purchasing/DeliveryNotePage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-12 | Recepție (detaliu) | `/achizitii/receptii/:id` | [ReceiptPage](../../src/Web/erp-web/src/purchasing/ReceiptPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-13 | Tipărire NIR | `/achizitii/receptii/:id/tipar` | [ReceiptPrintPage](../../src/Web/erp-web/src/purchasing/ReceiptPrintPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-14 | Retururi la furnizor | `/achizitii/retururi` | [ReturnPage](../../src/Web/erp-web/src/purchasing/ReturnPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-15 | Referate | `/achizitii/referate` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-16 | Referat (detaliu) | `/achizitii/referate/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-17 | Necesar de aprovizionare | `/achizitii/necesar` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-18 | Necesar (detaliu) | `/achizitii/necesar/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-19 | Cereri de ofertă | `/achizitii/cereri-oferta` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-20 | Cerere de ofertă (detaliu) | `/achizitii/cereri-oferta/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-21 | Comparare oferte | `/achizitii/cereri-oferta/:id/comparare` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-22 | Oferte furnizori | `/achizitii/oferte` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-23 | Ofertă (detaliu) | `/achizitii/oferte/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-24 | Reguli de aprobare | `/achizitii/reguli-aprobare` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-25 | Catalogul rapoartelor | `/achizitii/rapoarte` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-26 | Tablou de bord | `/achizitii/rapoarte/tablou` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-27 | Performanța furnizorilor | `/achizitii/rapoarte/performanta` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-28 | Performanța furnizorului | `/achizitii/rapoarte/performanta/:id` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-29 | Evaluări furnizori | `/achizitii/rapoarte/evaluari` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-30 | Evaluare furnizor (detaliu) | `/achizitii/rapoarte/evaluari/:id` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-31 | Drumul documentului | `/achizitii/rapoarte/drum` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-32 | Analiza achizițiilor | `/achizitii/rapoarte/analiza` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-33 | Jurnal de excepții | `/achizitii/rapoarte/exceptii` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-34 | DVI-uri | `/achizitii/dvi` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-35 | DVI (detaliu) | `/achizitii/dvi/:id` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-36 | Repartizarea costurilor | `/achizitii/repartizari` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-37 | Importuri deschise | `/achizitii/importuri` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-38 | Retur (detaliu) | `/achizitii/retururi/:id` | [ReturnPage](../../src/Web/erp-web/src/purchasing/ReturnPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-39 | Facturi de furnizor | `/achizitii/facturi` | [InvoicePages](../../src/Web/erp-web/src/purchasing/InvoicePages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-40 | Inbox e-Factura | `/achizitii/facturi/inbox` | [InvoicePages](../../src/Web/erp-web/src/purchasing/InvoicePages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-41 | Factură furnizor (detaliu) | `/achizitii/facturi/:id` | [InvoicePages](../../src/Web/erp-web/src/purchasing/InvoicePages.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-42 | Catalog furnizori | `/achizitii/furnizori/catalog` | [CatalogPage](../../src/Web/erp-web/src/purchasing/CatalogPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-43 | Prețuri furnizori | `/achizitii/furnizori/preturi` | [PricesPage](../../src/Web/erp-web/src/purchasing/PricesPage.tsx) | ⬜ | ⬜ | ⬜ | |

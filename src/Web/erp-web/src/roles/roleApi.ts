@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { unwrap } from '../api/problem';
+import { forCompany, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 
 export type RoleMatrix = components['schemas']['RoleMatrixDto'];
@@ -30,7 +30,7 @@ export function useRoleMatrix(companyId: number | null) {
 export function useCompanyAccess(companyId: number) {
   return useQuery({
     queryKey: [...roleKeys.all, 'company', companyId] as const,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/companies/{id}/access', { params: { path: { id: companyId } }, signal })),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/companies/{id}/access', { params: { path: { id: companyId } }, signal, ...forCompany(companyId) })),
   });
 }
 

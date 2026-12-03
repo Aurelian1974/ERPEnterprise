@@ -26,6 +26,7 @@ export const orgKeys = {
   tree: ['core', 'org', 'tree'] as const,
   lookups: ['core', 'org', 'lookups'] as const,
   company: (id: number) => ['core', 'company', id] as const,
+  versions: (id: number) => ['core', 'company', id, 'versions'] as const,
   series: (companyId: number) => ['core', 'number-series', companyId] as const,
 };
 

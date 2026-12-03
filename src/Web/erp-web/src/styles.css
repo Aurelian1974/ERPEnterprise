@@ -446,6 +446,25 @@ svg.lucide {
   gap: 6px;
 }
 
+.quick-actions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.quick-actions .btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  text-decoration: none;
+}
+
 .chips li {
   background: var(--info-bg);
   color: var(--action-hover);
