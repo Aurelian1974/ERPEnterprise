@@ -692,3 +692,39 @@ Implementat ca pasul A7.3 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
    - Decizia propusă vine din clasă; o altă decizie cere motiv (`53804`).
 4. **Abateri**: trimiterea evaluării către furnizor ca PDF și editarea listei de criterii (`SaveEvaluationCriteria`) rămân pentru A7.4 sau mai târziu.
 5. **Teste**: `SupplierEvaluationIntegrationTests` (A7-A5: 81,6 → 79,3, decizia propusă „Aprobat condiționat”, `53805`, `53804`, `53807`, `53802`; „Neaprobat” blochează furnizorul și comanda nouă e refuzată).
+
+## Nota de implementare A7.4 (03.12.2026)
+
+Implementat ca pasul A7.4 din [planul Achizițiilor](PLAN-ACHIZITII.md). Precizări:
+
+1. **Vederile publicate** (`Programmability/Views`):
+   - `purch.vw_PurchaseFact` are un rând pe linie și tip de fapt: comandat, recepționat (cu costul complet), facturat, returnat, creditat. Valorile sunt în lei, fără TVA.
+   - `purch.vw_SupplierPerformanceMonth` și `purch.vw_SupplierEvaluation` (evaluările validate).
+   - Migrarea `2026.12.132` adaugă pe cererea de ofertă valoarea atribuită și cea a furnizorului actual, scrise la atribuire, pentru economiile din tabloul de bord.
+2. **Analiza**:
+   - `GetSpendAnalysis` dă cheltuiala (facturat minus creditat) pe furnizori, cu scorul și OTIF-ul, sau pe articole, cu numărul de furnizori. Clasele ABC: A până la 80%, B până la 95%, C restul, după procentul cumulat dinaintea rândului.
+   - `GetPriceHistory`: prețul facturat și costul complet pe furnizori, plus lista activă și ultima ofertă.
+   - `GetSupplierDependency`: articolele la care un furnizor are peste `SingleSourceSharePct`, cu alternativele din catalog.
+   - Cererea de cheltuială aplică `BuyerDataScope`.
+3. **Tabloul de bord** (`GetPurchasingDashboard`, `purch.usp_Dashboard_Get`):
+   - Indicatorii: comandat luna curentă, OTIF pe 3 luni, livrări întârziate, facturi blocate, recepții nefacturate, importuri deschise, economii din atribuiri în anul curent.
+   - Cele 8 alerte din 3.8.
+   - Clasamentul primilor 10 furnizori după cheltuială, cu tendința.
+4. **Catalogul rapoartelor** (`ListPurchaseReports`):
+   - Rapoartele A1–A6 cu ecranul lor și rapoartele A7.
+   - `ExportPurchaseReport` dă Excel prin foile comune ale Nucleului, pentru: cheltuiala pe furnizori și pe articole, dependența, performanța, jurnalul de excepții și evaluările.
+5. **Ecranele** (`purchasing/ReportsPages.tsx`), în meniul Achiziții › Rapoarte:
+   - a7-01: tabloul de bord.
+   - Performanța: clasamentul și fișa a7-02, cu propunerea de termen și crearea evaluării.
+   - a7-03: evaluările și fișa, cu notarea, decizia, planul de acțiuni, trimiterea, validarea și returnarea.
+   - a7-04: drumul documentului.
+   - a7-05: analiza, cu ABC, dependența și exportul.
+   - a7-06: jurnalul de excepții, cu legătura spre drum.
+   - Catalogul rapoartelor.
+6. **Abateri**:
+   - Exportul PDF și trimiterea programată a rapoartelor așteaptă motorul comun de rapoarte din Nucleu (decizia 1).
+   - Comparația cu anul trecut și termenul mediu de plată nu sunt încă rapoarte separate.
+   - Graficul istoricului de prețuri e doar pe API (`/api/purchasing/analysis/price-history`).
+7. **Teste**:
+   - `AbcRulesTests`, `PurchaseAnalysisIntegrationTests`: cheltuiala și ABC, istoricul prețului, dependența 90%, tabloul de bord, exportul Excel, catalogul.
+   - `reportsApi.test.ts`.

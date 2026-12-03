@@ -1,0 +1,28 @@
+CREATE OR ALTER PROCEDURE purch.usp_Analysis_PriceHistory
+    @CompanyId     int,
+    @ItemVariantId int,
+    @From          date,
+    @To            date
+AS
+BEGIN
+    -- Istoricul pretului unei variante (02.04 A7 3.7): pretul facturat (lei pe UM de baza) si costul complet la receptie, pe furnizori si date, plus pretul din
+    -- lista activa si ultima oferta (al doilea set).
+    SET NOCOUNT ON;
+
+    SELECT f.FactDate, f.FactType, f.PartnerId, p.Name AS PartnerName, f.DocType, f.DocId, f.QtyBase,
+           CONVERT(decimal(19,6), CASE WHEN f.QtyBase = 0 THEN 0 ELSE f.ValueRon / f.QtyBase END) AS UnitPriceRon,
+           CONVERT(decimal(19,6), CASE WHEN f.QtyBase = 0 OR f.FullCostRon IS NULL THEN NULL ELSE f.FullCostRon / f.QtyBase END) AS UnitCostRon
+    FROM purch.vw_PurchaseFact AS f JOIN core.Partner AS p ON p.Id = f.PartnerId
+    WHERE f.CompanyId = @CompanyId AND f.ItemVariantId = @ItemVariantId AND f.FactType IN (2, 3) AND f.FactDate BETWEEN @From AND @To AND f.QtyBase > 0
+    ORDER BY f.FactDate, f.FactType;
+
+    SELECT N'List' AS Source, l.PartnerId, p.Name AS PartnerName, l.CurrencyCode, pl.UnitPrice, pl.MinQty, l.ValidFrom AS Since
+    FROM purch.SupplierPriceList AS l JOIN purch.SupplierPriceListLine AS pl ON pl.PriceListId = l.Id JOIN core.Partner AS p ON p.Id = l.PartnerId
+    WHERE l.CompanyId = @CompanyId AND l.[Status] = 2 AND pl.ItemVariantId = @ItemVariantId AND (l.ValidTo IS NULL OR l.ValidTo >= @To)
+    UNION ALL
+    SELECT TOP (1) N'Quotation', q.PartnerId, p.Name, q.CurrencyCode, ql.UnitPrice, ql.MinQty, q.QuoteDate
+    FROM purch.SupplierQuotation AS q JOIN purch.SupplierQuotationLine AS ql ON ql.QuotationId = q.Id JOIN core.Partner AS p ON p.Id = q.PartnerId
+    WHERE q.CompanyId = @CompanyId AND ql.ItemVariantId = @ItemVariantId AND q.[Status] IN (3, 4, 5, 6)
+    ORDER BY 7 DESC;
+END;
+GO

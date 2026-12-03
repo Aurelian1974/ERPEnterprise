@@ -94,6 +94,10 @@ import { DeliveryNotePage } from '../purchasing/DeliveryNotePage';
 import {
   ApprovalRulesPage, PurchaseNeedPage, PurchaseNeedsPage, PurchaseRequestPage, PurchaseRequestsPage, QuotationComparisonPage, QuotationPage, QuotationsPage, RfqPage, RfqsPage,
 } from '../purchasing/NeedsPages';
+import {
+  DocumentTracePage, ExceptionLogPage, PurchaseAnalysisPage, PurchaseReportsPage, PurchasingDashboardPage, SupplierEvaluationPage, SupplierEvaluationsPage,
+  SupplierPerformancePage, SupplierRankingPage,
+} from '../purchasing/ReportsPages';
 import { CnCodesPage, CustomsDeclarationPage, CustomsDeclarationsPage, ImportShipmentsPage, LandedCostPage, NomenclatureImportPage, TradeNomenclaturesPage } from '../purchasing/ImportPages';
 import { NewManualNotePage, NewManualReceiptPage } from '../purchasing/ManualDocPages';
 import { NotFoundPage } from './NotFoundPage';
@@ -227,6 +231,15 @@ export const routes = [
       { path: 'achizitii/oferte', element: <QuotationsPage /> },
       { path: 'achizitii/oferte/:id', element: <QuotationPage /> },
       { path: 'achizitii/reguli-aprobare', element: <ApprovalRulesPage /> },
+      { path: 'achizitii/rapoarte', element: <PurchaseReportsPage /> },
+      { path: 'achizitii/rapoarte/tablou', element: <PurchasingDashboardPage /> },
+      { path: 'achizitii/rapoarte/performanta', element: <SupplierRankingPage /> },
+      { path: 'achizitii/rapoarte/performanta/:id', element: <SupplierPerformancePage /> },
+      { path: 'achizitii/rapoarte/evaluari', element: <SupplierEvaluationsPage /> },
+      { path: 'achizitii/rapoarte/evaluari/:id', element: <SupplierEvaluationPage /> },
+      { path: 'achizitii/rapoarte/drum', element: <DocumentTracePage /> },
+      { path: 'achizitii/rapoarte/analiza', element: <PurchaseAnalysisPage /> },
+      { path: 'achizitii/rapoarte/exceptii', element: <ExceptionLogPage /> },
       { path: 'achizitii/dvi', element: <CustomsDeclarationsPage /> },
       { path: 'achizitii/dvi/:id', element: <CustomsDeclarationPage /> },
       { path: 'achizitii/repartizari', element: <LandedCostPage /> },

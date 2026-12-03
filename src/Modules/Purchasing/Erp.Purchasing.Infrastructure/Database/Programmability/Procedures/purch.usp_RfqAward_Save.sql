@@ -2,6 +2,8 @@ CREATE OR ALTER PROCEDURE purch.usp_RfqAward_Save
     @CompanyId int,
     @RfqId     bigint,
     @Awards    nvarchar(max),
+    @AwardedValueRon   decimal(19,4) = NULL,
+    @IncumbentValueRon decimal(19,4) = NULL,
     @UserId    int
 AS
 BEGIN
@@ -42,7 +44,7 @@ BEGIN
     FROM purch.SupplierQuotation AS q
     WHERE q.RfqId = @RfqId AND q.[Status] IN (3, 5, 6);
 
-    UPDATE purch.Rfq SET [Status] = 5, AwardedAt = SYSUTCDATETIME(), AwardedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @RfqId;
+    UPDATE purch.Rfq SET [Status] = 5, AwardedAt = SYSUTCDATETIME(), AwardedBy = @UserId, AwardedValueRon = @AwardedValueRon, IncumbentValueRon = @IncumbentValueRon, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @RfqId;
     COMMIT;
 END;
 GO

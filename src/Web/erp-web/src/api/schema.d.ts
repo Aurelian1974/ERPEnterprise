@@ -9205,6 +9205,342 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDocumentTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/order-lines/{id}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOrderLineTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListExceptionLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/performance/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BuildSupplierPerformance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSupplierPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/performance/{partnerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/lead-time-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListLeadTimeProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/lead-time-proposals/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DecideLeadTimeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/analysis/spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSpendAnalysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/analysis/price-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPriceHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/analysis/dependency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierDependency"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPurchasingDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPurchaseReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/reports/{code}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExportPurchaseReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSupplierEvaluations"];
+        put?: never;
+        post: operations["CreateSupplierEvaluation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/evaluations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSupplierEvaluation"];
+        put: operations["SaveSupplierEvaluation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/evaluations/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LaunchEvaluationCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/evaluations/{id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RefreshEvaluationIndicators"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/evaluations/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SubmitSupplierEvaluation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/evaluations/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApproveSupplierEvaluation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/evaluations/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReturnSupplierEvaluation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/rfqs": {
         parameters: {
             query?: never;
@@ -10962,6 +11298,17 @@ export interface components {
             /** @default false */
             limitToAvailableFunds: boolean;
         };
+        BuildPerformanceResult: {
+            months: string[];
+            /** Format: int32 */
+            suppliers: number;
+            /** Format: int32 */
+            proposals: number;
+        };
+        BuildSupplierPerformance: {
+            /** Format: date */
+            month?: null | string;
+        };
         BuyerAssignmentDto: {
             /** Format: int32 */
             id: number;
@@ -12424,12 +12771,29 @@ export interface components {
             /** Format: date */
             documentDate: string;
         };
+        CreateSupplierEvaluation: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: date */
+            periodFrom?: null | string;
+            /** Format: date */
+            periodTo?: null | string;
+        };
         CreateWriteOffs: {
             items: components["schemas"]["WriteOffInput"][];
             reason: components["schemas"]["WriteOffReason"];
             note?: null | string;
             /** Format: date */
             documentDate?: null | string;
+        };
+        CriterionInput: {
+            /** Format: int32 */
+            criterionId: number;
+            /** Format: uint8 */
+            rating: null | number;
+            notes: null | string;
+            /** Format: date */
+            expiresOn: null | string;
         };
         CrossRateRule: number;
         CurrencyDto: {
@@ -12635,6 +12999,36 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        DashboardAlert: {
+            /** Format: uint8 */
+            kind: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            docType: null | string;
+            /** Format: int64 */
+            docId: null | number;
+            number: null | string;
+            /** Format: date */
+            date: null | string;
+            detail: null | string;
+        };
+        DashboardKpis: {
+            /** Format: double */
+            orderedThisMonthRon: number;
+            /** Format: double */
+            otif3MonthsPct: null | number;
+            /** Format: int32 */
+            lateDeliveries: number;
+            /** Format: int32 */
+            blockedInvoices: number;
+            /** Format: double */
+            unbilledReceiptsRon: number;
+            /** Format: int32 */
+            openImports: number;
+            /** Format: double */
+            awardSavingsYtdRon: number;
+        };
         DecideInvoiceDifference: {
             /** Format: int64 */
             invoiceId: number;
@@ -12642,6 +13036,11 @@ export interface components {
             matchId: number;
             decision: components["schemas"]["MatchDecision"];
             reason: null | string;
+        };
+        DecideLeadTimeProposal: {
+            /** Format: int64 */
+            id: number;
+            accept: boolean;
         };
         DecideNomenclatureImport: {
             /** Format: int32 */
@@ -12874,6 +13273,22 @@ export interface components {
             insurancePaidBySeller: boolean;
             isActive: boolean;
         };
+        DependencyRow: {
+            /** Format: int32 */
+            itemVariantId: number;
+            variantLabel: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: double */
+            supplierSpendRon: number;
+            /** Format: double */
+            totalSpendRon: number;
+            /** Format: double */
+            sharePct: number;
+            /** Format: int32 */
+            alternatives: number;
+        };
         DepotItemDto: {
             /** Format: int32 */
             id: number;
@@ -13060,6 +13475,12 @@ export interface components {
             /** Format: int64 */
             documentId: number;
         };
+        DocumentTraceDto: {
+            documentType: string;
+            /** Format: int64 */
+            documentId: number;
+            nodes: components["schemas"]["TraceNodeDto"][];
+        };
         DocumentTrail: {
             document: components["schemas"]["DocumentRef"];
             links: components["schemas"]["TrailLink"][];
@@ -13240,6 +13661,142 @@ export interface components {
         };
         EntrySourceKind: number;
         EstimatedPriceSource: number;
+        EvaluationActionDto: {
+            /** Format: int64 */
+            id: number;
+            description: string;
+            /** Format: uint8 */
+            responsibleSide: number;
+            responsible: null | string;
+            /** Format: date */
+            dueDate: string;
+            /** Format: uint8 */
+            status: number;
+        };
+        EvaluationActionInput: {
+            description: string;
+            /** Format: uint8 */
+            responsibleSide: number;
+            responsible: null | string;
+            /** Format: date */
+            dueDate: string;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            status: number;
+        };
+        EvaluationCampaignLaunched: {
+            /** Format: int32 */
+            campaignId: number;
+            evaluationIds: number[];
+        };
+        EvaluationCriterionDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            criterionId: number;
+            code: string;
+            name: string;
+            isRequired: boolean;
+            hasExpiry: boolean;
+            /** Format: uint8 */
+            rating: null | number;
+            notes: null | string;
+            /** Format: date */
+            expiresOn: null | string;
+        };
+        EvaluationDecision: number;
+        EvaluationHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            campaignId: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            buyerUserId: null | number;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: int32 */
+            deliveries: number;
+            /** Format: double */
+            otdPct: null | number;
+            /** Format: double */
+            inFullPct: null | number;
+            /** Format: double */
+            otifPct: null | number;
+            /** Format: double */
+            qualityIssuePct: null | number;
+            /** Format: double */
+            priceDeviationPct: null | number;
+            /** Format: double */
+            invoiceMatchPct: null | number;
+            /** Format: double */
+            rfqResponsePct: null | number;
+            /** Format: double */
+            actualLeadTimeDays: null | number;
+            /** Format: double */
+            spendRon: number;
+            /** Format: double */
+            calculatedScore: null | number;
+            /** Format: uint8 */
+            calculatedClass: number;
+            /** Format: double */
+            manualScore: null | number;
+            /** Format: double */
+            finalScore: null | number;
+            /** Format: uint8 */
+            finalClass: number;
+            /** Format: uint8 */
+            proposedDecision: null | number;
+            /** Format: uint8 */
+            decision: null | number;
+            decisionReason: null | string;
+            /** Format: date */
+            nextEvaluationDate: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: date-time */
+            submittedAt: null | string;
+            /** Format: int32 */
+            approvedBy: null | number;
+            /** Format: date-time */
+            approvedAt: null | string;
+            returnComment: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ExceptionLogRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            occurredAt: string;
+            exceptionCode: string;
+            docType: string;
+            /** Format: int64 */
+            docId: number;
+            /** Format: int64 */
+            docLineId: null | number;
+            docNumber: null | string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: double */
+            amountRon: null | number;
+            details: null | string;
+            /** Format: int32 */
+            requestedBy: number;
+            requestedByName: string;
+            /** Format: int32 */
+            approvedBy: number;
+            approvedByName: string;
+            reason: string;
+        };
         ExchangeRateDto: {
             currency: string;
             /** Format: date */
@@ -15489,6 +16046,33 @@ export interface components {
             /** Format: double */
             amountRon: number;
         };
+        LaunchEvaluationCampaign: {
+            name: string;
+            /** Format: date */
+            periodFrom?: null | string;
+            /** Format: date */
+            periodTo?: null | string;
+            partnerIds?: null | number[];
+        };
+        LeadTimeProposalDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: int16 */
+            declaredDays: number;
+            /** Format: double */
+            actualDays: number;
+            /** Format: int16 */
+            proposedDays: number;
+            /** Format: uint8 */
+            status: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
         LedgerLineDto: {
             /** Format: int64 */
             lineId: number;
@@ -16433,6 +17017,30 @@ export interface components {
             /** Format: int32 */
             lineNumber?: null | number;
         };
+        OrderLineTraceDto: {
+            /** Format: int64 */
+            orderLineId: number;
+            /** Format: double */
+            orderedQty: number;
+            /** Format: double */
+            confirmedQty: number;
+            /** Format: double */
+            receivedQty: number;
+            /** Format: double */
+            acceptedQty: number;
+            /** Format: double */
+            refusedQty: number;
+            /** Format: double */
+            returnedQty: number;
+            /** Format: double */
+            invoicedQty: number;
+            /** Format: double */
+            creditedQty: number;
+            /** Format: double */
+            invoicedRon: number;
+            /** Format: double */
+            paidRon: number;
+        };
         OrderListView: number;
         OrderPriceSource: number;
         OrderScheduleInput: {
@@ -17100,6 +17708,58 @@ export interface components {
             submittedAt: string;
             isSubstitute: boolean;
         };
+        PerformanceMonthRow: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: date */
+            month: string;
+            sums: components["schemas"]["PerformanceSums"];
+            /** Format: double */
+            score: null | number;
+            class: components["schemas"]["SupplierClass"];
+            isFrozen: boolean;
+        };
+        PerformanceSums: {
+            /** Format: int32 */
+            deliveries: number;
+            /** Format: int32 */
+            onTimeDeliveries: number;
+            /** Format: int32 */
+            inFullDeliveries: number;
+            /** Format: int32 */
+            otifDeliveries: number;
+            /** Format: double */
+            receivedQtyBase: number;
+            /** Format: double */
+            issueQtyBase: number;
+            /** Format: int32 */
+            discrepancyReports: number;
+            /** Format: int32 */
+            rejectedLots: number;
+            /** Format: int32 */
+            recalls: number;
+            /** Format: double */
+            invoicedNetRon: number;
+            /** Format: double */
+            priceDeviationRon: number;
+            /** Format: int32 */
+            invoicesWithOrder: number;
+            /** Format: int32 */
+            invoicesMatched: number;
+            /** Format: int32 */
+            rfqSent: number;
+            /** Format: int32 */
+            rfqAnswered: number;
+            /** Format: double */
+            confirmDaysSum: number;
+            /** Format: int32 */
+            confirmations: number;
+            /** Format: double */
+            leadTimeDaysWeighted: number;
+            /** Format: double */
+            leadTimeValueRon: number;
+        };
         PeriodHistoryDto: {
             fromStatus: components["schemas"]["PeriodState"];
             toStatus: components["schemas"]["PeriodState"];
@@ -17340,6 +18000,12 @@ export interface components {
             columnCode: string;
             value: string;
         };
+        PriceHistoryDto: {
+            /** Format: int32 */
+            itemVariantId: number;
+            points: components["schemas"]["PricePoint"][];
+            references: components["schemas"]["PriceReference"][];
+        };
         PriceLineInput: {
             /** Format: int32 */
             itemVariantId: number;
@@ -17421,6 +18087,37 @@ export interface components {
             lineCount: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        PricePoint: {
+            /** Format: date */
+            date: string;
+            /** Format: uint8 */
+            factType: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            docType: string;
+            /** Format: int64 */
+            docId: number;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: double */
+            unitPriceRon: number;
+            /** Format: double */
+            unitCostRon: null | number;
+        };
+        PriceReference: {
+            source: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            currencyCode: string;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            minQty: number;
+            /** Format: date */
+            since: string;
         };
         PriceRequestLine: {
             /** Format: int32 */
@@ -18130,6 +18827,14 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        PurchaseReportDto: {
+            code: string;
+            group: string;
+            name: string;
+            part: string;
+            route: null | string;
+            exportable: boolean;
+        };
         PurchaseRequestDecided: {
             /** Format: int64 */
             id: number;
@@ -18430,6 +19135,11 @@ export interface components {
              * @default 24
              */
             approvalReminderHours: number;
+        };
+        PurchasingDashboard: {
+            kpis: components["schemas"]["DashboardKpis"];
+            alerts: components["schemas"]["DashboardAlert"][];
+            ranking: components["schemas"]["SupplierRankingRow"][];
         };
         PurchasingDocumentSaved: {
             /** Format: int64 */
@@ -19322,6 +20032,11 @@ export interface components {
             /** Format: int64 */
             id?: null | number;
             reason?: null | components["schemas"]["PostingFailureReason"];
+        };
+        ReturnSupplierEvaluation: {
+            /** Format: int64 */
+            id: number;
+            comment: string;
         };
         ReverseBody: {
             lineIds: null | number[];
@@ -21306,6 +22021,16 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveSupplierEvaluation: {
+            /** Format: int64 */
+            id: number;
+            criteria: components["schemas"]["CriterionInput"][];
+            decision: null | components["schemas"]["EvaluationDecision"];
+            decisionReason: null | string;
+            actions: components["schemas"]["EvaluationActionInput"][];
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
         SaveSupplierInvoice: {
             /** Format: int64 */
             id: null | number;
@@ -22085,6 +22810,26 @@ export interface components {
             defaultStatuses: number[];
             allowedFilters: string[];
         };
+        SpendRow: {
+            /** Format: int32 */
+            key: number;
+            label: string;
+            /** Format: double */
+            spendRon: number;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: int32 */
+            suppliers: number;
+            /** Format: double */
+            sharePct: number;
+            /** Format: double */
+            cumulativePct: number;
+            abcClass: string;
+            /** Format: double */
+            score: null | number;
+            /** Format: double */
+            otifPct: null | number;
+        };
         StartHandover: {
             /** Format: int32 */
             warehouseId: number;
@@ -22609,7 +23354,39 @@ export interface components {
             receiptFileName?: null | string;
             receiptBase64?: null | string;
         };
+        SupplierClass: number;
         SupplierDocKind: number;
+        SupplierEvaluationDetail: {
+            header: components["schemas"]["EvaluationHeaderDto"];
+            criteria: components["schemas"]["EvaluationCriterionDto"][];
+            actions: components["schemas"]["EvaluationActionDto"][];
+        };
+        SupplierEvaluationRow: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: double */
+            calculatedScore: null | number;
+            /** Format: double */
+            finalScore: null | number;
+            /** Format: uint8 */
+            finalClass: number;
+            /** Format: uint8 */
+            decision: null | number;
+            /** Format: date */
+            nextEvaluationDate: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            openActions: number;
+        };
         SupplierImportDto: {
             /** Format: int32 */
             totalRows: number;
@@ -22895,6 +23672,24 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SupplierPerformanceDto: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            total: components["schemas"]["SupplierScoreDto"];
+            months: components["schemas"]["PerformanceMonthRow"][];
+            openProposal: null | components["schemas"]["LeadTimeProposalDto"];
+        };
+        SupplierRankingRow: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: double */
+            invoicedNetRon: number;
+            score: components["schemas"]["SupplierScoreDto"];
+            /** Format: double */
+            previousScore: null | number;
+        };
         SupplierReturnDetail: {
             header: components["schemas"]["SupplierReturnHeaderDto"];
             lines: components["schemas"]["SupplierReturnLineDto"][];
@@ -23056,6 +23851,35 @@ export interface components {
             stockMovementIds: number[];
             /** Format: byte */
             rowVersion: string;
+        };
+        SupplierScoreDto: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            deliveries: number;
+            /** Format: double */
+            otdPct: null | number;
+            /** Format: double */
+            inFullPct: null | number;
+            /** Format: double */
+            otifPct: null | number;
+            /** Format: double */
+            qualityIssuePct: null | number;
+            /** Format: double */
+            priceDeviationPct: null | number;
+            /** Format: double */
+            invoiceMatchPct: null | number;
+            /** Format: double */
+            rfqResponsePct: null | number;
+            /** Format: double */
+            actualLeadTimeDays: null | number;
+            /** Format: double */
+            score: null | number;
+            class: components["schemas"]["SupplierClass"];
         };
         SupplierTermsDetail: {
             /** Format: int32 */
@@ -23276,6 +24100,39 @@ export interface components {
             /** Format: int32 */
             partnerId: null | number;
             noteTemplate: null | string;
+        };
+        TraceLinkDto: {
+            consumptionGroup: string;
+            /** Format: double */
+            qty: null | number;
+            /** Format: double */
+            amount: null | number;
+            /** Format: uint8 */
+            state: number;
+        };
+        TraceNodeDto: {
+            documentType: string;
+            /** Format: int64 */
+            documentId: number;
+            /** Format: int32 */
+            depth: number;
+            parentType: null | string;
+            /** Format: int64 */
+            parentId: null | number;
+            number: null | string;
+            /** Format: date */
+            docDate: null | string;
+            /** Format: uint8 */
+            status: null | number;
+            partnerName: null | string;
+            /** Format: double */
+            valueRon: null | number;
+            validatedByName: null | string;
+            pending: null | string;
+            links: components["schemas"]["TraceLinkDto"][];
+            /** Format: double */
+            paidRon: null | number;
+            isCancelled: boolean;
         };
         TrackingMode: number;
         TradeCodeDto: {
@@ -60830,6 +61687,777 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NeedGenerated"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDocumentTrace: {
+        parameters: {
+            query: {
+                DocumentType: string;
+                DocumentId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTraceDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOrderLineTrace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderLineTraceDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListExceptionLog: {
+        parameters: {
+            query: {
+                From: string;
+                To: string;
+                ExceptionCode?: string;
+                ApprovedBy?: number;
+                PartnerId?: number;
+                Skip?: number;
+                Take?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionLogRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BuildSupplierPerformance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildSupplierPerformance"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildPerformanceResult"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSupplierPerformance: {
+        parameters: {
+            query?: {
+                From?: string;
+                To?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierRankingRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierPerformance: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                partnerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPerformanceDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListLeadTimeProposals: {
+        parameters: {
+            query?: {
+                status?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadTimeProposalDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DecideLeadTimeProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideLeadTimeProposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSpendAnalysis: {
+        parameters: {
+            query?: {
+                From?: string;
+                To?: string;
+                GroupBy?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPriceHistory: {
+        parameters: {
+            query: {
+                ItemVariantId: number;
+                From?: string;
+                To?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceHistoryDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierDependency: {
+        parameters: {
+            query?: {
+                From?: string;
+                To?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPurchasingDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingDashboard"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPurchaseReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReportDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportPurchaseReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSupplierEvaluations: {
+        parameters: {
+            query?: {
+                status?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEvaluationRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSupplierEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierEvaluation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSupplierEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEvaluationDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveSupplierEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierEvaluation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationHeaderDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    LaunchEvaluationCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchEvaluationCampaign"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationCampaignLaunched"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RefreshEvaluationIndicators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitSupplierEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApproveSupplierEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReturnSupplierEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnSupplierEvaluation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Conflict */

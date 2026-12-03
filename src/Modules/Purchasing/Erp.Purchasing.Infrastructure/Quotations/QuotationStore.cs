@@ -152,9 +152,13 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
     public Task<bool> HasOrdersAsync(long rfqId, CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<bool>(Command("purch.usp_Rfq_HasOrders", new { RfqId = rfqId }, ct));
 
-    public Task SaveAwardAsync(int companyId, long rfqId, IReadOnlyList<AwardSave> awards, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_RfqAward_Save", new { CompanyId = companyId, RfqId = rfqId, Awards = JsonSerializer.Serialize(awards), UserId = userId },
-            ct));
+    public Task SaveAwardAsync(int companyId, long rfqId, IReadOnlyList<AwardSave> awards, decimal awardedValueRon, decimal? incumbentValueRon, int userId,
+        CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("purch.usp_RfqAward_Save", new
+        {
+            CompanyId = companyId, RfqId = rfqId, Awards = JsonSerializer.Serialize(awards), AwardedValueRon = awardedValueRon, IncumbentValueRon = incumbentValueRon,
+            UserId = userId,
+        }, ct));
 
     public Task RefreshStatusAsync(long rfqId, CancellationToken ct) => session.Connection.ExecuteAsync(Command("purch.usp_Rfq_RefreshStatus", new { RfqId = rfqId }, ct));
 

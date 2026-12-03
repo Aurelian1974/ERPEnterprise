@@ -360,6 +360,24 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/lead-time-proposals/{id:long}/decide", (long id, DecideLeadTimeProposal body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("DecideLeadTimeProposal").Produces<int>().ProducesProblem(StatusCodes.Status409Conflict);
 
+        // Analiza achizitiilor, tabloul de bord, catalogul rapoartelor (A7 3.7, 3.8, 10).
+        purchasing.MapGet("/analysis/spend", ([AsParameters] GetSpendAnalysis query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetSpendAnalysis").Produces<IReadOnlyList<SpendRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/analysis/price-history", ([AsParameters] GetPriceHistory query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetPriceHistory").Produces<PriceHistoryDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/analysis/dependency", ([AsParameters] GetSupplierDependency query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetSupplierDependency").Produces<IReadOnlyList<DependencyRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/dashboard", (ISender sender, CancellationToken ct) => sender.Send(new GetPurchasingDashboard(), ct))
+            .WithName("GetPurchasingDashboard").Produces<PurchasingDashboard>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/reports", (ISender sender, CancellationToken ct) => sender.Send(new ListPurchaseReports(), ct))
+            .WithName("ListPurchaseReports").Produces<IReadOnlyList<PurchaseReportDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/reports/{code}/export", async (string code, DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new ExportPurchaseReport(code, from, to), ct);
+                return Results.File(file.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.FileName);
+            })
+            .WithName("ExportPurchaseReport").Produces(StatusCodes.Status200OK).ProducesValidationProblem();
+
         // Evaluarea furnizorilor (A7 3.3, 4.2).
         purchasing.MapGet("/evaluations", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new ListSupplierEvaluations(status), ct))
             .WithName("ListSupplierEvaluations").Produces<IReadOnlyList<SupplierEvaluationRow>>().ProducesProblem(StatusCodes.Status403Forbidden);

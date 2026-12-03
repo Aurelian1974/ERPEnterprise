@@ -1,0 +1,77 @@
+CREATE OR ALTER PROCEDURE purch.usp_Dashboard_Get
+    @CompanyId int,
+    @Today     date,
+    @BuyerId   int = NULL
+AS
+BEGIN
+    -- Tabloul de bord al achizitiilor (02.04 A7 3.8): indicatorii (primul set) si alertele (al doilea set). @BuyerId: doar furnizorii atribuiti achizitorului.
+    SET NOCOUNT ON;
+
+    DECLARE @Month date = DATEFROMPARTS(YEAR(@Today), MONTH(@Today), 1);
+    DECLARE @P TABLE (PartnerId int PRIMARY KEY);
+    IF @BuyerId IS NOT NULL
+        INSERT INTO @P SELECT DISTINCT PartnerId FROM purch.BuyerAssignment WHERE CompanyId = @CompanyId AND UserId = @BuyerId AND PartnerId IS NOT NULL;
+
+    SELECT
+        CONVERT(decimal(19,4), ISNULL((SELECT SUM(o.NetAmountRon) FROM purch.PurchaseOrder AS o WHERE o.CompanyId = @CompanyId AND o.[Status] IN (3, 4, 6)
+            AND o.DocDate >= @Month AND (@BuyerId IS NULL OR o.PartnerId IN (SELECT PartnerId FROM @P))), 0)) AS OrderedThisMonthRon,
+        (SELECT CONVERT(decimal(9,2), SUM(m.OtifDeliveries) * 100.0 / NULLIF(SUM(m.Deliveries), 0)) FROM purch.SupplierPerformanceMonth AS m
+            WHERE m.CompanyId = @CompanyId AND m.[Month] >= DATEADD(month, -2, @Month) AND (@BuyerId IS NULL OR m.PartnerId IN (SELECT PartnerId FROM @P))) AS Otif3MonthsPct,
+        (SELECT COUNT(*) FROM purch.PurchaseOrderSchedule AS s JOIN purch.PurchaseOrderLine AS l ON l.Id = s.LineId JOIN purch.PurchaseOrder AS o ON o.Id = l.OrderId
+            WHERE o.CompanyId = @CompanyId AND o.[Status] IN (3, 6) AND s.IsOpen = 1 AND s.ExpectedDate < @Today
+              AND (@BuyerId IS NULL OR o.PartnerId IN (SELECT PartnerId FROM @P))) AS LateDeliveries,
+        (SELECT COUNT(*) FROM purch.SupplierInvoice AS i WHERE i.CompanyId = @CompanyId AND i.[Status] = 3 AND i.PaymentBlockReason IS NOT NULL
+            AND (@BuyerId IS NULL OR i.PartnerId IN (SELECT PartnerId FROM @P))) AS BlockedInvoices,
+        CONVERT(decimal(19,4), ISNULL((SELECT SUM(gl.NetAmountRon * (gl.AcceptedQtyBase - ISNULL(k.Qty, 0)) / gl.AcceptedQtyBase)
+            FROM purch.GoodsReceipt AS g JOIN purch.GoodsReceiptLine AS gl ON gl.ReceiptId = g.Id
+            OUTER APPLY (SELECT SUM(x.Qty) AS Qty FROM core.DocumentLink AS x WHERE x.SourceDocumentType = 'Purchasing.GoodsReceipt' AND x.SourceLineId = gl.Id
+                         AND x.ConsumptionGroup = 'INVOICE' AND x.State = 2) AS k
+            WHERE g.CompanyId = @CompanyId AND g.[Status] = 3 AND g.IsReversal = 0 AND gl.AcceptedQtyBase > ISNULL(k.Qty, 0)
+              AND (@BuyerId IS NULL OR g.PartnerId IN (SELECT PartnerId FROM @P))), 0)) AS UnbilledReceiptsRon,
+        (SELECT COUNT(*) FROM purch.ImportShipment AS s WHERE s.CompanyId = @CompanyId AND s.[Status] < 6) AS OpenImports,
+        CONVERT(decimal(19,4), ISNULL((SELECT SUM(r.IncumbentValueRon - r.AwardedValueRon) FROM purch.Rfq AS r WHERE r.CompanyId = @CompanyId AND r.IncumbentValueRon IS NOT NULL
+            AND r.AwardedAt >= DATEFROMPARTS(YEAR(@Today), 1, 1)), 0)) AS AwardSavingsYtdRon;
+
+    -- Alertele: Kind 1 comanda neconfirmata de peste 3 zile, 2 livrare intarziata, 3 lista de preturi care expira, 4 certificat care expira, 5 evaluare scadenta,
+    -- 6 actiune cu termen depasit, 7 propunere de termen, 8 furnizor din clasa C cu comenzi deschise.
+    SELECT TOP (200) a.Kind, a.PartnerId, p.Name AS PartnerName, a.DocType, a.DocId, a.Number, a.[Date], a.Detail
+    FROM (
+        SELECT 1 AS Kind, o.PartnerId, 'Purchasing.PurchaseOrder' AS DocType, o.Id AS DocId, o.Number, CAST(o.SentAt AS date) AS [Date], CAST(NULL AS nvarchar(300)) AS Detail
+        FROM purch.PurchaseOrder AS o
+        WHERE o.CompanyId = @CompanyId AND o.[Status] = 6 AND o.ConfirmationRequired = 1 AND o.ConfirmedAt IS NULL AND o.SentAt < DATEADD(day, -3, CAST(@Today AS datetime2(3)))
+        UNION ALL
+        SELECT 2, o.PartnerId, 'Purchasing.PurchaseOrder', o.Id, o.Number, MIN(s.ExpectedDate), NULL
+        FROM purch.PurchaseOrderSchedule AS s JOIN purch.PurchaseOrderLine AS l ON l.Id = s.LineId JOIN purch.PurchaseOrder AS o ON o.Id = l.OrderId
+        WHERE o.CompanyId = @CompanyId AND o.[Status] IN (3, 6) AND s.IsOpen = 1 AND s.ExpectedDate < @Today
+        GROUP BY o.PartnerId, o.Id, o.Number
+        UNION ALL
+        SELECT 3, l.PartnerId, 'Purchasing.SupplierPriceList', l.Id, l.Code, l.ValidTo, l.Name
+        FROM purch.SupplierPriceList AS l WHERE l.CompanyId = @CompanyId AND l.[Status] = 2 AND l.ValidTo BETWEEN @Today AND DATEADD(day, 30, @Today)
+        UNION ALL
+        SELECT 4, e.PartnerId, 'Purchasing.SupplierEvaluation', e.Id, e.Number, c.ExpiresOn, d.Name
+        FROM purch.SupplierEvaluationCriterion AS c JOIN purch.SupplierEvaluation AS e ON e.Id = c.EvaluationId JOIN purch.EvaluationCriterionDef AS d ON d.Id = c.CriterionId
+        WHERE e.CompanyId = @CompanyId AND e.[Status] = 3 AND c.ExpiresOn BETWEEN @Today AND DATEADD(day, 30, @Today)
+        UNION ALL
+        SELECT 5, e.PartnerId, 'Purchasing.SupplierEvaluation', e.Id, e.Number, e.NextEvaluationDate, NULL
+        FROM purch.SupplierEvaluation AS e WHERE e.CompanyId = @CompanyId AND e.[Status] = 3 AND e.NextEvaluationDate <= DATEADD(day, 30, @Today)
+          AND NOT EXISTS (SELECT 1 FROM purch.SupplierEvaluation AS n WHERE n.CompanyId = e.CompanyId AND n.PartnerId = e.PartnerId AND n.PeriodTo > e.PeriodTo AND n.[Status] IN (1, 2, 3))
+        UNION ALL
+        SELECT 6, e.PartnerId, 'Purchasing.SupplierEvaluation', e.Id, e.Number, a.DueDate, a.Description
+        FROM purch.SupplierEvaluationAction AS a JOIN purch.SupplierEvaluation AS e ON e.Id = a.EvaluationId
+        WHERE e.CompanyId = @CompanyId AND a.[Status] <> 3 AND a.DueDate < @Today
+        UNION ALL
+        SELECT 7, x.PartnerId, 'Purchasing.LeadTimeProposal', x.Id, NULL, CAST(x.CreatedAt AS date),
+               CONCAT(x.DeclaredDays, N' → ', x.ProposedDays, N' zile')
+        FROM purch.LeadTimeProposal AS x WHERE x.CompanyId = @CompanyId AND x.[Status] = 1
+        UNION ALL
+        SELECT 8, m.PartnerId, NULL, NULL, NULL, m.[Month], NULL
+        FROM purch.SupplierPerformanceMonth AS m
+        WHERE m.CompanyId = @CompanyId AND m.[Month] = (SELECT MAX(z.[Month]) FROM purch.SupplierPerformanceMonth AS z WHERE z.CompanyId = @CompanyId AND z.PartnerId = m.PartnerId
+                                                        AND z.Class <> 9)
+          AND m.Class = 3 AND EXISTS (SELECT 1 FROM purch.PurchaseOrder AS o WHERE o.CompanyId = @CompanyId AND o.PartnerId = m.PartnerId AND o.[Status] IN (3, 5, 6))
+    ) AS a
+    JOIN core.Partner AS p ON p.Id = a.PartnerId
+    WHERE @BuyerId IS NULL OR a.PartnerId IN (SELECT PartnerId FROM @P)
+    ORDER BY a.Kind, a.[Date];
+END;
+GO

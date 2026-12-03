@@ -47865,6 +47865,1132 @@
         }
       }
     },
+    "/api/purchasing/trace": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetDocumentTrace",
+        "parameters": [
+          {
+            "name": "DocumentType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "DocumentId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentTraceDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/order-lines/{id}/trace": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetOrderLineTrace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderLineTraceDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/exceptions": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListExceptionLog",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "ExceptionCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ApprovedBy",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PartnerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "Take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExceptionLogRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/performance/build": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "BuildSupplierPerformance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildSupplierPerformance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildPerformanceResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/performance": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListSupplierPerformance",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierRankingRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/performance/{partnerId}": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetSupplierPerformance",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierPerformanceDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/lead-time-proposals": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListLeadTimeProposals",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeadTimeProposalDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/lead-time-proposals/{id}/decide": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "DecideLeadTimeProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideLeadTimeProposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/analysis/spend": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetSpendAnalysis",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "GroupBy",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint8",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SpendRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/analysis/price-history": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPriceHistory",
+        "parameters": [
+          {
+            "name": "ItemVariantId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceHistoryDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/analysis/dependency": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetSupplierDependency",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DependencyRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/dashboard": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPurchasingDashboard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchasingDashboard"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/reports": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListPurchaseReports",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseReportDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/reports/{code}/export": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ExportPurchaseReport",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/evaluations": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ListSupplierEvaluations",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierEvaluationRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "CreateSupplierEvaluation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSupplierEvaluation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/evaluations/{id}": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetSupplierEvaluation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEvaluationDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SaveSupplierEvaluation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSupplierEvaluation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationHeaderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/evaluations/campaigns": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "LaunchEvaluationCampaign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchEvaluationCampaign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationCampaignLaunched"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/evaluations/{id}/refresh": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "RefreshEvaluationIndicators",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/evaluations/{id}/submit": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SubmitSupplierEvaluation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/evaluations/{id}/approve": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ApproveSupplierEvaluation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/evaluations/{id}/return": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ReturnSupplierEvaluation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnSupplierEvaluation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/rfqs": {
       "get": {
         "tags": [
@@ -54995,6 +56121,43 @@
           }
         }
       },
+      "BuildPerformanceResult": {
+        "required": [
+          "months",
+          "suppliers",
+          "proposals"
+        ],
+        "type": "object",
+        "properties": {
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "suppliers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "proposals": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BuildSupplierPerformance": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "BuyerAssignmentDto": {
         "required": [
           "id",
@@ -60445,6 +61608,32 @@
           }
         }
       },
+      "CreateSupplierEvaluation": {
+        "required": [
+          "partnerId"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "periodFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "periodTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "CreateWriteOffs": {
         "required": [
           "items",
@@ -60468,6 +61657,41 @@
             ]
           },
           "documentDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "CriterionInput": {
+        "required": [
+          "criterionId",
+          "rating",
+          "notes",
+          "expiresOn"
+        ],
+        "type": "object",
+        "properties": {
+          "criterionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rating": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresOn": {
             "type": [
               "null",
               "string"
@@ -61199,6 +62423,109 @@
           }
         }
       },
+      "DashboardAlert": {
+        "required": [
+          "kind",
+          "partnerId",
+          "partnerName",
+          "docType",
+          "docId",
+          "number",
+          "date",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "docType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DashboardKpis": {
+        "required": [
+          "orderedThisMonthRon",
+          "otif3MonthsPct",
+          "lateDeliveries",
+          "blockedInvoices",
+          "unbilledReceiptsRon",
+          "openImports",
+          "awardSavingsYtdRon"
+        ],
+        "type": "object",
+        "properties": {
+          "orderedThisMonthRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "otif3MonthsPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lateDeliveries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blockedInvoices": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unbilledReceiptsRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "openImports": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "awardSavingsYtdRon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "DecideInvoiceDifference": {
         "required": [
           "invoiceId",
@@ -61224,6 +62551,22 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DecideLeadTimeProposal": {
+        "required": [
+          "id",
+          "accept"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "accept": {
+            "type": "boolean"
           }
         }
       },
@@ -62062,6 +63405,51 @@
           }
         }
       },
+      "DependencyRow": {
+        "required": [
+          "itemVariantId",
+          "variantLabel",
+          "partnerId",
+          "partnerName",
+          "supplierSpendRon",
+          "totalSpendRon",
+          "sharePct",
+          "alternatives"
+        ],
+        "type": "object",
+        "properties": {
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantLabel": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "supplierSpendRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalSpendRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "sharePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "alternatives": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "DepotItemDto": {
         "required": [
           "id",
@@ -62769,6 +64157,29 @@
           }
         }
       },
+      "DocumentTraceDto": {
+        "required": [
+          "documentType",
+          "documentId",
+          "nodes"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TraceNodeDto"
+            }
+          }
+        }
+      },
       "DocumentTrail": {
         "required": [
           "document",
@@ -63448,6 +64859,487 @@
       },
       "EstimatedPriceSource": {
         "type": "integer"
+      },
+      "EvaluationActionDto": {
+        "required": [
+          "id",
+          "description",
+          "responsibleSide",
+          "responsible",
+          "dueDate",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": {
+            "type": "string"
+          },
+          "responsibleSide": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "responsible": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          }
+        }
+      },
+      "EvaluationActionInput": {
+        "required": [
+          "description",
+          "responsibleSide",
+          "responsible",
+          "dueDate"
+        ],
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "responsibleSide": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "responsible": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          }
+        }
+      },
+      "EvaluationCampaignLaunched": {
+        "required": [
+          "campaignId",
+          "evaluationIds"
+        ],
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "evaluationIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "EvaluationCriterionDto": {
+        "required": [
+          "id",
+          "criterionId",
+          "code",
+          "name",
+          "isRequired",
+          "hasExpiry",
+          "rating",
+          "notes",
+          "expiresOn"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "criterionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "hasExpiry": {
+            "type": "boolean"
+          },
+          "rating": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "EvaluationDecision": {
+        "type": "integer"
+      },
+      "EvaluationHeaderDto": {
+        "required": [
+          "id",
+          "number",
+          "campaignId",
+          "partnerId",
+          "partnerName",
+          "buyerUserId",
+          "periodFrom",
+          "periodTo",
+          "deliveries",
+          "otdPct",
+          "inFullPct",
+          "otifPct",
+          "qualityIssuePct",
+          "priceDeviationPct",
+          "invoiceMatchPct",
+          "rfqResponsePct",
+          "actualLeadTimeDays",
+          "spendRon",
+          "calculatedScore",
+          "calculatedClass",
+          "manualScore",
+          "finalScore",
+          "finalClass",
+          "proposedDecision",
+          "decision",
+          "decisionReason",
+          "nextEvaluationDate",
+          "status",
+          "submittedAt",
+          "approvedBy",
+          "approvedAt",
+          "returnComment",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "campaignId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "buyerUserId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "periodFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "deliveries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "otdPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "inFullPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "otifPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "qualityIssuePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "priceDeviationPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "invoiceMatchPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rfqResponsePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "actualLeadTimeDays": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "spendRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "calculatedScore": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "calculatedClass": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "manualScore": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "finalScore": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "finalClass": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "proposedDecision": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "decision": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "decisionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextEvaluationDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "submittedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "approvedBy": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "returnComment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "ExceptionLogRow": {
+        "required": [
+          "id",
+          "occurredAt",
+          "exceptionCode",
+          "docType",
+          "docId",
+          "docLineId",
+          "docNumber",
+          "partnerId",
+          "partnerName",
+          "amountRon",
+          "details",
+          "requestedBy",
+          "requestedByName",
+          "approvedBy",
+          "approvedByName",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exceptionCode": {
+            "type": "string"
+          },
+          "docType": {
+            "type": "string"
+          },
+          "docId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "docLineId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "docNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amountRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "details": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requestedByName": {
+            "type": "string"
+          },
+          "approvedBy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approvedByName": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
       },
       "ExchangeRateDto": {
         "required": [
@@ -72022,6 +73914,95 @@
           }
         }
       },
+      "LaunchEvaluationCampaign": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "periodFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "periodTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "partnerIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "LeadTimeProposalDto": {
+        "required": [
+          "id",
+          "partnerId",
+          "partnerName",
+          "itemVariantId",
+          "declaredDays",
+          "actualDays",
+          "proposedDays",
+          "status",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "itemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "declaredDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "actualDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "proposedDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "LedgerLineDto": {
         "required": [
           "lineId",
@@ -75598,6 +77579,68 @@
           }
         }
       },
+      "OrderLineTraceDto": {
+        "required": [
+          "orderLineId",
+          "orderedQty",
+          "confirmedQty",
+          "receivedQty",
+          "acceptedQty",
+          "refusedQty",
+          "returnedQty",
+          "invoicedQty",
+          "creditedQty",
+          "invoicedRon",
+          "paidRon"
+        ],
+        "type": "object",
+        "properties": {
+          "orderLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orderedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "confirmedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "receivedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "acceptedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "refusedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "returnedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "invoicedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "creditedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "invoicedRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "paidRon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "OrderListView": {
         "type": "integer"
       },
@@ -78179,6 +80222,149 @@
           }
         }
       },
+      "PerformanceMonthRow": {
+        "required": [
+          "partnerId",
+          "partnerName",
+          "month",
+          "sums",
+          "score",
+          "class",
+          "isFrozen"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "sums": {
+            "$ref": "#/components/schemas/PerformanceSums"
+          },
+          "score": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "class": {
+            "$ref": "#/components/schemas/SupplierClass"
+          },
+          "isFrozen": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PerformanceSums": {
+        "required": [
+          "deliveries",
+          "onTimeDeliveries",
+          "inFullDeliveries",
+          "otifDeliveries",
+          "receivedQtyBase",
+          "issueQtyBase",
+          "discrepancyReports",
+          "rejectedLots",
+          "recalls",
+          "invoicedNetRon",
+          "priceDeviationRon",
+          "invoicesWithOrder",
+          "invoicesMatched",
+          "rfqSent",
+          "rfqAnswered",
+          "confirmDaysSum",
+          "confirmations",
+          "leadTimeDaysWeighted",
+          "leadTimeValueRon"
+        ],
+        "type": "object",
+        "properties": {
+          "deliveries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "onTimeDeliveries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inFullDeliveries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "otifDeliveries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "receivedQtyBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "issueQtyBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "discrepancyReports": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejectedLots": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recalls": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "invoicedNetRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceDeviationRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "invoicesWithOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "invoicesMatched": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rfqSent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rfqAnswered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confirmDaysSum": {
+            "type": "number",
+            "format": "double"
+          },
+          "confirmations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "leadTimeDaysWeighted": {
+            "type": "number",
+            "format": "double"
+          },
+          "leadTimeValueRon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "PeriodHistoryDto": {
         "required": [
           "fromStatus",
@@ -79032,6 +81218,32 @@
           }
         }
       },
+      "PriceHistoryDto": {
+        "required": [
+          "itemVariantId",
+          "points",
+          "references"
+        ],
+        "type": "object",
+        "properties": {
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricePoint"
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceReference"
+            }
+          }
+        }
+      },
       "PriceLineInput": {
         "required": [
           "itemVariantId",
@@ -79289,6 +81501,98 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "PricePoint": {
+        "required": [
+          "date",
+          "factType",
+          "partnerId",
+          "partnerName",
+          "docType",
+          "docId",
+          "qtyBase",
+          "unitPriceRon",
+          "unitCostRon"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "factType": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "docType": {
+            "type": "string"
+          },
+          "docId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "qtyBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "unitPriceRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "unitCostRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "PriceReference": {
+        "required": [
+          "source",
+          "partnerId",
+          "partnerName",
+          "currencyCode",
+          "unitPrice",
+          "minQty",
+          "since"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "minQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "since": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -81700,6 +84004,40 @@
           }
         }
       },
+      "PurchaseReportDto": {
+        "required": [
+          "code",
+          "group",
+          "name",
+          "part",
+          "route",
+          "exportable"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "part": {
+            "type": "string"
+          },
+          "route": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exportable": {
+            "type": "boolean"
+          }
+        }
+      },
       "PurchaseRequestDecided": {
         "required": [
           "id",
@@ -82436,6 +84774,31 @@
             "type": "integer",
             "format": "int16",
             "default": 24
+          }
+        }
+      },
+      "PurchasingDashboard": {
+        "required": [
+          "kpis",
+          "alerts",
+          "ranking"
+        ],
+        "type": "object",
+        "properties": {
+          "kpis": {
+            "$ref": "#/components/schemas/DashboardKpis"
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardAlert"
+            }
+          },
+          "ranking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierRankingRow"
+            }
           }
         }
       },
@@ -85681,6 +88044,22 @@
                 "$ref": "#/components/schemas/PostingFailureReason"
               }
             ]
+          }
+        }
+      },
+      "ReturnSupplierEvaluation": {
+        "required": [
+          "id",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "comment": {
+            "type": "string"
           }
         }
       },
@@ -93244,6 +95623,57 @@
           }
         }
       },
+      "SaveSupplierEvaluation": {
+        "required": [
+          "id",
+          "criteria",
+          "decision",
+          "decisionReason",
+          "actions"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CriterionInput"
+            }
+          },
+          "decision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EvaluationDecision"
+              }
+            ]
+          },
+          "decisionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationActionInput"
+            }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "SaveSupplierInvoice": {
         "required": [
           "id",
@@ -96301,6 +98731,67 @@
           }
         }
       },
+      "SpendRow": {
+        "required": [
+          "key",
+          "label",
+          "spendRon",
+          "qtyBase",
+          "suppliers",
+          "sharePct",
+          "cumulativePct",
+          "abcClass",
+          "score",
+          "otifPct"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "spendRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "qtyBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "suppliers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sharePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "cumulativePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "abcClass": {
+            "type": "string"
+          },
+          "score": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "otifPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "StartHandover": {
         "required": [
           "warehouseId",
@@ -98367,8 +100858,121 @@
           }
         }
       },
+      "SupplierClass": {
+        "type": "integer"
+      },
       "SupplierDocKind": {
         "type": "integer"
+      },
+      "SupplierEvaluationDetail": {
+        "required": [
+          "header",
+          "criteria",
+          "actions"
+        ],
+        "type": "object",
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/EvaluationHeaderDto"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationCriterionDto"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationActionDto"
+            }
+          }
+        }
+      },
+      "SupplierEvaluationRow": {
+        "required": [
+          "id",
+          "number",
+          "partnerId",
+          "partnerName",
+          "periodFrom",
+          "periodTo",
+          "calculatedScore",
+          "finalScore",
+          "finalClass",
+          "decision",
+          "nextEvaluationDate",
+          "status",
+          "openActions"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "periodFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "calculatedScore": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "finalScore": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "finalClass": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "decision": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "nextEvaluationDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "openActions": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "SupplierImportDto": {
         "required": [
@@ -99369,6 +101973,77 @@
           }
         }
       },
+      "SupplierPerformanceDto": {
+        "required": [
+          "partnerId",
+          "partnerName",
+          "total",
+          "months",
+          "openProposal"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/SupplierScoreDto"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PerformanceMonthRow"
+            }
+          },
+          "openProposal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LeadTimeProposalDto"
+              }
+            ]
+          }
+        }
+      },
+      "SupplierRankingRow": {
+        "required": [
+          "partnerId",
+          "partnerName",
+          "invoicedNetRon",
+          "score",
+          "previousScore"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "invoicedNetRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "score": {
+            "$ref": "#/components/schemas/SupplierScoreDto"
+          },
+          "previousScore": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "SupplierReturnDetail": {
         "required": [
           "header",
@@ -99920,6 +102595,109 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "SupplierScoreDto": {
+        "required": [
+          "partnerId",
+          "from",
+          "to",
+          "deliveries",
+          "otdPct",
+          "inFullPct",
+          "otifPct",
+          "qualityIssuePct",
+          "priceDeviationPct",
+          "invoiceMatchPct",
+          "rfqResponsePct",
+          "actualLeadTimeDays",
+          "score",
+          "class"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "deliveries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "otdPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "inFullPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "otifPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "qualityIssuePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "priceDeviationPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "invoiceMatchPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rfqResponsePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "actualLeadTimeDays": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "score": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "class": {
+            "$ref": "#/components/schemas/SupplierClass"
           }
         }
       },
@@ -100765,6 +103543,145 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "TraceLinkDto": {
+        "required": [
+          "consumptionGroup",
+          "qty",
+          "amount",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "consumptionGroup": {
+            "type": "string"
+          },
+          "qty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "state": {
+            "type": "integer",
+            "format": "uint8"
+          }
+        }
+      },
+      "TraceNodeDto": {
+        "required": [
+          "documentType",
+          "documentId",
+          "depth",
+          "parentType",
+          "parentId",
+          "number",
+          "docDate",
+          "status",
+          "partnerName",
+          "valueRon",
+          "validatedByName",
+          "pending",
+          "links",
+          "paidRon",
+          "isCancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "valueRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "validatedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pending": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TraceLinkDto"
+            }
+          },
+          "paidRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "isCancelled": {
+            "type": "boolean"
           }
         }
       },

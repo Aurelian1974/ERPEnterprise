@@ -52,7 +52,7 @@ public interface IQuotationAwardStore
 
     Task<bool> HasOrdersAsync(long rfqId, CancellationToken ct);
 
-    Task SaveAwardAsync(int companyId, long rfqId, IReadOnlyList<AwardSave> awards, int userId, CancellationToken ct);
+    Task SaveAwardAsync(int companyId, long rfqId, IReadOnlyList<AwardSave> awards, decimal awardedValueRon, decimal? incumbentValueRon, int userId, CancellationToken ct);
 
     Task RefreshStatusAsync(long rfqId, CancellationToken ct);
 }
@@ -282,7 +282,7 @@ internal sealed class SaveRfqAwardHandler(QuotationComparer comparer, IQuotation
                 line.BestQuotationLineId ?? candidate.QuotationLineId, (byte)Math.Min(line.QuotesReceived, 255), candidate.IsBest, award.Reason?.Trim()));
         }
 
-        await store.SaveAwardAsync(companyId, data.RfqId, saves, context.UserId, cancellationToken).ConfigureAwait(false);
+        await store.SaveAwardAsync(companyId, data.RfqId, saves, result.AwardedValueRon, result.IncumbentValueRon, context.UserId, cancellationToken).ConfigureAwait(false);
         var linesById = data.Lines.ToDictionary(l => l.Id);
         await outbox.EnqueueAsync(new OfertaAtribuita(data.RfqId, data.Number ?? string.Empty, result.AwardedValueRon,
             result.IncumbentValueRon is { } incumbent ? incumbent - result.AwardedValueRon : null,

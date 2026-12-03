@@ -38,6 +38,7 @@ Planul pașilor, aprobat pe 02.12.2026: [PLAN-ACHIZITII.md](PLAN-ACHIZITII.md). 
 | A7.1 | Drumul documentului și al liniei, jurnalul de excepții | Implementat (excepțiile A3 urmează) |
 | A7.2 | Performanța lunară, scorul și clasele, propunerea termenului real, `BuyerDataScope` | Implementat |
 | A7.3 | Evaluarea furnizorilor (EVF) | Implementat (fără PDF către furnizor) |
+| A7.4 | Analiza (ABC, istoric prețuri, dependență), tabloul de bord, catalogul rapoartelor cu export Excel, ecranele a7-01…a7-06 | Implementat (PDF și trimiterea programată așteaptă motorul din Nucleu) |
 
 ## Machete de ecran (`ecrane/`)
 
