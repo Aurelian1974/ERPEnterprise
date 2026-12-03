@@ -72,8 +72,9 @@ try
         await using var counts = await command.ExecuteReaderAsync(ct);
         if (await counts.ReadAsync(ct))
         {
-            log.Information("Date demonstrative: {Groups} grupuri, {Companies} firme, {Branches} puncte de lucru, {Locations} locații, {Accounts} conturi bancare, {Series} serii",
-                counts.GetInt32(0), counts.GetInt32(1), counts.GetInt32(2), counts.GetInt32(3), counts.GetInt32(4), counts.GetInt32(5));
+            // Dupa numele coloanelor din build/dev-sample-data.sql, nu dupa pozitie.
+            log.Information("Date demonstrative: {Groups} grupuri, {Companies} firme, {Branches} sedii secundare, {Shareholdings} participații, {Locations} locații, {Accounts} conturi bancare, {Series} serii",
+                counts["Grupuri"], counts["Firme"], counts["SediiSecundare"], counts["Participatii"], counts["Locatii"], counts["ConturiBancare"], counts["Serii"]);
         }
     }
 

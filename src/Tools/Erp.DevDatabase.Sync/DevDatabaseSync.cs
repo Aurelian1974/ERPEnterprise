@@ -289,7 +289,7 @@ public sealed partial class DevDatabaseSync(SqlOperator sql, DevSyncOptions opti
             await using var connection = await sql.OpenAsync(options.Database, ct).ConfigureAwait(false);
             await using var command = new SqlCommand(await File.ReadAllTextAsync(options.SampleDataPath, ct).ConfigureAwait(false), connection) { CommandTimeout = 120 };
             await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            Log.Information("Datele demonstrative (Grupul Exemplu) au fost reîncărcate.");
+            Log.Information("Datele demonstrative (structura Carpatica) au fost reîncărcate.");
         }
         catch (SqlException ex)
         {

@@ -4,7 +4,7 @@ CREATE OR ALTER PROCEDURE core.usp_Company_History
 AS
 BEGIN
     -- Tab-ul Istoric al fisei firmei (02.01, 11): auditul firmei si al punctelor de lucru, locatiilor, adreselor, persoanelor de
-    -- contact, conturilor bancare, seriilor si dimensiunilor ei, cele mai noi intai.
+    -- contact, conturilor bancare, seriilor, dimensiunilor si participatiilor la capitalul ei, cele mai noi intai.
     SET NOCOUNT ON;
 
     SELECT TOP (@Top) a.Id, a.OccurredAt, a.Action, a.EntityType, a.EntityId, u.DisplayName AS UserName, a.Changes
@@ -18,5 +18,7 @@ BEGIN
        OR (a.EntityType = N'Core.CompanyBankAccount' AND a.EntityId IN (SELECT Id FROM core.CompanyBankAccount WHERE CompanyId = @Id))
        OR (a.EntityType = N'Core.NumberSeries' AND a.EntityId IN (SELECT Id FROM core.NumberSeries WHERE CompanyId = @Id))
        OR (a.EntityType = N'Core.DimensionValue' AND a.EntityId IN (SELECT Id FROM core.DimensionValue WHERE CompanyId = @Id))
+       -- Participatiile la capitalul firmei: dupa firma detinuta din Changes (si cele sterse, care nu mai au rand).
+       OR (a.EntityType = N'Core.CompanyShareholding' AND JSON_VALUE(a.Changes, N'$.heldCompanyId') = CAST(@Id AS nvarchar(12)))
     ORDER BY a.Id DESC;
 END;

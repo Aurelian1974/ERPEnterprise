@@ -249,12 +249,12 @@ public sealed partial class OrganizationIntegrationTests(OrgDatabase database) :
 
         await using var session = new DbSession(database.ConnectionString);
         var store = new Infrastructure.Organization.OrganizationStore(session);
-        var tree = await store.GetTreeAsync(database.StandardId, Ct);
+        var tree = await store.GetTreeAsync(database.StandardId, new DateOnly(2026, 12, 3), Ct);
         var companies = await store.GetUserCompaniesAsync(database.StandardId, Ct);
 
         Assert.Equal([visible.Id], tree.Companies.Select(c => c.Id));
         Assert.Equal([visible.Id], companies.Select(c => c.Id));
-        Assert.Contains(hidden.Id, (await store.GetTreeAsync(database.AdminId, Ct)).Companies.Select(c => c.Id));
+        Assert.Contains(hidden.Id, (await store.GetTreeAsync(database.AdminId, new DateOnly(2026, 12, 3), Ct)).Companies.Select(c => c.Id));
     }
 
     [Fact]

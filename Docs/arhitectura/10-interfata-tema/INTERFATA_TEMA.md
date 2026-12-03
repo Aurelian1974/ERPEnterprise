@@ -150,6 +150,25 @@ Regulile `UI-13` și `UI-14` sunt verificate automat de `src/Web/erp-web/tests/t
 foile de stil, pagina `index.html` și layout-ul Razor, și pică dacă apare o suprafață albă, o culoare
 scrisă direct în `styles.css` sau dacă paginile `/account/*` pierd legătura cu `tokens.css`.
 
+### Panoul de brand al paginilor `/account/*` (03.12.2026)
+
+La cererea lui Aurelian din 03.12.2026, ecranul de autentificare arată astfel:
+
+- **Denumirea produsului** vine din parametrul `Branding:ProductName` (`appsettings.Installation.json`, implicit
+  „Valyan ERP”). Dacă parametrul lipsește sau e gol, apare „ERP”. Denumirea apare în panoul de brand, sus în panoul
+  din dreapta, pe banda de brand de pe ecranele înguste, în titlul paginilor și în subsol.
+- **Sigla produsului** (`Pages/Account/_ProductMark.cshtml`) e un cub izometric într-un hexagon, ca modulele din
+  imaginea de fundal. E desenată cu `currentColor` pe placa butoanelor principale (`--action`), deci nu aduce culori
+  noi (`UI-14`). Rămâne aceeași pentru orice denumire. Sigla clientului (`Branding:LogoPath`, de mai jos) e separată
+  și stă deasupra formularului.
+- **Fundalul panoului de brand** e imaginea `wwwroot/login-background.jpg` (1920 px lățime, ~140 KB). Peste ea se
+  pune un val din `--navy-900` (`color-mix`), mai închis jos, unde stau titlul, textul și insignele. Așa textul rămâne
+  lizibil. Cardurile ilustrative de dinainte (vânzări, ocupare depozit, facturi ANAF, module active) au fost scoase.
+- **Subsolul** arată ultima versiune instalată: versiunea kitului din binare (`AssemblyMetadata ErpVersion`, cu
+  `ErpKitBuild` pus de `package-kit.ps1`). Binarele se înlocuiesc la fiecare instalare și actualizare. Host-ul nu
+  pornește pe o schemă care nu le corespunde, deci versiunea din binare este cea instalată. Un build de dezvoltare
+  scrie „versiune de dezvoltare”, nu versiunea MSBuild implicită 1.0.0.
+
 ## 8. Machetele
 
 Cele 27 de machete din [02.01 · ecrane](../02-module-principale/01-nucleu/ecrane) folosesc aceeași

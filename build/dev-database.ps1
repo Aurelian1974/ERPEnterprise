@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Ruleaza src/Tools/Erp.DevDatabase cu contul Windows curent si aceeasi sincronizare ca Erp.Host in Development
-    (07, „Mediul de dezvoltare”): creeaza baza case sensitive daca lipseste (cu administratorul si Grupul Exemplu), aplica
+    (07, „Mediul de dezvoltare”): creeaza baza case sensitive daca lipseste (cu administratorul si structura Carpatica), aplica
     doar scripturile schimbate si o reface cand o migrare deja aplicata s-a modificat; optional administratorul initial,
     utilizatorii E2E si reincarcarea datelor demonstrative. Se poate rula de oricate ori.
     De obicei nu e nevoie de el: Erp.Host (Debug, Development) tine baza la zi singur, la pornire si la fiecare salvare.
@@ -15,7 +15,7 @@
     ./build/dev-database.ps1 -Server Valeria -Database ERP_DEV -CreateAdmin
 
 .EXAMPLE
-    ./build/dev-database.ps1 -SampleData     # sterge firmele si incarca Grupul Exemplu (macheta 03)
+    ./build/dev-database.ps1 -SampleData     # sterge firmele si incarca structura Carpatica (02.01, 3.1.1)
 #>
 [CmdletBinding()]
 param(
@@ -26,7 +26,7 @@ param(
     [ValidatePattern('^e2e\.[a-z0-9.]+$')][string]$E2EUser,
     [string]$PasswordFile,
     [ValidateSet('STANDARD', 'ADMIN')][string]$E2ERole = 'STANDARD',
-    # Sterge structura organizatorica si incarca datele demonstrative din build/dev-sample-data.sql (macheta 03).
+    # Sterge structura organizatorica si incarca datele demonstrative din build/dev-sample-data.sql (structura Carpatica).
     [switch]$SampleData
 )
 

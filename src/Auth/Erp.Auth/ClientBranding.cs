@@ -8,6 +8,8 @@ namespace Erp.Auth;
 /// Fisierul se pune la instalare in app\host\wwwroot\brand\; calea se poate schimba cu
 /// <c>Branding:LogoPath</c>. Sigla din baza de date (Company.LogoAttachmentId) asteapta atasamentele
 /// (etapa 10 a Nucleului), vezi 10 Interfata si tema vizuala, secțiunea 9.
+/// Tot aici, denumirea produsului din panoul de brand si din titluri (<c>Branding:ProductName</c>, implicit „Valyan ERP”
+/// din appsettings.Installation.json; goala = „ERP”).
 /// </summary>
 public sealed class ClientBranding
 {
@@ -16,13 +18,26 @@ public sealed class ClientBranding
         ["brand/logo.svg", "brand/logo.png", "brand/logo.webp", "brand/logo.jpg"];
 
     public ClientBranding(IConfiguration configuration, IWebHostEnvironment environment)
-        : this(configuration["Branding:LogoPath"], path => environment.WebRootFileProvider.GetFileInfo(path).Exists)
+        : this(configuration["Branding:LogoPath"], path => environment.WebRootFileProvider.GetFileInfo(path).Exists, configuration["Branding:ProductName"])
     {
     }
 
-    internal ClientBranding(string? configuredPath, Func<string, bool> exists)
+    internal ClientBranding(string? configuredPath, Func<string, bool> exists, string? productName = null)
     {
         LogoUrl = ResolveLogo(configuredPath, exists);
+        ProductName = ResolveProductName(productName);
+    }
+
+    /// <summary>Denumirea afisata cand parametrul lipseste sau e gol.</summary>
+    internal const string FallbackProductName = "ERP";
+
+    /// <summary>Denumirea produsului (panoul de brand, titlurile paginilor, subsolul); „ERP” daca parametrul e gol.</summary>
+    public string ProductName { get; }
+
+    internal static string ResolveProductName(string? configured)
+    {
+        var name = configured?.Trim();
+        return string.IsNullOrEmpty(name) ? FallbackProductName : name;
     }
 
     /// <summary>Calea web a siglei (de exemplu <c>/brand/logo.svg</c>) sau null daca nu exista fisier.</summary>

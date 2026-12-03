@@ -23,7 +23,7 @@ else if (Model.RecoveryCodes.Count > 0)
     <div class="alert info" role="status">@T["Setup2fa.Done"]</div>
     <div class="stp">@T["Setup2fa.Step3"]</div>
     <p class="small" style="margin-bottom:12px">@T["Setup2fa.CodesHelp"]</p>
-    <div class="bk" id="recovery-codes" data-header="@T["Setup2fa.CodesFileHeader", Model.AccountUserName]">
+    <div class="bk" id="recovery-codes" data-header="@T["Setup2fa.CodesFileHeader", Model.AccountUserName, Branding.ProductName]">
         @foreach (var code in Model.RecoveryCodes)
         {
             <span>@code</span>

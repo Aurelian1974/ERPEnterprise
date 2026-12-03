@@ -1,10 +1,13 @@
 CREATE OR ALTER PROCEDURE core.usp_OrgTree_Get
-    @UserId int
+    @UserId int,
+    @AtDate date = NULL       -- data statutului fiscal al sediilor (implicit azi)
 AS
 BEGIN
     -- Arborele structurii organizatorice (02.01, 3.1, macheta 03), filtrat dupa drepturi: firmele cu Core.Company.View
     -- (cu punctele de lucru si locatiile lor) si grupurile care le contin. Cine are dreptul la nivel de instalare
     -- (atribuire cu CompanyId NULL) vede si grupurile fara firme. Include si nodurile inactive (filtrul e in interfata).
+    -- Structura juridica (3.1.1): tipul sediilor, participatiile care privesc o firma vizibila (cu denumirile, si pentru firmele
+    -- nevizibile, ca eticheta sa spuna cine detine) si statutul fiscal calculat al sucursalelor si punctelor de lucru.
     SET NOCOUNT ON;
 
     CREATE TABLE #Companies (Id int NOT NULL PRIMARY KEY);
@@ -36,12 +39,13 @@ BEGIN
     WHERE g.Id IN (SELECT Id FROM VisibleGroups)
     ORDER BY g.Name, g.Id;
 
-    SELECT c.Id, c.GroupId, c.Code, c.Name, c.FiscalCode, c.VatPayer, c.IsActive
+    SELECT c.Id, c.GroupId, c.Code, c.Name, c.FiscalCode, c.VatPayer, c.IsActive, c.Address, c.City, c.CitySirutaCode, c.CountryCode
     FROM core.Company AS c
     JOIN #Companies AS v ON v.Id = c.Id
     ORDER BY c.Name, c.Id;
 
-    SELECT b.Id, b.CompanyId, b.Code, b.Name, b.Address, b.City, b.CitySirutaCode, b.CountyCode, b.CountryCode, b.PostalCode, b.IsActive, b.RowVersion, b.Phone, b.Email
+    SELECT b.Id, b.CompanyId, b.Code, b.Name, b.Address, b.City, b.CitySirutaCode, b.CountyCode, b.CountryCode, b.PostalCode, b.IsActive, b.RowVersion, b.Phone, b.Email,
+           b.BranchKind, b.ParentBranchId, b.FiscalCode, b.TradeRegisterNo, b.EmployeeCount, b.IsDesignatedSeat
     FROM core.Branch AS b
     JOIN #Companies AS v ON v.Id = b.CompanyId
     ORDER BY b.Name, b.Id;
@@ -57,4 +61,17 @@ BEGIN
     JOIN #Companies AS v ON v.Id = k.CompanyId
     WHERE k.BranchId IS NOT NULL OR k.LocationId IS NOT NULL
     ORDER BY k.IsActive DESC, k.Name, k.Id;
+
+    SELECT s.Id, s.HeldCompanyId, held.Name AS HeldCompanyName, s.HolderCompanyId, ISNULL(holder.Name, s.ExternalHolderName) AS HolderName,
+           s.ExternalHolderCountryCode, s.ExternalHolderFiscalCode, s.CapitalPercent, s.RowVersion
+    FROM core.CompanyShareholding AS s
+    JOIN core.Company AS held ON held.Id = s.HeldCompanyId
+    LEFT JOIN core.Company AS holder ON holder.Id = s.HolderCompanyId
+    WHERE EXISTS (SELECT 1 FROM #Companies AS v WHERE v.Id = s.HeldCompanyId OR v.Id = s.HolderCompanyId)
+    ORDER BY held.Name, s.CapitalPercent DESC, s.Id;
+
+    SELECT f.BranchId, f.Status, f.CifBranchId, f.UatSirutaCode, f.CompanyVariantStatus, f.BranchVariantStatus, f.NewSince
+    FROM core.fn_SecondaryEstablishmentStatus(ISNULL(@AtDate, CAST(GETDATE() AS date))) AS f
+    JOIN #Companies AS v ON v.Id = f.CompanyId
+    ORDER BY f.BranchId;
 END;

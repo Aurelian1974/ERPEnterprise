@@ -60,6 +60,37 @@ public sealed class BrandingAndThemeTests
         Assert.Equal(expected, ClientBranding.Initial(customer));
     }
 
+    [Theory]
+    [InlineData("Valyan ERP", "Valyan ERP")]
+    [InlineData("  Valyan ERP ", "Valyan ERP")]
+    [InlineData("", "ERP")]
+    [InlineData("   ", "ERP")]
+    [InlineData(null, "ERP")]
+    public void The_product_name_comes_from_the_setting_and_falls_back_to_ERP(string? configured, string expected)
+    {
+        Assert.Equal(expected, new ClientBranding(null, _ => false, configured).ProductName);
+    }
+
+    [Fact]
+    public void A_development_build_has_no_installed_version()
+    {
+        // Assembly-ul de test nu e construit din kit (fara ErpProductVersion): subsolul arata „versiune de dezvoltare”, nu 1.0.0.
+        Assert.Null(ProductInfo.Resolve(typeof(BrandingAndThemeTests).Assembly));
+        Assert.Null(ProductInfo.Resolve(null));
+    }
+
+    [Fact]
+    public void The_login_background_is_served_as_a_static_asset_of_the_library()
+    {
+        var manifest = Path.Combine(AppContext.BaseDirectory, "Erp.Auth.staticwebassets.endpoints.json");
+        using var document = JsonDocument.Parse(File.ReadAllText(manifest));
+        var routes = document.RootElement.GetProperty("Endpoints").EnumerateArray()
+            .Select(endpoint => endpoint.GetProperty("Route").GetString())
+            .ToArray();
+
+        Assert.Contains("login-background.jpg", routes);
+    }
+
     /// <summary>
     /// Paleta are o singura sursa: fisierul aplicatiei React, legat in Erp.Auth si servit ca
     /// _content/Erp.Auth/tokens.css. Daca legatura din Erp.Auth.csproj se pierde, pagina de

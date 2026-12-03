@@ -176,7 +176,7 @@ public sealed class FakeOrganizationStore : Erp.Core.Application.Organization.IO
     public Task<(bool WholeCompany, IReadOnlyList<Erp.Core.Application.Me.ContextNodeDto> Nodes)> GetUserNodesAsync(int userId, int companyId,
         CancellationToken ct) => Task.FromResult<(bool, IReadOnlyList<Erp.Core.Application.Me.ContextNodeDto>)>((true, []));
 
-    public Task<Erp.Core.Application.Organization.OrgTreeDto> GetTreeAsync(int userId, CancellationToken ct) => throw new NotSupportedException();
+    public Task<Erp.Core.Application.Organization.OrgTreeDto> GetTreeAsync(int userId, DateOnly atDate, CancellationToken ct) => throw new NotSupportedException();
 
     public Task<Erp.Core.Application.Organization.CompanyDetailDto?> GetCompanyAsync(int companyId, CancellationToken ct) => throw new NotSupportedException();
 
@@ -189,6 +189,10 @@ public sealed class FakeOrganizationStore : Erp.Core.Application.Organization.IO
     public Task<Erp.Core.Application.Organization.SavedEntity> SaveBranchAsync(Erp.Core.Application.Organization.SaveBranch command, int userId, CancellationToken ct) => throw new NotSupportedException();
 
     public Task<Erp.Core.Application.Organization.SavedEntity> SaveLocationAsync(Erp.Core.Application.Organization.SaveLocation command, int userId, CancellationToken ct) => throw new NotSupportedException();
+
+    public Task<Erp.Core.Application.Organization.SavedEntity> SaveShareholdingAsync(Erp.Core.Application.Organization.SaveCompanyShareholding command, int userId, CancellationToken ct) => throw new NotSupportedException();
+
+    public Task DeleteShareholdingAsync(Erp.Core.Application.Organization.DeleteCompanyShareholding command, int userId, CancellationToken ct) => throw new NotSupportedException();
 
     public Task<Erp.Core.Application.Organization.SavedEntity> SaveBankAccountAsync(Erp.Core.Application.Organization.SaveCompanyBankAccount command, int userId, CancellationToken ct) => throw new NotSupportedException();
 

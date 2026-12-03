@@ -83,10 +83,37 @@ Sub firmă: **puncte de lucru** (`Branch`: denumire, adresă, cod), folosite pe 
 | --- | --- | --- | --- | --- |
 | Grup | `CompanyGroup` | Alt grup sau rădăcină | `Code`, `Name`, `ParentGroupId`, `ParentCompanyId` (firma-mamă pentru consolidare), `IsActive` | Oricâte niveluri (holding, subgrup); consolidarea se face pe grup, incluzând subgrupurile |
 | Firmă | `Company` | Grup sau rădăcină | Tabelul de mai sus + `GroupId` | O firmă aparține unui singur grup; mutarea între grupuri se jurnalizează și afectează doar consolidările viitoare |
-| Punct de lucru | `Branch` | Firmă | `Code`, `Name`, adresă, `IsActive` | Apare pe documente și în e-Factura; poate avea serii de numerotare proprii |
+| Sediu secundar (sucursală sau punct de lucru) | `Branch` | Firmă; punctul de lucru și sub o sucursală a aceleiași firme | `Code`, `Name`, adresă, `BranchKind`, `ParentBranchId`, `FiscalCode`, `TradeRegisterNo`, `EmployeeCount`, `IsDesignatedSeat`, `IsActive` | Apare pe documente și în e-Factura; poate avea serii de numerotare proprii. Vezi 3.1.1 |
 | Locație | `Location` | Punct de lucru sau direct firmă | `Code`, `Name`, `LocationType` (birou, depozit, magazin, fabrică, șantier, punct de livrare), adresă, `IsActive` | Locul fizic folosit de Stocuri, WMS, POS, Construcții și TMS; firma se deduce din părinte. Nu are sub-locații (confirmat 14.11.2026): zonele și rafturile se definesc în WMS |
 
 Reguli: o locație nu are copii; un nod cu copii activi nu se poate dezactiva; un nod folosit pe documente nu se șterge, se dezactivează (`SQL-20`); codul e unic în cadrul firmei pentru puncte de lucru și locații și unic în instalare pentru grupuri. Drepturile se pot restrânge pe punct de lucru sau locație prin `DimensionScope`.
+
+#### 3.1.1 Structura juridică: sedii, sucursale, filiale și participații
+
+Adăugată pe 03.12.2026 la cererea lui Aurelian, după `Docs/structura-firma-handoff_v1.md` (legislația din 2026). Consolidarea, interesul economic indirect, drepturile de vot diferite de capital, grupurile fiscale și istoricul participațiilor rămân în afara perimetrului; modelul nu le blochează.
+
+| Concept legal | În model | Reguli |
+| --- | --- | --- |
+| Societatea (persoană juridică, CUI, ORC) | `Company` | Neschimbat |
+| Sediul social (domiciliul fiscal) | Adresa firmei (`Company.Address`, `CitySirutaCode`), versionată în `CompanyVersion` | Exact unul pe firmă prin construcție; nu e rând în `Branch` |
+| Sucursala | `Branch`, `BranchKind = 1` | Direct sub firmă; `FiscalCode` (CUI) și `TradeRegisterNo` (ORC-ul județului ei) obligatorii |
+| Punctul de lucru (agenție, reprezentanță) | `Branch`, `BranchKind = 2` | Direct sub firmă sau sub o sucursală activă a aceleiași firme (`ParentBranchId`, cheie compusă cu `CompanyId`); `FiscalCode` = CIF-ul de plătitor de salarii, odată atribuit |
+| Participația la capital | `CompanyShareholding` | Deținătorul: o firmă din instalare sau o societate din afara grupului (denumire, țară, cod fiscal); o participație pe pereche; suma pe firma deținută ≤ 100%; control fără cicluri |
+| Filiala | Calculată: deținere > 50% de către o firmă din instalare | O firmă are cel mult o firmă-mamă; participația ≤ 50% se înregistrează, dar nu face filială |
+
+**Statutul fiscal al sediilor secundare** (`core.fn_SecondaryEstablishmentStatus`, calculat, nu stocat; datele manuale sunt numărul de salariați și sediul desemnat). UAT-ul vine din localitatea SIRUTA (`core.fn_CityUat`); sectoarele Bucureștiului sunt UAT-uri distincte. Pragul de salariați e versionat în `core.SecondaryEstablishmentRule`: 5 până la 31.12.2025, 1 din 01.01.2026 (Legea 245/2025, OPANAF 508/2026, formularul 060).
+
+| Condiție | Status |
+| --- | --- |
+| Sucursală | CUI propriu |
+| Sub prag (0 salariați din 2026) | Fără CIF |
+| Aceeași UAT cu domiciliul fiscal al firmei | Pe CIF-ul firmei |
+| Altă UAT, singurul sediu cu salariați din acea UAT | CIF propriu |
+| Altă UAT, mai multe sedii cu salariați | Sediul desemnat: CIF propriu; celelalte: pe CIF-ul sediului desemnat; fără desemnare: „lipsește sediul desemnat” |
+| Punct de lucru al unei sucursale, rezultate diferite față de firmă și față de sucursală | De clarificat (legea nu lămurește referința) |
+| Localitate fără cod SIRUTA sau București fără sector | UAT nedeterminat |
+
+Sediul desemnat e unic pe firmă și UAT. Ecranul: tab-ul **Structură juridică** din fișa firmei arată arborele etichetat (fiecare nod spune ce este și cui îi aparține: `[SOCIETATE-MAMĂ]`, `[FILIALĂ a …, p%]`, `[PARTICIPAȚIE p% a … în]`, `[SOCIETATE DIN AFARA GRUPULUI]`, `[SEDIU SOCIAL al …]`, `[SUCURSALĂ a …]`, `[PUNCT DE LUCRU al …]`), statutul fiscal cu numele CIF-ului folosit, adresele comune și asociații firmei, cu participațiile lor. Erori: 50052–50058.
 
 ![Ecranul Firme și structură](ecrane/03-firme.png)
 

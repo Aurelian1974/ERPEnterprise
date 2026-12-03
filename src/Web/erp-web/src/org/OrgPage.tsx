@@ -13,6 +13,7 @@ import { BranchForm, CompanyForm, GroupForm, LocationForm, OrgReadOnly } from '.
 import { useCompany, useOrgLookups, useOrgTree, type OrgLookups, type Saved } from './orgApi';
 import { buildTree, countNodes, nodeId, type NodeKind, type OrgTree, type TreeNode } from './orgTree';
 import { OrgTreeView, type OrgTreeHandle } from './OrgTreeView';
+import { LegalStructureTab } from './LegalStructureTab';
 
 /** Selectia din URL (?nod=c-5 sau ?nou=company, ?nou=branch&firma=5), ca ecranul sa poata fi deschis dintr-un link. */
 function useSelection() {
@@ -165,6 +166,12 @@ function Detail({ tree, lookups, selection, canManage }: {
   if (selection.create === 'branch' && parent?.kind === 'company') {
     return <BranchForm tree={tree} lookups={lookups} companyId={parent.id} branchId={undefined} onSaved={onSaved('branch')} onCancel={() => selection.select(nodeId('company', parent.id))} />;
   }
+  // Punct de lucru nou sub o sucursala (02.01, 3.1.1): firma sucursalei, cu sucursala ca parinte.
+  const parentSubsidiary = selection.create === 'branch' && parent?.kind === 'branch' ? tree.branches.find((b) => b.id === parent.id && b.branchKind === 1) : undefined;
+  if (parentSubsidiary !== undefined) {
+    return <BranchForm tree={tree} lookups={lookups} companyId={parentSubsidiary.companyId} branchId={undefined} parentBranchId={parentSubsidiary.id} onSaved={onSaved('branch')}
+      onCancel={() => selection.select(nodeId('branch', parentSubsidiary.id))} />;
+  }
   if (selection.create === 'location' && parent !== undefined) {
     const companyId = parent.kind === 'branch' ? tree.branches.find((b) => b.id === parent.id)?.companyId : parent.id;
     if (companyId !== undefined) {
@@ -188,6 +195,13 @@ function Detail({ tree, lookups, selection, canManage }: {
         <BranchForm tree={tree} lookups={lookups} companyId={branch.companyId} branchId={branch.id} onSaved={onSaved('branch')} onCancel={selection.clear}
           after={(
             <section className="contacts-section" aria-label={t('section.contactPersons')}>
+              {branch.branchKind === 1 && branch.isActive && canManage && (
+                <div className="actions">
+                  <button type="button" className="btn ghost" onClick={() => selection.startCreate('branch', nodeId('branch', branch.id))}>
+                    {t('branch.addWorkPoint')}
+                  </button>
+                </div>
+              )}
               <h3 className="section">{t('section.contactPersons')}</h3>
               <ContactsSection key={`b-${branch.id}`} companyId={branch.companyId} branchId={branch.id} canManage={canManage}
                 contacts={tree.contacts.filter((c) => c.branchId === branch.id)} />
@@ -228,7 +242,7 @@ function parseNode(value: string | undefined): { kind: NodeKind; id: number } | 
   return { kind: kinds[match[1] ?? 'g'] ?? 'group', id: Number(match[2]) };
 }
 
-type CompanyTab = 'general' | 'versions' | 'addresses' | 'contacts' | 'bank' | 'series' | 'users' | 'history';
+type CompanyTab = 'general' | 'legal' | 'versions' | 'addresses' | 'contacts' | 'bank' | 'series' | 'users' | 'history';
 
 function CompanyPanel({ tree, lookups, companyId, selection, canManage }: {
   readonly tree: OrgTree;
@@ -255,6 +269,7 @@ function CompanyPanel({ tree, lookups, companyId, selection, canManage }: {
   const locations = tree.locations.filter((l) => l.companyId === companyId).length;
   const tabs: [CompanyTab, string][] = [
     ['general', t('org.tab.general')],
+    ['legal', t('org.tab.legal')],
     ['versions', t('org.tab.versions')],
     ['addresses', t('org.tab.addresses')],
     ['contacts', t('org.tab.contacts')],
@@ -340,6 +355,7 @@ function CompanyPanel({ tree, lookups, companyId, selection, canManage }: {
         ))}
       </div>
       {panel('general', <CompanyForm company={data} lookups={lookups} tree={tree} onSaved={() => undefined} onCancel={() => undefined} />)}
+      {panel('legal', <LegalStructureTab tree={tree} lookups={lookups} companyId={companyId} canManage={canManage && data.isActive} />)}
       {panel('addresses', <AddressesTab company={data} lookups={lookups} canManage={canManage} />)}
       {panel('contacts', <ContactsTab company={data} canManage={canManage} />)}
       {panel('bank', <BankAccountsTab company={data} canManage={canManage} />)}

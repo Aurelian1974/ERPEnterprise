@@ -3,7 +3,7 @@ import { useForm, useWatch, type DefaultValues, type FieldValues, type Path, typ
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ErrorBanner, SelectField, SwitchField, TextField, type Option } from '../components/Field';
+import { ErrorBanner, NumberField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, code, money, moneyForInput, optionalEmail, optionalPhone, optionalText, required, requireCountyForRomania, ROMANIA } from '../components/forms';
@@ -336,25 +336,45 @@ export const branchSchema = z
     phone: optionalPhone,
     email: optionalEmail,
     isActive: z.boolean(),
+    branchKind: z.number().int(),
+    parentBranchId: z.number().int().nullable(),
+    fiscalCode: optionalText,
+    tradeRegisterNo: optionalText,
+    employeeCount: z.number().int().min(0),
+    isDesignatedSeat: z.boolean(),
   })
-  .superRefine(requireCountyForRomania);
+  .superRefine(requireCountyForRomania)
+  .superRefine((v, ctx) => {
+    // Sucursala se inmatriculeaza separat la ORC si are CUI propriu (02.01, 3.1.1); serverul verifica la fel.
+    if (v.branchKind === 1 && v.fiscalCode === null) {
+      ctx.addIssue({ code: 'custom', path: ['fiscalCode'], message: t('common.required') });
+    }
+    if (v.branchKind === 1 && v.tradeRegisterNo === null) {
+      ctx.addIssue({ code: 'custom', path: ['tradeRegisterNo'], message: t('common.required') });
+    }
+  });
 type BranchInput = z.input<typeof branchSchema>;
 type BranchValues = z.output<typeof branchSchema>;
 
-export function BranchForm({ tree, lookups, companyId, branchId, onSaved, onCancel, after }: {
+export function BranchForm({ tree, lookups, companyId, branchId, parentBranchId, onSaved, onCancel, after }: {
   readonly tree: OrgTree;
   readonly lookups: Lookups;
   readonly companyId: number;
   readonly branchId: number | undefined;
+  /** Sucursala sub care se creeaza punctul de lucru (din arbore). */
+  readonly parentBranchId?: number | undefined;
   readonly onSaved: (saved: Saved) => void;
   readonly onCancel: () => void;
   readonly after?: ReactNode;
 }) {
   const branch = tree.branches.find((b) => b.id === branchId);
   const defaults: BranchInput = branch === undefined
-    ? { code: '', name: '', address: '', countryCode: ROMANIA, countyCode: null, city: '', citySirutaCode: null, postalCode: null, phone: null, email: null, isActive: true }
+    ? { code: '', name: '', address: '', countryCode: ROMANIA, countyCode: null, city: '', citySirutaCode: null, postalCode: null, phone: null, email: null, isActive: true,
+        branchKind: 2, parentBranchId: parentBranchId ?? null, fiscalCode: null, tradeRegisterNo: null, employeeCount: 0, isDesignatedSeat: false }
     : { code: branch.code, name: branch.name, address: branch.address, countryCode: branch.countryCode, countyCode: branch.countyCode, city: branch.city, citySirutaCode: branch.citySirutaCode,
-            postalCode: branch.postalCode, phone: branch.phone, email: branch.email, isActive: branch.isActive };
+        postalCode: branch.postalCode, phone: branch.phone, email: branch.email, isActive: branch.isActive, branchKind: branch.branchKind,
+        parentBranchId: branch.parentBranchId, fiscalCode: branch.fiscalCode, tradeRegisterNo: branch.tradeRegisterNo, employeeCount: branch.employeeCount,
+        isDesignatedSeat: branch.isDesignatedSeat };
   const form = useForm<BranchInput, unknown, BranchValues>({
     resolver: zodResolver(branchSchema) as Resolver<BranchInput, unknown, BranchValues>,
     defaultValues: defaults as DefaultValues<BranchInput>,
@@ -364,10 +384,27 @@ export function BranchForm({ tree, lookups, companyId, branchId, onSaved, onCanc
   const save = useSave(
     form,
     Object.keys(defaults),
-    (v) => orgApi.saveBranch({ ...v, id: branch?.id ?? null, companyId, rowVersion: branch?.rowVersion ?? null }),
+    (v) => {
+      const subsidiary = v.branchKind === 1;
+      return orgApi.saveBranch({
+        ...v,
+        parentBranchId: subsidiary ? null : v.parentBranchId,
+        isDesignatedSeat: subsidiary ? false : v.isDesignatedSeat,
+        tradeRegisterNo: subsidiary ? v.tradeRegisterNo : null,
+        id: branch?.id ?? null,
+        companyId,
+        rowVersion: branch?.rowVersion ?? null,
+      });
+    },
     onSaved,
   );
   const company = tree.companies.find((c) => c.id === companyId);
+  const kind = useWatch({ control: form.control, name: 'branchKind' });
+  const kindOptions: Option[] = [1, 2].map((k) => ({ value: String(k), text: t(`branch.kind.${k}` as 'branch.kind.1') }));
+  // Parintele unui punct de lucru: o sucursala activa a aceleiasi firme (sau direct firma).
+  const parentOptions: Option[] = tree.branches
+    .filter((b) => b.companyId === companyId && b.branchKind === 1 && b.isActive && b.id !== branchId)
+    .map((b) => ({ value: String(b.id), text: b.name }));
 
   return (
     <FormShell
@@ -388,6 +425,19 @@ export function BranchForm({ tree, lookups, companyId, branchId, onSaved, onCanc
         <TextField control={form.control} name="phone" label={t('field.phone')} />
         <TextField control={form.control} name="email" label={t('field.email')} />
         <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
+      </div>
+      <h3 className="form-section">{t('legal.title')}</h3>
+      <p className="muted">{t('branch.kindHint')}</p>
+      <div className="grid g3">
+        <SelectField control={form.control} name="branchKind" label={t('branch.kind')} options={kindOptions} numeric />
+        {kind === 1 ? (
+          <TextField control={form.control} name="tradeRegisterNo" label={t('branch.tradeRegisterNo')} upper />
+        ) : (
+          <SelectField control={form.control} name="parentBranchId" label={t('branch.parent')} options={parentOptions} allowEmpty={t('branch.parentCompany')} numeric />
+        )}
+        <TextField control={form.control} name="fiscalCode" label={t('branch.fiscalCode')} upper />
+        <NumberField control={form.control} name="employeeCount" label={t('branch.employeeCount')} min={0} />
+        {kind !== 1 && <SwitchField control={form.control} name="isDesignatedSeat" label={t('branch.designatedSeat')} />}
       </div>
     </FormShell>
   );

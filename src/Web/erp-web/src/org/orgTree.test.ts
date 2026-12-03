@@ -8,17 +8,20 @@ const tree: OrgTree = {
     { id: 2, code: 'SUB', name: 'Subgrup Construcții', parentGroupId: 1, parentCompanyId: null, isActive: true, rowVersion: rv },
   ],
   companies: [
-    { id: 10, groupId: 1, code: 'EXH', name: 'Exemplu Holding SA', fiscalCode: '10000001', vatPayer: true, isActive: true },
-    { id: 11, groupId: 2, code: 'EXC', name: 'Exemplu Construct SRL', fiscalCode: '34567890', vatPayer: false, isActive: true },
+    { id: 10, groupId: 1, code: 'EXH', name: 'Exemplu Holding SA', fiscalCode: '10000001', vatPayer: true, isActive: true, address: 'Str. 1', city: 'Brașov', citySirutaCode: null, countryCode: 'RO' },
+    { id: 11, groupId: 2, code: 'EXC', name: 'Exemplu Construct SRL', fiscalCode: '34567890', vatPayer: false, isActive: true, address: 'Str. 2', city: 'Bacău', citySirutaCode: null, countryCode: 'RO' },
   ],
   branches: [
-    { id: 20, companyId: 10, code: 'PL-CJ', name: 'Punct de lucru Cluj', address: 'Str. 1', city: 'Cluj-Napoca', citySirutaCode: null, countyCode: 'CJ', countryCode: 'RO', postalCode: null, phone: null, email: null, isActive: true, rowVersion: rv },
+    { id: 20, companyId: 10, code: 'PL-CJ', name: 'Punct de lucru Cluj', address: 'Str. 1', city: 'Cluj-Napoca', citySirutaCode: null, countyCode: 'CJ', countryCode: 'RO', postalCode: null, phone: null, email: null, isActive: true, rowVersion: rv,
+      branchKind: 2, parentBranchId: null, fiscalCode: null, tradeRegisterNo: null, employeeCount: 0, isDesignatedSeat: false },
   ],
   locations: [
     { id: 30, companyId: 10, branchId: 20, code: 'DEP-CJ', name: 'Depozit Brașov', locationType: 2, address: null, city: null, citySirutaCode: null, countyCode: null, countryCode: null, postalCode: null, phone: null, email: null, isActive: true, rowVersion: rv },
     { id: 31, companyId: 11, branchId: null, code: 'SH', name: 'Șantier Hala Bacău', locationType: 5, address: null, city: null, citySirutaCode: null, countyCode: null, countryCode: null, postalCode: null, phone: null, email: null, isActive: false, rowVersion: rv },
   ],
   contacts: [],
+  shareholdings: [],
+  fiscalStatuses: [],
 };
 
 const typeName = (type: number) => (type === 2 ? 'depozit' : 'șantier');

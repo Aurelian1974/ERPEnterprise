@@ -21,6 +21,8 @@ export type SaveCompanyAddress = Schemas['SaveCompanyAddress'];
 export type AddressType = Schemas['AddressTypeDto'];
 export type SaveAddressType = Schemas['SaveAddressType'];
 export type SaveSeries = Schemas['SaveNumberSeries'];
+export type Shareholding = Schemas['ShareholdingDto'];
+export type SaveShareholding = Schemas['SaveCompanyShareholding'];
 
 export const orgKeys = {
   tree: ['core', 'org', 'tree'] as const,
@@ -90,6 +92,21 @@ export const orgApi = {
     return body.id === null
       ? unwrap(await api.POST('/api/core/companies/{companyId}/locations', { params: { path: { companyId } }, body, ...forCompany(companyId) }))
       : unwrap(await api.PUT('/api/core/companies/{companyId}/locations/{id}', { params: { path: { companyId, id: body.id } }, body, ...forCompany(companyId) }));
+  },
+  async saveShareholding(body: SaveShareholding): Promise<Saved> {
+    const companyId = body.heldCompanyId;
+    return body.id === null
+      ? unwrap(await api.POST('/api/core/companies/{companyId}/shareholdings', { params: { path: { companyId } }, body, ...forCompany(companyId) }))
+      : unwrap(await api.PUT('/api/core/companies/{companyId}/shareholdings/{id}', { params: { path: { companyId, id: body.id } }, body, ...forCompany(companyId) }));
+  },
+  async deleteShareholding(companyId: number, id: number, rowVersion: string): Promise<Saved> {
+    return unwrap(
+      await api.POST('/api/core/companies/{companyId}/shareholdings/{id}/delete', {
+        params: { path: { companyId, id } },
+        body: { rowVersion },
+        ...forCompany(companyId),
+      }),
+    );
   },
   async saveBankAccount(body: SaveBankAccount): Promise<Saved> {
     const companyId = body.companyId;

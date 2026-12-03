@@ -197,6 +197,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/companies/{companyId}/shareholdings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateCompanyShareholding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/companies/{companyId}/shareholdings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateCompanyShareholding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/companies/{companyId}/shareholdings/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteCompanyShareholding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/companies/{companyId}/locations": {
         parameters: {
             query?: never;
@@ -11251,6 +11299,22 @@ export interface components {
             /** Format: date-time */
             importedAt: string;
         };
+        BranchFiscalStatusDto: {
+            /** Format: int32 */
+            branchId: number;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            cifBranchId: null | number;
+            /** Format: int32 */
+            uatSirutaCode: null | number;
+            /** Format: uint8 */
+            companyVariantStatus: null | number;
+            /** Format: uint8 */
+            branchVariantStatus: null | number;
+            /** Format: date */
+            newSince: null | string;
+        };
         BranchNode: {
             /** Format: int32 */
             id: number;
@@ -11270,6 +11334,15 @@ export interface components {
             rowVersion: string;
             phone: null | string;
             email: null | string;
+            /** Format: uint8 */
+            branchKind: number;
+            /** Format: int32 */
+            parentBranchId: null | number;
+            fiscalCode: null | string;
+            tradeRegisterNo: null | string;
+            /** Format: int32 */
+            employeeCount: number;
+            isDesignatedSeat: boolean;
         };
         BranchOptionDto: {
             /** Format: int32 */
@@ -12259,6 +12332,11 @@ export interface components {
             fiscalCode: string;
             vatPayer: boolean;
             isActive: boolean;
+            address: string;
+            city: string;
+            /** Format: int32 */
+            citySirutaCode: null | number;
+            countryCode: string;
         };
         CompanyOptionDto: {
             /** Format: int32 */
@@ -13120,6 +13198,10 @@ export interface components {
             /** Format: int32 */
             daysTo: null | number;
             isUncollectible: boolean;
+        };
+        DeleteCompanyShareholdingBody: {
+            /** Format: byte */
+            rowVersion: string;
         };
         DeleteCompensation: {
             /** Format: int32 */
@@ -17064,6 +17146,8 @@ export interface components {
             branches: components["schemas"]["BranchNode"][];
             locations: components["schemas"]["LocationNode"][];
             contacts: components["schemas"]["CompanyContactDto"][];
+            shareholdings: components["schemas"]["ShareholdingDto"][];
+            fiscalStatuses: components["schemas"]["BranchFiscalStatusDto"][];
         };
         OverrideCloseStep: {
             /** Format: int64 */
@@ -20415,6 +20499,22 @@ export interface components {
             email?: null | string;
             /** Format: int32 */
             citySirutaCode?: null | number;
+            /**
+             * Format: uint8
+             * @default 2
+             */
+            branchKind: number;
+            /** Format: int32 */
+            parentBranchId?: null | number;
+            fiscalCode?: null | string;
+            tradeRegisterNo?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            employeeCount: number;
+            /** @default false */
+            isDesignatedSeat: boolean;
         };
         SaveBuyerAssignment: {
             /** Format: int32 */
@@ -20603,6 +20703,20 @@ export interface components {
             /** Format: int32 */
             parentCompanyId: null | number;
             isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveCompanyShareholding: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            heldCompanyId: number;
+            /** Format: int32 */
+            holderCompanyId: null | number;
+            externalHolderName: null | string;
+            externalHolderCountryCode: null | string;
+            externalHolderFiscalCode: null | string;
+            capitalPercent: string;
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -22683,6 +22797,21 @@ export interface components {
             /** Format: int32 */
             id: number;
             publishesAvailability: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ShareholdingDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            heldCompanyId: number;
+            heldCompanyName: string;
+            /** Format: int32 */
+            holderCompanyId: null | number;
+            holderName: string;
+            externalHolderCountryCode: null | string;
+            externalHolderFiscalCode: null | string;
+            capitalPercent: string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -25619,6 +25748,194 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaveBranch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateCompanyShareholding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCompanyShareholding"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateCompanyShareholding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCompanyShareholding"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteCompanyShareholding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteCompanyShareholdingBody"];
             };
         };
         responses: {

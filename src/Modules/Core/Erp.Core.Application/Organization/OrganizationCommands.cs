@@ -20,11 +20,17 @@ public sealed record SaveCompany(int? Id, int? GroupId, string Code, string Name
     int DefaultPrecisionPolicyId, bool IncludeInConsolidation, bool IsActive, byte[]? RowVersion, string? Phone = null, string? Email = null,
     int? CitySirutaCode = null, DateOnly? EffectiveFrom = null) : ICommand<SavedEntity>;
 
+/// <summary>
+/// Sucursala (BranchKind 1: CUI si numar ORC obligatorii, direct sub firma) sau punct de lucru (2: direct sub firma sau sub o
+/// sucursala a ei). EmployeeCount si IsDesignatedSeat alimenteaza statutul fiscal calculat (02.01, 3.1.1).
+/// </summary>
 [Module("Core")]
 [RequiresPermission(CorePermissions.CompanyManage)]
 [Audited("Core.Branch.Save")]
 public sealed record SaveBranch(int? Id, int CompanyId, string Code, string Name, string Address, string City, string? CountyCode,
-    string CountryCode, string? PostalCode, bool IsActive, byte[]? RowVersion, string? Phone = null, string? Email = null, int? CitySirutaCode = null) : ICommand<SavedEntity>;
+    string CountryCode, string? PostalCode, bool IsActive, byte[]? RowVersion, string? Phone = null, string? Email = null, int? CitySirutaCode = null,
+    byte BranchKind = BranchKinds.WorkPoint, int? ParentBranchId = null, string? FiscalCode = null, string? TradeRegisterNo = null,
+    int EmployeeCount = 0, bool IsDesignatedSeat = false) : ICommand<SavedEntity>;
 
 [Module("Core")]
 [RequiresPermission(CorePermissions.CompanyManage)]
@@ -150,6 +156,22 @@ internal sealed class SaveBranchValidator : AbstractValidator<SaveBranch>
         this.Address(x => x.Address, x => x.City, x => x.CountryCode, x => x.PostalCode, required: true);
         this.CountyForRomania(x => x.CountryCode, x => x.CountyCode);
         this.ContactDetails(x => x.Phone, x => x.Email);
+        RuleFor(x => x.BranchKind).Must(k => k is BranchKinds.Subsidiary or BranchKinds.WorkPoint).WithMessage("Tipul sediului nu este valid.");
+        RuleFor(x => x.FiscalCode).NotEmpty().When(x => x.BranchKind == BranchKinds.Subsidiary)
+            .WithMessage("Sucursala are CUI propriu, atribuit la înmatriculare.");
+        RuleFor(x => x.FiscalCode).Must(c => RomanianFiscalCode.IsValid(c!)).When(x => !string.IsNullOrWhiteSpace(x.FiscalCode))
+            .WithMessage("CUI-ul nu este valid (cifra de control greșită).");
+        RuleFor(x => x.TradeRegisterNo).NotEmpty().When(x => x.BranchKind == BranchKinds.Subsidiary)
+            .WithMessage("Sucursala se înmatriculează separat la registrul comerțului.");
+        RuleFor(x => x.TradeRegisterNo).Must(n => TradeRegisterNumber.IsValid(n!)).When(x => !string.IsNullOrWhiteSpace(x.TradeRegisterNo))
+            .WithMessage("Numărul de la registrul comerțului nu are forma J40/1234/2015 sau J2024000123401.");
+        RuleFor(x => x.ParentBranchId).Null().When(x => x.BranchKind == BranchKinds.Subsidiary)
+            .WithMessage("Sucursala aparține direct firmei.");
+        RuleFor(x => x.ParentBranchId).Must((x, parent) => parent != x.Id).When(x => x.ParentBranchId is not null)
+            .WithMessage("Punctul de lucru nu poate fi propriul părinte.");
+        RuleFor(x => x.EmployeeCount).InclusiveBetween(0, 1_000_000).WithMessage("Numărul de salariați nu este valid.");
+        RuleFor(x => x.IsDesignatedSeat).Equal(false).When(x => x.BranchKind == BranchKinds.Subsidiary)
+            .WithMessage("Sediul desemnat este un punct de lucru; sucursala are CUI propriu.");
     }
 }
 
@@ -271,9 +293,15 @@ internal sealed class SaveBranchHandler(IOrganizationStore store, ICurrentContex
             PostalCode = Clean(request.PostalCode),
             Phone = Clean(request.Phone),
             Email = Clean(request.Email),
+            FiscalCode = RomanianFiscalCode.Normalize(Clean(request.FiscalCode)),
+            TradeRegisterNo = Clean(request.TradeRegisterNo)?.ToUpperInvariant(),
         };
         var saved = await store.SaveBranchAsync(command, context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Core.Branch", saved.Id, new { command.CompanyId, command.Code, command.Name, command.IsActive });
+        audit.Describe("Core.Branch", saved.Id, new
+        {
+            command.CompanyId, command.Code, command.Name, command.BranchKind, command.ParentBranchId, command.FiscalCode, command.TradeRegisterNo,
+            command.EmployeeCount, command.IsDesignatedSeat, command.IsActive,
+        });
         return saved;
     }
 }

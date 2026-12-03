@@ -113,6 +113,19 @@ public static class CoreApiRegistration
                 sender.Send(body with { Id = id, CompanyId = companyId }, ct))
             .WithName("UpdateBranch").Saves();
 
+        // Participatiile la capitalul firmei (02.01, 3.1.1); filialele si participatiile detinute vin in arborele /org/tree.
+        core.MapPost("/companies/{companyId:int}/shareholdings", (int companyId, SaveCompanyShareholding body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = null, HeldCompanyId = companyId }, ct))
+            .WithName("CreateCompanyShareholding").Saves();
+        core.MapPut("/companies/{companyId:int}/shareholdings/{id:int}",
+                (int companyId, int id, SaveCompanyShareholding body, ISender sender, CancellationToken ct) =>
+                    sender.Send(body with { Id = id, HeldCompanyId = companyId }, ct))
+            .WithName("UpdateCompanyShareholding").Saves();
+        core.MapPost("/companies/{companyId:int}/shareholdings/{id:int}/delete",
+                (int companyId, int id, DeleteCompanyShareholdingBody body, ISender sender, CancellationToken ct) =>
+                    sender.Send(new DeleteCompanyShareholding(id, companyId, body.RowVersion), ct))
+            .WithName("DeleteCompanyShareholding").Saves();
+
         core.MapPost("/companies/{companyId:int}/locations", (int companyId, SaveLocation body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = null, CompanyId = companyId }, ct))
             .WithName("CreateLocation").Saves();

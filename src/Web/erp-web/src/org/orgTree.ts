@@ -1,4 +1,5 @@
 import type { components } from '../api/schema';
+import { t } from '../i18n';
 
 type Schemas = components['schemas'];
 export type OrgTree = Schemas['OrgTreeDto'];
@@ -40,7 +41,11 @@ export function buildTree(tree: OrgTree, filter: TreeFilter, locationTypeName: (
       ...node('company', c.id, c.groupId === null ? undefined : nodeId('group', c.groupId), c.id, c.code, c.name, (c.vatPayer ? 'RO' : '') + c.fiscalCode, c.isActive),
       isGroupParent: parentCompanies.has(c.id),
     })),
-    ...tree.branches.map((b) => node('branch', b.id, nodeId('company', b.companyId), b.companyId, b.code, b.name, b.code, b.isActive)),
+    // Punctul de lucru al unei sucursale sta sub ea (02.01, 3.1.1); sucursala isi arata tipul langa cod.
+    ...tree.branches.map((b) =>
+      node('branch', b.id, b.parentBranchId === null ? nodeId('company', b.companyId) : nodeId('branch', b.parentBranchId), b.companyId, b.code, b.name,
+        b.branchKind === 1 ? `${t('branch.kind.1').toLocaleLowerCase('ro-RO')} · ${b.code}` : b.code, b.isActive),
+    ),
     ...tree.locations.map((l) =>
       node('location', l.id, l.branchId === null ? nodeId('company', l.companyId) : nodeId('branch', l.branchId), l.companyId, l.code, l.name, locationTypeName(l.locationType), l.isActive),
     ),

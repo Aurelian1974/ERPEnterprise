@@ -860,9 +860,12 @@ Ambele proceduri există deja în depozit (`src/Auth/Erp.Auth/Database/Programma
   "DataProtection": { "CertificateThumbprint": "9C41D0…7A" },
   "Auth": { "IdleTimeoutMinutes": 30, "AbsoluteTimeoutHours": 10 },
   "Attachments": { "StorageKind": "Database" },
+  "Branding": { "ProductName": "Valyan ERP" },
   "Logging": { "Path": "C:\\ProgramData\\Erp\\PROD\\logs", "RetainedDays": 30 }
 }
 ```
+
+`Branding:ProductName` e denumirea produsului de pe paginile de autentificare. Goală înseamnă „ERP”. Șablonul din kit o aduce și la actualizare, fără să schimbe o valoare pusă deja (vezi [10 Interfața și tema vizuală](../10-interfata-tema/INTERFATA_TEMA.md), secțiunea 7).
 
 Șirul de conexiune se construiește în `Erp.Configuration` cu `SqlConnectionStringBuilder`: `IntegratedSecurity = true`, `ApplicationName = ERP-<Instanță>-<Componentă>`. Nu există fișier de secrete. Alte secrete (parola SMTP, certificatul ANAF) le adaugă asistentul în `core.Setting`, criptate cu Data Protection (5.12, `NET-17`).
 

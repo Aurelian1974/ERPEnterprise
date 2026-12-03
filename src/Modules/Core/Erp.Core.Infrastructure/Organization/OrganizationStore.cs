@@ -11,15 +11,24 @@ namespace Erp.Core.Infrastructure.Organization;
 /// <summary>Structura organizatorica si seriile prin procedurile core.usp_* (NET-06), pe conexiunea si tranzactia cererii.</summary>
 public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
 {
-    public async Task<OrgTreeDto> GetTreeAsync(int userId, CancellationToken ct)
+    public async Task<OrgTreeDto> GetTreeAsync(int userId, DateOnly atDate, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_OrgTree_Get", new { UserId = userId }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_OrgTree_Get",
+            new { UserId = userId, AtDate = atDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
         var groups = (await grid.ReadAsync<CompanyGroupNode>().ConfigureAwait(false)).ToList();
         var companies = (await grid.ReadAsync<CompanyNode>().ConfigureAwait(false)).ToList();
         var branches = (await grid.ReadAsync<BranchNode>().ConfigureAwait(false)).ToList();
         var locations = (await grid.ReadAsync<LocationNode>().ConfigureAwait(false)).ToList();
         var contacts = (await grid.ReadAsync<CompanyContactDto>().ConfigureAwait(false)).ToList();
-        return new OrgTreeDto(groups, companies, branches, locations, contacts);
+        var shareholdings = (await grid.ReadAsync<ShareholdingRow>().ConfigureAwait(false))
+            .Select(r => new ShareholdingDto(r.Id, r.HeldCompanyId, r.HeldCompanyName, r.HolderCompanyId, r.HolderName, r.ExternalHolderCountryCode,
+                r.ExternalHolderFiscalCode, r.CapitalPercent.ToString("0.00", CultureInfo.InvariantCulture), r.RowVersion))
+            .ToList();
+        var statuses = (await grid.ReadAsync<FiscalStatusRow>().ConfigureAwait(false))
+            .Select(r => new BranchFiscalStatusDto(r.BranchId, r.Status, r.CifBranchId, r.UatSirutaCode, r.CompanyVariantStatus, r.BranchVariantStatus,
+                r.NewSince is null ? null : DateOnly.FromDateTime(r.NewSince.Value)))
+            .ToList();
+        return new OrgTreeDto(groups, companies, branches, locations, contacts, shareholdings, statuses);
     }
 
     public async Task<CompanyDetailDto?> GetCompanyAsync(int companyId, CancellationToken ct)
@@ -77,8 +86,21 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
     public Task<SavedEntity> SaveBranchAsync(SaveBranch command, int userId, CancellationToken ct) => SaveAsync("core.usp_Branch_Save", new
     {
         command.Id, command.CompanyId, command.Code, command.Name, command.Address, command.City, command.CitySirutaCode, command.CountyCode,
-        CountryCode = Ansi(command.CountryCode, 2), command.PostalCode, command.Phone, command.Email, command.IsActive, command.RowVersion, UserId = userId,
+        CountryCode = Ansi(command.CountryCode, 2), command.PostalCode, command.Phone, command.Email, command.BranchKind, command.ParentBranchId,
+        command.FiscalCode, command.TradeRegisterNo, command.EmployeeCount, command.IsDesignatedSeat, command.IsActive, command.RowVersion, UserId = userId,
     }, ct);
+
+    public Task<SavedEntity> SaveShareholdingAsync(SaveCompanyShareholding command, int userId, CancellationToken ct) =>
+        SaveAsync("core.usp_CompanyShareholding_Save", new
+        {
+            command.Id, command.HeldCompanyId, command.HolderCompanyId, command.ExternalHolderName,
+            command.ExternalHolderCountryCode, command.ExternalHolderFiscalCode,
+            CapitalPercent = decimal.Parse(command.CapitalPercent, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
+            command.RowVersion, UserId = userId,
+        }, ct);
+
+    public Task DeleteShareholdingAsync(DeleteCompanyShareholding command, int userId, CancellationToken ct) =>
+        SaveAsync("core.usp_CompanyShareholding_Delete", new { command.Id, command.HeldCompanyId, command.RowVersion, UserId = userId }, ct);
 
     public Task<SavedEntity> SaveLocationAsync(SaveLocation command, int userId, CancellationToken ct) => SaveAsync("core.usp_Location_Save", new
     {
@@ -131,6 +153,12 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
         new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DbString Ansi(string value, int length) => new() { Value = value, Length = length, IsAnsi = true, IsFixedLength = length <= 3 };
+
+    private sealed record ShareholdingRow(int Id, int HeldCompanyId, string HeldCompanyName, int? HolderCompanyId, string HolderName,
+        string? ExternalHolderCountryCode, string? ExternalHolderFiscalCode, decimal CapitalPercent, byte[] RowVersion);
+
+    private sealed record FiscalStatusRow(int BranchId, byte Status, int? CifBranchId, int? UatSirutaCode, byte? CompanyVariantStatus,
+        byte? BranchVariantStatus, DateTime? NewSince);
 
     private sealed record CompanyRow(int Id, int? GroupId, string Code, string Name, string FiscalCode, bool VatPayer, bool VatOnCollection,
         string TradeRegisterNo, decimal? ShareCapital, string Address, string City, int? CitySirutaCode, string? CountyCode, string CountryCode, string? PostalCode,

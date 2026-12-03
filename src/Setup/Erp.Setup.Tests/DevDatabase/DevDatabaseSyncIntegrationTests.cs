@@ -88,7 +88,7 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
         Write(Path.Combine(Core, "Migrations", ProbeMigration), "CREATE TABLE core.DevProbe (Id int NOT NULL CONSTRAINT PK_DevProbe PRIMARY KEY);\n");
         var sync = Sync(database);
 
-        // Baza lipseste: se creeaza cu tot ce trebuie pentru lucru — administratorul cu parola configurata si Grupul Exemplu.
+        // Baza lipseste: se creeaza cu tot ce trebuie pentru lucru — administratorul cu parola configurata si structura Carpatica.
         var created = await sync.SyncAsync(Ct);
         Assert.True(created.Succeeded, created.Reason);
         Assert.Equal(SyncAction.Create, created.Action);
@@ -126,7 +126,7 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
         Assert.Contains(orphan.Warnings, w => w.Contains("DROP PROCEDURE IF EXISTS core.usp_DevProbe_Get", StringComparison.Ordinal));
         Assert.NotEqual(0, await Scalar<int>(database, "SELECT COUNT(*) FROM sys.objects WHERE object_id = OBJECT_ID(N'core.usp_DevProbe_Get');"));
 
-        // Migrarea deja aplicata se modifica: baza se reface, cu schema noua, administratorul si Grupul Exemplu.
+        // Migrarea deja aplicata se modifica: baza se reface, cu schema noua, administratorul si structura Carpatica.
         Write(Path.Combine(Core, "Migrations", ProbeMigration),
             "CREATE TABLE core.DevProbe (Id int NOT NULL CONSTRAINT PK_DevProbe PRIMARY KEY, Code nvarchar(20) NULL);\n");
         var rebuilt = await sync.SyncAsync(Ct);

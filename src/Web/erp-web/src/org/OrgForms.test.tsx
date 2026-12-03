@@ -71,7 +71,7 @@ const lookups: OrgLookups = {
   addressTypes: [],
 };
 
-const tree: OrgTree = { groups: [], companies: [], branches: [], locations: [], contacts: [] };
+const tree: OrgTree = { groups: [], companies: [], branches: [], locations: [], contacts: [], shareholdings: [], fiscalStatuses: [] };
 
 const company = (changes: Partial<CompanyDetail> = {}): CompanyDetail => ({
   id: 7,
@@ -175,11 +175,17 @@ describe('regulile adresei', () => {
     expect(companySchema.safeParse({ ...companyValues, countryCode: 'RO', countyCode: 'B' }).success).toBe(true);
     expect(companySchema.safeParse({ ...companyValues, countryCode: 'DE', countyCode: null }).success).toBe(true);
 
-    const branch = { code: 'PL-CJ', name: 'Cluj', address: 'Str. Y 2', city: 'Cluj-Napoca',     postalCode: null, phone: null, email: null, isActive: true };
+    const branch = { code: 'PL-CJ', name: 'Cluj', address: 'Str. Y 2', city: 'Cluj-Napoca',     postalCode: null, phone: null, email: null, isActive: true,
+      branchKind: 2, parentBranchId: null, fiscalCode: null, tradeRegisterNo: null, employeeCount: 3, isDesignatedSeat: false };
     const missing = branchSchema.safeParse({ ...branch, countryCode: 'RO', countyCode: null });
     expect(missing.success).toBe(false);
     expect(missing.error?.issues[0]?.path).toEqual(['countyCode']);
     expect(branchSchema.safeParse({ ...branch, countryCode: 'DE', countyCode: null }).success).toBe(true);
+
+    // Sucursala are CUI si numar ORC proprii.
+    const subsidiary = branchSchema.safeParse({ ...branch, countryCode: 'RO', countyCode: 'CJ', branchKind: 1 });
+    expect(subsidiary.error?.issues.map((i) => i.path[0])).toEqual(['fiscalCode', 'tradeRegisterNo']);
+    expect(branchSchema.safeParse({ ...branch, countryCode: 'RO', countyCode: 'CJ', branchKind: 1, fiscalCode: '12345674', tradeRegisterNo: 'J12/1/2020' }).success).toBe(true);
   });
 
   it('la locație adresa e opțională, dar dacă s-a ales România se cere județul', () => {

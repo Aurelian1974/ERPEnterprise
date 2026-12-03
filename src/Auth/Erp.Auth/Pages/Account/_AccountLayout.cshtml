@@ -8,7 +8,7 @@
     <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#0b1f3a">
     <meta name="robots" content="noindex">
-    <title>@ViewData["Title"]</title>
+    <title>@ViewData["Title"] · @Branding.ProductName</title>
     @* Paleta temei (ST5): acelasi fisier ca al aplicatiei React, adus ca activ static al bibliotecii. *@
     <link rel="stylesheet" href="/_content/Erp.Auth/tokens.css">
     <style>
@@ -16,44 +16,27 @@
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body { min-height: 100%; font-family: "Inter", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--surface-app); }
         .screen { display: flex; min-height: 100vh; }
+        /* Panoul de brand: imaginea de fundal, cu un val inchis din paleta peste ea, ca textele sa ramana lizibile (contrast AA). */
         .left { flex: 0 0 60%; position: relative; overflow: hidden; color: var(--on-dark); padding: 56px 64px; display: flex; flex-direction: column;
-            background: radial-gradient(1200px 700px at 20% 10%, var(--navy-600) 0%, var(--navy-800) 45%, var(--navy-900) 100%); }
-        .grid-bg { position: absolute; inset: 0; z-index: 0; background-size: 48px 48px;
-            background-image: linear-gradient(var(--navy-700) 1px, transparent 1px), linear-gradient(90deg, var(--navy-700) 1px, transparent 1px); opacity: .5; }
-        .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; z-index: 2; }
-        .brand .mark { width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg, var(--action), var(--action-hover)); display: grid; place-items: center; font-size: 15px; }
+            background-color: var(--navy-900);
+            background-image:
+                linear-gradient(0deg, color-mix(in srgb, var(--navy-900) 92%, transparent) 0%, color-mix(in srgb, var(--navy-900) 55%, transparent) 42%, color-mix(in srgb, var(--navy-900) 10%, transparent) 70%),
+                linear-gradient(180deg, color-mix(in srgb, var(--navy-900) 60%, transparent) 0%, transparent 22%),
+                url("/_content/Erp.Auth/login-background.jpg");
+            background-size: cover; background-position: center; background-repeat: no-repeat; }
+        .left > * { z-index: 2; }
+        .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; }
+        /* Sigla produsului (_ProductMark): cubul in culoarea textului, pe placa butoanelor principale. */
+        .mark { width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg, var(--action), var(--action-hover)); color: var(--on-dark); display: grid; place-items: center; flex: none; }
+        .mark .mark-svg { width: 64%; height: 64%; display: block; }
         /* Banda de brand pentru ecrane inguste, unde panoul din stanga nu incape. */
         .brand-band { display: none; align-items: center; gap: 10px; background: var(--navy-800); color: var(--on-dark); padding: 12px 24px; font-weight: 700; }
-        .brand-band .mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--action), var(--action-hover)); display: grid; place-items: center; font-size: 13px; }
-        .message { margin-top: auto; z-index: 2; max-width: 640px; }
+        .brand-band .mark { width: 28px; height: 28px; border-radius: 8px; }
+        .message { margin-top: auto; max-width: 640px; text-shadow: 0 1px 12px var(--navy-900); }
         .message .headline { font-size: 40px; margin-top: 0; color: var(--on-dark); line-height: 1.15; font-weight: 700; letter-spacing: -.5px; }
         .message p { margin-top: 14px; font-size: 17px; line-height: 1.55; color: var(--on-dark-muted); }
         .badges { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 22px; font-size: 14px; color: var(--on-dark-muted); }
         .badges span::before { content: "✓"; color: var(--ok-on-dark); font-weight: 700; margin-right: 7px; }
-        /* Ilustratia decorativa a panoului de brand (macheta 01). */
-        .illustration { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-        .ill-card { position: absolute; background: var(--surface-card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; color: var(--muted); font-size: 12px; box-shadow: var(--shadow-float); }
-        .ill-card h3 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); }
-        /* Cardurile stau in jumatatea de sus a panoului; jumatatea de jos e a mesajului. */
-        .ill-kpi { position: absolute; right: 6%; top: 14%; width: 270px; }
-        .ill-kpi .value { color: var(--ink); font-size: 21px; font-weight: 700; margin-top: 8px; }
-        .ill-kpi .value small { color: var(--ok); font-size: 12px; font-weight: 700; margin-left: 8px; }
-        .ill-kpi .bars { display: flex; align-items: flex-end; gap: 7px; height: 68px; margin-top: 12px; }
-        .ill-kpi .bars i { flex: 1; background: var(--line-strong); border-radius: 3px 3px 0 0; }
-        .ill-kpi .bars i.hi { background: var(--action); }
-        .ill-stock { right: 44%; top: 14%; width: 165px; }
-        .ill-ring { width: 74px; height: 74px; border-radius: 50%; margin: 10px auto 0; display: grid; place-items: center; font-weight: 700;
-            background: conic-gradient(var(--action) 0 86%, var(--surface-sunken) 86% 100%); }
-        .ill-ring span { width: 54px; height: 54px; border-radius: 50%; background: var(--surface-card); color: var(--ink); display: grid; place-items: center; font-size: 13px; }
-        .ill-docs { right: 6%; top: 44%; width: 280px; }
-        .ill-docs .row { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; color: var(--ink); }
-        .ill-docs .pill { border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; background: var(--warn-bg); color: var(--warn); }
-        .ill-docs .pill.ok { background: var(--ok-bg); color: var(--ok); }
-        .ill-modules { right: 44%; top: 44%; width: 230px; }
-        .ill-modules .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-        .ill-modules .chips span { background: var(--info-bg); color: var(--action-hover); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 600; }
-        /* Panoul fluid: sub aceste dimensiuni cardurile ar intra peste text, deci dispar. */
-        @@media (max-width: 1320px), (max-height: 760px) { .illustration { display: none; } }
         .lm { margin-top: auto; z-index: 2; max-width: 600px; }
         .lm .lm-title { font-size: 36px; margin-top: 0; color: var(--on-dark); line-height: 1.18; font-weight: 700; letter-spacing: -.5px; }
         .lm p { margin-top: 14px; font-size: 16px; line-height: 1.55; color: var(--on-dark-muted); }
@@ -67,7 +50,11 @@
         .fs p { font-size: 13px; color: var(--on-dark-muted); margin-top: 3px; line-height: 1.45; }
         .fs.cur p { color: var(--muted); }
         .right { flex: 1 1 40%; display: flex; flex-direction: column; padding: 40px 64px; min-width: 0; }
-        .lang { align-self: flex-end; font-size: 13px; color: var(--muted); background: var(--surface-card); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px; }
+        /* Bara de sus a panoului din dreapta: denumirea produsului si limba. */
+        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+        .product { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; color: var(--ink); }
+        .product .mark { width: 30px; height: 30px; border-radius: 8px; }
+        .lang { margin-left: auto; font-size: 13px; color: var(--muted); background: var(--surface-card); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px; }
         .form-wrap { margin: auto 0; width: 100%; max-width: 460px; padding: 24px 0; }
         /* Sigla clientului (macheta 01); fara fisier de siglă, initiala numelui din licenta. */
         .client-logo { width: 104px; min-height: 52px; margin-bottom: 14px; display: grid; place-items: center; background: var(--surface-card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
@@ -124,16 +111,15 @@
         .small { font-size: 13px; color: var(--muted); line-height: 1.5; }
         .footer { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); gap: 12px; }
         .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-        @@media (max-width: 960px) { .left { display: none; } .brand-band { display: flex; } .right { padding: 28px 24px; } .form-wrap { margin: 24px auto; } }
-        @@media print { .left, .brand-band, .lang, .footer, .actions, form { display: none !important; } .bk span { border: 1px solid var(--line-strong); } }
+        @@media (max-width: 960px) { .left { display: none; } .brand-band { display: flex; } .right { padding: 28px 24px; } .form-wrap { margin: 24px auto; } .product { display: none; } }
+        @@media print { .left, .brand-band, .topbar, .footer, .actions, form { display: none !important; } .bk span { border: 1px solid var(--line-strong); } }
     </style>
 </head>
 <body>
-<div class="brand-band"><div class="mark" aria-hidden="true">E</div>@T["Brand"]</div>
+<div class="brand-band"><div class="mark">@await Html.PartialAsync("_ProductMark")</div>@Branding.ProductName</div>
 <div class="screen">
     <section class="left" aria-hidden="true">
-        <div class="grid-bg"></div>
-        <div class="brand"><div class="mark">E</div>@T["Brand"]</div>
+        <div class="brand"><div class="mark">@await Html.PartialAsync("_ProductMark")</div>@Branding.ProductName</div>
         @RenderSection("Left", required: false)
         @if (!IsSectionDefined("Left"))
         {
@@ -145,12 +131,17 @@
         }
     </section>
     <main class="right">
-        <div class="lang">🌐 @T["Language"]</div>
+        <div class="topbar">
+            <div class="product"><div class="mark">@await Html.PartialAsync("_ProductMark")</div>@Branding.ProductName</div>
+            <div class="lang">🌐 @T["Language"]</div>
+        </div>
         <div class="form-wrap">
             @await Html.PartialAsync("_ClientBrand")
             @RenderBody()
         </div>
-        <div class="footer"><span>@T["Footer.Version", DateTime.UtcNow.Year, ProductInfo.Version]</span></div>
+        <div class="footer"><span>@(ProductInfo.InstalledVersion is { } version
+            ? T["Footer.Version", DateTime.UtcNow.Year, Branding.ProductName, version]
+            : T["Footer.DevVersion", DateTime.UtcNow.Year, Branding.ProductName])</span></div>
     </main>
 </div>
 <script>

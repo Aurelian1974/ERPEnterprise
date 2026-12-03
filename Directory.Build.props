@@ -12,6 +12,8 @@
   <!-- 10.5: versiunea produsului si ultima migrare, incorporate la build (package-kit.ps1 le da cu -p:Version si -p:ErpLastMigration). -->
   <ItemGroup>
     <AssemblyMetadata Include="ErpVersion" Value="$(ErpProductVersion)" Condition="'$(ErpProductVersion)' != ''" />
+    <!-- Build din kit: ErpVersion e versiunea kitului (subsolul paginilor de autentificare o arata ca versiune instalata). -->
+    <AssemblyMetadata Include="ErpKitBuild" Value="true" Condition="'$(ErpProductVersion)' != ''" />
     <AssemblyMetadata Include="ErpVersion" Value="$(Version)" Condition="'$(ErpProductVersion)' == ''" />
     <AssemblyMetadata Include="ErpLastMigration" Value="$(ErpLastMigration)" Condition="'$(ErpLastMigration)' != ''" />
   </ItemGroup>

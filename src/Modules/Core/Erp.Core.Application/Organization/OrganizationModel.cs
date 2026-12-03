@@ -7,10 +7,40 @@ public sealed record SavedEntity(int Id, byte[] RowVersion);
 
 public sealed record CompanyGroupNode(int Id, string Code, string Name, int? ParentGroupId, int? ParentCompanyId, bool IsActive, byte[] RowVersion);
 
-public sealed record CompanyNode(int Id, int? GroupId, string Code, string Name, string FiscalCode, bool VatPayer, bool IsActive);
+/// <summary>Firma din arbore; adresa e sediul social (domiciliul fiscal), cu localitatea SIRUTA din care rezulta UAT-ul.</summary>
+public sealed record CompanyNode(int Id, int? GroupId, string Code, string Name, string FiscalCode, bool VatPayer, bool IsActive, string Address,
+    string City, int? CitySirutaCode, string CountryCode);
 
+/// <summary>
+/// Sediu secundar (02.01, 3.1.1): BranchKind 1 sucursala (CUI si ORC proprii, direct sub firma), 2 punct de lucru (direct sub firma sau
+/// sub o sucursala a ei, ParentBranchId). EmployeeCount si IsDesignatedSeat sunt datele manuale ale statutului fiscal.
+/// </summary>
 public sealed record BranchNode(int Id, int CompanyId, string Code, string Name, string Address, string City, int? CitySirutaCode, string? CountyCode,
-    string CountryCode, string? PostalCode, bool IsActive, byte[] RowVersion, string? Phone, string? Email);
+    string CountryCode, string? PostalCode, bool IsActive, byte[] RowVersion, string? Phone, string? Email, byte BranchKind, int? ParentBranchId,
+    string? FiscalCode, string? TradeRegisterNo, int EmployeeCount, bool IsDesignatedSeat);
+
+/// <summary>Tipul sediului secundar (core.Branch.BranchKind).</summary>
+public static class BranchKinds
+{
+    public const byte Subsidiary = 1;     // sucursala
+    public const byte WorkPoint = 2;      // punct de lucru
+}
+
+/// <summary>
+/// Participatia la capitalul unei firme; detinatorul e o firma din instalare (HolderCompanyId) sau o societate din afara grupului
+/// (ExternalHolderCountryCode completat). Procentul e sir zecimal invariant, de exemplu „70.00” (UI-05). Peste 50% = filiala.
+/// </summary>
+public sealed record ShareholdingDto(int Id, int HeldCompanyId, string HeldCompanyName, int? HolderCompanyId, string HolderName,
+    string? ExternalHolderCountryCode, string? ExternalHolderFiscalCode, string CapitalPercent, byte[] RowVersion);
+
+/// <summary>
+/// Statutul fiscal calculat al unui sediu secundar (core.fn_SecondaryEstablishmentStatus): 1 sucursala cu CUI propriu, 2 fara CIF,
+/// 3 pe CIF-ul firmei, 4 pe CIF-ul sucursalei-parinte, 5 CIF propriu, 6 sediu desemnat cu CIF propriu, 7 pe CIF-ul sediului desemnat,
+/// 8 lipseste sediul desemnat, 9 de clarificat (variantele firma / sucursala difera), 10 UAT nedeterminat. CifBranchId = sediul al
+/// carui CIF se foloseste. NewSince = data regulii de la care sediul are CIF propriu (sub pragul regulii anterioare).
+/// </summary>
+public sealed record BranchFiscalStatusDto(int BranchId, byte Status, int? CifBranchId, int? UatSirutaCode, byte? CompanyVariantStatus,
+    byte? BranchVariantStatus, DateOnly? NewSince);
 
 /// <summary>LocationType: 1 birou, 2 depozit, 3 magazin, 4 fabrica, 5 santier, 6 punct de livrare.</summary>
 public sealed record LocationNode(int Id, int CompanyId, int? BranchId, string Code, string Name, byte LocationType, string? Address,
@@ -18,7 +48,8 @@ public sealed record LocationNode(int Id, int CompanyId, int? BranchId, string C
 
 /// <summary>Arborele structurii organizatorice (macheta 03), filtrat dupa drepturi.</summary>
 public sealed record OrgTreeDto(IReadOnlyList<CompanyGroupNode> Groups, IReadOnlyList<CompanyNode> Companies,
-    IReadOnlyList<BranchNode> Branches, IReadOnlyList<LocationNode> Locations, IReadOnlyList<CompanyContactDto> Contacts);
+    IReadOnlyList<BranchNode> Branches, IReadOnlyList<LocationNode> Locations, IReadOnlyList<CompanyContactDto> Contacts,
+    IReadOnlyList<ShareholdingDto> Shareholdings, IReadOnlyList<BranchFiscalStatusDto> FiscalStatuses);
 
 /// <summary>Capitalul social e sir zecimal invariant (de exemplu „200.00”), ca toate valorile banesti din API (UI-05).</summary>
 public sealed record CompanyDetailDto(int Id, int? GroupId, string Code, string Name, string FiscalCode, bool VatPayer, bool VatOnCollection,
@@ -58,7 +89,7 @@ public sealed record NumberSeriesDto(int Id, int CompanyId, int? BranchId, strin
 /// <summary>Accesul la date pentru structura organizatorica si serii (implementat in Infrastructure, NET-06).</summary>
 public interface IOrganizationStore
 {
-    Task<OrgTreeDto> GetTreeAsync(int userId, CancellationToken ct);
+    Task<OrgTreeDto> GetTreeAsync(int userId, DateOnly atDate, CancellationToken ct);
 
     Task<CompanyDetailDto?> GetCompanyAsync(int companyId, CancellationToken ct);
 
@@ -76,6 +107,10 @@ public interface IOrganizationStore
     Task<SavedEntity> SaveBranchAsync(SaveBranch command, int userId, CancellationToken ct);
 
     Task<SavedEntity> SaveLocationAsync(SaveLocation command, int userId, CancellationToken ct);
+
+    Task<SavedEntity> SaveShareholdingAsync(SaveCompanyShareholding command, int userId, CancellationToken ct);
+
+    Task DeleteShareholdingAsync(DeleteCompanyShareholding command, int userId, CancellationToken ct);
 
     Task<SavedEntity> SaveBankAccountAsync(SaveCompanyBankAccount command, int userId, CancellationToken ct);
 

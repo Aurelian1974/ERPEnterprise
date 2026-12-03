@@ -593,6 +593,40 @@ svg.lucide {
   font-size: 11.5px;
 }
 
+/* Structura juridica a firmei (02.01, 3.1.1): arbore indentat cu linii, eticheta cu tipul nodului, statusul fiscal sub ea. */
+.legal-tree {
+  list-style: none;
+  margin: 4px 0 0;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+
+.tab-body > .legal-tree {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.legal-tree li {
+  margin: 6px 0;
+}
+
+.legal-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.legal-status,
+.legal-note {
+  margin-left: 14px;
+  font-size: 12.5px;
+}
+
+.legal-status.warning {
+  color: var(--warn);
+  font-weight: 600;
+}
+
 .kind,
 .legend i {
   display: inline-grid;

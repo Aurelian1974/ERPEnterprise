@@ -17,9 +17,11 @@ public sealed record GetCompany(int Id) : IQuery<CompanyDetailDto>;
 [AuthenticatedUser]
 public sealed record GetOrgLookups : IQuery<OrgLookupsDto>;
 
-internal sealed class GetOrgTreeHandler(IOrganizationStore store, ICurrentContext context) : IQueryHandler<GetOrgTree, OrgTreeDto>
+internal sealed class GetOrgTreeHandler(IOrganizationStore store, ICurrentContext context, TimeProvider clock) : IQueryHandler<GetOrgTree, OrgTreeDto>
 {
-    public Task<OrgTreeDto> Handle(GetOrgTree request, CancellationToken cancellationToken) => store.GetTreeAsync(context.UserId, cancellationToken);
+    // Statutul fiscal al sediilor se calculeaza cu regula valabila azi (data locala a serverului, ca la cursurile valutare).
+    public Task<OrgTreeDto> Handle(GetOrgTree request, CancellationToken cancellationToken) =>
+        store.GetTreeAsync(context.UserId, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), cancellationToken);
 }
 
 internal sealed class GetCompanyHandler(IOrganizationStore store, ICurrentContext context) : IQueryHandler<GetCompany, CompanyDetailDto>
