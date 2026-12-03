@@ -86,11 +86,12 @@ public sealed class TradeNomenclatureStore(IDbSession session) : ITradeNomenclat
     public Task ApplyImportAsync(int batchId, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("core.usp_NomenclatureImport_Apply", new { BatchId = batchId, UserId = userId }, ct, 300));
 
-    public Task SetVariantCnCodeAsync(int variantId, string? cnCode, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("core.usp_ItemVariant_SetCnCode", new { VariantId = variantId, CnCode = cnCode, UserId = userId }, ct));
+    public Task<int> SetVariantCnCodeAsync(int variantId, string? cnCode, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<int>(Command("core.usp_ItemVariant_SetCnCode", new { VariantId = variantId, CnCode = cnCode, UserId = userId }, ct));
 
-    public async Task<IReadOnlyList<CnReviewRowDto>> ListCnReviewAsync(CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<CnReviewRowDto>(Command("core.usp_CnCode_ReviewList", null, ct)).ConfigureAwait(false)];
+    public async Task<IReadOnlyList<CnReviewRowDto>> ListCnReviewAsync(int userId, int companyId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<CnReviewRowDto>(Command("core.usp_CnCode_ReviewList", new { UserId = userId, CompanyId = companyId }, ct))
+            .ConfigureAwait(false)];
 
     public async Task<IReadOnlyDictionary<int, EffectiveCnCode>> GetEffectiveCnCodesAsync(IReadOnlyCollection<int> variantIds, CancellationToken ct)
     {

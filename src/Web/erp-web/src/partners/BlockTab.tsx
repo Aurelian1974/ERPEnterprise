@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { formatDate } from '../format/date';
@@ -34,7 +35,7 @@ export function PartnerBlockTab({ partnerId, active, canManage, canCredit, isCus
 }) {
   const query = usePartnerBlock(partnerId, active);
   if (query.data === undefined) {
-    return query.isError ? <ErrorBanner message={problem(query.error)} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   return (
     <div className="tab-body block-tab">
@@ -49,7 +50,7 @@ export function PartnerBlockTab({ partnerId, active, canManage, canCredit, isCus
 export function ItemBlockTab({ itemId, active, canManage }: { readonly itemId: number; readonly active: boolean; readonly canManage: boolean }) {
   const query = useItemBlock(itemId, active);
   if (query.data === undefined) {
-    return query.isError ? <ErrorBanner message={problem(query.error)} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   return (
     <div className="tab-body block-tab">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
@@ -38,7 +39,7 @@ export function ItemReferencesTab({ item, lookups, canManage, active }: {
   const uoms = effectiveLines(set?.lines ?? [], item.uoms).map((l) => ({ id: l.uomId, code: units.get(l.uomId) ?? '' }));
 
   if (query.data === undefined) {
-    return query.isError ? <ErrorBanner message={problem(query.error)} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   return (
     <div className="tab-body">
@@ -206,7 +207,7 @@ export function ItemTranslationsTab({ itemId, itemName, canManage, active }: {
 }) {
   const query = useItemTranslations(itemId, active);
   if (query.data === undefined) {
-    return query.isError ? <ErrorBanner message={problem(query.error)} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   return <TranslationsForm key={JSON.stringify(query.data)} itemId={itemId} itemName={itemName} initial={query.data} canManage={canManage} />;
 }

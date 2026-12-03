@@ -5,6 +5,7 @@ import { ownerLabel, useOwnerOptions } from '../org/owner';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
 import { downloadFile } from '../api/download';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import type { CurrentUser } from '../api/session';
@@ -102,7 +103,9 @@ export function PartnersPage() {
   }
 
   if (lookups.data === undefined || orgLookups.data === undefined) {
-    return <div className="page" role="status">{lookups.isError || orgLookups.isError ? t('app.loadError') : t('app.loading')}</div>;
+    return lookups.isError || orgLookups.isError
+      ? <div className="page"><LoadError message={t('app.loadError')} onRetry={() => { void lookups.refetch(); void orgLookups.refetch(); }} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
 
   const chips: [Chip, string][] = [
@@ -359,7 +362,9 @@ function PartnerPanel({ partnerId, lookups, orgLookups, user }: {
   const canViewPersonalData = user.permissions.includes('Core.Partner.ViewPersonalData');
 
   if (partner.data === undefined) {
-    return <p role="status">{partner.isError ? partner.error.message : t('app.loading')}</p>;
+    return partner.isError
+      ? <LoadError message={partner.error.message} onRetry={() => void partner.refetch()} />
+      : <p role="status">{t('app.loading')}</p>;
   }
   const data = partner.data;
   const tabs: [PartnerTab, string][] = [

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Erp.Core.Application.Organization;
 using Erp.Core.Contracts;
 using FluentValidation;
 
@@ -224,9 +225,10 @@ public interface ITradeNomenclatureStore
 
     Task ApplyImportAsync(int batchId, int userId, CancellationToken ct);
 
-    Task SetVariantCnCodeAsync(int variantId, string? cnCode, int userId, CancellationToken ct);
+    /// <summary>Schimba codul si intoarce articolul variantei.</summary>
+    Task<int> SetVariantCnCodeAsync(int variantId, string? cnCode, int userId, CancellationToken ct);
 
-    Task<IReadOnlyList<CnReviewRowDto>> ListCnReviewAsync(CancellationToken ct);
+    Task<IReadOnlyList<CnReviewRowDto>> ListCnReviewAsync(int userId, int companyId, CancellationToken ct);
 }
 
 [Module("Core")]
@@ -424,19 +426,23 @@ internal sealed class SetItemVariantCnCodeValidator : AbstractValidator<SetItemV
             .WithMessage("Codul NC8 are 8 cifre.");
 }
 
-internal sealed class SetItemVariantCnCodeHandler(ITradeNomenclatureStore store, ICurrentContext context, IAuditScope audit)
+internal sealed class SetItemVariantCnCodeHandler(ITradeNomenclatureStore store, IOwnerAccess owners, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SetItemVariantCnCode, int>
 {
     public async Task<int> Handle(SetItemVariantCnCode request, CancellationToken cancellationToken)
     {
         var code = string.IsNullOrWhiteSpace(request.CnCode) ? null : request.CnCode.Replace(" ", string.Empty, StringComparison.Ordinal);
-        await store.SetVariantCnCodeAsync(request.VariantId, code, context.UserId, cancellationToken).ConfigureAwait(false);
+        // Proprietarul articolului (3.4) se verifica dupa ce procedura afla articolul variantei; refuzul anuleaza tranzactia comenzii.
+        var itemId = await store.SetVariantCnCodeAsync(request.VariantId, code, context.UserId, cancellationToken).ConfigureAwait(false);
+        await owners.EnsureManageAsync(OwnedEntities.Item, itemId, null, CorePermissions.ItemManage, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.ItemVariant", request.VariantId, new { CnCode = code });
         return 1;
     }
 }
 
-internal sealed class ListCnCodesToReviewHandler(ITradeNomenclatureStore store) : IQueryHandler<ListCnCodesToReview, IReadOnlyList<CnReviewRowDto>>
+internal sealed class ListCnCodesToReviewHandler(ITradeNomenclatureStore store, ICurrentContext context)
+    : IQueryHandler<ListCnCodesToReview, IReadOnlyList<CnReviewRowDto>>
 {
-    public Task<IReadOnlyList<CnReviewRowDto>> Handle(ListCnCodesToReview request, CancellationToken cancellationToken) => store.ListCnReviewAsync(cancellationToken);
+    public Task<IReadOnlyList<CnReviewRowDto>> Handle(ListCnCodesToReview request, CancellationToken cancellationToken) =>
+        store.ListCnReviewAsync(context.UserId, context.CompanyId, cancellationToken);
 }

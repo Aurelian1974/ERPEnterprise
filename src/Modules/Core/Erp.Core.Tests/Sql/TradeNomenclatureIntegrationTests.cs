@@ -146,6 +146,13 @@ public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase 
         var trafo = review.Single(r => r.ItemId == transformer);
         Assert.Equal((2, "85044084,85044087"), (trafo.Reason, trafo.ProposedCodes));
         Assert.DoesNotContain(review, r => r.ItemId == graphite);
+        // Lista arata doar articolele vizibile in firma din antet: fara drept in firma, nici cele comune.
+        await using (var connection = new SqlConnection(database.ConnectionString))
+        {
+            var foreign = await connection.QueryAsync<int>("EXEC core.usp_CnCode_ReviewList @UserId = @user, @CompanyId = -1;",
+                new { user = database.AdminId });
+            Assert.DoesNotContain(transformer, foreign);
+        }
 
         var tobacco = await Send(new SearchCnCodes("24011035", null));
         Assert.StartsWith("Tutunuri uscate natural", Assert.Single(tobacco).NameRo, StringComparison.Ordinal);
@@ -170,6 +177,21 @@ public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase 
         await Send(new SetItemVariantCnCode(variant.Id, "3919 10 19"));
         var effective = (await query.GetEffectiveCnCodesAsync([variant.Id], Ct))[variant.Id];
         Assert.Equal(("39191019", true), (effective.CnCode, effective.IsValid));
+
+        // Articolul altei firme: codul variantei nu se schimba din firma curenta (proprietarul, 3.4), iar modificarea se anuleaza.
+        await using (var connection = new SqlConnection(database.ConnectionString))
+        {
+            await connection.ExecuteAsync("""
+                INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
+                    DefaultPrecisionPolicyId, IncludeInConsolidation, IsActive, CreatedBy)
+                SELECT N'NC8B', N'Firma NC8 B', N'14399840', 1, 0, N'J40/1235/2015', N'Str. 2', N'București', N'B', 'RO', Id, 1, 1, 1
+                FROM core.PrecisionPolicy WHERE Code = N'STANDARD';
+                UPDATE core.Item SET OwnerCompanyId = SCOPE_IDENTITY() WHERE Id = @item;
+                """, new { item = item.Id });
+        }
+
+        await Assert.ThrowsAsync<ErpException>(() => Send(new SetItemVariantCnCode(variant.Id, null)));
+        Assert.Equal("39191019", (await query.GetEffectiveCnCodesAsync([variant.Id], Ct))[variant.Id].CnCode);
         Assert.True(await query.IsValidCnCodeAsync("39191019", new DateOnly(2026, 11, 20), Ct));
         Assert.False(await query.IsValidCnCodeAsync("39191099", new DateOnly(2026, 11, 20), Ct));
 

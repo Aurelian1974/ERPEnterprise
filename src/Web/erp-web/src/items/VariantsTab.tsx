@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { itemKeys } from './itemApi';
@@ -31,7 +32,8 @@ export function VariantsTab({ itemId, canManage, active }: { readonly itemId: nu
 
   if (attributes.data === undefined || variants.data === undefined) {
     const failed = attributes.error ?? variants.error;
-    return failed !== null ? <ErrorBanner message={problem(failed)} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return failed !== null
+      ? <LoadError message={problem(failed)} onRetry={() => { void attributes.refetch(); void variants.refetch(); }} /> : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   const used = new Set(variants.data.attributeIds);
   // Dupa prima generare, variantele noi folosesc aceleasi atribute.

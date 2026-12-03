@@ -4,7 +4,8 @@ CREATE OR ALTER PROCEDURE core.usp_ItemVariant_SetCnCode
     @UserId    int
 AS
 BEGIN
-    -- Codul NC8 propriu al variantei (02.04 A6 3.6); gol = codul articolului. Doar coduri NC8 in vigoare (50051).
+    -- Codul NC8 propriu al variantei (02.04 A6 3.6); gol = codul articolului. Doar coduri NC8 in vigoare (50051). Intoarce articolul
+    -- variantei: comanda verifica proprietarul lui in aceeasi tranzactie (o varianta a unui articol nevazut se anuleaza).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -14,4 +15,6 @@ BEGIN
     UPDATE core.ItemVariant SET CnCode = @CnCode, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @VariantId;
     IF @@ROWCOUNT = 0
         THROW 50027, N'Varianta nu există.', 1;
+
+    SELECT ItemId FROM core.ItemVariant WHERE Id = @VariantId;
 END;

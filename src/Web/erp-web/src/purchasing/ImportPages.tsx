@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -363,9 +364,9 @@ export function CnCodesPage() {
           <input aria-label={t('nomen.cn.search')} placeholder={t('nomen.cn.search')} value={query} onChange={(e) => { setQuery(e.target.value); setParent(''); }} />
           {parent !== '' && <button type="button" className="btn" onClick={() => setParent('')}>{t('nomen.cn.root')}</button>}
         </div>
-        {codes.isError && <ErrorBanner message={problemText(codes.error)} />}
+        {codes.isError && <LoadError message={problemText(codes.error)} onRetry={() => void codes.refetch()} />}
         <table className="grid compact">
-          <thead><tr><th>{t('nomen.cn.code')}</th><th>{t('nomen.cn.name')}</th><th>{t('nomen.cn.su')}</th></tr></thead>
+          <thead><tr><th scope="col">{t('nomen.cn.code')}</th><th scope="col">{t('nomen.cn.name')}</th><th scope="col">{t('nomen.cn.su')}</th></tr></thead>
           <tbody>
             {(codes.data ?? []).map((c) => (
               <tr key={c.key}>
@@ -380,8 +381,9 @@ export function CnCodesPage() {
       </section>
       <section className="card">
         <h2>{t('nomen.cn.review')}</h2>
+        {review.isError && <LoadError message={problemText(review.error)} onRetry={() => void review.refetch()} />}
         <table className="grid compact">
-          <thead><tr><th>{t('nomen.cn.item')}</th><th>{t('nomen.cn.code')}</th><th>{t('nomen.cn.reason')}</th><th>{t('nomen.cn.proposed')}</th></tr></thead>
+          <thead><tr><th scope="col">{t('nomen.cn.item')}</th><th scope="col">{t('nomen.cn.code')}</th><th scope="col">{t('nomen.cn.reason')}</th><th scope="col">{t('nomen.cn.proposed')}</th></tr></thead>
           <tbody>
             {(review.data ?? []).map((r) => (
               <tr key={`${r.itemId}-${r.variantId ?? 0}`}>
@@ -426,6 +428,7 @@ export function NomenclatureImportPage() {
             }} />
         </div>
       </section>
+      {batch.isError && <LoadError message={problemText(batch.error)} onRetry={() => void batch.refetch()} />}
       {batch.data !== undefined && (
         <section className="card">
           <h2>{t('nomen.ins.batch', { file: batch.data.fileName, year: String(batch.data.year) })}</h2>
@@ -464,7 +467,11 @@ export function NomenclatureImportPage() {
           </table>
           {batch.data.status === 1 && (
             <div className="actions">
-              <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => importApi.applyNomenclatures(batch.data.id), t('nomen.ins.applied'))}>
+              <button type="button" className="btn primary" disabled={busy} onClick={() => {
+                  if (window.confirm(t('nomen.ins.applyConfirm'))) {
+                    void run(() => importApi.applyNomenclatures(batch.data.id), t('nomen.ins.applied'));
+                  }
+                }}>
                 {t('nomen.ins.apply')}</button>
             </div>
           )}
@@ -485,10 +492,12 @@ export function TradeNomenclaturesPage() {
       <div className="crumb">{t('menu.config')} › {t('menu.tradeNomenclatures')}</div>
       <div className="head"><h1>{t('menu.tradeNomenclatures')}</h1><Link className="btn" to="/configurare/nomenclatoare/import-ins">{t('menu.insImport')}</Link></div>
       {error !== undefined && <ErrorBanner message={error} />}
+      {data.isError && <LoadError message={problemText(data.error)} onRetry={() => void data.refetch()} />}
+      {data.isLoading && <p className="muted" role="status">{t('app.loading')}</p>}
       <section className="card">
         <h2>{t('nomen.trade.deliveryTerms')}</h2>
         <table className="grid compact">
-          <thead><tr><th>{t('nomen.cn.code')}</th><th>{t('nomen.cn.name')}</th><th>{t('nomen.trade.carriage')}</th><th>{t('nomen.trade.insurance')}</th></tr></thead>
+          <thead><tr><th scope="col">{t('nomen.cn.code')}</th><th scope="col">{t('nomen.cn.name')}</th><th scope="col">{t('nomen.trade.carriage')}</th><th scope="col">{t('nomen.trade.insurance')}</th></tr></thead>
           <tbody>
             {(data.data?.deliveryTerms ?? []).map((d) => (
               <tr key={d.code}>

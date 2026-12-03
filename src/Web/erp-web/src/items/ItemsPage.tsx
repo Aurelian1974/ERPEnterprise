@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { downloadFile } from '../api/download';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner, FieldIdPrefix, SelectField, SwitchField, TextField, type Option } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, required } from '../components/forms';
@@ -112,7 +113,9 @@ export function ItemsPage() {
   }
 
   if (lookups.data === undefined) {
-    return <div className="page" role="status">{lookups.isError ? t('app.loadError') : t('app.loading')}</div>;
+    return lookups.isError
+      ? <div className="page"><LoadError message={t('app.loadError')} onRetry={() => void lookups.refetch()} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
   const data = list.data;
   const groups = lookups.data.groups;
@@ -325,7 +328,9 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
   const history = useItemHistory(itemId, tab === 'history');
 
   if (item.data === undefined) {
-    return <p role="status">{item.isError ? item.error.message : t('app.loading')}</p>;
+    return item.isError
+      ? <LoadError message={item.error.message} onRetry={() => void item.refetch()} />
+      : <p role="status">{t('app.loading')}</p>;
   }
   const data = item.data;
   const tabs: [ItemTab, string][] = [

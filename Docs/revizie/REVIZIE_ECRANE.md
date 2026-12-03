@@ -85,11 +85,11 @@ Pagini Razor din `Erp.Auth` (nu sunt rute React), adăugate la 2026-12-03; texte
 
 | ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
 |---|---|---|---|---|---|---|---|
-| NOM-01 | Parteneri | `/nomenclatoare/parteneri` | [PartnersPage](../../src/Web/erp-web/src/partners/PartnersPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| NOM-02 | Coduri NC8 | `/configurare/nomenclatoare/nc8` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| NOM-03 | Import nomenclatoare INS | `/configurare/nomenclatoare/import-ins` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| NOM-04 | Nomenclatoare comerț exterior | `/configurare/nomenclatoare/comert-exterior` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| NOM-05 | Articole | `/nomenclatoare/articole` | [ItemsPage](../../src/Web/erp-web/src/items/ItemsPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| NOM-01 | Parteneri | `/nomenclatoare/parteneri` | [PartnersPage](../../src/Web/erp-web/src/partners/PartnersPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/NOM-01.md) |
+| NOM-02 | Coduri NC8 | `/configurare/nomenclatoare/nc8` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/NOM-02.md) |
+| NOM-03 | Import nomenclatoare INS | `/configurare/nomenclatoare/import-ins` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/NOM-03.md) |
+| NOM-04 | Nomenclatoare comerț exterior | `/configurare/nomenclatoare/comert-exterior` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/NOM-04.md) |
+| NOM-05 | Articole | `/nomenclatoare/articole` | [ItemsPage](../../src/Web/erp-web/src/items/ItemsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/NOM-05.md) |
 
 <a id="stc"></a>
 ## STC — Stocuri
