@@ -78,7 +78,7 @@ else
         </div>
         <div class="stp">@T["Setup2fa.Step3"]</div>
         <p class="small">@T["Setup2fa.CodesLater"]</p>
-        <button type="submit" class="btn primary" style="margin-top:18px">@T["Setup2fa.Submit"]</button>
+        <button type="submit" class="btn primary" style="margin-top:18px" data-busy="@T["Login.Submitting"]">@T["Setup2fa.Submit"]</button>
     </form>
     <form method="post" asp-page="/Account/Logout"><p class="help"><button type="submit" class="link-btn">@T["Common.SignOut"]</button></p></form>
 }
@@ -96,7 +96,8 @@ else
             link.href = URL.createObjectURL(blob);
             link.download = 'erp-coduri-rezerva.txt';
             link.click();
-            URL.revokeObjectURL(link.href);
+            // Revocarea imediată poate anula descărcarea în unele browsere.
+            setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
         });
     })();
 </script>

@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
-using QRCoder;
 
 namespace Erp.Auth.Web;
 
@@ -40,7 +39,7 @@ public static class TwoFactorApi
         return endpoints;
     }
 
-    private static async Task<TwoFactorStatusDto> StatusAsync(HttpContext http, UserManager<UserAccount> users, SignInManager<UserAccount> signIn)
+    private static async Task<TwoFactorStatusDto> StatusAsync(HttpContext http, UserManager<UserAccount> users, AccountFlow flow)
     {
         var user = await CurrentAsync(http, users);
         if (user.TwoFactorEnabled)
@@ -48,23 +47,12 @@ public static class TwoFactorApi
             return new TwoFactorStatusDto(true, user.TwoFactorRequired, null, null);
         }
 
-        var key = await users.GetAuthenticatorKeyAsync(user);
-        if (string.IsNullOrEmpty(key))
-        {
-            await users.ResetAuthenticatorKeyAsync(user);
-            await signIn.RefreshSignInAsync(user);
-            key = await users.GetAuthenticatorKeyAsync(user);
-        }
-
-        var uri = $"otpauth://totp/{Uri.EscapeDataString(TwoFactorModel.Issuer)}:{Uri.EscapeDataString(user.UserName)}?secret={key}&issuer={Uri.EscapeDataString(TwoFactorModel.Issuer)}&digits=6";
-        using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(uri, QRCodeGenerator.ECCLevel.Q);
-        var qr = new SvgQRCode(data).GetGraphic(4, "#0b1f3a", "#ffffff", drawQuietZones: false);
-        return new TwoFactorStatusDto(false, user.TwoFactorRequired, string.Join(' ', key!.Chunk(4).Select(chunk => new string(chunk))), qr);
+        var setup = await flow.AuthenticatorSetupAsync(user);
+        return new TwoFactorStatusDto(false, user.TwoFactorRequired, setup.SharedKey, setup.QrSvg);
     }
 
     private static async Task<RecoveryCodesDto> EnableAsync(EnableTwoFactorRequest request, HttpContext http, UserManager<UserAccount> users,
-        SignInManager<UserAccount> signIn, IStringLocalizer<AccountText> text, AccountFlow flow, AuthSessionStore sessions)
+        SignInManager<UserAccount> signIn, IStringLocalizer<AccountText> text, AccountFlow flow)
     {
         var user = await CurrentAsync(http, users);
         if (user.TwoFactorEnabled)
@@ -72,9 +60,9 @@ public static class TwoFactorApi
             throw new ErpException(ErpErrorKind.Conflict, "IDS_TWO_FACTOR_ALREADY_ENABLED", text["Setup2fa.AlreadyEnabled"]);
         }
 
-        await RequirePasswordAsync(signIn, flow, sessions, user, request.Password, text);
-        var code = request.Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
-        if (!await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
+        await RequirePasswordAsync(flow, user, request.Password, text);
+        var code = AccountFlow.NormalizeCode(request.Code);
+        if (!AccountFlow.IsTotpFormat(code) || !await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
         {
             throw new ErpException(ErpErrorKind.Validation, InvalidCode, text["Setup2fa.Invalid"]);
         }
@@ -86,7 +74,7 @@ public static class TwoFactorApi
     }
 
     private static async Task<IResult> DisableAsync(DisableTwoFactorRequest request, HttpContext http, UserManager<UserAccount> users,
-        SignInManager<UserAccount> signIn, IStringLocalizer<AccountText> text, ILoggerFactory loggers, AccountFlow flow, AuthSessionStore sessions)
+        SignInManager<UserAccount> signIn, IStringLocalizer<AccountText> text, ILoggerFactory loggers, AccountFlow flow)
     {
         var user = await CurrentAsync(http, users);
         if (!user.TwoFactorEnabled || user.TwoFactorRequired)
@@ -94,7 +82,7 @@ public static class TwoFactorApi
             throw new ErpException(ErpErrorKind.Forbidden, DisableRefused, text["Setup2fa.DisableRefused"]);
         }
 
-        await RequirePasswordAsync(signIn, flow, sessions, user, request.Password, text);
+        await RequirePasswordAsync(flow, user, request.Password, text);
         await users.SetTwoFactorEnabledAsync(user, false);
         await users.ResetAuthenticatorKeyAsync(user);
         await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
@@ -106,28 +94,15 @@ public static class TwoFactorApi
     private static async Task<UserAccount> CurrentAsync(HttpContext http, UserManager<UserAccount> users) =>
         await users.GetUserAsync(http.User) ?? throw new ErpException(ErpErrorKind.Unauthenticated, "IDS_UNAUTHENTICATED", "Autentificați-vă.");
 
-    /// <summary>
-    /// Parola contului, cu aceeasi blocare ca la autentificare (revizia GEN-02, 03.12.2026): altfel, dintr-o sesiune lasata deschisa,
-    /// parola se putea ghici fara limita. La blocare se revoca toate sesiunile contului (si o sesiune furata), incercarea intra in jurnal si administratorul e anuntat (outbox).
-    /// </summary>
-    private static async Task RequirePasswordAsync(SignInManager<UserAccount> signIn, AccountFlow flow, AuthSessionStore sessions, UserAccount user, string password,
-        IStringLocalizer<AccountText> text)
+    /// <summary>Parola contului, cu aceeasi blocare ca la autentificare (revizia GEN-02): vezi <see cref="AccountFlow.CheckPasswordAsync"/>.</summary>
+    private static async Task RequirePasswordAsync(AccountFlow flow, UserAccount user, string password, IStringLocalizer<AccountText> text)
     {
-        var wasLocked = await flow.IsLockedOutAsync(user);
-        var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
-        if (result.Succeeded)
+        switch (await flow.CheckPasswordAsync(user, password))
         {
-            return;
+            case PasswordCheck.LockedOut:
+                throw new ErpException(ErpErrorKind.Unauthenticated, LockedOut, text["Setup2fa.LockedOut"]);
+            case PasswordCheck.Wrong:
+                throw new ErpException(ErpErrorKind.Validation, WrongPassword, text["Setup2fa.DisableWrongPassword"]);
         }
-
-        if (result.IsLockedOut)
-        {
-            await flow.RecordAsync(user.UserName, user, success: false, LoginFailures.LockedOut, lockedOut: !wasLocked);
-            await sessions.RevokeAllAsync(user.Id, CancellationToken.None);
-            await signIn.SignOutAsync();
-            throw new ErpException(ErpErrorKind.Unauthenticated, LockedOut, text["Setup2fa.LockedOut"]);
-        }
-
-        throw new ErpException(ErpErrorKind.Validation, WrongPassword, text["Setup2fa.DisableWrongPassword"]);
     }
 }

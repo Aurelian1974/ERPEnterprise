@@ -58,7 +58,27 @@ public class SqlServerTestServer
         SaPassword = builder.Password;
     }
 
-    public ValueTask StopAsync() => container?.DisposeAsync() ?? ValueTask.CompletedTask;
+    public async ValueTask StopAsync()
+    {
+        if (container is not null)
+        {
+            await container.DisposeAsync();
+            return;
+        }
+
+        // Pe un server existent backup-ul sablonului nu ramane in urma (xp_delete_file sterge doar backup-uri).
+        if (template is { } done)
+        {
+            try
+            {
+                await ExecuteAsync($"EXEC master.dbo.xp_delete_file 0, N'{done.Backup}';");
+            }
+            catch (SqlException)
+            {
+                // Un fisier ramas nu strica nimic: rularea urmatoare are alt nume.
+            }
+        }
+    }
 
     /// <summary>Tinta operatorului; in container autentificarea e SQL (vezi <see cref="Credentials"/>), altfel Windows.</summary>
     public SqlTarget Target(string database) => new(Server, database, "IT", TrustServerCertificate: true);
@@ -101,17 +121,77 @@ public class SqlServerTestServer
         await command.ExecuteNonQueryAsync();
     }
 
+    private readonly SemaphoreSlim templateLock = new(1, 1);
+    private (string Backup, string DataFile, string LogFile)? template;
+
     /// <summary>
     /// Baza ERP completa, cu aceiasi pasi ca installer-ul (I-06, I-07, I-09…I-11): baza case sensitive, bootstrap,
     /// migratiile, obiectele programabile si datele livrate din depozit. Intoarce sirul de conexiune ca sa.
+    /// Baza se construieste o singura data pe proces (sablonul, pastrat ca backup), apoi fiecare apel o restaureaza sub numele cerut:
+    /// 1–2 s in loc de ~10 s pentru cele peste 1.000 de scripturi (durata CI-ului de integrare SQL, 03.12.2026). Fiecare clasa de
+    /// teste are in continuare baza ei; ErpInstallId se regenereaza, ca la o instalare noua.
     /// </summary>
     public async Task<string> CreateErpDatabaseAsync(string database, CancellationToken ct)
     {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(database, "^ERP_IT_[A-Z0-9_]+$"))
+        {
+            throw new InvalidOperationException($"Bazele de test se numesc ERP_IT_*, nu {database}.");
+        }
+
         if (externalServer is not null)
         {
             await DropTestDatabaseAsync(database);
         }
 
+        var (backup, dataFile, logFile) = await TemplateAsync(ct);
+        var dataPath = await ScalarAsync("SELECT CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS nvarchar(260));");
+        var logPath = await ScalarAsync("SELECT CAST(SERVERPROPERTY('InstanceDefaultLogPath') AS nvarchar(260));");
+        await ExecuteAsync($"""
+            RESTORE DATABASE [{database}] FROM DISK = N'{backup}'
+            WITH MOVE N'{dataFile}' TO N'{dataPath}{database}.mdf', MOVE N'{logFile}' TO N'{logPath}{database}_log.ldf', RECOVERY, REPLACE;
+            """);
+        await ExecuteAsync($"EXEC sys.sp_updateextendedproperty @name = N'ErpInstallId', @value = N'{Guid.NewGuid()}';", database);
+        return ConnectionString(database);
+    }
+
+    private async Task<(string Backup, string DataFile, string LogFile)> TemplateAsync(CancellationToken ct)
+    {
+        await templateLock.WaitAsync(ct);
+        try
+        {
+            if (template is { } ready)
+            {
+                return ready;
+            }
+
+            var name = "ERP_IT_TPL_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+            await BuildErpDatabaseAsync(name, ct);
+            var backupFolder = await ScalarAsync("SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(260));");
+            var separator = backupFolder.Contains('/', StringComparison.Ordinal) ? '/' : '\\';
+            var backup = backupFolder.TrimEnd('/', '\\') + separator + name + ".bak";
+            var dataFile = await ScalarAsync($"SELECT name FROM sys.master_files WHERE database_id = DB_ID(N'{name}') AND type = 0;");
+            var logFile = await ScalarAsync($"SELECT name FROM sys.master_files WHERE database_id = DB_ID(N'{name}') AND type = 1;");
+            await ExecuteAsync($"BACKUP DATABASE [{name}] TO DISK = N'{backup}' WITH COPY_ONLY, INIT, FORMAT;");
+            await DropTestDatabaseAsync(name);
+            template = (backup, dataFile, logFile);
+            return template.Value;
+        }
+        finally
+        {
+            templateLock.Release();
+        }
+    }
+
+    private async Task<string> ScalarAsync(string sql)
+    {
+        await using var connection = new SqlConnection(ConnectionString("master"));
+        await connection.OpenAsync();
+        await using var command = new SqlCommand(sql, connection);
+        return (string)(await command.ExecuteScalarAsync())!;
+    }
+
+    private async Task BuildErpDatabaseAsync(string database, CancellationToken ct)
+    {
         var sql = Operator();
         await new DatabaseCreator(sql).CreateAsync(new DatabaseCreateOptions(database, "IT", Guid.NewGuid(), null, null, 256, 256), ct);
         await new BootstrapRunner(sql).RunAsync(database, TestPaths.BootstrapDirectory(), ct);
@@ -122,7 +202,6 @@ public class SqlServerTestServer
         runner.RunMigrations(connectionString, scripts);
         runner.RunProgrammability(connectionString, scripts);
         runner.RunSeed(connectionString, scripts);
-        return connectionString;
     }
 
     /// <summary>

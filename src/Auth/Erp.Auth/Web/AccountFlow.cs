@@ -1,18 +1,44 @@
 using Erp.Auth.Data;
+using Erp.Auth.Identity;
 using Erp.Core.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Options;
+using QRCoder;
 
 namespace Erp.Auth.Web;
 
+/// <summary>Rezultatul verificarii parolei contului dintr-o sesiune deschisa.</summary>
+public enum PasswordCheck
+{
+    Ok,
+    Wrong,
+
+    /// <summary>Contul s-a blocat: sesiunile au fost revocate si utilizatorul a iesit.</summary>
+    LockedOut,
+}
+
+/// <summary>Cheia TOTP pentru afisare: grupata cate 4 caractere si codul QR (SVG) pentru aplicatia de autentificare.</summary>
+public sealed record AuthenticatorSetup(string SharedKey, string QrSvg);
+
 /// <summary>
-/// Fluxul comun al paginilor /account/*: jurnalul incercarilor (core.LoginEvent, cu UtilizatorBlocat in outbox la blocare)
-/// si pasul urmator dupa autentificare (parola de schimbat, 2FA de activat, apoi aplicatia).
+/// Fluxul comun al paginilor /account/* si al API-ului 2FA: jurnalul incercarilor (core.LoginEvent, cu UtilizatorBlocat in
+/// outbox la blocare), verificarea parolei cu blocare, mesajul de blocare si pasul urmator dupa autentificare.
 /// </summary>
-public sealed class AccountFlow(AuthSessionStore sessions, ICurrentContext context, IHttpContextAccessor http, UserManager<UserAccount> users)
+public sealed class AccountFlow(
+    AuthSessionStore sessions,
+    ICurrentContext context,
+    IHttpContextAccessor http,
+    UserManager<UserAccount> users,
+    SignInManager<UserAccount> signIn,
+    IOptions<AuthOptions> options,
+    TimeProvider clock,
+    IStringLocalizer<AccountText> text)
 {
     public const string HomePath = "/";
+    public const string Issuer = "ERP";
 
     public Task RecordAsync(string userName, UserAccount? user, bool success, string? failureReason, bool lockedOut)
     {
@@ -22,6 +48,47 @@ public sealed class AccountFlow(AuthSessionStore sessions, ICurrentContext conte
     }
 
     public async Task<bool> IsLockedOutAsync(UserAccount? user) => user is not null && await users.IsLockedOutAsync(user);
+
+    /// <summary>
+    /// Parola contului cerută într-o sesiune deschisă (activarea / dezactivarea 2FA, schimbarea parolei), cu aceeași blocare ca la
+    /// autentificare (reviziile GEN-02, AUTH-03, AUTH-04): altfel, dintr-o sesiune lăsată deschisă, parola se putea ghici fără limită.
+    /// La blocare: toate sesiunile contului se revocă (și o sesiune furată), încercarea intră în jurnal, administratorul e anunțat
+    /// (outbox) și utilizatorul iese.
+    /// </summary>
+    public async Task<PasswordCheck> CheckPasswordAsync(UserAccount user, string? password)
+    {
+        var wasLocked = await IsLockedOutAsync(user);
+        var result = await signIn.CheckPasswordSignInAsync(user, password ?? string.Empty, lockoutOnFailure: true);
+        if (result.Succeeded)
+        {
+            return PasswordCheck.Ok;
+        }
+
+        if (!result.IsLockedOut)
+        {
+            return PasswordCheck.Wrong;
+        }
+
+        await RecordAsync(user.UserName, user, success: false, LoginFailures.LockedOut, lockedOut: !wasLocked);
+        await sessions.RevokeAllAsync(user.Id, CancellationToken.None);
+        await signIn.SignOutAsync();
+        return PasswordCheck.LockedOut;
+    }
+
+    /// <summary>Mesajul de cont blocat, cu minutele rămase (blocarea poate fi început mai devreme), nu durata configurată.</summary>
+    public async Task<string> LockedOutMessageAsync(UserAccount? user)
+    {
+        var lockoutEnd = user is null ? null : await users.GetLockoutEndDateAsync(user);
+        return text["Login.LockedOut", Minutes(RemainingLockoutMinutes(lockoutEnd, clock.GetUtcNow(), options.Value.LockoutMinutes))];
+    }
+
+    /// <summary>„un minut”, „5 minute”, „20 de minute”: în română, „de” apare de la 20 în sus (și la sute, mii).</summary>
+    public string Minutes(int minutes) => text[MinutesKey(minutes), minutes];
+
+    internal static string MinutesKey(int minutes) =>
+        minutes == 1 ? "Common.MinuteOne"
+        : minutes % 100 is 0 or >= 20 ? "Common.MinutesMany"
+        : "Common.MinutesFew";
 
     /// <summary>Unde merge utilizatorul dupa autentificare: pasii obligatorii au prioritate fata de returnUrl.</summary>
     public static string NextStep(UserAccount user, string? returnUrl, IUrlHelper url) =>
@@ -42,4 +109,32 @@ public sealed class AccountFlow(AuthSessionStore sessions, ICurrentContext conte
         !string.IsNullOrEmpty(returnUrl) && url.IsLocalUrl(returnUrl) && !returnUrl.StartsWith("/account", StringComparison.OrdinalIgnoreCase)
             ? returnUrl
             : HomePath;
+
+    /// <summary>Codul TOTP fără spațiile și cratimele scrise de utilizator.</summary>
+    public static string NormalizeCode(string? code) =>
+        (code ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal).Trim();
+
+    /// <summary>Un cod TOTP are exact 6 cifre; altceva nu se trimite la verificare (nu consumă o încercare).</summary>
+    public static bool IsTotpFormat(string code) => code.Length == 6 && code.All(char.IsAsciiDigit);
+
+    /// <summary>
+    /// Cheia TOTP a contului (creată la prima cerere și păstrată până la confirmare, ca să nu se schimbe între afișare și
+    /// verificare), cu codul QR pentru aplicația de autentificare. Comună paginii /account/2fa și API-ului din „Contul meu”.
+    /// </summary>
+    public async Task<AuthenticatorSetup> AuthenticatorSetupAsync(UserAccount user)
+    {
+        var key = await users.GetAuthenticatorKeyAsync(user);
+        if (string.IsNullOrEmpty(key))
+        {
+            await users.ResetAuthenticatorKeyAsync(user);
+            await signIn.RefreshSignInAsync(user);
+            key = await users.GetAuthenticatorKeyAsync(user);
+        }
+
+        var uri = $"otpauth://totp/{Uri.EscapeDataString(Issuer)}:{Uri.EscapeDataString(user.UserName)}?secret={key}&issuer={Uri.EscapeDataString(Issuer)}&digits=6";
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(uri, QRCodeGenerator.ECCLevel.Q);
+        var qr = new SvgQRCode(data).GetGraphic(4, "#0b1f3a", "#ffffff", drawQuietZones: false);
+        return new AuthenticatorSetup(string.Join(' ', key!.Chunk(4).Select(chunk => new string(chunk))), qr);
+    }
 }

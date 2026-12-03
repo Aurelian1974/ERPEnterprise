@@ -58,7 +58,7 @@ public sealed class AuthDatabase(SqlServerFixture sql) : IAsyncLifetime
         var admin = await new InitialAdminCreator(sql.Operator())
             .CreateAsync(connection, new InitialAdminRequest("administrator", "Administrator ERP", null, "test", "IT"), CancellationToken.None);
         AdminTemporaryPassword = admin.TemporaryPassword!;
-        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it" })
+        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it" })
         {
             await CreateUserAsync(connection, user);
         }
@@ -161,11 +161,17 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         Assert.Equal("/account/login?Message=signedout", logout.Headers.Location?.OriginalString);
         var withTwoFactor = await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "Administrator", ["Password"] = newPassword });
         Assert.StartsWith("/account/login-2fa", withTwoFactor.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        // Un cod care nu are 6 cifre nu consumă o încercare.
+        var malformed = await browser.PostFormAsync("/account/login-2fa", "/account/login-2fa", new() { ["Code"] = "12-34" });
+        Assert.Contains("are 6 cifre", await malformed.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(0, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM ids.UserAccount WHERE UserName = N'administrator';"));
         var recovered = await browser.PostFormAsync("/account/login-2fa?UseRecoveryCode=true", "/account/login-2fa?UseRecoveryCode=true",
             new() { ["Code"] = recoveryCodes[0].ToLowerInvariant(), ["UseRecoveryCode"] = "true" });
         Assert.Equal("/", recovered.Headers.Location?.OriginalString);
 
-        await browser.PostFormAsync("/account/logout", "/account/login", []);
+        // Autentificat, /account/login trimite în aplicație; formularul de ieșire e pe /account/password.
+        Assert.Equal("/", (await browser.GetAsync("/account/login")).Headers.Location?.OriginalString);
+        await browser.PostFormAsync("/account/logout", "/account/password", []);
         await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "administrator", ["Password"] = newPassword });
         var reusedCode = await browser.PostFormAsync("/account/login-2fa?UseRecoveryCode=true", "/account/login-2fa?UseRecoveryCode=true",
             new() { ["Code"] = recoveryCodes[0], ["UseRecoveryCode"] = "true" });
@@ -262,6 +268,37 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
         Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserAccount WHERE UserName = N'parola2fa.it' AND LockoutEndAt > SYSUTCDATETIME();"));
         Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Auth.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'parola2fa.it';"));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task Wrong_current_passwords_on_the_password_page_lock_the_account_and_close_the_session()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString, validateEveryRequest: true);
+        var browser = host.Browser();
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "parolacurenta.it", ["Password"] = AuthDatabase.UserPassword });
+
+        Task<HttpResponseMessage> ChangeAsync(string current) => browser.PostFormAsync("/account/password", "/account/password",
+            new() { ["CurrentPassword"] = current, ["NewPassword"] = "Alta#Parola2026", ["ConfirmPassword"] = "Alta#Parola2026" });
+
+        for (var attempt = 1; attempt < 5; attempt++)
+        {
+            var wrong = await ChangeAsync("Gresita#" + attempt + "xyz");
+            Assert.Equal(HttpStatusCode.OK, wrong.StatusCode);
+            Assert.Contains("Parola curentă nu este corectă.", await wrong.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        }
+
+        var locked = await ChangeAsync("Gresita#5xyz");
+        Assert.Equal("/account/login?Message=locked", locked.Headers.Location?.OriginalString);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
+        Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserSession s JOIN ids.UserAccount a ON a.Id = s.UserAccountId WHERE a.UserName = N'parolacurenta.it' AND s.RevokedAt IS NULL;"));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserAccount WHERE UserName = N'parolacurenta.it' AND LockoutEndAt > SYSUTCDATETIME();"));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Auth.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'parolacurenta.it';"));
+
+        var message = await (await browser.GetAsync("/account/login?Message=locked")).Content.ReadAsStringAsync(Ct);
+        Assert.Contains("sesiunile au fost închise", message, StringComparison.Ordinal);
+        var relogin = await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "parolacurenta.it", ["Password"] = AuthDatabase.UserPassword });
+        Assert.Matches(@"Reîncercați peste (un minut|\d+ minute|\d+ de minute) sau", await relogin.Content.ReadAsStringAsync(Ct));
     }
 
     [Fact]

@@ -45,7 +45,10 @@
   <data name="Login.Help" xml:space="preserve"><value>Probleme la autentificare? Contactează administratorul sistemului.</value></data>
   <data name="Login.Required" xml:space="preserve"><value>Completați utilizatorul și parola.</value></data>
   <data name="Login.Invalid" xml:space="preserve"><value>Utilizatorul sau parola nu sunt corecte.</value></data>
-  <data name="Login.LockedOut" xml:space="preserve"><value>Contul este blocat temporar după prea multe încercări greșite. Reîncercați după {0} de minute sau contactați administratorul.</value></data>
+  <data name="Login.LockedOut" xml:space="preserve"><value>Contul este blocat temporar după prea multe încercări greșite. Reîncercați peste {0} sau contactați administratorul.</value></data>
+  <data name="Common.MinuteOne" xml:space="preserve"><value>un minut</value></data>
+  <data name="Common.MinutesFew" xml:space="preserve"><value>{0} minute</value></data>
+  <data name="Common.MinutesMany" xml:space="preserve"><value>{0} de minute</value></data>
   <data name="Login.NotAllowed" xml:space="preserve"><value>Contul nu este activ. Contactați administratorul.</value></data>
   <data name="Login.PasswordChanged" xml:space="preserve"><value>Parola a fost schimbată. Autentificați-vă cu parola nouă.</value></data>
   <data name="Login.SignedOut" xml:space="preserve"><value>Ați ieșit din aplicație.</value></data>
@@ -57,6 +60,8 @@
   <data name="TwoFactor.UseAuthenticator" xml:space="preserve"><value>Folosesc codul din aplicație</value></data>
   <data name="TwoFactor.Submit" xml:space="preserve"><value>Verifică</value></data>
   <data name="TwoFactor.Invalid" xml:space="preserve"><value>Codul nu este corect.</value></data>
+  <data name="TwoFactor.Required" xml:space="preserve"><value>Introduceți codul.</value></data>
+  <data name="TwoFactor.CodeFormat" xml:space="preserve"><value>Codul din aplicație are 6 cifre.</value></data>
   <data name="Flow2fa.Step1.Title" xml:space="preserve"><value>Parolă</value></data>
   <data name="Flow2fa.Step1.Text" xml:space="preserve"><value>primul pas, cel pe care îl ai deja</value></data>
   <data name="Flow2fa.Step2.Title" xml:space="preserve"><value>Cod din aplicația de pe telefon</value></data>
@@ -72,6 +77,8 @@
   <data name="Password.Submit" xml:space="preserve"><value>Salvează parola</value></data>
   <data name="Password.Mismatch" xml:space="preserve"><value>Parolele nu coincid.</value></data>
   <data name="Password.Required" xml:space="preserve"><value>Completați parola nouă și confirmarea.</value></data>
+  <data name="Password.WrongCurrent" xml:space="preserve"><value>Parola curentă nu este corectă.</value></data>
+  <data name="Password.Submitting" xml:space="preserve"><value>Se salvează…</value></data>
   <data name="Password.Help" xml:space="preserve"><value>Conturile Windows (Active Directory) își schimbă parola din Windows.</value></data>
   <data name="Rule.Length" xml:space="preserve"><value>cel puțin 12 caractere</value></data>
   <data name="Rule.Case" xml:space="preserve"><value>o literă mare și una mică</value></data>

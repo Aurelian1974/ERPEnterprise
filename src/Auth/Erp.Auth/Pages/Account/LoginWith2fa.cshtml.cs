@@ -1,12 +1,10 @@
 using Erp.Auth.Data;
-using Erp.Auth.Identity;
 using Erp.Auth.Web;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Localization;
-using Microsoft.Extensions.Options;
 
 namespace Erp.Auth.Pages.Account;
 
@@ -15,7 +13,6 @@ namespace Erp.Auth.Pages.Account;
 public sealed class LoginWith2faModel(
     SignInManager<UserAccount> signIn,
     AccountFlow flow,
-    IOptions<AuthOptions> options,
     IStringLocalizer<AccountText> text) : PageModel
 {
     [BindProperty]
@@ -43,8 +40,15 @@ public sealed class LoginWith2faModel(
             return RedirectToPage("/Account/Login");
         }
 
-        var code = Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal).Trim();
+        var code = AccountFlow.NormalizeCode(Code);
         Code = string.Empty;
+        // Un cod gol sau care nu are forma unui cod TOTP nu consumă o încercare (nu poate fi corect).
+        if (code.Length == 0 || (!UseRecoveryCode && !AccountFlow.IsTotpFormat(code)))
+        {
+            Error = text[code.Length == 0 ? "TwoFactor.Required" : "TwoFactor.CodeFormat"];
+            return Page();
+        }
+
         var wasLocked = await flow.IsLockedOutAsync(user);
         var result = UseRecoveryCode
             ? await signIn.TwoFactorRecoveryCodeSignInAsync(code)
@@ -59,7 +63,7 @@ public sealed class LoginWith2faModel(
         if (result.IsLockedOut)
         {
             await flow.RecordAsync(user.UserName, user, success: false, LoginFailures.LockedOut, lockedOut: !wasLocked);
-            Error = text["Login.LockedOut", options.Value.LockoutMinutes];
+            Error = await flow.LockedOutMessageAsync(user);
         }
         else
         {

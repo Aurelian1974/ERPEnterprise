@@ -23,12 +23,12 @@ Pagini Razor din `Erp.Auth` (nu sunt rute React), adăugate la 2026-12-03; texte
 
 | ID | Ecran | Rută | Pagină | FE | BE | SQL | Note |
 |---|---|---|---|---|---|---|---|
-| AUTH-01 | Autentificare | `/account/login` | [Login](../../src/Auth/Erp.Auth/Pages/Account/Login.cshtml) | ⬜ | ⬜ | ⬜ | |
-| AUTH-02 | Cod 2FA la autentificare | `/account/login-2fa` | [LoginWith2fa](../../src/Auth/Erp.Auth/Pages/Account/LoginWith2fa.cshtml) | ⬜ | ⬜ | ⬜ | |
-| AUTH-03 | Activarea 2FA obligatorie | `/account/2fa` | [TwoFactor](../../src/Auth/Erp.Auth/Pages/Account/TwoFactor.cshtml) | ⬜ | ⬜ | ⬜ | |
-| AUTH-04 | Schimbarea parolei | `/account/password` | [Password](../../src/Auth/Erp.Auth/Pages/Account/Password.cshtml) | ⬜ | ⬜ | ⬜ | |
-| AUTH-05 | Am uitat parola | `/account/forgot` | [Forgot](../../src/Auth/Erp.Auth/Pages/Account/Forgot.cshtml) | ⬜ | ⬜ | ⬜ | |
-| AUTH-06 | Ieșire | `/account/logout` | [Logout](../../src/Auth/Erp.Auth/Pages/Account/Logout.cshtml) | ⬜ | ⬜ | ⬜ | |
+| AUTH-01 | Autentificare | `/account/login` | [Login](../../src/Auth/Erp.Auth/Pages/Account/Login.cshtml) | ✅ | ✅ | ✅ | [fișa](ecrane/AUTH.md) |
+| AUTH-02 | Cod 2FA la autentificare | `/account/login-2fa` | [LoginWith2fa](../../src/Auth/Erp.Auth/Pages/Account/LoginWith2fa.cshtml) | ✅ | ✅ | ✅ | [fișa](ecrane/AUTH.md) |
+| AUTH-03 | Activarea 2FA obligatorie | `/account/2fa` | [TwoFactor](../../src/Auth/Erp.Auth/Pages/Account/TwoFactor.cshtml) | ✅ | ✅ | ➖ | [fișa](ecrane/AUTH.md) |
+| AUTH-04 | Schimbarea parolei | `/account/password` | [Password](../../src/Auth/Erp.Auth/Pages/Account/Password.cshtml) | ✅ | ✅ | ✅ | [fișa](ecrane/AUTH.md) |
+| AUTH-05 | Am uitat parola | `/account/forgot` | [Forgot](../../src/Auth/Erp.Auth/Pages/Account/Forgot.cshtml) | ✅ | ➖ | ➖ | [fișa](ecrane/AUTH.md) |
+| AUTH-06 | Ieșire | `/account/logout` | [Logout](../../src/Auth/Erp.Auth/Pages/Account/Logout.cshtml) | ✅ | ✅ | ✅ | [fișa](ecrane/AUTH.md) |
 
 <a id="gen"></a>
 ## GEN — Generale (acasă, cont)

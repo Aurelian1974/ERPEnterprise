@@ -1,5 +1,6 @@
 using Erp.Auth.Data;
 using Erp.Auth.Identity;
+using Erp.Auth.Web;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +21,7 @@ public sealed class PasswordModel(
     SignInManager<UserAccount> signIn,
     UserManager<UserAccount> users,
     AuthSessionStore sessions,
+    AccountFlow flow,
     IOptions<AuthOptions> options,
     IStringLocalizer<AccountText> text,
     ILogger<PasswordModel> log) : PageModel
@@ -76,6 +78,19 @@ public sealed class PasswordModel(
         {
             Errors.Add(text["Password.Mismatch"]);
             return Page();
+        }
+
+        // Parola curentă cu aceeași blocare ca la autentificare (revizia AUTH-04): ChangePasswordAsync nu numără încercările greșite.
+        if (!Forced)
+        {
+            switch (await flow.CheckPasswordAsync(user, current))
+            {
+                case PasswordCheck.LockedOut:
+                    return RedirectToPage("/Account/Login", new { Message = "locked" });
+                case PasswordCheck.Wrong:
+                    Errors.Add(text["Password.WrongCurrent"]);
+                    return Page();
+            }
         }
 
         // Indicatorul se salveaza odata cu parola noua (o singura actualizare a contului).

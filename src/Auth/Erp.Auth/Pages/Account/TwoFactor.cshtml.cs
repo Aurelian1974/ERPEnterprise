@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
-using QRCoder;
 
 namespace Erp.Auth.Pages.Account;
 
@@ -17,11 +16,11 @@ namespace Erp.Auth.Pages.Account;
 public sealed class TwoFactorModel(
     SignInManager<UserAccount> signIn,
     UserManager<UserAccount> users,
+    AccountFlow flow,
     IStringLocalizer<AccountText> text,
     ILogger<TwoFactorModel> logger) : PageModel
 {
     public const int RecoveryCodeCount = 10;
-    public const string Issuer = "ERP";
 
     [BindProperty]
     public string Code { get; set; } = string.Empty;
@@ -85,17 +84,20 @@ public sealed class TwoFactorModel(
 
         var password = Password;
         Password = string.Empty;
-        if (!await users.CheckPasswordAsync(user, password))
+        var code = AccountFlow.NormalizeCode(Code);
+        Code = string.Empty;
+        // Parola cu aceeași blocare ca la autentificare (revizia AUTH-03); la blocare sesiunea s-a închis.
+        switch (await flow.CheckPasswordAsync(user, password))
         {
-            Error = text["Setup2fa.DisableWrongPassword"];
-            Code = string.Empty;
-            await PrepareKeyAsync(user);
-            return Page();
+            case PasswordCheck.LockedOut:
+                return RedirectToPage("/Account/Login", new { Message = "locked" });
+            case PasswordCheck.Wrong:
+                Error = text["Setup2fa.DisableWrongPassword"];
+                await PrepareKeyAsync(user);
+                return Page();
         }
 
-        var code = Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
-        Code = string.Empty;
-        if (!await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
+        if (!AccountFlow.IsTotpFormat(code) || !await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
         {
             Error = text["Setup2fa.Invalid"];
             await PrepareKeyAsync(user);
@@ -136,10 +138,13 @@ public sealed class TwoFactorModel(
             return Page();
         }
 
-        if (!await users.CheckPasswordAsync(user, password))
+        switch (await flow.CheckPasswordAsync(user, password))
         {
-            Error = text["Setup2fa.DisableWrongPassword"];
-            return Page();
+            case PasswordCheck.LockedOut:
+                return RedirectToPage("/Account/Login", new { Message = "locked" });
+            case PasswordCheck.Wrong:
+                Error = text["Setup2fa.DisableWrongPassword"];
+                return Page();
         }
 
         await users.SetTwoFactorEnabledAsync(user, false);
@@ -162,18 +167,8 @@ public sealed class TwoFactorModel(
 
     private async Task PrepareKeyAsync(UserAccount user)
     {
-        var key = await users.GetAuthenticatorKeyAsync(user);
-        if (string.IsNullOrEmpty(key))
-        {
-            await users.ResetAuthenticatorKeyAsync(user);
-            await signIn.RefreshSignInAsync(user);
-            key = await users.GetAuthenticatorKeyAsync(user);
-        }
-
-        SharedKey = string.Join(' ', key!.Chunk(4).Select(chunk => new string(chunk)));
-        var uri = $"otpauth://totp/{Uri.EscapeDataString(Issuer)}:{Uri.EscapeDataString(user.UserName)}?secret={key}&issuer={Uri.EscapeDataString(Issuer)}&digits=6";
-        using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(uri, QRCodeGenerator.ECCLevel.Q);
-        QrSvg = new SvgQRCode(data).GetGraphic(4, "#0b1f3a", "#ffffff", drawQuietZones: false);
+        var setup = await flow.AuthenticatorSetupAsync(user);
+        SharedKey = setup.SharedKey;
+        QrSvg = setup.QrSvg;
     }
 }

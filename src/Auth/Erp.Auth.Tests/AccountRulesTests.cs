@@ -48,6 +48,28 @@ public sealed class AccountRulesTests
         Assert.Equal(30, AccountFlow.RemainingLockoutMinutes(null, now, 30));
     }
 
+    [Theory]
+    [InlineData(1, "Common.MinuteOne")]
+    [InlineData(2, "Common.MinutesFew")]
+    [InlineData(15, "Common.MinutesFew")]
+    [InlineData(19, "Common.MinutesFew")]
+    [InlineData(20, "Common.MinutesMany")]
+    [InlineData(30, "Common.MinutesMany")]
+    [InlineData(100, "Common.MinutesMany")]
+    [InlineData(101, "Common.MinutesFew")]
+    public void Lockout_minutes_use_the_romanian_plural(int minutes, string key) =>
+        Assert.Equal(key, AccountFlow.MinutesKey(minutes));
+
+    [Theory]
+    [InlineData("123456", true)]
+    [InlineData("123 456", true)]
+    [InlineData("12345", false)]
+    [InlineData("1234567", false)]
+    [InlineData("12a456", false)]
+    [InlineData("١٢٣٤٥٦", false)]
+    public void Totp_code_has_exactly_six_ascii_digits(string code, bool valid) =>
+        Assert.Equal(valid, AccountFlow.IsTotpFormat(AccountFlow.NormalizeCode(code)));
+
     [Fact]
     public void Recovery_codes_match_regardless_of_case_spaces_and_dashes()
     {

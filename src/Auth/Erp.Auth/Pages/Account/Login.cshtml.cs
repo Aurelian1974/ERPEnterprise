@@ -1,12 +1,10 @@
 using Erp.Auth.Data;
-using Erp.Auth.Identity;
 using Erp.Auth.Web;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Localization;
-using Microsoft.Extensions.Options;
 using SignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
 namespace Erp.Auth.Pages.Account;
@@ -20,8 +18,6 @@ public sealed class LoginModel(
     SignInManager<UserAccount> signIn,
     UserManager<UserAccount> users,
     AccountFlow flow,
-    IOptions<AuthOptions> options,
-    TimeProvider clock,
     IStringLocalizer<AccountText> text) : PageModel
 {
     [BindProperty]
@@ -36,7 +32,7 @@ public sealed class LoginModel(
     [BindProperty(SupportsGet = true)]
     public string? ReturnUrl { get; set; }
 
-    /// <summary>changed = parola schimbata, signedout = iesire.</summary>
+    /// <summary>changed = parola schimbata, signedout = iesire, locked = cont blocat dintr-o sesiune deschisa.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Message { get; set; }
 
@@ -46,11 +42,19 @@ public sealed class LoginModel(
     {
         "changed" => text["Login.PasswordChanged"].Value,
         "signedout" => text["Login.SignedOut"].Value,
+        "locked" => text["Setup2fa.LockedOut"].Value,
         _ => null,
     };
 
-    public void OnGet()
+    /// <summary>Un utilizator deja autentificat nu mai vede formularul: merge la pasul obligatoriu sau în aplicație.</summary>
+    public async Task<IActionResult> OnGetAsync()
     {
+        if (User.Identity?.IsAuthenticated == true && await users.GetUserAsync(User) is { } current)
+        {
+            return LocalRedirect(AccountFlow.NextStep(current, ReturnUrl, Url));
+        }
+
+        return Page();
     }
 
     public async Task<IActionResult> OnPostAsync()
@@ -82,9 +86,7 @@ public sealed class LoginModel(
         if (result.IsLockedOut)
         {
             await flow.RecordAsync(userName, user, success: false, LoginFailures.LockedOut, lockedOut: !wasLocked);
-            // Minutele rămase, nu durata configurată: blocarea poate fi început mai devreme.
-            var lockoutEnd = user is null ? null : await users.GetLockoutEndDateAsync(user);
-            Error = text["Login.LockedOut", AccountFlow.RemainingLockoutMinutes(lockoutEnd, clock.GetUtcNow(), options.Value.LockoutMinutes)];
+            Error = await flow.LockedOutMessageAsync(user);
         }
         else if (result.IsNotAllowed)
         {
