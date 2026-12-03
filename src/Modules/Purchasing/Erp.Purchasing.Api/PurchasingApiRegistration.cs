@@ -6,6 +6,7 @@ using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
 using Erp.Purchasing.Application.Receipts;
+using Erp.Purchasing.Application.Requests;
 using Erp.Purchasing.Application.Returns;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Application.Settings;
@@ -321,6 +322,25 @@ public static class PurchasingApiRegistration
                 sender.Send(body with { Id = id }, ct))
             .WithName("SetSupplierInvoicePaymentBlock").Produces<byte?>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        // Referatele de necesitate (A2 3.1, 3.2).
+        purchasing.MapGet("/requests", ([AsParameters] ListPurchaseRequests query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListPurchaseRequests").Produces<IReadOnlyList<PurchaseRequestRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/requests/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseRequest(id), ct))
+            .WithName("GetPurchaseRequest").Produces<PurchaseRequestDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/requests", (SavePurchaseRequest body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
+            .WithName("CreatePurchaseRequest").Produces<PurchasingDocumentSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPut("/requests/{id:long}", (long id, SavePurchaseRequest body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdatePurchaseRequest").Produces<PurchasingDocumentSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/requests/{id:long}/submit", (long id, ISender sender, CancellationToken ct) => sender.Send(new SubmitPurchaseRequest(id), ct))
+            .WithName("SubmitPurchaseRequest").Produces<PurchaseRequestDecided>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/requests/{id:long}/withdraw", (long id, ISender sender, CancellationToken ct) => sender.Send(new WithdrawPurchaseRequest(id), ct))
+            .WithName("WithdrawPurchaseRequest").Produces<PurchaseRequestDecided>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/requests/{id:long}/decide", (long id, DecidePurchaseRequest body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("DecidePurchaseRequest").Produces<PurchaseRequestDecided>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/requests/{id:long}/cancel", (long id, CancelPurchaseRequest body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("CancelPurchaseRequest").Produces<PurchaseRequestDecided>().ProducesProblem(StatusCodes.Status409Conflict);
+
         // Importul (A6 4.2–4.6): DVI-ul, ratele vamale, costurile NIR-ului de import, CA-NIR, dosarele.
         purchasing.MapGet("/customs-declarations", ([AsParameters] ListCustomsDeclarations query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("ListCustomsDeclarations").Produces<IReadOnlyList<CustomsDeclarationRow>>().ProducesProblem(StatusCodes.Status403Forbidden);

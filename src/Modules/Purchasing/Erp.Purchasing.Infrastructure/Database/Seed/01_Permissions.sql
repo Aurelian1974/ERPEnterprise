@@ -51,7 +51,12 @@ USING (VALUES
     (N'Purch.CustomsTariff.Manage',  N'Ratele de taxe vamale, preferențiale și antidumping, grupurile de țări'),
     (N'Purch.LandedCost.Edit',       N'Costurile NIR-ului de import și repartizarea costurilor de achiziție (CA-NIR)'),
     (N'Purch.LandedCost.Validate',   N'Validarea repartizărilor de costuri de achiziție'),
-    (N'Purch.ImportShipment.Manage', N'Dosarele de import')
+    (N'Purch.ImportShipment.Manage', N'Dosarele de import'),
+    (N'Purch.Request.Create',        N'Referate proprii: creare, trimitere, retragere, anulare din ciornă'),
+    (N'Purch.Request.ViewAll',       N'Toate referatele firmei și crearea în numele altui utilizator'),
+    (N'Purch.Need.Manage',           N'Calculul, editarea și validarea necesarului; generarea cererilor de ofertă'),
+    (N'Purch.Rfq.Manage',            N'Cereri de ofertă și oferte furnizori'),
+    (N'Purch.Quotation.Award',       N'Atribuirea ofertelor')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

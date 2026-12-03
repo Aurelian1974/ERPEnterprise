@@ -575,3 +575,13 @@ Criteriile A2-A6, A2-A7 și A2-A9 sunt critice: o greșeală în calculul necesa
 | 11 | Cum se compară ofertele | Prețul comparabil în lei (reducere, curs BNR, transport repartizat pe valoare, UM de bază); scor ponderat opțional pe firmă (70/15/10/5); atribuire pe linie, cu împărțire între furnizori; motiv obligatoriu când nu se alege cea mai bună ofertă sau, peste 20.000 lei, când sunt sub 3 oferte | 2 regulile 8–9, 3.5.1, 3.6, 4.5 | Decis de Aurelian (26.11.2026) |
 | 12 | Aprobarea atribuirii | Fără aprobare separată; comanda generată trece prin aprobarea din A3, iar aprobatorul vede instantaneul atribuirii | 4.5 | Decis de Aurelian (26.11.2026) |
 | 13 | Comanda din ofertă și necesarul | `CF-OF` consumă `ORDER` și pe linia de necesar de la originea cererii, până la restul ei | 4.6 | Decis de Aurelian (26.11.2026) |
+
+## Nota de implementare A2.1 (03.12.2026)
+
+Implementat ca pasul A2.1 din [planul Achizițiilor](PLAN-ACHIZITII.md). Precizări:
+
+1. **Schema** (migrarea `2026.12.126`): `purch.PurchaseRequest` și `purch.PurchaseRequestLine` (coloana se numește `LineNumber`, fiindcă `LINENO` e cuvânt rezervat T-SQL), setările A2 pe `PurchaseSettings` (3.6) și steagul regulilor livrate. Regulile și jurnalul aprobărilor sunt cele din A3 (`DocumentType = 'PurchaseRequest'`); regulile livrate (decizia 3) se pun la inițializarea firmei, o singură dată.
+2. **Comenzile**: `SavePurchaseRequest` (prețul estimat al liniei codificate: lista activă în lei a furnizorului preferat → ultimul preț de achiziție din NIR-uri → scris de solicitant; costul mediu din stoc nu e încă citit din Stocuri), `SubmitPurchaseRequest` (numărul din seria `RF` la prima trimitere, nivelul cerut din reguli pe centrul de cost al antetului, justificarea peste nivelul 2 `53101`, aprobarea automată cu mențiunea în istoric), `WithdrawPurchaseRequest`, `DecidePurchaseRequest` (aprobare cu liniile micșorate sau respinse `53105`, returnare, respingere; `53103`, iar aprobatorul unui nivel următor primește `53104`), `CancelPurchaseRequest`; evenimentele `ReferatAprobat`, `ReferatRespins`.
+3. **Abateri**: decizia pe referat e o comandă proprie (`DecidePurchaseRequest`), nu `DecidePurchaseApproval` (al cărui rezultat e al comenzii); pipeline-ul o lasă celor cu `Purch.Request.Create` (rolul nou Solicitant, al oricărui angajat), iar aprobatorul îl verifică procedura. Înlocuitorii și notificările aprobatorilor așteaptă suportul din Nucleu.
+4. **Permisiunile A2** (8) și rolul Solicitant; Gestionarul și Achizitorul primesc `Purch.Request.Create`, Achizitorul și necesarul, cererile de ofertă și atribuirea.
+5. **Teste**: `PurchaseRequestIntegrationTests` (A2-A1, A2-A2, A2-A3, A2-A4, A2-A5 partea referatului).

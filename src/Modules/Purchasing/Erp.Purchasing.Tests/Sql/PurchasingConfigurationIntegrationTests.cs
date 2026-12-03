@@ -88,9 +88,11 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         Assert.Equal(all, await Of("SEF_ACHIZITII"));
         Assert.Equal(all, await Of("ADMIN"));
         // A3 8: Achizitorul gestioneaza si trimite comenzile; directorii si ceilalti le consulta; AUDITOR primeste toate permisiunile „.View”.
-        Assert.Equal(["Purch.Inbox.View", "Purch.Invoice.DecideDifferences", "Purch.Invoice.View", "Purch.Order.Manage", "Purch.Order.Send", "Purch.Order.View",
-            "Purch.PriceList.Manage", "Purch.PriceList.View", "Purch.Receipt.View", "Purch.Return.Edit", "Purch.Return.Manual", "Purch.SupplierItem.Manage",
-            "Purch.SupplierTerms.Manage", "Purch.SupplierTerms.View"], await Of("ACHIZITOR"));
+        Assert.Equal(["Purch.Inbox.View", "Purch.Invoice.DecideDifferences", "Purch.Invoice.View", "Purch.Need.Manage", "Purch.Order.Manage", "Purch.Order.Send",
+            "Purch.Order.View", "Purch.PriceList.Manage", "Purch.PriceList.View", "Purch.Quotation.Award", "Purch.Receipt.View", "Purch.Request.Create",
+            "Purch.Return.Edit", "Purch.Return.Manual", "Purch.Rfq.Manage", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.Manage", "Purch.SupplierTerms.View"],
+            await Of("ACHIZITOR"));
+        Assert.Equal(["Purch.Request.Create"], await Of("SOLICITANT"));
         // A5 8: contabilul de furnizori are facturile, fără validarea fără SPV și înaintea aprobării; contabilul șef are tot.
         // A6 8: și DVI-ul, ratele vamale și repartizarea costurilor.
         Assert.Equal(["Purch.CostSplitTemplate.Manage", "Purch.Customs.Edit", "Purch.Customs.Reverse", "Purch.Customs.Validate", "Purch.Customs.View",
@@ -101,7 +103,8 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
             await Of("ACHIZITOR_IMPORT"));
         Assert.Contains("Purch.Invoice.ValidateWithoutSpv", await Of("CONTABIL_SEF"));
         // A4 8: gestionarul inregistreaza avizele, numara, valideaza NIR-urile si face retururi.
-        Assert.Equal(["Purch.DeliveryNote.Manage", "Purch.Order.View", "Purch.PriceList.View", "Purch.Receipt.Edit", "Purch.Receipt.Validate", "Purch.Receipt.View", "Purch.Return.Edit"],
+        Assert.Equal(["Purch.DeliveryNote.Manage", "Purch.Order.View", "Purch.PriceList.View", "Purch.Receipt.Edit", "Purch.Receipt.Validate", "Purch.Receipt.View",
+            "Purch.Request.Create", "Purch.Return.Edit"],
             await Of("GESTIONAR"));
         Assert.Equal(["Purch.Order.View"], await Of("DIRECTOR_FINANCIAR"));
         Assert.Equal(["Purch.Order.View"], await Of("DIRECTOR_GENERAL"));

@@ -11,6 +11,19 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Referatele (A2 3.2, decizia 3): nivelul 1 de la 0 lei responsabilul centrului de cost, nivelul 2 de la 5.000 lei Sef achizitii, nivelul 3 de la 50.000 lei
+    -- Director general; tot o singura data, cu steagul RequestApprovalRulesSeeded, si doar fara reguli existente.
+    IF EXISTS (SELECT 1 FROM purch.PurchaseSettings WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = @CompanyId AND RequestApprovalRulesSeeded = 0)
+    BEGIN
+        UPDATE purch.PurchaseSettings SET RequestApprovalRulesSeeded = 1 WHERE CompanyId = @CompanyId;
+        IF NOT EXISTS (SELECT 1 FROM purch.PurchaseApprovalRule WHERE CompanyId = @CompanyId AND DocumentType = 'PurchaseRequest')
+            INSERT INTO purch.PurchaseApprovalRule (CompanyId, DocumentType, [Level], ThresholdRon, Basis, ApproverKind, ApproverRoleId, MinApprovers, IsActive, CreatedBy)
+            SELECT @CompanyId, 'PurchaseRequest', w.[Level], w.ThresholdRon, 1, w.Kind, r.Id, 1, 1, @UserId
+            FROM (VALUES (1, 0, 3, NULL), (2, 5000, 1, N'SEF_ACHIZITII'), (3, 50000, 1, N'DIRECTOR_GENERAL')) AS w ([Level], ThresholdRon, Kind, RoleCode)
+            LEFT JOIN core.Role AS r ON r.Code = w.RoleCode
+            WHERE w.Kind = 3 OR r.Id IS NOT NULL;
+    END;
+
     DECLARE @Seeded bit = (SELECT OrderApprovalRulesSeeded FROM purch.PurchaseSettings WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = @CompanyId);
     IF @Seeded IS NULL OR @Seeded = 1
         RETURN;

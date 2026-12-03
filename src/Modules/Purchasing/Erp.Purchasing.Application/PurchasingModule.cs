@@ -58,6 +58,11 @@ public static class PurchasingPermissions
     public const string LandedCostEdit = "Purch.LandedCost.Edit";
     public const string LandedCostValidate = "Purch.LandedCost.Validate";
     public const string ImportShipmentManage = "Purch.ImportShipment.Manage";
+    public const string RequestCreate = "Purch.Request.Create";
+    public const string RequestViewAll = "Purch.Request.ViewAll";
+    public const string NeedManage = "Purch.Need.Manage";
+    public const string RfqManage = "Purch.Rfq.Manage";
+    public const string QuotationAward = "Purch.Quotation.Award";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

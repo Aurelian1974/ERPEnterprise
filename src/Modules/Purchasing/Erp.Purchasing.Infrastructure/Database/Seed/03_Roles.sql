@@ -10,7 +10,8 @@ USING (VALUES
     (N'SEF_ACHIZITII',     N'Șef achiziții',       N'Toate permisiunile Achizițiilor din configurare, plus aprobările din A2 și A3.'),
     (N'ACHIZITOR',         N'Achizitor',           N'Condițiile furnizorilor, catalogul și prețurile lor; consultare pe restul configurării.'),
     (N'CONTABIL_FURNIZORI', N'Contabil furnizori', N'Consultarea configurării Achizițiilor și potrivirea facturilor prin catalogul furnizorului.'),
-    (N'ACHIZITOR_IMPORT',  N'Achizitor import',    N'Dosarele de import, consultarea DVI-urilor și repartizarea costurilor de achiziție.')
+    (N'ACHIZITOR_IMPORT',  N'Achizitor import',    N'Dosarele de import, consultarea DVI-urilor și repartizarea costurilor de achiziție.'),
+    (N'SOLICITANT',        N'Solicitant',          N'Referatele de necesitate proprii.')
 ) AS source (Code, Name, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR ISNULL(target.Description, N'') <> source.Description) THEN
@@ -105,7 +106,14 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'ACHIZITOR_IMPORT',   N'Purch.LandedCost.Edit'),
         (N'ACHIZITOR_IMPORT',   N'Purch.Order.View'),
         (N'ACHIZITOR_IMPORT',   N'Purch.Invoice.View'),
-        (N'ACHIZITOR_IMPORT',   N'Purch.Receipt.View')
+        (N'ACHIZITOR_IMPORT',   N'Purch.Receipt.View'),
+        -- Necesarul și ofertele (A2 8): solicitantul și gestionarul fac referate; achizitorul are necesarul, cererile de ofertă și atribuirea.
+        (N'SOLICITANT',         N'Purch.Request.Create'),
+        (N'GESTIONAR',          N'Purch.Request.Create'),
+        (N'ACHIZITOR',          N'Purch.Request.Create'),
+        (N'ACHIZITOR',          N'Purch.Need.Manage'),
+        (N'ACHIZITOR',          N'Purch.Rfq.Manage'),
+        (N'ACHIZITOR',          N'Purch.Quotation.Award')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

@@ -20,7 +20,9 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
             r.RowVersion, r.OrderConfirmationRequired, r.OrderConfirmationReminderDays, r.OverdueReminderDays, r.OrderReapprovalTolerancePct, r.OrderSendMode,
             r.ReceiveServicesOnReceipt, r.InvoiceApprovalWithoutOrderAboveRon, r.PaymentBlockOnDifferences, r.DomesticEInvoiceRequired, r.VatRoundingToleranceRon,
             r.GoodsInTransitReclass, r.InboxAssignment, r.RegistrationDeadlineDays, r.ImportCostRate, r.IntraEuCostRate, r.WaitForCostsOnImportReceipt,
-            r.ViesCheckOnInvoice, r.DefaultCustomsBrokerId, r.LandedCostAutoValidateBelowRon);
+            r.ViesCheckOnInvoice, r.DefaultCustomsBrokerId, r.LandedCostAutoValidateBelowRon, r.NeedReviewDays, r.RfqRequiredAboveRon, r.MinQuotesAboveRon,
+            r.MinQuotesCount, r.RfqResponseDays, r.QuoteComparisonBasis, r.QuoteWeightPrice, r.QuoteWeightLeadTime, r.QuoteWeightPaymentTerm, r.QuoteWeightRating,
+            r.ApprovalReminderHours);
     }
 
     public Task EnsureAsync(int companyId, int userId, CancellationToken ct) =>
@@ -47,7 +49,9 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
         decimal OrderReapprovalTolerancePct, byte OrderSendMode, bool ReceiveServicesOnReceipt, decimal InvoiceApprovalWithoutOrderAboveRon,
         bool PaymentBlockOnDifferences, byte DomesticEInvoiceRequired, decimal VatRoundingToleranceRon, bool GoodsInTransitReclass, byte InboxAssignment,
         byte RegistrationDeadlineDays, byte ImportCostRate, byte IntraEuCostRate, bool WaitForCostsOnImportReceipt, bool ViesCheckOnInvoice,
-        int? DefaultCustomsBrokerId, decimal LandedCostAutoValidateBelowRon);
+        int? DefaultCustomsBrokerId, decimal LandedCostAutoValidateBelowRon, short NeedReviewDays, decimal RfqRequiredAboveRon, decimal MinQuotesAboveRon,
+        byte MinQuotesCount, byte RfqResponseDays, byte QuoteComparisonBasis, byte QuoteWeightPrice, byte QuoteWeightLeadTime, byte QuoteWeightPaymentTerm,
+        byte QuoteWeightRating, short ApprovalReminderHours);
 }
 
 /// <summary>Setarile firmei pentru celelalte parti si module (A1 6): citire fara scriere, cu valorile implicite pentru firma neactivata.</summary>
