@@ -7,6 +7,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { quantityForApi } from './inventoryApi';
 import { qtyToRo } from './lotsApi';
 import { reservationKeys, reservationsApi, sourceLabel, takeOverCandidates, useReservation, useReservations } from './reservationsApi';
+import { LoadError } from '../components/LoadError';
 
 /**
  * Stocuri › Stoc › Rezervari › Preluare (02.05, S5 3.5; decizia 5; macheta s5-05): marfa rezervata pentru o comanda trece la o comanda urgenta, doar cu
@@ -64,7 +65,7 @@ export function TakeOverPage() {
           <div className="sub2">{t('inv.take.subtitle')}</div>
         </div>
       </div>
-      {target.isError && <p role="alert">{target.error.message}</p>}
+      {target.isError && <LoadError message={target.error.message} onRetry={() => void target.refetch()} />}
       {r !== undefined && (
         <>
           <section className="card">

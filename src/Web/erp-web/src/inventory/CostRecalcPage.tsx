@@ -4,6 +4,7 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { adjustmentKindLabel, moneyToRo, useCostAdjustments, useRecalcQueue, valuationApi, valuationKeys } from './valuationApi';
+import { LoadError } from '../components/LoadError';
 
 /**
  * Stocuri › Evaluare › Recalculare cost (02.05, S3 3.5; macheta s3-02): coada de recalculare (cheile refacute de job la 15 minute sau la cerere)
@@ -27,6 +28,7 @@ export function CostRecalcPage() {
       </div>
       <section className="card">
         <h2 className="form-title">{t('inv.recalc.queue')}</h2>
+        {queue.isError && <LoadError message={queue.error.message} onRetry={() => void queue.refetch()} />}
         {queue.data?.length === 0 && <p className="muted">{t('inv.recalc.empty')}</p>}
         {queue.data !== undefined && queue.data.length > 0 && (
           <table className="inline-table">
@@ -67,6 +69,7 @@ export function CostRecalcPage() {
       </section>
       <section className="card">
         <h2 className="form-title">{t('inv.recalc.adjustments')}</h2>
+        {adjustments.isError && <LoadError message={adjustments.error.message} onRetry={() => void adjustments.refetch()} />}
         <div className="chips-row">
           {[undefined, 1, 2, 3, 4].map((k) => (
             <button key={k ?? 0} type="button" className={`chip${kind === k ? ' on' : ''}`} onClick={() => setKind(k)}>

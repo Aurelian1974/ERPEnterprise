@@ -16,11 +16,12 @@ import {
   validateList, type LineDraft, type ListDraft, type ListErrors, type PriceListRow, type ProposedPrice,
 } from './pricesApi';
 import { parseDecimal, problemText } from './purchasingApi';
+import { todayIso } from '../format/date';
 
 /** Starea formularului fara campurile de ajutor (cheia liniei, articolul din selector), ca sa nu conteze ca modificare completarea lor automata. */
 const signature = (d: ListDraft) => JSON.stringify({ header: d.header, lines: d.lines.map((line) => ({ ...line, key: 0, itemId: null })) });
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 
 const STATUS_LABEL: Record<number, TextKey> = {
   [PriceListStatus.draft]: 'purch.price.status.1', [PriceListStatus.active]: 'purch.price.status.2',

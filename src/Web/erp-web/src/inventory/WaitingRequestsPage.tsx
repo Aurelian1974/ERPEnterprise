@@ -7,6 +7,8 @@ import { isoToRo } from '../partners/partnerModel';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
 import { qtyToRo } from './lotsApi';
 import { reservationKeys, reservationsApi, reservationStatusLabel, reservationStatusTone, sourceLabel, useReservations } from './reservationsApi';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
 
 /**
  * Stocuri › Stoc › Cereri in asteptare (02.05, S5 3.3; macheta s5-03): partea cererilor ferme care nu a putut fi rezervata, in ordinea alocarii
@@ -19,7 +21,7 @@ export function WaitingRequestsPage() {
   const rows = list.data ?? [];
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
 
   const allocate = async (id: number) => {
     try {
@@ -46,7 +48,7 @@ export function WaitingRequestsPage() {
           <WarehouseSelect value={warehouse} onChange={setWarehouse} />
           <span className="muted small">{t('inv.wait.hint')}</span>
         </div>
-        {list.isError && <p role="alert">{list.error.message}</p>}
+        {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
         <table className="inline-table">
           <thead>
             <tr>

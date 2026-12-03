@@ -11,6 +11,7 @@ import { previousMonthEnd } from './closingModel';
 import { usePeriodPicker } from './MonthClosePage';
 import { reasonKey } from './PostingQueuePage';
 import { DateInput } from '../components/DateInput';
+import { todayIso } from '../format/date';
 
 type ClosingLine = components['schemas']['ClosingLineDto'];
 
@@ -19,7 +20,7 @@ type ClosingLine = components['schemas']['ClosingLineDto'];
  * pe partener, case), cu documentele din coada „De contat” care le explica.
  */
 export function ReconciliationPage() {
-  const [asOf, setAsOf] = useState(previousMonthEnd(new Date().toISOString().slice(0, 10)));
+  const [asOf, setAsOf] = useState(previousMonthEnd(todayIso()));
   const rows = useQuery({
     queryKey: ['finance', 'reconciliation', asOf],
     queryFn: async () => unwrap(await api.GET('/api/finance/reconciliation', { params: { query: { asOf } } })),

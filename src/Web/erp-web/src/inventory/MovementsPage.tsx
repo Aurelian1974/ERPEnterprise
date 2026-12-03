@@ -4,12 +4,15 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { searchVariants, useStockMovements, type VariantOption } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
+import { LoadError } from '../components/LoadError';
+import { useNotifier } from '../components/Notifier';
 
 /**
  * Stocuri › Registrul de miscari (02.05, S2 10; macheta s2-05): miscarile unei gestiuni sau variante in ordinea inregistrarii, cu sursa,
  * cantitatea, costul si, cand sunt alese gestiunea si varianta, soldul dupa fiecare miscare; pagina urmatoare continua dupa ultima miscare.
  */
 export function MovementsPage() {
+  const { notify } = useNotifier();
   const warehouses = useWarehouses('');
   const [warehouse, setWarehouse] = useState<number | undefined>();
   const [variant, setVariant] = useState<VariantOption | undefined>();
@@ -39,7 +42,7 @@ export function MovementsPage() {
           </select>
           <input className="cell-input" placeholder={t('inv.doc.searchVariant')} aria-label={t('inv.doc.searchVariant')} value={search}
             onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, warehouse).then(setOptions, () => setOptions([]))}>
+          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, warehouse).then(setOptions, (e: unknown) => { setOptions([]); notify(e instanceof Error ? e.message : t('app.loadError'), 'error'); })}>
             {t('inv.doc.find')}
           </button>
           {variant !== undefined && (
@@ -60,7 +63,7 @@ export function MovementsPage() {
             </button>
           ))}
         </div>
-        {movements.data === undefined && <p role="status">{movements.isError ? t('app.loadError') : t('app.loading')}</p>}
+        {movements.data === undefined && (movements.isError ? <LoadError message={movements.error.message} onRetry={() => void movements.refetch()} /> : <p role="status">{t('app.loading')}</p>)}
         {movements.data !== undefined && rows.length === 0 && <p className="muted">{t('inv.movements.empty')}</p>}
         {rows.length > 0 && (
           <table className="inline-table" aria-busy={movements.isFetching}>

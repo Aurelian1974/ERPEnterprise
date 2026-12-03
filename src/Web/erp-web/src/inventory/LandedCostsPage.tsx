@@ -10,6 +10,9 @@ import {
   ValuationStatus, type LandedCost,
 } from './valuationApi';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * Stocuri › Evaluare › Costuri adaugate (02.05, S3 3.3; macheta s3-01): documentele CA; documentul cu tipul, baza de repartizare si intrarile
@@ -39,7 +42,7 @@ export function LandedCostsPage() {
               </button>
             ))}
           </div>
-          {list.data === undefined && <p role="status">{list.isError ? t('app.loadError') : t('app.loading')}</p>}
+          {list.data === undefined && (list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>)}
           {list.data?.length === 0 && <p className="muted">{t('inv.landed.empty')}</p>}
           <table className="partner-list">
             <tbody>
@@ -68,7 +71,7 @@ export function LandedCostsPage() {
 function LandedCostPanel({ id, onSaved }: { readonly id: number; readonly onSaved: (id: number) => void }) {
   const document = useLandedCost(id);
   if (document.data === undefined) {
-    return <p role="status">{document.isError ? document.error.message : t('app.loading')}</p>;
+    return document.isError ? <LoadError message={document.error.message} onRetry={() => void document.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return <LandedCostEditor key={document.data.rowVersion} document={document.data} onSaved={onSaved} />;
 }
@@ -81,12 +84,13 @@ interface Target {
 }
 
 function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost | undefined; readonly onSaved: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const draft = document === undefined || document.status === ValuationStatus.Draft;
   const [sourceKind, setSourceKind] = useState(document?.sourceKind ?? 1);
   const [basis, setBasis] = useState(document?.allocationBasis ?? 1);
-  const [date, setDate] = useState(document?.accountingDate ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(document?.accountingDate ?? todayIso());
   const [amount, setAmount] = useState(document?.amount.replace('.', ',') ?? '');
   const [notes, setNotes] = useState(document?.notes ?? '');
   const [targets, setTargets] = useState<Target[]>(() => (document?.lines ?? []).map((l) => ({
@@ -98,7 +102,7 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
   const [variant, setVariant] = useState<VariantOption | undefined>();
   const receipts = useStockMovements(undefined, variant?.id, undefined);
 
-  const run = async (action: () => Promise<{ id: number }>) => {
+  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
     try {
       const saved = await action();
       await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
@@ -107,7 +111,7 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const save = () => {
     const value = moneyForApi(amount);
     if (value === null) {
@@ -187,7 +191,7 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
         <div className="chips-row">
           <input className="cell-input" placeholder={t('inv.doc.searchVariant')} aria-label={t('inv.doc.searchVariant')} value={search}
             onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, undefined).then(setOptions, () => setOptions([]))}>
+          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, undefined).then(setOptions, (e: unknown) => { setOptions([]); notify(e instanceof Error ? e.message : t('app.loadError'), 'error'); })}>
             {t('inv.doc.find')}
           </button>
           {options.map((o) => (

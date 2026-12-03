@@ -22,6 +22,8 @@ import {
   allowsNegativeStock, creatableKinds, filterWarehouses, inventoryApi, inventoryKeys, kindLabel, NegativeStock, Purpose, usesLocation, usesThirdParty,
   useWarehouse, useWarehouseHistory, useWarehouses, ValuationBasis, WarehouseKind, type WarehouseDetail, type WarehouseFilter, type WarehouseLookups,
 } from './inventoryApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 const ManagePermission = 'Inv.Warehouse.Manage';
 const BlockPermission = 'Inv.Warehouse.Block';
@@ -66,7 +68,9 @@ export function WarehousesPage() {
   const rows = useMemo(() => filterWarehouses(data?.warehouses ?? [], filter), [data?.warehouses, filter]);
 
   if (data === undefined) {
-    return <div className="page" role="status">{list.isError ? t('app.loadError') : t('app.loading')}</div>;
+    return list.isError
+      ? <div className="page"><LoadError message={list.error.message} onRetry={() => void list.refetch()} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
 
   return (
@@ -162,7 +166,7 @@ function WarehousePanel({ warehouseId, lookups, user }: { readonly warehouseId: 
   const [tab, setTab] = useState<PanelTab>('general');
   const history = useWarehouseHistory(warehouseId, tab === 'history');
   if (warehouse.data === undefined) {
-    return <p role="status">{warehouse.isError ? warehouse.error.message : t('app.loading')}</p>;
+    return warehouse.isError ? <LoadError message={warehouse.error.message} onRetry={() => void warehouse.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data = warehouse.data;
   const canManage = user.permissions.includes(ManagePermission);
@@ -207,11 +211,12 @@ function WarehousePanel({ warehouseId, lookups, user }: { readonly warehouseId: 
 
 /** Blocarea cu motiv, deblocarea, dezactivarea si reactivarea (S1 4.3, 4.4); tranzitul nu se dezactiveaza. */
 function WarehouseActions({ data, canBlock, canManage }: { readonly data: WarehouseDetail; readonly canBlock: boolean; readonly canManage: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [reason, setReason] = useState('');
   const [asking, setAsking] = useState(false);
-  const run = async (action: () => Promise<unknown>) => {
+  const run = exclusive(async (action: () => Promise<unknown>) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
@@ -221,7 +226,7 @@ function WarehouseActions({ data, canBlock, canManage }: { readonly data: Wareho
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   return (
     <div className="actions">
       {canBlock && !data.isBlocked && !asking && (

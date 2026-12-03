@@ -1,17 +1,19 @@
 import { useState, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
-import { formatDate } from '../format/date';
+import { formatDate, todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { methodLabel } from './inventoryApi';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
 import { downloadCsv, num, toCsv, useStockAtDate, useStockCard, useStockInterval } from './stockReportsApi';
-
+import { LoadError } from '../components/LoadError';
+
+
 /** Lotul si seria unei miscari: ambele cand articolul se urmareste pe serie si lot (separate prin „ · ”), altfel cea care exista. */
 export const lotSerialText = (lot: string | null | undefined, serial: string | null | undefined): string =>
   [lot, serial].filter((x): x is string => x !== null && x !== undefined && x !== '').join(' · ');
 
-export const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => todayIso();
 export const monthStartOf = (iso: string) => `${iso.slice(0, 7)}-01`;
 
 /** Antetul comun al rapoartelor de stoc (S7 3.1): calea, titlul, subtitlul si exportul CSV. */
@@ -70,7 +72,7 @@ export function StockAtDatePage() {
             <label className="check"><input type="checkbox" checked={byLot} onChange={(e) => setByLot(e.target.checked)} />{t('inv.sr.byLot')}</label>
             <label className="check"><input type="checkbox" checked={custody} onChange={(e) => setCustody(e.target.checked)} />{t('inv.sr.includeCustody')}</label>
           </div>
-          {rows.isError && <p role="alert">{rows.error.message}</p>}
+          {rows.isError && <LoadError message={rows.error.message} onRetry={() => void rows.refetch()} />}
           {data.length === 0 && !rows.isFetching && <p className="muted">{t('inv.sr.empty')}</p>}
           <table className="inline-table report-table">
             <thead>
@@ -146,7 +148,7 @@ export function StockIntervalPage({ balance = false }: { readonly balance?: bool
             <label className="check"><input type="checkbox" checked={custody} onChange={(e) => setCustody(e.target.checked)} />{t('inv.sr.includeCustody')}</label>
           </div>
           {from > to && <p role="alert">{t('inv.sr.badInterval')}</p>}
-          {rows.isError && <p role="alert">{rows.error.message}</p>}
+          {rows.isError && <LoadError message={rows.error.message} onRetry={() => void rows.refetch()} />}
           {data.length === 0 && !rows.isFetching && <p className="muted">{t('inv.sr.empty')}</p>}
           <table className="inline-table report-table">
             <thead>
@@ -233,7 +235,7 @@ export function StockCardPage() {
             <VariantPicker value={variant} onChange={setVariant} />
           </div>
           {(warehouse === undefined || variant === undefined) && <p className="muted">{t('inv.sr.cardChoose')}</p>}
-          {card.isError && <p role="alert">{card.error.message}</p>}
+          {card.isError && <LoadError message={card.error.message} onRetry={() => void card.refetch()} />}
           {c !== undefined && (
             <>
               <h2 className="form-title">{`${c.warehouseCode} · ${c.warehouseName} — ${c.variantCode} · ${c.variantName} (${c.baseUomCode ?? ''})`}</h2>

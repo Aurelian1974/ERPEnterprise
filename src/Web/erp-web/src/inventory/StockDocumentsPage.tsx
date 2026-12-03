@@ -12,6 +12,10 @@ import {
 import { useWarehouses } from './inventoryApi';
 import { VariantPicker } from './LotPickers';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
+import { useExclusive } from '../components/useExclusive';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 
 /**
  * Stocuri › Documente (02.05, S2 3.3–3.9, 11; machetele s2-01, s2-03, s2-04): lista documentelor de tipurile date (note de predare, incarcari si
@@ -52,7 +56,7 @@ export function StockDocumentsPage({ types, title }: { readonly types: readonly 
               </button>
             ))}
           </div>
-          {list.data === undefined && <p role="status">{list.isError ? t('app.loadError') : t('app.loading')}</p>}
+          {list.data === undefined && (list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>)}
           {list.data !== undefined && list.data.length === 0 && <p className="muted">{t('inv.doc.empty')}</p>}
           {list.data !== undefined && list.data.length > 0 && (
             <table className="partner-list" aria-busy={list.isFetching}>
@@ -105,7 +109,7 @@ export function StockDocumentsPage({ types, title }: { readonly types: readonly 
 function DocumentPanel({ id, user, onChanged }: { readonly id: number; readonly user: CurrentUser; readonly onChanged: (id: number) => void }) {
   const document = useStockDocument(id);
   if (document.data === undefined) {
-    return <p role="status">{document.isError ? document.error.message : t('app.loading')}</p>;
+    return document.isError ? <LoadError message={document.error.message} onRetry={() => void document.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return <DocumentEditor key={document.data.rowVersion} type={document.data.documentType} document={document.data} user={user} onSaved={onChanged} />;
 }
@@ -116,6 +120,7 @@ function DocumentEditor({ type, document, user, onSaved }: {
   readonly user: CurrentUser;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const info = documentTypes[type] ?? { code: type, label: 'inv.doc.NI', from: false, to: true };
   const draft = document === undefined || document.status === DocumentStatus.Draft;
   const withLot = info.to && !info.from;
@@ -123,7 +128,7 @@ function DocumentEditor({ type, document, user, onSaved }: {
   const reasons = useMovementReasons();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [date, setDate] = useState(document === undefined ? isoToRo(new Date().toISOString().slice(0, 10)) : isoToRo(document.documentDate));
+  const [date, setDate] = useState(document === undefined ? isoToRo(todayIso()) : isoToRo(document.documentDate));
   const [from, setFrom] = useState(document?.fromWarehouseId == null ? '' : String(document.fromWarehouseId));
   const [to, setTo] = useState(document?.toWarehouseId == null ? '' : String(document.toWarehouseId));
   const [reason, setReason] = useState(document?.reasonId == null ? '' : String(document.reasonId));
@@ -133,18 +138,24 @@ function DocumentEditor({ type, document, user, onSaved }: {
     lotCode: l.lotCode ?? '', expiry: l.expiryDate ?? '', confirmNewExpiry: l.confirmNewExpiry,
   })));
   const [rejectNote, setRejectNote] = useState('');
+  // Validarea, aprobarea si stornarea lucreaza pe versiunea salvata: cu modificari nesalvate, intai „Salvează”.
+  const snapshot = JSON.stringify([date, from, to, reason, notes, lines]);
+  const [initial] = useState(snapshot);
+  const dirty = snapshot !== initial;
+  const guard = useUnsavedChanges(dirty);
 
   const eligible = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive && w.kind !== 3 && (info.custody === true ? w.kind === 4 : w.kind !== 4 || type === 'NP'));
-  const run = async (action: () => Promise<{ id: number }>) => {
+  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
     try {
       const result = await action();
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: documentKeys.all });
       notify(t('common.saved'));
       onSaved(result.id);
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const save = () => run(() => documentsApi.save({
     id: document?.id ?? null, documentType: type, documentDate: roToIso(date) ?? '', accountingDate: null, fromDepotId: null,
     fromWarehouseId: info.from && from !== '' ? Number(from) : null, toDepotId: null, toWarehouseId: info.to && to !== '' ? Number(to) : null,
@@ -275,7 +286,8 @@ function DocumentEditor({ type, document, user, onSaved }: {
               <button type="button" className="btn ghost" onClick={() => void run(() => documentsApi.cancel(document.id, document.rowVersion))}>
                 {t('inv.doc.cancel')}
               </button>
-              <button type="button" className="btn primary" onClick={() => void run(() => documentsApi.validate(document.id, document.rowVersion))}>
+              <button type="button" className="btn primary" disabled={dirty} title={dirty ? t('inv.doc.saveFirst') : undefined}
+                onClick={() => void run(() => documentsApi.validate(document.id, document.rowVersion))}>
                 {t('inv.doc.validate')}
               </button>
             </>

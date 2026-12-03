@@ -12,6 +12,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { formatAmount, monthRange } from './cashApi';
 import { formula } from './entryModel';
 import { DateInput } from '../components/DateInput';
+import { todayIso } from '../format/date';
 
 type Entry = components['schemas']['JournalEntryDto'];
 
@@ -37,7 +38,7 @@ export function JournalEntriesPage() {
   const user = useOutletContext<CurrentUser>();
   const navigate = useNavigate();
   const can = (permission: string) => user.permissions.includes(permission);
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(todayIso().slice(0, 7));
   const [journalId, setJournalId] = useState<number | undefined>();
   const [kind, setKind] = useState<number | undefined>();
   const [search, setSearch] = useState('');

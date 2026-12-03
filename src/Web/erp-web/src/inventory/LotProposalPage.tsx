@@ -5,6 +5,8 @@ import { PartnerPicker, VariantPicker, WarehouseSelect } from './LotPickers';
 import { quantityForApi } from './inventoryApi';
 import { LotStatus, lotStatusLabel, lotStatusTone, qtyToRo, useLotProposal, useLots, type LotAllocation, type LotItem } from './lotsApi';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
 
 /** De ce un lot din gestiune nu e in propunere (macheta s4-03): starea, termenul depasit sau durata minima a clientului; altfel nu a mai fost nevoie de el. */
 export function exclusionReason(lot: Pick<LotItem, 'status' | 'daysLeft'>, proposal: readonly LotAllocation[], lotId: number): TextKey | undefined {
@@ -29,7 +31,7 @@ export function LotProposalPage() {
   const [variant, setVariant] = useState<{ id: number; label: string } | undefined>();
   const [qty, setQty] = useState('');
   const [customer, setCustomer] = useState<{ id: number; name: string } | undefined>();
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayIso());
   const qtyApi = quantityForApi(qty) ?? '';
   const proposal = useLotProposal(warehouse, variant?.id, qtyApi, customer?.id, date);
   const lots = useLots(variant?.id, warehouse, '');
@@ -61,7 +63,7 @@ export function LotProposalPage() {
             <DateInput value={date} onChange={setDate} />
           </label>
         </div>
-        {proposal.isError && <p role="alert">{proposal.error.message}</p>}
+        {proposal.isError && <LoadError message={proposal.error.message} onRetry={() => void proposal.refetch()} />}
         {variant !== undefined && warehouse !== undefined && (
           <h2 className="form-title">{t('inv.prop.title', { variant: variant.label, qty: qtyToRo(qtyApi) })}</h2>
         )}

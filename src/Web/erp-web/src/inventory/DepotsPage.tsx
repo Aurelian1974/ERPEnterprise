@@ -5,6 +5,8 @@ import type { CurrentUser } from '../api/session';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { inventoryApi, inventoryKeys, StockLevel, useDepots, useWarehouses, type DepotItem } from './inventoryApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 const levelLabel = (level: number) => t(level === StockLevel.Depot ? 'inv.level.depot' : 'inv.level.warehouse');
 const sourceLabel = (source: number) => t(source === 3 ? 'inv.level.fromLocation' : source === 2 ? 'inv.level.fromBranch' : 'inv.level.fromCompany');
@@ -14,6 +16,7 @@ const sourceLabel = (source: number) => t(source === 3 ? 'inv.level.fromLocation
  * locatiile cu nivelul „depozit”, gestiunile din fiecare depozit si gestiunea implicita.
  */
 export function DepotsPage() {
+  const exclusive = useExclusive();
   const user = useOutletContext<CurrentUser>();
   const depots = useDepots();
   const warehouses = useWarehouses('');
@@ -26,10 +29,12 @@ export function DepotsPage() {
   const [location, setLocation] = useState('');
 
   if (depots.data === undefined) {
-    return <div className="page" role="status">{depots.isError ? t('app.loadError') : t('app.loading')}</div>;
+    return depots.isError
+      ? <div className="page"><LoadError message={depots.error.message} onRetry={() => void depots.refetch()} /></div>
+      : <div className="page" role="status">{t('app.loading')}</div>;
   }
   const data = depots.data;
-  const run = async (action: () => Promise<unknown>, after?: () => void) => {
+  const run = exclusive(async (action: () => Promise<unknown>, after?: () => void) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
@@ -38,7 +43,7 @@ export function DepotsPage() {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const depotLocations = data.locations.filter((l) => l.level === StockLevel.Depot);
   const candidates = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive && w.locationId == null && (w.kind === 1 || w.kind === 2 || w.kind === 4));
 

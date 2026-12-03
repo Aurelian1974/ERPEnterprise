@@ -5,12 +5,15 @@ import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { handoverStatusLabel, HandoverStatus, inventoryApi, inventoryKeys, KeeperRole, useWarehouseKeepers } from './inventoryApi';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * Tab-ul Gestionari al gestiunii (02.05, S1 3.2 si 4.2; macheta s1-02): titularul si inlocuitorii cu perioadele lor, adaugarea unui
  * gestionar, predarea-primirea (pornire, finalizare, anulare). Cu inventar obligatoriu gestiunea ramane blocata pana la finalizare.
  */
 export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: number; readonly canManage: boolean }) {
+  const exclusive = useExclusive();
   const keepers = useWarehouseKeepers(warehouseId, true);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -22,11 +25,11 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
   const [notes, setNotes] = useState('');
 
   if (keepers.data === undefined) {
-    return <p role="status">{keepers.isError ? keepers.error.message : t('app.loading')}</p>;
+    return keepers.isError ? <LoadError message={keepers.error.message} onRetry={() => void keepers.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data = keepers.data;
   const open = data.handovers.find((h) => h.status === HandoverStatus.Draft || h.status === HandoverStatus.Counting);
-  const run = async (action: () => Promise<unknown>, after?: () => void) => {
+  const run = exclusive(async (action: () => Promise<unknown>, after?: () => void) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
@@ -35,7 +38,7 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const fromIso = roToIso(from);
   const handoverIso = roToIso(handoverDate);
 

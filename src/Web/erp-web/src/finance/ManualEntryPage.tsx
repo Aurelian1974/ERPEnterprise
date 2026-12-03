@@ -14,6 +14,7 @@ import { formatAmount } from './cashApi';
 import { balance, formula, fromCents, toCents } from './entryModel';
 import { entryKeys } from './JournalEntriesPage';
 import { DateInput } from '../components/DateInput';
+import { todayIso } from '../format/date';
 
 type Entry = components['schemas']['JournalEntryDto'];
 
@@ -60,7 +61,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
   const projects = useDimensions({ type: 'PROJECT', companyId: user.companyId, search: '', includeInactive: false });
   const postable = useMemo(() => new Map((accounts.data ?? []).filter((a) => a.isPostable && a.isActive).map((a) => [a.code, a])), [accounts.data]);
   const [journalId, setJournalId] = useState<number | undefined>(entry?.journalId);
-  const [date, setDate] = useState(entry?.accountingDate ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(entry?.accountingDate ?? todayIso());
   const [description, setDescription] = useState(entry?.description ?? '');
   const [documentRef, setDocumentRef] = useState(entry?.sourceDocumentNumber ?? '');
   const [rows, setRows] = useState<Row[]>(() => entry === undefined ? [emptyRow(1), emptyRow(2)] : entry.lines.map((l) => ({

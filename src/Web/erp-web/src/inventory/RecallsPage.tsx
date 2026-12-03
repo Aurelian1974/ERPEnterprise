@@ -10,6 +10,9 @@ import {
   type Recall,
 } from './lotsApi';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
+import { useExclusive } from '../components/useExclusive';
 
 /** Stocuri › Stoc › Retrageri (02.05, S4 3.6; macheta s4-05): retragerile de lot, validarea care blocheaza loturile, clientii si inchiderea. */
 export function RecallsPage() {
@@ -60,24 +63,25 @@ export function RecallsPage() {
 function RecallPanel({ id, onSaved }: { readonly id: number; readonly onSaved: (id: number) => void }) {
   const recall = useRecall(id);
   if (recall.data === undefined) {
-    return <p role="status">{recall.isError ? recall.error.message : t('app.loading')}</p>;
+    return recall.isError ? <LoadError message={recall.error.message} onRetry={() => void recall.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return <RecallEditor key={recall.data.rowVersion} recall={recall.data} onSaved={onSaved} />;
 }
 
 function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined; readonly onSaved: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const draft = recall === undefined || recall.status === RecallStatus.Draft;
   const [reason, setReason] = useState(recall?.reason ?? '');
-  const [date, setDate] = useState(recall?.documentDate ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(recall?.documentDate ?? todayIso());
   const [sourceKind, setSourceKind] = useState(recall?.sourceKind ?? 1);
   const [supplierLot, setSupplierLot] = useState(recall?.supplierLotCode ?? '');
   const [lots, setLots] = useState(() => (recall?.lots ?? []).map((l) => ({ id: l.lotId, label: l.ckuCode })));
   const [search, setSearch] = useState('');
   const found = useLots(undefined, undefined, search);
   const options = search.trim() === '' ? [] : [...new Map((found.data ?? []).map((l) => [l.lotId, l])).values()].filter((l) => !lots.some((x) => x.id === l.lotId)).slice(0, 8);
-  const run = async (action: () => Promise<{ id: number }>) => {
+  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
     try {
       const saved = await action();
       await queryClient.invalidateQueries({ queryKey: lotKeys.all });
@@ -86,7 +90,7 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const save = () => lotsApi.saveRecall({
     id: recall?.id ?? null, documentDate: date, sourceKind, reason, supplierPartnerId: recall?.supplierPartnerId ?? null,
     supplierLotCode: supplierLot.trim() === '' ? null : supplierLot.trim(), lotIds: lots.map((l) => l.id), rowVersion: recall?.rowVersion ?? null,

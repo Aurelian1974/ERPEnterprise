@@ -19,6 +19,7 @@ import { formatAmount } from './cashApi';
 import { BatchStatus, confirmationLabel, documentLabel, downloadFile, filterOrders, OrderStatus, orderApi, orderKeys, Origin, purposeLabel, purposes,
   usePaymentBatches, usePaymentOrder, usePaymentOrders, type OrderFilter, type PaymentOrderDetail } from './paymentOrderApi';
 import { parseAmount } from './TreasurySettingsTab';
+import { todayIso } from '../format/date';
 
 const filters: readonly { readonly value: OrderFilter; readonly label: Parameters<typeof t>[0] }[] = [
   { value: 'all', label: 'order.filter.all' },
@@ -277,7 +278,7 @@ interface NewOrderForm {
 
 /** Valorile formularului: din ciorna modificată (prima linie) sau goale pentru un OP nou. */
 function orderDefaults(order: PaymentOrderDetail | undefined): NewOrderForm {
-  const today = isoToRo(new Date().toISOString().slice(0, 10));
+  const today = isoToRo(todayIso());
   if (order === undefined) {
     return { partnerId: null, partnerBankAccountId: null, purpose: 1, documentDate: today, requestedExecutionDate: today, isUrgent: false, operationTypeId: 0,
       amount: '', settlementRef: '', budgetObligationRef: '', beneficiaryFiscalCode: '' };

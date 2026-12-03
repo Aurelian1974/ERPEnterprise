@@ -10,6 +10,8 @@ import {
 } from './countsApi';
 import { quantityForApi } from './inventoryApi';
 import { qtyToRo } from './lotsApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 const money = (value: string | number | null | undefined): string =>
   value == null ? '—' : Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -58,7 +60,7 @@ export function CountDifferencesPage() {
       {countId !== undefined && (
         <div className="split partners">
           <section className="card list-card" aria-label={t('menu.countDifferences')}>
-            {differences.isError && <p role="alert">{differences.error.message}</p>}
+            {differences.isError && <LoadError message={differences.error.message} onRetry={() => void differences.refetch()} />}
             <table className="inline-table">
               <thead>
                 <tr>
@@ -133,9 +135,10 @@ function SummaryCards({ settlement }: { readonly settlement: Settlement }) {
 function SettlementActions({ countId, status, settlement, rowVersion }: {
   readonly countId: number; readonly status: number; readonly settlement: Settlement; readonly rowVersion: string;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
+  const run = exclusive(async (action: () => Promise<unknown>, done: TextKey) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
@@ -143,7 +146,7 @@ function SettlementActions({ countId, status, settlement, rowVersion }: {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const s = settlement.summary;
   return (
     <div className="actions">
@@ -172,6 +175,7 @@ function SettlementActions({ countId, status, settlement, rowVersion }: {
 }
 
 function SettleForm({ countId, difference, editable }: { readonly countId: number; readonly difference: CountDifference; readonly editable: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const d = difference;
@@ -186,7 +190,7 @@ function SettleForm({ countId, difference, editable }: { readonly countId: numbe
   const minus = Number(d.diffQty) < 0 && !d.isForeignSerial;
   const refresh = () => queryClient.invalidateQueries({ queryKey: countKeys.all });
 
-  const save = async () => {
+  const save = exclusive(async () => {
     const values = [shrinkage, chargeable, nonChargeable].map((v) => (v.trim() === '' ? '0' : quantityForApi(v)));
     const priceApi = price.trim() === '' ? null : quantityForApi(price);
     if (values.some((v) => v === null)) {
@@ -205,7 +209,7 @@ function SettleForm({ countId, difference, editable }: { readonly countId: numbe
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
 
   const depreciation = async (isProposal: boolean) => {
     try {
@@ -311,6 +315,7 @@ function ShrinkageAndImputations({ settlement }: { readonly settlement: Settleme
 function Pairs({ countId, settlement, differences, editable }: {
   readonly countId: number; readonly settlement: Settlement; readonly differences: readonly CountDifference[]; readonly editable: boolean;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [kind, setKind] = useState<number>(PairKind.Compensation);
@@ -320,7 +325,7 @@ function Pairs({ countId, settlement, differences, editable }: {
   const minuses = differences.filter((d) => Number(d.diffQty) < 0 && !d.isForeignSerial && Number(d.unsettledQty) > 0);
   const pluses = differences.filter((d) => Number(d.diffQty) > 0 && !d.isForeignSerial
     && Number(d.diffQty) - Number(d.compensatedQty) - Number(d.lotCorrectionQty) > 0);
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
+  const run = exclusive(async (action: () => Promise<unknown>, done: TextKey) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
@@ -328,7 +333,7 @@ function Pairs({ countId, settlement, differences, editable }: {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const qtyApi = quantityForApi(qty);
 
   return (

@@ -14,6 +14,7 @@ import { isoToRo, roToIso } from '../partners/partnerModel';
 import { advanceApi, advanceKeys, advancePill, advanceStatusLabel, isTrip, Purpose, purposeLabel, purposes, useAdvances, type AdvanceLookups } from './advanceApi';
 import { cashKeys, formatAmount } from './cashApi';
 import { documentPath } from './CashDeskPage';
+import { todayIso } from '../format/date';
 
 const filters = [
   { value: 1, label: 'advance.filter.open' },
@@ -115,7 +116,7 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
   const [created, setCreated] = useState<number | undefined>();
-  const today = isoToRo(new Date().toISOString().slice(0, 10));
+  const today = isoToRo(todayIso());
   const form = useForm<Input, unknown, Values>({
     resolver: zodResolver(schema) as Resolver<Input, unknown, Values>,
     defaultValues: { employeeId: null, purpose: Purpose.CurrentExpenses, amount: '', treasuryAccountId: lookups.cashAccounts[0]?.id ?? null,

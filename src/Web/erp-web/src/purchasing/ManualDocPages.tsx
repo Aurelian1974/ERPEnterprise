@@ -15,8 +15,9 @@ import {
 import { problemText } from './purchasingApi';
 import { receiptApi, receiptKeys } from './receiptsApi';
 import { UomSelect } from './UomSelect';
+import { todayIso } from '../format/date';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 
 /** Achizitii › Receptii › NIR manual (NIR-MAN; A4 3.2, 4.2): NIR fara comanda sau aviz, in ciorna; lotul, termenul si seria se completeaza pe fisa NIR-ului. */
 export function NewManualReceiptPage() {

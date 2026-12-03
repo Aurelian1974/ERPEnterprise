@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
 import { qtyToRo } from './lotsApi';
 import { flowKindLabel, projectedDaysToShow, useProjected } from './reservationsApi';
+import { LoadError } from '../components/LoadError';
 
 const horizons = [14, 30, 60, 90] as const;
 
@@ -41,7 +42,7 @@ export function ProjectedAvailabilityPage() {
             {horizons.map((h) => <option key={h} value={h}>{t('inv.proj.nextDays', { count: h })}</option>)}
           </select>
         </div>
-        {projected.isError && <p role="alert">{projected.error.message}</p>}
+        {projected.isError && <LoadError message={projected.error.message} onRetry={() => void projected.refetch()} />}
         {(variant === undefined || warehouse === undefined) && <p className="muted">{t('inv.proj.choose')}</p>}
         {view !== undefined && (
           <>

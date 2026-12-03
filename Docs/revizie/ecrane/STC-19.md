@@ -1,0 +1,18 @@
+# STC-19 — Finalizare inventar (`/stocuri/inventar/finalizare`)
+
+Fișiere FE: [CountFinalizePage.tsx](../../../src/Web/erp-web/src/inventory/CountFinalizePage.tsx). BE: modulul Stocuri ([Erp.Inventory.Application](../../../src/Modules/Inventory/Erp.Inventory.Application/)).
+
+## Analiză
+
+- Aprobarea și finalizarea inventarului (documentele de plus / minus).
+- BE: verificat accesul — procedurile de citire după Id filtrează pe firma din antet (`CompanyId = @CompanyId` în toate `inv.usp_*_Get`), iar documentele și gestiunile cer dreptul pe dimensiunile gestiunilor atinse (`DocumentAccess.Require`, `WarehouseAccess.CanSee`; o gestiune nevăzută răspunde 404). Concurență prin `RowVersion`; mesaje de eroare în română.
+- Defectele găsite sunt pe ecran (vezi mai jos); niciun defect de server la revizie.
+
+## Corecții și îmbunătățiri
+
+- [x] FE: acțiunile pe server rulează una câte una (`useExclusive`): un dublu clic pe salvare / validare nu mai trimite două cereri (de exemplu două documente).
+
+## Verificare
+
+- FE: toată suita, `tsc -b` și `eslint` fără erori (`useExclusive.test.ts` nou).
+- BE / SQL nemodificate; contractul OpenAPI nu se schimbă.

@@ -8,8 +8,11 @@ import { countKeys, countsApi, useConfusableGroups, useItemGroups, useShrinkageN
 import { quantityForApi } from './inventoryApi';
 import { VariantPicker } from './LotPickers';
 import { qtyToRo } from './lotsApi';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
+import { useExclusive } from '../components/useExclusive';
 
-const today = (): string => new Date().toISOString().slice(0, 10);
+const today = (): string => todayIso();
 
 /**
  * Stocuri › Inventar › Norme de perisabilitate si grupe de confuzie (02.05, S6 3.5, 3.6): normele pe articol sau grupa (procentul, baza, temeiul,
@@ -34,6 +37,7 @@ export function CountNormsPage() {
 }
 
 function Norms() {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const norms = useShrinkageNorms();
@@ -47,7 +51,7 @@ function Norms() {
   const [from, setFrom] = useState(today());
   const ready = (group !== undefined) !== (variant !== undefined) && quantityForApi(percent) !== null && from !== '';
 
-  const save = async () => {
+  const save = exclusive(async () => {
     try {
       const itemId = variant?.itemId ?? null;
       if (variant !== undefined && itemId === null) {
@@ -63,12 +67,12 @@ function Norms() {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
 
   return (
     <div className="node-form">
       <h2 className="form-title">{t('inv.norms.title')}</h2>
-      {norms.isError && <p role="alert">{norms.error.message}</p>}
+      {norms.isError && <LoadError message={norms.error.message} onRetry={() => void norms.refetch()} />}
       <table className="inline-table">
         <thead>
           <tr>
@@ -119,6 +123,7 @@ function Norms() {
 }
 
 function Groups() {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const groups = useConfusableGroups();
@@ -129,7 +134,7 @@ function Groups() {
   const [variants, setVariants] = useState<{ id: number; label: string }[]>([]);
   const ready = code.trim() !== '' && name.trim() !== '' && variants.length >= 2 && from !== '';
 
-  const save = async () => {
+  const save = exclusive(async () => {
     try {
       await countsApi.saveGroup({ id: null, code: code.trim(), name: name.trim(), decisionNo: decision.trim() === '' ? null : decision.trim(), decisionDate: null,
         validFrom: from, validTo: null, itemVariantIds: variants.map((v) => v.id), rowVersion: null });
@@ -142,12 +147,12 @@ function Groups() {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
 
   return (
     <div className="node-form">
       <h2 className="form-title">{t('inv.groups.title')}</h2>
-      {groups.isError && <p role="alert">{groups.error.message}</p>}
+      {groups.isError && <LoadError message={groups.error.message} onRetry={() => void groups.refetch()} />}
       {(groups.data ?? []).map((g) => (
         <div key={g.id} className="banner">
           <strong>{`${g.code} · ${g.name}`}</strong>

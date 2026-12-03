@@ -11,11 +11,12 @@ import { t, type TextKey } from '../i18n';
 import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
 import { monthRange, previousMonth } from './taxModel';
+import { todayIso } from '../format/date';
 
 type ReportRow = components['schemas']['ReportRowDto'];
 
 const thisYear = () => new Date().getFullYear();
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 
 function useCan() {
   const user = useOutletContext<CurrentUser>();

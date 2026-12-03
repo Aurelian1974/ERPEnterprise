@@ -14,6 +14,7 @@ import {
   ALERT_LABEL, CLASS_LABEL, CLASS_PILL, DECISION_LABEL, EVAL_STATUS_LABEL, PENDING_LABEL, docTypeShort, documentRoute, manualScore, reportsApi, reportsKeys, useDashboard,
   useDependency, useEvaluation, useEvaluations, useExceptions, useRanking, useReports, useSpend, useSupplierPerformance, useTrace,
 } from './reportsApi';
+import { todayIso } from '../format/date';
 
 function useAction() {
   const queryClient = useQueryClient();
@@ -421,7 +422,7 @@ export function PurchaseAnalysisPage() {
 
 /** a7-06: jurnalul de excepții pe perioadă, cu documentul, valoarea, cine a cerut, cine a aprobat și motivul. */
 export function ExceptionLogPage() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
   const rows = useExceptions(from, to);

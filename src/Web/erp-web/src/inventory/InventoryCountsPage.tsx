@@ -13,6 +13,8 @@ import {
   FreezeMode, freezeModeLabel, needsDecision, roleLabel, saveInventoryFile, useCount, useCounts, type CountDetail,
 } from './countsApi';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * Stocuri › Inventar › Inventare (02.05, S6 3.1–3.4; macheta s6-01): inventarele pe gestiuni, fisa cu perimetrul, comisia, blocarea si progresul
@@ -53,7 +55,7 @@ export function InventoryCountsPage() {
               {t('inv.count.openOnly')}
             </button>
           </div>
-          {list.isError && <p role="alert">{list.error.message}</p>}
+          {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           {rows.length === 0 && !list.isFetching && <p className="muted">{t('inv.count.empty')}</p>}
           <table className="partner-list">
             <tbody>
@@ -85,19 +87,20 @@ export function InventoryCountsPage() {
 function CountPanel({ id }: { readonly id: number }) {
   const count = useCount(id);
   if (count.data === undefined) {
-    return <p role="status">{count.isError ? count.error.message : t('app.loading')}</p>;
+    return count.isError ? <LoadError message={count.error.message} onRetry={() => void count.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return <CountCard count={count.data} />;
 }
 
 function CountCard({ count }: { readonly count: CountDetail }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [declaration, setDeclaration] = useState(t('inv.count.declarationDefault'));
   const [reason, setReason] = useState('');
   const counted = count.lists.reduce((s, l) => s + l.countedKeys, 0);
   const total = count.lists.reduce((s, l) => s + l.bookKeys, 0);
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
+  const run = exclusive(async (action: () => Promise<unknown>, done: TextKey) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
@@ -105,7 +108,7 @@ function CountCard({ count }: { readonly count: CountDetail }) {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const president = count.commission.filter((m) => m.role === CommissionRole.President).map((m) => m.name);
   const members = count.commission.filter((m) => m.role === CommissionRole.Member).map((m) => m.name);
   const attends = count.commission.filter((m) => m.role === CommissionRole.Attends).map((m) => m.name);
@@ -210,12 +213,13 @@ function CountCard({ count }: { readonly count: CountDetail }) {
 }
 
 function CommissionEditor({ count }: { readonly count: CountDetail }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [members, setMembers] = useState(count.commission.map((m) => ({ employeeId: m.employeeId, name: m.name, role: m.role })));
   const [person, setPerson] = useState<{ id: number; name: string } | undefined>();
   const [role, setRole] = useState<number>(CommissionRole.Member);
-  const save = async () => {
+  const save = exclusive(async () => {
     try {
       await countsApi.commission(count.id, members.map((m) => ({ employeeId: m.employeeId, role: m.role })));
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
@@ -223,7 +227,7 @@ function CommissionEditor({ count }: { readonly count: CountDetail }) {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
 
   return (
     <div className="form-grid">
@@ -268,6 +272,7 @@ function DecisionUpload({ count }: { readonly count: CountDetail }) {
 }
 
 function NewCountForm({ onCreated }: { readonly onCreated: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [warehouse, setWarehouse] = useState<number | undefined>();
@@ -282,7 +287,7 @@ function NewCountForm({ onCreated }: { readonly onCreated: (id: number) => void 
   const wholeOnly = type === CountType.Annual || type === CountType.Handover;
   const ready = warehouse !== undefined && (!needsDecision(type) || decisionNo.trim() !== '');
 
-  const save = async () => {
+  const save = exclusive(async () => {
     if (warehouse === undefined) return;
     const selection = wholeOnly ? [] : variants;
     try {
@@ -298,7 +303,7 @@ function NewCountForm({ onCreated }: { readonly onCreated: (id: number) => void 
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
 
   return (
     <div className="node-form">

@@ -9,6 +9,9 @@ import {
   moneyToRo, useRetailPriceChange, useRetailPriceChanges, valuationApi, valuationKeys, valuationStatusLabel, ValuationStatus, type RetailPriceChange,
 } from './valuationApi';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * Stocuri › Evaluare › Modificari de pret (02.05, S3 3.7; macheta s3-04): documentele MP ale gestiunilor la pret cu amanuntul; variantele cu
@@ -70,7 +73,7 @@ type Store = { readonly id: number; readonly code: string; readonly name: string
 function PriceChangePanel({ id, stores, onSaved }: { readonly id: number; readonly stores: readonly Store[]; readonly onSaved: (id: number) => void }) {
   const document = useRetailPriceChange(id);
   if (document.data === undefined) {
-    return <p role="status">{document.isError ? document.error.message : t('app.loading')}</p>;
+    return document.isError ? <LoadError message={document.error.message} onRetry={() => void document.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return <PriceChangeEditor key={document.data.rowVersion} document={document.data} stores={stores} onSaved={onSaved} />;
 }
@@ -78,16 +81,17 @@ function PriceChangePanel({ id, stores, onSaved }: { readonly id: number; readon
 function PriceChangeEditor({ document, stores, onSaved }: {
   readonly document: RetailPriceChange | undefined; readonly stores: readonly Store[]; readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const draft = document === undefined || document.status === ValuationStatus.Draft;
   const [warehouse, setWarehouse] = useState(document?.warehouseId ?? stores[0]?.id ?? 0);
-  const [date, setDate] = useState(document?.documentDate ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(document?.documentDate ?? todayIso());
   const [lines, setLines] = useState(() => (document?.lines ?? []).map((l) => ({ itemVariantId: l.itemVariantId, label: `${l.variantCode} · ${l.variantName}`,
     price: l.newPrice.replace('.', ',') })));
   const [search, setSearch] = useState('');
   const [options, setOptions] = useState<VariantOption[]>([]);
-  const run = async (action: () => Promise<{ id: number }>) => {
+  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
     try {
       const saved = await action();
       await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
@@ -96,7 +100,7 @@ function PriceChangeEditor({ document, stores, onSaved }: {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const save = () => valuationApi.savePriceChange({
     id: document?.id ?? null, warehouseId: warehouse, documentDate: date, notes: null,
     lines: lines.map((l) => ({ itemVariantId: l.itemVariantId, newPrice: quantityForApi(l.price) ?? '' })), rowVersion: document?.rowVersion ?? null,
@@ -153,7 +157,7 @@ function PriceChangeEditor({ document, stores, onSaved }: {
         <div className="chips-row">
           <input className="cell-input" placeholder={t('inv.doc.searchVariant')} aria-label={t('inv.doc.searchVariant')} value={search}
             onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, undefined).then(setOptions, () => setOptions([]))}>
+          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, undefined).then(setOptions, (e: unknown) => { setOptions([]); notify(e instanceof Error ? e.message : t('app.loadError'), 'error'); })}>
             {t('inv.doc.find')}
           </button>
           {options.filter((o) => !lines.some((l) => l.itemVariantId === o.id)).map((o) => (

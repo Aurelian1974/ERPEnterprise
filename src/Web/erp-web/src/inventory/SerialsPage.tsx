@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
 import { qtyToRo, SerialStatus, serialStatusLabel, useSerial, useSerials, type SerialItem } from './lotsApi';
+import { LoadError } from '../components/LoadError';
 
 const serialTone = (status: number): string =>
   (({ 1: 'ok', 2: 'info', 3: 'off', 4: 'warn', 5: 'bad', 6: 'bad' }) as Record<number, string>)[status] ?? 'ok';
@@ -55,7 +56,7 @@ export function SerialsPage() {
             </select>
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
           </div>
-          {serials.isError && <p role="alert">{serials.error.message}</p>}
+          {serials.isError && <LoadError message={serials.error.message} onRetry={() => void serials.refetch()} />}
           {rows.length === 0 && !serials.isFetching && <p className="muted">{t('inv.serial.empty')}</p>}
           <table className="partner-list">
             <tbody>
@@ -82,7 +83,7 @@ export function SerialsPage() {
 function SerialPanel({ id }: { readonly id: number }) {
   const serial = useSerial(id);
   if (serial.data === undefined) {
-    return <p role="status">{serial.isError ? serial.error.message : t('app.loading')}</p>;
+    return serial.isError ? <LoadError message={serial.error.message} onRetry={() => void serial.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const { serial: s, identifiers, movements } = serial.data;
   return (

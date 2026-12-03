@@ -5,6 +5,8 @@ import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { countTypeLabel, useAccuracy, useStatusReport } from './countsApi';
 import { WarehouseSelect } from './LotPickers';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
 
 const money = (value: string | number): string => Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -16,7 +18,7 @@ export function CountReportsPage() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [from, setFrom] = useState(`${now.getFullYear()}-01-01`);
-  const [to, setTo] = useState(now.toISOString().slice(0, 10));
+  const [to, setTo] = useState(todayIso());
   const [warehouse, setWarehouse] = useState<number | undefined>();
   const status = useStatusReport(year);
   const accuracy = useAccuracy(from, to, warehouse);
@@ -40,7 +42,7 @@ export function CountReportsPage() {
             </select>
             {missing > 0 && <span className="pill warn">{t('inv.rep.missing', { count: missing })}</span>}
           </div>
-          {status.isError && <p role="alert">{status.error.message}</p>}
+          {status.isError && <LoadError message={status.error.message} onRetry={() => void status.refetch()} />}
           <table className="inline-table">
             <thead>
               <tr>
@@ -78,7 +80,7 @@ export function CountReportsPage() {
             <label className="picker"><span className="muted small">{t('inv.rep.to')}</span><DateInput value={to} onChange={setTo} /></label>
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
           </div>
-          {accuracy.isError && <p role="alert">{accuracy.error.message}</p>}
+          {accuracy.isError && <LoadError message={accuracy.error.message} onRetry={() => void accuracy.refetch()} />}
           {(accuracy.data ?? []).length === 0 && !accuracy.isFetching && <p className="muted">{t('inv.rep.noCounts')}</p>}
           <table className="inline-table">
             <thead>

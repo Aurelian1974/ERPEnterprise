@@ -12,10 +12,11 @@ import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
 import { calendarSummary, d300Sections, monthRange, pairRows, previousMonth } from './taxModel';
+import { todayIso } from '../format/date';
 
 type TaxReturn = components['schemas']['TaxReturnDto'];
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 const statusKey = (status: number | null | undefined) => `tax.status.${String(status ?? 0)}` as TextKey;
 const statusClass = (status: number | null | undefined) => (status === 4 ? 'pill ok' : status === 3 ? 'pill info' : status === 2 ? 'pill info' : 'pill warn');
 

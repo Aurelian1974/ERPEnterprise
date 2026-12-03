@@ -96,47 +96,47 @@ Pagini Razor din `Erp.Auth` (nu sunt rute React), adăugate la 2026-12-03; texte
 
 | ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
 |---|---|---|---|---|---|---|---|
-| STC-01 | Gestiuni | `/stocuri/gestiuni` | [WarehousesPage](../../src/Web/erp-web/src/inventory/WarehousesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-02 | Depozite | `/stocuri/depozite` | [DepotsPage](../../src/Web/erp-web/src/inventory/DepotsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-03 | Note de predare | `/stocuri/note-predare` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-04 | De primit | `/stocuri/de-primit` | [ReceiptsPage](../../src/Web/erp-web/src/inventory/ReceiptsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-05 | Încărcări și descărcări | `/stocuri/incarcari-descarcari` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-06 | Bonuri de consum | `/stocuri/bonuri-consum` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-07 | Custodie | `/stocuri/custodie` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-08 | Note de predare produse | `/stocuri/predare-produse` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-09 | Registrul de mișcări | `/stocuri/registru` | [MovementsPage](../../src/Web/erp-web/src/inventory/MovementsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-10 | Loturi | `/stocuri/loturi` | [LotsPage](../../src/Web/erp-web/src/inventory/LotsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-11 | Alegerea loturilor | `/stocuri/loturi/alegere` | [LotProposalPage](../../src/Web/erp-web/src/inventory/LotProposalPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-12 | Disponibil | `/stocuri/disponibil` | [AvailabilityPage](../../src/Web/erp-web/src/inventory/AvailabilityPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-13 | Disponibil proiectat | `/stocuri/disponibil/proiectat` | [ProjectedAvailabilityPage](../../src/Web/erp-web/src/inventory/ProjectedAvailabilityPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-14 | Rezervări | `/stocuri/rezervari` | [ReservationsPage](../../src/Web/erp-web/src/inventory/ReservationsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-15 | Preluare rezervări | `/stocuri/rezervari/preluare` | [TakeOverPage](../../src/Web/erp-web/src/inventory/TakeOverPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-16 | Inventare | `/stocuri/inventar` | [InventoryCountsPage](../../src/Web/erp-web/src/inventory/InventoryCountsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-17 | Liste de numărare | `/stocuri/inventar/lista` | [CountListPage](../../src/Web/erp-web/src/inventory/CountListPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-18 | Diferențe de inventar | `/stocuri/inventar/diferente` | [CountDifferencesPage](../../src/Web/erp-web/src/inventory/CountDifferencesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-19 | Finalizare inventar | `/stocuri/inventar/finalizare` | [CountFinalizePage](../../src/Web/erp-web/src/inventory/CountFinalizePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-20 | Norme și grupe de confuzie | `/stocuri/inventar/norme` | [CountNormsPage](../../src/Web/erp-web/src/inventory/CountNormsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-21 | Rapoarte de inventar | `/stocuri/inventar/rapoarte` | [CountReportsPage](../../src/Web/erp-web/src/inventory/CountReportsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-22 | Cereri în așteptare | `/stocuri/cereri-asteptare` | [WaitingRequestsPage](../../src/Web/erp-web/src/inventory/WaitingRequestsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-23 | Serii | `/stocuri/serii` | [SerialsPage](../../src/Web/erp-web/src/inventory/SerialsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-24 | Trasabilitate | `/stocuri/trasabilitate` | [LotTracePage](../../src/Web/erp-web/src/inventory/LotTracePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-25 | Retrageri | `/stocuri/retrageri` | [RecallsPage](../../src/Web/erp-web/src/inventory/RecallsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-26 | Schimbări de lot | `/stocuri/schimbari-lot` | [LotChangesPage](../../src/Web/erp-web/src/inventory/LotChangesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-27 | Expirări | `/stocuri/rapoarte/expirari` | [ExpiriesPage](../../src/Web/erp-web/src/inventory/ExpiriesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-28 | Balanța de stocuri | `/stocuri/rapoarte/balanta` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-29 | Stocul la o dată | `/stocuri/rapoarte/stoc-la-data` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-30 | Stocul pe interval | `/stocuri/rapoarte/stoc-pe-interval` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-31 | Fișa de magazie | `/stocuri/rapoarte/fisa-magazie` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-32 | Concordanța cu contabilitatea | `/stocuri/rapoarte/concordanta` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-33 | Vechimea stocului | `/stocuri/rapoarte/vechime` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-34 | Stoc sub minim | `/stocuri/rapoarte/sub-minim` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-35 | Rotația stocului | `/stocuri/rapoarte/rotatie` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-36 | Costuri adăugate | `/stocuri/evaluare/costuri-adaugate` | [LandedCostsPage](../../src/Web/erp-web/src/inventory/LandedCostsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-37 | Modificări de preț | `/stocuri/evaluare/modificari-pret` | [RetailPriceChangesPage](../../src/Web/erp-web/src/inventory/RetailPriceChangesPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-38 | Descărcare amănunt | `/stocuri/evaluare/descarcare-amanunt` | [RetailDischargePage](../../src/Web/erp-web/src/inventory/RetailDischargePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-39 | Straturi de cost | `/stocuri/evaluare/straturi` | [CostLayersPage](../../src/Web/erp-web/src/inventory/CostLayersPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-40 | Schimbare metodă | `/stocuri/evaluare/schimbare-metoda` | [ValuationChangePage](../../src/Web/erp-web/src/inventory/ValuationChangePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| STC-41 | Recalculare cost | `/stocuri/evaluare/recalculare` | [CostRecalcPage](../../src/Web/erp-web/src/inventory/CostRecalcPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| STC-01 | Gestiuni | `/stocuri/gestiuni` | [WarehousesPage](../../src/Web/erp-web/src/inventory/WarehousesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-01.md) |
+| STC-02 | Depozite | `/stocuri/depozite` | [DepotsPage](../../src/Web/erp-web/src/inventory/DepotsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-02.md) |
+| STC-03 | Note de predare | `/stocuri/note-predare` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-03.md) |
+| STC-04 | De primit | `/stocuri/de-primit` | [ReceiptsPage](../../src/Web/erp-web/src/inventory/ReceiptsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-04.md) |
+| STC-05 | Încărcări și descărcări | `/stocuri/incarcari-descarcari` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-05.md) |
+| STC-06 | Bonuri de consum | `/stocuri/bonuri-consum` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-06.md) |
+| STC-07 | Custodie | `/stocuri/custodie` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-07.md) |
+| STC-08 | Note de predare produse | `/stocuri/predare-produse` | [StockDocumentsPage](../../src/Web/erp-web/src/inventory/StockDocumentsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-08.md) |
+| STC-09 | Registrul de mișcări | `/stocuri/registru` | [MovementsPage](../../src/Web/erp-web/src/inventory/MovementsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-09.md) |
+| STC-10 | Loturi | `/stocuri/loturi` | [LotsPage](../../src/Web/erp-web/src/inventory/LotsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-10.md) |
+| STC-11 | Alegerea loturilor | `/stocuri/loturi/alegere` | [LotProposalPage](../../src/Web/erp-web/src/inventory/LotProposalPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-11.md) |
+| STC-12 | Disponibil | `/stocuri/disponibil` | [AvailabilityPage](../../src/Web/erp-web/src/inventory/AvailabilityPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-12.md) |
+| STC-13 | Disponibil proiectat | `/stocuri/disponibil/proiectat` | [ProjectedAvailabilityPage](../../src/Web/erp-web/src/inventory/ProjectedAvailabilityPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-13.md) |
+| STC-14 | Rezervări | `/stocuri/rezervari` | [ReservationsPage](../../src/Web/erp-web/src/inventory/ReservationsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-14.md) |
+| STC-15 | Preluare rezervări | `/stocuri/rezervari/preluare` | [TakeOverPage](../../src/Web/erp-web/src/inventory/TakeOverPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-15.md) |
+| STC-16 | Inventare | `/stocuri/inventar` | [InventoryCountsPage](../../src/Web/erp-web/src/inventory/InventoryCountsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-16.md) |
+| STC-17 | Liste de numărare | `/stocuri/inventar/lista` | [CountListPage](../../src/Web/erp-web/src/inventory/CountListPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-17.md) |
+| STC-18 | Diferențe de inventar | `/stocuri/inventar/diferente` | [CountDifferencesPage](../../src/Web/erp-web/src/inventory/CountDifferencesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-18.md) |
+| STC-19 | Finalizare inventar | `/stocuri/inventar/finalizare` | [CountFinalizePage](../../src/Web/erp-web/src/inventory/CountFinalizePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-19.md) |
+| STC-20 | Norme și grupe de confuzie | `/stocuri/inventar/norme` | [CountNormsPage](../../src/Web/erp-web/src/inventory/CountNormsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-20.md) |
+| STC-21 | Rapoarte de inventar | `/stocuri/inventar/rapoarte` | [CountReportsPage](../../src/Web/erp-web/src/inventory/CountReportsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-21.md) |
+| STC-22 | Cereri în așteptare | `/stocuri/cereri-asteptare` | [WaitingRequestsPage](../../src/Web/erp-web/src/inventory/WaitingRequestsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-22.md) |
+| STC-23 | Serii | `/stocuri/serii` | [SerialsPage](../../src/Web/erp-web/src/inventory/SerialsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-23.md) |
+| STC-24 | Trasabilitate | `/stocuri/trasabilitate` | [LotTracePage](../../src/Web/erp-web/src/inventory/LotTracePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-24.md) |
+| STC-25 | Retrageri | `/stocuri/retrageri` | [RecallsPage](../../src/Web/erp-web/src/inventory/RecallsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-25.md) |
+| STC-26 | Schimbări de lot | `/stocuri/schimbari-lot` | [LotChangesPage](../../src/Web/erp-web/src/inventory/LotChangesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-26.md) |
+| STC-27 | Expirări | `/stocuri/rapoarte/expirari` | [ExpiriesPage](../../src/Web/erp-web/src/inventory/ExpiriesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-27.md) |
+| STC-28 | Balanța de stocuri | `/stocuri/rapoarte/balanta` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-28.md) |
+| STC-29 | Stocul la o dată | `/stocuri/rapoarte/stoc-la-data` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-29.md) |
+| STC-30 | Stocul pe interval | `/stocuri/rapoarte/stoc-pe-interval` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-30.md) |
+| STC-31 | Fișa de magazie | `/stocuri/rapoarte/fisa-magazie` | [StockBalancePages](../../src/Web/erp-web/src/inventory/StockBalancePages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-31.md) |
+| STC-32 | Concordanța cu contabilitatea | `/stocuri/rapoarte/concordanta` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-32.md) |
+| STC-33 | Vechimea stocului | `/stocuri/rapoarte/vechime` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-33.md) |
+| STC-34 | Stoc sub minim | `/stocuri/rapoarte/sub-minim` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-34.md) |
+| STC-35 | Rotația stocului | `/stocuri/rapoarte/rotatie` | [StockAnalysisPages](../../src/Web/erp-web/src/inventory/StockAnalysisPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-35.md) |
+| STC-36 | Costuri adăugate | `/stocuri/evaluare/costuri-adaugate` | [LandedCostsPage](../../src/Web/erp-web/src/inventory/LandedCostsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-36.md) |
+| STC-37 | Modificări de preț | `/stocuri/evaluare/modificari-pret` | [RetailPriceChangesPage](../../src/Web/erp-web/src/inventory/RetailPriceChangesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-37.md) |
+| STC-38 | Descărcare amănunt | `/stocuri/evaluare/descarcare-amanunt` | [RetailDischargePage](../../src/Web/erp-web/src/inventory/RetailDischargePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-38.md) |
+| STC-39 | Straturi de cost | `/stocuri/evaluare/straturi` | [CostLayersPage](../../src/Web/erp-web/src/inventory/CostLayersPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-39.md) |
+| STC-40 | Schimbare metodă | `/stocuri/evaluare/schimbare-metoda` | [ValuationChangePage](../../src/Web/erp-web/src/inventory/ValuationChangePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-40.md) |
+| STC-41 | Recalculare cost | `/stocuri/evaluare/recalculare` | [CostRecalcPage](../../src/Web/erp-web/src/inventory/CostRecalcPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/STC-41.md) |
 
 <a id="fin"></a>
 ## FIN — Finanțe

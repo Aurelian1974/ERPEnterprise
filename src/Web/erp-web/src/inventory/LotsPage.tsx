@@ -8,6 +8,8 @@ import {
   expiryKindLabel, expiryTone, lotKeys, lotsApi, LotStatus, lotStatusLabel, lotStatusTone, lotTotals, qtyToRo, useLot, useLots, type Lot,
 } from './lotsApi';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * Stocuri › Stoc › Loturi (02.05, S4 3.1–3.3; macheta s4-01): loturile unei variante pe gestiuni, cu termenul, zilele ramase, starea si cantitatea;
@@ -44,7 +46,7 @@ export function LotsPage() {
               {Object.values(LotStatus).map((s) => <option key={s} value={s}>{t(lotStatusLabel(s))}</option>)}
             </select>
           </div>
-          {lots.isError && <p role="alert">{lots.error.message}</p>}
+          {lots.isError && <LoadError message={lots.error.message} onRetry={() => void lots.refetch()} />}
           {rows.length === 0 && !lots.isFetching && <p className="muted">{t('inv.lot.empty')}</p>}
           <table className="partner-list">
             <tbody>
@@ -85,12 +87,13 @@ export function LotsPage() {
 function LotPanel({ id }: { readonly id: number }) {
   const lot = useLot(id);
   if (lot.data === undefined) {
-    return <p role="status">{lot.isError ? lot.error.message : t('app.loading')}</p>;
+    return lot.isError ? <LoadError message={lot.error.message} onRetry={() => void lot.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return <LotCard key={lot.data.rowVersion} lot={lot.data} />;
 }
 
 function LotCard({ lot }: { readonly lot: Lot }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [supplierLot, setSupplierLot] = useState(lot.supplierLotCode ?? '');
@@ -98,7 +101,7 @@ function LotCard({ lot }: { readonly lot: Lot }) {
   const [expiry, setExpiry] = useState(lot.expiryDate ?? '');
   const [reason, setReason] = useState('');
   const changed = supplierLot !== (lot.supplierLotCode ?? '') || production !== (lot.productionDate ?? '') || expiry !== (lot.expiryDate ?? '');
-  const run = async (action: () => Promise<unknown>) => {
+  const run = exclusive(async (action: () => Promise<unknown>) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: lotKeys.all });
@@ -107,7 +110,7 @@ function LotCard({ lot }: { readonly lot: Lot }) {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const status = (to: number) => run(() => lotsApi.changeStatus(lot.lotId, to, reason.trim() === '' ? null : reason.trim(), lot.rowVersion));
   const canRelease = lot.status === LotStatus.Quarantine || lot.status === LotStatus.Blocked;
   const canBlock = lot.status === LotStatus.Available || lot.status === LotStatus.Quarantine;

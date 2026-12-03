@@ -9,6 +9,9 @@ import { quantityForApi, quantityForInput } from './inventoryApi';
 import { lotKeys, lotsApi, qtyToRo, useLotChange, useLotChanges, useLots, type LotChange } from './lotsApi';
 import { valuationStatusLabel, ValuationStatus } from './valuationApi';
 import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
+import { useExclusive } from '../components/useExclusive';
 
 interface LineDraft {
   readonly itemVariantId: number;
@@ -73,24 +76,25 @@ export function LotChangesPage() {
 function LotChangePanel({ id, onSaved }: { readonly id: number; readonly onSaved: (id: number) => void }) {
   const document = useLotChange(id);
   if (document.data === undefined) {
-    return <p role="status">{document.isError ? document.error.message : t('app.loading')}</p>;
+    return document.isError ? <LoadError message={document.error.message} onRetry={() => void document.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return <LotChangeEditor key={document.data.rowVersion} document={document.data} onSaved={onSaved} />;
 }
 
 function LotChangeEditor({ document, onSaved }: { readonly document: LotChange | undefined; readonly onSaved: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const draft = document === undefined || document.status === ValuationStatus.Draft;
   const [warehouse, setWarehouse] = useState<number | undefined>(document?.warehouseId);
-  const [date, setDate] = useState(document?.documentDate ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(document?.documentDate ?? todayIso());
   const [notes, setNotes] = useState(document?.notes ?? '');
   const [lines, setLines] = useState<LineDraft[]>(() => (document?.lines ?? []).map((l) => ({
     itemVariantId: l.itemVariantId, variantLabel: l.variantCode, fromLotId: l.fromLotId, toLotId: l.toLotId ?? undefined, newLotCode: l.newLotCode ?? '',
     newExpiryDate: l.newExpiryDate ?? '', qty: quantityForInput(l.qtyBase),
   })));
   const update = (index: number, patch: Partial<LineDraft>) => setLines(lines.map((l, i) => (i === index ? { ...l, ...patch } : l)));
-  const run = async (action: () => Promise<{ id: number }>) => {
+  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
     try {
       const saved = await action();
       await queryClient.invalidateQueries({ queryKey: lotKeys.all });
@@ -99,7 +103,7 @@ function LotChangeEditor({ document, onSaved }: { readonly document: LotChange |
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const save = () => lotsApi.saveLotChange({
     id: document?.id ?? null, warehouseId: warehouse ?? 0, depotId: document?.depotId ?? null, documentDate: date, notes: notes.trim() === '' ? null : notes.trim(),
     lines: lines.map((l) => ({

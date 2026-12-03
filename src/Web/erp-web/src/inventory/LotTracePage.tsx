@@ -4,6 +4,8 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { deliveredSummary, lotsApi, qtyToRo, useLots, useLotTrace, type LotTraceMovement } from './lotsApi';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
 
 const SalesTypes = ['ISSUE_SALE', 'POS_SALE', 'RETURN_FROM_CUSTOMER'];
 
@@ -43,7 +45,7 @@ export function LotTracePage() {
     }
     try {
       const saved = await lotsApi.saveRecall({
-        id: null, documentDate: new Date().toISOString().slice(0, 10), sourceKind: 2, reason: t('inv.trace.defaultReason', { lot: data.ckuCode }),
+        id: null, documentDate: todayIso(), sourceKind: 2, reason: t('inv.trace.defaultReason', { lot: data.ckuCode }),
         supplierPartnerId: null, supplierLotCode: null, lotIds: [data.lotId], rowVersion: null,
       });
       void navigate(`/stocuri/retrageri?id=${saved.id}`);
@@ -82,7 +84,7 @@ export function LotTracePage() {
         )}
       </section>
       {lotId === undefined && <p className="muted">{t('inv.trace.select')}</p>}
-      {trace.isError && <p role="alert">{trace.error.message}</p>}
+      {trace.isError && <LoadError message={trace.error.message} onRetry={() => void trace.refetch()} />}
       {data !== undefined && summary !== undefined && (
         <section className="card">
           <h2 className="form-title">{t('inv.trace.forward')}</h2>

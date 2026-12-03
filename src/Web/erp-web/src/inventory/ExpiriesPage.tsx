@@ -3,6 +3,7 @@ import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { WarehouseSelect } from './LotPickers';
 import { expiryKindLabel, LotStatus, qtyToRo, useLots, type LotItem } from './lotsApi';
+import { LoadError } from '../components/LoadError';
 
 /**
  * Actiunea propusa pentru un lot care expira (macheta s4-02): cel expirat cu data limita de consum se descarca pentru casare, cel cu
@@ -65,7 +66,7 @@ export function ExpiriesPage() {
           </select>
           <span className="muted small">{t('inv.exp.ordered')}</span>
         </div>
-        {lots.isError && <p role="alert">{lots.error.message}</p>}
+        {lots.isError && <LoadError message={lots.error.message} onRetry={() => void lots.refetch()} />}
         <table className="inline-table">
           <thead>
             <tr>

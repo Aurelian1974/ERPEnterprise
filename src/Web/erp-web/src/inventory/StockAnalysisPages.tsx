@@ -14,11 +14,14 @@ import {
   downloadCsv, num, reportKeys, toCsv, useBelowMin, useDepreciationProposals, useReconciliation, useRotation, useStockAging,
   type DepreciationProposal, type StockReconciliationLine,
 } from './stockReportsApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 const runKindLabel = (kind: number): TextKey => (({ 1: 'inv.sr.run.1', 2: 'inv.sr.run.2', 3: 'inv.sr.run.3' }) as Record<number, TextKey>)[kind] ?? 'inv.sr.run.3';
 
 /** Concordanta stoc–contabilitate (S7 3.3): ultima rulare, diferentele cu cauzele, explicarea si rularea la cerere. */
 export function StockReconciliationPage() {
+  const exclusive = useExclusive();
   const user = useOutletContext<CurrentUser>();
   const canExplain = user.permissions.includes('Inv.Reconciliation.Explain');
   const queryClient = useQueryClient();
@@ -32,7 +35,7 @@ export function StockReconciliationPage() {
   const report = useReconciliation(atDate);
   const r = report.data ?? undefined;
 
-  const act = async (call: () => Promise<unknown>, message: TextKey) => {
+  const act = exclusive(async (call: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await call();
@@ -43,7 +46,7 @@ export function StockReconciliationPage() {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
       return false;
     }
-  };
+  });
   const run = () => act(async () => {
     unwrap(await api.POST('/api/inventory/reconciliation/run', { body: { atDate: runDate, runKind: 3 } }));
     setAtDate(runDate);
@@ -84,7 +87,7 @@ export function StockReconciliationPage() {
               </>
             )}
           </div>
-          {report.isError && <p role="alert">{report.error.message}</p>}
+          {report.isError && <LoadError message={report.error.message} onRetry={() => void report.refetch()} />}
           {r === null && !report.isFetching && <p className="muted">{t('inv.sr.recNone')}</p>}
           {r != null && (
             <table className="inline-table report-table">
@@ -140,6 +143,7 @@ const proposalStatus = (s: number): TextKey => (({ 1: 'inv.sr.prop.1', 2: 'inv.s
 
 /** Vechimea stocului (S7 3.4; macheta s7-02): intervalele, articolele fara miscare, propunerea de depreciere si aprobarea ei. */
 export function StockAgingPage() {
+  const exclusive = useExclusive();
   const user = useOutletContext<CurrentUser>();
   const canValue = user.permissions.includes('Inv.Report.ViewValue');
   const canApprove = user.permissions.includes('Inv.Depreciation.Approve');
@@ -154,7 +158,7 @@ export function StockAgingPage() {
   const a = aging.data;
   const hasValues = (a?.rows ?? []).some((r) => r.value != null);
 
-  const act = async (call: () => Promise<DepreciationProposal>, message: TextKey) => {
+  const act = exclusive(async (call: () => Promise<DepreciationProposal>, message: TextKey) => {
     setError(undefined);
     try {
       const result = await call();
@@ -164,7 +168,7 @@ export function StockAgingPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   const propose = (warehouseId: number) =>
     act(async () => unwrap(await api.POST('/api/inventory/depreciation-proposals', { body: { warehouseId } })), 'inv.sr.propCreated');
   const decide = (p: DepreciationProposal, approve: boolean) => act(async () => unwrap(approve
@@ -199,7 +203,7 @@ export function StockAgingPage() {
             <label className="check"><input type="checkbox" checked={idleOnly} onChange={(e) => setIdleOnly(e.target.checked)} />{t('inv.sr.idleOnly')}</label>
             {a !== undefined && <span className="muted small">{t('inv.sr.agingAt', { date: formatDate(new Date(a.atDate)), days: a.noMovementDays })}</span>}
           </div>
-          {aging.isError && <p role="alert">{aging.error.message}</p>}
+          {aging.isError && <LoadError message={aging.error.message} onRetry={() => void aging.refetch()} />}
           {a !== undefined && a.rows.length === 0 && !aging.isFetching && <p className="muted">{t('inv.sr.empty')}</p>}
           {a !== undefined && a.rows.length > 0 && (
             <table className="inline-table report-table">
@@ -338,7 +342,7 @@ export function StockBelowMinPage() {
             <label className="picker"><span className="muted small">{t('inv.sr.horizon')}</span>
               <input className="cell-input num" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} /></label>
           </div>
-          {rows.isError && <p role="alert">{rows.error.message}</p>}
+          {rows.isError && <LoadError message={rows.error.message} onRetry={() => void rows.refetch()} />}
           {data.length === 0 && !rows.isFetching && <p className="muted">{t('inv.sr.belowMinNone')}</p>}
           {data.length > 0 && (
             <table className="inline-table report-table">
@@ -412,7 +416,7 @@ export function StockRotationPage() {
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
           </div>
           {from > to && <p role="alert">{t('inv.sr.badInterval')}</p>}
-          {rows.isError && <p role="alert">{rows.error.message}</p>}
+          {rows.isError && <LoadError message={rows.error.message} onRetry={() => void rows.refetch()} />}
           {data.length === 0 && !rows.isFetching && <p className="muted">{t('inv.sr.empty')}</p>}
           {data.length > 0 && (
             <table className="inline-table report-table">

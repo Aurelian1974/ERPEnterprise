@@ -17,6 +17,7 @@ import {
 } from './advanceApi';
 import { cashKeys, formatAmount } from './cashApi';
 import { documentPath } from './CashDeskPage';
+import { todayIso } from '../format/date';
 
 const amount = z.string().trim().refine((v) => v === '' || /^\d{1,15}([.,]\d{1,2})?$/.test(v), t('validation.money')).transform((v) => v.replace(',', '.'));
 const lineSchema = z.object({
@@ -134,7 +135,7 @@ function ReportForm({ report, page, onSaved }: { readonly report: ExpenseReportD
   const [settlementCash, setSettlementCash] = useState<number | undefined>(page.lookups.cashAccounts[0]?.id);
   const draft = report === undefined || report.status === ReportStatus.Draft;
   const defaults = useMemo<Input>(() => report === undefined
-    ? { employeeId: null, cashAdvanceId: null, documentDate: isoToRo(new Date().toISOString().slice(0, 10)), description: '', lines: [emptyLine] }
+    ? { employeeId: null, cashAdvanceId: null, documentDate: isoToRo(todayIso()), description: '', lines: [emptyLine] }
     : { employeeId: report.employeeId, cashAdvanceId: report.cashAdvanceId ?? null, documentDate: isoToRo(report.documentDate), description: report.description ?? '',
         lines: report.lines.map((l) => ({ expenseTypeId: l.expenseTypeId, justificationKind: l.justificationKind, documentNo: l.documentNo ?? '',
           amount: l.isPerDiem ? '' : l.amount.replace('.', ','), vatAmount: l.isPerDiem ? '' : l.vatAmount.replace('.', ','), days: l.days ?? '' })) },

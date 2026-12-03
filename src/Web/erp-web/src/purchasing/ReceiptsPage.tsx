@@ -14,12 +14,13 @@ import { problemText } from './purchasingApi';
 import {
   ReceiptStatus, STATUS_LABEL, STATUS_PILL, netByCurrency, receiptKeys, receiptApi, receiptLabel, todayRows, useDeliveryNotes, useReceipts, type TodayRow,
 } from './receiptsApi';
+import { todayIso } from '../format/date';
 
 type Filter = 'all' | 'overdue' | 'notes' | 'working';
 type Wizard = 'receipt' | 'note';
 
 const FILTERS: readonly Filter[] = ['all', 'overdue', 'notes', 'working'];
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 
 const matches = (row: TodayRow, filter: Filter) => {
   switch (filter) {

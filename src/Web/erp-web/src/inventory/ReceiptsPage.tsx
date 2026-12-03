@@ -7,6 +7,9 @@ import {
   DocumentStatus, documentKeys, documentsApi, receiptDifference, resolutions, shipmentStatusLabel, useStockDocument, useTransitShipments,
   type StockDocument,
 } from './documentsApi';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * Stocuri › De primit (02.05, S2 3.4, 4.3; macheta s2-02): expeditiile in tranzit spre gestiunile permise; nota de primire cu cantitatile
@@ -33,7 +36,7 @@ export function ReceiptsPage() {
           <label className="check">
             <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> {t('inv.receipts.openOnly')}
           </label>
-          {shipments.data === undefined && <p role="status">{shipments.isError ? t('app.loadError') : t('app.loading')}</p>}
+          {shipments.data === undefined && (shipments.isError ? <LoadError message={shipments.error.message} onRetry={() => void shipments.refetch()} /> : <p role="status">{t('app.loading')}</p>)}
           {shipments.data?.length === 0 && <p className="muted">{t('inv.receipts.empty')}</p>}
           {shipments.data !== undefined && shipments.data.length > 0 && (
             <table className="partner-list">
@@ -57,7 +60,7 @@ export function ReceiptsPage() {
                       {(s.status === 1 || s.status === 2) && (
                         <button type="button" className="btn ghost small" onClick={() => void (async () => {
                           try {
-                            const created = await documentsApi.createReceipt(s.id, new Date().toISOString().slice(0, 10));
+                            const created = await documentsApi.createReceipt(s.id, todayIso());
                             await queryClient.invalidateQueries({ queryKey: documentKeys.all });
                             setReceiptId(created.id);
                           } catch (e) {
@@ -85,19 +88,20 @@ export function ReceiptsPage() {
 function ReceiptPanel({ id }: { readonly id: number }) {
   const receipt = useStockDocument(id);
   if (receipt.data === undefined) {
-    return <p role="status">{receipt.isError ? receipt.error.message : t('app.loading')}</p>;
+    return receipt.isError ? <LoadError message={receipt.error.message} onRetry={() => void receipt.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return <ReceiptEditor key={receipt.data.rowVersion} receipt={receipt.data} />;
 }
 
 function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const draft = receipt.status === DocumentStatus.Draft;
   const [rows, setRows] = useState(() => receipt.lines.map((l) => ({
     lineId: l.id, received: (l.receivedQtyBase ?? l.qtyBase).replace('.', ','), resolution: l.differenceResolution ?? null,
   })));
-  const run = async (action: () => Promise<unknown>) => {
+  const run = exclusive(async (action: () => Promise<unknown>) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: ['inventory'] });
@@ -105,7 +109,7 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const body = () => rows.map((r) => ({ lineId: r.lineId, receivedQtyBase: r.received.trim().replace(',', '.'), resolution: r.resolution }));
 
   return (

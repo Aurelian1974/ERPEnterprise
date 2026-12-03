@@ -9,6 +9,7 @@ import { ErrorBanner } from '../components/Field';
 import { t, type TextKey } from '../i18n';
 import { formatAmount, monthRange } from './cashApi';
 import { useAltCharts } from './AltChartsPage';
+import { todayIso } from '../format/date';
 
 type Row = components['schemas']['TrialBalanceRowDto'];
 
@@ -34,7 +35,7 @@ const pairs = [['openingDebit', 'openingCredit'], ['priorDebit', 'priorCredit'],
 export function TrialBalancePage() {
   const navigate = useNavigate();
   const charts = useAltCharts();
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(todayIso().slice(0, 7));
   const [level, setLevel] = useState(3);
   const [chartId, setChartId] = useState<number | undefined>();
   const [byPartner, setByPartner] = useState(false);

@@ -5,6 +5,8 @@ import { t } from '../i18n';
 import {
   inventoryApi, inventoryKeys, methodLabel, quantityForApi, quantityForInput, quantityPattern, trackingLabel, useItemStock, ValuationMethod, type ItemStockTab as ItemStockTabData,
 } from './inventoryApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 const methods = [ValuationMethod.Fifo, ValuationMethod.WeightedAverage, ValuationMethod.Lifo, ValuationMethod.SpecificIdentification];
 const trackings = [0, 1, 2, 3, 4];
@@ -18,13 +20,14 @@ const validQuantity = (value: string) => value.trim() === '' || quantityPattern.
 export function ItemStockTab({ itemId, active, canManage }: { readonly itemId: number; readonly active: boolean; readonly canManage: boolean }) {
   const stock = useItemStock(itemId, active);
   if (stock.data === undefined) {
-    return <p role="status">{stock.isError ? stock.error.message : t('app.loading')}</p>;
+    return stock.isError ? <LoadError message={stock.error.message} onRetry={() => void stock.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   // Formularul se reinitializeaza din server dupa fiecare salvare (versiune noua), fara efecte care copiaza starea.
   return <ItemStockForm key={stock.data.company.rowVersion ?? 'new'} itemId={itemId} data={stock.data} canManage={canManage} />;
 }
 
 function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; readonly data: ItemStockTabData; readonly canManage: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const company = data.company;
@@ -40,7 +43,7 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
   const [rowMax, setRowMax] = useState('');
 
   const configured = company.id != null;
-  const run = async (action: () => Promise<unknown>, after?: () => void) => {
+  const run = exclusive(async (action: () => Promise<unknown>, after?: () => void) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: inventoryKeys.itemStock(itemId) });
@@ -49,7 +52,7 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
 
   return (
     <div className="form-body plain">

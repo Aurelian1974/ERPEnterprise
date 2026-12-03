@@ -9,6 +9,7 @@ import {
   useCount, useDifferences, useSettlement,
 } from './countsApi';
 import { qtyToRo } from './lotsApi';
+import { useExclusive } from '../components/useExclusive';
 
 const money = (value: number | string): string => Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -17,6 +18,7 @@ const money = (value: number | string): string => Number(value).toLocaleString('
  * imputarile), procesul-verbal semnat atasat si tiparit, finalizarea. Serverul reface toate verificarile (54656, 54657, 54663–54665).
  */
 export function CountFinalizePage() {
+  const exclusive = useExclusive();
   const [params, setParams] = useSearchParams();
   const countId = params.get('count') === null ? undefined : Number(params.get('count'));
   const queryClient = useQueryClient();
@@ -27,7 +29,7 @@ export function CountFinalizePage() {
   const c = count.data;
   const s = settlement.data;
   const rows = (differences.data ?? []).filter((d) => !d.isForeignSerial);
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
+  const run = exclusive(async (action: () => Promise<unknown>, done: TextKey) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
@@ -35,7 +37,7 @@ export function CountFinalizePage() {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const upload = async (file: File | undefined) => {
     if (file === undefined || c === undefined) return;
     await run(async () => countsApi.attach(c.id, 2, file.name, file.type === '' ? 'application/pdf' : file.type, await fileToBase64(file)), 'inv.count.attached');

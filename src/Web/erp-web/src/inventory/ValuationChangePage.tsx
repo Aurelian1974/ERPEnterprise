@@ -9,6 +9,9 @@ import { methodLabel, ValuationMethod } from './inventoryApi';
 import {
   monthStart, moneyToRo, useValuationChange, useValuationChanges, valuationApi, valuationKeys, valuationStatusLabel, ValuationStatus, type ValuationChange,
 } from './valuationApi';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * Stocuri › Evaluare › Schimbare metoda (02.05, S1 4.5; macheta s1-04): documentul de schimbare a politicii contabile, cu modelele, metoda noua,
@@ -59,22 +62,23 @@ export function ValuationChangePage() {
 function ChangePanel({ id, onSaved }: { readonly id: number; readonly onSaved: (id: number) => void }) {
   const document = useValuationChange(id);
   if (document.data === undefined) {
-    return <p role="status">{document.isError ? document.error.message : t('app.loading')}</p>;
+    return document.isError ? <LoadError message={document.error.message} onRetry={() => void document.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return <ChangeEditor key={document.data.rowVersion} document={document.data} onSaved={onSaved} />;
 }
 
 function ChangeEditor({ document, onSaved }: { readonly document: ValuationChange | undefined; readonly onSaved: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const draft = document === undefined || document.status === ValuationStatus.Draft;
   const [method, setMethod] = useState<number>(document?.newMethod ?? ValuationMethod.WeightedAverage);
-  const [month, setMonth] = useState((document?.effectiveDate ?? new Date().toISOString()).slice(0, 7));
+  const [month, setMonth] = useState((document?.effectiveDate ?? todayIso()).slice(0, 7));
   const [reason, setReason] = useState(document?.reason ?? '');
   const [items, setItems] = useState(() => (document?.items ?? []).map((i) => ({ id: i.itemId, label: `${i.itemCode} · ${i.itemName}` })));
   const [search, setSearch] = useState('');
   const [options, setOptions] = useState<VariantOption[]>([]);
-  const run = async (action: () => Promise<{ id: number }>) => {
+  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
     try {
       const saved = await action();
       await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
@@ -83,7 +87,7 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const save = () => valuationApi.saveValuationChange({
     id: document?.id ?? null, newMethod: method as ValuationChange['newMethod'], effectiveDate: monthStart(month), reason, itemIds: items.map((i) => i.id),
     rowVersion: document?.rowVersion ?? null,
@@ -142,7 +146,7 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
         <div className="chips-row">
           <input className="cell-input" placeholder={t('inv.doc.searchVariant')} aria-label={t('inv.doc.searchVariant')} value={search}
             onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, undefined).then(setOptions, () => setOptions([]))}>
+          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, undefined).then(setOptions, (e: unknown) => { setOptions([]); notify(e instanceof Error ? e.message : t('app.loadError'), 'error'); })}>
             {t('inv.doc.find')}
           </button>
           {options.filter((o, index, all) => all.findIndex((x) => x.itemId === o.itemId) === index && !items.some((i) => i.id === o.itemId)).map((o) => (

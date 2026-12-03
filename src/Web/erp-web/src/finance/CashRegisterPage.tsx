@@ -7,6 +7,7 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { cashDayApi, cashKeys, cashKindLabel, formatAmount, monthCalendar, monthRange, shiftMonth, useCashDesk, useCashRegister } from './cashApi';
+import { todayIso } from '../format/date';
 
 const weekdays = ['Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ', 'Du'] as const;
 const monthTitle = new Intl.DateTimeFormat('ro-RO', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -29,7 +30,7 @@ export function CashRegisterPage() {
   const accountParam = Number(params.get('casa'));
   const desk = useCashDesk(Number.isInteger(accountParam) && accountParam > 0 ? accountParam : undefined, undefined);
   const accountId = desk.data?.day?.treasuryAccountId;
-  const today = desk.data?.day?.day ?? new Date().toISOString().slice(0, 10);
+  const today = desk.data?.day?.day ?? todayIso();
   const month = params.get('luna') ?? today.slice(0, 7);
   const selected = params.get('zi') ?? today;
   const range = monthRange(month);

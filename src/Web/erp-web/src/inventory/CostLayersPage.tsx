@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LoadError } from '../components/LoadError';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { searchVariants, type VariantOption } from './documentsApi';
@@ -16,6 +17,7 @@ export function CostLayersPage() {
   const [openOnly, setOpenOnly] = useState(true);
   const [search, setSearch] = useState('');
   const [options, setOptions] = useState<VariantOption[]>([]);
+  const [searchError, setSearchError] = useState<string | undefined>();
   const layers = useCostLayers(variant?.id, warehouse, openOnly);
 
   return (
@@ -31,7 +33,13 @@ export function CostLayersPage() {
         <div className="chips-row">
           <input className="cell-input" placeholder={t('inv.doc.searchVariant')} aria-label={t('inv.doc.searchVariant')} value={search}
             onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, undefined).then(setOptions, () => setOptions([]))}>
+          <button type="button" className="btn ghost" onClick={() => {
+            setSearchError(undefined);
+            void searchVariants(search, undefined).then(setOptions, (e: unknown) => {
+              setOptions([]);
+              setSearchError(e instanceof Error ? e.message : t('app.loadError'));
+            });
+          }}>
             {t('inv.doc.find')}
           </button>
           {options.map((o) => (
@@ -44,7 +52,9 @@ export function CostLayersPage() {
           </select>
           <button type="button" className={`chip${openOnly ? ' on' : ''}`} onClick={() => setOpenOnly(!openOnly)}>{t('inv.layers.openOnly')}</button>
         </div>
+        {searchError !== undefined && <p role="alert" className="banner error">{searchError}</p>}
         {variant === undefined && <p className="muted">{t('inv.layers.select')}</p>}
+        {layers.isError && <LoadError message={layers.error.message} onRetry={() => void layers.refetch()} />}
         {layers.data !== undefined && (
           <table className="inline-table">
             <thead>

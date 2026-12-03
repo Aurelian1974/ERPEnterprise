@@ -7,6 +7,7 @@ import { qtyToRo } from './lotsApi';
 import {
   availabilityTotals, reservationStatusLabel, reservationStatusTone, sourceLabel, useAvailability, useReservations, ReservationKind,
 } from './reservationsApi';
+import { LoadError } from '../components/LoadError';
 
 /**
  * Stocuri › Stoc › Disponibil (02.05, S5 3.1; macheta s5-01): un SKU pe toate gestiunile, cu stocul, nedisponibilul, rezervatul, disponibilul si
@@ -38,7 +39,7 @@ export function AvailabilityPage() {
           <VariantPicker value={variant} onChange={(v) => { setVariant(v); setWarehouse(undefined); }} />
           <span className="muted small">{t('inv.avail.formula')}</span>
         </div>
-        {availability.isError && <p role="alert">{availability.error.message}</p>}
+        {availability.isError && <LoadError message={availability.error.message} onRetry={() => void availability.refetch()} />}
         {variant === undefined && <p className="muted">{t('inv.avail.chooseVariant')}</p>}
         {variant !== undefined && (
           <div className="kpi-row">

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotifier } from '../components/Notifier';
 import { DateInput } from '../components/DateInput';
-import { formatDate } from '../format/date';
+import { formatDate, todayIso } from '../format/date';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from './LotPickers';
@@ -13,6 +13,8 @@ import {
   expiryFromDate, isOpen, reservationActionLabel, ReservationKind, reservationKeys, reservationsApi, ReservationStatus, reservationStatusLabel,
   reservationStatusTone, sourceLabel, useReservation, useReservations, type ReservationDetail,
 } from './reservationsApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * Stocuri › Stoc › Rezervari (02.05, S5 3.2; macheta s5-02): rezervarile unei gestiuni si ale unui SKU, fisa cu cantitatile, expirarea si jurnalul,
@@ -54,7 +56,7 @@ export function ReservationsPage() {
               {t('inv.res.openOnly')}
             </button>
           </div>
-          {list.isError && <p role="alert">{list.error.message}</p>}
+          {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           {rows.length === 0 && !list.isFetching && <p className="muted">{t('inv.res.empty')}</p>}
           <table className="partner-list">
             <tbody>
@@ -88,12 +90,13 @@ export function ReservationsPage() {
 function ReservationPanel({ id }: { readonly id: number }) {
   const reservation = useReservation(id);
   if (reservation.data === undefined) {
-    return <p role="status">{reservation.isError ? reservation.error.message : t('app.loading')}</p>;
+    return reservation.isError ? <LoadError message={reservation.error.message} onRetry={() => void reservation.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return <ReservationCard detail={reservation.data} />;
 }
 
 function ReservationCard({ detail }: { readonly detail: ReservationDetail }) {
+  const exclusive = useExclusive();
   const r = detail.reservation;
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -101,7 +104,7 @@ function ReservationCard({ detail }: { readonly detail: ReservationDetail }) {
   const [priority, setPriority] = useState(String(r.priority));
   const [reason, setReason] = useState('');
   const open = isOpen(r.status);
-  const run = async (action: () => Promise<unknown>, done: Parameters<typeof t>[0]) => {
+  const run = exclusive(async (action: () => Promise<unknown>, done: Parameters<typeof t>[0]) => {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: reservationKeys.all });
@@ -110,7 +113,7 @@ function ReservationCard({ detail }: { readonly detail: ReservationDetail }) {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
 
   return (
     <div className="node-form">
@@ -201,6 +204,7 @@ function ReservationCard({ detail }: { readonly detail: ReservationDetail }) {
 }
 
 function ManualReservationForm({ onCreated }: { readonly onCreated: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [warehouse, setWarehouse] = useState<number | undefined>();
@@ -208,12 +212,12 @@ function ManualReservationForm({ onCreated }: { readonly onCreated: (id: number)
   const [qty, setQty] = useState('');
   const [kind, setKind] = useState<number>(ReservationKind.Firm);
   const [customer, setCustomer] = useState<{ id: number; name: string } | undefined>();
-  const [required, setRequired] = useState(new Date().toISOString().slice(0, 10));
+  const [required, setRequired] = useState(todayIso());
   const [reason, setReason] = useState('');
   const qtyApi = quantityForApi(qty);
   const ready = warehouse !== undefined && variant !== undefined && qtyApi !== null && reason.trim() !== '';
 
-  const save = async () => {
+  const save = exclusive(async () => {
     if (!ready) {
       return;
     }
@@ -228,7 +232,7 @@ function ManualReservationForm({ onCreated }: { readonly onCreated: (id: number)
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
 
   return (
     <div className="node-form">

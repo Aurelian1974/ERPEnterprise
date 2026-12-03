@@ -17,6 +17,7 @@ import {
   useRequests, useRfq, useRfqs,
   type AwardInput, type ApprovalRuleInput, type NeedLine,
 } from './needsApi';
+import { todayIso } from '../format/date';
 
 /** Rulează o acțiune cu starea comună: ocupat, eroare, notificare și reîmprospătarea datelor A2 și ale comenzilor. */
 function useAction() {
@@ -488,7 +489,7 @@ export function QuotationPage() {
   const { error, busy, run } = useAction();
   if (detail.data === undefined) return <Loading error={detail.error} />;
   const { header: h, lines } = detail.data;
-  const expired = h.validUntil < new Date().toISOString().slice(0, 10);
+  const expired = h.validUntil < todayIso();
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">{t('module.Purchasing')} › <Link to="/achizitii/oferte">{t('menu.quotations')}</Link> › {h.number ?? t('purch.quote.draft')}</div>

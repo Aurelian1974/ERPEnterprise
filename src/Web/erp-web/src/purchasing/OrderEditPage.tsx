@@ -16,8 +16,9 @@ import {
 } from './ordersApi';
 import { UomSelect } from './UomSelect';
 import { problemText } from './purchasingApi';
+import { todayIso } from '../format/date';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 
 /** Starea formularului fara campurile de ajutor, ca sa nu conteze ca modificare completarea lor automata (articolul din selector). */
 const signature = (d: OrderDraft) => JSON.stringify({ ...d, lines: d.lines.map((l) => ({ ...l, key: 0, itemId: null })) });

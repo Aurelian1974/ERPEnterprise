@@ -3672,6 +3672,7 @@ export const ro = {
   'inv.doc.find': 'Caută',
   'inv.doc.total': 'Valoare totală: {amount} lei',
   'inv.doc.validate': 'Validează',
+  'inv.doc.saveFirst': 'Salvați întâi modificările: validarea folosește documentul salvat.',
   'inv.doc.cancel': 'Anulează ciorna',
   'inv.doc.reverse': 'Stornează',
   'inv.doc.approve': 'Aprobă',

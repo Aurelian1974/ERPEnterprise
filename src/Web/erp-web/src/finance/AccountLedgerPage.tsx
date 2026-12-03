@@ -9,6 +9,7 @@ import { ErrorBanner } from '../components/Field';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount, monthRange } from './cashApi';
+import { todayIso } from '../format/date';
 
 /** Soldul (debit − credit) afisat cu partea lui: „1.200,00 D” sau „300,00 C”, zero fara parte. */
 export function sideBalance(value: string): string {
@@ -27,7 +28,7 @@ export function AccountLedgerPage() {
   const user = useOutletContext<CurrentUser>();
   const [params, setParams] = useSearchParams();
   const account = params.get('cont') ?? '';
-  const month = params.get('luna') ?? new Date().toISOString().slice(0, 7);
+  const month = params.get('luna') ?? todayIso().slice(0, 7);
   const [draft, setDraft] = useState(account);
   const [costCenterId, setCostCenterId] = useState<number | undefined>();
   const [withClosing, setWithClosing] = useState(true);

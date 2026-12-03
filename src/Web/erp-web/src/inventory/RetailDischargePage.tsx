@@ -4,6 +4,8 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { useWarehouses, ValuationBasis } from './inventoryApi';
 import { monthStart, moneyToRo, useDischargeSimulation, useRetailDischarges, valuationApi, valuationKeys, type RetailDischarge } from './valuationApi';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
 
 /**
  * Stocuri › Evaluare › Descarcare la pret cu amanuntul (02.05, S3 3.7, 4.4; macheta s3-03): pentru o gestiune la pret cu amanuntul si o luna,
@@ -13,7 +15,7 @@ export function RetailDischargePage() {
   const warehouses = useWarehouses('');
   const stores = (warehouses.data?.warehouses ?? []).filter((w) => w.valuationBasis === ValuationBasis.RetailPrice);
   const [warehouse, setWarehouse] = useState<number | undefined>();
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(todayIso().slice(0, 7));
   const current = warehouse ?? stores[0]?.id;
   const periodStart = monthStart(month);
   const simulation = useDischargeSimulation(current, periodStart);
@@ -58,7 +60,9 @@ export function RetailDischargePage() {
         <section className="card detail-card">
           {current === undefined && <p className="muted empty-detail">{t('inv.da.noStores')}</p>}
           {current !== undefined && shown === undefined && (
-            <p role="status">{simulation.isError ? simulation.error.message : t('app.loading')}</p>
+            simulation.isError
+              ? <LoadError message={simulation.error.message} onRetry={() => void simulation.refetch()} />
+              : <p role="status">{t('app.loading')}</p>
           )}
           {current !== undefined && shown !== undefined && (
             <div className="node-form">

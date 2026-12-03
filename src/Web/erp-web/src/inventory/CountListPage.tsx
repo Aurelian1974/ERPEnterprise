@@ -10,6 +10,8 @@ import { countKeys, countsApi, CountStatus, keyLabel, lineState, useCount, useLi
 import { quantityForApi } from './inventoryApi';
 import { VariantPicker } from './LotPickers';
 import { qtyToRo } from './lotsApi';
+import { LoadError } from '../components/LoadError';
+import { useExclusive } from '../components/useExclusive';
 
 const newClientLineId = (): string => `UI-${crypto.randomUUID()}`;
 
@@ -64,7 +66,7 @@ export function CountListPage() {
           </div>
           <div className="split partners">
             <section className="card list-card" aria-label={t('menu.countLists')}>
-              {lines.isError && <p role="alert">{lines.error.message}</p>}
+              {lines.isError && <LoadError message={lines.error.message} onRetry={() => void lines.refetch()} />}
               <LinesTable countId={count.data.id} lines={rows} showBook={showBook} counting={count.data.status === CountStatus.Counting} />
             </section>
             <section className="card detail-card">
@@ -234,9 +236,10 @@ function EntryPanel({ countId, uid, listNo }: { readonly countId: number; readon
 }
 
 function CloseListButton({ countId, listNo, closed }: { readonly countId: number; readonly listNo: number; readonly closed: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const run = async () => {
+  const run = exclusive(async () => {
     try {
       await countsApi.closeList(countId, listNo, closed);
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
@@ -244,7 +247,7 @@ function CloseListButton({ countId, listNo, closed }: { readonly countId: number
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   return (
     <div className="chips-row">
       <button type="button" className={closed ? 'btn ghost' : 'btn'} onClick={() => void run()}>{t(closed ? 'inv.list.reopen' : 'inv.list.close')}</button>
