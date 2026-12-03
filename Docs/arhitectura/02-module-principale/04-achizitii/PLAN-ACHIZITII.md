@@ -100,3 +100,4 @@ Notele pașilor se adaugă aici, în ordinea implementării.
   - `CF-OF`: consumă linia de ofertă și, indirect, linia de necesar.
   - Erorile `53110–53118`.
   - Detaliile sunt în [A2, nota A2.3](A2-NECESAR-SI-OFERTE.md). Teste: `QuoteComparisonRulesTests`, `QuotationIntegrationTests` (A2-A11…A2-A14).
+- **A2.4 (03.12.2026)**: implementat. Ecranele a2-01…a2-06 în aplicația web (referatul cu aprobarea, necesarul cu acțiunile pe linii, cererea de ofertă cu furnizorii și Excelul de răspuns, oferta, compararea cu atribuirea și CF-OF, regulile de aprobare). Tipurile regulilor de aprobare ale Achizițiilor au fost redenumite `PurchaseApprovalRule*`: aveau același nume cu cele din Finanțe, iar contractul OpenAPI le confunda. Setările A2 sunt păstrate de formularul setărilor. Formularele de creare (referat, `CO-MAN`, `OF-MAN`) și adăugarea de reguli noi rămân pe API. Detaliile sunt în [A2, nota A2.4](A2-NECESAR-SI-OFERTE.md).

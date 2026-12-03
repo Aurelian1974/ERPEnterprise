@@ -645,3 +645,28 @@ Implementat ca pasul A2.3 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
 8. **Teste**:
    - `QuoteComparisonRulesTests`: A2-A12, exemplul `CO 0056` cu 37,21 / 17,54 / 4,39 / 38,69 / 4,02 lei, total 34.426,00 lei față de 35.520,00 lei, scorul ponderat și oferta expirată.
    - `QuotationIntegrationTests`: A2-A11, A2-A12, A2-A13, A2-A14, plus `53110`, `53113`, `53115`, `53116`, `53117`.
+
+## Nota de implementare A2.4 (03.12.2026)
+
+Implementat ca pasul A2.4 din [planul Achizițiilor](PLAN-ACHIZITII.md): ecranele a2-01…a2-06 în aplicația web, în meniul Achiziții › Necesar. Precizări:
+
+1. **Ecranele** (`purchasing/NeedsPages.tsx`, clientul în `purchasing/needsApi.ts`):
+   - **Referate (a2-01):** lista (ale mele sau toate, cu `Purch.Request.ViewAll`) și fișa referatului. Solicitantul trimite, retrage și anulează. Aprobatorul micșorează cantități, respinge linii, returnează sau respinge cu comentariu și vede istoricul aprobărilor.
+   - **Necesar (a2-02):** calculul pe o gestiune și lista necesarelor. Fișa arată liniile pe origini, cu cantitatea și acțiunea editabile în ciornă. Panoul liniei selectate explică de unde vine cantitatea (instantaneul calculului) și permite schimbarea furnizorului. Din fișă se validează necesarul și se generează comenzile `CF-NC` și cererile de ofertă `CO-NC`.
+   - **Cereri de ofertă (a2-03):** lista și fișa cererii, cu liniile și furnizorii invitați. Pentru fiecare furnizor se vede starea și se descarcă Excelul de răspuns. Din fișă se trimite cererea, se invită un furnizor nou, se înregistrează refuzul, se anulează cererea, se importă Excelul completat și se văd ofertele primite.
+   - **Oferte (a2-04):** lista ofertelor, cu importul Excelului, și fișa ofertei: antetul (valabilitatea, expirarea, termenele, transportul, minimul de comandă) și liniile cu alternativele și decizia. Din fișă se prelungește valabilitatea.
+   - **Comparare (a2-05):** un rând pe linia cererii și o coloană pe ofertă, cu cursul, termenele și ratingul furnizorului.
+     - Fiecare celulă arată prețul comparabil în lei. Cea mai bună ofertă e evidențiată, ofertele expirate sunt dezactivate.
+     - Bifarea recalculează compararea pe server, cu transportul repartizat. Motivul se scrie pe linie.
+     - Sus apar totalul atribuit, valoarea furnizorului actual și economia. Din același ecran se salvează atribuirea și se generează comenzile `CF-OF`.
+   - **Reguli de aprobare (a2-06):** regulile pentru referate și comenzi, cu pragul și minimul de aprobatori editabile și eliminarea unei reguli.
+2. **Contractul OpenAPI:**
+   - Tipurile regulilor de aprobare ale Achizițiilor aveau aceleași nume ca cele din Finanțe (`ApprovalRuleDto`, `ApprovalRuleInput`). De aceea ruta `/api/purchasing/approval-rules` era descrisă cu tipul Finanțelor.
+   - Tipurile au fost redenumite `PurchaseApprovalRuleDto`, `PurchaseApprovalRuleInput` și `PurchaseApprovalRuleUserDto`.
+   - Contractul și `schema.d.ts` sunt regenerate.
+3. **Setările A2** (`NeedReviewDays`, pragurile, ponderile ș.a.) sunt păstrate neschimbate de formularul setărilor de achiziții, la fel ca setările A5–A6. Grupul lor „Necesar și oferte” din a1-06 nu e încă în formular.
+4. **Abateri**:
+   - Referatul se creează și se editează prin API; ecranul nu are încă formularul de linii.
+   - Editorul regulilor nu adaugă reguli noi și nu schimbă aprobatorul (rolul sau lista); le modifică doar pe cele existente.
+   - Cererea de ofertă manuală (`CO-MAN`) și oferta manuală (`OF-MAN`) se introduc prin API.
+5. **Teste**: `needsApi.test.ts` (valoarea referatului și selecția din comparare).

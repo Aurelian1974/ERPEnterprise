@@ -204,17 +204,17 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
         (await session.Connection.QueryAsync<RevisionRow>(Command("purch.usp_PurchaseOrder_Revisions", new { CompanyId = companyId, Id = id, Revision = (short?)revision }, ct))
             .ConfigureAwait(false)).FirstOrDefault()?.SnapshotJson;
 
-    public async Task<IReadOnlyList<ApprovalRuleDto>> ListRulesAsync(int companyId, string documentType, CancellationToken ct)
+    public async Task<IReadOnlyList<PurchaseApprovalRuleDto>> ListRulesAsync(int companyId, string documentType, CancellationToken ct)
     {
         using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseApprovalRule_List",
             new { CompanyId = companyId, DocumentType = documentType }, ct)).ConfigureAwait(false);
         var rules = (await sets.ReadAsync<RuleRow>().ConfigureAwait(false)).ToList();
-        var users = (await sets.ReadAsync<RuleUserRow>().ConfigureAwait(false)).ToLookup(u => u.RuleId, u => new ApprovalRuleUserDto(u.UserId, u.UserName));
-        return [.. rules.Select(r => new ApprovalRuleDto(r.Id, r.Level, r.ThresholdRon, r.Basis, r.CostCenterId, (ApproverKind)r.ApproverKind, r.ApproverRoleId, r.ApproverRoleName,
+        var users = (await sets.ReadAsync<RuleUserRow>().ConfigureAwait(false)).ToLookup(u => u.RuleId, u => new PurchaseApprovalRuleUserDto(u.UserId, u.UserName));
+        return [.. rules.Select(r => new PurchaseApprovalRuleDto(r.Id, r.Level, r.ThresholdRon, r.Basis, r.CostCenterId, (ApproverKind)r.ApproverKind, r.ApproverRoleId, r.ApproverRoleName,
             r.MinApprovers, [.. users[r.Id]]))];
     }
 
-    public Task<int> SaveRulesAsync(int companyId, string documentType, IReadOnlyList<ApprovalRuleInput> rules, int userId, CancellationToken ct) =>
+    public Task<int> SaveRulesAsync(int companyId, string documentType, IReadOnlyList<PurchaseApprovalRuleInput> rules, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(Command("purch.usp_PurchaseApprovalRule_Save", new
         {
             CompanyId = companyId, DocumentType = documentType, Rules = JsonSerializer.Serialize(rules), ActorId = userId,

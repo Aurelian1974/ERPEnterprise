@@ -200,7 +200,7 @@ public static class PurchasingApiRegistration
             .WithName("DecidePurchaseApproval").Produces<ApprovalDecided>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapGet("/approval-rules", ([AsParameters] GetApprovalRules query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
-            .WithName("GetApprovalRules").Produces<IReadOnlyList<ApprovalRuleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+            .WithName("GetApprovalRules").Produces<IReadOnlyList<PurchaseApprovalRuleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPut("/approval-rules", (SavePurchaseApprovalRules body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SavePurchaseApprovalRules").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
     }

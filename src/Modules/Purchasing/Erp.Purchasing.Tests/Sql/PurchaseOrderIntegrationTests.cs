@@ -35,7 +35,7 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
     {
         var roles = (await QueryList<(string Code, int Id)>("SELECT Code, Id FROM core.Role")).ToDictionary(r => r.Code, r => r.Id);
         await Send(new SavePurchaseApprovalRules(ApprovalDocumentTypes.PurchaseOrder,
-            [.. rules.Select(r => new ApprovalRuleInput(r.Level, r.Threshold, 1, null, ApproverKind.Role, roles[r.Role], 1, null))]));
+            [.. rules.Select(r => new PurchaseApprovalRuleInput(r.Level, r.Threshold, 1, null, ApproverKind.Role, roles[r.Role], 1, null))]));
     }
 
     private static (byte Level, decimal Threshold, string Role) Rule(byte level, decimal threshold, string role) => (level, threshold, role);
@@ -287,15 +287,15 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
     public async Task Approval_rules_must_have_consecutive_levels_increasing_thresholds_and_approvers()
     {
         var roles = (await QueryList<(string Code, int Id)>("SELECT Code, Id FROM core.Role")).ToDictionary(r => r.Code, r => r.Id);
-        ApprovalRuleInput R(byte level, decimal threshold, byte min = 1, IReadOnlyList<int>? users = null, ApproverKind kind = ApproverKind.Role) =>
+        PurchaseApprovalRuleInput R(byte level, decimal threshold, byte min = 1, IReadOnlyList<int>? users = null, ApproverKind kind = ApproverKind.Role) =>
             new(level, threshold, 1, null, kind, kind == ApproverKind.Role ? roles["SEF_ACHIZITII"] : null, min, users);
-        async Task<string> Code(params ApprovalRuleInput[] rules) => (await Refused(() => Send(new SavePurchaseApprovalRules(ApprovalDocumentTypes.PurchaseOrder, rules)))).Code;
+        async Task<string> Code(params PurchaseApprovalRuleInput[] rules) => (await Refused(() => Send(new SavePurchaseApprovalRules(ApprovalDocumentTypes.PurchaseOrder, rules)))).Code;
 
         Assert.Equal("PURCH_APPROVAL_RULE_INVALID", await Code(R(1, 0), R(3, 100)));                     // nivel lipsa la mijloc
         Assert.Equal("PURCH_APPROVAL_RULE_INVALID", await Code(R(1, 100), R(2, 100)));                    // prag necrescator
         Assert.Equal("PURCH_APPROVAL_RULE_INVALID", await Code(R(1, 0), R(1, 10)));                       // doua reguli pe acelasi nivel
         Assert.Equal("PURCH_APPROVAL_RULE_INVALID", await Code(R(1, 0, 2, [Database.ChiefBuyerId], ApproverKind.Users))); // MinApprovers peste lista
-        Assert.Equal("PURCH_APPROVAL_RULE_INVALID", await Code(new ApprovalRuleInput(1, 0, 1, null, ApproverKind.Role, null, 1, null)));      // rol lipsa
+        Assert.Equal("PURCH_APPROVAL_RULE_INVALID", await Code(new PurchaseApprovalRuleInput(1, 0, 1, null, ApproverKind.Role, null, 1, null)));      // rol lipsa
 
         // O regula cu doi utilizatori anume si MinApprovers = 2: comanda ramane la nivel pana decid amandoi.
         var second = await Database.CreateUser("sef2", "SEF_ACHIZITII");

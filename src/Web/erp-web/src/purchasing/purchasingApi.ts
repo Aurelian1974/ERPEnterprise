@@ -53,7 +53,9 @@ export interface SettingsDraft {
 
 export type InvoiceSettings = Pick<PurchaseSettings, 'invoiceApprovalWithoutOrderAboveRon' | 'paymentBlockOnDifferences' | 'domesticEInvoiceRequired'
   | 'vatRoundingToleranceRon' | 'goodsInTransitReclass' | 'inboxAssignment' | 'registrationDeadlineDays' | 'importCostRate' | 'intraEuCostRate'
-  | 'waitForCostsOnImportReceipt' | 'viesCheckOnInvoice' | 'defaultCustomsBrokerId' | 'landedCostAutoValidateBelowRon'>;
+  | 'waitForCostsOnImportReceipt' | 'viesCheckOnInvoice' | 'defaultCustomsBrokerId' | 'landedCostAutoValidateBelowRon' | 'needReviewDays' | 'rfqRequiredAboveRon'
+  | 'minQuotesAboveRon' | 'minQuotesCount' | 'rfqResponseDays' | 'quoteComparisonBasis' | 'quoteWeightPrice' | 'quoteWeightLeadTime' | 'quoteWeightPaymentTerm'
+  | 'quoteWeightRating' | 'approvalReminderHours'>;
 
 /** Numar din text romanesc („0,50”) sau invariant („0.50”); gol sau invalid → NaN. */
 export function parseDecimal(text: string): number {
@@ -81,6 +83,11 @@ export function draftOfSettings(s: PurchaseSettings): SettingsDraft {
       inboxAssignment: s.inboxAssignment, registrationDeadlineDays: s.registrationDeadlineDays, importCostRate: s.importCostRate,
       intraEuCostRate: s.intraEuCostRate, waitForCostsOnImportReceipt: s.waitForCostsOnImportReceipt, viesCheckOnInvoice: s.viesCheckOnInvoice,
       defaultCustomsBrokerId: s.defaultCustomsBrokerId ?? null, landedCostAutoValidateBelowRon: s.landedCostAutoValidateBelowRon,
+      // Setarile A2 (necesar si oferte, 3.6), pastrate neschimbate pana la grupul lor din formular.
+      needReviewDays: s.needReviewDays, rfqRequiredAboveRon: s.rfqRequiredAboveRon, minQuotesAboveRon: s.minQuotesAboveRon, minQuotesCount: s.minQuotesCount,
+      rfqResponseDays: s.rfqResponseDays, quoteComparisonBasis: s.quoteComparisonBasis, quoteWeightPrice: s.quoteWeightPrice,
+      quoteWeightLeadTime: s.quoteWeightLeadTime, quoteWeightPaymentTerm: s.quoteWeightPaymentTerm, quoteWeightRating: s.quoteWeightRating,
+      approvalReminderHours: s.approvalReminderHours,
     },
   };
 }

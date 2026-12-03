@@ -10,6 +10,7 @@ const settings: PurchaseSettings = {
   eInvoiceAutoDraft: false, defaultReceiptWarehouseId: 3, orderPdfTemplateId: null, rowVersion: 'AAA=', orderConfirmationRequired: true, orderConfirmationReminderDays: 3, overdueReminderDays: 2, orderReapprovalTolerancePct: 5, orderSendMode: 2, receiveServicesOnReceipt: true,
   invoiceApprovalWithoutOrderAboveRon: 5000, paymentBlockOnDifferences: true, domesticEInvoiceRequired: 1, vatRoundingToleranceRon: 1, goodsInTransitReclass: true, inboxAssignment: 1, registrationDeadlineDays: 5,
   importCostRate: 1, intraEuCostRate: 1, waitForCostsOnImportReceipt: false, viesCheckOnInvoice: true, defaultCustomsBrokerId: null, landedCostAutoValidateBelowRon: 500,
+  needReviewDays: 7, rfqRequiredAboveRon: 20000, minQuotesAboveRon: 20000, minQuotesCount: 3, rfqResponseDays: 5, quoteComparisonBasis: 1, quoteWeightPrice: 70, quoteWeightLeadTime: 15, quoteWeightPaymentTerm: 10, quoteWeightRating: 5, approvalReminderHours: 24,
 };
 
 describe('setările de achiziții (a1-06)', () => {

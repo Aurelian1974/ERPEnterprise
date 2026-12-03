@@ -51,7 +51,7 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
               AND NOT EXISTS (SELECT 1 FROM core.NumberSeries AS s WHERE s.CompanyId = @CompanyId AND s.DocumentTypeId = t.Id AND s.[Year] = YEAR(SYSDATETIME()));
             """, new { Database.CompanyId });
         var roles = (await QueryList<(string Code, int Id)>("SELECT Code, Id FROM core.Role")).ToDictionary(r => r.Code, r => r.Id);
-        await Send(new SavePurchaseApprovalRules(ApprovalDocumentTypes.PurchaseOrder, [new ApprovalRuleInput(1, 0, 1, null, ApproverKind.Role, roles["SEF_ACHIZITII"], 1, null)]));
+        await Send(new SavePurchaseApprovalRules(ApprovalDocumentTypes.PurchaseOrder, [new PurchaseApprovalRuleInput(1, 0, 1, null, ApproverKind.Role, roles["SEF_ACHIZITII"], 1, null)]));
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

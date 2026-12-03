@@ -74,9 +74,9 @@ internal sealed class GetApprovalPlanHandler(IPurchaseOrderStore store, ICurrent
         store.PlanAsync(context.CompanyId, ApprovalDocumentTypes.PurchaseOrder, request.OrderId, cancellationToken);
 }
 
-internal sealed class GetApprovalRulesHandler(IPurchaseOrderStore store, ICurrentContext context) : IQueryHandler<GetApprovalRules, IReadOnlyList<ApprovalRuleDto>>
+internal sealed class GetApprovalRulesHandler(IPurchaseOrderStore store, ICurrentContext context) : IQueryHandler<GetApprovalRules, IReadOnlyList<PurchaseApprovalRuleDto>>
 {
-    public Task<IReadOnlyList<ApprovalRuleDto>> Handle(GetApprovalRules request, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<PurchaseApprovalRuleDto>> Handle(GetApprovalRules request, CancellationToken cancellationToken) =>
         store.ListRulesAsync(context.CompanyId, request.DocumentType, cancellationToken);
 }
 

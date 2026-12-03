@@ -91,6 +91,9 @@ import { ReceiptPage } from '../purchasing/ReceiptPage';
 import { ReceiptPrintPage } from '../purchasing/ReceiptPrintPage';
 import { ReturnPage, ReturnsPage } from '../purchasing/ReturnPage';
 import { DeliveryNotePage } from '../purchasing/DeliveryNotePage';
+import {
+  ApprovalRulesPage, PurchaseNeedPage, PurchaseNeedsPage, PurchaseRequestPage, PurchaseRequestsPage, QuotationComparisonPage, QuotationPage, QuotationsPage, RfqPage, RfqsPage,
+} from '../purchasing/NeedsPages';
 import { CnCodesPage, CustomsDeclarationPage, CustomsDeclarationsPage, ImportShipmentsPage, LandedCostPage, NomenclatureImportPage, TradeNomenclaturesPage } from '../purchasing/ImportPages';
 import { NewManualNotePage, NewManualReceiptPage } from '../purchasing/ManualDocPages';
 import { NotFoundPage } from './NotFoundPage';
@@ -214,6 +217,16 @@ export const routes = [
       { path: 'achizitii/receptii/:id', element: <ReceiptPage /> },
       { path: 'achizitii/receptii/:id/tipar', element: <ReceiptPrintPage /> },
       { path: 'achizitii/retururi', element: <ReturnsPage /> },
+      { path: 'achizitii/referate', element: <PurchaseRequestsPage /> },
+      { path: 'achizitii/referate/:id', element: <PurchaseRequestPage /> },
+      { path: 'achizitii/necesar', element: <PurchaseNeedsPage /> },
+      { path: 'achizitii/necesar/:id', element: <PurchaseNeedPage /> },
+      { path: 'achizitii/cereri-oferta', element: <RfqsPage /> },
+      { path: 'achizitii/cereri-oferta/:id', element: <RfqPage /> },
+      { path: 'achizitii/cereri-oferta/:id/comparare', element: <QuotationComparisonPage /> },
+      { path: 'achizitii/oferte', element: <QuotationsPage /> },
+      { path: 'achizitii/oferte/:id', element: <QuotationPage /> },
+      { path: 'achizitii/reguli-aprobare', element: <ApprovalRulesPage /> },
       { path: 'achizitii/dvi', element: <CustomsDeclarationsPage /> },
       { path: 'achizitii/dvi/:id', element: <CustomsDeclarationPage /> },
       { path: 'achizitii/repartizari', element: <LandedCostPage /> },

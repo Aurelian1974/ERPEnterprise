@@ -99,12 +99,12 @@ public sealed record OrderSave(long? Id, int? TransactionTypeId, DateOnly DocDat
 
 // ---------- Reguli de aprobare ----------
 
-public sealed record ApprovalRuleDto(int Id, byte Level, decimal ThresholdRon, byte Basis, int? CostCenterId, ApproverKind ApproverKind, int? ApproverRoleId,
-    string? ApproverRoleName, byte MinApprovers, IReadOnlyList<ApprovalRuleUserDto> Users);
+public sealed record PurchaseApprovalRuleDto(int Id, byte Level, decimal ThresholdRon, byte Basis, int? CostCenterId, ApproverKind ApproverKind, int? ApproverRoleId,
+    string? ApproverRoleName, byte MinApprovers, IReadOnlyList<PurchaseApprovalRuleUserDto> Users);
 
-public sealed record ApprovalRuleUserDto(int UserId, string UserName);
+public sealed record PurchaseApprovalRuleUserDto(int UserId, string UserName);
 
-public sealed record ApprovalRuleInput(byte Level, decimal ThresholdRon, byte Basis, int? CostCenterId, ApproverKind ApproverKind, int? ApproverRoleId, byte MinApprovers,
+public sealed record PurchaseApprovalRuleInput(byte Level, decimal ThresholdRon, byte Basis, int? CostCenterId, ApproverKind ApproverKind, int? ApproverRoleId, byte MinApprovers,
     IReadOnlyList<int>? UserIds);
 
 public interface IPurchaseOrderStore
@@ -152,9 +152,9 @@ public interface IPurchaseOrderStore
 
     Task<string?> GetRevisionSnapshotAsync(int companyId, long id, short revision, CancellationToken ct);
 
-    Task<IReadOnlyList<ApprovalRuleDto>> ListRulesAsync(int companyId, string documentType, CancellationToken ct);
+    Task<IReadOnlyList<PurchaseApprovalRuleDto>> ListRulesAsync(int companyId, string documentType, CancellationToken ct);
 
-    Task<int> SaveRulesAsync(int companyId, string documentType, IReadOnlyList<ApprovalRuleInput> rules, int userId, CancellationToken ct);
+    Task<int> SaveRulesAsync(int companyId, string documentType, IReadOnlyList<PurchaseApprovalRuleInput> rules, int userId, CancellationToken ct);
 }
 
 /// <summary>PDF-ul comenzii (A3 4.3): codurile noastre si ale furnizorului, cantitati, preturi, datele livrarilor, termene. Implementat in infrastructura (QuestPDF).</summary>
@@ -244,13 +244,13 @@ public sealed record GetApprovalPlan(long OrderId) : IQuery<ApprovalPlan>;
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ApprovalManage)]
-public sealed record GetApprovalRules(string DocumentType = ApprovalDocumentTypes.PurchaseOrder) : IQuery<IReadOnlyList<ApprovalRuleDto>>;
+public sealed record GetApprovalRules(string DocumentType = ApprovalDocumentTypes.PurchaseOrder) : IQuery<IReadOnlyList<PurchaseApprovalRuleDto>>;
 
 /// <summary>Inlocuieste regulile de aprobare ale unui tip de document din firma (a2-06); reguli nevalide: 53106.</summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ApprovalManage)]
 [Audited("Purch.ApprovalRule.Save")]
-public sealed record SavePurchaseApprovalRules(string DocumentType, IReadOnlyList<ApprovalRuleInput> Rules) : ICommand<int>;
+public sealed record SavePurchaseApprovalRules(string DocumentType, IReadOnlyList<PurchaseApprovalRuleInput> Rules) : ICommand<int>;
 
 internal sealed class SavePurchaseOrderValidator : AbstractValidator<SavePurchaseOrder>
 {

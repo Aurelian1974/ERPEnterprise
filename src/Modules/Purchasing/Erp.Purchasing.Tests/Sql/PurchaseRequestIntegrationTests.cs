@@ -21,9 +21,9 @@ public sealed class PurchaseRequestIntegrationTests(PurchasingDatabase database)
     {
         var roles = (await QueryList<(string Code, int Id)>("SELECT Code, Id FROM core.Role")).ToDictionary(r => r.Code, r => r.Id);
         await Send(new SavePurchaseApprovalRules(RequestDocumentTypes.Approval, [
-            new ApprovalRuleInput(1, level1, 1, null, ApproverKind.CostCenterResponsible, null, 1, null),
-            new ApprovalRuleInput(2, 5000m, 1, null, ApproverKind.Role, roles["SEF_ACHIZITII"], 1, null),
-            new ApprovalRuleInput(3, 50000m, 1, null, ApproverKind.Role, roles["DIRECTOR_GENERAL"], 1, null)]));
+            new PurchaseApprovalRuleInput(1, level1, 1, null, ApproverKind.CostCenterResponsible, null, 1, null),
+            new PurchaseApprovalRuleInput(2, 5000m, 1, null, ApproverKind.Role, roles["SEF_ACHIZITII"], 1, null),
+            new PurchaseApprovalRuleInput(3, 50000m, 1, null, ApproverKind.Role, roles["DIRECTOR_GENERAL"], 1, null)]));
     }
 
     /// <summary>Centrul de cost „Logistică Cluj” cu responsabilul dat.</summary>
