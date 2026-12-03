@@ -1,4 +1,7 @@
 using Erp.Sales.Application;
+using Erp.Sales.Application.Agents;
+using Erp.Sales.Application.Catalog;
+using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
@@ -17,6 +20,8 @@ public static class SalesApiRegistration
         var sales = endpoints.MapGroup("/api/sales").WithTags("Sales");
         MapSettings(sales);
         MapNomenclatures(sales);
+        MapCustomers(sales);
+        MapAgents(sales);
         return endpoints;
     }
 
@@ -38,6 +43,66 @@ public static class SalesApiRegistration
             .WithName("CreateSalesNomenclature").Saves();
         sales.MapPut("/nomenclatures/{id:int}", (int id, SaveSalesNomenclature body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("UpdateSalesNomenclature").Saves();
+    }
+
+    // Fisa partenerului › tab-ul Vânzări: condițiile, punctele de livrare, catalogul clientului (V1 3.4–3.6; machetele v1-03, v1-04).
+    private static void MapCustomers(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/customers", (bool? onlyBlocked, int? agentId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetCustomerTermsList(onlyBlocked ?? false, agentId), ct))
+            .WithName("GetCustomerTermsList").Produces<IReadOnlyList<CustomerTermsListItem>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/customers/{partnerId:int}/terms", (int partnerId, ISender sender, CancellationToken ct) => sender.Send(new GetCustomerTerms(partnerId), ct))
+            .WithName("GetCustomerTerms").Produces<CustomerTermsDetail>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPut("/customers/{partnerId:int}/terms", (int partnerId, SaveCustomerTerms body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { PartnerId = partnerId }, ct))
+            .WithName("SaveCustomerTerms").Saves();
+        sales.MapGet("/customers/{partnerId:int}/delivery-points", (int partnerId, ISender sender, CancellationToken ct) => sender.Send(new GetDeliveryPoints(partnerId), ct))
+            .WithName("GetDeliveryPoints").Produces<IReadOnlyList<DeliveryPointDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/customers/{partnerId:int}/delivery-points", (int partnerId, SaveDeliveryPoint body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = null, PartnerId = partnerId }, ct))
+            .WithName("CreateDeliveryPoint").Saves();
+        sales.MapPut("/customers/{partnerId:int}/delivery-points/{id:int}", (int partnerId, int id, SaveDeliveryPoint body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id, PartnerId = partnerId }, ct))
+            .WithName("UpdateDeliveryPoint").Saves();
+        sales.MapGet("/customer-items", (int? partnerId, int? itemVariantId, bool? onlyListed, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetCustomerItems(partnerId, itemVariantId, onlyListed ?? false), ct))
+            .WithName("GetCustomerItems").Produces<IReadOnlyList<CustomerItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/customer-items", (SaveCustomerItem body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateCustomerItem").Saves();
+        sales.MapPut("/customer-items/{id:int}", (int id, SaveCustomerItem body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateCustomerItem").Saves();
+        sales.MapPost("/customer-items/learn", (LearnCustomerItem body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("LearnCustomerItem").Produces<CustomerItemLearned>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        sales.MapPost("/customer-items/match", (MatchCustomerLines body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("MatchCustomerLines").Produces<IReadOnlyList<CustomerMatchResult>>().ProducesValidationProblem();
+    }
+
+    // Vânzări › Agenți și zone (V1 3.7; macheta v1-05).
+    private static void MapAgents(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/zones", (ISender sender, CancellationToken ct) => sender.Send(new GetSalesZones(), ct))
+            .WithName("GetSalesZones").Produces<IReadOnlyList<SalesZoneDto>>();
+        sales.MapPost("/zones", (SaveSalesZone body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateSalesZone").Saves();
+        sales.MapPut("/zones/{id:int}", (int id, SaveSalesZone body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateSalesZone").Saves();
+        sales.MapGet("/agents", (ISender sender, CancellationToken ct) => sender.Send(new GetSalesAgents(), ct))
+            .WithName("GetSalesAgents").Produces<IReadOnlyList<SalesAgentDto>>();
+        sales.MapPost("/agents", (SaveSalesAgent body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateSalesAgent").Saves();
+        sales.MapPut("/agents/{id:int}", (int id, SaveSalesAgent body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateSalesAgent").Saves();
+        sales.MapGet("/portfolio", (int? agentId, int? partnerId, ISender sender, CancellationToken ct) => sender.Send(new GetAgentPortfolio(agentId, partnerId), ct))
+            .WithName("GetAgentPortfolio").Produces<IReadOnlyList<AgentPortfolioDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/portfolio", (SaveAgentPortfolio body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateAgentPortfolio").Saves();
+        sales.MapPut("/portfolio/{id:int}", (int id, SaveAgentPortfolio body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateAgentPortfolio").Saves();
+        sales.MapPost("/portfolio/reassign", (ReassignAgentPortfolio body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ReassignAgentPortfolio").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        sales.MapGet("/agents/proposal", (int partnerId, int? deliveryPointId, DateOnly? onDate, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetAgentProposal(partnerId, deliveryPointId, onDate), ct))
+            .WithName("GetAgentProposal").Produces<AgentProposal>();
     }
 
     private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder

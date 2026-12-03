@@ -161,13 +161,13 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
     [Trait("Criteriu", "02.03-V1-A14")]
     public async Task The_seeded_nomenclatures_are_complete_and_rerunning_the_seed_keeps_the_customer_names()
     {
-        Assert.Equal(["DISTRIB", "HORECA", "INSTIT", "PF", "RETAIL"], (await Send(new GetSalesNomenclature(SalesNomenclatureKind.CustomerGroup))).Select(r => r.Code));
-        Assert.Equal(5, (await Send(new GetSalesNomenclature(SalesNomenclatureKind.SalesChannel))).Count);
+        Assert.Equal(["DISTRIB", "HORECA", "INSTIT", "PF", "RETAIL"], (await Send(new GetSalesNomenclature(SalesNomenclatureKind.CustomerGroup))).Where(r => r.IsSystem).Select(r => r.Code));
+        // Celelalte teste ale clasei adauga valori proprii in aceeasi baza: se numara doar cele livrate.
+        Assert.Equal(5, (await Send(new GetSalesNomenclature(SalesNomenclatureKind.SalesChannel))).Count(r => r.IsSystem));
         var shipping = await Send(new GetSalesNomenclature(SalesNomenclatureKind.ShippingMethod));
         Assert.True(shipping.Single(s => s.Code == "PROPRIU").RequiresVehicle);
-        var reasons = await Send(new GetSalesNomenclature(SalesNomenclatureKind.ReasonCode));
+        var reasons = (await Send(new GetSalesNomenclature(SalesNomenclatureKind.ReasonCode))).Where(r => r.IsSystem).ToList();
         Assert.Equal(32, reasons.Count);
-        Assert.All(reasons, r => Assert.True(r.IsSystem));
         Assert.Equal(4, reasons.Count(r => r.ReasonKind == ReasonKind.DeliveryDifference));
 
         // Clientul redenumeste o valoare livrata; seed-ul rulat din nou nu dubleaza si nu suprascrie (MIG-06).
@@ -178,9 +178,9 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
             "05_Nomenclatures.sql"), Ct);
         await Query<int>(seed + "\nSELECT 0;");
         var groups = await Send(new GetSalesNomenclature(SalesNomenclatureKind.CustomerGroup));
-        Assert.Equal(5, groups.Count);
+        Assert.Equal(5, groups.Count(r => r.IsSystem));
         Assert.Equal(("HoReCa Cluj", (short?)15), (groups.Single(r => r.Code == "HORECA").Name, groups.Single(r => r.Code == "HORECA").PaymentTermDays));
-        Assert.Equal(32, (await Send(new GetSalesNomenclature(SalesNomenclatureKind.ReasonCode))).Count);
+        Assert.Equal(32, (await Send(new GetSalesNomenclature(SalesNomenclatureKind.ReasonCode))).Count(r => r.IsSystem));
     }
 
     [Fact]

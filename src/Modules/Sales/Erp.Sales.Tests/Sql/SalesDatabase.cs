@@ -72,7 +72,7 @@ public sealed class SalesDatabase(SqlServerFixture sql) : IAsyncLifetime
     public async Task<int> CreateUser(string namePrefix, params string[] roleCodes)
     {
         await using var connection = new SqlConnection(ConnectionString);
-        var id = await NewUser(connection, namePrefix + Guid.NewGuid().ToString("N")[..6], namePrefix);
+        var id = await NewUser(connection, "u." + Guid.NewGuid().ToString("N")[..10], namePrefix);
         foreach (var role in roleCodes)
         {
             await Assign(connection, id, role, CompanyId);

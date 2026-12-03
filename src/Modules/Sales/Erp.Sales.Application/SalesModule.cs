@@ -31,6 +31,42 @@ public sealed record SalesSaved(int Id, byte[] RowVersion);
 /// <summary>Rezultatul salvarii unui document (identificator bigint) cu avertizarile care nu blocheaza.</summary>
 public sealed record SalesDocumentSaved(long Id, byte[] RowVersion, IReadOnlyList<string> Warnings);
 
+/// <summary>Rezultatul unei salvari cu avertizarile care nu blocheaza (de exemplu termenul de plata peste prag, V1 3.4).</summary>
+public sealed record SalesSavedWithWarnings(int Id, byte[] RowVersion, IReadOnlyList<string> Warnings);
+
+/// <summary>Ziua calendaristica din Romania (NET-15), pentru perioadele portofoliilor si propunerea agentului.</summary>
+public static class SalesDays
+{
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+
+    public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+}
+
+/// <summary>Erorile de validare ale vanzarilor care nu vin din SQL (referinte verificate prin contractele altor module).</summary>
+internal static class SalesErrors
+{
+    public static Erp.Core.Contracts.ErpException InvalidReference(string message) =>
+        new(Erp.Core.Contracts.ErpErrorKind.Validation, "SALES_INVALID_REFERENCE", message);
+}
+
+/// <summary>Gestiunile propuse de vanzari sunt ale Stocurilor (fara cheie straina): a firmei curente si activa.</summary>
+internal static class SalesWarehouses
+{
+    public static async Task EnsureAsync(Erp.Inventory.Contracts.IWarehouseLookup warehouses, int? warehouseId, int companyId, string label, CancellationToken ct)
+    {
+        if (warehouseId is not { } id)
+        {
+            return;
+        }
+
+        var warehouse = await warehouses.GetAsync(id, ct).ConfigureAwait(false);
+        if (warehouse is null || warehouse.CompanyId != companyId || !warehouse.IsActive)
+        {
+            throw SalesErrors.InvalidReference($"{label} nu există în firmă sau este inactivă.");
+        }
+    }
+}
+
 /// <summary>Assembly-ul cazurilor de utilizare, dat pipeline-ului comun (AddErpMediator) de gazda.</summary>
 public static class SalesApplication
 {

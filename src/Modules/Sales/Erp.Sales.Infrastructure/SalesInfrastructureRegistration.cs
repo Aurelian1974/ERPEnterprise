@@ -1,8 +1,12 @@
 using Erp.Core.Contracts;
+using Erp.Sales.Application.Agents;
 using Erp.Sales.Application.Behaviors;
+using Erp.Sales.Application.Catalog;
+using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
+using Erp.Sales.Infrastructure.Customers;
 using Erp.Sales.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -26,6 +30,11 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<ISalesSettingsStore, SalesSettingsStore>();
         services.AddScoped<ISalesSettingsProvider, SalesSettingsProvider>();
         services.AddScoped<ISalesNomenclatureStore, SalesNomenclatureStore>();
+        services.AddScoped<ISalesAgentStore, SalesAgentStore>();
+        services.AddScoped<ICustomerTermsStore, CustomerTermsStore>();
+        services.AddScoped<ICustomerTermsProvider, CustomerTermsProvider>();
+        services.AddScoped<IDeliveryPointStore, DeliveryPointStore>();
+        services.AddScoped<ICustomerCatalogStore, CustomerCatalogStore>();
         return services;
     }
 }

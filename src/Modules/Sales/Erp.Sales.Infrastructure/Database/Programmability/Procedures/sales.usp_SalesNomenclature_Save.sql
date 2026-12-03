@@ -46,6 +46,9 @@ BEGIN
             SELECT @OldCode = Code, @OldSystem = IsSystem FROM sales.CustomerGroup WHERE Id = @Id;
             IF @OldCode IS NULL THROW 52020, N'Grupa comercială nu există.', 1;
             IF @OldSystem = 1 AND UPPER(@OldCode) <> UPPER(@Code) THROW 52014, N'Codul unei grupe livrate nu se schimbă.', 1;
+            IF UPPER(@OldCode) <> UPPER(@Code) AND (EXISTS (SELECT 1 FROM sales.CustomerTerms WHERE CustomerGroupId = @Id)
+                                                    OR EXISTS (SELECT 1 FROM sales.AgentPortfolio WHERE CustomerGroupId = @Id))
+                THROW 52014, N'Grupa este folosită; codul ei nu se mai schimbă.', 1;
             UPDATE sales.CustomerGroup
             SET Code = @Code, Name = @Name, PaymentTermDays = @PaymentTermDays, CreditCheckMode = @CreditCheckMode, PaymentMethodId = @PaymentMethodId,
                 IsActive = @IsActive, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
@@ -68,6 +71,8 @@ BEGIN
             SELECT @OldCode = Code, @OldSystem = IsSystem FROM sales.SalesChannel WHERE Id = @Id;
             IF @OldCode IS NULL THROW 52020, N'Canalul de vânzare nu există.', 1;
             IF @OldSystem = 1 AND UPPER(@OldCode) <> UPPER(@Code) THROW 52014, N'Codul unui canal livrat nu se schimbă.', 1;
+            IF UPPER(@OldCode) <> UPPER(@Code) AND EXISTS (SELECT 1 FROM sales.CustomerTerms WHERE SalesChannelId = @Id)
+                THROW 52014, N'Canalul este folosit; codul lui nu se mai schimbă.', 1;
             UPDATE sales.SalesChannel
             SET Code = @Code, Name = @Name, IsActive = @IsActive, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
             WHERE Id = @Id AND RowVersion = @RowVersion;
@@ -92,6 +97,9 @@ BEGIN
             SELECT @OldCode = Code, @OldSystem = IsSystem FROM sales.ShippingMethod WHERE Id = @Id;
             IF @OldCode IS NULL THROW 52020, N'Modul de livrare nu există.', 1;
             IF @OldSystem = 1 AND UPPER(@OldCode) <> UPPER(@Code) THROW 52014, N'Codul unui mod de livrare livrat nu se schimbă.', 1;
+            IF UPPER(@OldCode) <> UPPER(@Code) AND (EXISTS (SELECT 1 FROM sales.CustomerTerms WHERE ShippingMethodId = @Id)
+                                                    OR EXISTS (SELECT 1 FROM sales.CustomerDeliveryPoint WHERE ShippingMethodId = @Id))
+                THROW 52014, N'Modul de livrare este folosit; codul lui nu se mai schimbă.', 1;
             UPDATE sales.ShippingMethod
             SET Code = @Code, Name = @Name, Kind = @ShippingKind, RequiresVehicle = ISNULL(@RequiresVehicle, 0), IsActive = @IsActive,
                 ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId

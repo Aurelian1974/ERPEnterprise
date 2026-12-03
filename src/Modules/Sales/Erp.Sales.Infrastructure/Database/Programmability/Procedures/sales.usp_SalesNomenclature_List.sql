@@ -9,19 +9,23 @@ BEGIN
     IF @Kind = 1
         SELECT g.Id, CAST(1 AS tinyint) AS Kind, g.Code, g.Name, g.IsSystem, g.IsActive, CAST(NULL AS tinyint) AS ReasonKind, CAST(NULL AS bit) AS RequiresNote,
                CAST(NULL AS tinyint) AS ShippingKind, CAST(NULL AS bit) AS RequiresVehicle, g.PaymentTermDays, g.CreditCheckMode, g.PaymentMethodId,
-               CAST(0 AS bit) AS IsUsed, g.RowVersion
+               CAST(CASE WHEN EXISTS (SELECT 1 FROM sales.CustomerTerms WHERE CustomerGroupId = g.Id)
+                           OR EXISTS (SELECT 1 FROM sales.AgentPortfolio WHERE CustomerGroupId = g.Id) THEN 1 ELSE 0 END AS bit) AS IsUsed, g.RowVersion
         FROM sales.CustomerGroup AS g
         ORDER BY g.Code;
     ELSE IF @Kind = 2
         SELECT c.Id, CAST(2 AS tinyint) AS Kind, c.Code, c.Name, c.IsSystem, c.IsActive, CAST(NULL AS tinyint) AS ReasonKind, CAST(NULL AS bit) AS RequiresNote,
                CAST(NULL AS tinyint) AS ShippingKind, CAST(NULL AS bit) AS RequiresVehicle, CAST(NULL AS smallint) AS PaymentTermDays,
-               CAST(NULL AS tinyint) AS CreditCheckMode, CAST(NULL AS int) AS PaymentMethodId, CAST(0 AS bit) AS IsUsed, c.RowVersion
+               CAST(NULL AS tinyint) AS CreditCheckMode, CAST(NULL AS int) AS PaymentMethodId,
+               CAST(CASE WHEN EXISTS (SELECT 1 FROM sales.CustomerTerms WHERE SalesChannelId = c.Id) THEN 1 ELSE 0 END AS bit) AS IsUsed, c.RowVersion
         FROM sales.SalesChannel AS c
         ORDER BY c.Code;
     ELSE IF @Kind = 3
         SELECT s.Id, CAST(3 AS tinyint) AS Kind, s.Code, s.Name, s.IsSystem, s.IsActive, CAST(NULL AS tinyint) AS ReasonKind, CAST(NULL AS bit) AS RequiresNote,
                s.Kind AS ShippingKind, s.RequiresVehicle, CAST(NULL AS smallint) AS PaymentTermDays, CAST(NULL AS tinyint) AS CreditCheckMode,
-               CAST(NULL AS int) AS PaymentMethodId, CAST(0 AS bit) AS IsUsed, s.RowVersion
+               CAST(NULL AS int) AS PaymentMethodId,
+               CAST(CASE WHEN EXISTS (SELECT 1 FROM sales.CustomerTerms WHERE ShippingMethodId = s.Id)
+                           OR EXISTS (SELECT 1 FROM sales.CustomerDeliveryPoint WHERE ShippingMethodId = s.Id) THEN 1 ELSE 0 END AS bit) AS IsUsed, s.RowVersion
         FROM sales.ShippingMethod AS s
         ORDER BY s.Code;
     ELSE IF @Kind = 4
