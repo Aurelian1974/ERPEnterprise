@@ -85,3 +85,21 @@ public sealed class FakeWarehouseLookup : IWarehouseLookup
 
     public Task<int?> ProposeWarehouseAsync(int depotId, int itemVariantId, CancellationToken ct) => Task.FromResult<int?>(null);
 }
+
+/// <summary>Soldurile clientilor din F3, fixate de teste (Finantele nu sunt in containerul testelor vanzarilor).</summary>
+public sealed class FakePartnerBalances : Erp.Finance.Contracts.Settlement.IPartnerBalanceQueries
+{
+    private static readonly ConcurrentDictionary<(int CompanyId, int PartnerId), (decimal Balance, decimal Overdue, int Days)> Balances = new();
+
+    public static void Set(int companyId, int partnerId, decimal balanceRon, decimal overdueRon = 0m, int maxOverdueDays = 0) =>
+        Balances[(companyId, partnerId)] = (balanceRon, overdueRon, maxOverdueDays);
+
+    public Task<IReadOnlyList<Erp.Finance.Contracts.Settlement.PartnerBalanceDto>> GetBalanceAsync(int companyId, int partnerId,
+        Erp.Finance.Contracts.Settlement.PartnerRole? role, DateOnly asOf, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Erp.Finance.Contracts.Settlement.PartnerBalanceDto>>(Balances.TryGetValue((companyId, partnerId), out var b)
+            ? [new(companyId, partnerId, Erp.Finance.Contracts.Settlement.PartnerRole.Customer, "RON", b.Balance, b.Balance, b.Overdue, b.Days, 0m, asOf)]
+            : []);
+
+    public Task<IReadOnlyList<Erp.Finance.Contracts.Settlement.OpenItemDto>> GetOpenItemsAsync(int companyId, int partnerId,
+        Erp.Finance.Contracts.Settlement.PartnerRole role, CancellationToken ct) => Task.FromResult<IReadOnlyList<Erp.Finance.Contracts.Settlement.OpenItemDto>>([]);
+}

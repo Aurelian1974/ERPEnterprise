@@ -2,6 +2,7 @@ using Erp.Core.Contracts;
 using Erp.Sales.Application.Agents;
 using Erp.Sales.Application.Behaviors;
 using Erp.Sales.Application.Catalog;
+using Erp.Sales.Application.Credit;
 using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Settings;
@@ -35,6 +36,8 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<ICustomerTermsProvider, CustomerTermsProvider>();
         services.AddScoped<IDeliveryPointStore, DeliveryPointStore>();
         services.AddScoped<ICustomerCatalogStore, CustomerCatalogStore>();
+        services.AddScoped<ISalesCreditStore, SalesCreditStore>();
+        services.AddScoped<ICreditCheck, CreditCheckService>();
         return services;
     }
 }

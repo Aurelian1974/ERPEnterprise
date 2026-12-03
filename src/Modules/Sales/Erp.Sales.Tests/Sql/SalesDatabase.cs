@@ -196,6 +196,7 @@ public abstract class SalesTestBase(SalesDatabase database)
         services.AddCoreInfrastructure(Database.ConnectionString, new LicenseOptions(Development: true));
         services.AddSalesInfrastructure();
         services.AddSingleton<IWarehouseLookup, FakeWarehouseLookup>();
+        services.AddSingleton<Erp.Finance.Contracts.Settlement.IPartnerBalanceQueries, FakePartnerBalances>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILicenseInfo>(new FakeLicense());
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };

@@ -109,10 +109,10 @@ public sealed class CustomerTermsStore(IDbSession session) : ICustomerTermsStore
             r.EffectivePaymentTermDays, r.EffectivePaymentMethodId, (CreditCheckMode)r.EffectiveCreditCheckMode, r.EffectiveOverdueBlockDays, r.MaxPaymentTermDays);
     }
 
-    public async Task<IReadOnlyList<CustomerTermsListItem>> ListAsync(int companyId, bool onlyBlocked, int? agentId, CancellationToken ct)
+    public async Task<IReadOnlyList<CustomerTermsListItem>> ListAsync(int companyId, bool onlyBlocked, int? agentId, int userId, DateOnly onDate, CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<ListRow>(new CommandDefinition("sales.usp_CustomerTerms_List",
-            new { CompanyId = companyId, OnlyBlocked = onlyBlocked, AgentId = agentId }, session.Transaction, commandType: CommandType.StoredProcedure,
+            new { CompanyId = companyId, OnlyBlocked = onlyBlocked, AgentId = agentId, UserId = userId, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, session.Transaction, commandType: CommandType.StoredProcedure,
             cancellationToken: ct)).ConfigureAwait(false);
         return rows.Select(r => new CustomerTermsListItem(r.PartnerId, r.PartnerCode, r.PartnerName, r.FiscalCode, r.CustomerGroupId, r.CustomerGroupName,
             r.SalesChannelId, r.SalesAgentId, r.SalesAgentName, r.SalesZoneId, r.CurrencyCode, r.PaymentTermDays, r.CreditLimitAmount,

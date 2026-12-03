@@ -1,6 +1,7 @@
 using Erp.Sales.Application;
 using Erp.Sales.Application.Agents;
 using Erp.Sales.Application.Catalog;
+using Erp.Sales.Application.Credit;
 using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Settings;
@@ -64,6 +65,16 @@ public static class SalesApiRegistration
         sales.MapPut("/customers/{partnerId:int}/delivery-points/{id:int}", (int partnerId, int id, SaveDeliveryPoint body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id, PartnerId = partnerId }, ct))
             .WithName("UpdateDeliveryPoint").Saves();
+        sales.MapGet("/customers/{partnerId:int}/exposure", (int partnerId, ISender sender, CancellationToken ct) => sender.Send(new GetCustomerExposure(partnerId), ct))
+            .WithName("GetCustomerExposure").Produces<CreditExposure>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/credit-releases", (int? partnerId, bool? onlyOpen, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetCreditReleases(partnerId, onlyOpen ?? false), ct))
+            .WithName("GetCreditReleases").Produces<IReadOnlyList<CreditReleaseDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/credit-releases", (GrantCreditRelease body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GrantCreditRelease").Produces<long>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/credit-releases/{id:long}/revoke", (long id, RevokeCreditRelease body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("RevokeCreditRelease").Produces<long>().ProducesProblem(StatusCodes.Status409Conflict);
         sales.MapGet("/customer-items", (int? partnerId, int? itemVariantId, bool? onlyListed, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetCustomerItems(partnerId, itemVariantId, onlyListed ?? false), ct))
             .WithName("GetCustomerItems").Produces<IReadOnlyList<CustomerItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);

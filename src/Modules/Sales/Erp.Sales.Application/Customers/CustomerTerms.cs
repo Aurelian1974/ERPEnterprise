@@ -29,7 +29,7 @@ public interface ICustomerTermsStore
 {
     Task<CustomerTermsDetail> GetAsync(int companyId, int partnerId, CancellationToken ct);
 
-    Task<IReadOnlyList<CustomerTermsListItem>> ListAsync(int companyId, bool onlyBlocked, int? agentId, CancellationToken ct);
+    Task<IReadOnlyList<CustomerTermsListItem>> ListAsync(int companyId, bool onlyBlocked, int? agentId, int userId, DateOnly onDate, CancellationToken ct);
 
     Task<SalesSaved> SaveAsync(int companyId, SaveCustomerTerms terms, DateOnly today, int userId, CancellationToken ct);
 }
@@ -90,11 +90,12 @@ internal sealed class GetCustomerTermsHandler(ICustomerTermsStore store, ICurren
         store.GetAsync(context.CompanyId, request.PartnerId, cancellationToken);
 }
 
-internal sealed class GetCustomerTermsListHandler(ICustomerTermsStore store, ICurrentContext context)
+internal sealed class GetCustomerTermsListHandler(ICustomerTermsStore store, ICurrentContext context, TimeProvider time)
     : IQueryHandler<GetCustomerTermsList, IReadOnlyList<CustomerTermsListItem>>
 {
+    // Vizibilitatea pe portofoliu (V1 3.7) se aplica in procedura, dupa utilizatorul curent.
     public Task<IReadOnlyList<CustomerTermsListItem>> Handle(GetCustomerTermsList request, CancellationToken cancellationToken) =>
-        store.ListAsync(context.CompanyId, request.OnlyBlocked, request.AgentId, cancellationToken);
+        store.ListAsync(context.CompanyId, request.OnlyBlocked, request.AgentId, context.UserId, SalesDays.Today(time), cancellationToken);
 }
 
 internal sealed class SaveCustomerTermsHandler(ICustomerTermsStore store, IWarehouseLookup warehouses, ICurrentContext context, IAuditScope audit, IOutbox outbox,
