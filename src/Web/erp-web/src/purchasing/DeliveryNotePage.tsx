@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -10,6 +10,7 @@ import { dateTimeText } from './OrderPage';
 import { qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import { NOTE_LABEL, NoteStatus, STATUS_LABEL, STATUS_PILL, receiptApi, receiptKeys, receiptLabel, useDeliveryNote } from './receiptsApi';
+import { LoadError } from '../components/LoadError';
 
 /**
  * Avizul furnizorului (02.04, A4 3.1, 4.1): documentul furnizorului inregistrat la sosire, cu liniile (restul din comanda corectat la cantitatile de pe aviz), cantitatea
@@ -26,10 +27,14 @@ export function DeliveryNotePage() {
   const can = useCurrentUser().data?.permissions.includes('Purch.DeliveryNote.Manage') ?? false;
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   if (!valid) return <div className="page"><p className="muted">{t('purch.note.notFound')}</p></div>;
-  if (note.data === undefined) return <div className="page"><p className="muted" role="status">{note.isError ? problemText(note.error) : t('app.loading')}</p></div>;
+  if (note.data === undefined) return <div className="page">{note.isError ? <LoadError message={problemText(note.error)} onRetry={() => void note.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</div>;
   const { header: h, lines, orders, receipts } = note.data;
   const cancel = async () => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -40,6 +45,7 @@ export function DeliveryNotePage() {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

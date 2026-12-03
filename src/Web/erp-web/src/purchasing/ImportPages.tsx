@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -24,7 +24,11 @@ function useAction() {
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void) => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -37,6 +41,7 @@ function useAction() {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
@@ -51,7 +56,7 @@ export function CustomsDeclarationsPage() {
       <div className="crumb">{t('module.Purchasing')} › {t('menu.customs')}</div>
       <div className="head"><h1>{t('menu.customs')}</h1></div>
       <section className="card">
-        {list.isError && <ErrorBanner message={problemText(list.error)} />}
+        {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
         <table className="grid">
           <thead><tr><th>{t('purch.customs.number')}</th><th>MRN</th><th>{t('purch.customs.date')}</th><th>{t('purch.customs.partner')}</th>
             <th className="num">{t('purch.customs.value')}</th><th className="num">{t('purch.customs.duty')}</th><th className="num">{t('purch.customs.vat')}</th>
@@ -81,7 +86,7 @@ export function CustomsDeclarationPage() {
   const permissions = useCurrentUser().data?.permissions ?? [];
   const { error, busy, run } = useAction();
   const [warnings, setWarnings] = useState<readonly string[]>([]);
-  if (detail.data === undefined) return <div className="page"><p className="muted" role="status">{detail.isError ? problemText(detail.error) : t('app.loading')}</p></div>;
+  if (detail.data === undefined) return <div className="page">{detail.isError ? <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</div>;
   const { header: h, lines } = detail.data;
   return (
     <div className="page wide purchasing-page">
@@ -327,7 +332,7 @@ export function ImportShipmentsPage() {
       <div className="head"><h1>{t('menu.importShipments')}</h1>
         <label className="check"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> {t('purch.shipment.openOnly')}</label></div>
       <section className="card">
-        {list.isError && <ErrorBanner message={problemText(list.error)} />}
+        {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
         <table className="grid">
           <thead><tr><th>{t('purch.shipment.number')}</th><th>{t('purch.customs.partner')}</th><th>Incoterm</th><th>{t('purch.shipment.container')}</th>
             <th>ETA</th><th>{t('purch.shipment.status')}</th><th>{t('purch.shipment.documents')}</th><th>{t('purch.shipment.expected')}</th></tr></thead>

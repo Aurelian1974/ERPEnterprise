@@ -4,6 +4,7 @@ import { t, type TextKey } from '../i18n';
 import { qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import { LinkState, groupTotals, trailSteps, useDocumentTrail, type DocumentRef, type TrailStep } from './trailApi';
+import { LoadError } from '../components/LoadError';
 
 const TYPE_LABEL: Record<string, TextKey> = {
   'Purchasing.PurchaseRequest': 'purch.docType.PurchaseRequest', 'Purchasing.PurchaseNeed': 'purch.docType.PurchaseNeed',
@@ -42,7 +43,7 @@ export function DocumentTrailPanel({ document, label, onOpen }: {
         </div>
       </div>
       <p className="muted small">{t('purch.trail.subtitle')}</p>
-      {steps === undefined && <p className="muted" role="status">{trail.isError ? problemText(trail.error) : t('app.loading')}</p>}
+      {steps === undefined && (trail.isError ? <LoadError message={problemText(trail.error)} onRetry={() => void trail.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)}
       {steps !== undefined && steps.upstream.length === 0 && steps.downstream.length === 0 && <p className="muted">{t('purch.trail.none')}</p>}
       {steps !== undefined && (steps.upstream.length > 0 || steps.downstream.length > 0) && (
         <ol className="trail-steps">

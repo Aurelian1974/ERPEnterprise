@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -14,6 +14,7 @@ import {
 } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
+import { LoadError } from '../components/LoadError';
 
 export const dateTimeText = (iso: string) => new Date(iso).toLocaleString('ro-RO', { timeZone, dateStyle: 'short', timeStyle: 'short' });
 
@@ -34,7 +35,7 @@ export function OrderScreen({ title, crumb, children }: {
   const order = useOrder(id);
   if (id === undefined) return <div className="page"><p className="muted">{t('purch.order.notFound')}</p></div>;
   if (order.data === undefined) {
-    return <div className="page"><p className="muted" role="status">{order.isError ? problemText(order.error) : t('app.loading')}</p></div>;
+    return <div className="page">{order.isError ? <LoadError message={problemText(order.error)} onRetry={() => void order.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</div>;
   }
   const h = order.data.header;
   return (
@@ -105,11 +106,15 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
   const [comment, setComment] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const can = (permission: string) => user.data?.permissions.includes(permission) ?? false;
   const canManage = can('Purch.Order.Manage');
   const mine = (pending.data ?? []).some((p) => p.documentType === 'PurchaseOrder' && p.documentId === h.id);
 
   const run = async (work: () => Promise<unknown>, done: string, after?: () => void) => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -122,6 +127,7 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
@@ -212,7 +218,7 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
               })}
             </ol>
           )}
-          {plan.isError && <p className="muted" role="status">{problemText(plan.error)}</p>}
+          {plan.isError && <LoadError message={problemText(plan.error)} onRetry={() => void plan.refetch()} />}
           <p className="muted small">{t('purch.order.approverNote')}</p>
           {mine && (
             <>

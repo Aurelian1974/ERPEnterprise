@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -13,6 +13,7 @@ import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import { receiptKeys, receiptLabel } from './receiptsApi';
 import { RETURN_STATUS_LABEL, RETURN_STATUS_PILL, ReturnStatus, returnApi, returnKeys, returnLabel, toSaveReturn, useReturn, useReturns } from './returnsApi';
+import { LoadError } from '../components/LoadError';
 
 /**
  * Returul la furnizor (02.04, A4 3.5, 4.11): liniile cu lotul, prețul cerut furnizorului și costul ieșirii (costul NIR-ului), NIR-ul sursă al fiecărei linii.
@@ -31,8 +32,10 @@ export function ReturnPage() {
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   if (!valid) return <div className="page"><p className="muted">{t('purch.return.notFound')}</p></div>;
-  if (detail.data === undefined) return <div className="page"><p className="muted" role="status">{detail.isError ? problemText(detail.error) : t('app.loading')}</p></div>;
+  if (detail.data === undefined) return <div className="page">{detail.isError ? <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</div>;
   const ret = detail.data;
   const h = ret.header;
   const draft = h.status === ReturnStatus.draft;
@@ -40,6 +43,8 @@ export function ReturnPage() {
   const warehouse = warehouses.data?.warehouses.find((w) => w.id === h.warehouseId);
 
   const run = async (work: () => Promise<unknown>, done: string, after?: () => void) => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -52,6 +57,7 @@ export function ReturnPage() {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
@@ -139,7 +145,7 @@ export function ReturnsPage() {
       <div className="head"><div><h1>{t('purch.return.list.title')}</h1><div className="sub2">{t('purch.return.list.subtitle')}</div></div></div>
       <section className="card">
         {returns.data === undefined
-          ? <p className="muted" role="status">{returns.isError ? problemText(returns.error) : t('app.loading')}</p>
+          ? (returns.isError ? <LoadError message={problemText(returns.error)} onRetry={() => void returns.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)
           : returns.data.length === 0
             ? <p className="muted">{t('purch.return.list.empty')}</p>
             : (

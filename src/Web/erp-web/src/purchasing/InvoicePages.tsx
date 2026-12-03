@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -15,6 +15,7 @@ import {
   BLOCK_REASON_LABEL, INBOX_STATUS_LABEL, INBOX_STATUS_PILL, INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, INVOICE_STATUS_PILL, InvoiceStatus, MATCH_DECISION_LABEL,
   MATCH_RESULT_LABEL, fileToBase64, invoiceApi, invoiceKeys, invoiceLabel, needsDecision, useInbox, useInboxItem, useInvoice, useInvoices,
 } from './invoicesApi';
+import { LoadError } from '../components/LoadError';
 
 /** Rulează o acțiune: eroarea în banner, notificarea la reușită, datele facturilor reîncărcate. */
 function useRunner() {
@@ -22,7 +23,11 @@ function useRunner() {
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void) => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -33,6 +38,7 @@ function useRunner() {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
@@ -77,7 +83,7 @@ export function InboxPage() {
         )}
         <ErrorBanner message={error} />
         {inbox.data === undefined
-          ? <p className="muted" role="status">{inbox.isError ? problemText(inbox.error) : t('app.loading')}</p>
+          ? (inbox.isError ? <LoadError message={problemText(inbox.error)} onRetry={() => void inbox.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)
           : inbox.data.length === 0
             ? <p className="muted">{t('purch.inbox.empty')}</p>
             : (
@@ -188,7 +194,7 @@ export function InvoicesPage() {
           <label className="check"><input type="checkbox" checked={blockedOnly} onChange={(e) => setBlockedOnly(e.target.checked)} /> {t('purch.invoice.view.blocked')}</label>
         </div>
         {invoices.data === undefined
-          ? <p className="muted" role="status">{invoices.isError ? problemText(invoices.error) : t('app.loading')}</p>
+          ? (invoices.isError ? <LoadError message={problemText(invoices.error)} onRetry={() => void invoices.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)
           : rows.length === 0
             ? <p className="muted">{t('purch.invoice.list.empty')}</p>
             : (
@@ -235,7 +241,7 @@ export function InvoicePage() {
   const { run, error, busy } = useRunner();
   const [reason, setReason] = useState('');
   if (!valid) return <div className="page"><p className="muted">{t('purch.invoice.notFound')}</p></div>;
-  if (detail.data === undefined) return <div className="page"><p className="muted" role="status">{detail.isError ? problemText(detail.error) : t('app.loading')}</p></div>;
+  if (detail.data === undefined) return <div className="page">{detail.isError ? <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</div>;
   const invoice = detail.data;
   const h = invoice.header;
   const draft = h.status === InvoiceStatus.draft;

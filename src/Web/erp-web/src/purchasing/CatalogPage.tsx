@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useCurrentUser } from '../api/session';
@@ -16,6 +16,7 @@ import { ImportRunner } from './ImportPanel';
 import { UomSelect } from './UomSelect';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
+import { LoadError } from '../components/LoadError';
 
 type Tab = 'items' | 'rules' | 'uoms';
 
@@ -52,7 +53,7 @@ export function CatalogPage() {
           <label className="stacked">{t('purch.cat.supplier')}
             <PartnerPicker value={partner} placeholder={t('purch.cat.supplierPlaceholder')} onChange={(p) => { setPartner(p); setTab('items'); }} />
           </label>
-          {overview.isError && <p className="muted" role="status">{problemText(overview.error)}</p>}
+          {overview.isError && <LoadError message={problemText(overview.error)} onRetry={() => void overview.refetch()} />}
           {overview.data !== undefined && rows.length === 0 && <p className="muted">{t('purch.cat.noCatalogs')}</p>}
           {rows.length > 0 && (
             <table className="simple pick-list">
@@ -109,6 +110,8 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
   const [showErrors, setShowErrors] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const [importOpen, setImportOpen] = useState(false);
   const errors = draft === undefined ? {} : validateItem(draft);
   const stats = catalogStats(items.data ?? []);
@@ -116,6 +119,8 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
   const set = (patch: Partial<ItemDraft>) => draft !== undefined && setDraft({ ...draft, ...patch });
 
   const run = async (action: () => Promise<void>) => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -123,6 +128,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
@@ -155,7 +161,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
       <div className="filter-row">
         <label className="check"><input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} /> {t('purch.cat.showInactive')}</label>
       </div>
-      {items.data === undefined && <p className="muted" role="status">{items.isError ? problemText(items.error) : t('app.loading')}</p>}
+      {items.data === undefined && (items.isError ? <LoadError message={problemText(items.error)} onRetry={() => void items.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)}
       {items.data?.length === 0 && <p className="muted">{t('purch.cat.noItems')}</p>}
       {items.data !== undefined && items.data.length > 0 && (
         <table className="simple">
@@ -303,7 +309,7 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
   return (
     <>
       <p className="muted small">{t('purch.cat.rule.help')}</p>
-      {rules.data === undefined && <p className="muted" role="status">{rules.isError ? problemText(rules.error) : t('app.loading')}</p>}
+      {rules.data === undefined && (rules.isError ? <LoadError message={problemText(rules.error)} onRetry={() => void rules.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)}
       {rules.data?.length === 0 && <p className="muted">{t('purch.cat.rule.none')}</p>}
       {rules.data !== undefined && rules.data.length > 0 && (
         <table className="simple">
@@ -392,7 +398,7 @@ function UomsTab({ partnerId, canManage }: { readonly partnerId: number; readonl
   return (
     <>
       <p className="muted small">{t('purch.cat.uom.help')}</p>
-      {maps.data === undefined && <p className="muted" role="status">{maps.isError ? problemText(maps.error) : t('app.loading')}</p>}
+      {maps.data === undefined && (maps.isError ? <LoadError message={problemText(maps.error)} onRetry={() => void maps.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)}
       {maps.data?.length === 0 && <p className="muted">{t('purch.cat.uom.none')}</p>}
       {maps.data !== undefined && maps.data.length > 0 && (
         <table className="simple">

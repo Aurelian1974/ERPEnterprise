@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile, fileToBase64 } from '../api/download';
@@ -18,6 +18,7 @@ import {
   type AwardInput, type ApprovalRuleInput, type NeedLine,
 } from './needsApi';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
 
 /** Rulează o acțiune cu starea comună: ocupat, eroare, notificare și reîmprospătarea datelor A2 și ale comenzilor. */
 function useAction() {
@@ -25,7 +26,11 @@ function useAction() {
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void) => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -37,6 +42,7 @@ function useAction() {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
@@ -72,7 +78,7 @@ export function PurchaseRequestsPage() {
         )}
       </div>
       <section className="card">
-        {list.isError && <ErrorBanner message={problemText(list.error)} />}
+        {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
         <table className="grid">
           <thead><tr><th>{t('purch.req.number')}</th><th>{t('purch.req.date')}</th><th>{t('purch.req.requester')}</th><th>{t('purch.req.neededBy')}</th>
             <th className="num">{t('purch.req.value')}</th><th>{t('purch.req.level')}</th><th>{t('purch.req.status')}</th></tr></thead>
@@ -321,7 +327,7 @@ export function RfqsPage() {
       <div className="crumb">{t('module.Purchasing')} › {t('menu.rfqs')}</div>
       <div className="head"><h1>{t('menu.rfqs')}</h1></div>
       <section className="card">
-        {list.isError && <ErrorBanner message={problemText(list.error)} />}
+        {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
         <table className="grid">
           <thead><tr><th>{t('purch.rfq.number')}</th><th>{t('purch.rfq.date')}</th><th>{t('purch.rfq.buyer')}</th><th>{t('purch.rfq.due')}</th>
             <th className="num">{t('purch.rfq.lines')}</th><th className="num">{t('purch.rfq.suppliers')}</th><th className="num">{t('purch.rfq.quotes')}</th>
@@ -474,7 +480,7 @@ export function QuotationsPage() {
       <div className="crumb">{t('module.Purchasing')} › {t('menu.quotations')}</div>
       <div className="head"><h1>{t('menu.quotations')}</h1></div>
       <section className="card">
-        {list.isError && <ErrorBanner message={problemText(list.error)} />}
+        {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
         <QuotationTable rows={list.data ?? []} />
         <ImportQuotation />
       </section>

@@ -47,9 +47,13 @@ export function ImportRunner({ template, run, disabled, onImported }: {
   const [result, setResult] = useState<{ value: ImportResult; confirmed: boolean } | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
 
   const call = async (confirm: boolean) => {
     if (file === undefined) return;
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -62,6 +66,7 @@ export function ImportRunner({ template, run, disabled, onImported }: {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

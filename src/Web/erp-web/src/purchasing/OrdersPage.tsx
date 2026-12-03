@@ -8,6 +8,7 @@ import {
   type OrderRow, type OrderViewKey,
 } from './ordersApi';
 import { problemText } from './purchasingApi';
+import { LoadError } from '../components/LoadError';
 
 /** Comenzile care mai au de trecut printr-un pas (nu ciorne, nu inchise, nu anulate). */
 const isOpen = (r: OrderRow) => r.status !== OrderStatus.draft && r.status !== OrderStatus.closed && r.status !== OrderStatus.cancelled;
@@ -79,7 +80,7 @@ export function OrdersPage() {
             ))}
           </div>
         </div>
-        {current.data === undefined && <p className="muted" role="status">{current.isError ? problemText(current.error) : t('app.loading')}</p>}
+        {current.data === undefined && (current.isError ? <LoadError message={problemText(current.error)} onRetry={() => void current.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)}
         {current.data !== undefined && rows.length === 0 && <p className="muted">{t('purch.order.none')}</p>}
         {rows.length > 0 && (
           <table className="simple">

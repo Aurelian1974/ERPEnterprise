@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
@@ -45,6 +45,8 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
   const [showErrors, setShowErrors] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const { markClean } = useUnsavedChanges(signature(header, lines) !== signature(initial, [emptyManualLine()]));
   const errors = validateManual(header, lines, kind);
   const set = (patch: Partial<ManualHeader>) => setHeader({ ...header, ...patch });
@@ -64,6 +66,8 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
   const save = async () => {
     setShowErrors(true);
     if (manualHasErrors(errors)) return;
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -83,6 +87,7 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -14,6 +14,7 @@ import {
 } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { decimalText, parseDecimal, problemText } from './purchasingApi';
+import { LoadError } from '../components/LoadError';
 
 const FORMAT = { qty: qtyText, price: priceText, money: moneyText, date: isoToRo };
 
@@ -42,6 +43,8 @@ function RevisionsBody({ order }: { readonly order: OrderDetail }) {
   const [to, setTo] = useState(current);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const [revising, setRevising] = useState(false);
   const canManage = user.data?.permissions.includes('Purch.Order.Manage') ?? false;
   const versions = Array.from({ length: current + 1 }, (_, i) => i);
@@ -55,6 +58,8 @@ function RevisionsBody({ order }: { readonly order: OrderDetail }) {
   const wasApproved = h.approvedNetAmountRon;
 
   const withdraw = async () => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -64,6 +69,7 @@ function RevisionsBody({ order }: { readonly order: OrderDetail }) {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
@@ -75,7 +81,7 @@ function RevisionsBody({ order }: { readonly order: OrderDetail }) {
       <div className="split">
         <section className="card" aria-labelledby="rev-list">
           <h2 id="rev-list">{t('purch.order.rev.list')}</h2>
-          {revisions.isError && <p className="muted" role="status">{problemText(revisions.error)}</p>}
+          {revisions.isError && <LoadError message={problemText(revisions.error)} onRetry={() => void revisions.refetch()} />}
           <ol className="rev-list">
             {versions.slice().reverse().map((version) => {
               const isCurrent = version === current;
@@ -101,7 +107,8 @@ function RevisionsBody({ order }: { readonly order: OrderDetail }) {
               <select className="cell-input" value={to} onChange={(e) => setTo(Number(e.target.value))}>{versions.map((v) => <option key={v} value={v}>{v}</option>)}</select>
             </label>
           </div>
-          {(snapshotFrom.isError || snapshotTo.isError) && <p className="muted" role="status">{problemText(snapshotFrom.error ?? snapshotTo.error)}</p>}
+          {(snapshotFrom.isError || snapshotTo.isError) && <LoadError message={problemText(snapshotFrom.error ?? snapshotTo.error)}
+            onRetry={() => { void snapshotFrom.refetch(); void snapshotTo.refetch(); }} />}
           {diff === undefined && current > 0 && !(snapshotFrom.isError || snapshotTo.isError) && <p className="muted" role="status">{t('app.loading')}</p>}
           {current === 0 && <p className="muted">{t('purch.order.rev.none')}</p>}
           {diff !== undefined && current > 0 && (diff.length === 0
@@ -172,12 +179,16 @@ function ReviseForm({ order, onDone }: { readonly order: OrderDetail; readonly o
   const [price, setPrice] = useState<Record<number, string>>(() => Object.fromEntries(lines.map((l) => [l.id, decimalText(l.unitPrice)])));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
 
   const parsed = useMemo(() => lines.map((l) => ({ line: l, qty: parseDecimal(qty[l.id] ?? ''), price: parseDecimal(price[l.id] ?? '') })), [lines, qty, price]);
   const invalid = reason.trim() === '' || date === '' || parsed.some((p) => Number.isNaN(p.qty) || p.qty <= 0 || Number.isNaN(p.price));
   const changed = date !== h.requestedDate || parsed.some((p) => p.qty !== p.line.qty || p.price !== p.line.unitPrice);
 
   const submit = async () => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -196,6 +207,7 @@ function ReviseForm({ order, onDone }: { readonly order: OrderDetail; readonly o
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

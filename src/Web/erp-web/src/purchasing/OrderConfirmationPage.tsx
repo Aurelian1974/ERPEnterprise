@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { DateInput } from '../components/DateInput';
@@ -47,6 +47,8 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
   const [supplierRef, setSupplierRef] = useState(h.supplierConfirmationRef ?? '');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const [schedules, setSchedules] = useState<Record<number, ScheduleState>>(() => Object.fromEntries(order.lines.flatMap((l) => l.schedules.map((s) => [s.id, {
     qty: decimalText(s.confirmedQty ?? s.qty), date: s.confirmedDate ?? s.requestedDate, qtyDecision: null, backlogDate: '', dateDecision: null,
   } satisfies ScheduleState]))));
@@ -79,6 +81,8 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
   const setLine = (id: number, patch: Partial<LineState>) => setLines((all) => ({ ...all, [id]: { ...all[id], ...patch } as LineState }));
 
   const save = async () => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -101,6 +105,7 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

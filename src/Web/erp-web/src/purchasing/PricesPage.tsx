@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
@@ -17,6 +17,7 @@ import {
 } from './pricesApi';
 import { parseDecimal, problemText } from './purchasingApi';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
 
 /** Starea formularului fara campurile de ajutor (cheia liniei, articolul din selector), ca sa nu conteze ca modificare completarea lor automata. */
 const signature = (d: ListDraft) => JSON.stringify({ header: d.header, lines: d.lines.map((line) => ({ ...line, key: 0, itemId: null })) });
@@ -75,7 +76,7 @@ export function PricesPage() {
               </button>
             ))}
           </div>
-          {lists.data === undefined && <p className="muted" role="status">{lists.isError ? problemText(lists.error) : t('app.loading')}</p>}
+          {lists.data === undefined && (lists.isError ? <LoadError message={problemText(lists.error)} onRetry={() => void lists.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)}
           {lists.data !== undefined && rows.length === 0 && <p className="muted">{t('purch.price.none')}</p>}
           {rows.length > 0 && (
             <table className="simple pick-list">
@@ -120,7 +121,7 @@ function OpenedList({ id, onCopy, onGone }: { readonly id: number | undefined; r
   const detail = usePriceList(id);
   if (id === undefined) return <section className="card"><p className="muted">{t('purch.price.pick')}</p></section>;
   if (detail.data === undefined) {
-    return <section className="card"><p className="muted" role="status">{detail.isError ? problemText(detail.error) : t('app.loading')}</p></section>;
+    return <section className="card">{detail.isError ? <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</section>;
   }
   return <ListEditor key={`${id}-${detail.data.header.rowVersion}`} initial={draftOfList(detail.data)} onSaved={() => undefined} onGone={onGone} onCopy={onCopy} />;
 }
@@ -135,6 +136,8 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
   const [draft, setDraft] = useState<ListDraft>(initial);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const [tab, setTab] = useState<'lines' | 'header'>('lines');
   const [closing, setClosing] = useState<string | undefined>();
   const h = draft.header;
@@ -160,6 +163,8 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
   };
 
   const run = async (action: () => Promise<void>) => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -167,6 +172,7 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

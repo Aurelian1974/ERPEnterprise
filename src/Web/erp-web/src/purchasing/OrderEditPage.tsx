@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
@@ -53,6 +53,8 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
   const [showErrors, setShowErrors] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const isNew = draft.id === null;
   const dirty = signature(draft) !== signature(initial);
   const { markClean } = useUnsavedChanges(dirty);
@@ -75,6 +77,8 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
   const save = async () => {
     setShowErrors(true);
     if (orderHasErrors(errors)) return;
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -86,6 +90,7 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

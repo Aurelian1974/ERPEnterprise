@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile } from '../api/download';
@@ -15,13 +15,18 @@ import {
   useDependency, useEvaluation, useEvaluations, useExceptions, useRanking, useReports, useSpend, useSupplierPerformance, useTrace,
 } from './reportsApi';
 import { todayIso } from '../format/date';
+import { LoadError } from '../components/LoadError';
 
 function useAction() {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void) => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -32,6 +37,7 @@ function useAction() {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
@@ -127,7 +133,7 @@ export function SupplierRankingPage() {
     <Page title={t('menu.supplierPerformance')} actions={
       <button type="button" className="btn" disabled={busy} onClick={() => void run(() => reportsApi.buildPerformance(), t('purch.perf.built'))}>{t('purch.perf.act.build')}</button>}>
       {error !== undefined && <ErrorBanner message={error} />}
-      <section className="card">{rows.isError ? <ErrorBanner message={problemText(rows.error)} /> : <RankingTable rows={rows.data ?? []} />}</section>
+      <section className="card">{rows.isError ? <LoadError message={problemText(rows.error)} onRetry={() => void rows.refetch()} /> : <RankingTable rows={rows.data ?? []} />}</section>
     </Page>
   );
 }
@@ -339,7 +345,7 @@ export function DocumentTracePage() {
           <button type="button" className="btn primary" onClick={() => setParams({ tip: type, id: input })}>{t('purch.trace.act.show')}</button>
         </div>
       </section>
-      {trace.isError && <ErrorBanner message={problemText(trace.error)} />}
+      {trace.isError && <LoadError message={problemText(trace.error)} onRetry={() => void trace.refetch()} />}
       {trace.data !== undefined && (
         <section className="card">
           <table className="grid">
@@ -384,7 +390,7 @@ export function PurchaseAnalysisPage() {
     </>}>
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
-        {spend.isError && <ErrorBanner message={problemText(spend.error)} />}
+        {spend.isError && <LoadError message={problemText(spend.error)} onRetry={() => void spend.refetch()} />}
         <table className="grid">
           <thead><tr><th>{t(groupBy === 1 ? 'purch.perf.supplier' : 'purch.need.item')}</th><th className="num">{t('purch.perf.spend')}</th><th className="num">%</th>
             <th className="num">{t('purch.analysis.cumulative')}</th><th>ABC</th>
@@ -436,7 +442,7 @@ export function ExceptionLogPage() {
     </>}>
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
-        {rows.isError && <ErrorBanner message={problemText(rows.error)} />}
+        {rows.isError && <LoadError message={problemText(rows.error)} onRetry={() => void rows.refetch()} />}
         <table className="grid">
           <thead><tr><th>{t('purch.trace.date')}</th><th>{t('purch.exc.code')}</th><th>{t('purch.trace.document')}</th><th>{t('purch.perf.supplier')}</th>
             <th className="num">{t('purch.trace.value')}</th><th>{t('purch.exc.requested')}</th><th>{t('purch.exc.approved')}</th><th>{t('purch.exc.reason')}</th></tr></thead>

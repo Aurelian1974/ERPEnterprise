@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
@@ -22,6 +22,7 @@ import {
   acceptedOf, acceptedValue, qtyPatch, receiptApi, receiptKeys, receiptLabel, useReceipt, useReceiptCommittee, useReceiptReport, useReceiptRetail, type ReceiptRetailView,
   type DiscrepancyInput, type ReceiptDetail, type ReceiptLine, type ReceiptReportMember, type ReceiptTrackingInput, type SaveReceipt,
 } from './receiptsApi';
+import { LoadError } from '../components/LoadError';
 
 type Tab = 'lines' | 'discrepancies' | 'report' | 'trail';
 
@@ -37,7 +38,7 @@ export function ReceiptScreen({ children }: { readonly children: (receipt: Recei
   const id = useReceiptId();
   const receipt = useReceipt(id);
   if (id === undefined) return <div className="page"><p className="muted">{t('purch.receipt.notFound')}</p></div>;
-  if (receipt.data === undefined) return <div className="page"><p className="muted" role="status">{receipt.isError ? problemText(receipt.error) : t('app.loading')}</p></div>;
+  if (receipt.data === undefined) return <div className="page">{receipt.isError ? <LoadError message={problemText(receipt.error)} onRetry={() => void receipt.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</div>;
   return <>{children(receipt.data)}</>;
 }
 
@@ -114,6 +115,8 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const draftOf = (l: ReceiptLine) => drafts[l.id] ?? draftOfLine(receipt, l);
   const setDraft = (l: ReceiptLine, patch: Partial<LineDraft>) => setDrafts({ ...drafts, [l.id]: { ...draftOf(l), ...patch } });
   const dirty = Object.keys(drafts).length > 0;
@@ -121,6 +124,8 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
   const hidePrices = receipt.lines.length > 0 && counting && receipt.lines.every((l) => l.unitPrice === 0);
 
   const run = async (work: () => Promise<unknown>, done: string, after?: () => void) => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -132,6 +137,7 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

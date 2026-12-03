@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ErrorBanner } from '../components/Field';
@@ -24,6 +24,8 @@ function SendBody({ order }: { readonly order: OrderDetail }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [busy, setBusy] = useState(false);
+  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
+  const running = useRef(false);
   const [error, setError] = useState<string | undefined>();
   const terms = useOrderSupplierTerms(h.partnerId);
   const { route, recipient } = sendRoute(h.supplierEmail, terms.data);
@@ -31,6 +33,8 @@ function SendBody({ order }: { readonly order: OrderDetail }) {
   const number = orderLabel(h.number, h.id);
 
   const send = async () => {
+    if (running.current) return;
+    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -41,6 +45,7 @@ function SendBody({ order }: { readonly order: OrderDetail }) {
     } catch (e) {
       setError(problemText(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

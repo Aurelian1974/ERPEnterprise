@@ -195,46 +195,46 @@ Pagini Razor din `Erp.Auth` (nu sunt rute React), adăugate la 2026-12-03; texte
 
 | ID | Ecran | Rută | Fișier FE | FE | BE | SQL | Note |
 |---|---|---|---|---|---|---|---|
-| ACH-01 | Comenzi | `/achizitii/comenzi` | [OrdersPage](../../src/Web/erp-web/src/purchasing/OrdersPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-02 | Comandă nouă | `/achizitii/comenzi/nou` | [OrderEditPage](../../src/Web/erp-web/src/purchasing/OrderEditPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-03 | Comandă (detaliu) | `/achizitii/comenzi/:id` | [OrderPage](../../src/Web/erp-web/src/purchasing/OrderPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-04 | Comandă (editare) | `/achizitii/comenzi/:id/editeaza` | [OrderEditPage](../../src/Web/erp-web/src/purchasing/OrderEditPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-05 | Trimitere comandă | `/achizitii/comenzi/:id/trimite` | [OrderSendPage](../../src/Web/erp-web/src/purchasing/OrderSendPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-06 | Confirmare comandă | `/achizitii/comenzi/:id/confirmare` | [OrderConfirmationPage](../../src/Web/erp-web/src/purchasing/OrderConfirmationPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-07 | Revizii comandă | `/achizitii/comenzi/:id/revizii` | [OrderRevisionsPage](../../src/Web/erp-web/src/purchasing/OrderRevisionsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-08 | Recepții (NIR) | `/achizitii/receptii` | [ReceiptsPage](../../src/Web/erp-web/src/purchasing/ReceiptsPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-09 | Recepție manuală nouă | `/achizitii/receptii/nou` | [ManualDocPages](../../src/Web/erp-web/src/purchasing/ManualDocPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-10 | Aviz manual nou | `/achizitii/receptii/avize/nou` | [ManualDocPages](../../src/Web/erp-web/src/purchasing/ManualDocPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-11 | Aviz de însoțire (detaliu) | `/achizitii/receptii/avize/:id` | [DeliveryNotePage](../../src/Web/erp-web/src/purchasing/DeliveryNotePage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-12 | Recepție (detaliu) | `/achizitii/receptii/:id` | [ReceiptPage](../../src/Web/erp-web/src/purchasing/ReceiptPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-13 | Tipărire NIR | `/achizitii/receptii/:id/tipar` | [ReceiptPrintPage](../../src/Web/erp-web/src/purchasing/ReceiptPrintPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-14 | Retururi la furnizor | `/achizitii/retururi` | [ReturnPage](../../src/Web/erp-web/src/purchasing/ReturnPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-15 | Referate | `/achizitii/referate` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-16 | Referat (detaliu) | `/achizitii/referate/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-17 | Necesar de aprovizionare | `/achizitii/necesar` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-18 | Necesar (detaliu) | `/achizitii/necesar/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-19 | Cereri de ofertă | `/achizitii/cereri-oferta` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-20 | Cerere de ofertă (detaliu) | `/achizitii/cereri-oferta/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-21 | Comparare oferte | `/achizitii/cereri-oferta/:id/comparare` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-22 | Oferte furnizori | `/achizitii/oferte` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-23 | Ofertă (detaliu) | `/achizitii/oferte/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-24 | Reguli de aprobare | `/achizitii/reguli-aprobare` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-25 | Catalogul rapoartelor | `/achizitii/rapoarte` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-26 | Tablou de bord | `/achizitii/rapoarte/tablou` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-27 | Performanța furnizorilor | `/achizitii/rapoarte/performanta` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-28 | Performanța furnizorului | `/achizitii/rapoarte/performanta/:id` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-29 | Evaluări furnizori | `/achizitii/rapoarte/evaluari` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-30 | Evaluare furnizor (detaliu) | `/achizitii/rapoarte/evaluari/:id` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-31 | Drumul documentului | `/achizitii/rapoarte/drum` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-32 | Analiza achizițiilor | `/achizitii/rapoarte/analiza` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-33 | Jurnal de excepții | `/achizitii/rapoarte/exceptii` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-34 | DVI-uri | `/achizitii/dvi` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-35 | DVI (detaliu) | `/achizitii/dvi/:id` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-36 | Repartizarea costurilor | `/achizitii/repartizari` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-37 | Importuri deschise | `/achizitii/importuri` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-38 | Retur (detaliu) | `/achizitii/retururi/:id` | [ReturnPage](../../src/Web/erp-web/src/purchasing/ReturnPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-39 | Facturi de furnizor | `/achizitii/facturi` | [InvoicePages](../../src/Web/erp-web/src/purchasing/InvoicePages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-40 | Inbox e-Factura | `/achizitii/facturi/inbox` | [InvoicePages](../../src/Web/erp-web/src/purchasing/InvoicePages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-41 | Factură furnizor (detaliu) | `/achizitii/facturi/:id` | [InvoicePages](../../src/Web/erp-web/src/purchasing/InvoicePages.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-42 | Catalog furnizori | `/achizitii/furnizori/catalog` | [CatalogPage](../../src/Web/erp-web/src/purchasing/CatalogPage.tsx) | ⬜ | ⬜ | ⬜ | |
-| ACH-43 | Prețuri furnizori | `/achizitii/furnizori/preturi` | [PricesPage](../../src/Web/erp-web/src/purchasing/PricesPage.tsx) | ⬜ | ⬜ | ⬜ | |
+| ACH-01 | Comenzi | `/achizitii/comenzi` | [OrdersPage](../../src/Web/erp-web/src/purchasing/OrdersPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-01.md) |
+| ACH-02 | Comandă nouă | `/achizitii/comenzi/nou` | [OrderEditPage](../../src/Web/erp-web/src/purchasing/OrderEditPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-02.md) |
+| ACH-03 | Comandă (detaliu) | `/achizitii/comenzi/:id` | [OrderPage](../../src/Web/erp-web/src/purchasing/OrderPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-03.md) |
+| ACH-04 | Comandă (editare) | `/achizitii/comenzi/:id/editeaza` | [OrderEditPage](../../src/Web/erp-web/src/purchasing/OrderEditPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-04.md) |
+| ACH-05 | Trimitere comandă | `/achizitii/comenzi/:id/trimite` | [OrderSendPage](../../src/Web/erp-web/src/purchasing/OrderSendPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-05.md) |
+| ACH-06 | Confirmare comandă | `/achizitii/comenzi/:id/confirmare` | [OrderConfirmationPage](../../src/Web/erp-web/src/purchasing/OrderConfirmationPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-06.md) |
+| ACH-07 | Revizii comandă | `/achizitii/comenzi/:id/revizii` | [OrderRevisionsPage](../../src/Web/erp-web/src/purchasing/OrderRevisionsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-07.md) |
+| ACH-08 | Recepții (NIR) | `/achizitii/receptii` | [ReceiptsPage](../../src/Web/erp-web/src/purchasing/ReceiptsPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-08.md) |
+| ACH-09 | Recepție manuală nouă | `/achizitii/receptii/nou` | [ManualDocPages](../../src/Web/erp-web/src/purchasing/ManualDocPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-09.md) |
+| ACH-10 | Aviz manual nou | `/achizitii/receptii/avize/nou` | [ManualDocPages](../../src/Web/erp-web/src/purchasing/ManualDocPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-10.md) |
+| ACH-11 | Aviz de însoțire (detaliu) | `/achizitii/receptii/avize/:id` | [DeliveryNotePage](../../src/Web/erp-web/src/purchasing/DeliveryNotePage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-11.md) |
+| ACH-12 | Recepție (detaliu) | `/achizitii/receptii/:id` | [ReceiptPage](../../src/Web/erp-web/src/purchasing/ReceiptPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-12.md) |
+| ACH-13 | Tipărire NIR | `/achizitii/receptii/:id/tipar` | [ReceiptPrintPage](../../src/Web/erp-web/src/purchasing/ReceiptPrintPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-13.md) |
+| ACH-14 | Retururi la furnizor | `/achizitii/retururi` | [ReturnPage](../../src/Web/erp-web/src/purchasing/ReturnPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-14.md) |
+| ACH-15 | Referate | `/achizitii/referate` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-15.md) |
+| ACH-16 | Referat (detaliu) | `/achizitii/referate/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-16.md) |
+| ACH-17 | Necesar de aprovizionare | `/achizitii/necesar` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-17.md) |
+| ACH-18 | Necesar (detaliu) | `/achizitii/necesar/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-18.md) |
+| ACH-19 | Cereri de ofertă | `/achizitii/cereri-oferta` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-19.md) |
+| ACH-20 | Cerere de ofertă (detaliu) | `/achizitii/cereri-oferta/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-20.md) |
+| ACH-21 | Comparare oferte | `/achizitii/cereri-oferta/:id/comparare` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-21.md) |
+| ACH-22 | Oferte furnizori | `/achizitii/oferte` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-22.md) |
+| ACH-23 | Ofertă (detaliu) | `/achizitii/oferte/:id` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-23.md) |
+| ACH-24 | Reguli de aprobare | `/achizitii/reguli-aprobare` | [NeedsPages](../../src/Web/erp-web/src/purchasing/NeedsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-24.md) |
+| ACH-25 | Catalogul rapoartelor | `/achizitii/rapoarte` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-25.md) |
+| ACH-26 | Tablou de bord | `/achizitii/rapoarte/tablou` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-26.md) |
+| ACH-27 | Performanța furnizorilor | `/achizitii/rapoarte/performanta` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-27.md) |
+| ACH-28 | Performanța furnizorului | `/achizitii/rapoarte/performanta/:id` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-28.md) |
+| ACH-29 | Evaluări furnizori | `/achizitii/rapoarte/evaluari` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-29.md) |
+| ACH-30 | Evaluare furnizor (detaliu) | `/achizitii/rapoarte/evaluari/:id` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-30.md) |
+| ACH-31 | Drumul documentului | `/achizitii/rapoarte/drum` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-31.md) |
+| ACH-32 | Analiza achizițiilor | `/achizitii/rapoarte/analiza` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-32.md) |
+| ACH-33 | Jurnal de excepții | `/achizitii/rapoarte/exceptii` | [ReportsPages](../../src/Web/erp-web/src/purchasing/ReportsPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-33.md) |
+| ACH-34 | DVI-uri | `/achizitii/dvi` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-34.md) |
+| ACH-35 | DVI (detaliu) | `/achizitii/dvi/:id` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-35.md) |
+| ACH-36 | Repartizarea costurilor | `/achizitii/repartizari` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-36.md) |
+| ACH-37 | Importuri deschise | `/achizitii/importuri` | [ImportPages](../../src/Web/erp-web/src/purchasing/ImportPages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-37.md) |
+| ACH-38 | Retur (detaliu) | `/achizitii/retururi/:id` | [ReturnPage](../../src/Web/erp-web/src/purchasing/ReturnPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-38.md) |
+| ACH-39 | Facturi de furnizor | `/achizitii/facturi` | [InvoicePages](../../src/Web/erp-web/src/purchasing/InvoicePages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-39.md) |
+| ACH-40 | Inbox e-Factura | `/achizitii/facturi/inbox` | [InvoicePages](../../src/Web/erp-web/src/purchasing/InvoicePages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-40.md) |
+| ACH-41 | Factură furnizor (detaliu) | `/achizitii/facturi/:id` | [InvoicePages](../../src/Web/erp-web/src/purchasing/InvoicePages.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-41.md) |
+| ACH-42 | Catalog furnizori | `/achizitii/furnizori/catalog` | [CatalogPage](../../src/Web/erp-web/src/purchasing/CatalogPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-42.md) |
+| ACH-43 | Prețuri furnizori | `/achizitii/furnizori/preturi` | [PricesPage](../../src/Web/erp-web/src/purchasing/PricesPage.tsx) | ✅ | ✅ | ✅ | [fișa](ecrane/ACH-43.md) |
