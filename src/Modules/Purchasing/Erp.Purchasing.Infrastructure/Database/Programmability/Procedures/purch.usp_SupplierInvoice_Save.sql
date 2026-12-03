@@ -107,7 +107,7 @@ BEGIN
 
     -- TVA-ul din antet e cel datorat furnizorului: handlerul lasa afara TVA-ul liniilor cu taxare inversa (A-AE), autolichidat (4426 = 4427).
     DECLARE @Total decimal(19,4) = @NetAmount + @VatAmount, @TotalRon decimal(19,4) = @NetAmountRon + @VatAmountRon;
-    DECLARE @ReverseCharge bit = CASE WHEN EXISTS (SELECT 1 FROM #Lines WHERE VatOperationType = 'A-AE') THEN 1 ELSE 0 END;
+    DECLARE @ReverseCharge bit = CASE WHEN EXISTS (SELECT 1 FROM #Lines WHERE VatOperationType IN ('A-AE', 'A-IC-B', 'A-IC-S')) THEN 1 ELSE 0 END;
 
     IF @Id IS NULL
     BEGIN

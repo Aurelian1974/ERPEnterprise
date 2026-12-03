@@ -320,6 +320,23 @@ public static class PurchasingApiRegistration
                 sender.Send(body with { Id = id }, ct))
             .WithName("SetSupplierInvoicePaymentBlock").Produces<byte?>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        // Datele de comerț exterior și VIES (A6 4.1, 4.1.1).
+        purchasing.MapGet("/invoices/{id:long}/trade", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSupplierInvoiceTrade(id), ct))
+            .WithName("GetSupplierInvoiceTrade").Produces<InvoiceTradeDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPut("/invoices/{id:long}/trade", (long id, InvoiceTradeSave body, ISender sender, CancellationToken ct) =>
+                sender.Send(new SaveSupplierInvoiceTrade(id, body), ct))
+            .WithName("SaveSupplierInvoiceTrade").Produces<InvoiceTradeDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/{id:long}/vies", (long id, ISender sender, CancellationToken ct) => sender.Send(new CheckSupplierInvoiceVies(id), ct))
+            .WithName("CheckSupplierInvoiceVies").Produces<ViesCheckDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/invoices/{id:long}/keep-reverse-charge", (long id, KeepInvoiceReverseCharge body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InvoiceId = id }, ct))
+            .WithName("KeepInvoiceReverseCharge").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/vies-checks", (int? partnerId, ISender sender, CancellationToken ct) => sender.Send(new ListViesChecks(partnerId), ct))
+            .WithName("ListViesChecks").Produces<IReadOnlyList<ViesCheckDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/suppliers/{partnerId:int}/vies", (int partnerId, ISender sender, CancellationToken ct) => sender.Send(new CheckSupplierVies(partnerId), ct))
+            .WithName("CheckSupplierVies").Produces<ViesCheckDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPost("/invoices/{id:long}/submit", (long id, ISender sender, CancellationToken ct) => sender.Send(new SubmitSupplierInvoice(id), ct))
             .WithName("SubmitSupplierInvoice").Produces<byte>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);

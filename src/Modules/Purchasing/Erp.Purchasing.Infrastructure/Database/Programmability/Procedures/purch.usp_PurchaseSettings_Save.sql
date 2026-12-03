@@ -29,7 +29,13 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseSettings_Save
     @VatRoundingToleranceRon       decimal(19,4) = 1,
     @GoodsInTransitReclass         bit = 1,
     @InboxAssignment               tinyint = 1,
-    @RegistrationDeadlineDays      tinyint = 5
+    @RegistrationDeadlineDays      tinyint = 5,
+    @ImportCostRate                tinyint = 1,
+    @IntraEuCostRate               tinyint = 1,
+    @WaitForCostsOnImportReceipt   bit = 0,
+    @ViesCheckOnInvoice            bit = 1,
+    @DefaultCustomsBrokerId        int = NULL,
+    @LandedCostAutoValidateBelowRon decimal(19,4) = 500
 AS
 BEGIN
     -- Setarile de achizitii ale firmei (02.04, A1 3.7). Valori lipsa sau in afara intervalelor: 53008; versiune diferita: 53014.
@@ -47,6 +53,7 @@ BEGIN
        OR @RequiresOrder NOT IN (0, 1, 2) OR @ReceiptDateRule NOT IN (1, 2)
        OR @OrderReapprovalTolerancePct NOT BETWEEN 0 AND 100 OR @OrderSendMode NOT IN (1, 2)
        OR @InvoiceApprovalWithoutOrderAboveRon < 0 OR @DomesticEInvoiceRequired NOT IN (0, 1, 2) OR @VatRoundingToleranceRon < 0 OR @InboxAssignment NOT IN (1, 2, 3)
+       OR ISNULL(@ImportCostRate, 1) NOT IN (1, 2) OR ISNULL(@IntraEuCostRate, 1) NOT IN (1, 2) OR @LandedCostAutoValidateBelowRon < 0
         THROW 53008, N'Setările de achiziții nu sunt valide: toleranțele sunt între 0 și 100, pragurile nu sunt negative.', 1;
 
     UPDATE purch.PurchaseSettings
@@ -63,6 +70,9 @@ BEGIN
         InvoiceApprovalWithoutOrderAboveRon = ISNULL(@InvoiceApprovalWithoutOrderAboveRon, 5000), PaymentBlockOnDifferences = ISNULL(@PaymentBlockOnDifferences, 1),
         DomesticEInvoiceRequired = ISNULL(@DomesticEInvoiceRequired, 1), VatRoundingToleranceRon = ISNULL(@VatRoundingToleranceRon, 1),
         GoodsInTransitReclass = ISNULL(@GoodsInTransitReclass, 1), InboxAssignment = ISNULL(@InboxAssignment, 1), RegistrationDeadlineDays = ISNULL(@RegistrationDeadlineDays, 5),
+        ImportCostRate = ISNULL(@ImportCostRate, 1), IntraEuCostRate = ISNULL(@IntraEuCostRate, 1),
+        WaitForCostsOnImportReceipt = ISNULL(@WaitForCostsOnImportReceipt, 0), ViesCheckOnInvoice = ISNULL(@ViesCheckOnInvoice, 1),
+        DefaultCustomsBrokerId = @DefaultCustomsBrokerId, LandedCostAutoValidateBelowRon = ISNULL(@LandedCostAutoValidateBelowRon, 500),
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId AND RowVersion = @RowVersion;
 

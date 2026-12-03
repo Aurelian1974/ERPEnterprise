@@ -19,7 +19,8 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
             r.QtyVarianceTolerancePct, r.EInvoiceAutoMatch, r.EInvoiceAutoLearn, r.EInvoiceAutoDraft, r.DefaultReceiptWarehouseId, r.OrderPdfTemplateId,
             r.RowVersion, r.OrderConfirmationRequired, r.OrderConfirmationReminderDays, r.OverdueReminderDays, r.OrderReapprovalTolerancePct, r.OrderSendMode,
             r.ReceiveServicesOnReceipt, r.InvoiceApprovalWithoutOrderAboveRon, r.PaymentBlockOnDifferences, r.DomesticEInvoiceRequired, r.VatRoundingToleranceRon,
-            r.GoodsInTransitReclass, r.InboxAssignment, r.RegistrationDeadlineDays);
+            r.GoodsInTransitReclass, r.InboxAssignment, r.RegistrationDeadlineDays, r.ImportCostRate, r.IntraEuCostRate, r.WaitForCostsOnImportReceipt,
+            r.ViesCheckOnInvoice, r.DefaultCustomsBrokerId, r.LandedCostAutoValidateBelowRon);
     }
 
     public Task EnsureAsync(int companyId, int userId, CancellationToken ct) =>
@@ -35,7 +36,8 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
             s.QtyVarianceTolerancePct, s.EInvoiceAutoMatch, s.EInvoiceAutoLearn, s.EInvoiceAutoDraft, s.DefaultReceiptWarehouseId, s.OrderPdfTemplateId,
             s.RowVersion, UserId = userId, s.OrderConfirmationRequired, s.OrderConfirmationReminderDays, s.OverdueReminderDays, s.OrderReapprovalTolerancePct,
             s.OrderSendMode, s.ReceiveServicesOnReceipt, s.InvoiceApprovalWithoutOrderAboveRon, s.PaymentBlockOnDifferences, s.DomesticEInvoiceRequired,
-            s.VatRoundingToleranceRon, s.GoodsInTransitReclass, s.InboxAssignment, s.RegistrationDeadlineDays,
+            s.VatRoundingToleranceRon, s.GoodsInTransitReclass, s.InboxAssignment, s.RegistrationDeadlineDays, s.ImportCostRate, s.IntraEuCostRate,
+            s.WaitForCostsOnImportReceipt, s.ViesCheckOnInvoice, s.DefaultCustomsBrokerId, s.LandedCostAutoValidateBelowRon,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private sealed record Row(bool AllowInvoiceWithReceipt, decimal ReceiptTolerancePct, decimal UnderDeliveryAutoClosePct, byte RequiresOrder,
@@ -44,7 +46,8 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
         int? OrderPdfTemplateId, byte[] RowVersion, bool OrderConfirmationRequired, byte OrderConfirmationReminderDays, byte OverdueReminderDays,
         decimal OrderReapprovalTolerancePct, byte OrderSendMode, bool ReceiveServicesOnReceipt, decimal InvoiceApprovalWithoutOrderAboveRon,
         bool PaymentBlockOnDifferences, byte DomesticEInvoiceRequired, decimal VatRoundingToleranceRon, bool GoodsInTransitReclass, byte InboxAssignment,
-        byte RegistrationDeadlineDays);
+        byte RegistrationDeadlineDays, byte ImportCostRate, byte IntraEuCostRate, bool WaitForCostsOnImportReceipt, bool ViesCheckOnInvoice,
+        int? DefaultCustomsBrokerId, decimal LandedCostAutoValidateBelowRon);
 }
 
 /// <summary>Setarile firmei pentru celelalte parti si module (A1 6): citire fara scriere, cu valorile implicite pentru firma neactivata.</summary>

@@ -79,6 +79,9 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<Application.Invoices.SupplierInvoiceBuilder>();
         services.AddScoped<Application.Invoices.InvoiceMatching>();
         services.AddScoped<Application.Invoices.SupplierInvoiceGenerator>();
+        services.AddScoped<Application.Invoices.IInvoiceTradeStore, Invoices.InvoiceTradeStore>();
+        services.AddScoped<Application.Invoices.InvoiceTradeService>();
+        services.AddSingleton<Application.Invoices.IViesClient, Invoices.ViesRestClient>();
         services.AddScoped<Application.Invoices.IEInvoiceInboxStore, Invoices.EInvoiceInboxStore>();
         services.AddScoped<Application.Invoices.InboxProcessor>();
         services.AddScoped<Application.Invoices.InboxRegistration>();
@@ -157,5 +160,6 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53412] = (ErpErrorKind.Conflict, "PURCH_INVOICE_ADVANCE_EXCEEDED"),
         [53416] = (ErpErrorKind.Validation, "PURCH_INVOICE_DATE_INVALID"),
         [53419] = (ErpErrorKind.Forbidden, "PURCH_INVOICE_APPROVER_INVALID"),
+        [53660] = (ErpErrorKind.Conflict, Application.Invoices.InvoiceTradeErrorCodes.ViesInvalid),
     };
 }

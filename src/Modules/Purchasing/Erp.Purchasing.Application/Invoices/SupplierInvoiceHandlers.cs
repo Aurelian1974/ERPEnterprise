@@ -94,7 +94,8 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
         foreach (var group in lines.GroupBy(l => (l.Draft.VatRateId, l.Draft.VatOperationType)))
         {
             var basis = group.Sum(l => l.Net);
-            var calculated = precision.RoundAmount(basis * group.First().Draft.VatPercent / 100m, info);
+            // Importul din afara UE (A6 4.1.1): fără TVA pe factură; TVA-ul de import se stabilește în vamă, pe DVI.
+            var calculated = group.Key.VatOperationType == IntraEuVatRules.Import ? 0m : precision.RoundAmount(basis * group.First().Draft.VatPercent / 100m, info);
             var document = vatInputs?.FirstOrDefault(v => v.VatRateId == group.Key.VatRateId
                 && (v.VatOperationType is null || string.Equals(v.VatOperationType, group.Key.VatOperationType, StringComparison.Ordinal)))?.VatDocument;
             if (document is { } given && Math.Abs(given - calculated) * rate > tolerance)
@@ -126,7 +127,7 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
         }).ToList();
 
         // TVA-ul din antet e cel datorat furnizorului: taxarea inversă (A-AE) se autolichidează, nu se plătește furnizorului.
-        var supplierVat = saved.Where(l => l.VatOperationType != "A-AE").ToList();
+        var supplierVat = saved.Where(l => !IntraEuVatRules.ReverseChargeTypes.Contains(l.VatOperationType)).ToList();
         var netTotal = saved.Sum(l => l.NetAmount);
         var vatTotal = supplierVat.Sum(l => l.VatAmount);
         var accountingDate = await AccountingDateAsync(header.DocumentDate, header.AccountingDate, ct).ConfigureAwait(false);
@@ -166,7 +167,8 @@ internal sealed class GenerateSupplierInvoiceHandler(SupplierInvoiceGenerator ge
 }
 
 internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IPurchaseOrderStore orders, IDocumentLinkService links,
-    ITransactionTypeService transactions, InvoiceMatching matching, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveSupplierInvoice, SupplierInvoiceSaved>
+    ITransactionTypeService transactions, InvoiceMatching matching, InvoiceTradeService trade, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<SaveSupplierInvoice, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(SaveSupplierInvoice request, CancellationToken cancellationToken)
     {
@@ -268,6 +270,11 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
             await links.DeactivateAsync(dest, cancellationToken).ConfigureAwait(false);
         }
 
+        if (kind != SupplierInvoiceKind.CreditNote)
+        {
+            await trade.EnsureAsync(written.Id, partner.PartnerId, cancellationToken).ConfigureAwait(false);
+        }
+
         var detail = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         var (outcomes, status, _, rowVersion) = await matching.RunAsync(detail, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierInvoice", written.Id, new
@@ -280,7 +287,8 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
 
 internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, INumberSeriesService numbers,
     IPurchaseSettingsProvider settingsProvider, IPurchaseSettingsStore settingsStore, IPeriodLock periods, SourceStateRefresher refresher, InvoiceMatching matching,
-    IStockLedger ledger, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<ValidateSupplierInvoice, SupplierInvoiceValidated>
+    IStockLedger ledger, IOutbox outbox, InvoiceTradeService trade, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    : ICommandHandler<ValidateSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ValidateSupplierInvoice request, CancellationToken cancellationToken)
     {
@@ -301,6 +309,9 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         await ReceiptPeriods.EnsureOpenAsync(periods, companyId, h.AccountingDate, cancellationToken).ConfigureAwait(false);
         var settings = await settingsProvider.GetAsync(companyId, cancellationToken).ConfigureAwait(false);
         var warnings = new List<string>();
+
+        // Achiziția intracomunitară (A6 4.1): taxarea inversă cu un cod de TVA invalid în VIES cere motivul aprobat (53660).
+        await trade.CheckBeforeValidationAsync(h.Id, warnings, cancellationToken).ConfigureAwait(false);
 
         // e-Factura (A5 3.5, 9): furnizorul român plătitor de TVA trimite factura prin SPV; fără ea, avertizare sau blocare după DomesticEInvoiceRequired (53410).
         if (string.Equals(partner.CountryCode, "RO", StringComparison.Ordinal) && partner.VatPayer && h.EInvoiceStatus == 5 && settings.DomesticEInvoiceRequired > 0)
@@ -413,19 +424,20 @@ public static class SupplierInvoiceRules
     {
         var h = invoice.Header;
         var components = new List<AccountingComponent>();
-        var allReverse = invoice.Lines.All(l => l.VatOperationType == "A-AE");
+        var allReverse = invoice.Lines.All(l => IntraEuVatRules.ReverseChargeTypes.Contains(l.VatOperationType));
         decimal total = 0m, totalRon = 0m;
         foreach (var line in invoice.Lines)
         {
             AccountingComponent Component(string name, decimal amount, decimal amountRon) => new(name, amount, amountRon)
             {
                 PartnerId = h.PartnerId, ItemId = line.ItemId, CostCenterId = line.CostCenterId ?? h.CostCenterId, ProjectId = line.ProjectId ?? h.ProjectId,
-                VatRateCode = line.VatRateCode, VatCategory = line.VatOperationType == "A-AE" ? "AE" : "S",
+                VatRateCode = line.VatRateCode, VatCategory = IntraEuVatRules.ReverseChargeTypes.Contains(line.VatOperationType) ? "AE" : "S",
+                OperationTypeCode = line.VatOperationType,
                 SourceLineRef = line.Id.ToString(CultureInfo.InvariantCulture),
             };
 
             decimal Doc(decimal ron) => h.ExchangeRate == 1m ? ron : decimal.Round(ron / h.ExchangeRate, 2, MidpointRounding.AwayFromZero);
-            var reverse = line.VatOperationType == "A-AE";
+            var reverse = IntraEuVatRules.ReverseChargeTypes.Contains(line.VatOperationType);
             var deductible = decimal.Round(line.VatAmount * line.DeductiblePct / 100m, 2, MidpointRounding.AwayFromZero);
             var deductibleRon = decimal.Round(line.VatAmountRon * line.DeductiblePct / 100m, 2, MidpointRounding.AwayFromZero);
             var supplierVat = reverse ? 0m : line.VatAmount;

@@ -81,7 +81,8 @@ public sealed record PurchaseSettingsDto(bool AllowInvoiceWithReceipt, decimal R
     int? DefaultReceiptWarehouseId, int? OrderPdfTemplateId, byte[] RowVersion, bool OrderConfirmationRequired = false, byte OrderConfirmationReminderDays = 2,
     byte OverdueReminderDays = 1, decimal OrderReapprovalTolerancePct = 0m, byte OrderSendMode = 1, bool ReceiveServicesOnReceipt = false,
     decimal InvoiceApprovalWithoutOrderAboveRon = 5000m, bool PaymentBlockOnDifferences = true, byte DomesticEInvoiceRequired = 1, decimal VatRoundingToleranceRon = 1m,
-    bool GoodsInTransitReclass = true, byte InboxAssignment = 1, byte RegistrationDeadlineDays = 5);
+    bool GoodsInTransitReclass = true, byte InboxAssignment = 1, byte RegistrationDeadlineDays = 5, byte ImportCostRate = 1, byte IntraEuCostRate = 1, bool WaitForCostsOnImportReceipt = false,
+    bool ViesCheckOnInvoice = true, int? DefaultCustomsBrokerId = null, decimal LandedCostAutoValidateBelowRon = 500m);
 
 /// <summary>Setarile firmei, pentru A2–A6 si Integrari; firma fara rand primeste valorile implicite (3.7).</summary>
 public interface IPurchaseSettingsProvider

@@ -12,7 +12,7 @@ public sealed record InvoiceLineOverride(decimal QtyBase, decimal NetPricePerBas
 /// Rulează în tranzacția comenzii care o cheamă (fără comenzi MediatR imbricate).
 /// </summary>
 public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, InvoiceMatching matching,
-    ICurrentContext context)
+    InvoiceTradeService trade, ICurrentContext context)
 {
     /// <param name="overrides">Pe poziția fiecărei alegeri, cantitatea și prețul furnizorului (null: ale sursei).</param>
     /// <param name="partner">Furnizorul, când nu se alege nicio sursă.</param>
@@ -100,6 +100,8 @@ public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, Suppli
                 LinkState.Draft, ct).ConfigureAwait(false);
         }
 
+        // Datele de comerț exterior ale furnizorului din afara României (A6 4.1, 4.1.1): propuse, cu verificarea VIES și exigibilitatea.
+        await trade.EnsureAsync(written.Id, partner.PartnerId, ct).ConfigureAwait(false);
         var detail = await store.GetAsync(companyId, written.Id, ct).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         var (outcomes, _, _, rowVersion) = await matching.RunAsync(detail, ct).ConfigureAwait(false);
         return new SupplierInvoiceSaved(written.Id, rowVersion ?? detail.Header.RowVersion, InvoiceMatching.Warnings(outcomes));

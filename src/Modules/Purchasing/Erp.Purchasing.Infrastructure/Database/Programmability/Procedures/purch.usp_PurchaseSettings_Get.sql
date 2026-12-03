@@ -11,7 +11,8 @@ BEGIN
            EInvoiceAutoLearn, EInvoiceAutoDraft, DefaultReceiptWarehouseId, OrderPdfTemplateId, RowVersion,
            OrderConfirmationRequired, OrderConfirmationReminderDays, OverdueReminderDays, OrderReapprovalTolerancePct, OrderSendMode, ReceiveServicesOnReceipt,
            InvoiceApprovalWithoutOrderAboveRon, PaymentBlockOnDifferences, DomesticEInvoiceRequired, VatRoundingToleranceRon, GoodsInTransitReclass, InboxAssignment,
-           RegistrationDeadlineDays
+           RegistrationDeadlineDays, ImportCostRate, IntraEuCostRate, WaitForCostsOnImportReceipt, ViesCheckOnInvoice, DefaultCustomsBrokerId,
+           LandedCostAutoValidateBelowRon
     FROM purch.PurchaseSettings
     WHERE CompanyId = @CompanyId
     UNION ALL
@@ -19,6 +20,7 @@ BEGIN
            CAST(1 AS tinyint), CAST(0.5 AS decimal(9,4)), CAST(10 AS decimal(19,4)), CAST(0 AS decimal(9,4)), CAST(1 AS bit),
            CAST(1 AS bit), CAST(0 AS bit), CAST(NULL AS int), CAST(NULL AS int), CAST(0 AS binary(8)),
            CAST(0 AS bit), CAST(2 AS tinyint), CAST(1 AS tinyint), CAST(0 AS decimal(9,4)), CAST(1 AS tinyint), CAST(0 AS bit),
-           CAST(5000 AS decimal(19,4)), CAST(1 AS bit), CAST(1 AS tinyint), CAST(1 AS decimal(19,4)), CAST(1 AS bit), CAST(1 AS tinyint), CAST(5 AS tinyint)
+           CAST(5000 AS decimal(19,4)), CAST(1 AS bit), CAST(1 AS tinyint), CAST(1 AS decimal(19,4)), CAST(1 AS bit), CAST(1 AS tinyint), CAST(5 AS tinyint),
+           CAST(1 AS tinyint), CAST(1 AS tinyint), CAST(0 AS bit), CAST(1 AS bit), CAST(NULL AS int), CAST(500 AS decimal(19,4))
     WHERE NOT EXISTS (SELECT 1 FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId);
 END;

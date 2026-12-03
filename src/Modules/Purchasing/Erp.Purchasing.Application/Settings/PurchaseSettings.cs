@@ -30,7 +30,8 @@ public sealed record SavePurchaseSettings(bool AllowInvoiceWithReceipt, decimal 
     decimal PriceVarianceToleranceAmount, decimal QtyVarianceTolerancePct, bool EInvoiceAutoMatch, bool EInvoiceAutoLearn, bool EInvoiceAutoDraft,
     int? DefaultReceiptWarehouseId, int? OrderPdfTemplateId, byte[] RowVersion, bool OrderConfirmationRequired = false, byte OrderConfirmationReminderDays = 2,
     byte OverdueReminderDays = 1, decimal OrderReapprovalTolerancePct = 0m, byte OrderSendMode = 1, bool ReceiveServicesOnReceipt = false, decimal InvoiceApprovalWithoutOrderAboveRon = 5000m, bool PaymentBlockOnDifferences = true,
-    byte DomesticEInvoiceRequired = 1, decimal VatRoundingToleranceRon = 1m, bool GoodsInTransitReclass = true, byte InboxAssignment = 1, byte RegistrationDeadlineDays = 5)
+    byte DomesticEInvoiceRequired = 1, decimal VatRoundingToleranceRon = 1m, bool GoodsInTransitReclass = true, byte InboxAssignment = 1, byte RegistrationDeadlineDays = 5, byte ImportCostRate = 1, byte IntraEuCostRate = 1, bool WaitForCostsOnImportReceipt = false,
+    bool ViesCheckOnInvoice = true, int? DefaultCustomsBrokerId = null, decimal LandedCostAutoValidateBelowRon = 500m)
     : ICommand<PurchasingSaved>;
 
 internal sealed class SavePurchaseSettingsValidator : AbstractValidator<SavePurchaseSettings>

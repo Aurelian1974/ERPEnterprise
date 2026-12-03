@@ -28,6 +28,9 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
 {
     protected static readonly DateOnly Today = OrderDays.Today(TimeProvider.System);
 
+    /// <summary>VIES simulat (A6.2): răspunsul dat de test, fără apel în rețea.</summary>
+    protected FakeVies Vies { get; } = new();
+
     /// <summary>Gestiunile (valorile de dimensiune) ascunse utilizatorului din test.</summary>
     protected HashSet<int> DeniedDimensionValues { get; } = [];
 
@@ -64,6 +67,7 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
         Erp.Finance.Infrastructure.FinanceInfrastructureRegistration.AddFinanceInfrastructure(services, Database.ConnectionString);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILicenseInfo>(new FakeLicense());
+        services.AddSingleton<Erp.Purchasing.Application.Invoices.IViesClient>(Vies);
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };
         context.Permissions.UnionWith(Permissions);
         context.DeniedDimensionValues.UnionWith(DeniedDimensionValues);
@@ -191,5 +195,20 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
         IReadOnlyList<GoodsReceiptLineInput> lines = [CountedLine(receipt.Lines[0], counted, overReason), .. more];
         return Send(new SaveGoodsReceipt(h.Id, null, h.PartnerId, h.DepotId, h.WarehouseId, h.ReceiptDate, null, SupplierDocKind.DeliveryNote, h.SupplierDocNo ?? "IC 5530",
             h.SupplierDocDate ?? Today, null, lines, h.RowVersion));
+    }
+}
+
+/// <summary>VIES simulat: Valid null = serviciul nu răspunde; data cererii e azi.</summary>
+public sealed class FakeVies : Erp.Purchasing.Application.Invoices.IViesClient
+{
+    public bool? Valid { get; set; } = true;
+
+    public int Calls { get; private set; }
+
+    public Task<Erp.Purchasing.Application.Invoices.ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct)
+    {
+        Calls++;
+        return Task.FromResult(new Erp.Purchasing.Application.Invoices.ViesResult(Valid, DateOnly.FromDateTime(DateTime.Today), Valid == true ? "Test GmbH" : null, null,
+            Valid is null ? null : "WAPI" + Calls, Valid is null ? "VIES nu răspunde (test)." : null));
     }
 }
