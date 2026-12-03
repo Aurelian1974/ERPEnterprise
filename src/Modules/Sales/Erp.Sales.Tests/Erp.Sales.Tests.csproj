@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Erp.Testing.Sql" />
+  </ItemGroup>
+
+  <!-- Pipeline-ul comun si infrastructura Nucleului (conexiune, tranzactie, audit) compuse ca in Erp.Host, plus modulul Stocuri. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Erp.Sales.Infrastructure\Erp.Sales.Infrastructure.csproj" />
+    <ProjectReference Include="..\Erp.Sales.Api\Erp.Sales.Api.csproj" />
+    <ProjectReference Include="..\..\Core\Erp.Core.Infrastructure\Erp.Core.Infrastructure.csproj" />
+    <!-- Avizul si factura (V4, V5) se verifica cu Stocurile si Finantele reale: iesirea din stoc, rezervarea, partida clientului. -->
+    <ProjectReference Include="..\..\Inventory\Erp.Inventory.Infrastructure\Erp.Inventory.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Finance\Erp.Finance.Infrastructure\Erp.Finance.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Tests\Erp.Testing.Sql\Erp.Testing.Sql.csproj" />
+  </ItemGroup>
+
+</Project>

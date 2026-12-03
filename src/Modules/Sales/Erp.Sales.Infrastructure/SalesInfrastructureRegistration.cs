@@ -1,0 +1,64 @@
+using Erp.Core.Contracts;
+using Erp.Sales.Application.Behaviors;
+using Erp.Sales.Application.Nomenclatures;
+using Erp.Sales.Application.Settings;
+using Erp.Sales.Contracts;
+using Erp.Sales.Infrastructure.Settings;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.Sales.Infrastructure;
+
+public static class SalesInfrastructureRegistration
+{
+    /// <summary>
+    /// Accesul la date al Vanzarilor, comportamentele tranzactiilor (V1 3.2) si codurile de eroare SQL ale modulului (52000–52999).
+    /// Conexiunea si tranzactia sunt ale Nucleului.
+    /// </summary>
+    public static IServiceCollection AddSalesInfrastructure(this IServiceCollection services)
+    {
+        services.AddSingleton<ISqlErrorMap, SalesSqlErrors>();
+        // Comportamentele se declara in cod si se inregistreaza ca singleton; Nucleul le aduna in catalog (3.6, regula 2).
+        foreach (var behavior in SalesBehaviors.All)
+        {
+            services.AddSingleton<ITransactionBehavior>(behavior);
+        }
+
+        services.AddScoped<ISalesSettingsStore, SalesSettingsStore>();
+        services.AddScoped<ISalesSettingsProvider, SalesSettingsProvider>();
+        services.AddScoped<ISalesNomenclatureStore, SalesNomenclatureStore>();
+        return services;
+    }
+}
+
+/// <summary>
+/// Codurile THROW ale Vanzarilor (02.03, V1 7): plaja 52000–52999, impartita pe parti (V1 52000–52099, V2 52100–52199, V3 52200–52349,
+/// V4 52350–52499, V5 52500–52699, V6 52700–52799, V7 52800–52899). 52001–52016 sunt cele din V1 7; 52017–52021 sunt adaugate la implementarea V1.1
+/// (concurenta, referinta invalida, date invalide, inexistent, cod duplicat).
+/// </summary>
+public sealed class SalesSqlErrors : ISqlErrorMap
+{
+    public IReadOnlyDictionary<int, (ErpErrorKind Kind, string Code)> Errors { get; } = new Dictionary<int, (ErpErrorKind, string)>
+    {
+        [52001] = (ErpErrorKind.Conflict, "SALES_PARTNER_NOT_CUSTOMER"),
+        [52002] = (ErpErrorKind.Conflict, "SALES_CUSTOMER_ITEM_DUPLICATE"),
+        [52003] = (ErpErrorKind.Validation, "SALES_UOM_NOT_IN_ITEM_SET"),
+        [52004] = (ErpErrorKind.Conflict, "SALES_CUSTOMER_BLOCKED"),
+        [52005] = (ErpErrorKind.Conflict, "SALES_CREDIT_LIMIT_EXCEEDED"),
+        [52006] = (ErpErrorKind.Conflict, "SALES_CREDIT_OVERDUE"),
+        [52007] = (ErpErrorKind.Conflict, "SALES_CREDIT_RELEASE_INVALID"),
+        [52008] = (ErpErrorKind.Validation, "SALES_PAYER_INVALID"),
+        [52009] = (ErpErrorKind.Validation, "SALES_DELIVERY_POINT_INVALID"),
+        [52010] = (ErpErrorKind.Conflict, "SALES_AGENT_PRIMARY_DUPLICATE"),
+        [52011] = (ErpErrorKind.Validation, "SALES_SETTINGS_INVALID"),
+        [52012] = (ErpErrorKind.Conflict, "SALES_NO_ACTIVE_TRANSACTION"),
+        [52013] = (ErpErrorKind.Validation, "SALES_REASON_REQUIRED"),
+        [52014] = (ErpErrorKind.Conflict, "SALES_CODE_LOCKED"),
+        [52015] = (ErpErrorKind.Conflict, "SALES_STOCK_ITEM_NOT_ALLOWED"),
+        [52016] = (ErpErrorKind.Conflict, "SALES_DELIVERY_ALREADY_INVOICED"),
+        [52017] = (ErpErrorKind.Conflict, "SALES_CONCURRENCY_CONFLICT"),
+        [52018] = (ErpErrorKind.Validation, "SALES_INVALID_REFERENCE"),
+        [52019] = (ErpErrorKind.Validation, "SALES_INVALID_DATA"),
+        [52020] = (ErpErrorKind.NotFound, "SALES_NOT_FOUND"),
+        [52021] = (ErpErrorKind.Conflict, "SALES_CODE_DUPLICATE"),
+    };
+}

@@ -23,6 +23,8 @@
     <ProjectReference Include="..\..\Modules\Inventory\Erp.Inventory.Infrastructure\Erp.Inventory.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Purchasing\Erp.Purchasing.Api\Erp.Purchasing.Api.csproj" />
     <ProjectReference Include="..\..\Modules\Purchasing\Erp.Purchasing.Infrastructure\Erp.Purchasing.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Sales\Erp.Sales.Api\Erp.Sales.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\Sales\Erp.Sales.Infrastructure\Erp.Sales.Infrastructure.csproj" />
   </ItemGroup>
 
   <!-- Baza de dezvoltare care se tine singura la zi (07, „Mediul de dezvoltare”): numai in Debug. Kitul se publica in

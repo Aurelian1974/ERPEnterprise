@@ -299,6 +299,7 @@ public static class FakePartnerServices
         services.AddSingleton<Erp.Core.Application.Properties.IPropertyDefinitionStore>(new FakePropertyStore());
         services.AddSingleton<Erp.Core.Application.Partners.IImportJobStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Items.IItemStore>(_ => throw new NotSupportedException());
+        services.AddSingleton<Erp.Core.Application.Partners.IPaymentMethodStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Items.ITradeNomenclatureStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Items.IInsNomenclatureReader>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Users.IUserStore>(_ => throw new NotSupportedException());

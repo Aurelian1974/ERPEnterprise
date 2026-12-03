@@ -225,6 +225,13 @@ public static class CoreApiRegistration
     // Parteneri (macheta 04): nomenclator la nivelul instalarii; permisiunile se verifica pe firma curenta (X-Company-Id).
     private static void MapPartners(RouteGroupBuilder core)
     {
+        // Modalitatile de plata si codurile UNCL 4461 (02.03, V1 3.8; Nucleu 3.5), comune modulelor.
+        core.MapGet("/payment-methods", (ISender sender, CancellationToken ct) => sender.Send(new GetPaymentMethods(), ct))
+            .WithName("GetPaymentMethods").Produces<PaymentMethodsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPost("/payment-methods", (SavePaymentMethod body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreatePaymentMethod").Saves();
+        core.MapPut("/payment-methods/{id:int}", (int id, SavePaymentMethod body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdatePaymentMethod").Saves();
         // Proprietarii posibili (comun, firma curenta, punctele ei de lucru si locatiile; 21.11.2026) pentru Item sau Partner.
         core.MapGet("/owner-options/{entity}", (string entity, ISender sender, CancellationToken ct) => sender.Send(new GetOwnerOptions(entity), ct))
             .WithName("GetOwnerOptions").Produces<OwnerOptionsDto>().ProducesProblem(StatusCodes.Status403Forbidden);

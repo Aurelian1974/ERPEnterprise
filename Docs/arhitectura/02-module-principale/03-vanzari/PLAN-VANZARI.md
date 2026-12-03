@@ -1,0 +1,59 @@
+# ERP · 02.03 Vânzări · Planul de implementare (V1–V7)
+
+Plan întocmit la pornirea modulului (03.12.2026), din documentele validate [V1](V1-CONFIGURARE.md) … [V7](V7-RAPOARTE.md), după modelul aprobat la
+[Achiziții](../04-achizitii/PLAN-ACHIZITII.md). Nucleul §3.6 (tranzacții și legături) există deja (Achiziții A0), deci modulul pornește direct cu V1.
+Fiecare pas e mic: commit, push pe `main`, CI verde, nota de implementare în documentul părții și rândul în [README](README.md).
+Plaja de erori e `52000–52999`, împărțită pe părți (README). Ce rămâne nefăcut la sfârșitul unui pas se trece în nota pasului.
+
+## 1. Ordinea
+
+```
+V1 Configurare ──► V2.1 Liste de prețuri și motorul de preț ──► V3 Oferte și comenzi ──► V4 Livrare ──► V5 Facturare ──► V6 Retururi și storno
+                                                                                                                  └─► V2.2 Discounturi și excepții ──► V7 Rapoarte
+```
+
+Ca la Achiziții, întâi lanțul de bază comandă → aviz → factură (stocul, rezervarea, `FacturaEmisa` cu blocul de contare și partida din F3), apoi
+retururile și storno-ul, apoi restul prețurilor (regulile de discount, aprobarea excepțiilor, rabatul pe rulaj) și rapoartele. Lista de prețuri și
+căutarea prețului de listă (V2 §3.1–3.4) vin înaintea comenzilor, fiindcă linia comenzii le folosește.
+
+## 2. Decizii de pornire (03.12.2026)
+
+1. **Codurile tipurilor de documente** sunt cele scurte, deja folosite de Nucleu și de Finanțe: `Sales.Quote`, `Sales.Order`, `Sales.Proforma`,
+   `Sales.DeliveryOrder`, `Sales.DeliveryNote`, `Sales.Invoice`, `Sales.CreditNote`, `Sales.CustomerReturn`, `Sales.BillingPlan`
+   (`FacturaEmisa.DocumentType` = `Sales.Invoice` e contract publicat de F3). Enumerarea `SalesDocumentType` din V1 §6 se mapează pe aceste coduri.
+2. **e-Factura emisă** (V5 §3.7) se face cu generarea XML-ului UBL CIUS-RO și starea pe factură; transmiterea în SPV vine cu modulul de integrări
+   (02.14), pe același punct de intrare, ca la inbox-ul din Achiziții (decizia 2 din planul Achizițiilor). La fel e-Transport (V4 §3.7): datele și
+   regula „cere UIT” sunt în Vânzări, declararea la ANAF e a Integrărilor.
+3. **Soldul clientului** pentru limita de credit se citește din F3 prin `IPartnerBalanceQueries` (există), nu prin join în `fin`.
+4. **Rapoartele V7** se fac cu exportul Excel, ca la Achiziții A7; trimiterea programată rămâne amânată.
+
+## 3. Pașii
+
+| Pas | Conținut | Criterii |
+| --- | --- | --- |
+| V1.1 | Proiectele `Erp.Sales.*`, schema `sales`, `SalesSettings`, tipurile de documente, cele 26 de tranzacții livrate, nomenclatoarele (`core.PaymentMeansCode`, `core.PaymentMethod`, grupe, canale, moduri de livrare, motive), permisiunile și rolurile | V1-A1, A14, A15 |
+| V1.2 | `CustomerTerms` cu precedența, punctele de livrare, catalogul clientului cu potrivirea în cascadă și învățarea, agenții, zonele, portofoliile și agentul propus | V1-A10, A11, A12, A16 |
+| V1.3 | Expunerea de credit (`ICreditCheck`), deblocările unice, blocarea clientului, vizibilitatea pe portofoliu | V1-A8, A9, A13 |
+| V1.4 | Ecranele v1-03…v1-08 (condiții, catalog, agenți și zone, configurare, nomenclatoare) | — |
+| V2.1 | Listele de prețuri (pe variantă, praguri, valabilitate), regulile de rotunjire, modificările programate, `IPriceEngine` cu prețul de listă | V2 (lista) |
+| V3.1 | Oferta: antet, linii, revizii, trimitere, acceptare, pierdere, expirare | V3 (oferta) |
+| V3.2 | Comanda: manuală și din ofertă, confirmarea cu creditul, rezervarea (S5), `ISalesOrderDemand`, închiderea și anularea | V3 (comanda), V1-A3, A4 |
+| V3.3 | Proforma, aprobarea pe valoare, importul comenzilor (`CV-IMP`) | V3 (restul) |
+| V3.4 | Ecranele v3-01…v3-12 | — |
+| V4.1 | Avizul (`AV-CV`, `AV-MAN`), validarea cu ieșirea din stoc și consumul rezervării, stornarea avizului nefacturat (`AV-STO`) | V1-A3, A4, A7, V4 |
+| V4.2 | Dispoziția de livrare (`DL-CV`, `AV-DL`), consignația (`AV-CSG`), confirmarea livrării, avizele nefacturate | V4 (restul) |
+| V4.3 | Ecranele v4-01…v4-10 | — |
+| V5.1 | Factura (`FV-AV`, `FV-CV`, `FV-MAN`, `FV-LIV` cu avizul intern), TVA, scadențe, validarea și `FacturaEmisa` cu blocul de contare | V1-A5, A6, V5 |
+| V5.2 | Avansul și regularizarea, facturarea în masă, facturarea recurentă, factura de consignație | V5 (restul) |
+| V5.3 | e-Factura emisă: XML-ul UBL CIUS-RO, stările, corecția după respingere (decizia 2) | V5 (e-Factura) |
+| V5.4 | Ecranele v5-01…v5-09 | — |
+| V6.1 | Returul de la client (`RC-AV`, `RC-MAN`), notele de credit (`FS-FV`, `FS-RC`, `FS-RED`), storno și refacturare | V1-A7, V6 |
+| V6.2 | Ecranele v6-01…v6-08 | — |
+| V2.2 | Regulile de discount, discountul manual și plafoanele, verificările de preț și aprobarea excepțiilor, rabatul pe rulaj | V2 (restul) |
+| V7.1 | Faptul de vânzare, marja, țintele, comisioanele, nivelul de servire, jurnalul de excepții, drumul documentului, tabloul de bord și ecranele | V7 |
+
+## 4. Note de implementare
+
+Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
+
+- **V1.1 (03.12.2026)**: implementat. Proiectele `Erp.Sales.*` în soluție, în `Erp.Host`, `Erp.Worker` și testele de arhitectură; migrațiile `2026.12.134` (Nucleu: modalitățile de plată, codurile UNCL 4461, GLN pe adresă) și `2026.12.135` (`sales`: setări și nomenclatoare); cele 26 de tranzacții livrate, 9 tipuri de documente, 11 permisiuni, 4 roluri noi. Detaliile sunt în [V1 › Note de implementare](V1-CONFIGURARE.md#note-de-implementare). Teste: `SalesBehaviorTests`, `SalesConfigurationIntegrationTests`.

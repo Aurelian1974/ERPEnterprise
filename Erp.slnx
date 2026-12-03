@@ -40,6 +40,14 @@
     <Project Path="src/Modules/Purchasing/Erp.Purchasing.Infrastructure/Erp.Purchasing.Infrastructure.csproj" />
     <Project Path="src/Modules/Purchasing/Erp.Purchasing.Tests/Erp.Purchasing.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Sales/">
+    <Project Path="src/Modules/Sales/Erp.Sales.Api/Erp.Sales.Api.csproj" />
+    <Project Path="src/Modules/Sales/Erp.Sales.Application/Erp.Sales.Application.csproj" />
+    <Project Path="src/Modules/Sales/Erp.Sales.Contracts/Erp.Sales.Contracts.csproj" />
+    <Project Path="src/Modules/Sales/Erp.Sales.Domain/Erp.Sales.Domain.csproj" />
+    <Project Path="src/Modules/Sales/Erp.Sales.Infrastructure/Erp.Sales.Infrastructure.csproj" />
+    <Project Path="src/Modules/Sales/Erp.Sales.Tests/Erp.Sales.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/Setup/">
     <Project Path="src/Setup/Erp.Setup.Core/Erp.Setup.Core.csproj" />
     <Project Path="src/Setup/Erp.Setup.Engine/Erp.Setup.Engine.csproj" />

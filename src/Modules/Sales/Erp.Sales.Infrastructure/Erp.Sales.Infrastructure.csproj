@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Accesul la date al Vânzărilor (Dapper + proceduri stocate, NET-06/07). Database\ = scripturile schemei inv din kit. -->
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" />
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Erp.Sales.Application\Erp.Sales.Application.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Erp.Pdf\Erp.Pdf.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Erp.Sales.Tests" />
+  </ItemGroup>
+
+</Project>

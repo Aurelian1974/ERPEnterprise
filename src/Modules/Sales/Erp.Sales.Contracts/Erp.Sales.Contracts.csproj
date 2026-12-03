@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Contractele publice ale Vanzarilor (02.03, V1 6): singurul proiect al modulului pe care il vad celelalte module (P1). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Erp.Core.Contracts\Erp.Core.Contracts.csproj" />
+    <!-- FacturaEmisa (F3) si blocul de contare al documentelor (C2): AccountingPayload si IAccountable. -->
+    <ProjectReference Include="..\..\Finance\Erp.Finance.Contracts\Erp.Finance.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

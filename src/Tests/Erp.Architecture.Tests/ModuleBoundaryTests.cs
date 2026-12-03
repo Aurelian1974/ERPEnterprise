@@ -38,6 +38,7 @@ public sealed class ModuleBoundaryTests
         Assert.Contains(ErpAssemblies, a => a.GetName().Name == "Erp.Finance.Infrastructure");
         Assert.Contains(ErpAssemblies, a => a.GetName().Name == "Erp.Inventory.Application");
         Assert.Contains(ErpAssemblies, a => a.GetName().Name == "Erp.Purchasing.Application");
+        Assert.Contains(ErpAssemblies, a => a.GetName().Name == "Erp.Sales.Application");
     }
 
     [Fact]

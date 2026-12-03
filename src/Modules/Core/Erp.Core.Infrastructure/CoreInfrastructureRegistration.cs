@@ -43,6 +43,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IImportJobs, ImportJobs>();
         services.AddSingleton<ISpreadsheetFiles, SpreadsheetFiles>();
         services.AddScoped<Application.Items.IItemStore, Items.ItemStore>();
+        services.AddScoped<Application.Partners.IPaymentMethodStore, Partners.PaymentMethodStore>();
         services.AddScoped<Items.TradeNomenclatureStore>();
         services.AddScoped<Application.Items.ITradeNomenclatureStore>(sp => sp.GetRequiredService<Items.TradeNomenclatureStore>());
         services.AddScoped<ITradeNomenclatureQuery>(sp => sp.GetRequiredService<Items.TradeNomenclatureStore>());
