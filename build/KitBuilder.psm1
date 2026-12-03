@@ -198,26 +198,52 @@ function Get-KitScriptVersions {
     #>
     param([Parameter(Mandatory)][string]$RepoRoot)
 
-    $versions = [ordered]@{}
     # Un depozit fara niciun commit nu are istoric: git log ar esua, deci toate fisierele au 0 commit-uri.
     & git -C $RepoRoot rev-parse --verify -q HEAD 2>$null | Out-Null
     $hasCommits = $LASTEXITCODE -eq 0
+    $scripts = [System.Collections.Generic.List[object]]::new()
     foreach ($source in (Get-KitDatabaseSources -RepoRoot $RepoRoot).Sources) {
         foreach ($kind in 'Migrations', 'Programmability', 'Seed') {
             $folder = Join-Path $source.Path $kind
             if (-not (Test-Path $folder)) { continue }
             foreach ($file in Get-ChildItem $folder -Filter *.sql -File -Recurse | Sort-Object FullName) {
-                $name = "$($source.Schema)/" + [IO.Path]::GetRelativePath($folder, $file.FullName).Replace('\', '/')
-                $path = [IO.Path]::GetRelativePath($RepoRoot, $file.FullName).Replace('\', '/')
-                $commits = @()
-                if ($hasCommits) {
-                    $commits = @(& git -C $RepoRoot log --follow --format=%H -- $path 2>$null | Where-Object { $_ })
-                    if ($LASTEXITCODE -ne 0) { throw "Istoricul Git al fișierului $path nu poate fi citit." }
-                }
-                $pending = @(& git -C $RepoRoot status --porcelain -- $path 2>$null | Where-Object { $_ })
-                $versions[$name] = $commits.Count + $(if ($pending.Count -gt 0) { 1 } else { 0 })
+                $scripts.Add([pscustomobject]@{
+                    Name = "$($source.Schema)/" + [IO.Path]::GetRelativePath($folder, $file.FullName).Replace('\', '/')
+                    Path = [IO.Path]::GetRelativePath($RepoRoot, $file.FullName).Replace('\', '/')
+                })
             }
         }
+    }
+
+    # Modificarile necomise dintr-o singura comanda (nu una pe fisier): caile din git status -z, si cea noua si cea veche la redenumiri.
+    $pending = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $status = (& git -C $RepoRoot status --porcelain=v1 -z -uall 2>$null) -join ''
+    if ($LASTEXITCODE -ne 0) { throw 'Starea depozitului Git nu poate fi citita.' }
+    $entries = $status.Split([char]0)
+    for ($k = 0; $k -lt $entries.Count; $k++) {
+        $entry = $entries[$k]
+        if ($entry.Length -lt 4) { continue }
+        [void]$pending.Add($entry.Substring(3))
+        if ($entry[0] -in 'R', 'C') { $k++; if ($k -lt $entries.Count) { [void]$pending.Add($entries[$k]) } }
+    }
+
+    # git log --follow ramane unul pe fisier (regula versiunii, aceeasi ca in GitScriptVersions.cs), dar in paralel:
+    # cu ~1100 de scripturi, secvential dura cateva minute.
+    $counts = @{}
+    if ($hasCommits -and $scripts.Count -gt 0) {
+        $results = $scripts | ForEach-Object -ThrottleLimit ([Math]::Max(4, [Environment]::ProcessorCount)) -Parallel {
+            $commits = @(& git -C $using:RepoRoot log --follow --format=%H -- $_.Path 2>$null | Where-Object { $_ })
+            [pscustomobject]@{ Path = $_.Path; Count = $commits.Count; Failed = $LASTEXITCODE -ne 0 }
+        }
+        foreach ($result in $results) {
+            if ($result.Failed) { throw "Istoricul Git al fișierului $($result.Path) nu poate fi citit." }
+            $counts[$result.Path] = $result.Count
+        }
+    }
+
+    $versions = [ordered]@{}
+    foreach ($script in $scripts) {
+        $versions[$script.Name] = $(if ($counts.ContainsKey($script.Path)) { $counts[$script.Path] } else { 0 }) + $(if ($pending.Contains($script.Path)) { 1 } else { 0 })
     }
     $versions
 }
