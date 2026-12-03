@@ -3,6 +3,7 @@ using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
 using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Application.Needs;
+using Erp.Purchasing.Application.Quotations;
 using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
@@ -336,6 +337,50 @@ public static class PurchasingApiRegistration
             .WithName("ValidatePurchaseNeed").Produces<string>().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/needs/{id:long}/orders", (long id, ISender sender, CancellationToken ct) => sender.Send(new GenerateOrdersFromNeed(id), ct))
             .WithName("GenerateOrdersFromNeed").Produces<NeedGenerated>().ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Cererile de oferta, ofertele, compararea si atribuirea (A2 3.4–3.5.1, 4.4–4.6).
+        purchasing.MapGet("/rfqs", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new ListRfqs(status), ct))
+            .WithName("ListRfqs").Produces<IReadOnlyList<RfqRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/rfqs/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetRfq(id), ct))
+            .WithName("GetRfq").Produces<RfqDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/rfqs", (SaveRfq body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateRfq").Produces<long>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPut("/rfqs/{id:long}", (long id, SaveRfq body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateRfq").Produces<long>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/needs/{id:long}/rfqs", (long id, ISender sender, CancellationToken ct) => sender.Send(new GenerateRfqFromNeed(id), ct))
+            .WithName("GenerateRfqFromNeed").Produces<IReadOnlyList<long>>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/rfqs/{id:long}/suppliers", (long id, InviteRfqSupplier body, ISender sender, CancellationToken ct) => sender.Send(body with { RfqId = id }, ct))
+            .WithName("InviteRfqSupplier").Produces<int>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/rfqs/{id:long}/send", (long id, ISender sender, CancellationToken ct) => sender.Send(new SendRfq(id), ct))
+            .WithName("SendRfq").Produces<RfqSent>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/rfqs/{id:long}/decline", (long id, DeclineRfq body, ISender sender, CancellationToken ct) => sender.Send(body with { RfqId = id }, ct))
+            .WithName("DeclineRfq").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/rfqs/{id:long}/cancel", (long id, CancelRfq body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("CancelRfq").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/rfqs/{id:long}/response-file/{partnerId:int}", async (long id, int partnerId, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new GetRfqResponseFile(id, partnerId), ct);
+                return Results.File(file.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.FileName);
+            })
+            .WithName("GetRfqResponseFile").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/rfqs/{id:long}/comparison", (long id, GetQuotationComparison body, ISender sender, CancellationToken ct) => sender.Send(body with { RfqId = id }, ct))
+            .WithName("GetQuotationComparison").Produces<QuotationComparison>().ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/rfqs/{id:long}/award", (long id, SaveRfqAward body, ISender sender, CancellationToken ct) => sender.Send(body with { RfqId = id }, ct))
+            .WithName("SaveRfqAward").Produces<QuotationComparison>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/rfqs/{id:long}/orders", (long id, ISender sender, CancellationToken ct) => sender.Send(new GenerateOrdersFromAward(id), ct))
+            .WithName("GenerateOrdersFromAward").Produces<AwardGenerated>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/quotations", (long? rfqId, int? partnerId, ISender sender, CancellationToken ct) => sender.Send(new ListSupplierQuotations(rfqId, partnerId), ct))
+            .WithName("ListSupplierQuotations").Produces<IReadOnlyList<QuotationRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/quotations/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSupplierQuotation(id), ct))
+            .WithName("GetSupplierQuotation").Produces<QuotationDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/quotations", (SaveSupplierQuotation body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateSupplierQuotation").Produces<QuotationSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPut("/quotations/{id:long}", (long id, SaveSupplierQuotation body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateSupplierQuotation").Produces<QuotationSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/quotations/import", (ImportSupplierQuotation body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ImportSupplierQuotation").Produces<QuotationSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/quotations/{id:long}/extend", (long id, ExtendSupplierQuotation body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("ExtendSupplierQuotation").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
 
         // Referatele de necesitate (A2 3.1, 3.2).
         purchasing.MapGet("/requests", ([AsParameters] ListPurchaseRequests query, ISender sender, CancellationToken ct) => sender.Send(query, ct))

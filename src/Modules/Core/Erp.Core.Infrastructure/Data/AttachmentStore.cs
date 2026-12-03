@@ -20,6 +20,8 @@ public static class AttachmentRules
         [".tif"] = "image/tiff",
         [".tiff"] = "image/tiff",
         [".xml"] = "application/xml",
+        // Excelul de raspuns la cererea de oferta si specificatiile primite de la furnizori (02.04 A2 3.4).
+        [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     };
 
     /// <summary>
@@ -45,6 +47,7 @@ public static class AttachmentRules
         "image/png" => head.StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
         "image/jpeg" => head.StartsWith(new byte[] { 0xFF, 0xD8, 0xFF }),
         "image/tiff" => head.StartsWith("II*\0"u8) || head.StartsWith("MM\0*"u8),
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => head.StartsWith("PK\u0003\u0004"u8),
         "application/xml" => TrimBom(head).TrimStart(" \t\r\n"u8).StartsWith("<"u8),
         _ => false,
     };
@@ -58,7 +61,7 @@ public sealed class AttachmentStore(IDbSession session, ICurrentContext context)
     public async Task<int> SaveAsync(string entityType, long entityId, string fileName, string contentType, Stream content, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(content);
-        var normalized = AttachmentRules.Normalize(fileName) ?? throw Invalid("Tipul fișierului nu este permis (PDF, PNG, JPG, TIFF sau XML).");
+        var normalized = AttachmentRules.Normalize(fileName) ?? throw Invalid("Tipul fișierului nu este permis (PDF, PNG, JPG, TIFF, XML sau XLSX).");
         using var buffer = new MemoryStream();
         await CopyLimitedAsync(content, buffer, ct).ConfigureAwait(false);
         var bytes = buffer.ToArray();

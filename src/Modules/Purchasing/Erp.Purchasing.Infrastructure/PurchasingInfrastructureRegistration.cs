@@ -93,6 +93,15 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IPurchaseNeedReader>(sp => sp.GetRequiredService<Needs.PurchaseNeedStore>());
         services.AddScoped<ILinkableDocumentSource, Needs.PurchaseRequestLinkSource>();
         services.AddScoped<ILinkableDocumentSource, Needs.PurchaseNeedLinkSource>();
+        services.AddScoped<Quotations.QuotationStore>();
+        services.AddScoped<Application.Quotations.IRfqStore>(sp => sp.GetRequiredService<Quotations.QuotationStore>());
+        services.AddScoped<Application.Quotations.IQuotationStore>(sp => sp.GetRequiredService<Quotations.QuotationStore>());
+        services.AddScoped<Application.Quotations.IQuotationAwardStore>(sp => sp.GetRequiredService<Quotations.QuotationStore>());
+        services.AddSingleton<Application.Quotations.IRfqResponseFile, Quotations.RfqResponseWorkbook>();
+        services.AddScoped<Application.Quotations.QuotationWriter>();
+        services.AddScoped<Application.Quotations.QuotationComparer>();
+        services.AddScoped<ILinkableDocumentSource, Quotations.RfqLinkSource>();
+        services.AddScoped<ILinkableDocumentSource, Quotations.QuotationLinkSource>();
         services.AddSingleton<Application.Invoices.IViesClient, Invoices.ViesRestClient>();
         services.AddScoped<Application.Invoices.IEInvoiceInboxStore, Invoices.EInvoiceInboxStore>();
         services.AddScoped<Application.Invoices.InboxProcessor>();
@@ -139,6 +148,15 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53107] = (ErpErrorKind.Conflict, "PURCH_NEED_LINE_UNCODED"),
         [53108] = (ErpErrorKind.Conflict, "PURCH_NEED_LINE_NO_SUPPLIER"),
         [53109] = (ErpErrorKind.Conflict, "PURCH_NEED_CALC_BUSY"),
+        [53110] = (ErpErrorKind.Conflict, QuotationErrorCodes.RfqNoSuppliers),
+        [53111] = (ErpErrorKind.Conflict, QuotationErrorCodes.SupplierNotInvited),
+        [53112] = (ErpErrorKind.Conflict, QuotationErrorCodes.Duplicate),
+        [53113] = (ErpErrorKind.Conflict, QuotationErrorCodes.Expired),
+        [53114] = (ErpErrorKind.Validation, QuotationErrorCodes.ReasonRequired),
+        [53115] = (ErpErrorKind.Conflict, QuotationErrorCodes.QtyExceeded),
+        [53116] = (ErpErrorKind.Conflict, QuotationErrorCodes.LineUncoded),
+        [53117] = (ErpErrorKind.Validation, QuotationErrorCodes.DueDateInvalid),
+        [53118] = (ErpErrorKind.Conflict, QuotationErrorCodes.AwardLocked),
         [53106] = (ErpErrorKind.Validation, "PURCH_APPROVAL_RULE_INVALID"),
         [53201] = (ErpErrorKind.Conflict, "PURCH_ORDER_NOT_EDITABLE"),
         [53202] = (ErpErrorKind.Validation, "PURCH_ORDER_LINE_NO_VARIANT"),

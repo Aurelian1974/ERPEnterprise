@@ -86,9 +86,11 @@ public sealed class PurchaseBehaviorTests
 
     [Fact]
     [Trait("Criteriu", "02.04-A1-A13")]
-    public void Only_the_request_for_quotation_group_is_informative_and_import_and_landed_cost_have_their_extra_sources()
+    public void Only_the_rfq_and_quote_groups_are_informative_and_import_landed_cost_and_orders_from_quotations_have_their_extra_sources()
     {
-        Assert.Equal(["Rfq.FromNeed"], PurchaseBehaviors.All.Where(b => !b.LimitsConsumption).Select(b => b.Behavior));
+        // Decizia 9 din A2: o linie de necesar merge la mai multe cereri, iar o linie de cerere primeste oferte de la toti furnizorii invitati.
+        Assert.Equal(["Rfq.FromNeed", "Quotation.FromRfq"], PurchaseBehaviors.All.Where(b => !b.LimitsConsumption).Select(b => b.Behavior));
+        Assert.Equal(["Purchasing.SupplierQuotation", "Purchasing.PurchaseNeed"], Behavior("PurchaseOrder.FromQuotation").Sources.Select(s => s.SourceDocumentType));
         Assert.Equal(["Purchasing.SupplierInvoice", "Purchasing.ImportCustomsDeclaration"], Behavior("GoodsReceipt.FromImport").Sources.Select(s => s.SourceDocumentType));
         var landed = Behavior("LandedCost.FromReceipts");
         Assert.All(landed.Sources, s => Assert.Equal((LinkLevel.Header, LinkMeasure.Amount), (s.Level, s.Measure)));

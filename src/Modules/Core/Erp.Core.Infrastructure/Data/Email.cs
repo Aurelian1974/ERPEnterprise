@@ -19,6 +19,24 @@ public sealed class SecretProtector(IDataProtectionProvider provider) : ISecretP
     public string Unprotect(string value) => protector.Unprotect(value);
 }
 
+/// <summary>Identificatorii semnati cu inelul de chei al instalarii, pe scop (IPayloadSigner); un token alterat sau strain intoarce null.</summary>
+public sealed class PayloadSigner(IDataProtectionProvider provider) : IPayloadSigner
+{
+    public string Protect(string purpose, string payload) => provider.CreateProtector("Erp.Payload." + purpose).Protect(payload);
+
+    public string? Unprotect(string purpose, string token)
+    {
+        try
+        {
+            return provider.CreateProtector("Erp.Payload." + purpose).Unprotect(token);
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            return null;
+        }
+    }
+}
+
 /// <summary>Mesajul in core.EmailMessage si evenimentul EmailCerut in outbox, in aceeasi tranzactie (02.01, 4.7).</summary>
 public sealed class EmailOutbox(IDbSession session, IOutbox outbox, ICurrentContext context) : IEmailOutbox
 {

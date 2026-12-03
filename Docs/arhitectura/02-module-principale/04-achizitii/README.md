@@ -33,6 +33,7 @@ Planul pașilor, aprobat pe 02.12.2026: [PLAN-ACHIZITII.md](PLAN-ACHIZITII.md). 
 | A6.4 | `IImportCostReader` (Intrastat), ecranele a6-01…a6-09 | Implementat (editarea DVI-ului pe API) |
 | A2.1 | Referatul de necesitate cu aprobarea pe niveluri | Implementat |
 | A2.2 | Calculul necesarului (referate, stoc minim, MRP), validarea și comenzile `CF-NC` | Implementat (MRP prin punct de legătură) |
+| A2.3 | Cereri de ofertă cu Excelul de răspuns semnat, oferte și versiuni, compararea și atribuirea, `CF-OF` | Implementat (fără lista de prețuri din ofertă) |
 
 ## Machete de ecran (`ecrane/`)
 

@@ -854,6 +854,14 @@ public interface IAttachmentStore
         string contentType, Stream content, CancellationToken ct);
     Task<Stream> OpenAsync(int attachmentId, CancellationToken ct);
 }
+// Identificatori semnati cu inelul de chei Data Protection al instalarii, pe scop (de exemplu Excelul de raspuns la cererea de oferta,
+// 02.04 A2 3.4); Unprotect intoarce null pentru un token alterat sau strain. Adaugat la Achizitii A2.3 (03.12.2026), cand atasamentele
+// au primit si tipul .xlsx (semnatura ZIP).
+public interface IPayloadSigner
+{
+    string Protect(string purpose, string payload);
+    string? Unprotect(string purpose, string token);
+}
 public interface ILicenseInfo
 {
     bool IsModuleActive(string moduleCode);

@@ -596,3 +596,52 @@ Implementat ca pasul A2.2 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
 4. **Validarea și comenzile**: `SavePurchaseNeedLine` (cantitate, furnizor, preț, acțiune), `ValidatePurchaseNeed` (liniile amânate se elimină, iar referatele lor redevin disponibile; `53107` pentru linia necodificată pusă pe comandă, `53108` pentru comanda fără furnizor; legăturile `NEED` devin active; evenimentul `NecesarValidat`), `GenerateOrdersFromNeed` (`CF-NC`: câte o comandă în ciornă pe furnizor × monedă × gestiune, prin constructorul comenzilor din A3, cu legăturile `ORDER`; liniile acoperite nu mai sunt deschise). `IPurchaseNeedReader` expune liniile deschise altor module.
 5. **Abateri**: originea MRP rămâne punct de legătură până la 02.08: rulările se înregistrează prin `RecordMrpRun` (idempotentă pe rulare, o rulare mai veche se ignoră, una nouă le înlocuiește pe cele active), nu printr-un eveniment al Producției. Acțiunea „Cerere de ofertă” e doar marcată; cererea se generează în A2.3.
 6. **Teste**: `PurchaseNeedIntegrationTests` (A2-A5 partea necesarului, A2-A6, A2-A7, A2-A8, A2-A9, A2-A10). Testele folosesc date mai mici decât exemplele din criterii (o comandă generată în loc de trei, stocul inițial zero).
+
+## Nota de implementare A2.3 (03.12.2026)
+
+Implementat ca pasul A2.3 din [planul Achizițiilor](PLAN-ACHIZITII.md). Precizări:
+
+1. **Schema** (migrarea `2026.12.128`): `purch.Rfq`, `purch.RfqLine` (cu linia de necesar de origine), `purch.RfqSupplier`, `purch.SupplierQuotation` (versiunile, indexul unic al ofertei active pe cerere și furnizor, regula 7), `purch.SupplierQuotationLine` (praguri, alternative, decizia), `purch.RfqAward` (instantaneul 3.5.1).
+2. **Cererea de ofertă**:
+   - `SaveRfq` creează ciorna manuală `CO-MAN`. Termenul implicit e data documentului plus `RfqResponseDays` zile lucrătoare; un termen invalid primește `53117`.
+   - `GenerateRfqFromNeed` (`CO-NC`) creează câte o cerere pe achizitor din liniile „Cerere de ofertă” ale necesarului validat. Legăturile `RFQ` sunt informative, iar o linie deja cerută nu se mai propune.
+   - Furnizorii se adaugă cu `InviteRfqSupplier`, și după trimitere.
+   - `SendRfq` alocă numărul `CO`, refuză cererea fără linii sau furnizori (`53110`) și furnizorul blocat (`53010`). Pentru fiecare furnizor nou trimis salvează Excelul de răspuns ca atașament și pune emailul în outbox.
+   - `DeclineRfq` înregistrează refuzul furnizorului, `CancelRfq` anulează cererea.
+   - `ExpireRfqResponses` trece în „Fără răspuns” furnizorii care nu au răspuns până la termen. Rulează zilnic, în jobul de urmărire a comenzilor.
+3. **Excelul de răspuns**:
+   - Conține foaia vizibilă: antetul de completat și liniile, cu identificatorul liniei de cerere într-o coloană ascunsă și codul furnizorului din catalog.
+   - Foaia foarte ascunsă `_erp` păstrează identificatorul cererii și al furnizorului, semnat cu inelul de chei Data Protection al instalării. Data Protection folosește criptare autentificată cu HMAC-SHA256, separată pe scop.
+   - `ImportSupplierQuotation` recunoaște cererea și furnizorul după semnătură. Un fișier alterat sau al altei firme primește `PURCH_RFQ_RESPONSE_INVALID`.
+   - Portul nou al Nucleului este `IPayloadSigner`. Atașamentele Nucleului acceptă acum și `.xlsx`, verificat după semnătura ZIP.
+4. **Oferta**:
+   - `SaveSupplierQuotation` înregistrează oferta din cerere (`OF-CO`, cu legăturile `QUOTE`) sau oferta manuală (`OF-MAN`), cu numărul `OF` la înregistrare.
+   - La ofertă din cerere, furnizorul neinvitat primește `53111`, iar a doua ofertă activă fără înlocuire primește `53112`. Cu înlocuire se creează o versiune nouă, iar cea veche trece în „Înlocuită”, cu legăturile dezactivate.
+   - `ExtendSupplierQuotation` prelungește valabilitatea. Tranzacția `OF-CO` devine informativă (`LimitsConsumption = 0`, decizia 9), ca toți furnizorii invitați să poată oferta aceeași linie.
+5. **Compararea și atribuirea**:
+   - `QuoteComparisonRules` calculează în C#:
+     - prețul comparabil: pragul aplicabil, cursul BNR al zilei și transportul repartizat pe valoarea liniilor atribuite din aceeași ofertă (pe toate liniile ofertei cât nu e nimic atribuit), raportat la UM-ul de bază;
+     - scorul ponderat, când baza e 2;
+     - totalul atribuit și oferta furnizorului actual (preferatul din catalog).
+   - `GetQuotationComparison` primește o selecție nesalvată.
+   - `SaveRfqAward` aplică regulile:
+     - oferta expirată primește `53113`;
+     - cantitatea peste cererea liniei primește `53115`;
+     - lipsa motivului, când nu e cea mai bună ofertă sau când sunt sub `MinQuotesCount` oferte peste prag, primește `53114`;
+     - după prima comandă, atribuirea e blocată (`53118`).
+   - La salvare, liniile și ofertele trec în Acceptată sau Respinsă, cererea devine Atribuită și se publică `OfertaAtribuita`, cu economia față de furnizorul actual.
+6. **`CF-OF`** (`GenerateOrdersFromAward`):
+   - Creează câte o comandă în ciornă pe ofertă acceptată, prin constructorul comenzilor din A3, cu prețul și reducerea ofertei.
+   - Linia de ofertă e consumată pe `ORDER`. Indirect, se consumă și linia de necesar de la originea cererii, cel mult restul ei; tranzacția `CF-OF` are necesarul ca sursă secundară.
+   - Necesarul se închide când toate liniile sunt consumate. Oferta și cererea se închid când toate liniile acceptate sunt comandate.
+   - Linia acceptată fără variantă primește `53116`.
+7. **Abateri**:
+   - Nu se generează un PDF separat pe furnizor: documentul trimis e Excelul de răspuns.
+   - Ratingul din scor e cel manual al furnizorului (1–5) sau 60, până la scorul de performanță A7.
+   - Toleranța atribuirii e 0, fiindcă `CF-OF` interzice toleranța.
+   - Transportul ofertei nu devine linie pe comandă.
+   - Aprobatorul comenzii vede instantaneul atribuirii prin `GetQuotationComparison`, nu încă pe fișa comenzii.
+   - Lista de prețuri din oferta acceptată (`CreatePriceListFromQuotation`), emailurile de mulțumire și de anulare și notificările către achizitor rămân pentru pașii următori.
+8. **Teste**:
+   - `QuoteComparisonRulesTests`: A2-A12, exemplul `CO 0056` cu 37,21 / 17,54 / 4,39 / 38,69 / 4,02 lei, total 34.426,00 lei față de 35.520,00 lei, scorul ponderat și oferta expirată.
+   - `QuotationIntegrationTests`: A2-A11, A2-A12, A2-A13, A2-A14, plus `53110`, `53113`, `53115`, `53116`, `53117`.

@@ -194,3 +194,15 @@ public interface IImportJobs
 
     Task UpdateAsync(int id, byte status, int importedRows, string? lastError, bool clearPayload, CancellationToken ct);
 }
+
+/// <summary>
+/// Semnarea unui identificator care pleaca din aplicatie si se intoarce intr-un fisier (de exemplu Excelul de raspuns la o cerere de oferta, 02.04 A2 3.4):
+/// continutul e protejat cu inelul de chei Data Protection al instalarii (criptare autentificata, HMAC-SHA256), separat pe scop. Unprotect intoarce null
+/// pentru un token alterat, expirat sau emis de alta instalare.
+/// </summary>
+public interface IPayloadSigner
+{
+    string Protect(string purpose, string payload);
+
+    string? Unprotect(string purpose, string token);
+}

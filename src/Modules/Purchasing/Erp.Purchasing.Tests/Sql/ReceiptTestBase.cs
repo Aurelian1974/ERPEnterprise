@@ -64,6 +64,7 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
         services.AddCoreInfrastructure(Database.ConnectionString, new LicenseOptions(Development: true));
         services.AddPurchasingInfrastructure();
         services.AddInventoryInfrastructure();
+        services.AddSingleton(Protection);
         Erp.Finance.Infrastructure.FinanceInfrastructureRegistration.AddFinanceInfrastructure(services, Database.ConnectionString);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILicenseInfo>(new FakeLicense());

@@ -159,6 +159,10 @@ public abstract class PurchasingTestBase(PurchasingDatabase database)
 
     static PurchasingTestBase() => Erp.Pdf.PdfSetup.Configure(null);
 
+    /// <summary>Inelul de chei al „instalarii” de test, comun tuturor furnizorilor de servicii (Excelul de raspuns semnat la trimitere se verifica la import).</summary>
+    protected static readonly Microsoft.AspNetCore.DataProtection.IDataProtectionProvider Protection =
+        new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
+
     protected async Task<T> Send<T>(IRequest<T> request, int? userId = null, int? companyId = null)
     {
         await using var provider = Services(userId, companyId);
@@ -209,6 +213,7 @@ public abstract class PurchasingTestBase(PurchasingDatabase database)
         services.AddErpMediator(PurchasingApplication.Assembly);
         services.AddCoreInfrastructure(Database.ConnectionString, new LicenseOptions(Development: true));
         services.AddPurchasingInfrastructure();
+        services.AddSingleton(Protection);
         services.AddSingleton<IWarehouseLookup, FakeWarehouseLookup>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILicenseInfo>(new FakeLicense());

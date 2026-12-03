@@ -81,8 +81,12 @@ public sealed class PurchaseOrderFollowUpJob(IServiceScopeFactory scopes, TimePr
         {
             await using var scope = scopes.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<ISystemContextScope>().Enter(company);
-            var run = await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new RunPurchaseOrderFollowUp(today), ct).ConfigureAwait(false);
+            var sender = scope.ServiceProvider.GetRequiredService<MediatR.ISender>();
+            var run = await sender.Send(new RunPurchaseOrderFollowUp(today), ct).ConfigureAwait(false);
             reminders += run.Reminders;
+
+            // Cererile de oferta cu termenul depasit: furnizorii fara raspuns (A2 4.4 pasul 5).
+            await sender.Send(new Application.Quotations.ExpireRfqResponses(), ct).ConfigureAwait(false);
         }
 
         log.LogInformation("Urmărirea comenzilor: {Count} reamintiri înregistrate.", reminders);
