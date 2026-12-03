@@ -111,3 +111,65 @@ Notele pașilor se adaugă aici, în ordinea implementării.
   - Detaliile sunt în [A7, nota A7.2](A7-RAPOARTE-TRASABILITATE.md).
 - **A7.3 (03.12.2026)**: implementat. Evaluarea furnizorilor (migrarea `2026.12.131`, seria `EVF`): campania cu furnizorii eligibili, indicatorii copiați din performanță, criteriile manuale, scorul final 80/20, decizia propusă din clasă (`53804`), planul de acțiuni (`53805`), aprobarea și blocarea furnizorului la „Neaprobat”. Detaliile sunt în [A7, nota A7.3](A7-RAPOARTE-TRASABILITATE.md).
 - **A7.4 (03.12.2026)**: implementat. Vederea de analiză `purch.vw_PurchaseFact` (publicată, alături de vederile de performanță și evaluare), cheltuiala ABC pe furnizori și articole, istoricul prețurilor, dependența de furnizor, tabloul de bord cu indicatorii, alertele și clasamentul, catalogul rapoartelor cu export Excel, ecranele a7-01…a7-06. Exportul PDF și trimiterea programată așteaptă motorul de rapoarte din Nucleu. Detaliile sunt în [A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md).
+
+## 5. Ce nu este acoperit (03.12.2026)
+
+Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, adunată din notele de implementare. Fiecare punct trimite la nota în care e descris.
+
+### A6 Import și costuri
+
+| Lipsă | Detalii |
+| --- | --- |
+| Codul NC8 moștenit de la familia de articole | Familiile de articole nu există încă în Nucleu ([A6, nota A6.1](A6-IMPORT-COSTURI.md)) |
+| Importul XML al nomenclatoarelor INS, altele decât NC8 | Pachetul INS nu conține fișierele XML ale celorlalte nomenclatoare; acestea se importă din XLS ([A6, nota A6.1](A6-IMPORT-COSTURI.md)) |
+| Datele de comerț exterior pe articol (`ItemTradeInfo`) | Țara de origine e propusă din fișa furnizorului ([A6, nota A6.2](A6-IMPORT-COSTURI.md)) |
+| Refacturarea taxelor comisionarului vamal (`446 = 401`, decizia 6) | Nefăcută ([A6, nota A6.3](A6-IMPORT-COSTURI.md)) |
+| Ecrane de editare | Editarea liniilor DVI, a datelor de comerț exterior pe factură, a ratelor vamale și fișa dosarului de import se fac doar prin API ([A6, nota A6.4](A6-IMPORT-COSTURI.md)) |
+| Legăturile DVI | Sunt ținute în `purch.ImportCustomsDeclarationSource`, nu în legăturile Nucleului; drumul documentului nu arată DVI-ul ca nod legat de factură ([A6, nota A6.3](A6-IMPORT-COSTURI.md)) |
+
+### A2 Necesar și oferte
+
+| Lipsă | Detalii |
+| --- | --- |
+| Înlocuitorii aprobatorilor și notificările de aprobare (retrimiterea după `ApprovalReminderHours`) | Așteaptă suportul din Nucleu ([A2, nota A2.1](A2-NECESAR-SI-OFERTE.md)) |
+| Costul mediu din stoc ca preț estimat pe referat | Prețul estimat vine din listă, ultimul preț de achiziție sau ce scrie solicitantul ([A2, nota A2.1](A2-NECESAR-SI-OFERTE.md)) |
+| Evenimentul `NecesarCalculat` de la MRP | Rulările MRP se înregistrează prin `RecordMrpRun` până la modulul 02.08 ([A2, nota A2.2](A2-NECESAR-SI-OFERTE.md)) |
+| Evenimentele consumate de A2 (`ComandaFurnizorEmisa`, `ReceptieNIRValidata`, `UtilizatorDezactivat`, `ArticolModificat`) | Nu notifică solicitanții, nu mută aprobările și nu marchează variantele dezactivate ([A2 5.2](A2-NECESAR-SI-OFERTE.md)) |
+| `CodePurchaseNeedLine` și `ClosePurchaseRequestLine` | Codificarea liniei de necesar (alegerea variantei) și închiderea liniei de referat nu sunt comenzi separate |
+| PDF-ul cererii de ofertă pe furnizor | Documentul trimis e doar Excelul de răspuns ([A2, nota A2.3](A2-NECESAR-SI-OFERTE.md)) |
+| Lista de prețuri din oferta acceptată (`CreatePriceListFromQuotation`) | Nefăcută |
+| Emailurile de mulțumire și de anulare către furnizori; notificarea achizitorului la termenul de răspuns | Nefăcute |
+| Transportul ofertei pe comanda `CF-OF` | Nu devine linie pe comandă |
+| Toleranța la atribuire | E 0 (`CF-OF` interzice toleranța) |
+| Instantaneul atribuirii pe fișa comenzii (pentru aprobator) | Se vede doar prin `GetQuotationComparison` ([A2, nota A2.3](A2-NECESAR-SI-OFERTE.md)) |
+| Formularele de creare și editare în aplicația web | Referatul cu liniile lui, cererea de ofertă manuală (`CO-MAN`) și oferta manuală (`OF-MAN`) se fac doar prin API ([A2, nota A2.4](A2-NECESAR-SI-OFERTE.md)) |
+| Editorul regulilor de aprobare | Nu adaugă reguli noi și nu schimbă aprobatorul (rol sau listă) |
+| Grupul „Necesar și oferte” în setările de achiziții (a1-06) | Setările A2 sunt păstrate de formular, dar nu se editează din el |
+
+### A7 Rapoarte și trasabilitate
+
+| Lipsă | Detalii |
+| --- | --- |
+| Excepțiile A3 (preț peste listă, revizia după confirmare), recepția peste toleranță (A4) și taxa DVI diferită de propunere (A6) | Nu se scriu încă în jurnalul de excepții ([A7, nota A7.1](A7-RAPOARTE-TRASABILITATE.md)) |
+| Nodurile din Stocuri și Finanțe pe drumul documentului | Mișcările de stoc, loturile, retragerea și documentul de plată nu apar ca noduri; plata apare doar ca sumă pe factură |
+| Adâncimea drumului | Este 10 (limita Nucleului), nu 12; `53809` nu e folosit |
+| Loturile respinse din carantină și retragerile în nota de calitate | Evenimentele S4 (`RetragereValidata`, `LotStareSchimbata`) nu sunt consumate; `RejectedLots` și `Recalls` rămân 0 ([A7, nota A7.2](A7-RAPOARTE-TRASABILITATE.md)) |
+| Livrările închise fără recepție, deosebite după vină | Nefăcut |
+| Propunerea de termen pe variantă | Propunerea e doar pe furnizor |
+| `FurnizorBlocat` în tabloul de bord și pe evaluare | Evenimentul nu e consumat de A7 |
+| Trimiterea evaluării către furnizor ca PDF | Nefăcută ([A7, nota A7.3](A7-RAPOARTE-TRASABILITATE.md)) |
+| Editarea criteriilor de evaluare (`SaveEvaluationCriteria`) | Criteriile livrate sunt fixe |
+| Setările de performanță în interfață (`SavePerformanceSettings`) | Ponderile, pragurile și `BuyerDataScope` se schimbă doar în baza de date |
+| Exportul PDF și trimiterea programată a rapoartelor | Așteaptă motorul comun de rapoarte din Nucleu, decizia 1 ([A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md)) |
+| Rapoartele „Comparație cu anul trecut” și „Termenul mediu de plată” | Nu sunt rapoarte separate |
+| Graficul istoricului de prețuri pe ecran | Istoricul e doar pe API |
+| Rapoartele A1–A6 din catalog | Deschid ecranele existente; nu au filtrele comune și export propriu |
+| Rapoartele de control „Excepții pe aprobator” și „Excepții repetate” | Jurnalul se filtrează pe aprobator, dar agregările nu există |
+
+### Transversal
+
+| Lipsă | Detalii |
+| --- | --- |
+| Coliziuni de nume în contractul OpenAPI (`PostingLine`, `RequestRecount`, `RoleOptionDto`) | Tipuri cu același nume în module diferite; schema le contopește, ca la regulile de aprobare corectate în A2.4 |
+| Testul `TST-09` pentru A2 și A7 (A2-A15, A7-A10) | Testele rulează pe serverul de dezvoltare (`ERP_TEST_SQL_SERVER=Valeria`), nu pe containerul cu collation case insensitive |
+| Kitul și tagul zilei (`build/eod.ps1`) | Nerulat după pașii din 03.12.2026 |
