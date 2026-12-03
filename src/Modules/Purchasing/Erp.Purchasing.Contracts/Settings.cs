@@ -43,6 +43,7 @@ public static class PurchaseDocumentTypes
     public const string SupplierProforma = "Purchasing.SupplierProforma";
     public const string ImportCustomsDeclaration = "Purchasing.ImportCustomsDeclaration";
     public const string LandedCostAllocation = "Purchasing.LandedCostAllocation";
+    public const string SupplierEvaluation = "Purchasing.SupplierEvaluation";
 
     public static string CodeOf(PurchaseDocumentType type) => "Purchasing." + type;
 }

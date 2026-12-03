@@ -599,3 +599,73 @@ Criteriile A7-A1, A7-A2 și A7-A6 sunt critice: ele decid încrederea în scor �
 | 10 | Jurnalul de excepții | Tabel propriu, doar adăugare, scris de A1–A6 în tranzacția documentului; rapoarte pe aprobator și pe excepții repetate | 3.5 | Decis de Aurelian (27.11.2026) |
 | 11 | Analiza achizițiilor | Vederea `purch.vw_PurchaseFact`, folosită de rapoartele de analiză și publicată pentru Raportare | 3.7 | Decis de Aurelian (27.11.2026) |
 | 12 | Tabloul de bord | Ecran fix pentru șeful de achiziții și achizitori, cu indicatori, alerte și clasament | 3.8 | Decis de Aurelian (27.11.2026) |
+
+## Nota de implementare A7.1 (03.12.2026)
+
+Implementat ca pasul A7.1 din [planul Achizițiilor](PLAN-ACHIZITII.md). Precizări:
+
+1. **Schema** (migrarea `2026.12.129`):
+   - `purch.ExceptionLog`, cu trigger `INSTEAD OF UPDATE, DELETE` care refuză orice modificare (`53808`).
+   - Setările A7 (3.6) pe `PurchaseSettings`, cu verificarea ponderilor (suma 100) și a ordinii claselor. Setările sunt folosite de A7.2–A7.3.
+2. **Jurnalul de excepții**:
+   - `IPurchaseExceptionWriter` (Contracts) scrie prin `purch.usp_ExceptionLog_Write`, în tranzacția documentului.
+   - Scriu deja:
+     - A5: diferența de potrivire acceptată, cu valoarea ei; factura fără comandă aprobată;
+     - A6: taxarea inversă păstrată cu motiv;
+     - A4: deciziile pe diferențele de recepție;
+     - A1: deblocarea furnizorului (motivul e observația dată la deblocare).
+   - `ListExceptionLog` listează excepțiile pe perioadă, tip, aprobator și furnizor, cu numărul documentului, paginat.
+3. **Drumul documentului** (`GetDocumentTrace`):
+   - Pornește din legăturile Nucleului (`IDocumentLinkService.GetTrailAsync`, în ambele sensuri, inclusiv legăturile inactive).
+   - Fiecare nod are adâncimea (negativă în amonte), părintele, grupurile de consum cu cantitățile, numărul, data, starea, partenerul, valoarea în lei și cine l-a validat. Documentele anulate sunt marcate.
+   - Ramurile care așteaptă ceva sunt marcate (`purch.usp_Document_Nodes`): `NOT_RECEIVED`, `NOT_INVOICED`, `DIFFERENCE_UNDECIDED`, `CREDIT_EXPECTED`, `PAYMENT_BLOCKED`.
+   - La facturi apare partea plătită, din Finanțe (`IOpenItemAllocationQuery`).
+   - Documentele atașate fără legătură în Nucleu apar ca noduri copil: PV-ul de diferențe al NIR-ului și documentul CA al diferenței de preț acceptate.
+4. **Drumul liniei de comandă** (`GetOrderLineTrace`, `purch.usp_OrderLine_Trace`): cantitățile comandată, confirmată, recepționată, acceptată, refuzată, returnată, facturată și creditată, în UM de bază, plus valoarea facturată și cea plătită. Plata e repartizată pe linie după ponderea liniei în factură.
+5. **Permisiunile A7** și rolurile:
+   - Permisiuni noi: `Purch.Report.View`, `ViewValue`, `Performance.*`, `SupplierEvaluation.*`, `LeadTime.Accept`, `ExceptionLog.View`, `Dashboard.View`.
+   - Achizitorul primește rapoartele, performanța, editarea evaluărilor, tabloul de bord și propunerile de termen. Contabilul de furnizori primește rapoartele și jurnalul.
+   - Auditorul primește automat consultările și, explicit, valorile. Responsabilul de calitate primește performanța și editarea evaluării.
+6. **Abateri**:
+   - Excepțiile A3 (prețul peste listă, revizia după confirmare), recepția peste toleranță (A4) și taxa din DVI diferită de propunere (A6) nu sunt încă scrise.
+   - Nodurile din Stocuri (mișcări, loturi) și din Finanțe (documentul de plată) nu sunt încă descompuse pe document; plata apare ca sumă pe nodul facturii.
+   - Adâncimea e cea a Nucleului (10), nu 12.
+7. **Teste**: `InvoiceMatchingIntegrationTests` (A7-A6, pe drumul NIR-ului FA 9921 și pe linia de comandă; A7-A7, excepția în tranzacția deciziei și refuzul `UPDATE` / `DELETE`).
+
+## Nota de implementare A7.2 (03.12.2026)
+
+Implementat ca pasul A7.2 din [planul Achizițiilor](PLAN-ACHIZITII.md); se livrează împreună cu A7.1, în același commit (fișierele de înregistrare și rutele sunt comune). Precizări:
+
+1. **Schema** (migrarea `2026.12.130`): `purch.SupplierPerformanceMonth` (numărători și numitori, ca în 7) și `purch.LeadTimeProposal`.
+2. **Calculul lunar** (`purch.usp_SupplierPerformance_Build`, pe seturi):
+   - Livrările sunt liniile programate ale comenzilor trimise sau confirmate cu data așteptată în lună, comparate cu recepțiile cumulate pe linie (legăturile `RECEIVE`):
+     - la timp: prima recepție a livrării cade în fereastra `OtdEarlyDays` / `OtdLateDays`;
+     - completă: cantitatea cumulată ajunge la cea programată minus `CompleteTolerancePct`;
+     - OTIF: cantitatea completă e atinsă în fereastră.
+   - O livrare scadentă într-o lună înghețată și primită în luna curentă intră aici, ca livrare târzie.
+   - Calitatea se calculează din cantitatea refuzată și lipsurile de la recepție, plus PV-urile.
+   - Prețul și facturarea vin din potrivirea A5, reactivitatea din cererile de ofertă A2 și confirmările A3.
+   - Termenul real e media zilelor de la trimiterea comenzii la NIR, ponderată cu valoarea.
+3. **Scorul** (`SupplierScoreRules`, în aplicație):
+   - Cinci note ponderate; ponderea unei note fără date se împarte pe celelalte.
+   - Sub `MinDeliveriesForScore` livrări rezultă „date insuficiente”.
+   - Pe orice perioadă, scorul se calculează din sumele lunare.
+   - `ISupplierPerformanceReader` dă scorul pe ultimele 12 luni. Compararea ofertelor (A2, baza 2) îl folosește ca rating, cu ratingul manual doar pentru „date insuficiente”.
+4. **Jobul de noapte:**
+   - Rulează în jobul zilnic al Achizițiilor: luna curentă și cea anterioară, cât nu e înghețată.
+   - `BuildSupplierPerformance` cu luna dată explicit pe o lună înghețată dă `53801`.
+   - `PerioadaContabilaInchisa` (Finanțe) îngheață lunile perioadei (`FreezeSupplierPerformance`).
+   - După calcul se publică `PerformantaFurnizorCalculata`.
+5. **Propunerile de termen:**
+   - Termenul real pe ultimele 6 luni, diferit de `SupplierTerms.LeadTimeDays` cu mai mult de `LeadTimeProposalDays`, produce o propunere deschisă (`PropunereTermenLivrare`).
+   - `DecideLeadTimeProposal` o acceptă, schimbând termenul din condițiile furnizorului, sau o respinge.
+6. **Vizibilitatea pe achizitor:**
+   - Cu `BuyerDataScope = 1`, un utilizator cu furnizori atribuiți (`BuyerAssignment`) vede doar furnizorii lui în clasament și pe fișă; cererea directă pe alt furnizor dă `53810`.
+   - Șeful de achiziții (dreptul de aprobare a evaluărilor) și utilizatorii fără atribuiri (contabili, auditor) văd tot.
+7. **Abateri**:
+   - Loturile respinse din carantină și retragerile (`RejectedLots`, `Recalls`) rămân 0 până la consumul evenimentelor S4.
+   - Livrările închise fără recepție nu sunt încă deosebite după vină.
+   - Propunerea de termen e pe furnizor, nu pe variantă.
+8. **Teste**:
+   - `SupplierScoreRulesTests`: A7-A1, 81,6 / B; A7-A2, sume, nu medii; A7-A3, date insuficiente și redistribuirea ponderii.
+   - `SupplierPerformanceIntegrationTests`: A7-A4, luna înghețată și livrarea târzie; A7-A8, vizibilitatea; A7-A9, propunerea 6,2 → 6 acceptată și cea respinsă.

@@ -93,6 +93,12 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IPurchaseNeedReader>(sp => sp.GetRequiredService<Needs.PurchaseNeedStore>());
         services.AddScoped<ILinkableDocumentSource, Needs.PurchaseRequestLinkSource>();
         services.AddScoped<ILinkableDocumentSource, Needs.PurchaseNeedLinkSource>();
+        services.AddScoped<Analysis.PurchaseTraceStore>();
+        services.AddScoped<Application.Analysis.ISupplierPerformanceStore, Analysis.SupplierPerformanceStore>();
+        services.AddScoped<Application.Analysis.BuyerVisibility>();
+        services.AddScoped<ISupplierPerformanceReader, Application.Analysis.SupplierPerformanceReader>();
+        services.AddScoped<Application.Analysis.IPurchaseTraceStore>(sp => sp.GetRequiredService<Analysis.PurchaseTraceStore>());
+        services.AddScoped<IPurchaseExceptionWriter>(sp => sp.GetRequiredService<Analysis.PurchaseTraceStore>());
         services.AddScoped<Quotations.QuotationStore>();
         services.AddScoped<Application.Quotations.IRfqStore>(sp => sp.GetRequiredService<Quotations.QuotationStore>());
         services.AddScoped<Application.Quotations.IQuotationStore>(sp => sp.GetRequiredService<Quotations.QuotationStore>());
@@ -157,6 +163,8 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53116] = (ErpErrorKind.Conflict, QuotationErrorCodes.LineUncoded),
         [53117] = (ErpErrorKind.Validation, QuotationErrorCodes.DueDateInvalid),
         [53118] = (ErpErrorKind.Conflict, QuotationErrorCodes.AwardLocked),
+        [53801] = (ErpErrorKind.Conflict, "PURCH_PERFORMANCE_MONTH_FROZEN"),
+        [53808] = (ErpErrorKind.Conflict, "PURCH_EXCEPTION_LOG_IMMUTABLE"),
         [53106] = (ErpErrorKind.Validation, "PURCH_APPROVAL_RULE_INVALID"),
         [53201] = (ErpErrorKind.Conflict, "PURCH_ORDER_NOT_EDITABLE"),
         [53202] = (ErpErrorKind.Validation, "PURCH_ORDER_LINE_NO_VARIANT"),

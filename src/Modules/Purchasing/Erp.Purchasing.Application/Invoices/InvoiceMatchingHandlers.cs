@@ -208,7 +208,7 @@ internal sealed class DecideInvoiceDifferenceValidator : AbstractValidator<Decid
 }
 
 internal sealed class DecideInvoiceDifferenceHandler(ISupplierInvoiceStore store, IStockLedger ledger, IPurchaseSettingsProvider settings, IPeriodLock periods,
-    IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<DecideInvoiceDifference, InvoiceMatchStatus>
+    IOutbox outbox, IPurchaseExceptionWriter exceptions, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<DecideInvoiceDifference, InvoiceMatchStatus>
 {
     public async Task<InvoiceMatchStatus> Handle(DecideInvoiceDifference request, CancellationToken cancellationToken)
     {
@@ -255,6 +255,15 @@ internal sealed class DecideInvoiceDifferenceHandler(ISupplierInvoiceStore store
 
         var status = await store.DecideMatchAsync(companyId, h.Id, match.Id, request.Decision, request.Reason?.Trim(), landedCostId, context.UserId, cancellationToken)
             .ConfigureAwait(false);
+        if (request.Decision == MatchDecision.Accepted && match.Result is InvoiceMatchResult.QuantityDifference or InvoiceMatchResult.PriceDifference)
+        {
+            // Jurnalul de exceptii (A7 3.5), in tranzactia deciziei: diferenta acceptata, cu valoarea ei.
+            var amount = match.Result == InvoiceMatchResult.PriceDifference ? match.PriceDiffAmountRon
+                : line.QtyBase == 0m ? 0m : decimal.Round(line.NetAmountRon * match.QtyDiff / line.QtyBase, 2, MidpointRounding.AwayFromZero);
+            await exceptions.WriteAsync(new PurchaseExceptionDto(companyId, PurchaseExceptionCodes.InvoiceDifferenceAccepted, PurchaseDocumentTypes.SupplierInvoice, h.Id,
+                line.Id, h.PartnerId, amount, System.Text.Json.JsonSerializer.Serialize(new { match.Result, match.OrderPrice, match.InvoicePrice, match.QtyDiff }),
+                h.CreatedBy, context.UserId, string.IsNullOrWhiteSpace(request.Reason) ? "Diferență acceptată" : request.Reason.Trim()), cancellationToken).ConfigureAwait(false);
+        }
         var s = await settings.GetAsync(companyId, cancellationToken).ConfigureAwait(false);
         var decisions = (invoice.Matches ?? []).Select(m => m.Id == match.Id ? request.Decision : m.Decision);
         var reason = InvoiceControlRules.BlockReason(s, status, decisions, InvoiceControlRules.ApprovalRequired(invoice, s) && h.ApprovalStatus != 2, h.PaymentBlockReason);
@@ -386,8 +395,8 @@ internal sealed class DecideSupplierInvoiceApprovalValidator : AbstractValidator
 /// Decizia aprobatorului (A5 4.5): responsabilul centrului de cost cu partea cea mai mare a facturii (Nucleu, DimensionValue.ResponsibleUserId); fără responsabil, cine are
 /// dreptul Purch.Invoice.DecideDifferences. Autorul și cel care a trimis-o nu aprobă (53419). Pe factura validată de urgență, aprobarea deblochează plata.
 /// </summary>
-internal sealed class DecideSupplierInvoiceApprovalHandler(ISupplierInvoiceStore store, IPurchaseSettingsProvider settings, IOutbox outbox, ICurrentContext context,
-    IAuditScope audit) : ICommandHandler<DecideSupplierInvoiceApproval, byte>
+internal sealed class DecideSupplierInvoiceApprovalHandler(ISupplierInvoiceStore store, IPurchaseSettingsProvider settings, IOutbox outbox,
+    IPurchaseExceptionWriter exceptions, ICurrentContext context, IAuditScope audit) : ICommandHandler<DecideSupplierInvoiceApproval, byte>
 {
     public async Task<byte> Handle(DecideSupplierInvoiceApproval request, CancellationToken cancellationToken)
     {
@@ -410,6 +419,12 @@ internal sealed class DecideSupplierInvoiceApprovalHandler(ISupplierInvoiceStore
 
         var approval = await store.ApprovalAsync(companyId, request.Id, 2, request.Decision, request.Comment?.Trim(), context.UserId, cancellationToken).ConfigureAwait(false);
         var h = invoice.Header;
+        if (approval == 2)
+        {
+            await exceptions.WriteAsync(new PurchaseExceptionDto(companyId, PurchaseExceptionCodes.InvoiceWithoutOrderApproved, PurchaseDocumentTypes.SupplierInvoice, h.Id, null,
+                h.PartnerId, h.NetAmountRon, null, h.CreatedBy, context.UserId, string.IsNullOrWhiteSpace(request.Comment) ? "Factură fără comandă aprobată" : request.Comment.Trim()),
+                cancellationToken).ConfigureAwait(false);
+        }
         if (h.Status == SupplierInvoiceStatus.Validated)
         {
             var s = await settings.GetAsync(companyId, cancellationToken).ConfigureAwait(false);

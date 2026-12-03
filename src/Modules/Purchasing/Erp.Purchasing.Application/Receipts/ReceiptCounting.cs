@@ -254,7 +254,8 @@ internal sealed class RequestRecountHandler(IGoodsReceiptStore store, ReceiptDis
     }
 }
 
-internal sealed class DecideReceiptDiscrepancyHandler(IGoodsReceiptStore store, ReceiptDiscrepancyService discrepancies, ReceiptWarehouseAccess access, ICurrentContext context, IAuditScope audit)
+internal sealed class DecideReceiptDiscrepancyHandler(IGoodsReceiptStore store, ReceiptDiscrepancyService discrepancies, ReceiptWarehouseAccess access,
+    IPurchaseExceptionWriter exceptions, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<DecideReceiptDiscrepancy, GoodsReceiptSaved>
 {
     public async Task<GoodsReceiptSaved> Handle(DecideReceiptDiscrepancy request, CancellationToken cancellationToken)
@@ -314,6 +315,13 @@ internal sealed class DecideReceiptDiscrepancyHandler(IGoodsReceiptStore store, 
         await discrepancies.ResaveAsync(detail, refused, cancellationToken).ConfigureAwait(false);
         var final = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
         final = await discrepancies.RefreshAsync(final, cancellationToken).ConfigureAwait(false);
+        foreach (var item in request.Items)
+        {
+            await exceptions.WriteAsync(new PurchaseExceptionDto(companyId, PurchaseExceptionCodes.ReceiptDiscrepancyDecided, PurchaseDocumentTypes.GoodsReceipt, request.Id,
+                item.LineId, detail.Header.PartnerId, null, System.Text.Json.JsonSerializer.Serialize(new { item.Kind, item.Decision, item.Qty }), detail.Header.CreatedBy,
+                context.UserId, string.IsNullOrWhiteSpace(item.Notes) ? $"Diferență {item.Kind}: {item.Decision}" : item.Notes.Trim()), cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("Purch.GoodsReceipt", request.Id, new { Decided = request.Items.Count, Refused = refused.Values.Sum() });
         return new GoodsReceiptSaved(request.Id, final.Header.RowVersion, []);
     }

@@ -3,7 +3,9 @@ using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Infrastructure.Events;
 using Erp.Purchasing.Application;
+using Erp.Purchasing.Application.Analysis;
 using Erp.Purchasing.Application.Invoices;
+using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Contracts;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,6 +53,8 @@ public sealed class InvoiceMatchingIntegrationTests : ReceiptTestBase, IClassFix
 
     [Fact]
     [Trait("Criteriu", "02.04-A5-A3")]
+    [Trait("Criteriu", "02.04-A7-A6")]
+    [Trait("Criteriu", "02.04-A7-A7")]
     public async Task FA_9921_differences_block_the_payment_and_accepting_the_price_creates_a_cost_adjustment()
     {
         var warehouse = await NewWarehouse();
@@ -111,6 +115,29 @@ public sealed class InvoiceMatchingIntegrationTests : ReceiptTestBase, IClassFix
         Assert.Equal((byte?)3, (await Send(new GetSupplierInvoice(generated.Id))).Header.PaymentBlockReason);
         Assert.Equal(InvoiceErrorCodes.DifferenceUndecided, (await Refused(() => Send(new SetSupplierInvoicePaymentBlock(generated.Id, false)))).Code);
         Assert.Equal("PURCH_INVOICE_NOT_EDITABLE", (await Refused(() => Send(new DecideInvoiceDifference(generated.Id, qtyMatch.Id, MatchDecision.Accepted, "x")))).Code);
+
+        // A7-A7: acceptarea diferenței de 47,40 lei a intrat în jurnalul de excepții, în tranzacția deciziei; jurnalul nu se modifică și nu se șterge (53808).
+        var logged = Assert.Single(await Send(new ListExceptionLog(Today, Today, PurchaseExceptionCodes.InvoiceDifferenceAccepted, null, supplier)));
+        Assert.Equal((generated.Id, 47.40m, "Lista furnizorului din 25.11", Database.AdminId), (logged.DocId, logged.AmountRon!.Value, logged.Reason, logged.ApprovedBy));
+        Assert.Equal(53808, Assert.IsType<Microsoft.Data.SqlClient.SqlException>(await Record.ExceptionAsync(() =>
+            Execute("UPDATE purch.ExceptionLog SET Reason = N'altul' WHERE Id = @Id", new { logged.Id }))).Number);
+        Assert.Equal(53808, Assert.IsType<Microsoft.Data.SqlClient.SqlException>(await Record.ExceptionAsync(() =>
+            Execute("DELETE FROM purch.ExceptionLog WHERE Id = @Id", new { logged.Id }))).Number);
+
+        // A7-A6: drumul NIR-ului de folie urcă la comandă și coboară la factură, cu nota de credit așteptată, plata 0 și documentul CA al diferenței de preț.
+        var trace = await Send(new GetDocumentTrace(PurchaseDocumentTypes.GoodsReceipt, folieReceipt.Header.Id));
+        var orderNode = Assert.Single(trace.Nodes, n => n.DocumentType == PurchaseDocumentTypes.PurchaseOrder);
+        Assert.Equal(-1, orderNode.Depth);
+        Assert.Equal(folieReceipt.Header.Number, Assert.Single(trace.Nodes, n => n.Depth == 0).Number);
+        var invoiceNode = Assert.Single(trace.Nodes, n => n.DocumentType == PurchaseDocumentTypes.SupplierInvoice);
+        Assert.Equal((1, "CREDIT_EXPECTED", 0m, "INVOICE"), (invoiceNode.Depth, invoiceNode.Pending, invoiceNode.PaidRon!.Value, invoiceNode.Links.Single().ConsumptionGroup));
+        Assert.Contains(trace.Nodes, n => n.DocumentType == "Inventory.LandedCost" && n.ParentId == generated.Id && n.DocumentId == landed);
+
+        // Drumul liniei de comandă: comandat, recepționat, acceptat, facturat 196, refuzat, returnat, creditat și plătit 0.
+        var order = await Send(new GetPurchaseOrder(orderNode.DocumentId));
+        var line = await Send(new GetOrderLineTrace(order.Lines.Single().Id));
+        Assert.Equal((196m, 196m, 196m, 196m, 0m, 0m, 196m, 0m, 0m), (line.OrderedQty, line.ConfirmedQty, line.ReceivedQty, line.AcceptedQty, line.RefusedQty, line.ReturnedQty,
+            line.InvoicedQty, line.CreditedQty, line.PaidRon));
     }
 
     [Fact]

@@ -88,17 +88,20 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         Assert.Equal(all, await Of("SEF_ACHIZITII"));
         Assert.Equal(all, await Of("ADMIN"));
         // A3 8: Achizitorul gestioneaza si trimite comenzile; directorii si ceilalti le consulta; AUDITOR primeste toate permisiunile „.View”.
-        Assert.Equal(["Purch.Inbox.View", "Purch.Invoice.DecideDifferences", "Purch.Invoice.View", "Purch.Need.Manage", "Purch.Order.Manage", "Purch.Order.Send",
-            "Purch.Order.View", "Purch.PriceList.Manage", "Purch.PriceList.View", "Purch.Quotation.Award", "Purch.Receipt.View", "Purch.Request.Create",
-            "Purch.Return.Edit", "Purch.Return.Manual", "Purch.Rfq.Manage", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.Manage", "Purch.SupplierTerms.View"],
+        // A7 8: rapoartele, performanța, editarea evaluărilor, tabloul de bord și propunerile de termen.
+        Assert.Equal(["Purch.Dashboard.View", "Purch.Inbox.View", "Purch.Invoice.DecideDifferences", "Purch.Invoice.View", "Purch.LeadTime.Accept", "Purch.Need.Manage",
+            "Purch.Order.Manage", "Purch.Order.Send", "Purch.Order.View", "Purch.Performance.View", "Purch.PriceList.Manage", "Purch.PriceList.View", "Purch.Quotation.Award",
+            "Purch.Receipt.View", "Purch.Report.View", "Purch.Report.ViewValue", "Purch.Request.Create", "Purch.Return.Edit", "Purch.Return.Manual", "Purch.Rfq.Manage",
+            "Purch.SupplierEvaluation.Edit", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.Manage", "Purch.SupplierTerms.View"],
             await Of("ACHIZITOR"));
         Assert.Equal(["Purch.Request.Create"], await Of("SOLICITANT"));
         // A5 8: contabilul de furnizori are facturile, fără validarea fără SPV și înaintea aprobării; contabilul șef are tot.
         // A6 8: și DVI-ul, ratele vamale și repartizarea costurilor.
         Assert.Equal(["Purch.CostSplitTemplate.Manage", "Purch.Customs.Edit", "Purch.Customs.Reverse", "Purch.Customs.Validate", "Purch.Customs.View",
-            "Purch.CustomsTariff.Manage", "Purch.Inbox.Process", "Purch.Inbox.View", "Purch.Invoice.DecideDifferences", "Purch.Invoice.Edit",
+            "Purch.CustomsTariff.Manage", "Purch.ExceptionLog.View", "Purch.Inbox.Process", "Purch.Inbox.View", "Purch.Invoice.DecideDifferences", "Purch.Invoice.Edit",
             "Purch.Invoice.EditVat", "Purch.Invoice.Reverse", "Purch.Invoice.Validate", "Purch.Invoice.View", "Purch.LandedCost.Edit", "Purch.Order.View",
-            "Purch.PriceList.View", "Purch.Receipt.EditPrice", "Purch.Receipt.View", "Purch.SupplierItem.Manage", "Purch.SupplierTerms.View"], await Of("CONTABIL_FURNIZORI"));
+            "Purch.PriceList.View", "Purch.Receipt.EditPrice", "Purch.Receipt.View", "Purch.Report.View", "Purch.Report.ViewValue", "Purch.SupplierItem.Manage",
+            "Purch.SupplierTerms.View"], await Of("CONTABIL_FURNIZORI"));
         Assert.Equal(["Purch.Customs.View", "Purch.ImportShipment.Manage", "Purch.Invoice.View", "Purch.LandedCost.Edit", "Purch.Order.View", "Purch.Receipt.View"],
             await Of("ACHIZITOR_IMPORT"));
         Assert.Contains("Purch.Invoice.ValidateWithoutSpv", await Of("CONTABIL_SEF"));
@@ -108,7 +111,8 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
             await Of("GESTIONAR"));
         Assert.Equal(["Purch.Order.View"], await Of("DIRECTOR_FINANCIAR"));
         Assert.Equal(["Purch.Order.View"], await Of("DIRECTOR_GENERAL"));
-        Assert.Equal(["Purch.Customs.View", "Purch.Inbox.View", "Purch.Invoice.View", "Purch.Order.View", "Purch.PriceList.View", "Purch.Receipt.View", "Purch.SupplierTerms.View"],
+        Assert.Equal(["Purch.Customs.View", "Purch.Dashboard.View", "Purch.ExceptionLog.View", "Purch.Inbox.View", "Purch.Invoice.View", "Purch.Order.View",
+            "Purch.Performance.View", "Purch.PriceList.View", "Purch.Receipt.View", "Purch.Report.View", "Purch.Report.ViewValue", "Purch.SupplierTerms.View"],
             await Of("AUDITOR"));
     }
 

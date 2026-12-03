@@ -63,6 +63,16 @@ public static class PurchasingPermissions
     public const string NeedManage = "Purch.Need.Manage";
     public const string RfqManage = "Purch.Rfq.Manage";
     public const string QuotationAward = "Purch.Quotation.Award";
+    public const string ReportView = "Purch.Report.View";
+    public const string ReportViewValue = "Purch.Report.ViewValue";
+    public const string PerformanceView = "Purch.Performance.View";
+    public const string PerformanceSettings = "Purch.Performance.Settings";
+    public const string EvaluationEdit = "Purch.SupplierEvaluation.Edit";
+    public const string EvaluationApprove = "Purch.SupplierEvaluation.Approve";
+    public const string EvaluationCampaign = "Purch.SupplierEvaluation.Campaign";
+    public const string LeadTimeAccept = "Purch.LeadTime.Accept";
+    public const string ExceptionLogView = "Purch.ExceptionLog.View";
+    public const string DashboardView = "Purch.Dashboard.View";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

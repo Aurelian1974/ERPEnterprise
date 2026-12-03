@@ -12,7 +12,8 @@ public sealed record ComparisonRfqLine(long Id, short LineNumber, int? ItemVaria
     int? NeedWarehouseId, int? IncumbentPartnerId);
 
 public sealed record ComparisonQuotation(long Id, string? Number, string? SupplierReference, int PartnerId, string PartnerName, string CurrencyCode, decimal FreightAmount,
-    decimal? MinOrderAmount, short? LeadTimeDays, short? PaymentTermDays, string? Incoterm, string? IncotermPlace, DateOnly ValidUntil, byte Status, byte? Rating);
+    decimal? MinOrderAmount, short? LeadTimeDays, short? PaymentTermDays, string? Incoterm, string? IncotermPlace, DateOnly ValidUntil, byte Status, byte? Rating,
+    decimal? PerformanceScore = null);
 
 public sealed record ComparisonQuoteLine(long Id, long QuotationId, long RfqLineId, int? ItemVariantId, string? Description, int UomId, decimal UomFactor, decimal Qty,
     decimal MinQty, decimal UnitPrice, decimal DiscountPct, short? LeadTimeDays, bool IsAlternative);
@@ -62,8 +63,8 @@ public sealed record ComparisonSettings(byte Basis, byte WeightPrice, byte Weigh
 /// <summary>Calculul compararii (4.5), fara acces la date: testabil unitar.</summary>
 public static class QuoteComparisonRules
 {
-    /// <summary>Ratingul fara scorul A7: cel manual (1–5) ÷ 5 × 100; fara niciunul, 60 (precizarea din A7, 27.11.2026).</summary>
-    public static decimal RatingScore(byte? manual) => manual is { } r and > 0 ? r / 5m * 100m : 60m;
+    /// <summary>Nota de rating: scorul A7 pe 12 luni; cu „date insuficiente”, cel manual (1–5) ÷ 5 × 100; fara niciunul, 60 (precizarea din A7, 27.11.2026).</summary>
+    public static decimal RatingScore(byte? manual, decimal? performance = null) => performance ?? (manual is { } r and > 0 ? r / 5m * 100m : 60m);
 
     public static QuotationComparison Compute(ComparisonData data, IReadOnlyList<AwardInput> selection, DateOnly today, IReadOnlyDictionary<string, decimal> rates,
         ComparisonSettings settings, Func<decimal, decimal> roundPrice, Func<decimal, decimal> roundAmount)
@@ -141,7 +142,7 @@ public static class QuoteComparisonRules
 
         return new QuotationComparison(data.RfqId, data.Number, settings.Basis, result,
             [.. data.Quotations.Select(q => new ComparisonSupplier(q.Id, q.Number, q.PartnerId, q.PartnerName, q.CurrencyCode, Rate(q.CurrencyCode), q.LeadTimeDays,
-                q.PaymentTermDays, RatingScore(q.Rating), q.FreightAmount, q.MinOrderAmount, q.ValidUntil < today))],
+                q.PaymentTermDays, RatingScore(q.Rating, q.PerformanceScore), q.FreightAmount, q.MinOrderAmount, q.ValidUntil < today))],
             roundAmount(total), incumbent);
     }
 
@@ -163,7 +164,7 @@ public static class QuoteComparisonRules
             var price = comparable(c) <= 0m ? 100m : minPrice / comparable(c) * 100m;
             var lead = Lead(c) <= 0m ? 100m : minLead / Lead(c) * 100m;
             var pay = maxPay <= 0m ? 100m : Pay(c) / maxPay * 100m;
-            var rating = RatingScore(quotations[c.QuotationId].Rating);
+            var rating = RatingScore(quotations[c.QuotationId].Rating, quotations[c.QuotationId].PerformanceScore);
             return Math.Round((settings.WeightPrice * price + settings.WeightLeadTime * lead + settings.WeightPaymentTerm * pay + settings.WeightRating * rating) / 100m, 2);
         });
     }
@@ -188,7 +189,7 @@ public sealed record GenerateOrdersFromAward(long RfqId) : ICommand<AwardGenerat
 
 /// <summary>Compararea pe datele salvate, cu cursurile zilei si precizia firmei.</summary>
 public sealed class QuotationComparer(IQuotationAwardStore store, IExchangeRateProvider rates, IPurchaseSettingsProvider settings, IPrecisionService precision,
-    ICurrentContext context, TimeProvider time)
+    ISupplierPerformanceReader performance, ICurrentContext context, TimeProvider time)
 {
     public async Task<(ComparisonData Data, QuotationComparison Result, PurchaseSettingsDto Config)> CompareAsync(long rfqId, IReadOnlyList<AwardInput>? selection,
         CancellationToken ct)
@@ -204,6 +205,9 @@ public sealed class QuotationComparer(IQuotationAwardStore store, IExchangeRateP
             currencies[currency] = (await rates.GetRateAsync(currency, today, ct).ConfigureAwait(false)).PerUnit;
         }
 
+        var scores = data.Quotations.Count == 0 ? []
+            : (await performance.GetScoresAsync(companyId, [.. data.Quotations.Select(q => q.PartnerId).Distinct()], ct).ConfigureAwait(false)).ToDictionary(x => x.PartnerId, x => x.Score);
+        data = data with { Quotations = [.. data.Quotations.Select(q => q with { PerformanceScore = scores.GetValueOrDefault(q.PartnerId) })] };
         var chosen = selection ?? [.. data.Awards.Select(a => new AwardInput(a.RfqLineId, a.QuotationLineId, a.AwardedQty, a.Reason))];
         var result = QuoteComparisonRules.Compute(data, chosen, today, currencies, new ComparisonSettings(config.QuoteComparisonBasis, config.QuoteWeightPrice,
             config.QuoteWeightLeadTime, config.QuoteWeightPaymentTerm, config.QuoteWeightRating), v => precision.RoundPrice(v, info), v => precision.RoundAmount(v, info));

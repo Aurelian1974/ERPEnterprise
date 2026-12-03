@@ -81,7 +81,7 @@ internal sealed class GetSupplierTermsListHandler(ISupplierTermsStore store, ICu
         store.ListAsync(context.CompanyId, request.OnlyBlocked, cancellationToken);
 }
 
-internal sealed class SaveSupplierTermsHandler(ISupplierTermsStore store, ICurrentContext context, IAuditScope audit, IOutbox outbox)
+internal sealed class SaveSupplierTermsHandler(ISupplierTermsStore store, IPurchaseExceptionWriter exceptions, ICurrentContext context, IAuditScope audit, IOutbox outbox)
     : ICommandHandler<SaveSupplierTerms, PurchasingSaved>
 {
     public async Task<PurchasingSaved> Handle(SaveSupplierTerms request, CancellationToken cancellationToken)
@@ -99,6 +99,13 @@ internal sealed class SaveSupplierTermsHandler(ISupplierTermsStore store, ICurre
         {
             await outbox.EnqueueAsync(new FurnizorBlocat(request.PartnerId, request.IsBlocked, request.IsBlocked ? request.BlockReason : null)
                 { CompanyId = context.CompanyId, CorrelationId = context.CorrelationId }, cancellationToken).ConfigureAwait(false);
+            if (!request.IsBlocked)
+            {
+                // Deblocarea (A7 3.5, precizarea la A1 3.3): in jurnalul de exceptii, cu motivul blocarii anterioare si observatia data.
+                await exceptions.WriteAsync(new PurchaseExceptionDto(context.CompanyId, PurchaseExceptionCodes.SupplierUnblocked, "Purchasing.SupplierTerms", request.PartnerId, null,
+                    request.PartnerId, null, System.Text.Json.JsonSerializer.Serialize(new { PreviousReason = before.BlockReason }), context.UserId, context.UserId,
+                    string.IsNullOrWhiteSpace(request.BlockReason) ? "Furnizor deblocat" : request.BlockReason.Trim()), cancellationToken).ConfigureAwait(false);
+            }
         }
 
         return saved;

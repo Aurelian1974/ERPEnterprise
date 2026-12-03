@@ -35,6 +35,8 @@ Planul pașilor, aprobat pe 02.12.2026: [PLAN-ACHIZITII.md](PLAN-ACHIZITII.md). 
 | A2.2 | Calculul necesarului (referate, stoc minim, MRP), validarea și comenzile `CF-NC` | Implementat (MRP prin punct de legătură) |
 | A2.3 | Cereri de ofertă cu Excelul de răspuns semnat, oferte și versiuni, compararea și atribuirea, `CF-OF` | Implementat (fără lista de prețuri din ofertă) |
 | A2.4 | Ecranele a2-01…a2-06 | Implementat (crearea referatului și a ofertelor manuale pe API) |
+| A7.1 | Drumul documentului și al liniei, jurnalul de excepții | Implementat (excepțiile A3 urmează) |
+| A7.2 | Performanța lunară, scorul și clasele, propunerea termenului real, `BuyerDataScope` | Implementat |
 
 ## Machete de ecran (`ecrane/`)
 

@@ -101,3 +101,11 @@ Notele pașilor se adaugă aici, în ordinea implementării.
   - Erorile `53110–53118`.
   - Detaliile sunt în [A2, nota A2.3](A2-NECESAR-SI-OFERTE.md). Teste: `QuoteComparisonRulesTests`, `QuotationIntegrationTests` (A2-A11…A2-A14).
 - **A2.4 (03.12.2026)**: implementat. Ecranele a2-01…a2-06 în aplicația web (referatul cu aprobarea, necesarul cu acțiunile pe linii, cererea de ofertă cu furnizorii și Excelul de răspuns, oferta, compararea cu atribuirea și CF-OF, regulile de aprobare). Tipurile regulilor de aprobare ale Achizițiilor au fost redenumite `PurchaseApprovalRule*`: aveau același nume cu cele din Finanțe, iar contractul OpenAPI le confunda. Setările A2 sunt păstrate de formularul setărilor. Formularele de creare (referat, `CO-MAN`, `OF-MAN`) și adăugarea de reguli noi rămân pe API. Detaliile sunt în [A2, nota A2.4](A2-NECESAR-SI-OFERTE.md).
+- **A7.1 (03.12.2026)**: implementat. Jurnalul de excepții (migrarea `2026.12.129`), doar cu adăugare (`53808`), scris prin `IPurchaseExceptionWriter` în tranzacția documentului de A1 (deblocarea), A4 (diferențele de recepție), A5 (diferența acceptată, factura fără comandă aprobată) și A6 (taxarea inversă păstrată). Drumul documentului, din legăturile Nucleului, are pe noduri datele documentelor, ce așteaptă fiecare ramură, plata facturilor, PV-ul și CA-ul atașate. Drumul liniei de comandă arată cantitățile pe fiecare pas. Au fost adăugate setările și permisiunile A7. Detaliile sunt în [A7, nota A7.1](A7-RAPOARTE-TRASABILITATE.md).
+- **A7.2 (03.12.2026)**: implementat, în același commit cu A7.1.
+  - Instantaneul lunar al performanței (migrarea `2026.12.130`) se construiește noaptea, pe seturi: OTD / IF / OTIF, calitate, preț, facturare, reactivitate și termen real.
+  - Scorul și clasa se calculează din sume, cu redistribuirea ponderilor și „date insuficiente”.
+  - Luna se îngheață la închiderea perioadei în Finanțe (`53801`), iar livrarea târzie intră în luna curentă.
+  - Propunerile de termen de livrare se acceptă sau se resping. `BuyerDataScope` se aplică pe `BuyerAssignment` (`53810`).
+  - `ISupplierPerformanceReader` dă ratingul din compararea ofertelor.
+  - Detaliile sunt în [A7, nota A7.2](A7-RAPOARTE-TRASABILITATE.md).

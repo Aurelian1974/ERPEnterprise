@@ -318,7 +318,8 @@ internal sealed class KeepInvoiceReverseChargeValidator : AbstractValidator<Keep
         RuleFor(x => x.Reason).NotEmpty().MaximumLength(500).WithMessage("Motivul păstrării taxării inverse este obligatoriu.");
 }
 
-internal sealed class KeepInvoiceReverseChargeHandler(IInvoiceTradeStore store, ISupplierInvoiceStore invoices, ICurrentContext context, IAuditScope audit)
+internal sealed class KeepInvoiceReverseChargeHandler(IInvoiceTradeStore store, ISupplierInvoiceStore invoices, IPurchaseExceptionWriter exceptions, ICurrentContext context,
+    IAuditScope audit)
     : ICommandHandler<KeepInvoiceReverseCharge, int>
 {
     public async Task<int> Handle(KeepInvoiceReverseCharge request, CancellationToken cancellationToken)
@@ -331,6 +332,8 @@ internal sealed class KeepInvoiceReverseChargeHandler(IInvoiceTradeStore store, 
 
         await store.EnsureAsync(context.CompanyId, request.InvoiceId, context.UserId, cancellationToken).ConfigureAwait(false);
         await store.SetReverseChargeReasonAsync(request.InvoiceId, request.Reason.Trim(), context.UserId, cancellationToken).ConfigureAwait(false);
+        await exceptions.WriteAsync(new PurchaseExceptionDto(context.CompanyId, PurchaseExceptionCodes.ReverseChargeKept, PurchaseDocumentTypes.SupplierInvoice, request.InvoiceId,
+            null, invoice.Header.PartnerId, invoice.Header.VatAmountRon, null, invoice.Header.CreatedBy, context.UserId, request.Reason.Trim()), cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierInvoice", request.InvoiceId, new { ReverseChargeReason = request.Reason });
         return 1;
     }

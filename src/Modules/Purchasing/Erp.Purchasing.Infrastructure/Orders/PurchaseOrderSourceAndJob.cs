@@ -87,6 +87,9 @@ public sealed class PurchaseOrderFollowUpJob(IServiceScopeFactory scopes, TimePr
 
             // Cererile de oferta cu termenul depasit: furnizorii fara raspuns (A2 4.4 pasul 5).
             await sender.Send(new Application.Quotations.ExpireRfqResponses(), ct).ConfigureAwait(false);
+
+            // Performanta furnizorilor: luna curenta si cea anterioara, cat nu e inghetata (A7 4.1).
+            await sender.Send(new Application.Analysis.BuildSupplierPerformance(), ct).ConfigureAwait(false);
         }
 
         log.LogInformation("Urmărirea comenzilor: {Count} reamintiri înregistrate.", reminders);

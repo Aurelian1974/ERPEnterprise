@@ -2,6 +2,7 @@ using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
 using Erp.Purchasing.Application.Import;
+using Erp.Purchasing.Application.Analysis;
 using Erp.Purchasing.Application.Needs;
 using Erp.Purchasing.Application.Quotations;
 using Erp.Purchasing.Application.Invoices;
@@ -337,6 +338,27 @@ public static class PurchasingApiRegistration
             .WithName("ValidatePurchaseNeed").Produces<string>().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/needs/{id:long}/orders", (long id, ISender sender, CancellationToken ct) => sender.Send(new GenerateOrdersFromNeed(id), ct))
             .WithName("GenerateOrdersFromNeed").Produces<NeedGenerated>().ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Drumul documentului si al liniei, jurnalul de exceptii (A7 3.4, 3.5).
+        purchasing.MapGet("/trace", ([AsParameters] GetDocumentTrace query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetDocumentTrace").Produces<DocumentTraceDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/order-lines/{id:long}/trace", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetOrderLineTrace(id), ct))
+            .WithName("GetOrderLineTrace").Produces<OrderLineTraceDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapGet("/exceptions", ([AsParameters] ListExceptionLog query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListExceptionLog").Produces<IReadOnlyList<ExceptionLogRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+
+        // Performanta furnizorilor (A7 3.2, 4.1).
+        purchasing.MapPost("/performance/build", (BuildSupplierPerformance body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("BuildSupplierPerformance").Produces<BuildPerformanceResult>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/performance", ([AsParameters] ListSupplierPerformance query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListSupplierPerformance").Produces<IReadOnlyList<SupplierRankingRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/performance/{partnerId:int}", (int partnerId, DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetSupplierPerformance(partnerId, from, to), ct))
+            .WithName("GetSupplierPerformance").Produces<SupplierPerformanceDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/lead-time-proposals", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new ListLeadTimeProposals(status ?? 1), ct))
+            .WithName("ListLeadTimeProposals").Produces<IReadOnlyList<LeadTimeProposalDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/lead-time-proposals/{id:long}/decide", (long id, DecideLeadTimeProposal body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("DecideLeadTimeProposal").Produces<int>().ProducesProblem(StatusCodes.Status409Conflict);
 
         // Cererile de oferta, ofertele, compararea si atribuirea (A2 3.4–3.5.1, 4.4–4.6).
         purchasing.MapGet("/rfqs", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new ListRfqs(status), ct))

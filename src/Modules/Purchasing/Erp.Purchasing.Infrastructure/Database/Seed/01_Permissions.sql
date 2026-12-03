@@ -56,7 +56,17 @@ USING (VALUES
     (N'Purch.Request.ViewAll',       N'Toate referatele firmei și crearea în numele altui utilizator'),
     (N'Purch.Need.Manage',           N'Calculul, editarea și validarea necesarului; generarea cererilor de ofertă'),
     (N'Purch.Rfq.Manage',            N'Cereri de ofertă și oferte furnizori'),
-    (N'Purch.Quotation.Award',       N'Atribuirea ofertelor')
+    (N'Purch.Quotation.Award',       N'Atribuirea ofertelor'),
+    (N'Purch.Report.View',           N'Rapoartele de achiziții (în vizibilitatea achizitorului)'),
+    (N'Purch.Report.ViewValue',      N'Valorile din rapoartele de achiziții'),
+    (N'Purch.Performance.View',      N'Performanța furnizorilor: fișa, clasamentul, propunerile de termen'),
+    (N'Purch.Performance.Settings',  N'Ponderile scorului, pragurile claselor și criteriile de evaluare'),
+    (N'Purch.SupplierEvaluation.Edit', N'Evaluările furnizorilor: notarea criteriilor, decizia propusă, planul de acțiuni'),
+    (N'Purch.SupplierEvaluation.Approve', N'Aprobarea evaluărilor furnizorilor'),
+    (N'Purch.SupplierEvaluation.Campaign', N'Campaniile de evaluare a furnizorilor'),
+    (N'Purch.LeadTime.Accept',       N'Acceptarea propunerilor de termen de livrare'),
+    (N'Purch.ExceptionLog.View',     N'Jurnalul de excepții aprobate'),
+    (N'Purch.Dashboard.View',        N'Tabloul de bord al achizițiilor')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

@@ -113,7 +113,20 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'ACHIZITOR',          N'Purch.Request.Create'),
         (N'ACHIZITOR',          N'Purch.Need.Manage'),
         (N'ACHIZITOR',          N'Purch.Rfq.Manage'),
-        (N'ACHIZITOR',          N'Purch.Quotation.Award')
+        (N'ACHIZITOR',          N'Purch.Quotation.Award'),
+        -- Rapoarte și trasabilitate (A7 8); Auditorul primește automat consultările (.View) și, explicit, valorile din rapoarte.
+        (N'ACHIZITOR',          N'Purch.Report.View'),
+        (N'ACHIZITOR',          N'Purch.Report.ViewValue'),
+        (N'ACHIZITOR',          N'Purch.Performance.View'),
+        (N'ACHIZITOR',          N'Purch.SupplierEvaluation.Edit'),
+        (N'ACHIZITOR',          N'Purch.Dashboard.View'),
+        (N'ACHIZITOR',          N'Purch.LeadTime.Accept'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Report.View'),
+        (N'CONTABIL_FURNIZORI', N'Purch.Report.ViewValue'),
+        (N'CONTABIL_FURNIZORI', N'Purch.ExceptionLog.View'),
+        (N'AUDITOR',            N'Purch.Report.ViewValue'),
+        (N'RESP_CALITATE',      N'Purch.Performance.View'),
+        (N'RESP_CALITATE',      N'Purch.SupplierEvaluation.Edit')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

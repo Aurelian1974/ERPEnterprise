@@ -154,7 +154,9 @@ public abstract class PurchasingTestBase(PurchasingDatabase database)
         PurchasingPermissions.CustomsView, PurchasingPermissions.CustomsEdit, PurchasingPermissions.CustomsValidate, PurchasingPermissions.CustomsReverse,
         PurchasingPermissions.CustomsTariffManage, PurchasingPermissions.LandedCostEdit, PurchasingPermissions.LandedCostValidate, PurchasingPermissions.ImportShipmentManage,
         PurchasingPermissions.RequestCreate, PurchasingPermissions.RequestViewAll, PurchasingPermissions.NeedManage, PurchasingPermissions.RfqManage,
-        PurchasingPermissions.QuotationAward,
+        PurchasingPermissions.QuotationAward, PurchasingPermissions.ReportView, PurchasingPermissions.ReportViewValue, PurchasingPermissions.PerformanceView,
+        PurchasingPermissions.PerformanceSettings, PurchasingPermissions.EvaluationEdit, PurchasingPermissions.EvaluationApprove, PurchasingPermissions.EvaluationCampaign,
+        PurchasingPermissions.LeadTimeAccept, PurchasingPermissions.ExceptionLogView, PurchasingPermissions.DashboardView,
     };
 
     static PurchasingTestBase() => Erp.Pdf.PdfSetup.Configure(null);
