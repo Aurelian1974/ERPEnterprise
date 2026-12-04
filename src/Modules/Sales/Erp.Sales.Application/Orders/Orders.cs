@@ -133,7 +133,8 @@ public sealed record SalesOrderHeaderDto(long Id, string? Number, DateOnly DocDa
     bool CreditHold, CreditHoldReason? CreditHoldReason, SalesOrderStatus Status, short Revision, decimal ListAmount, decimal DiscountAmount, decimal NetAmount,
     decimal VatAmount, decimal TotalAmount, decimal NetAmountRon, decimal TotalAmountRon, decimal? ApprovedNetAmountRon, long? ApprovalSourceQuoteId,
     DateTime? ConfirmedAt, string? NoteToCustomer, string? NoteToWarehouse, string? InternalNote, DateTime? ClosedAt, DateTime? CancelledAt, int? CancelReasonId,
-    string? CancelNote, int CreatedBy, string CreatedByName, byte[] RowVersion);
+    string? CancelNote, bool ApprovalHold, byte? RequiredApprovalLevel, long? ImportMessageId, DateTime? AdvanceReleasedAt, int CreatedBy, string CreatedByName,
+    byte[] RowVersion);
 
 public sealed record SalesOrderScheduleDto(long Id, short Seq, DateOnly RequestedDate, decimal Qty, decimal QtyBase, DateOnly? PromisedDate, bool IsPromiseManual,
     DateOnly? PromiseRiskDate, bool IsInReservationHorizon);
@@ -169,19 +170,21 @@ public sealed record OrderSave(long? Id, int TransactionTypeId, long? SourceQuot
 
 /// <summary>Setarile comenzilor ale firmei si conditiile clientului care nu sunt in EffectiveCustomerTerms (prioritatea, avansul cerut).</summary>
 public sealed record OrderSettings(bool ReserveOnConfirm, short ReservationExpiryDays, short ReservationHorizonDays, short PromiseHorizonDays, short PickLeadDays,
-    byte PromiseMode, byte DuplicateCustomerRefAction, bool RequiresCustomerOrderRef, byte CustomerReservationPriority, decimal? CustomerRequiredAdvancePct);
+    byte PromiseMode, byte DuplicateCustomerRefAction, bool RequiresCustomerOrderRef, byte CustomerReservationPriority, decimal? CustomerRequiredAdvancePct,
+    byte OrderConfirmationSendMode, bool AutoProformaOnAdvance, decimal NewCustomerAdvancePct, bool ImportAutoConfirm, decimal ImportPriceTolerancePct,
+    short ProformaDueDays, bool IsNewCustomer, int UnresolvedImportLines);
 
 /// <summary>Ce se scrie la confirmare (si la revizie) pe o livrare: data promisa, data de risc si semnul de orizont.</summary>
 public sealed record OrderSchedulePromise(long ScheduleId, DateOnly? PromisedDate, bool IsPromiseManual, DateOnly? PromiseRiskDate, bool IsInReservationHorizon);
 
 /// <summary>Rezultatul verificarilor de confirmare, scris de usp_SalesOrder_Confirm.</summary>
-public sealed record OrderConfirmWrite(string? Number, bool CreditHold, CreditHoldReason? CreditHoldReason, decimal AdvanceAmount, bool AdvanceHold,
+public sealed record OrderConfirmWrite(string? Number, bool CreditHold, CreditHoldReason? CreditHoldReason, decimal? AdvancePct, decimal AdvanceAmount, bool AdvanceHold,
     decimal ApprovedNetAmountRon, long? ApprovalSourceQuoteId, IReadOnlyList<OrderSchedulePromise> Schedules);
 
 /// <summary>Accesul la date al comenzilor (sales.usp_SalesOrder_*).</summary>
 public interface ISalesOrderStore
 {
-    Task<OrderSettings> LoadSettingsAsync(int companyId, int partnerId, CancellationToken ct);
+    Task<OrderSettings> LoadSettingsAsync(int companyId, int partnerId, CancellationToken ct, long? orderId = null);
 
     Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, OrderSave order, int userId, DateOnly today, CancellationToken ct);
 
@@ -208,6 +211,8 @@ public interface ISalesOrderStore
     Task<SalesOrderState> CancelAsync(int companyId, CancelSalesOrder cancel, int userId, CancellationToken ct);
 
     Task<SalesOrderState> SetCreditHoldAsync(int companyId, long id, bool hold, CreditHoldReason? reason, int userId, CancellationToken ct);
+
+    Task<SalesOrderState> ReleaseAdvanceAsync(int companyId, long id, string reason, byte[] rowVersion, int userId, CancellationToken ct);
 
     /// <summary>Comenzile confirmate cu livrari deschise intrate in orizont (RequestedDate pana la data data) si nemarcate inca.</summary>
     Task<IReadOnlyList<long>> HorizonCandidatesAsync(int companyId, DateOnly until, CancellationToken ct);

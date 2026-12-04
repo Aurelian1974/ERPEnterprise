@@ -6,12 +6,14 @@ CREATE OR ALTER PROCEDURE sales.usp_Quote_Revise
     @Lines      nvarchar(max),
     @Today      date,
     @RowVersion binary(8) = NULL,
+    @RequiredLevel tinyint = NULL,
+    @ExtraDays  smallint = 0,
     @UserId     int
 AS
 BEGIN
     -- Revizia ofertei (V3 3.7, 4.2–4.3): din Trimisa, din Pierduta inca valabila sau din Expirata cu o valabilitate noua de azi incolo (altfel 52201,
     -- 52200). Instantaneul versiunii inlocuite (antet, linii, livrari) intra in SalesDocumentRevision, apoi continutul nou, Revision + 1 si starea Aprobata,
-    -- de unde aplicatia o retrimite. Fara motiv: 52223. Lipsa (52020); versiune diferita (52017).
+    -- de unde aplicatia o retrimite; cu un nivel cerut (valoarea peste cea aprobata plus toleranta, V3 3.8), De aprobat si revizia marcata RequiredReapproval. Fara motiv: 52223. Lipsa (52020); versiune diferita (52017).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -51,13 +53,16 @@ BEGIN
     EXEC sales.usp_Quote_ApplyVersion @Id = @Id, @Header = @Header, @Lines = @Lines, @UserId = @UserId;
 
     DECLARE @NetAfter decimal(19,4) = (SELECT NetAmountRon FROM sales.SalesQuote WHERE Id = @Id);
-    INSERT INTO sales.SalesDocumentRevision (CompanyId, DocumentType, DocumentId, Revision, ChangedBy, Reason, SnapshotJson, NetAmountRonBefore, NetAmountRonAfter)
-    VALUES (@CompanyId, 1, @Id, @Revision + 1, @UserId, LTRIM(RTRIM(@Reason)), @Snapshot, @NetBefore, @NetAfter);
+    INSERT INTO sales.SalesDocumentRevision (CompanyId, DocumentType, DocumentId, Revision, ChangedBy, Reason, SnapshotJson, NetAmountRonBefore, NetAmountRonAfter,
+        RequiredReapproval)
+    VALUES (@CompanyId, 1, @Id, @Revision + 1, @UserId, LTRIM(RTRIM(@Reason)), @Snapshot, @NetBefore, @NetAfter, CASE WHEN @RequiredLevel IS NULL THEN 0 ELSE 1 END);
 
     UPDATE sales.SalesQuoteLine SET IsAccepted = NULL, AcceptedQty = NULL WHERE QuoteId = @Id AND IsAccepted IS NOT NULL;
-    UPDATE sales.SalesQuote SET Revision = @Revision + 1, AcceptedAt = NULL, AcceptedByContact = NULL, AcceptanceRef = NULL, AcceptanceRecordedBy = NULL, [Status] = 5, ApprovedAt = SYSUTCDATETIME(), ApprovedBy = @UserId, ApprovedNetAmountRon = MaxNetAmountRon,
+    UPDATE sales.SalesQuote SET Revision = @Revision + 1, AcceptedAt = NULL, AcceptedByContact = NULL, AcceptanceRef = NULL, AcceptanceRecordedBy = NULL, [Status] = 5, ApprovedAt = SYSUTCDATETIME(), ApprovedBy = @UserId, ApprovedNetAmountRon = CASE WHEN @RequiredLevel IS NULL THEN MaxNetAmountRon ELSE ApprovedNetAmountRon END,
         LostAt = NULL, LostReasonId = NULL, CompetitorName = NULL, CompetitorPriceNote = NULL, ExpiredAt = NULL
     WHERE Id = @Id;
+    IF @RequiredLevel IS NOT NULL
+        EXEC sales.usp_SalesApproval_Request @CompanyId = @CompanyId, @DocumentType = 1, @Id = @Id, @Level = @RequiredLevel, @ExtraDays = @ExtraDays, @UserId = @UserId;
     COMMIT;
     SELECT Id, Number, [Status], Revision, RowVersion FROM sales.SalesQuote WHERE Id = @Id;
 END;

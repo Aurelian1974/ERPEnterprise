@@ -88,6 +88,7 @@ builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, 
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Sales.Infrastructure.Events.InitializeCompanySales>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaAchitata, Erp.Sales.Infrastructure.Orders.RecheckCreditOnPayment>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.IncasareInregistrata, Erp.Sales.Infrastructure.Proformas.LinkProformaOnReceipt>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerModificat, Erp.Purchasing.Infrastructure.Events.DeactivateCatalogForPartner>();
 // Contarea documentelor Achizitiilor (02.04, A4 4.7): NIR-ul, NIR-ul de stornare si returul trimit TVA-ul nefacturat (si, fara Stocuri, marfa) la C2.
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRValidata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptEvents>();

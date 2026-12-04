@@ -189,8 +189,8 @@ internal sealed class DeleteQuoteHandler(IQuoteStore store, ICurrentContext cont
     }
 }
 
-internal sealed class SubmitQuoteHandler(IQuoteStore store, INumberSeriesService numbers, QuoteSender sender, ICurrentContext context,
-    IAuditScope audit, TimeProvider time) : ICommandHandler<SubmitQuote, QuoteState>
+internal sealed class SubmitQuoteHandler(IQuoteStore store, INumberSeriesService numbers, QuoteSender sender, Approvals.ApprovalPlanner approvals,
+    ICurrentContext context, IAuditScope audit, TimeProvider time) : ICommandHandler<SubmitQuote, QuoteState>
 {
     public async Task<QuoteState> Handle(SubmitQuote request, CancellationToken cancellationToken)
     {
@@ -205,10 +205,13 @@ internal sealed class SubmitQuoteHandler(IQuoteStore store, INumberSeriesService
                 choice: new NumberSeriesChoice(UserId: context.UserId)).ConfigureAwait(false)).Formatted;
         }
 
-        var state = await store.SubmitAsync(companyId, request.Id, number, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Sales.Quote", request.Id, new { state.Number, Status = state.Status.ToString() });
+        // Aprobarea pe valoare (V3 3.8): pe valoarea maxima a ofertei; fara nivel cerut, oferta e aprobata direct.
+        var (need, _) = await approvals.PlanAsync(SalesDocumentType.SalesQuote, quote.Header.PartnerId, quote.Header.PaymentTermDays, quote.Header.MaxNetAmountRon,
+            cancellationToken).ConfigureAwait(false);
+        var state = await store.SubmitAsync(companyId, request.Id, number, request.RowVersion, need, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Sales.Quote", request.Id, new { state.Number, Status = state.Status.ToString(), ApprovalLevel = need?.Level });
 
-        // Aprobata fara alt pas (V3.1: aprobarea pe valoare vine in V3.3): cu QuoteSendOnApproval si adresa de email, pleaca direct la client.
+        // Aprobata direct: cu QuoteSendOnApproval si adresa de email, pleaca la client.
         var send = (await store.LoadLineDataAsync(companyId, quote.Header.PartnerId, quote.Header.DocDate, [], cancellationToken).ConfigureAwait(false)).Settings.QuoteSendOnApproval;
         if (state.Status == QuoteStatus.Approved && send && !string.IsNullOrWhiteSpace(quote.Header.QuoteEmail) && context.HasPermission(SalesPermissions.QuoteSend))
         {
@@ -229,7 +232,8 @@ internal sealed class SendQuoteHandler(QuoteSender sender, IAuditScope audit) : 
     }
 }
 
-internal sealed class ReviseQuoteHandler(IQuoteStore store, QuoteBuilder builder, QuoteSender sender, ICurrentContext context, IAuditScope audit, TimeProvider time)
+internal sealed class ReviseQuoteHandler(IQuoteStore store, QuoteBuilder builder, QuoteSender sender, QuoteReservations reservations,
+    Approvals.ApprovalPlanner approvals, ICurrentContext context, IAuditScope audit, TimeProvider time)
     : ICommandHandler<ReviseQuote, QuoteState>
 {
     public async Task<QuoteState> Handle(ReviseQuote request, CancellationToken cancellationToken)
@@ -247,10 +251,27 @@ internal sealed class ReviseQuoteHandler(IQuoteStore store, QuoteBuilder builder
 
         var content = q with { Id = request.Id, Kind = h.Kind, DocDate = h.DocDate, WarehouseId = q.WarehouseId ?? h.WarehouseId, RowVersion = q.RowVersion ?? h.RowVersion };
         var build = await builder.BuildAsync(content, h.TransactionTypeId, previous, request.RecalculatePrices, cancellationToken).ConfigureAwait(false);
-        var state = await store.ReviseAsync(companyId, request.Id, request.Reason.Trim(), build.Quote, context.UserId, today, cancellationToken).ConfigureAwait(false);
+        // Reaprobarea (V3 3.8): valoarea maxima noua peste cea aprobata (valoarea maxima a versiunii trimise) plus toleranta, neacoperita de autor; oferta
+        // ramane De aprobat si nu se retrimite.
+        var (need, plan) = await approvals.PlanAsync(SalesDocumentType.SalesQuote, h.PartnerId, build.Quote.PaymentTermDays, build.Quote.Totals.MaxNetAmountRon,
+            cancellationToken).ConfigureAwait(false);
+        if (need is not null && !Approvals.ApprovalPlanner.OverTolerance(build.Quote.Totals.MaxNetAmountRon, h.MaxNetAmountRon, plan.ReapprovalTolerancePct))
+        {
+            need = null;
+        }
+
+        var state = await store.ReviseAsync(companyId, request.Id, request.Reason.Trim(), build.Quote, need, context.UserId, today, cancellationToken).ConfigureAwait(false);
         var kept = build.Quote.Lines.Select(l => l.LineNo).ToHashSet();
         var removed = previous.Lines.Where(l => l.Kind == QuoteLineKind.Item && !kept.Contains(l.LineNo)).Select(l => l.Id).ToList();
-        state = await sender.SendAsync(request.Id, null, null, state.RowVersion, removed, cancellationToken).ConfigureAwait(false);
+        if (need is null)
+        {
+            state = await sender.SendAsync(request.Id, null, null, state.RowVersion, removed, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            var pending = await store.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw QuoteErrors.NotFound();
+            await reservations.SyncAsync(pending, removed, cancellationToken).ConfigureAwait(false);
+        }
         audit.Describe("Sales.Quote", request.Id, new { request.Reason, state.Revision, build.Quote.Totals.NetAmountRon, request.RecalculatePrices });
         return state;
     }

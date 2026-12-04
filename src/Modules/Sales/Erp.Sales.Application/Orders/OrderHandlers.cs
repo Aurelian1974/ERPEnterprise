@@ -347,148 +347,17 @@ internal sealed class DeleteSalesOrderHandler(ISalesOrderStore store, IDocumentL
     }
 }
 
-/// <summary>Confirmarea comenzii (V3 3.5, 4.4), atomic in tranzactia comenzii (V3-A13).</summary>
-internal sealed class ConfirmSalesOrderHandler(ISalesOrderStore store, IQuoteStore quotes, QuoteReservations quoteReservations, ICustomerTermsProvider terms,
-    ICreditCheck credit, INumberSeriesService numbers, OrderPromises promises, OrderReservations reservations, IDocumentLinkService links, IOutbox outbox,
-    ICurrentContext context, IAuditScope audit, TimeProvider time) : ICommandHandler<ConfirmSalesOrder, SalesOrderConfirmation>
+/// <summary>Confirmarea comenzii (V3 3.5, 4.4): pipeline-ul din OrderConfirmer; cu aprobare pe valoare ceruta, comanda trece in De aprobat.</summary>
+internal sealed class ConfirmSalesOrderHandler(OrderConfirmer confirmer) : ICommandHandler<ConfirmSalesOrder, SalesOrderConfirmation>
 {
-    public async Task<SalesOrderConfirmation> Handle(ConfirmSalesOrder request, CancellationToken cancellationToken)
-    {
-        var companyId = context.CompanyId;
-        var today = SalesDays.Today(time);
-        var order = await store.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
-        var h = order.Header;
-        if (h.Status != SalesOrderStatus.Draft)
-        {
-            throw OrderErrors.Locked("Se confirmă doar o comandă în ciornă.");
-        }
-
-        var warnings = new List<string>();
-        var settings = await store.LoadSettingsAsync(companyId, h.PartnerId, cancellationToken).ConfigureAwait(false);
-        var data = await quotes.LoadLineDataAsync(companyId, h.PartnerId, h.DocDate, [], cancellationToken).ConfigureAwait(false);
-        if (data.Partner is not { IsCustomer: true })
-        {
-            throw new ErpException(ErpErrorKind.Conflict, "SALES_PARTNER_NOT_CUSTOMER", "Partenerul nu are rolul de client; comanda nu se poate confirma.");
-        }
-
-        var effective = await terms.GetEffectiveAsync(companyId, h.PartnerId, cancellationToken).ConfigureAwait(false);
-        if (effective.IsBlocked)
-        {
-            throw new ErpException(ErpErrorKind.Conflict, "SALES_CUSTOMER_BLOCKED", $"Clientul este blocat pentru comenzi noi: {effective.BlockReason}.");
-        }
-
-        if (h.CustomerOrderRef is null && settings.RequiresCustomerOrderRef)
-        {
-            throw new ErpException(ErpErrorKind.Conflict, "SALES_CUSTOMER_REF_REQUIRED", "Clientul cere referința comenzii lui; completați-o înainte de confirmare.");
-        }
-
-        if (h.CustomerOrderRef is { } reference && await store.CountCustomerRefAsync(companyId, h.PartnerId, reference, h.Id, cancellationToken).ConfigureAwait(false) > 0)
-        {
-            var message = $"Clientul are deja o comandă cu referința {reference}.";
-            if (settings.DuplicateCustomerRefAction == 2)
-            {
-                throw new ErpException(ErpErrorKind.Conflict, "SALES_CUSTOMER_REF_DUPLICATE", message);
-            }
-
-            warnings.Add(message);
-        }
-
-        var items = order.Lines.Where(l => l.Kind == QuoteLineKind.Item).ToList();
-        if (items.Count == 0)
-        {
-            throw new ErpException(ErpErrorKind.Validation, "SALES_LINE_QTY_INVALID", "Comanda nu are linii de articol.");
-        }
-
-        if (items.FirstOrDefault(l => l.UnitPrice is null) is { } unpriced)
-        {
-            throw new ErpException(ErpErrorKind.Conflict, "SALES_LINE_PRICE_MISSING", $"Linia {unpriced.LineNo} ({unpriced.VariantCode}) nu are preț.");
-        }
-
-        // Creditul (V1 4.3): comanda in ciorna nu e in expunere; deblocarea valabila se consuma aici.
-        var check = await credit.CheckAsync(companyId, new CreditCheckRequest(h.PartnerId, CreditCheckPoint.OrderConfirm, h.TotalAmountRon, false,
-            SalesDocumentTypes.Order, h.Id, true), cancellationToken).ConfigureAwait(false);
-        if (check.ErrorCode == "SALES_CUSTOMER_BLOCKED")
-        {
-            throw new ErpException(ErpErrorKind.Conflict, "SALES_CUSTOMER_BLOCKED", check.Reasons.FirstOrDefault() ?? "Clientul este blocat.");
-        }
-
-        var creditHold = check.Outcome == CreditCheckOutcome.Hold;
-        CreditHoldReason? holdReason = null;
-        if (creditHold)
-        {
-            holdReason = HoldReason(check.Exposure);
-            warnings.Add("Comanda rămâne oprită pentru credit: " + string.Join(" ", check.Reasons));
-        }
-        else if (check.Outcome == CreditCheckOutcome.Warning)
-        {
-            warnings.AddRange(check.Reasons);
-        }
-
-        // Avansul (V3 3.6): procentul comenzii; cu avans cerut, comanda asteapta incasarea lui (V3.3, proforma de avans).
-        var advanceAmount = Math.Round(h.TotalAmount * h.AdvancePct / 100m, 2, MidpointRounding.AwayFromZero);
-        var advanceHold = advanceAmount > 0;
-
-        var (scheduled, promiseWarnings) = await promises.CalculateAsync(order, settings, today, new Dictionary<long, decimal>(), cancellationToken).ConfigureAwait(false);
-        warnings.AddRange(promiseWarnings);
-
-        QuoteDetail? quote = null;
-        long? approvalQuote = null;
-        if (h.SourceQuoteId is { } quoteId)
-        {
-            quote = await quotes.GetAsync(companyId, quoteId, context.UserId, today, cancellationToken).ConfigureAwait(false);
-            if (quote is not null && h.NetAmountRon <= quote.Header.MaxNetAmountRon)
-            {
-                approvalQuote = quoteId;
-            }
-        }
-
-        var number = h.Number ?? (await numbers.NextAsync(companyId, SalesDocumentTypes.Order, h.DocDate, cancellationToken,
-            choice: new NumberSeriesChoice(UserId: context.UserId)).ConfigureAwait(false)).Formatted;
-        var state = await store.ConfirmAsync(companyId, h.Id, new OrderConfirmWrite(number, creditHold, holdReason, advanceAmount, advanceHold, h.NetAmountRon,
-            approvalQuote, scheduled), request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
-
-        if (quote is not null)
-        {
-            await links.ActivateAsync(OrderErrors.Ref(h.Id), cancellationToken).ConfigureAwait(false);
-            await CloseQuoteAsync(quote, order, today, cancellationToken).ConfigureAwait(false);
-        }
-
-        var confirmed = await store.GetAsync(companyId, h.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
-        await reservations.SyncAsync(confirmed, settings, today, [], cancellationToken).ConfigureAwait(false);
-        await outbox.EnqueueAsync(new ComandaVanzareConfirmata(h.Id, number, h.PartnerId, h.DeliveryPointId, h.WarehouseId, OrderEvents.Lines(confirmed), creditHold,
-            advanceHold) { CompanyId = companyId, CorrelationId = context.CorrelationId }, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Sales.Order", h.Id, new { Number = number, h.TotalAmountRon, CreditHold = creditHold, check.ReleaseId, AdvanceHold = advanceHold });
-        return new SalesOrderConfirmation(state.Id, state.Number, state.Status, state.Revision, state.RowVersion, creditHold, advanceHold, warnings);
-    }
-
-    internal static CreditHoldReason HoldReason(CreditExposure e)
-    {
-        var limit = e.CreditLimitAmount is { } l && e.TotalRon > l;
-        var overdue = e.OverdueBlockDays > 0 && e.MaxOverdueDays > e.OverdueBlockDays;
-        return limit && overdue ? CreditHoldReason.Both : overdue ? CreditHoldReason.Overdue : CreditHoldReason.Limit;
-    }
-
-    // Oferta trimisa devine acceptata prin comanda (liniile preluate, cu cantitatile comandate); rezervarea ei provizorie face loc celei ferme.
-    private async Task CloseQuoteAsync(QuoteDetail quote, SalesOrderDetail order, DateOnly today, CancellationToken ct)
-    {
-        if (quote.Header.Status == QuoteStatus.Sent)
-        {
-            var ordered = order.Lines.Where(l => l.QuoteLineId is not null).GroupBy(l => l.QuoteLineId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Qty ?? 0m));
-            var acceptance = new RecordQuoteAcceptance(quote.Header.Id, today, null, order.Header.CustomerOrderRef,
-                [.. quote.Lines.Where(l => l.Kind == QuoteLineKind.Item).Select(l => new QuoteAcceptanceLine(l.Id, ordered.ContainsKey(l.Id),
-                    ordered.TryGetValue(l.Id, out var q) ? q : null))], quote.Header.RowVersion);
-            var state = await quotes.AcceptAsync(context.CompanyId, acceptance, today, context.UserId, ct).ConfigureAwait(false);
-            await outbox.EnqueueAsync(new OfertaInchisa(quote.Header.Id, state.Number, QuoteOutcome.Accepted, null, null, quote.Header.NetAmountRon,
-                quote.Header.MaxNetAmountRon, null) { CompanyId = context.CompanyId, CorrelationId = context.CorrelationId }, ct).ConfigureAwait(false);
-        }
-
-        await quoteReservations.ReleaseAllAsync(quote, ct).ConfigureAwait(false);
-    }
+    public Task<SalesOrderConfirmation> Handle(ConfirmSalesOrder request, CancellationToken cancellationToken) =>
+        confirmer.ConfirmAsync(request.Id, request.RowVersion, false, cancellationToken);
 }
 
 /// <summary>Revizia comenzii confirmate (V3 3.7, 4.7).</summary>
 internal sealed class ReviseSalesOrderHandler(ISalesOrderStore store, OrderBuilder builder, OrderPromises promises, OrderReservations reservations,
-    IDocumentLinkService links, ICreditCheck credit, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    IDocumentLinkService links, ICreditCheck credit, Approvals.ApprovalPlanner approvals, Approvals.ISalesApprovalStore approvalStore, IOutbox outbox,
+    ICurrentContext context, IAuditScope audit, TimeProvider time)
     : ICommandHandler<ReviseSalesOrder, SalesOrderConfirmation>
 {
     public async Task<SalesOrderConfirmation> Handle(ReviseSalesOrder request, CancellationToken cancellationToken)
@@ -540,7 +409,7 @@ internal sealed class ReviseSalesOrderHandler(ISalesOrderStore store, OrderBuild
                 SalesDocumentTypes.Order, request.Id, true), cancellationToken).ConfigureAwait(false);
             if (check.Outcome == CreditCheckOutcome.Hold)
             {
-                state = await store.SetCreditHoldAsync(companyId, request.Id, true, ConfirmSalesOrderHandler.HoldReason(check.Exposure), context.UserId, cancellationToken)
+                state = await store.SetCreditHoldAsync(companyId, request.Id, true, OrderConfirmer.HoldReason(check.Exposure), context.UserId, cancellationToken)
                     .ConfigureAwait(false);
                 creditHold = true;
                 warnings.Add("Comanda revizuită rămâne oprită pentru credit: " + string.Join(" ", check.Reasons));
@@ -551,9 +420,21 @@ internal sealed class ReviseSalesOrderHandler(ISalesOrderStore store, OrderBuild
             }
         }
 
+        // Aprobarea pe valoare (V3 3.8): peste valoarea aprobata plus toleranta, daca autorul nu si-o acopera, comanda ramane confirmata dar oprita
+        // (ApprovalHold) pana la aprobare; rezervarile raman.
+        var (need, plan) = await approvals.PlanAsync(SalesDocumentType.SalesOrder, p.PartnerId, revised.Header.PaymentTermDays, revised.Header.NetAmountRon,
+            cancellationToken).ConfigureAwait(false);
+        if (plan.OrderValueApproval && need is not null
+            && Approvals.ApprovalPlanner.OverTolerance(revised.Header.NetAmountRon, p.ApprovedNetAmountRon, plan.ReapprovalTolerancePct))
+        {
+            await approvalStore.RequestAsync(companyId, SalesDocumentType.SalesOrder, request.Id, need, context.UserId, cancellationToken).ConfigureAwait(false);
+            warnings.Add($"Valoarea revizuită depășește valoarea aprobată; comanda așteaptă aprobarea de nivel {need.Level} înainte de livrare.");
+        }
+
         var final = await store.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
         await reservations.SyncAsync(final, settings, today, removed, cancellationToken).ConfigureAwait(false);
-        await OrderEvents.ModifiedAsync(outbox, context, final, "Revision", cancellationToken).ConfigureAwait(false);
+        await OrderEvents.ModifiedAsync(outbox, context, final, final.Header.ApprovalHold ? "RevisionPendingApproval" : "Revision", cancellationToken)
+            .ConfigureAwait(false);
         audit.Describe("Sales.Order", request.Id, new { request.Reason, final.Header.Revision, final.Header.NetAmountRon, Removed = removed.Count });
         return new SalesOrderConfirmation(final.Header.Id, final.Header.Number, final.Header.Status, final.Header.Revision, final.Header.RowVersion, creditHold,
             final.Header.AdvanceHold, warnings);
@@ -607,9 +488,12 @@ internal sealed class ReopenSalesOrderLineHandler(ISalesOrderStore store, OrderR
     }
 }
 
-/// <summary>Anularea (V3 4.8): ciorna libera; comanda confirmata doar fara documente in aval (52216). Rezervarile si legaturile cu oferta se elibereaza.</summary>
+/// <summary>
+/// Anularea (V3 4.8): ciorna libera; comanda confirmata doar fara documente in aval (52216). Rezervarile si legaturile cu oferta se elibereaza; clientul
+/// care a primit confirmarea pe email primeste instiintarea, iar proformele emise fara incasari se anuleaza (V3.3).
+/// </summary>
 internal sealed class CancelSalesOrderHandler(ISalesOrderStore store, OrderReservations reservations, IDocumentLinkService links, IOutbox outbox,
-    ICurrentContext context, IAuditScope audit, TimeProvider time) : ICommandHandler<CancelSalesOrder, SalesOrderState>
+    OrderConfirmationSender sender, Proformas.ProformaService proformas, ICurrentContext context, IAuditScope audit, TimeProvider time) : ICommandHandler<CancelSalesOrder, SalesOrderState>
 {
     public async Task<SalesOrderState> Handle(CancelSalesOrder request, CancellationToken cancellationToken)
     {
@@ -641,6 +525,10 @@ internal sealed class CancelSalesOrderHandler(ISalesOrderStore store, OrderReser
             var reason = await store.ReasonCodeAsync(companyId, request.ReasonId, cancellationToken).ConfigureAwait(false) ?? string.Empty;
             await outbox.EnqueueAsync(new ComandaVanzareAnulata(request.Id, order.Header.Number, [.. order.Lines.Select(l => l.Id)], reason)
                 { CompanyId = companyId, CorrelationId = context.CorrelationId }, cancellationToken).ConfigureAwait(false);
+
+            // V3.3: clientul care a primit confirmarea afla de anulare; proformele emise si neincasate ale comenzii se anuleaza.
+            await sender.NotifyCancelledAsync(order, string.IsNullOrWhiteSpace(request.Note) ? reason : request.Note, cancellationToken).ConfigureAwait(false);
+            await proformas.CancelOpenForOrderAsync(request.Id, $"Comanda {order.Header.Number} a fost anulată.", cancellationToken).ConfigureAwait(false);
         }
 
         audit.Describe("Sales.Order", request.Id, new { Cancelled = true, request.ReasonId, request.Note });

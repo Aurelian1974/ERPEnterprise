@@ -47,6 +47,16 @@ public static class SalesPermissions
     public const string OrderCancel = "Sales.Order.Cancel";
     public const string OrderCloseLine = "Sales.Order.CloseLine";
     public const string OrderPromiseOverride = "Sales.Order.PromiseOverride";
+
+    // V3.3: importul, avansul, aprobarea pe valoare si proformele (V3 8).
+    public const string OrderImport = "Sales.Order.Import";
+    public const string OrderReleaseAdvanceHold = "Sales.Order.ReleaseAdvanceHold";
+    public const string ApprovalValue = "Sales.Approval.Value";
+    public const string ProformaView = "Sales.Proforma.View";
+    public const string ProformaEdit = "Sales.Proforma.Edit";
+    public const string ProformaIssue = "Sales.Proforma.Issue";
+    public const string ProformaCancel = "Sales.Proforma.Cancel";
+    public const string ProformaLinkPayment = "Sales.Proforma.LinkPayment";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

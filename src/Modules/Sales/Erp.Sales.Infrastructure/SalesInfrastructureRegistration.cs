@@ -71,6 +71,22 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<ISalesOrderQueries>(sp => sp.GetRequiredService<Orders.SalesOrderDemand>());
         services.AddScoped<Erp.Inventory.Contracts.IProjectedFlowSource>(sp => sp.GetRequiredService<Orders.SalesOrderDemand>());
         services.AddTransient<Orders.ReserveHorizonJob>();
+        // V3.3: aprobarea pe valoare, confirmarea comenzii (si trimiterea ei), proforma, prognoza incasarilor si importul comenzilor.
+        services.AddScoped<Application.Approvals.ISalesApprovalStore, Approvals.SalesApprovalStore>();
+        services.AddScoped<Application.Approvals.ApprovalPlanner>();
+        services.AddScoped<Application.Orders.OrderConfirmer>();
+        services.AddScoped<Application.Orders.OrderConfirmationSender>();
+        services.AddScoped<Application.Orders.ISalesDocumentSendStore, Proformas.SalesDocumentSendStore>();
+        services.AddSingleton<Application.Orders.IOrderPrinter, Orders.OrderPrinter>();
+        services.AddScoped<Proformas.ProformaStore>();
+        services.AddScoped<Application.Proformas.ISalesProformaStore>(sp => sp.GetRequiredService<Proformas.ProformaStore>());
+        services.AddScoped<IProformaQueries>(sp => sp.GetRequiredService<Proformas.ProformaStore>());
+        services.AddScoped<Application.Proformas.ProformaService>();
+        services.AddSingleton<Application.Proformas.IProformaPrinter, Orders.ProformaPrinter>();
+        services.AddScoped<ISalesBacklogForecast, Proformas.SalesBacklogForecast>();
+        services.AddScoped<Application.Imports.IOrderImportStore, Imports.OrderImportStore>();
+        services.AddSingleton<Application.Imports.IOrderFileReader, Imports.OrderFileReader>();
+        services.AddScoped<Application.Imports.ImportOrderWriter>();
         return services;
     }
 }
@@ -80,7 +96,8 @@ public static class SalesInfrastructureRegistration
 /// V4 52350–52499, V5 52500–52699, V6 52700–52799, V7 52800–52899). 52001–52016 sunt cele din V1 7; 52017–52021 sunt adaugate la implementarea V1.1
 /// (concurenta, referinta invalida, date invalide, inexistent, cod duplicat). 52101–52120 sunt ale preturilor (V2 7); V2.1 le foloseste pe cele
 /// ale listelor si modificarilor, iar 52109–52115 si 52117 vin cu discounturile si aprobarile (V2.2). 52200–52225 sunt ale ofertelor si
-/// comenzilor (V3 7); 52226 (linie de oferta fara pret la iesirea din ciorna) e adaugat la implementarea V3.1.
+/// comenzilor (V3 7); 52226 (linie de oferta fara pret la iesirea din ciorna) e adaugat la implementarea V3.1, iar 52227 (nivelul aprobatorului nu acopera
+/// documentul) la V3.3.
 /// </summary>
 public sealed class SalesSqlErrors : ISqlErrorMap
 {
@@ -146,5 +163,6 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52224] = (ErpErrorKind.Forbidden, "SALES_TENTATIVE_NOT_ALLOWED"),
         [52225] = (ErpErrorKind.Validation, "SALES_IMPORT_PROFILE_INVALID"),
         [52226] = (ErpErrorKind.Conflict, "SALES_LINE_PRICE_MISSING"),
+        [52227] = (ErpErrorKind.Forbidden, "SALES_APPROVAL_LEVEL"),
     };
 }

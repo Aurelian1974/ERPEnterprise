@@ -56,6 +56,9 @@ BEGIN
             INSERT INTO sales.PriceList (CompanyId, Code, Name, Kind, CurrencyCode, PricesIncludeVat, RequiresApproval, ValidFrom, IsDefault, CreatedBy)
             VALUES (@CompanyId, N'BAZA', N'Prețuri de bază', 1, 'RON', 0, 1, DATEFROMPARTS(@Year, 1, 1), 1, @UserId);
 
+        -- Regulile implicite de aprobare pe valoare (V3 3.8), o singura data pe firma.
+        EXEC sales.usp_SalesApproval_DefaultRules @CompanyId = @CompanyId, @UserId = @UserId;
+
         IF @OwnTransaction = 1 COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

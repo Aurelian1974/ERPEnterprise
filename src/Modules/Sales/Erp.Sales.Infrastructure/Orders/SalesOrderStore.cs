@@ -12,9 +12,9 @@ namespace Erp.Sales.Infrastructure.Orders;
 /// <summary>Comenzile prin sales.usp_SalesOrder_* (V3 3.4–3.9): antetul si liniile ca JSON (totalurile le calculeaza aplicatia, SP-13).</summary>
 public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
 {
-    public async Task<OrderSettings> LoadSettingsAsync(int companyId, int partnerId, CancellationToken ct) =>
+    public async Task<OrderSettings> LoadSettingsAsync(int companyId, int partnerId, CancellationToken ct, long? orderId = null) =>
         await session.Connection.QuerySingleOrDefaultAsync<OrderSettings>(Command("sales.usp_SalesOrder_Settings",
-            new { CompanyId = companyId, PartnerId = partnerId == 0 ? (int?)null : partnerId }, ct)).ConfigureAwait(false)
+            new { CompanyId = companyId, PartnerId = partnerId == 0 ? (int?)null : partnerId, OrderId = orderId }, ct)).ConfigureAwait(false)
         ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_SETTINGS_INVALID", "Vânzările nu sunt inițializate pentru firmă.");
 
     public async Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, OrderSave order, int userId, DateOnly today, CancellationToken ct)
@@ -50,7 +50,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
             h.ReservationPriority, h.AdvancePct, h.AdvanceAmount, h.AdvanceHold, h.CreditHold, (CreditHoldReason?)h.CreditHoldReason, (SalesOrderStatus)h.Status,
             h.Revision, h.ListAmount, h.DiscountAmount, h.NetAmount, h.VatAmount, h.TotalAmount, h.NetAmountRon, h.TotalAmountRon, h.ApprovedNetAmountRon,
             h.ApprovalSourceQuoteId, h.ConfirmedAt, h.NoteToCustomer, h.NoteToWarehouse, h.InternalNote, h.ClosedAt, h.CancelledAt, h.CancelReasonId, h.CancelNote,
-            h.CreatedBy, h.CreatedByName, h.RowVersion);
+            h.ApprovalHold, h.RequiredApprovalLevel, h.ImportMessageId, h.AdvanceReleasedAt, h.CreatedBy, h.CreatedByName, h.RowVersion);
         var lineDtos = lines.Select(l => new SalesOrderLineDto(l.Id, l.LineNo, (QuoteLineKind)l.Kind, l.ItemVariantId, l.VariantCode, l.VariantName,
             l.IsStockable, l.UomId, l.UomCode, l.Qty, l.QtyBase, l.Description, l.ListPrice, l.UnitPrice, l.ManualDiscountPct, l.IsPriceOverridden, l.VatRateId,
             l.VatPercent, l.NetAmount, l.VatAmount, l.WarehouseId, l.QuoteLineId, l.CustomerItemCode, l.MinShelfLifeDays, l.ClosedQtyBase, l.ClosedReasonId,
@@ -78,7 +78,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
     public Task<SalesOrderState> ConfirmAsync(int companyId, long id, OrderConfirmWrite write, byte[] rowVersion, int userId, CancellationToken ct) =>
         State("sales.usp_SalesOrder_Confirm", new
         {
-            CompanyId = companyId, Id = id, write.Number, write.CreditHold, CreditHoldReason = (byte?)write.CreditHoldReason, write.AdvanceAmount,
+            CompanyId = companyId, Id = id, write.Number, write.CreditHold, CreditHoldReason = (byte?)write.CreditHoldReason, write.AdvancePct, write.AdvanceAmount,
             write.AdvanceHold, write.ApprovedNetAmountRon, write.ApprovalSourceQuoteId, Schedules = JsonSerializer.Serialize(write.Schedules),
             RowVersion = rowVersion, UserId = userId,
         }, ct);
@@ -88,6 +88,9 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
         {
             CompanyId = companyId, Id = id, Reason = reason, Header = Header(order), Lines = Lines(order), Today = Day(today), order.RowVersion, UserId = userId,
         }, ct);
+
+    public Task<SalesOrderState> ReleaseAdvanceAsync(int companyId, long id, string reason, byte[] rowVersion, int userId, CancellationToken ct) =>
+        State("sales.usp_SalesOrder_ReleaseAdvance", new { CompanyId = companyId, Id = id, Reason = reason, RowVersion = rowVersion, UserId = userId }, ct);
 
     public Task SetPromisesAsync(int companyId, long id, IReadOnlyList<OrderSchedulePromise> schedules, CancellationToken ct) =>
         schedules.Count == 0
@@ -162,7 +165,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
         bool CreditHold, byte? CreditHoldReason, byte Status, short Revision, decimal ListAmount, decimal DiscountAmount, decimal NetAmount, decimal VatAmount,
         decimal TotalAmount, decimal NetAmountRon, decimal TotalAmountRon, decimal? ApprovedNetAmountRon, long? ApprovalSourceQuoteId, DateTime? ConfirmedAt,
         string? NoteToCustomer, string? NoteToWarehouse, string? InternalNote, DateTime? ClosedAt, DateTime? CancelledAt, int? CancelReasonId, string? CancelNote,
-        int CreatedBy, string CreatedByName, byte[] RowVersion);
+        bool ApprovalHold, byte? RequiredApprovalLevel, long? ImportMessageId, DateTime? AdvanceReleasedAt, int CreatedBy, string CreatedByName, byte[] RowVersion);
 
     private sealed record LineRow(long Id, short LineNo, byte Kind, int? ItemVariantId, string? VariantCode, string? VariantName, bool IsStockable, int? UomId,
         string? UomCode, decimal? Qty, decimal? QtyBase, string? Description, decimal? ListPrice, decimal? UnitPrice, decimal ManualDiscountPct,

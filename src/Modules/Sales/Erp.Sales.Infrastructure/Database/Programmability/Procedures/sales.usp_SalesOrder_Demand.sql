@@ -37,6 +37,7 @@ BEGIN
         JOIN sales.SalesOrderLine AS l ON l.Id = x.LineId
         WHERE x.OpenQtyBase > 0 AND x.WarehouseId = @WarehouseId AND ISNULL(x.PromisedDate, x.RequestedDate) <= @PromisedUpTo
           AND (@PartnerId IS NULL OR o.PartnerId = @PartnerId)
+          AND o.ApprovalHold = 0 -- revizia peste valoarea aprobata asteapta aprobarea (V3.3), chiar si pentru cine vede semnele
           AND (@IncludeOnHold = 1 OR (o.CreditHold = 0 AND o.AdvanceHold = 0))
         ORDER BY o.ReservationPriority, ISNULL(x.PromisedDate, x.RequestedDate), o.Number, l.[LineNo];
     ELSE IF @Mode = 3

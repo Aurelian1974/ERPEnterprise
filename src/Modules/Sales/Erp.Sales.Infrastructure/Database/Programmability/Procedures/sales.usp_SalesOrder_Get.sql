@@ -19,7 +19,8 @@ BEGIN
            o.ShippingMethodId, o.Incoterm, o.IncotermPlace, o.WarehouseId, o.RequestedDate, o.AllowPartialDelivery, o.ReservationPriority, o.AdvancePct,
            o.AdvanceAmount, o.AdvanceHold, o.CreditHold, o.CreditHoldReason, o.[Status], o.Revision, o.ListAmount, o.DiscountAmount, o.NetAmount, o.VatAmount,
            o.TotalAmount, o.NetAmountRon, o.TotalAmountRon, o.ApprovedNetAmountRon, o.ApprovalSourceQuoteId, o.ConfirmedAt, o.NoteToCustomer, o.NoteToWarehouse,
-           o.InternalNote, o.ClosedAt, o.CancelledAt, o.CancelReasonId, o.CancelNote, o.CreatedBy, u.DisplayName AS CreatedByName, o.RowVersion
+           o.InternalNote, o.ClosedAt, o.CancelledAt, o.CancelReasonId, o.CancelNote, o.ApprovalHold,
+           o.RequiredApprovalLevel, o.ImportMessageId, o.AdvanceReleasedAt, o.CreatedBy, u.DisplayName AS CreatedByName, o.RowVersion
     FROM sales.SalesOrder AS o
     JOIN core.TransactionType AS tt ON tt.Id = o.TransactionTypeId
     JOIN core.Partner AS p ON p.Id = o.PartnerId

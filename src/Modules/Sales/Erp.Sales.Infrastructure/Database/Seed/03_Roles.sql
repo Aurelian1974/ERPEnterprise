@@ -11,7 +11,8 @@ USING (VALUES
     (N'TELESALES',          N'Telesales',            N'Comenzile clienților din portofoliu, preluate telefonic.'),
     (N'OPERATOR_FACTURARE', N'Operator facturare',   N'Emiterea facturilor; consultarea condițiilor și catalogul clienților.'),
     (N'CONTABIL_CLIENTI',   N'Contabil clienți',     N'Consultarea configurării Vânzărilor, expunerea și creditul clienților.'),
-    (N'OPERATOR_COMENZI',   N'Operator comenzi',     N'Comenzile tuturor clienților firmei: înregistrarea, confirmarea și închiderea liniilor.')
+    (N'OPERATOR_COMENZI',   N'Operator comenzi',     N'Comenzile tuturor clienților firmei: înregistrarea, confirmarea și închiderea liniilor.'),
+    (N'DIRECTOR_COMERCIAL', N'Director comercial',   N'Vânzările firmei, cu aprobarea ofertelor și comenzilor fără limită de valoare.')
 ) AS source (Code, Name, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR ISNULL(target.Description, N'') <> source.Description) THEN
@@ -24,6 +25,8 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
     SELECT N'ADMIN', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'Sales'
     UNION ALL
     SELECT N'SEF_VANZARI', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'Sales'
+    UNION ALL
+    SELECT N'DIRECTOR_COMERCIAL', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'Sales'
     UNION ALL
     SELECT N'AUDITOR', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'Sales' AND p.Code LIKE N'%.View'
     UNION ALL
@@ -97,7 +100,31 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'OPERATOR_COMENZI',   N'Sales.CustomerTerms.View'),
         (N'OPERATOR_COMENZI',   N'Sales.PriceList.View'),
         (N'OPERATOR_FACTURARE', N'Sales.Order.View'),
-        (N'CONTABIL_CLIENTI',   N'Sales.Order.View')
+        (N'CONTABIL_CLIENTI',   N'Sales.Order.View'),
+        -- V3.3: importul pentru operatorul de comenzi; proformele pentru facturare si pentru cei care vand (pe portofoliu); incasarile si eliberarea
+        -- avansului pentru contabilul de clienti.
+        (N'OPERATOR_COMENZI',   N'Sales.Order.Import'),
+        (N'OPERATOR_COMENZI',   N'Sales.Proforma.View'),
+        (N'OPERATOR_COMENZI',   N'Sales.Proforma.Edit'),
+        (N'OPERATOR_FACTURARE', N'Sales.Proforma.View'),
+        (N'OPERATOR_FACTURARE', N'Sales.Proforma.Edit'),
+        (N'OPERATOR_FACTURARE', N'Sales.Proforma.Issue'),
+        (N'OPERATOR_FACTURARE', N'Sales.Proforma.Cancel'),
+        (N'OPERATOR_FACTURARE', N'Sales.Proforma.LinkPayment'),
+        (N'KEY_ACCOUNT',        N'Sales.Proforma.View'),
+        (N'KEY_ACCOUNT',        N'Sales.Proforma.Edit'),
+        (N'KEY_ACCOUNT',        N'Sales.Proforma.Issue'),
+        (N'AGENT_VANZARI',      N'Sales.Proforma.View'),
+        (N'AGENT_VANZARI',      N'Sales.Proforma.Edit'),
+        (N'AGENT_VANZARI',      N'Sales.Proforma.Issue'),
+        (N'TELESALES',          N'Sales.Proforma.View'),
+        (N'TELESALES',          N'Sales.Proforma.Edit'),
+        (N'TELESALES',          N'Sales.Proforma.Issue'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Proforma.View'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Proforma.LinkPayment'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Order.ReleaseAdvanceHold'),
+        -- Aprobarea pe valoare: cei cu reguli de aprobare (nivelul real vine din sales.SalesApprovalRule).
+        (N'KEY_ACCOUNT',        N'Sales.Approval.Value')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

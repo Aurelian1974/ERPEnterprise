@@ -3,10 +3,13 @@ CREATE OR ALTER PROCEDURE sales.usp_Quote_Submit
     @Id         bigint,
     @Number     nvarchar(30) = NULL,
     @RowVersion binary(8),
+    @RequiredLevel tinyint = NULL,
+    @ExtraDays  smallint = 0,
     @UserId     int
 AS
 BEGIN
-    -- Scoate oferta din ciorna (V3 4.2): numarul din seria OV la prima iesire (pastrat la urmatoarele), Aprobata (aprobarea pe valoare vine in V3.3).
+    -- Scoate oferta din ciorna (V3 4.2): numarul din seria OV la prima iesire (pastrat la urmatoarele), Aprobata; cu un nivel de aprobare cerut (planul
+    -- aplicatiei, V3 3.8), De aprobat cu cererea in jurnal.
     -- Doar ciorna (52201); linii de articol fara pret (52226). Lipsa (52020); versiune diferita (52017).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -25,6 +28,12 @@ BEGIN
     IF @Old IS NULL AND NULLIF(@Number, N'') IS NULL
         THROW 52019, N'Lipsește numărul ofertei.', 1;
 
+    IF @RequiredLevel IS NOT NULL
+    BEGIN
+        UPDATE sales.SalesQuote SET Number = ISNULL(@Old, @Number), SubmittedAt = SYSUTCDATETIME(), SubmittedBy = @UserId WHERE Id = @Id;
+        EXEC sales.usp_SalesApproval_Request @CompanyId = @CompanyId, @DocumentType = 1, @Id = @Id, @Level = @RequiredLevel, @ExtraDays = @ExtraDays, @UserId = @UserId;
+    END
+    ELSE
     UPDATE sales.SalesQuote SET Number = ISNULL(@Old, @Number), [Status] = 5, SubmittedAt = SYSUTCDATETIME(), SubmittedBy = @UserId, ApprovedAt = SYSUTCDATETIME(),
         ApprovedBy = @UserId, ApprovedNetAmountRon = MaxNetAmountRon, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @Id;

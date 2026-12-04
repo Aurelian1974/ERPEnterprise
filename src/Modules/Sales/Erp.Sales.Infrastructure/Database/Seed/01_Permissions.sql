@@ -33,7 +33,15 @@ USING (VALUES
     (N'Sales.Order.Confirm',         N'Confirmarea comenzii (creditul, avansul, rezervarea și data promisă)'),
     (N'Sales.Order.Cancel',          N'Anularea comenzii'),
     (N'Sales.Order.CloseLine',       N'Închiderea manuală a restului unei linii și redeschiderea'),
-    (N'Sales.Order.PromiseOverride', N'Data promisă scrisă de mână, mai devreme decât calculul sau fără acoperire')
+    (N'Sales.Order.PromiseOverride', N'Data promisă scrisă de mână, mai devreme decât calculul sau fără acoperire'),
+    (N'Sales.Order.Import',          N'Importul comenzilor (Excel, CSV, UBL, EDIFACT) și rezolvarea liniilor nepotrivite'),
+    (N'Sales.Order.ReleaseAdvanceHold', N'Eliberarea comenzii oprite pentru avans, fără încasare, cu motiv'),
+    (N'Sales.Approval.Value',        N'Aprobarea ofertelor și comenzilor pe valoare, în limita nivelului'),
+    (N'Sales.Proforma.View',         N'Proformele către clienți'),
+    (N'Sales.Proforma.Edit',         N'Proformele: ciorna, din comandă sau ofertă, avansul'),
+    (N'Sales.Proforma.Issue',        N'Emiterea și trimiterea proformei'),
+    (N'Sales.Proforma.Cancel',       N'Anularea proformei'),
+    (N'Sales.Proforma.LinkPayment',  N'Legarea încasărilor de proformă')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

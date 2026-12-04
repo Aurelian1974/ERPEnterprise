@@ -82,8 +82,13 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("sales.usp_Quote_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 
-    public Task<QuoteState> SubmitAsync(int companyId, long id, string? number, byte[] rowVersion, int userId, CancellationToken ct) =>
-        State("sales.usp_Quote_Submit", new { CompanyId = companyId, Id = id, Number = number, RowVersion = rowVersion, UserId = userId }, ct);
+    public Task<QuoteState> SubmitAsync(int companyId, long id, string? number, byte[] rowVersion, Application.Approvals.ApprovalNeed? approval, int userId,
+        CancellationToken ct) =>
+        State("sales.usp_Quote_Submit", new
+        {
+            CompanyId = companyId, Id = id, Number = number, RowVersion = rowVersion, RequiredLevel = approval?.Level, ExtraDays = approval?.ExtraDays ?? 0,
+            UserId = userId,
+        }, ct);
 
     public Task<QuoteState> MarkSentAsync(int companyId, long id, SendChannel channel, string? recipient, int? attachmentId, DateOnly today, byte[]? rowVersion,
         int userId, CancellationToken ct) =>
@@ -93,10 +98,12 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
             UserId = userId,
         }, ct);
 
-    public Task<QuoteState> ReviseAsync(int companyId, long id, string reason, QuoteSave quote, int userId, DateOnly today, CancellationToken ct) =>
+    public Task<QuoteState> ReviseAsync(int companyId, long id, string reason, QuoteSave quote, Application.Approvals.ApprovalNeed? approval, int userId, DateOnly today,
+        CancellationToken ct) =>
         State("sales.usp_Quote_Revise", new
         {
-            CompanyId = companyId, Id = id, Reason = reason, Header = Header(quote), Lines = Lines(quote), Today = Day(today), quote.RowVersion, UserId = userId,
+            CompanyId = companyId, Id = id, Reason = reason, Header = Header(quote), Lines = Lines(quote), Today = Day(today), quote.RowVersion,
+            RequiredLevel = approval?.Level, ExtraDays = approval?.ExtraDays ?? 0, UserId = userId,
         }, ct);
 
     public Task<QuoteState> AcceptAsync(int companyId, RecordQuoteAcceptance a, DateOnly today, int userId, CancellationToken ct) =>

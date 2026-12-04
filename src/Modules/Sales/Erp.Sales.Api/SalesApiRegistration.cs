@@ -1,11 +1,14 @@
 using Erp.Sales.Application;
 using Erp.Sales.Application.Agents;
+using Erp.Sales.Application.Approvals;
 using Erp.Sales.Application.Catalog;
 using Erp.Sales.Application.Credit;
 using Erp.Sales.Application.Customers;
+using Erp.Sales.Application.Imports;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Pricing;
 using Erp.Sales.Application.Orders;
+using Erp.Sales.Application.Proformas;
 using Erp.Sales.Application.Quotes;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
@@ -29,6 +32,9 @@ public static class SalesApiRegistration
         MapPricing(sales);
         MapQuotes(sales);
         MapOrders(sales);
+        MapApprovals(sales);
+        MapProformas(sales);
+        MapImports(sales);
         return endpoints;
     }
 
@@ -258,6 +264,86 @@ public static class SalesApiRegistration
                 Results.Content(await sender.Send(new GetSalesOrderRevisionSnapshot(id, revision), ct).ConfigureAwait(false), "application/json"))
             .WithName("GetSalesOrderRevisionSnapshot").Produces(StatusCodes.Status200OK, contentType: "application/json")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/orders/{id:long}/send", (long id, SendOrderConfirmation body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("SendSalesOrderConfirmation").Saves<SalesOrderState>();
+        sales.MapGet("/orders/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var pdf = await sender.Send(new GetSalesOrderPdf(id), ct).ConfigureAwait(false);
+                return Results.File(pdf.Content, "application/pdf", pdf.FileName);
+            })
+            .WithName("GetSalesOrderPdf").Produces(StatusCodes.Status200OK, contentType: "application/pdf").ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/orders/{id:long}/sends", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSalesOrderSends(id), ct))
+            .WithName("GetSalesOrderSends").Produces<IReadOnlyList<SalesDocumentSendDto>>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/orders/{id:long}/release-advance", (long id, ReleaseAdvanceHold body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ReleaseSalesOrderAdvanceHold").Saves<SalesOrderState>();
+    }
+
+    // Aprobarea pe valoare a ofertelor si comenzilor (V3 3.10; macheta v3-06).
+    private static void MapApprovals(RouteGroupBuilder sales)
+    {
+        sales.MapPost("/approvals/decide", (DecideSalesApproval body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("DecideSalesApproval").Saves<ApprovalDecisionState>();
+        sales.MapGet("/approvals/history", (SalesDocumentType documentType, long id, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetSalesApprovalHistory(documentType, id), ct))
+            .WithName("GetSalesApprovalHistory").Produces<IReadOnlyList<ApprovalEntryDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/approval-rules", (byte? kind, ISender sender, CancellationToken ct) => sender.Send(new GetSalesApprovalRules(kind), ct))
+            .WithName("GetSalesApprovalRules").Produces<IReadOnlyList<ApprovalRuleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/approval-rules", (SaveSalesApprovalRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateSalesApprovalRule").Saves();
+        sales.MapPut("/approval-rules/{id:int}", (int id, SaveSalesApprovalRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateSalesApprovalRule").Saves();
+    }
+
+    // Proformele (V3 3.11; macheta v3-07).
+    private static void MapProformas(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/proformas", (ProformaStatus? status, int? partnerId, long? salesOrderId, string? search, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetProformas(status, partnerId, salesOrderId, search), ct))
+            .WithName("GetProformas").Produces<IReadOnlyList<ProformaRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/proformas/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetProforma(id), ct))
+            .WithName("GetProforma").Produces<ProformaDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/proformas", (SaveProforma body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateProforma").Saves<SalesDocumentSaved>();
+        sales.MapPut("/proformas/{id:long}", (long id, SaveProforma body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateProforma").Saves<SalesDocumentSaved>();
+        sales.MapPost("/proformas/{id:long}/issue", (long id, IssueProforma body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("IssueProforma").Saves<ProformaState>();
+        sales.MapPost("/proformas/{id:long}/send", (long id, SendProforma body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("SendProforma").Saves<ProformaState>();
+        sales.MapPost("/proformas/{id:long}/cancel", (long id, CancelProforma body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("CancelProforma").Saves<ProformaState>();
+        sales.MapPost("/proformas/{id:long}/payments", (long id, LinkProformaPayment body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("LinkProformaPayment").Saves<ProformaState>();
+        sales.MapPost("/proformas/{id:long}/payments/{paymentId:long}/unlink", (long id, long paymentId, ISender sender, CancellationToken ct) =>
+                sender.Send(new UnlinkProformaPayment(id, paymentId), ct))
+            .WithName("UnlinkProformaPayment").Saves<ProformaState>();
+        sales.MapGet("/proformas/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var pdf = await sender.Send(new GetProformaPdf(id), ct).ConfigureAwait(false);
+                return Results.File(pdf.Content, "application/pdf", pdf.FileName);
+            })
+            .WithName("GetProformaPdf").Produces(StatusCodes.Status200OK, contentType: "application/pdf").ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    // Importul comenzilor (V3 3.12; macheta v3-08). Fisierul vine in corp ca base64.
+    private static void MapImports(RouteGroupBuilder sales)
+    {
+        sales.MapPost("/order-imports", (ImportSalesOrders body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ImportSalesOrders").Saves<OrderImportResult>();
+        sales.MapGet("/order-imports", (DateOnly? from, ISender sender, CancellationToken ct) => sender.Send(new GetSalesOrderImports(from), ct))
+            .WithName("GetSalesOrderImports").Produces<IReadOnlyList<OrderImportRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/order-imports/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSalesOrderImport(id), ct))
+            .WithName("GetSalesOrderImport").Produces<OrderImportDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/order-import-lines/{id:long}/resolve", (long id, ResolveImportLine body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { ImportLineId = id }, ct))
+            .WithName("ResolveImportLine").Saves<OrderImportMessageDto>();
+        sales.MapGet("/order-import-profiles", (ISender sender, CancellationToken ct) => sender.Send(new GetOrderImportProfiles(), ct))
+            .WithName("GetOrderImportProfiles").Produces<IReadOnlyList<OrderImportProfileDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/order-import-profiles", (SaveOrderImportProfile body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateOrderImportProfile").Saves();
+        sales.MapPut("/order-import-profiles/{id:int}", (int id, SaveOrderImportProfile body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateOrderImportProfile").Saves();
     }
     private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder.Saves<SalesSaved>();
 

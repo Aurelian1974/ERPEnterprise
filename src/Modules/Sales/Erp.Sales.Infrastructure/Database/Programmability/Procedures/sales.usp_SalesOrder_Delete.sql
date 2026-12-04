@@ -20,6 +20,7 @@ BEGIN
 
     DELETE s FROM sales.SalesOrderSchedule AS s JOIN sales.SalesOrderLine AS l ON l.Id = s.LineId WHERE l.SalesOrderId = @Id;
     DELETE FROM sales.SalesOrderLine WHERE SalesOrderId = @Id;
+    UPDATE sales.SalesOrderImportMessage SET SalesOrderId = NULL WHERE SalesOrderId = @Id;
     DELETE FROM sales.SalesOrder WHERE Id = @Id;
     COMMIT;
 END;

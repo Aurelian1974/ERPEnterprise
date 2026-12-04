@@ -1,0 +1,70 @@
+CREATE OR ALTER PROCEDURE sales.usp_SalesApproval_Decide
+    @CompanyId    int,
+    @DocumentType tinyint,
+    @Id           bigint,
+    @Approve      bit,
+    @Comment      nvarchar(500) = NULL,
+    @RowVersion   binary(8),
+    @UserId       int
+AS
+BEGIN
+    -- Decizia de aprobare pe valoare (V3 3.8): documentul trebuie sa astepte aprobarea (52201); cel care a cerut-o nu decide (52116); aprobatorul are o
+    -- regula de nivel cel putin egal cu cel cerut (52227). Oferta aprobata trece in Aprobata (5) cu valoarea aprobata = valoarea maxima; respinsa revine
+    -- in ciorna. La comanda, aprobarea doar se jurnalizeaza si se marcheaza aici (ApprovedAt/By): confirmarea o face aplicatia; comanda confirmata cu
+    -- ApprovalHold se elibereaza cu valoarea noua. Respinsa: ciorna revine in ciorna, cea confirmata ramane oprita pana la o revizie noua.
+    -- Lipsa (52020); versiune diferita (52017).
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Plan TABLE (RequiredLevel tinyint NULL, OrderValueApproval bit, ReapprovalTolerancePct decimal(9,4), ApproverLevel tinyint NULL);
+    INSERT INTO @Plan EXEC sales.usp_SalesApproval_Plan @CompanyId = @CompanyId, @UserId = @UserId, @DocumentType = @DocumentType, @NetAmountRon = 0, @ExtraDays = 0;
+    DECLARE @ApproverLevel tinyint = (SELECT ApproverLevel FROM @Plan);
+
+    BEGIN TRANSACTION;
+
+    DECLARE @Status tinyint, @Current binary(8), @Required tinyint, @Revision smallint, @Net decimal(19,4), @Hold bit = 0;
+    IF @DocumentType = 1
+        SELECT @Status = [Status], @Current = RowVersion, @Required = RequiredApprovalLevel, @Revision = Revision, @Net = MaxNetAmountRon
+        FROM sales.SalesQuote WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
+    ELSE
+        SELECT @Status = [Status], @Current = RowVersion, @Required = RequiredApprovalLevel, @Revision = Revision, @Net = NetAmountRon, @Hold = ApprovalHold
+        FROM sales.SalesOrder WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
+    IF @Status IS NULL
+        THROW 52020, N'Documentul nu există în firmă.', 1;
+    IF @Current <> @RowVersion
+        THROW 52017, N'Documentul a fost schimbat de alt utilizator; reîncărcați datele.', 1;
+    IF NOT (@Status = 2 OR (@DocumentType = 2 AND @Status = 3 AND @Hold = 1))
+        THROW 52201, N'Documentul nu așteaptă aprobarea.', 1;
+
+    DECLARE @Requester int = (SELECT TOP (1) ActorId FROM sales.SalesApproval WHERE DocumentType = @DocumentType AND DocumentId = @Id AND [Action] = 1 ORDER BY Id DESC);
+    IF @Requester = @UserId
+        THROW 52116, N'Nu puteți aproba sau respinge propriul document.', 1;
+    IF @ApproverLevel IS NULL OR @ApproverLevel < ISNULL(@Required, 1)
+        THROW 52227, N'Nivelul dumneavoastră de aprobare nu acoperă valoarea documentului.', 1;
+
+    INSERT INTO sales.SalesApproval (CompanyId, DocumentType, DocumentId, Revision, RequiredLevel, [Action], NetAmountRon, Comment, ActorId)
+    VALUES (@CompanyId, @DocumentType, @Id, @Revision, ISNULL(@Required, 1), CASE WHEN @Approve = 1 THEN 2 ELSE 3 END, @Net, NULLIF(LTRIM(RTRIM(@Comment)), N''), @UserId);
+
+    IF @DocumentType = 1
+        UPDATE sales.SalesQuote
+        SET [Status] = CASE WHEN @Approve = 1 THEN 5 ELSE 1 END,
+            ApprovedAt = CASE WHEN @Approve = 1 THEN SYSUTCDATETIME() END, ApprovedBy = CASE WHEN @Approve = 1 THEN @UserId END,
+            ApprovedNetAmountRon = CASE WHEN @Approve = 1 THEN MaxNetAmountRon ELSE ApprovedNetAmountRon END,
+            RequiredApprovalLevel = CASE WHEN @Approve = 1 THEN RequiredApprovalLevel END, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id;
+    ELSE IF @Approve = 1
+        UPDATE sales.SalesOrder
+        SET ApprovedAt = SYSUTCDATETIME(), ApprovedBy = @UserId, ApprovalHold = 0,
+            ApprovedNetAmountRon = CASE WHEN @Status = 3 THEN NetAmountRon ELSE ApprovedNetAmountRon END, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id;
+    ELSE IF @Status = 2
+        UPDATE sales.SalesOrder SET [Status] = 1, RequiredApprovalLevel = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;
+    ELSE
+        UPDATE sales.SalesOrder SET ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;
+    COMMIT;
+
+    IF @DocumentType = 1
+        SELECT Id, Number, [Status], Revision, RowVersion FROM sales.SalesQuote WHERE Id = @Id;
+    ELSE
+        SELECT Id, Number, [Status], Revision, RowVersion FROM sales.SalesOrder WHERE Id = @Id;
+END;

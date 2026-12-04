@@ -821,3 +821,57 @@ Modulul 02.12 CRM ([README](../12-crm/README.md), părțile CR1–CR5) a fost do
 - **Teste**:
   - `PromiseCalculatorTests`: V3-A8.
   - `SalesOrderIntegrationTests`, cu un registru de stoc fals: V3-A7 (orizontul, `ExpiresAt`, jobul, cererea V3-A14 și fluxul proiectat, expunerea), V3-A15, V3-A6 (oprirea pentru restanță și ridicarea ei, avansul, liniile deschise), V3-A2 (prețul ofertei, acceptarea automată, legăturile), V3-A12 (revizia), V3-A11 (închiderea, redeschiderea, anularea, ștergerea).
+
+### V3.3 (04.12.2026) — aprobarea, proforma, importul, serverul
+
+- **Schema** (migrația `2026.12.141`):
+  - Setări noi pe `SalesSettings`: `OrderValueApproval` (1), `ReapprovalTolerancePct` (0), `ImportAutoConfirm` (1), `ImportPriceTolerancePct` (0,5), `OrderConfirmationSendMode` (1 manual, 2 automat la confirmare), `AutoProformaOnAdvance` (1), `NewCustomerAdvancePct` (0), `ProformaDueDays` (5). Ecranul lor vine cu V3.4.
+  - Tabele noi: `SalesApprovalRule`, `SalesApproval` (jurnal, doar adăugare), `SalesProforma`, `SalesProformaLine`, `SalesProformaPayment`, `OrderImportProfile`, `SalesOrderImport`, `SalesOrderImportMessage`, `SalesOrderImportLine`.
+  - Comanda primește `RequiredApprovalLevel`, `ApprovalHold`, `ApprovedAt/By`, eliberarea manuală a avansului (`AdvanceReleasedAt/By/Reason`) și `ImportMessageId`. Oferta primește `RequiredApprovalLevel`.
+  - Mesajul și linia importului nu au cheie străină spre comandă: ștergerea ciornei și schimbarea liniilor nu trebuie să depindă de import.
+- **Seed**:
+  - 8 permisiuni: `Sales.Order.Import`, `Sales.Order.ReleaseAdvanceHold`, `Sales.Approval.Value` și `Sales.Proforma.View/.Edit/.Issue/.Cancel/.LinkPayment`.
+  - Rolul nou `DIRECTOR_COMERCIAL` are toate permisiunile Vânzărilor.
+  - Regulile implicite ale fiecărei firme (`usp_SalesApproval_DefaultRules`, o singură dată, la `usp_SalesSettings_Ensure` sau din seed-ul `08_ApprovalRules.sql`):
+    - `AGENT_VANZARI` și `TELESALES`: nivelul 0, până la 30.000 lei, fără zile de plată în plus;
+    - `KEY_ACCOUNT`: nivelul 0, până la 150.000 lei;
+    - `SEF_VANZARI`: nivelul 1, până la 500.000 lei și 30 de zile în plus;
+    - `DIRECTOR_COMERCIAL`: nivelul 2, fără limită.
+- **Aprobarea pe valoare** (`usp_SalesApproval_Plan`, `ApprovalPlanner`):
+  - Autorul nu cere aprobare când o regulă a unuia dintre rolurile lui acoperă valoarea netă în lei și zilele de plată peste condițiile clientului. Fără reguli active nu se cere aprobare.
+  - Administratorul nu cere aprobare: rolul `ADMIN` sau utilizatorul de sistem (joburile, importul automat).
+  - Altfel, nivelul cerut este cel mai mic nivel (de la 1) cu o regulă care acoperă documentul, iar dacă nu există, cel mai mare nivel definit.
+  - Oferta se aprobă pe `MaxNetAmountRon` la ieșirea din ciornă. Comanda se aprobă la confirmare: rămâne în starea 2, fără număr. Comanda acoperită de oferta sursă (`ApprovalSourceQuoteId`) nu cere aprobare.
+  - Decizia (`DecideSalesApproval`, `Sales.Approval.Value`) nu o poate lua cel care a cerut (`52116`). Aprobatorul are nevoie de un nivel cel puțin egal cu cel cerut: codul nou **`52227` `SALES_APPROVAL_LEVEL`** (Forbidden). Aprobarea confirmă comanda sub numele aprobatorului; respingerea o întoarce în ciornă.
+  - Revizia peste `ReapprovalTolerancePct` față de valoarea aprobată cere din nou aprobare. Oferta revizuită nu se trimite până la aprobare. Comanda confirmată rămâne în starea 3, cu `ApprovalHold`: nu intră în cererea pentru dispoziții până la aprobare.
+  - Notificările către aprobatori lipsesc: Nucleul nu are încă serviciul de notificări.
+- **Confirmarea trimisă clientului**:
+  - `SendOrderConfirmation` trimite PDF-ul (QuestPDF, `OrderPrinter`) prin email (outbox) sau doar înregistrează trimiterea. Jurnalul e `SalesDocumentSend` (`DocumentType` 2), iar PDF-ul se atașează comenzii.
+  - Cu `OrderConfirmationSendMode` = 2 confirmarea pleacă automat când clientul are email și comanda nu e oprită pentru credit.
+  - Anularea comenzii trimite un email la ultima adresă care a primit confirmarea.
+- **Proforma** (`PF`, `ProformaService`, `ProformaPrinter`):
+  - Proforma integrală se face din comandă, din ofertă sau din linii scrise (`PF-MAN`). Proforma de avans se face din comandă sau din ofertă, cu procent sau cu sumă cu TVA.
+  - Repartizarea avansului pe cote (`AdvanceSplitter`, V3-A10): cu procent, rotunjit pe fiecare cotă; cu sumă, proporțional, ultima cotă primind restul.
+  - Avansurile unei surse nu depășesc totalul ei (`52219`). Proforma emisă nu se mai modifică (`52220`). Anularea se refuză cu încasări legate (`52221`); proforma plătită e blocată (`52201`).
+  - La confirmarea cu avans (cu `AutoProformaOnAdvance`) se creează ciorna proformei de avans; `NewCustomerAdvancePct` dă procentul pentru clientul fără comenzi confirmate.
+  - Emiterea publică `ProformaEmisa` (cu tipul) și trimite proforma când există email. Anularea comenzii anulează proformele ei fără încasări.
+  - **Legarea încasării**: consumatorul `IncasareInregistrata` (Worker) caută în detaliile liniei (`SettlementRef`) numărul unei proforme emise a aceluiași client și leagă suma (o singură dată pe linia încasării). Legarea manuală (`LinkProformaPayment`) și dezlegarea sunt pentru contabilul de clienți.
+  - Când proformele comenzii acoperă `AdvanceAmount`, `AdvanceHold` se ridică. `ReleaseAdvanceHold` îl ridică manual, cu motiv. Refuzul avizului cu `52222` vine cu V4.
+  - Pe proformă nu se tipăresc încă conturile bancare și proforma nu scrie legături de document.
+- **Prognoza** (`ISalesBacklogForecast`, `usp_SalesBacklog_Forecast`):
+  - Comenzile confirmate dau restul deschis cu TVA, minus proformele emise și plătite, la data promisă (sau cerută) + termenul de plată. `IsOnHold` = `CreditHold`.
+  - Proformele emise dau restul neplătit la scadență, cu `IsAdvance` pentru avansuri.
+- **Importul comenzilor** (`ImportSalesOrders`, `CV-IMP`):
+  - Formatele, în ordinea enumerării: 1 Excel (ClosedXML), 2 CSV (după profil: coloanele în JSON, separatorul, zecimala, formatul datei), 3 EDIFACT ORDERS D96A, 4 UBL 2.1 Order. XML-ul cu DTD se refuză. Fișierul vine în corpul cererii (base64) și nu se păstrează ca atașament.
+  - Clientul se caută după GLN-ul punctului de livrare, apoi după CUI (fără `RO`), apoi după GLN-ul cumpărătorului, apoi din profil.
+  - Referința dublă (în fișier sau în comenzile clientului) nu creează comanda: mesajul are starea „Dublură”.
+  - Liniile se potrivesc cu `CustomerMatcher`. Liniile probabile sau nepotrivite blochează confirmarea (`52212`) până la `ResolveImportLine`, care poate și învăța rândul în catalogul clientului.
+  - Cu `ImportAutoConfirm`, comanda cu toate liniile sigure și diferențele de preț în `ImportPriceTolerancePct` se confirmă imediat, sub utilizatorul care importă.
+- **API**:
+  - Comenzi: `/orders/{id}/send`, `/pdf`, `/sends`, `/release-advance`.
+  - Aprobare: `/approvals/decide`, `/approvals/history`, `/approval-rules`.
+  - Proforme: `/proformas` (listă, creare, modificare), `/{id}/issue`, `/send`, `/cancel`, `/payments`, `/payments/{paymentId}/unlink`, `/pdf`.
+  - Import: `/order-imports` (încărcare, listă, detaliu), `/order-import-lines/{id}/resolve`, `/order-import-profiles`.
+- **Teste**:
+  - `OrderImportParserTests` (CSV, UBL, EDIFACT) și `AdvanceSplitterTests` (V3-A10: 3.123,21 = 2.055,00 + 226,05 + 696,00 + 146,16).
+  - `SalesOrderFlowIntegrationTests`: V3-A5 (nivelul cerut, `52116`, `52227`, aprobarea care confirmă, respingerea), V3-A10 (proforma de avans, emiterea, încasarea care ridică `AdvanceHold`), V3-A14 (prognoza și rândul blocat), trimiterea confirmării, V3-A9 (importul cu dublura, `52212`, rezolvarea cu învățare).

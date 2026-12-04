@@ -228,12 +228,13 @@ public interface IQuoteStore
 
     Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct);
 
-    Task<QuoteState> SubmitAsync(int companyId, long id, string? number, byte[] rowVersion, int userId, CancellationToken ct);
+    Task<QuoteState> SubmitAsync(int companyId, long id, string? number, byte[] rowVersion, Approvals.ApprovalNeed? approval, int userId, CancellationToken ct);
 
     Task<QuoteState> MarkSentAsync(int companyId, long id, SendChannel channel, string? recipient, int? attachmentId, DateOnly today, byte[]? rowVersion, int userId,
         CancellationToken ct);
 
-    Task<QuoteState> ReviseAsync(int companyId, long id, string reason, QuoteSave quote, int userId, DateOnly today, CancellationToken ct);
+    Task<QuoteState> ReviseAsync(int companyId, long id, string reason, QuoteSave quote, Approvals.ApprovalNeed? approval, int userId, DateOnly today,
+        CancellationToken ct);
 
     Task<QuoteState> AcceptAsync(int companyId, RecordQuoteAcceptance acceptance, DateOnly today, int userId, CancellationToken ct);
 

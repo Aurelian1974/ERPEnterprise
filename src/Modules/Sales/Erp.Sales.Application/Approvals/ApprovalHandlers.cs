@@ -1,0 +1,56 @@
+using Erp.Core.Contracts;
+using Erp.Sales.Application.Orders;
+using Erp.Sales.Application.Quotes;
+using Erp.Sales.Contracts;
+
+namespace Erp.Sales.Application.Approvals;
+
+/// <summary>
+/// Decizia pe valoare (V3 3.8): jurnalul si starea in usp_SalesApproval_Decide; oferta aprobata pleaca la client cu QuoteSendOnApproval si adresa de
+/// email; comanda De aprobat aprobata se confirma (OrderConfirmer, fara un nou plan), cea confirmata si revizuita isi pierde ApprovalHold.
+/// </summary>
+internal sealed class DecideSalesApprovalHandler(ISalesApprovalStore store, IQuoteStore quotes, QuoteSender sender, ISalesOrderStore orders,
+    OrderConfirmer confirmer, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    : ICommandHandler<DecideSalesApproval, ApprovalDecisionState>
+{
+    public async Task<ApprovalDecisionState> Handle(DecideSalesApproval request, CancellationToken cancellationToken)
+    {
+        var companyId = context.CompanyId;
+        var today = SalesDays.Today(time);
+        if (request.DocumentType == SalesDocumentType.SalesQuote)
+        {
+            var quote = await quotes.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw QuoteErrors.NotFound();
+            var state = await store.DecideAsync(companyId, request, context.UserId, cancellationToken).ConfigureAwait(false);
+            audit.Describe("Sales.Quote", request.Id, new { request.Approve, request.Comment, quote.Header.MaxNetAmountRon });
+            if (request.Approve && !string.IsNullOrWhiteSpace(quote.Header.QuoteEmail))
+            {
+                var settings = (await quotes.LoadLineDataAsync(companyId, quote.Header.PartnerId, quote.Header.DocDate, [], cancellationToken).ConfigureAwait(false)).Settings;
+                if (settings.QuoteSendOnApproval)
+                {
+                    var sent = await sender.SendAsync(request.Id, SendChannel.Email, null, state.RowVersion, [], cancellationToken).ConfigureAwait(false);
+                    return new ApprovalDecisionState(sent.Id, sent.Number, (byte)sent.Status, sent.Revision, sent.RowVersion);
+                }
+            }
+
+            return state;
+        }
+
+        var order = await orders.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
+        var decided = await store.DecideAsync(companyId, request, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Sales.Order", request.Id, new { request.Approve, request.Comment, order.Header.NetAmountRon });
+        if (!request.Approve)
+        {
+            return decided;
+        }
+
+        if (order.Header.Status == SalesOrderStatus.PendingApproval)
+        {
+            var confirmed = await confirmer.ConfirmAsync(request.Id, decided.RowVersion, true, cancellationToken).ConfigureAwait(false);
+            return new ApprovalDecisionState(confirmed.Id, confirmed.Number, (byte)confirmed.Status, confirmed.Revision, confirmed.RowVersion);
+        }
+
+        var released = await orders.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
+        await OrderEvents.ModifiedAsync(outbox, context, released, "ApprovalReleased", cancellationToken).ConfigureAwait(false);
+        return decided;
+    }
+}
