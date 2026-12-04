@@ -55714,7 +55714,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PriceListLineDto"
+                    "$ref": "#/components/schemas/SalesPriceListLineDto"
                   }
                 }
               }
@@ -95860,6 +95860,159 @@
             "format": "int32"
           },
           "isUsed": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "SalesPriceListLineDto": {
+        "required": [
+          "id",
+          "priceListId",
+          "priceListCode",
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "itemId",
+          "itemCode",
+          "itemName",
+          "targetKind",
+          "minQty",
+          "price",
+          "minPrice",
+          "validFrom",
+          "validTo",
+          "isTemporary",
+          "priceChangeId",
+          "priceChangeNumber",
+          "reasonCodeId",
+          "reasonCode",
+          "notes",
+          "createdAt",
+          "createdByName",
+          "isInEffect",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "priceListId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priceListCode": {
+            "type": "string"
+          },
+          "itemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "variantName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "targetKind": {
+            "$ref": "#/components/schemas/PriceTargetKind"
+          },
+          "minQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          },
+          "minPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isTemporary": {
+            "type": "boolean"
+          },
+          "priceChangeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "priceChangeNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reasonCodeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reasonCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isInEffect": {
             "type": "boolean"
           },
           "rowVersion": {

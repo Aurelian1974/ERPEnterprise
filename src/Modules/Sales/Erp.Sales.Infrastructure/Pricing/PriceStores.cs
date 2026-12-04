@@ -48,13 +48,13 @@ public sealed class PriceListStore(IDbSession session) : IPriceListStore
         session.Connection.QuerySingleAsync<SalesSaved>(Command("sales.usp_PriceList_Assign",
             new { CompanyId = companyId, a.PartnerId, a.CustomerGroupId, a.PriceListId, UserId = userId }, ct));
 
-    public async Task<IReadOnlyList<PriceListLineDto>> ListLinesAsync(int companyId, GetPriceListLines q, DateOnly today, CancellationToken ct)
+    public async Task<IReadOnlyList<SalesPriceListLineDto>> ListLinesAsync(int companyId, GetPriceListLines q, DateOnly today, CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<LineRow>(Command("sales.usp_PriceListLine_List", new
         {
             CompanyId = companyId, q.PriceListId, q.ItemVariantId, q.ItemId, q.Search, View = (byte)q.View, Today = today.ToDateTime(TimeOnly.MinValue),
         }, ct)).ConfigureAwait(false);
-        return rows.Select(r => new PriceListLineDto(r.Id, r.PriceListId, r.PriceListCode, r.ItemVariantId, r.VariantCode, r.VariantName, r.ItemId, r.ItemCode,
+        return rows.Select(r => new SalesPriceListLineDto(r.Id, r.PriceListId, r.PriceListCode, r.ItemVariantId, r.VariantCode, r.VariantName, r.ItemId, r.ItemCode,
             r.ItemName, (PriceTargetKind)r.TargetKind, r.MinQty, r.Price, r.MinPrice, DateOnly.FromDateTime(r.ValidFrom), Dates.Of(r.ValidTo), r.IsTemporary,
             r.PriceChangeId, r.PriceChangeNumber, r.ReasonCodeId, r.ReasonCode, r.Notes, r.CreatedAt, r.CreatedByName, r.IsInEffect, r.RowVersion)).ToList();
     }

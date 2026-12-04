@@ -21831,6 +21831,46 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SalesPriceListLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            priceListId: number;
+            priceListCode: string;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            variantCode: null | string;
+            variantName: null | string;
+            /** Format: int32 */
+            itemId: number;
+            itemCode: string;
+            itemName: string;
+            targetKind: components["schemas"]["PriceTargetKind"];
+            /** Format: double */
+            minQty: number;
+            /** Format: double */
+            price: number;
+            /** Format: double */
+            minPrice: null | number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            isTemporary: boolean;
+            /** Format: int32 */
+            priceChangeId: null | number;
+            priceChangeNumber: null | string;
+            /** Format: int32 */
+            reasonCodeId: null | number;
+            reasonCode: null | string;
+            notes: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: null | string;
+            isInEffect: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SalesSaved: {
             /** Format: int32 */
             id: number;
@@ -69592,7 +69632,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PriceListLineDto"][];
+                    "application/json": components["schemas"]["SalesPriceListLineDto"][];
                 };
             };
             /** @description Forbidden */

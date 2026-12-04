@@ -15,6 +15,7 @@ import {
   releaseState, salesApi, salesKeys, useCreditReleases, useCustomerTerms, useExposure, usePaymentMethods, useSalesAgents, useSalesNomenclature, useSalesZones,
   type CreditRelease, type CustomerTermsDetail, type SaveCustomerTerms,
 } from './salesApi';
+import { pricingApi, pricingKeys, usePriceLists } from './pricingApi';
 
 const has = (user: CurrentUser, permission: string) => user.permissions.includes(permission);
 
@@ -53,6 +54,9 @@ export function CustomerTermsPanel({ partnerId, user }: { readonly partnerId: nu
       )}
       {canExposure && exposure.isError && <LoadError message={errorText(exposure.error)} onRetry={() => void exposure.refetch()} />}
       <TermsForm key={terms.data.rowVersion ?? 'new'} terms={terms.data} canManage={has(user, 'Sales.CustomerTerms.Manage')} canBlock={has(user, 'Sales.Customer.Block')} />
+      {terms.data.rowVersion != null && has(user, 'Sales.PriceList.View') && (
+        <PriceListSection partnerId={partnerId} currentId={terms.data.priceListId} currency={terms.data.currencyCode} canAssign={has(user, 'Sales.PriceList.Manage')} />
+      )}
       {terms.data.rowVersion != null && (
         <ReleasesSection partnerId={partnerId} releases={releases.data ?? []} loadError={releases.isError ? errorText(releases.error) : undefined}
           onRetry={() => void releases.refetch()} canRelease={has(user, 'Sales.Credit.Release')} />
@@ -402,5 +406,46 @@ function GrantForm({ partnerId, onDone, onSaved }: { readonly partnerId: number;
         <button type="submit" className="btn primary" disabled={invalid || (reason?.requiresNote === true && note.trim() === '')}>{t('sales.rel.grantSave')}</button>
       </div>
     </form>
+  );
+}
+
+/** Lista de prețuri a clientului (V2 3.1, precedența 3.5): lista atribuită în condiții și listele proprii ale clientului. */
+function PriceListSection({ partnerId, currentId, currency, canAssign }: {
+  readonly partnerId: number; readonly currentId: number | null; readonly currency: string; readonly canAssign: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const exclusive = useExclusive();
+  const lists = usePriceLists();
+  const own = usePriceLists(partnerId);
+  const [listId, setListId] = useState<number | null>(currentId);
+  const choices = (lists.data ?? []).filter((l) => (l.isActive && l.partnerId == null && l.currencyCode === currency) || l.id === currentId);
+  const ownLists = (own.data ?? []).filter((l) => l.partnerId === partnerId);
+  const save = exclusive(async () => {
+    try {
+      await pricingApi.assign(partnerId, null, listId);
+      await Promise.all([queryClient.invalidateQueries({ queryKey: salesKeys.terms(partnerId) }), queryClient.invalidateQueries({ queryKey: pricingKeys.all })]);
+      notify(t('common.saved'));
+    } catch (e) {
+      notify(errorText(e), 'error');
+    }
+  });
+  return (
+    <fieldset>
+      <legend>{t('sales.terms.priceList')}</legend>
+      <label className="setting-row">
+        <span>{t('sales.terms.priceListAssigned')}<span className="muted small"> · {t('sales.terms.priceListHelp')}</span></span>
+        <span className="actions">
+          <select className="cell-input" value={listId ?? ''} disabled={!canAssign} onChange={(e) => setListId(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">{t('sales.terms.priceListDefault')}</option>
+            {choices.map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
+          </select>
+          {canAssign && <button type="button" className="btn" disabled={listId === currentId} onClick={() => void save()}>{t('sales.pl.assign')}</button>}
+        </span>
+      </label>
+      {ownLists.length > 0 && (
+        <p className="muted small">{t('sales.terms.ownLists')}: {ownLists.map((l) => `${l.code} (${l.currencyCode}${l.isActive ? '' : ` · ${t('common.inactive')}`})`).join(', ')}</p>
+      )}
+    </fieldset>
   );
 }

@@ -160,6 +160,13 @@ function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; r
           {number('sales.cfg.reservationDays', 'sales.cfg.reservationDaysHelp', 'reservationExpiryDays', t('sales.unit.days'))}
           {number('sales.cfg.quoteValidity', 'sales.cfg.quoteValidityHelp', 'quoteValidityDays', t('sales.unit.days'))}
           {toggle('sales.cfg.orderRef', 'sales.cfg.orderRefHelp', 'requiresCustomerOrderRef')}
+          <label className="setting-row">
+            {head('sales.cfg.priceDate', 'sales.cfg.priceDateHelp')}
+            <select className="cell-input" value={draft.priceDateBasis ?? 1} disabled={!canSave} onChange={(e) => set({ priceDateBasis: Number(e.target.value) })}>
+              <option value={1}>{t('sales.cfg.priceDate.1')}</option>
+              <option value={2}>{t('sales.cfg.priceDate.2')}</option>
+            </select>
+          </label>
         </fieldset>
         <fieldset>
           <legend>{t('sales.cfg.credit')}</legend>

@@ -14,7 +14,7 @@ public sealed record PriceListDto(int Id, string Code, string Name, PriceListKin
     int ChildCount, bool IsUsed, byte[] RowVersion);
 
 /// <summary>O linie de lista, cu istoricul ei: cine a creat-o, din ce modificare vine, motivul si daca e in vigoare azi.</summary>
-public sealed record PriceListLineDto(long Id, int PriceListId, string PriceListCode, int? ItemVariantId, string? VariantCode, string? VariantName, int ItemId,
+public sealed record SalesPriceListLineDto(long Id, int PriceListId, string PriceListCode, int? ItemVariantId, string? VariantCode, string? VariantName, int ItemId,
     string ItemCode, string ItemName, PriceTargetKind TargetKind, decimal MinQty, decimal Price, decimal? MinPrice, DateOnly ValidFrom, DateOnly? ValidTo,
     bool IsTemporary, int? PriceChangeId, string? PriceChangeNumber, int? ReasonCodeId, string? ReasonCode, string? Notes, DateTime CreatedAt,
     string? CreatedByName, bool IsInEffect, byte[] RowVersion);
@@ -43,7 +43,7 @@ public interface IPriceListStore
 
     Task<SalesSaved> AssignAsync(int companyId, AssignPriceList assignment, int userId, CancellationToken ct);
 
-    Task<IReadOnlyList<PriceListLineDto>> ListLinesAsync(int companyId, GetPriceListLines query, DateOnly today, CancellationToken ct);
+    Task<IReadOnlyList<SalesPriceListLineDto>> ListLinesAsync(int companyId, GetPriceListLines query, DateOnly today, CancellationToken ct);
 
     Task<SavedPriceLine> SaveLineAsync(int companyId, SavePriceListLine line, bool delete, DateOnly today, int userId, CancellationToken ct);
 }
@@ -88,7 +88,7 @@ public sealed record AssignPriceList(int? PartnerId, int? CustomerGroupId, int? 
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.PriceListView)]
 public sealed record GetPriceListLines(int? PriceListId, int? ItemVariantId = null, int? ItemId = null, string? Search = null,
-    PriceLineView View = PriceLineView.CurrentAndFuture) : IQuery<IReadOnlyList<PriceListLineDto>>;
+    PriceLineView View = PriceLineView.CurrentAndFuture) : IQuery<IReadOnlyList<SalesPriceListLineDto>>;
 
 /// <summary>
 /// O linie scrisa direct (V2 3.1, regula 4), doar pe o lista fara aprobare; linia in vigoare nu se modifica (52105). La modificare (Id completat) raman
@@ -220,9 +220,9 @@ internal sealed class AssignPriceListHandler(IPriceListStore store, ICurrentCont
 }
 
 internal sealed class GetPriceListLinesHandler(IPriceListStore store, ICurrentContext context, TimeProvider time)
-    : IQueryHandler<GetPriceListLines, IReadOnlyList<PriceListLineDto>>
+    : IQueryHandler<GetPriceListLines, IReadOnlyList<SalesPriceListLineDto>>
 {
-    public Task<IReadOnlyList<PriceListLineDto>> Handle(GetPriceListLines request, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<SalesPriceListLineDto>> Handle(GetPriceListLines request, CancellationToken cancellationToken) =>
         store.ListLinesAsync(context.CompanyId, request, SalesDays.Today(time), cancellationToken);
 }
 

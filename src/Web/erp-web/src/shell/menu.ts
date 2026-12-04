@@ -175,6 +175,9 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'sales-customers', label: 'menu.salesCustomers', path: '/vanzari/clienti', module: 'Sales', permission: 'Sales.CustomerTerms.View' },
       { id: 'sales-catalog', label: 'menu.salesCatalog', path: '/vanzari/catalog-clienti', module: 'Sales', permission: 'Sales.CustomerTerms.View' },
       { id: 'sales-agents', label: 'menu.salesAgents', path: '/vanzari/agenti', module: 'Sales', permission: 'Sales.CustomerTerms.View' },
+      { id: 'sales-price-lists', label: 'menu.salesPriceLists', path: '/vanzari/preturi', module: 'Sales', permission: 'Sales.PriceList.View' },
+      { id: 'sales-price-changes', label: 'menu.salesPriceChanges', path: '/vanzari/modificari-pret', module: 'Sales', permission: 'Sales.PriceList.View' },
+      { id: 'sales-price-quote', label: 'menu.salesPriceQuote', path: '/vanzari/pret-articol', module: 'Sales', permission: 'Sales.PriceList.View' },
     ],
   },
   // Achizitii (02.04): ecranele se adauga pe masura ce pasii planului le livreaza (A1.4: furnizori; A3+: comenzi, receptii, facturi).

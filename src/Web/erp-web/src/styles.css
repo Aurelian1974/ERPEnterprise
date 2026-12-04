@@ -3933,3 +3933,63 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
   padding: 8px 12px;
   margin: 12px 0;
 }
+
+/* Vanzari V2.1: listele de preturi, modificarile de pret si pretul unui articol. */
+.sales-panel .toolbar .btn,
+.sales-panel .actions .btn,
+.sales-panel .card-head .btn {
+  white-space: nowrap;
+}
+
+.sales-panel .card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+.sales-panel .card-head .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sales-panel .node-form.inset {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.sales-panel .price-big {
+  margin: 8px 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.sales-panel .price-steps {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.sales-panel .price-steps li.current {
+  font-weight: 600;
+}
+
+.sales-panel .price-steps .pill,
+.sales-panel .form-title .pill {
+  margin-left: 8px;
+}
+
+.sales-panel .price-facts {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+}

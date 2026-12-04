@@ -141,7 +141,7 @@ public static class SalesApiRegistration
 
         sales.MapGet("/price-list-lines", (int? priceListId, int? itemVariantId, int? itemId, string? search, PriceLineView? view, ISender sender,
                 CancellationToken ct) => sender.Send(new GetPriceListLines(priceListId, itemVariantId, itemId, search, view ?? PriceLineView.CurrentAndFuture), ct))
-            .WithName("GetPriceListLines").Produces<IReadOnlyList<PriceListLineDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+            .WithName("GetPriceListLines").Produces<IReadOnlyList<SalesPriceListLineDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPost("/price-lists/{priceListId:int}/lines", (int priceListId, SavePriceListLine body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = null, PriceListId = priceListId }, ct))
             .WithName("CreatePriceListLine").Saves<SalesLineSaved>();
