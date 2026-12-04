@@ -10533,6 +10533,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/delivery-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesDeliverySettings"];
+        put: operations["SaveSalesDeliverySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/nomenclatures/{kind}": {
         parameters: {
             query?: never;
@@ -11925,6 +11941,518 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/delivery-notes/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DispatchDeliveryNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-notes/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmDeliveryNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-notes/{id}/transport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetDeliveryNoteTransport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-notes/uninvoiced": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetUninvoicedDeliveryNotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDeliveryOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDeliveryOrder"];
+        put: operations["SaveDeliveryOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateDeliveryOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteDeliveryOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReleaseDeliveryOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WithdrawDeliveryOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelDeliveryOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders/{id}/pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordDeliveryOrderPick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CompleteDeliveryOrderPicking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReopenDeliveryOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-orders/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateDeliveryNotesFromOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetVehicles"];
+        put?: never;
+        post: operations["CreateVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/vehicles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateVehicle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDeliveryPlans"];
+        put?: never;
+        post: operations["CreateDeliveryPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDeliveryPlan"];
+        put: operations["UpdateDeliveryPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-plans/{id}/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoadDeliveryPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-plans/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DispatchDeliveryPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-plans/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CompleteDeliveryPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/etransport/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetETransportRules"];
+        put?: never;
+        post: operations["CreateETransportRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/etransport/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateETransportRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-notes/{id}/etransport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetETransportDeclarations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-notes/{id}/etransport/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestETransportUit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/delivery-notes/{id}/etransport/uit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordETransportUit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/consignment/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConsignmentReports"];
+        put?: never;
+        post: operations["CreateConsignmentReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/consignment/reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConsignmentReport"];
+        put: operations["UpdateConsignmentReport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/consignment/reports/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateConsignmentReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/consignment/reports/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteConsignmentReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/consignment/stock/{warehouseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConsignmentStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/order-imports": {
         parameters: {
             query?: never;
@@ -13067,6 +13595,12 @@ export interface components {
             /** Format: date */
             periodTo: string;
         };
+        CancelDeliveryOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         CancelDepreciationProposal: {
             /** Format: int32 */
             id: number;
@@ -14186,6 +14720,18 @@ export interface components {
             amount: string;
         };
         CompensationStatus: number;
+        CompleteDeliveryOrderPicking: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CompleteDeliveryPlan: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         CompleteSettlement: {
             /** Format: int64 */
             id: number;
@@ -14199,6 +14745,18 @@ export interface components {
             lines: components["schemas"]["ConfirmLineInput"][];
         };
         ConfirmationStatus: number;
+        ConfirmDeliveryNote: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            deliveredAt: string;
+            receivedByName: null | string;
+            /** Format: int32 */
+            podAttachmentId: null | number;
+            lines: null | components["schemas"]["DeliveryReceiptInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
         ConfirmLineInput: {
             /** Format: int64 */
             lineId: number;
@@ -14246,6 +14804,89 @@ export interface components {
             itemVariantId: number;
             variantCode: string;
             variantName: string;
+        };
+        ConsignmentReportDetail: {
+            header: components["schemas"]["ConsignmentReportHeaderDto"];
+            lines: components["schemas"]["ConsignmentReportLineDto"][];
+        };
+        ConsignmentReportHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            consignmentWarehouseId: number;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            status: components["schemas"]["ConsignmentReportStatus"];
+            /** Format: uint8 */
+            source: number;
+            note: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ConsignmentReportLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNo: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            uomCode: string;
+            /** Format: double */
+            qtyBase: number;
+        };
+        ConsignmentReportLineInput: {
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: double */
+            qtyBase: number;
+        };
+        ConsignmentReportRow: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            consignmentWarehouseId: number;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            status: components["schemas"]["ConsignmentReportStatus"];
+            /** Format: uint8 */
+            source: number;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: double */
+            totalQtyBase: number;
+        };
+        ConsignmentReportStatus: number;
+        ConsignmentStockDto: {
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: double */
+            onHandQtyBase: number;
+            /** Format: double */
+            reportedQtyBase: number;
+            /** Format: double */
+            availableQtyBase: number;
         };
         ContextNodeDto: {
             /** Format: int32 */
@@ -15144,7 +15785,19 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        DeleteConsignmentReport: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         DeleteDeliveryNote: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeleteDeliveryOrder: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -15317,6 +15970,289 @@ export interface components {
             warnings: string[];
         };
         DeliveryNoteStatus: number;
+        DeliveryOrderDetail: {
+            header: components["schemas"]["DeliveryOrderHeaderDto"];
+            lines: components["schemas"]["DeliveryOrderLineDto"][];
+            picks: components["schemas"]["DeliveryOrderPickDto"][];
+        };
+        DeliveryOrderHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: date */
+            plannedDate: string;
+            /** Format: int64 */
+            deliveryPlanId: null | number;
+            deliveryPlanNumber: null | string;
+            /** Format: int32 */
+            assignedToUserId: null | number;
+            assignedToName: null | string;
+            /** Format: uint8 */
+            priority: number;
+            status: components["schemas"]["DeliveryOrderStatus"];
+            /** Format: int16 */
+            packagesCount: null | number;
+            /** Format: int16 */
+            palletsCount: null | number;
+            /** Format: double */
+            grossWeightKg: number;
+            /** Format: double */
+            volumeM3: null | number;
+            noteToWarehouse: null | string;
+            needsRework: boolean;
+            orderChanged: boolean;
+            /** Format: date-time */
+            releasedAt: null | string;
+            /** Format: date-time */
+            completedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            createdByName: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeliveryOrderLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNo: number;
+            /** Format: int64 */
+            salesOrderLineId: number;
+            /** Format: int64 */
+            salesOrderId: number;
+            salesOrderNumber: null | string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            isStockable: boolean;
+            uomCode: string;
+            /** Format: double */
+            qtyRequested: number;
+            /** Format: double */
+            qtyPicked: number;
+            /** Format: int32 */
+            differenceReasonId: null | number;
+            /** Format: int16 */
+            minShelfLifeDays: null | number;
+            /** Format: double */
+            grossWeightKg: number;
+            /** Format: double */
+            deliveredQtyBase: number;
+            /** Format: double */
+            draftNoteQtyBase: number;
+            /** Format: double */
+            toDeliverQtyBase?: number;
+        };
+        DeliveryOrderLineInput: {
+            /** Format: int64 */
+            salesOrderLineId: number;
+            /** Format: double */
+            qtyBase: number;
+        };
+        DeliveryOrderPickDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int32 */
+            lotId: null | number;
+            /** Format: int32 */
+            serialId: null | number;
+            lotCode: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: double */
+            qtyProposed: number;
+            /** Format: double */
+            qtyPicked: null | number;
+            /** Format: uint8 */
+            lotOverrideReason: null | number;
+            /** Format: int32 */
+            pickedBy: null | number;
+            /** Format: date-time */
+            pickedAt: null | string;
+            /** Format: double */
+            deliveredQtyBase: number;
+            /** Format: double */
+            heldQtyBase?: number;
+        };
+        DeliveryOrderRow: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date */
+            plannedDate: string;
+            /** Format: int64 */
+            deliveryPlanId: null | number;
+            /** Format: int32 */
+            assignedToUserId: null | number;
+            assignedToName: null | string;
+            /** Format: uint8 */
+            priority: number;
+            status: components["schemas"]["DeliveryOrderStatus"];
+            needsRework: boolean;
+            orderChanged: boolean;
+            /** Format: double */
+            grossWeightKg: number;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: int32 */
+            customerCount: number;
+            /** Format: double */
+            qtyRequested: number;
+            /** Format: double */
+            qtyPicked: number;
+        };
+        DeliveryOrderStatus: number;
+        DeliveryPickInput: {
+            /** Format: int32 */
+            lotId: null | number;
+            /** Format: int32 */
+            serialId: null | number;
+            lotCode: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: double */
+            qtyPicked: number;
+            /** Format: uint8 */
+            lotOverrideReason: null | number;
+        };
+        DeliveryPickLineInput: {
+            /** Format: int64 */
+            lineId: number;
+            picks: components["schemas"]["DeliveryPickInput"][];
+            /** Format: int32 */
+            differenceReasonId: null | number;
+        };
+        DeliveryPlanDetail: {
+            header: components["schemas"]["DeliveryPlanHeaderDto"];
+            stops: components["schemas"]["DeliveryPlanStopDto"][];
+            notes: components["schemas"]["DeliveryPlanNoteDto"][];
+            deliveryOrders: components["schemas"]["DeliveryPlanOrderDto"][];
+        };
+        DeliveryPlanHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: date */
+            planDate: string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            vehicleId: null | number;
+            plateNo: null | string;
+            /** Format: double */
+            capacityKg: null | number;
+            strictCapacity: null | boolean;
+            /** Format: int32 */
+            driverUserId: null | number;
+            driverName: null | string;
+            /** Format: int32 */
+            carrierPartnerId: null | number;
+            trailerNo: null | string;
+            status: components["schemas"]["DeliveryPlanStatus"];
+            /** Format: double */
+            totalGrossWeightKg: number;
+            /** Format: double */
+            totalValueRon: number;
+            note: null | string;
+            /** Format: date-time */
+            dispatchedAt: null | string;
+            /** Format: date-time */
+            completedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            overCapacity?: boolean;
+        };
+        DeliveryPlanNoteDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: int64 */
+            deliveryPlanStopId: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            status: components["schemas"]["DeliveryNoteStatus"];
+            /** Format: double */
+            grossWeightKg: number;
+            /** Format: double */
+            totalAmountRon: number;
+            /** Format: uint8 */
+            eTransportStatus: number;
+            uit: null | string;
+            /** Format: date */
+            uitValidUntil: null | string;
+            vehicleNo: null | string;
+        };
+        DeliveryPlanOrderDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            status: components["schemas"]["DeliveryOrderStatus"];
+            /** Format: double */
+            grossWeightKg: number;
+        };
+        DeliveryPlanRow: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: date */
+            planDate: string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            vehicleId: null | number;
+            plateNo: null | string;
+            /** Format: double */
+            capacityKg: null | number;
+            driverName: null | string;
+            status: components["schemas"]["DeliveryPlanStatus"];
+            /** Format: double */
+            totalGrossWeightKg: number;
+            /** Format: double */
+            totalValueRon: number;
+            /** Format: int32 */
+            stopCount: number;
+            /** Format: int32 */
+            noteCount: number;
+        };
+        DeliveryPlanStatus: number;
+        DeliveryPlanStopDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            seq: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            /** Format: date-time */
+            arrivedAt: null | string;
+            /** Format: date-time */
+            deliveredAt: null | string;
+        };
         DeliveryPointDto: {
             /** Format: int32 */
             id: null | number;
@@ -15346,6 +16282,14 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: null | string;
+        };
+        DeliveryReceiptInput: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: double */
+            receivedQtyBase: number;
+            /** Format: int32 */
+            reasonId: null | number;
         };
         DeliveryTermDto: {
             code: string;
@@ -15554,6 +16498,20 @@ export interface components {
             notes: null | string;
         };
         DiscrepancyKind: number;
+        DispatchDeliveryNote: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            dispatchAt?: null | string;
+        };
+        DispatchDeliveryPlan: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: date-time */
+            dispatchAt?: null | string;
+        };
         DocumentRef: {
             module: string;
             documentType: string;
@@ -15746,6 +16704,64 @@ export interface components {
         };
         EntrySourceKind: number;
         EstimatedPriceSource: number;
+        ETransportDeclarationRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            seq: number;
+            /** Format: int32 */
+            ruleId: null | number;
+            ruleCode: null | string;
+            operationTypeCode: string;
+            operationTypeName: string;
+            purposeCode: string;
+            purposeName: string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: uuid */
+            requestId: null | string;
+            uit: null | string;
+            /** Format: date */
+            uitValidUntil: null | string;
+            errors: null | string;
+            vehicleNo: null | string;
+            trailerNo: null | string;
+            /** Format: date */
+            transportDate: string;
+            /** Format: double */
+            grossWeightKg: number;
+            /** Format: double */
+            valueRon: number;
+            /** Format: date-time */
+            submittedAt: null | string;
+            /** Format: date-time */
+            respondedAt: null | string;
+        };
+        ETransportRuleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            companyId: null | number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            scope: number;
+            cnCodePrefixes: null | string;
+            /** Format: double */
+            minGrossWeightKg: number;
+            /** Format: double */
+            minValueRon: number;
+            /** Format: uint8 */
+            thresholdBasis: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            isActive: boolean;
+            isSystem: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
         EvaluationActionDto: {
             /** Format: int64 */
             id: number;
@@ -16398,6 +17414,24 @@ export interface components {
         GenerateDeliveryNote: {
             /** Format: date */
             docDate?: null | string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            picks: components["schemas"]["GenerationPick"][];
+        };
+        GenerateDeliveryNotesFromOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            transactionTypeId?: null | number;
+            /** Format: date */
+            docDate?: null | string;
+        };
+        GenerateDeliveryOrder: {
+            /** Format: date */
+            plannedDate?: null | string;
+            /** Format: int32 */
+            assignedToUserId?: null | number;
+            noteToWarehouse?: null | string;
             /** Format: int32 */
             transactionTypeId: number;
             picks: components["schemas"]["GenerationPick"][];
@@ -18294,6 +19328,12 @@ export interface components {
             amountRon: number;
         };
         LinkState: number;
+        LoadDeliveryPlan: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         LocationLevelDto: {
             /** Format: int32 */
             id: number;
@@ -22610,6 +23650,20 @@ export interface components {
             isZeroConfirmed: boolean;
             binCode: null | string;
         };
+        RecordDeliveryOrderPick: {
+            /** Format: int64 */
+            id: number;
+            lines: components["schemas"]["DeliveryPickLineInput"][];
+        };
+        RecordETransportUit: {
+            /** Format: int64 */
+            deliveryNoteId: number;
+            uit: string;
+            /** Format: date */
+            validUntil: string;
+            /** Format: date */
+            transportDate?: null | string;
+        };
         RecordQuoteAcceptance: {
             /** Format: int64 */
             id: number;
@@ -22693,6 +23747,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ReleaseDeliveryOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         RememberMatchingRule: {
             /** Format: int64 */
             bankStatementLineId: number;
@@ -22715,6 +23775,12 @@ export interface components {
             reason: string;
             /** Format: date */
             accountingDate?: string;
+        };
+        ReopenDeliveryOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         ReopenPeriod: {
             /** Format: int32 */
@@ -22857,6 +23923,12 @@ export interface components {
             partnerId: null | number;
             /** Format: int32 */
             costCenterId: null | number;
+        };
+        RequestETransportUit: {
+            /** Format: int64 */
+            deliveryNoteId: number;
+            /** Format: date */
+            transportDate?: null | string;
         };
         RequestRecount: {
             /** Format: int64 */
@@ -23479,6 +24551,24 @@ export interface components {
             /** Format: uint8 */
             level: number;
         };
+        SalesDeliverySettingsDto: {
+            /** Format: uint8 */
+            pickingDocument: number;
+            /** Format: uint8 */
+            shortPickAction: number;
+            trackDispatchAndPod: boolean;
+            podRequiredForInvoice: boolean;
+            /** Format: uint8 */
+            eTransportCheck: number;
+            /** Format: uint8 */
+            eTransportRequestAt: number;
+            /** Format: double */
+            underDeliveryAutoClosePct: number;
+            /** Format: int16 */
+            uninvoicedDeliveryAlertDays: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SalesDocumentSaved: {
             /** Format: int64 */
             id: number;
@@ -23738,6 +24828,8 @@ export interface components {
             reversedQtyBase: number;
             /** Format: double */
             draftDeliveryQtyBase: number;
+            /** Format: double */
+            preparingQtyBase: number;
             schedules: components["schemas"]["SalesOrderScheduleDto"][];
             /** Format: double */
             openQtyBase?: number;
@@ -24353,6 +25445,26 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveConsignmentReport: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            consignmentWarehouseId: number;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: uint8 */
+            source: number;
+            note: null | string;
+            lines: components["schemas"]["ConsignmentReportLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveCustomerItem: {
             /** Format: int32 */
             id: null | number;
@@ -24528,6 +25640,51 @@ export interface components {
             lines: components["schemas"]["DeliveryNoteLineInput"][];
             /** Format: byte */
             rowVersion: null | string;
+            /** Format: int32 */
+            consignmentWarehouseId?: null | number;
+        };
+        SaveDeliveryOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            plannedDate: string;
+            /** Format: int32 */
+            assignedToUserId: null | number;
+            /** Format: uint8 */
+            priority: null | number;
+            /** Format: int16 */
+            packagesCount: null | number;
+            /** Format: int16 */
+            palletsCount: null | number;
+            /** Format: double */
+            grossWeightKg: null | number;
+            /** Format: double */
+            volumeM3: null | number;
+            noteToWarehouse: null | string;
+            lines: null | components["schemas"]["DeliveryOrderLineInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SaveDeliveryPlan: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: date */
+            planDate: string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            vehicleId: null | number;
+            /** Format: int32 */
+            driverUserId: null | number;
+            driverName: null | string;
+            /** Format: int32 */
+            carrierPartnerId: null | number;
+            trailerNo: null | string;
+            note: null | string;
+            noteIds: number[];
+            deliveryOrderIds: null | number[];
+            /** Format: byte */
+            rowVersion: null | string;
         };
         SaveDeliveryPoint: {
             /** Format: int32 */
@@ -24643,6 +25800,28 @@ export interface components {
             hireDate: null | string;
             /** Format: date */
             leaveDate: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveETransportRule: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            scope: number;
+            cnCodePrefixes: null | string;
+            /** Format: double */
+            minGrossWeightKg: number;
+            /** Format: double */
+            minValueRon: number;
+            /** Format: uint8 */
+            thresholdBasis: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
             isActive: boolean;
             /** Format: byte */
             rowVersion: null | string;
@@ -25989,6 +27168,20 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveSalesDeliverySettings: {
+            /** Format: uint8 */
+            pickingDocument: number;
+            /** Format: uint8 */
+            shortPickAction: number;
+            trackDispatchAndPod: boolean;
+            podRequiredForInvoice: boolean;
+            /** Format: uint8 */
+            eTransportCheck: number;
+            /** Format: uint8 */
+            eTransportRequestAt: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveSalesDocumentSettings: {
             /** Format: int16 */
             quoteValidityDays: number;
@@ -26595,6 +27788,21 @@ export interface components {
         SaveVatRates: {
             rows: components["schemas"]["VatRateInput"][];
         };
+        SaveVehicle: {
+            /** Format: int32 */
+            id: null | number;
+            plateNo: string;
+            name: null | string;
+            /** Format: double */
+            capacityKg: null | number;
+            /** Format: double */
+            capacityM3: null | number;
+            defaultTrailerNo: null | string;
+            strictCapacity: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveWarehouse: {
             /** Format: int32 */
             id: null | number;
@@ -26768,6 +27976,19 @@ export interface components {
         };
         SetCurrencyActiveBody: {
             isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SetDeliveryNoteTransport: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            carrierPartnerId: null | number;
+            vehicleNo: null | string;
+            trailerNo: null | string;
+            driverName: null | string;
+            delegateName: null | string;
+            delegateIdDocument: null | string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -28830,6 +30051,32 @@ export interface components {
             allocationId: number;
             reason: string;
         };
+        UninvoicedDeliveryDto: {
+            /** Format: int64 */
+            deliveryNoteId: number;
+            number: string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: date-time */
+            deliveredAt: null | string;
+            /** Format: int32 */
+            ageDays: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            /** Format: double */
+            totalAmountRon: number;
+            /** Format: date */
+            legalDeadline: string;
+            /** Format: uint8 */
+            alertKind: number;
+        };
         UnitOfMeasureDto: {
             /** Format: int32 */
             id: number;
@@ -29129,6 +30376,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ValidateConsignmentReport: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ValidateDeliveryNote: {
             /** Format: int64 */
             id: number;
@@ -29286,6 +30539,21 @@ export interface components {
             validTo: null | string;
             /** Format: byte */
             rowVersion: null | string;
+        };
+        VehicleDto: {
+            /** Format: int32 */
+            id: number;
+            plateNo: string;
+            name: null | string;
+            /** Format: double */
+            capacityKg: null | number;
+            /** Format: double */
+            capacityM3: null | number;
+            defaultTrailerNo: null | string;
+            strictCapacity: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
         };
         VerifyTaxReturn: {
             /** Format: int32 */
@@ -29463,6 +30731,12 @@ export interface components {
             lookups: components["schemas"]["WarehouseLookupsDto"];
         };
         WarehousePurpose: number;
+        WithdrawDeliveryOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         WithdrawPaymentProposal: {
             /** Format: int32 */
             id: number;
@@ -70328,6 +71602,95 @@ export interface operations {
             };
         };
     };
+    GetSalesDeliverySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDeliverySettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveSalesDeliverySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSalesDeliverySettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetSalesNomenclature: {
         parameters: {
             query?: never;
@@ -75262,6 +76625,8 @@ export interface operations {
                 partnerId?: number;
                 salesOrderId?: number;
                 search?: string;
+                deliveryOrderId?: number;
+                deliveryPlanId?: number;
             };
             header?: never;
             path?: never;
@@ -75677,6 +77042,2084 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DispatchDeliveryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchDeliveryNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ConfirmDeliveryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmDeliveryNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetDeliveryNoteTransport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDeliveryNoteTransport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetUninvoicedDeliveryNotes: {
+        parameters: {
+            query?: {
+                partnerId?: number;
+                upToDate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UninvoicedDeliveryDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeliveryOrders: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["DeliveryOrderStatus"];
+                warehouseId?: number;
+                plannedDate?: string;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryOrderRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeliveryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryOrderDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveDeliveryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDeliveryOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateDeliveryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateDeliveryOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteDeliveryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteDeliveryOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReleaseDeliveryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseDeliveryOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    WithdrawDeliveryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawDeliveryOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelDeliveryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelDeliveryOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordDeliveryOrderPick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordDeliveryOrderPick"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CompleteDeliveryOrderPicking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteDeliveryOrderPicking"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReopenDeliveryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReopenDeliveryOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateDeliveryNotesFromOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateDeliveryNotesFromOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetVehicles: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveVehicle"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveVehicle"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeliveryPlans: {
+        parameters: {
+            query?: {
+                fromDate?: string;
+                toDate?: string;
+                warehouseId?: number;
+                status?: components["schemas"]["DeliveryPlanStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPlanRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateDeliveryPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDeliveryPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeliveryPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPlanDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateDeliveryPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDeliveryPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    LoadDeliveryPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoadDeliveryPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DispatchDeliveryPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchDeliveryPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CompleteDeliveryPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteDeliveryPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetETransportRules: {
+        parameters: {
+            query?: {
+                onDate?: string;
+                activeOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ETransportRuleDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateETransportRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveETransportRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateETransportRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveETransportRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetETransportDeclarations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ETransportDeclarationRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestETransportUit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestETransportUit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordETransportUit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordETransportUit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConsignmentReports: {
+        parameters: {
+            query?: {
+                partnerId?: number;
+                status?: components["schemas"]["ConsignmentReportStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsignmentReportRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateConsignmentReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveConsignmentReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConsignmentReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsignmentReportDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateConsignmentReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveConsignmentReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateConsignmentReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateConsignmentReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteConsignmentReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteConsignmentReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConsignmentStock: {
+        parameters: {
+            query?: {
+                onDate?: string;
+            };
+            header?: never;
+            path: {
+                warehouseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsignmentStockDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

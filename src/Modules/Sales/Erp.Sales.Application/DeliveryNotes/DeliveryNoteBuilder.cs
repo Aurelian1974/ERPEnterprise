@@ -18,6 +18,9 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
 {
     public const string ManualBehavior = "DeliveryNote.Manual";
     public const string FromOrderBehavior = "DeliveryNote.FromOrder";
+    public const string FromDeliveryOrderBehavior = "DeliveryNote.FromDeliveryOrder";
+    public const string ConsignmentBehavior = "DeliveryNote.Consignment";
+    public const string ReversalBehavior = "DeliveryNote.Reversal";
 
     public async Task<IReadOnlyList<DeliverySourceLine>> OrderLinesAsync(IEnumerable<long> lineIds, CancellationToken ct)
     {
@@ -75,6 +78,7 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(transaction);
         var companyId = context.CompanyId;
+        var consignment = transaction.Behavior == ConsignmentBehavior;
         var manual = request.Lines.Where(l => l.SalesOrderLineId is null).ToList();
         var fromOrder = request.Lines.Where(l => l.SalesOrderLineId is not null).ToList();
         if (transaction.Behavior == ManualBehavior && fromOrder.Count > 0)
@@ -91,6 +95,20 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
         if (fromOrder.Any(l => rows.All(r => r.LineId != l.SalesOrderLineId)))
         {
             throw SalesErrors.InvalidReference("O linie aleasă nu este o linie de articol a unei comenzi a firmei.");
+        }
+
+        // Avizul direct din comanda nu ia cantitatea aflata in pregatire pe o dispozitie (V4 3.1): aceea pleaca doar cu avizul AV-DL al dispozitiei.
+        if (transaction.Behavior != FromDeliveryOrderBehavior)
+        {
+            foreach (var group in fromOrder.GroupBy(l => l.SalesOrderLineId!.Value))
+            {
+                var row = rows.First(r => r.LineId == group.Key);
+                if (row.PreparingQtyBase > 0m && group.Sum(l => l.Qty) > row.OpenQtyBase - row.PreparingQtyBase)
+                {
+                    throw new ErpException(ErpErrorKind.Conflict, "SALES_DELIVERY_OVER_OPEN",
+                        $"Comanda {row.SalesOrderNumber}: {row.PreparingQtyBase:0.###} sunt în pregătire pe o dispoziție de livrare; avizul direct poate lua cel mult {Math.Max(0m, row.OpenQtyBase - row.PreparingQtyBase):0.###}.");
+                }
+            }
         }
 
         var effective = await terms.GetEffectiveAsync(companyId, request.PartnerId, ct).ConfigureAwait(false);
@@ -126,6 +144,11 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
         }
 
         await SalesWarehouses.EnsureAsync(warehouses, warehouseId, companyId, "Gestiunea avizului", ct).ConfigureAwait(false);
+        if (consignment)
+        {
+            await EnsureConsignmentWarehouseAsync(request.ConsignmentWarehouseId, request.PartnerId, warehouseId, ct).ConfigureAwait(false);
+        }
+
         var rate = currency == "RON" ? 1m : (await rates.GetRateAsync(currency, request.DocDate, ct).ConfigureAwait(false)).PerUnit;
         var info = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         decimal R(decimal v) => Math.Round(v, info.AmountDecimals, info.Rounding);
@@ -134,7 +157,7 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
         var numbered = request.Lines.Select((l, i) => (LineNo: (short)(i + 1), Input: l)).ToList();
         var manualLines = numbered.Where(n => n.Input.SalesOrderLineId is null).ToList();
         var priced = manualLines.Count > 0
-            ? await ManualAsync(request, transaction.Id, warehouseId, deliveryPointId, currency, effective, manualLines, ct).ConfigureAwait(false)
+            ? await ManualAsync(request, transaction.Id, warehouseId, deliveryPointId, currency, effective, manualLines, consignment, ct).ConfigureAwait(false)
             : [];
         var lines = new List<DeliveryLineSave>();
         foreach (var (lineNo, input) in numbered)
@@ -149,12 +172,13 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
                 }
 
                 // Cantitatea liniei din comanda este in UM de baza (ca restul DELIVER); cantitatea in UM-ul comenzii si valorile se iau proportional.
+                // Consignatia muta marfa la cost, fara valori de vanzare (V4 3.10): pretul si valorile raman zero, venitul vine din FV-CSG.
                 var qtyBase = input.Qty;
                 var share = qtyBase / row.QtyBase;
-                var net = R(row.NetAmount * share);
-                var vat = R(row.VatAmount * share);
-                lines.Add(new DeliveryLineSave(lineNo, orderLineId, row.ItemVariantId, row.UomId, Math.Round(row.Qty * share, 6), qtyBase, row.ListPrice, unit,
-                    row.ManualDiscountPct, vatRateId, row.VatPercent, net, vat, Ron(net), Ron(vat), Trim(input.CustomerItemCode) ?? row.CustomerItemCode,
+                var net = consignment ? 0m : R(row.NetAmount * share);
+                var vat = consignment ? 0m : R(row.VatAmount * share);
+                lines.Add(new DeliveryLineSave(lineNo, orderLineId, row.ItemVariantId, row.UomId, Math.Round(row.Qty * share, 6), qtyBase, row.ListPrice,
+                    consignment ? 0m : unit, consignment ? 0m : row.ManualDiscountPct, vatRateId, row.VatPercent, net, vat, Ron(net), Ron(vat), Trim(input.CustomerItemCode) ?? row.CustomerItemCode,
                     row.MinShelfLifeDays, lots));
             }
             else
@@ -172,8 +196,21 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
             Trim(customerRef), currency, rate, shipping, request.CarrierPartnerId, Trim(request.VehicleNo)?.ToUpperInvariant(),
             Trim(request.TrailerNo)?.ToUpperInvariant(), Trim(request.DriverName), Trim(request.DelegateName), Trim(request.DelegateIdDocument),
             request.PackagesCount, request.NetWeightKg ?? 0m, request.GrossWeightKg ?? 0m, netTotal, vatTotal, netTotal + vatTotal, netRon, vatRon,
-            netRon + vatRon, request.PrintValues, Trim(request.NoteToCustomer), lines, request.RowVersion);
+            netRon + vatRon, !consignment && request.PrintValues, Trim(request.NoteToCustomer), lines, request.RowVersion,
+            ConsignmentWarehouseId: consignment ? request.ConsignmentWarehouseId : null);
         return (save, rows);
+    }
+
+    /// <summary>Gestiunea de consignatie: de tipul „La terti” (S1), a acestui client, activa, alta decat gestiunea de plecare (52361).</summary>
+    public async Task EnsureConsignmentWarehouseAsync(int? consignmentWarehouseId, int partnerId, int fromWarehouseId, CancellationToken ct)
+    {
+        var target = consignmentWarehouseId is { } id ? await warehouses.GetAsync(id, ct).ConfigureAwait(false) : null;
+        if (target is null || target.CompanyId != context.CompanyId || !target.IsActive || target.Kind != WarehouseKind.AtThirdParty
+            || target.ThirdPartyId != partnerId || target.Id == fromWarehouseId)
+        {
+            throw new ErpException(ErpErrorKind.Validation, "SALES_CONSIGNMENT_WAREHOUSE_INVALID",
+                "Alegeți gestiunea de consignație a clientului (de tipul „La terți”, cu clientul ca terț).");
+        }
     }
 
     /// <summary>Legaturile DELIVER ale liniilor din comanda (cantitatea de baza), in ciorna pana la validare.</summary>
@@ -184,7 +221,7 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
             null, null))];
 
     private async Task<Dictionary<short, DeliveryLineSave>> ManualAsync(SaveDeliveryNote request, int transactionTypeId, int warehouseId, int? deliveryPointId,
-        string currency, EffectiveCustomerTerms effective, IReadOnlyList<(short LineNo, DeliveryNoteLineInput Input)> inputs, CancellationToken ct)
+        string currency, EffectiveCustomerTerms effective, IReadOnlyList<(short LineNo, DeliveryNoteLineInput Input)> inputs, bool unpriced, CancellationToken ct)
     {
         var companyId = context.CompanyId;
         var data = await quotes.LoadLineDataAsync(companyId, request.PartnerId, request.DocDate,
@@ -209,7 +246,7 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
         }
 
         var priced = new Dictionary<int, PricedLineDto>();
-        if (await prices.ResolvePriceListAsync(companyId, request.PartnerId, currency, ct).ConfigureAwait(false) is { } listId)
+        if (!unpriced && await prices.ResolvePriceListAsync(companyId, request.PartnerId, currency, ct).ConfigureAwait(false) is { } listId)
         {
             var result = await prices.PriceAsync(new PriceRequest(companyId, request.PartnerId, deliveryPointId, SalesDocumentType.SalesDeliveryNote,
                 transactionTypeId, listId, request.DocDate, currency, effective.PaymentMethodId, effective.SalesAgentId, context.UserId, null, [],
@@ -223,15 +260,15 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
         {
             var item = items[(input.ItemVariantId, input.UomId)];
             var p = priced.GetValueOrDefault(lineNo);
-            var unit = input.UnitPrice ?? p?.UnitPrice
+            var unit = unpriced ? 0m : input.UnitPrice ?? p?.UnitPrice
                 ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_LINE_PRICE_MISSING", $"Articolul {item.VariantCode} nu are preț în lista clientului.");
-            if (input.UnitPrice is { } typed && typed != p?.UnitPrice && !context.HasPermission(SalesPermissions.PriceOverride))
+            if (!unpriced && input.UnitPrice is { } typed && typed != p?.UnitPrice && !context.HasPermission(SalesPermissions.PriceOverride))
             {
                 throw new ErpException(ErpErrorKind.Forbidden, "SALES_PRICE_OVERRIDE_NOT_ALLOWED", "Schimbarea prețului cere dreptul Sales.Price.Override.");
             }
 
             var itemInfo = await precision.ResolveAsync(companyId, item.ItemId, null, ct).ConfigureAwait(false);
-            var discount = input.DiscountPct ?? 0m;
+            var discount = unpriced ? 0m : input.DiscountPct ?? 0m;
             var net = Math.Round(input.Qty * unit * (1m - (discount / 100m)), itemInfo.AmountDecimals, itemInfo.Rounding);
             var vat = Math.Round(net * item.VatPercent / 100m, itemInfo.AmountDecimals, itemInfo.Rounding);
             var qtyBase = Math.Round(input.Qty * item.FactorToBase!.Value, itemInfo.QuantityDecimals, itemInfo.Rounding);
@@ -315,9 +352,10 @@ public static class DeliveryNoteEvents
     {
         ArgumentNullException.ThrowIfNull(note);
         var h = note.Header;
-        return new LivrareEfectuata(h.Id, h.Number!, h.PartnerId, h.WarehouseId, h.DocDate, h.IsInvoiceDelivery, false, Lines(note))
+        // Consignatia nu e vanzare: fara contare de venit (V4 3.10; transferul 371 -> 357 il conteaza miscarea de stoc).
+        return new LivrareEfectuata(h.Id, h.Number!, h.PartnerId, h.WarehouseId, h.DocDate, h.IsInvoiceDelivery, h.IsConsignment, Lines(note))
         {
-            Accounting = Accounting(note), CompanyId = companyId, CorrelationId = correlationId,
+            Accounting = h.IsConsignment ? null : Accounting(note), CompanyId = companyId, CorrelationId = correlationId,
         };
     }
 

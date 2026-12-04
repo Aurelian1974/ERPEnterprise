@@ -553,5 +553,33 @@ Criteriile V4-A4, V4-A5, V4-A6 și V4-A11 sunt critice: ele decid ieșirea corec
   - `GESTIONAR` are consultarea și ciorna.
   - `AGENT_VANZARI` are în plus validarea, pentru livrarea din mașină.
   - `OPERATOR_FACTURARE`, `OPERATOR_COMENZI` și `AUDITOR` au doar consultarea.
-- **Rămân pentru V4.2 și V4.3**: dispoziția, planul, e-Transport, confirmarea și refuzul (care va crea stornarea în ciornă), consignația, închiderea automată sub `UnderDeliveryAutoClosePct`, bonusurile proporționale și ecranele.
+- **Rămâneau pentru V4.2 și V4.3**: dispoziția, planul, e-Transport, confirmarea și refuzul, consignația, închiderea automată sub `UnderDeliveryAutoClosePct`, bonusurile proporționale și ecranele (vezi V4.2 mai jos).
 - **Teste**: `DeliveryNoteIntegrationTests` acoperă V1-A3, V1-A4, V1-A7, V4-A3, V4-A4, V4-A5 și refuzul din V4-A8, stornarea integrală cu relivrarea, precum și `AV-MAN` cu transportul cerut. `FakeStockLedger` simulează consumul rezervării, mișcările și loturile FEFO.
+
+### V4.2 (04.12.2026) — dispoziția, consignația, confirmarea, serverul
+
+- **Migrațiile**:
+  - Nucleu `2026.12.143` (+ seed `46_ETransport`): nomenclatoarele ANAF e-Transport (tipul operațiunii, scopul).
+  - Vânzări `2026.12.144`: `DeliveryOrder`, liniile și alegerile pe loturi; `DeliveryPlan` și `Vehicle`; `ETransportRule` (seed `09_ETransportRules`) și declarațiile pe aviz; `ConsignmentReport`; setările livrării în `SalesSettings` (`PickingDocument`, `ShortPickAction`, `TrackDispatchAndPod`, `PodRequiredForInvoice`, `ETransportCheck`, `ETransportRequestAt`, `UnderDeliveryAutoClosePct`, `UninvoicedDeliveryAlertDays`); pe aviz `DeliveryOrderId`, `DeliveryPlanId`, `ConsignmentWarehouseId`, livrarea confirmată și avizul semnat (`PodAttachmentId`, `int`, ca `core.Attachment`).
+- **Gestiunea (S1)**: `WarehouseDto.DeliveryOrderMode` — `0` fără dispoziții (`SALES_DO_NOT_ALLOWED`), `1` opțional (implicit), `2` doar prin dispoziție (`AV-CV` și `AV-MAN` sunt refuzate la validare, `SALES_DO_REQUIRED`).
+- **Dispoziția (`DL-CV`, `/api/sales/delivery-orders`)**:
+  - Ciorna din restul liber al comenzilor (`Open − Draft − Preparing`), o singură gestiune (`52350`); legăturile `PREPARE` sunt în ciornă.
+  - Lansarea activează legăturile, propune loturile FEFO linie cu linie și le rezervă specific (cheia rezervării = `−pickId`); rezervarea generică a liniei comenzii scade cu cantitatea în pregătire. Retragerea în ciornă și anularea le fac din nou generice.
+  - Pregătirea înregistrează loturile luate (`52352` peste cerut); încheierea cere motiv (tip 8) pentru orice diferență (`52353`), iar legăturile `PREPARE` iau cantitatea pregătită. Redeschiderea e permisă înainte de primul aviz.
+  - `POST /delivery-orders/{id}/notes` generează câte un `AV-DL` pe client și punct de livrare, cu loturile pregătite; avizul din dispoziție nu se editează (`52351`), iar ieșirea consumă rezervarea fiecărei alegeri. Dispoziția livrată integral se închide.
+  - Avizul direct (`AV-CV`) nu poate lua cantitatea aflată în pregătire (`SALES_DELIVERY_OVER_OPEN`); dispozițiile în ciornă nu țin cantitatea (se reverifică la lansare).
+  - `RezervareNeacoperita` pe o alegere marchează dispoziția „de refăcut” (`ReworkDeliveryOrderOnReservation`, în Worker).
+- **Închiderea restului mic**: după validare, liniile cu restul liber sub `UnderDeliveryAutoClosePct` din cantitate se închid cu motivul `SUBPRAG`. Închiderea restului (`usp_SalesOrder_CloseRest`) nu mai închide cantitatea din ciorne sau din pregătire.
+- **Planul și vehiculele (`/delivery-plans`, `/vehicles`)**: planul grupează avizele pe opriri; capacitatea depășită e avertizare sau, la vehiculul strict, `52366`. Plecarea planului reevaluează e-Transport pe încărcătura vehiculului. Numărul de înmatriculare e unic indiferent de spații, cratime și litere mici (`52021`).
+- **e-Transport**:
+  - Regulile au domeniul (1 RO, 2 UE, 3 export), prefixele NC, pragurile de masă și valoare și baza (document sau vehicul). Regula firmei are prioritate față de cea de sistem.
+  - La validare, avizul se evaluează și primește declarația necesară; cu `ETransportRequestAt = 1` și integrarea instalată, se cere imediat. Fără integrare (`NotConfiguredETransportGateway`), UIT-ul se introduce manual.
+  - Clasificarea: național 30/101 (consignația 30/705), UE 20/101, export 50/9999. Locurile de încărcare și consignație vin de la Inventar (`IWarehouseLookup`), nu din tabelele lui.
+  - La plecare, fără UIT: `52356` (doar cu `ETransportCheck = 2`, altfel avertizare); UIT expirat: `52357`. Schimbarea vehiculului cheamă corecția. `ETransportRaspuns` scrie UIT-ul (`SaveETransportResponse`, în Worker).
+- **Plecarea și confirmarea (`/dispatch`, `/confirm`)**, cu `TrackDispatchAndPod`: confirmarea primește data, cine a primit, avizul semnat și cantitățile primite. O diferență cere motiv (`52353`) și creează stornarea refuzului în ciornă (`AV-STO`), validată când marfa ajunge înapoi; pe partea facturată, refuzul e retur (`52364`). Evenimentul `LivrareConfirmata`.
+- **Consignația (`AV-CSG`, `/consignment`)**: avizul către gestiunea „La terți” a clientului (`52361`), fără valori de vânzare; mișcările `TRANSFER_OUT` și `TRANSFER_IN` pe același lot, la cost; `LivrareEfectuata` cu `IsConsignment` și fără contare de venit. Raportul de consum nu depășește stocul rămas la client (soldul minus rapoartele nefacturate, `52362`) și devine sursa `FV-CSG` (V5).
+- **Avizele nefacturate** (`GET /delivery-notes/uninvoiced`): vechimea, termenul legal și alerta după `UninvoicedDeliveryAlertDays`.
+- **Setările livrării**: `GET/PUT /api/sales/delivery-settings`.
+- **Drepturi noi**: `Sales.DeliveryNote.Confirm`, `Sales.DeliveryOrder.View`, `.Edit`, `.Release`, `.Pick`, `Sales.DeliveryPlan.Manage`, `Sales.ETransport.Manage`, `Sales.Consignment.Manage`. `SEF_DEPOZIT` le are pe toate; `GESTIONAR` are consultarea și pregătirea dispoziției; `OPERATOR_FACTURARE` confirmarea; `CONTABIL_CLIENTI` e-Transport; `AUDITOR` consultarea.
+- **Amânate**: livrarea proporțională a bonusului (V4-A10) și contractele WMS/TMS; ecranele vin în V4.3.
+- **Teste**: `DeliveryLogisticsIntegrationTests` (V4-A1, A2, A3, A8 refuzul la confirmare, A9, A12, A13) și `ETransportEvaluatorTests` (V4-A6, regulile).

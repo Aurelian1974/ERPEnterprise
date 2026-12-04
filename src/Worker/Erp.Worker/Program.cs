@@ -95,6 +95,9 @@ builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareMod
 // Contarea avizului si a stornarii lui (02.03, V4 3.3, 3.8): 418 = 707 + 4428 prin C2.
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.LivrareEfectuata, Erp.Sales.Infrastructure.DeliveryNotes.PostDeliveryEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.AvizStornat, Erp.Sales.Infrastructure.DeliveryNotes.PostDeliveryEvents>();
+// Livrarea (02.03, V4 3.1, 3.7): raspunsul e-Transport (UIT sau erori) si dispozitia de refacut cand rezervarea specifica a unei alegeri ramane fara marfa.
+builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.ETransportRaspuns, Erp.Sales.Infrastructure.DeliveryOrders.SaveETransportResponse>();
+builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareNeacoperita, Erp.Sales.Infrastructure.DeliveryOrders.ReworkDeliveryOrderOnReservation>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerModificat, Erp.Purchasing.Infrastructure.Events.DeactivateCatalogForPartner>();
 // Contarea documentelor Achizitiilor (02.04, A4 4.7): NIR-ul, NIR-ul de stornare si returul trimit TVA-ul nefacturat (si, fara Stocuri, marfa) la C2.
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRValidata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptEvents>();

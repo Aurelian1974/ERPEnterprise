@@ -2,9 +2,13 @@ using Erp.Sales.Application;
 using Erp.Sales.Application.Agents;
 using Erp.Sales.Application.Approvals;
 using Erp.Sales.Application.Catalog;
+using Erp.Sales.Application.Consignment;
 using Erp.Sales.Application.Credit;
 using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.DeliveryNotes;
+using Erp.Sales.Application.DeliveryOrders;
+using Erp.Sales.Application.DeliveryPlans;
+using Erp.Sales.Application.ETransport;
 using Erp.Sales.Application.Imports;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Pricing;
@@ -36,6 +40,10 @@ public static class SalesApiRegistration
         MapApprovals(sales);
         MapProformas(sales);
         MapDeliveryNotes(sales);
+        MapDeliveryOrders(sales);
+        MapDeliveryPlans(sales);
+        MapETransport(sales);
+        MapConsignment(sales);
         MapImports(sales);
         return endpoints;
     }
@@ -51,6 +59,10 @@ public static class SalesApiRegistration
             .WithName("GetSalesDocumentSettings").Produces<SalesDocumentSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPut("/document-settings", (SaveSalesDocumentSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveSalesDocumentSettings").Saves();
+        sales.MapGet("/delivery-settings", (ISender sender, CancellationToken ct) => sender.Send(new GetSalesDeliverySettings(), ct))
+            .WithName("GetSalesDeliverySettings").Produces<SalesDeliverySettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPut("/delivery-settings", (SaveSalesDeliverySettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveSalesDeliverySettings").Saves();
     }
 
     // Configurare › Nomenclatoare › Vânzări (V1 3.8; macheta v1-08).
@@ -343,8 +355,9 @@ public static class SalesApiRegistration
     // Avizele (V4 3.2, 3.3, 3.8; machetele v4-03, v4-04, v4-06): din comanda (generarea), fara comanda (ciorna), validarea, stergerea ciornei si stornarea.
     private static void MapDeliveryNotes(RouteGroupBuilder sales)
     {
-        sales.MapGet("/delivery-notes", (DeliveryNoteStatus? status, int? partnerId, long? salesOrderId, string? search, ISender sender, CancellationToken ct) =>
-                sender.Send(new GetDeliveryNotes(status, partnerId, salesOrderId, search), ct))
+        sales.MapGet("/delivery-notes", (DeliveryNoteStatus? status, int? partnerId, long? salesOrderId, string? search, long? deliveryOrderId,
+                long? deliveryPlanId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetDeliveryNotes(status, partnerId, salesOrderId, search, deliveryOrderId, deliveryPlanId), ct))
             .WithName("GetDeliveryNotes").Produces<IReadOnlyList<DeliveryNoteRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/delivery-notes/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetDeliveryNote(id), ct))
             .WithName("GetDeliveryNote").Produces<DeliveryNoteDetail>().ProducesProblem(StatusCodes.Status404NotFound);
@@ -362,6 +375,129 @@ public static class SalesApiRegistration
             .WithName("ValidateDeliveryNote").Saves<DeliveryNoteState>();
         sales.MapPost("/delivery-notes/reverse", (ReverseDeliveryNote body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("ReverseDeliveryNote").Saves<DeliveryNoteState>();
+        sales.MapPost("/delivery-notes/{id:long}/dispatch", (long id, DispatchDeliveryNote body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("DispatchDeliveryNote").Saves<DeliveryNoteState>();
+        sales.MapPost("/delivery-notes/{id:long}/confirm", (long id, ConfirmDeliveryNote body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ConfirmDeliveryNote").Saves<DeliveryNoteState>();
+        sales.MapPut("/delivery-notes/{id:long}/transport", (long id, SetDeliveryNoteTransport body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SetDeliveryNoteTransport").Saves<SalesDocumentSaved>();
+        sales.MapGet("/delivery-notes/uninvoiced", (int? partnerId, DateOnly? upToDate, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetUninvoicedDeliveryNotes(partnerId, upToDate), ct))
+            .WithName("GetUninvoicedDeliveryNotes").Produces<IReadOnlyList<UninvoicedDeliveryDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+    }
+
+    // Dispozitiile de livrare (02.03, V4 3.1; machetele v4-01, v4-02).
+    private static void MapDeliveryOrders(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/delivery-orders", (DeliveryOrderStatus? status, int? warehouseId, DateOnly? plannedDate, string? search, ISender sender,
+                CancellationToken ct) => sender.Send(new GetDeliveryOrders(status, warehouseId, plannedDate, search), ct))
+            .WithName("GetDeliveryOrders").Produces<IReadOnlyList<DeliveryOrderRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/delivery-orders/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetDeliveryOrder(id), ct))
+            .WithName("GetDeliveryOrder").Produces<DeliveryOrderDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/delivery-orders/generate", (GenerateDeliveryOrder body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateDeliveryOrder").Saves<SalesDocumentSaved>();
+        sales.MapPut("/delivery-orders/{id:long}", (long id, SaveDeliveryOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("SaveDeliveryOrder").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-orders/{id:long}/delete", (long id, DeleteDeliveryOrder body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("DeleteDeliveryOrder").Saves<bool>();
+        sales.MapPost("/delivery-orders/{id:long}/release", (long id, ReleaseDeliveryOrder body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ReleaseDeliveryOrder").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-orders/{id:long}/withdraw", (long id, WithdrawDeliveryOrder body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("WithdrawDeliveryOrder").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-orders/{id:long}/cancel", (long id, CancelDeliveryOrder body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CancelDeliveryOrder").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-orders/{id:long}/pick", (long id, RecordDeliveryOrderPick body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("RecordDeliveryOrderPick").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-orders/{id:long}/complete", (long id, CompleteDeliveryOrderPicking body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CompleteDeliveryOrderPicking").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-orders/{id:long}/reopen", (long id, ReopenDeliveryOrder body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ReopenDeliveryOrder").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-orders/{id:long}/notes", (long id, GenerateDeliveryNotesFromOrder body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("GenerateDeliveryNotesFromOrder").Saves<IReadOnlyList<long>>();
+    }
+
+    // Planul de livrare si vehiculele (02.03, V4 3.4; macheta v4-05).
+    private static void MapDeliveryPlans(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/vehicles", (string? search, ISender sender, CancellationToken ct) => sender.Send(new GetVehicles(search), ct))
+            .WithName("GetVehicles").Produces<IReadOnlyList<VehicleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/vehicles", (SaveVehicle body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateVehicle").Saves();
+        sales.MapPut("/vehicles/{id:int}", (int id, SaveVehicle body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateVehicle").Saves();
+        sales.MapGet("/delivery-plans", (DateOnly? fromDate, DateOnly? toDate, int? warehouseId, DeliveryPlanStatus? status, ISender sender,
+                CancellationToken ct) => sender.Send(new GetDeliveryPlans(fromDate, toDate, warehouseId, status), ct))
+            .WithName("GetDeliveryPlans").Produces<IReadOnlyList<DeliveryPlanRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/delivery-plans/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetDeliveryPlan(id), ct))
+            .WithName("GetDeliveryPlan").Produces<DeliveryPlanDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/delivery-plans", (SaveDeliveryPlan body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateDeliveryPlan").Saves<SalesDocumentSaved>();
+        sales.MapPut("/delivery-plans/{id:long}", (long id, SaveDeliveryPlan body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateDeliveryPlan").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-plans/{id:long}/load", (long id, LoadDeliveryPlan body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("LoadDeliveryPlan").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-plans/{id:long}/dispatch", (long id, DispatchDeliveryPlan body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("DispatchDeliveryPlan").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-plans/{id:long}/complete", (long id, CompleteDeliveryPlan body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CompleteDeliveryPlan").Saves<SalesDocumentSaved>();
+    }
+
+    // e-Transport (02.03, V4 3.7; macheta v4-06).
+    private static void MapETransport(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/etransport/rules", (DateOnly? onDate, bool? activeOnly, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetETransportRules(onDate, activeOnly ?? false), ct))
+            .WithName("GetETransportRules").Produces<IReadOnlyList<ETransportRuleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/etransport/rules", (SaveETransportRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateETransportRule").Saves();
+        sales.MapPut("/etransport/rules/{id:int}", (int id, SaveETransportRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateETransportRule").Saves();
+        sales.MapGet("/delivery-notes/{id:long}/etransport", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetETransportDeclarations(id), ct))
+            .WithName("GetETransportDeclarations").Produces<IReadOnlyList<ETransportDeclarationRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/delivery-notes/{id:long}/etransport/request", (long id, RequestETransportUit body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { DeliveryNoteId = id }, ct))
+            .WithName("RequestETransportUit").Saves<byte>();
+        sales.MapPost("/delivery-notes/{id:long}/etransport/uit", (long id, RecordETransportUit body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { DeliveryNoteId = id }, ct))
+            .WithName("RecordETransportUit").Saves<byte>();
+    }
+
+    // Consignatia (02.03, V4 3.10; macheta v4-08).
+    private static void MapConsignment(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/consignment/reports", (int? partnerId, ConsignmentReportStatus? status, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetConsignmentReports(partnerId, status), ct))
+            .WithName("GetConsignmentReports").Produces<IReadOnlyList<ConsignmentReportRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/consignment/reports/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetConsignmentReport(id), ct))
+            .WithName("GetConsignmentReport").Produces<ConsignmentReportDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/consignment/reports", (SaveConsignmentReport body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateConsignmentReport").Saves<SalesDocumentSaved>();
+        sales.MapPut("/consignment/reports/{id:long}", (long id, SaveConsignmentReport body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateConsignmentReport").Saves<SalesDocumentSaved>();
+        sales.MapPost("/consignment/reports/{id:long}/validate", (long id, ValidateConsignmentReport body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ValidateConsignmentReport").Saves<SalesDocumentSaved>();
+        sales.MapPost("/consignment/reports/{id:long}/delete", (long id, DeleteConsignmentReport body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("DeleteConsignmentReport").Saves<bool>();
+        sales.MapGet("/consignment/stock/{warehouseId:int}", (int warehouseId, DateOnly? onDate, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetConsignmentStock(warehouseId, onDate), ct))
+            .WithName("GetConsignmentStock").Produces<IReadOnlyList<ConsignmentStockDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
     // Importul comenzilor (V3 3.12; macheta v3-08). Fisierul vine in corp ca base64.

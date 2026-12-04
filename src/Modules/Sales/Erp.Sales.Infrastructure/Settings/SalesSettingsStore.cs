@@ -89,3 +89,21 @@ public sealed class SalesDocumentSettingsStore(IDbSession session) : ISalesDocum
             s.ImportPriceTolerancePct, s.RowVersion, UserId = userId,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 }
+
+/// <summary>Setarile livrarii prin sales.usp_SalesDeliverySettings_* (V4 3.11).</summary>
+public sealed class SalesDeliverySettingsStore(IDbSession session) : ISalesDeliverySettingsStore
+{
+    public Task<SalesDeliverySettingsDto> GetAsync(int companyId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<SalesDeliverySettingsDto>(new CommandDefinition("sales.usp_SalesDeliverySettings_Get", new { CompanyId = companyId },
+            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+    public Task<SalesSaved> SaveAsync(int companyId, SaveSalesDeliverySettings s, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return session.Connection.QuerySingleAsync<SalesSaved>(new CommandDefinition("sales.usp_SalesDeliverySettings_Save", new
+        {
+            CompanyId = companyId, s.PickingDocument, s.ShortPickAction, s.TrackDispatchAndPod, s.PodRequiredForInvoice, s.ETransportCheck, s.ETransportRequestAt,
+            s.RowVersion, UserId = userId,
+        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+}

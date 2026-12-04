@@ -45,7 +45,15 @@ USING (VALUES
     (N'Sales.DeliveryNote.View',     N'Avizele de însoțire a mărfii'),
     (N'Sales.DeliveryNote.Edit',     N'Avizele: ciorna, din comandă sau fără comandă'),
     (N'Sales.DeliveryNote.Validate', N'Validarea avizului: numărul fiscal, ieșirea din stoc și consumul rezervării'),
-    (N'Sales.DeliveryNote.Reverse',  N'Stornarea avizului nefacturat')
+    (N'Sales.DeliveryNote.Reverse',  N'Stornarea avizului nefacturat, inclusiv refuzul la livrare'),
+    (N'Sales.DeliveryNote.Confirm',  N'Confirmarea livrării: avizul semnat, cantitățile primite și refuzul'),
+    (N'Sales.DeliveryOrder.View',    N'Dispozițiile de livrare'),
+    (N'Sales.DeliveryOrder.Edit',    N'Dispozițiile de livrare: ciorna, din comenzi'),
+    (N'Sales.DeliveryOrder.Release', N'Lansarea, retragerea și anularea dispoziției, cu rezervarea pe loturi'),
+    (N'Sales.DeliveryOrder.Pick',    N'Înregistrarea cantităților pregătite și a diferențelor'),
+    (N'Sales.DeliveryPlan.Manage',   N'Planurile de livrare, vehiculele și plecarea'),
+    (N'Sales.ETransport.Manage',     N'Codurile UIT (cererea, corecția, anularea) și regulile e-Transport'),
+    (N'Sales.Consignment.Manage',    N'Consignația: avizele, rapoartele de consum și stocul la client')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

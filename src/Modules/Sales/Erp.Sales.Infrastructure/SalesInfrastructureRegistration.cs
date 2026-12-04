@@ -14,6 +14,7 @@ using Erp.Sales.Infrastructure.Pricing;
 using Erp.Sales.Infrastructure.Quotes;
 using Erp.Sales.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Erp.Sales.Infrastructure;
 
@@ -95,6 +96,25 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<Application.DeliveryNotes.DeliveryOrderSync>();
         services.AddScoped<ILinkableDocumentSource, DeliveryNotes.DeliveryNoteLinkSource>();
         services.AddScoped<ITransactionUsageProbe, DeliveryNotes.DeliveryNoteLinkSource>();
+        // V4.2: dispozitia de livrare, planul si vehiculele, e-Transport, confirmarea, consignatia, avizele nefacturate si setarile livrarii.
+        services.AddScoped<IDeliveryNoteQueries>(sp => (DeliveryNotes.DeliveryNoteStore)sp.GetRequiredService<Application.DeliveryNotes.IDeliveryNoteStore>());
+        services.AddScoped<Application.DeliveryNotes.DeliveryReversals>();
+        services.AddScoped<Application.DeliveryNotes.DeliveryAutoClose>();
+        services.AddScoped<Application.Settings.ISalesDeliverySettingsStore, Settings.SalesDeliverySettingsStore>();
+        services.AddScoped<Application.Settings.DeliverySettingsReader>();
+        services.AddScoped<Application.DeliveryOrders.IDeliveryOrderStore, DeliveryOrders.DeliveryOrderStore>();
+        services.AddScoped<Application.DeliveryOrders.DeliveryOrderLines>();
+        services.AddScoped<Application.DeliveryOrders.PickReservations>();
+        services.AddScoped<Application.DeliveryOrders.DeliveryOrderClosing>();
+        services.AddScoped<ILinkableDocumentSource, DeliveryOrders.DeliveryOrderLinkSource>();
+        services.AddScoped<ITransactionUsageProbe, DeliveryOrders.DeliveryOrderLinkSource>();
+        services.AddScoped<Application.ETransport.IETransportStore, DeliveryOrders.ETransportStore>();
+        services.AddScoped<Application.ETransport.ETransportService>();
+        services.TryAddSingleton<IETransportGateway, NotConfiguredETransportGateway>();
+        services.AddScoped<Application.DeliveryPlans.IDeliveryPlanStore, DeliveryOrders.DeliveryPlanStore>();
+        services.AddScoped<Application.DeliveryPlans.DeliveryPlanETransport>();
+        services.AddScoped<Application.Consignment.IConsignmentStore, DeliveryOrders.ConsignmentStore>();
+        services.AddScoped<Application.Consignment.ConsignmentStock>();
         return services;
     }
 }
@@ -172,9 +192,21 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52225] = (ErpErrorKind.Validation, "SALES_IMPORT_PROFILE_INVALID"),
         [52226] = (ErpErrorKind.Conflict, "SALES_LINE_PRICE_MISSING"),
         [52227] = (ErpErrorKind.Forbidden, "SALES_APPROVAL_LEVEL"),
+        [52350] = (ErpErrorKind.Validation, "SALES_DO_WAREHOUSE_MIXED"),
+        [52351] = (ErpErrorKind.Conflict, "SALES_DO_LOCKED"),
+        [52352] = (ErpErrorKind.Conflict, "SALES_DELIVERY_OVER_PICKED"),
+        [52353] = (ErpErrorKind.Validation, "SALES_PICK_DIFFERENCE_REASON"),
         [52354] = (ErpErrorKind.Validation, "SALES_DN_MIXED_CUSTOMERS"),
         [52355] = (ErpErrorKind.Validation, "SALES_DN_TRANSPORT_DATA"),
         [52358] = (ErpErrorKind.Conflict, "SALES_CUSTOMER_ITEM_CODE_MISSING"),
         [52359] = (ErpErrorKind.Conflict, "SALES_DN_VALIDATED_LOCKED"),
+        [52360] = (ErpErrorKind.Conflict, "SALES_DN_NOT_DISPATCHABLE"),
+        [52361] = (ErpErrorKind.Validation, "SALES_CONSIGNMENT_WAREHOUSE_INVALID"),
+        [52362] = (ErpErrorKind.Conflict, "SALES_CONSIGNMENT_OVER_STOCK"),
+        [52363] = (ErpErrorKind.Validation, "SALES_RECEIVED_OVER_DELIVERED"),
+        [52364] = (ErpErrorKind.Conflict, "SALES_REFUSAL_AFTER_INVOICE"),
+        [52365] = (ErpErrorKind.Conflict, "SALES_PLAN_VEHICLE_BUSY"),
+        [52366] = (ErpErrorKind.Conflict, "SALES_PLAN_OVER_CAPACITY"),
+        [52367] = (ErpErrorKind.Conflict, "SALES_POD_REQUIRED"),
     };
 }

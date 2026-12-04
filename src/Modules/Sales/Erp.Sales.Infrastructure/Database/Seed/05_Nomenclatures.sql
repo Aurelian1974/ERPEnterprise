@@ -38,7 +38,7 @@ ON target.CodeKey = UPPER(source.Code)
 WHEN NOT MATCHED BY TARGET THEN
     INSERT (Code, Name, Kind, RequiresVehicle, IsSystem, CreatedBy) VALUES (source.Code, source.Name, source.Kind, source.RequiresVehicle, 1, 1);
 
--- Motivele (32): tipul 1 oferta pierduta, 2 inchidere linie, 3 retur, 4 storno, 5 deblocare credit, 6 exceptie de pret (V2), 7 anulare, 8 diferenta
+-- Motivele (34): tipul 1 oferta pierduta, 2 inchidere linie, 3 retur, 4 storno, 5 deblocare credit, 6 exceptie de pret (V2), 7 anulare, 8 diferenta
 -- la pregatire sau la livrare (V4).
 MERGE sales.ReasonCode AS target
 USING (VALUES
@@ -52,6 +52,7 @@ USING (VALUES
     (2, N'DUBLURA',      N'Comandă dublă',                                       0),
     (2, N'STOCLIPSA',    N'Marfă indisponibilă',                                 0),
     (2, N'PARTIAL',      N'Clientul acceptă livrarea parțială',                  0),
+    (2, N'SUBPRAG',      N'Rest sub pragul de închidere automată',               0),
     (3, N'DETERIORAT',   N'Marfă deteriorată la transport',                      0),
     (3, N'EXPIRAT',      N'Termen de valabilitate scurt',                        0),
     (3, N'NECONFORM',    N'Marfă neconformă',                                    1),

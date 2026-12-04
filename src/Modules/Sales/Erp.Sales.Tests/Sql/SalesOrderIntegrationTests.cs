@@ -31,6 +31,9 @@ public sealed class FakeStockLedger : IStockLedger
 
     public static readonly ConcurrentDictionary<int, decimal> Costs = new();
 
+    /// <summary>Stocul faptic pe gestiune si varianta (de exemplu, marfa in consignatie la client).</summary>
+    public static readonly ConcurrentDictionary<(int WarehouseId, int ItemVariantId), decimal> OnHand = new();
+
     private static long movementId;
 
     public bool IsEnabled => true;
@@ -76,7 +79,9 @@ public sealed class FakeStockLedger : IStockLedger
     public Task<StockPostingResult> ReverseAsync(StockReversalRequest request, CancellationToken ct) => throw new NotSupportedException();
 
     public Task<IReadOnlyList<StockAvailabilityDto>> GetAvailabilityAsync(int companyId, int? depotId, int? warehouseId, IReadOnlyCollection<int> itemVariantIds,
-        DateOnly onDate, CancellationToken ct) => Task.FromResult<IReadOnlyList<StockAvailabilityDto>>([]);
+        DateOnly onDate, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<StockAvailabilityDto>>([.. itemVariantIds.Where(v => warehouseId is not null && OnHand.ContainsKey((warehouseId.Value, v)))
+            .Select(v => new StockAvailabilityDto(v, warehouseId!.Value, depotId, OnHand[(warehouseId!.Value, v)], 0m, OnHand[(warehouseId!.Value, v)]))]);
 
     public Task<int> AdjustInboundCostAsync(InboundCostAdjustmentRequest request, CancellationToken ct) => throw new NotSupportedException();
 

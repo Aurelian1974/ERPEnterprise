@@ -68,7 +68,8 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
     public async Task The_document_types_of_the_module_exist_for_numbering_with_fiscal_delivery_notes_and_invoices()
     {
         var types = await QueryList<(string Code, bool IsFiscalDefault)>("SELECT Code, IsFiscalDefault FROM core.DocumentType WHERE ModuleCode = N'Sales' ORDER BY Code");
-        Assert.Equal(Enum.GetValues<SalesDocumentType>().Select(SalesDocumentTypes.CodeOf).Append(SalesDocumentTypes.PriceChange).Order(StringComparer.Ordinal),
+        Assert.Equal(Enum.GetValues<SalesDocumentType>().Select(SalesDocumentTypes.CodeOf).Append(SalesDocumentTypes.PriceChange).Append(SalesDocumentTypes.DeliveryPlan)
+            .Append(SalesDocumentTypes.ConsignmentReport).Order(StringComparer.Ordinal),
             types.Select(t => t.Code));
         Assert.Equal(["Sales.CreditNote", "Sales.DeliveryNote", "Sales.Invoice"], types.Where(t => t.IsFiscalDefault).Select(t => t.Code));
     }
@@ -91,12 +92,14 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
             "Sales.Proforma.Edit", "Sales.Proforma.Issue", "Sales.Proforma.View", "Sales.Quote.Cancel", "Sales.Quote.Edit", "Sales.Quote.Reserve", "Sales.Quote.Send", "Sales.Quote.View"], await Of("AGENT_VANZARI"));
         Assert.Equal(["Sales.Approval.Value", "Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.Order.Cancel", "Sales.Order.CloseLine", "Sales.Order.Confirm", "Sales.Order.Edit", "Sales.Order.View", "Sales.Price.ViewCost", "Sales.PriceChange.Prepare",
             "Sales.PriceList.View", "Sales.Proforma.Edit", "Sales.Proforma.Issue", "Sales.Proforma.View", "Sales.Quote.Cancel", "Sales.Quote.Edit", "Sales.Quote.Reserve", "Sales.Quote.Send", "Sales.Quote.View"], await Of("KEY_ACCOUNT"));
-        Assert.Equal(["Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.DeliveryNote.View", "Sales.Order.View", "Sales.Price.Override", "Sales.PriceList.View", "Sales.Proforma.Cancel",
+        Assert.Equal(["Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.DeliveryNote.Confirm", "Sales.DeliveryNote.View", "Sales.Order.View", "Sales.Price.Override", "Sales.PriceList.View", "Sales.Proforma.Cancel",
             "Sales.Proforma.Edit", "Sales.Proforma.Issue", "Sales.Proforma.LinkPayment", "Sales.Proforma.View", "Sales.Quote.View"], await Of("OPERATOR_FACTURARE"));
-        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerTerms.View", "Sales.Order.ReleaseAdvanceHold", "Sales.Order.View", "Sales.Price.ViewCost", "Sales.PriceList.View",
+        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerTerms.View", "Sales.ETransport.Manage", "Sales.Order.ReleaseAdvanceHold", "Sales.Order.View", "Sales.Price.ViewCost", "Sales.PriceList.View",
             "Sales.Proforma.LinkPayment", "Sales.Proforma.View", "Sales.Quote.View"], await Of("CONTABIL_CLIENTI"));
-        Assert.Equal(["Sales.CustomerTerms.View", "Sales.DeliveryNote.Edit", "Sales.DeliveryNote.View", "Sales.PriceChange.Prepare", "Sales.PriceList.View"], await Of("GESTIONAR"));
-        Assert.Equal(["Sales.CustomerTerms.View", "Sales.DeliveryNote.View", "Sales.Order.View", "Sales.PriceList.View", "Sales.Proforma.View", "Sales.Quote.View"], await Of("AUDITOR"));
+        Assert.Equal(["Sales.CustomerTerms.View", "Sales.DeliveryNote.Edit", "Sales.DeliveryNote.View", "Sales.DeliveryOrder.Pick", "Sales.DeliveryOrder.View",
+            "Sales.PriceChange.Prepare", "Sales.PriceList.View"], await Of("GESTIONAR"));
+        Assert.Equal(["Sales.CustomerTerms.View", "Sales.DeliveryNote.View", "Sales.DeliveryOrder.View", "Sales.Order.View", "Sales.PriceList.View", "Sales.Proforma.View",
+            "Sales.Quote.View"], await Of("AUDITOR"));
         Assert.Equal(["Sales.CustomerTerms.View", "Sales.DeliveryNote.View", "Sales.Order.CloseLine", "Sales.Order.Confirm", "Sales.Order.Edit", "Sales.Order.Import", "Sales.Order.View", "Sales.PriceList.View",
             "Sales.Proforma.Edit", "Sales.Proforma.View"], await Of("OPERATOR_COMENZI"));
     }
@@ -113,7 +116,7 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
             SELECT t.Code, n.Prefix, n.IsFiscal FROM core.NumberSeries AS n JOIN core.DocumentType AS t ON t.Id = n.DocumentTypeId
             WHERE n.CompanyId = @company AND t.ModuleCode = N'Sales' AND n.[Year] = YEAR(SYSDATETIME()) AND n.IsDefault = 1 ORDER BY t.Code;
             """, new { company });
-        Assert.Equal(9, series.Count);
+        Assert.Equal(11, series.Count);
         Assert.Equal(("Sales.PriceChange", "MPV", false), series.Single(s => s.Code == SalesDocumentTypes.PriceChange));
         // Lista BAZA goala, implicita, in lei, cu aprobare (V2 5.2), o singura data.
         Assert.Equal((1, true, true), await Query<(int, bool, bool)>(
@@ -181,7 +184,7 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
         var shipping = await Send(new GetSalesNomenclature(SalesNomenclatureKind.ShippingMethod));
         Assert.True(shipping.Single(s => s.Code == "PROPRIU").RequiresVehicle);
         var reasons = (await Send(new GetSalesNomenclature(SalesNomenclatureKind.ReasonCode))).Where(r => r.IsSystem).ToList();
-        Assert.Equal(33, reasons.Count);
+        Assert.Equal(34, reasons.Count);
         Assert.Equal(4, reasons.Count(r => r.ReasonKind == ReasonKind.DeliveryDifference));
 
         // Clientul redenumeste o valoare livrata; seed-ul rulat din nou nu dubleaza si nu suprascrie (MIG-06).
@@ -194,7 +197,7 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
         var groups = await Send(new GetSalesNomenclature(SalesNomenclatureKind.CustomerGroup));
         Assert.Equal(5, groups.Count(r => r.IsSystem));
         Assert.Equal(("HoReCa Cluj", (short?)15), (groups.Single(r => r.Code == "HORECA").Name, groups.Single(r => r.Code == "HORECA").PaymentTermDays));
-        Assert.Equal(33, (await Send(new GetSalesNomenclature(SalesNomenclatureKind.ReasonCode))).Count(r => r.IsSystem));
+        Assert.Equal(34, (await Send(new GetSalesNomenclature(SalesNomenclatureKind.ReasonCode))).Count(r => r.IsSystem));
     }
 
     [Fact]

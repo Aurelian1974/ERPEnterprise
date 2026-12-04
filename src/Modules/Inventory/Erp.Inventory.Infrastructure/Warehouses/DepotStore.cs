@@ -85,13 +85,15 @@ public sealed class WarehouseLookup(IDbSession session, ICurrentContext context)
 {
     public async Task<WarehouseDto?> GetAsync(int warehouseId, CancellationToken ct) =>
         await session.Connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition("""
-            SELECT Id, CompanyId, Code, Name, Kind, ValuationBasis, LocationId, ThirdPartyId, DimensionValueId, NegativeStockPolicy, IsBlocked, IsActive
+            SELECT Id, CompanyId, Code, Name, Kind, ValuationBasis, LocationId, ThirdPartyId, DimensionValueId, NegativeStockPolicy, IsBlocked, IsActive,
+                   DeliveryOrderMode
             FROM inv.Warehouse WHERE Id = @Id;
             """, new { Id = warehouseId }, session.Transaction, cancellationToken: ct)).ConfigureAwait(false) is { } r ? Map(r) : null;
 
     public async Task<IReadOnlyList<WarehouseDto>> ListForUserAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<Row>(new CommandDefinition("""
-            SELECT Id, CompanyId, Code, Name, Kind, ValuationBasis, LocationId, ThirdPartyId, DimensionValueId, NegativeStockPolicy, IsBlocked, IsActive
+            SELECT Id, CompanyId, Code, Name, Kind, ValuationBasis, LocationId, ThirdPartyId, DimensionValueId, NegativeStockPolicy, IsBlocked, IsActive,
+                   DeliveryOrderMode
             FROM inv.Warehouse WHERE CompanyId = @CompanyId AND IsActive = 1 ORDER BY CodeKey;
             """, new { CompanyId = companyId }, session.Transaction, cancellationToken: ct)).ConfigureAwait(false))
         .Where(r => context.HasPermission(Application.InventoryPermissions.WarehouseView, new DimensionRef(DimensionTypes.Warehouse, r.DimensionValueId)))
@@ -124,10 +126,10 @@ public sealed class WarehouseLookup(IDbSession session, ICurrentContext context)
             new { DepotId = depotId, ItemVariantId = itemVariantId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private static WarehouseDto Map(Row r) => new(r.Id, r.CompanyId, r.Code, r.Name, (WarehouseKind)r.Kind, (ValuationBasis)r.ValuationBasis, r.LocationId,
-        r.ThirdPartyId, r.DimensionValueId, (NegativeStockPolicy)r.NegativeStockPolicy, r.IsBlocked, r.IsActive);
+        r.ThirdPartyId, r.DimensionValueId, (NegativeStockPolicy)r.NegativeStockPolicy, r.IsBlocked, r.IsActive, r.DeliveryOrderMode);
 
     private sealed record Row(int Id, int CompanyId, string Code, string Name, byte Kind, byte ValuationBasis, int? LocationId, int? ThirdPartyId,
-        int DimensionValueId, byte NegativeStockPolicy, bool IsBlocked, bool IsActive);
+        int DimensionValueId, byte NegativeStockPolicy, bool IsBlocked, bool IsActive, byte DeliveryOrderMode);
 
     private sealed record DepotRow(int Id, int CompanyId, string Code, string Name, int LocationId, int? DefaultWarehouseId, bool IsBlocked, bool IsActive);
 }

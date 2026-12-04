@@ -29,9 +29,10 @@ BEGIN
         THROW 52355, N'Modul de livrare cere numărul vehiculului și șoferul sau delegatul.', 1;
 
     DELETE lot FROM sales.SalesDeliveryNoteLot AS lot JOIN sales.SalesDeliveryNoteLine AS l ON l.Id = lot.LineId WHERE l.DeliveryNoteId = @Id;
-    INSERT INTO sales.SalesDeliveryNoteLot (LineId, LotId, SerialId, LotCode, ExpiryDate, QtyBase)
-    SELECT t.LineId, t.LotId, t.SerialId, t.LotCode, t.ExpiryDate, t.QtyBase
-    FROM OPENJSON(@Lots) WITH (LineId bigint, LotId int, SerialId int, LotCode nvarchar(50), ExpiryDate date, QtyBase decimal(19,6)) AS t
+    INSERT INTO sales.SalesDeliveryNoteLot (LineId, LotId, SerialId, LotCode, ExpiryDate, QtyBase, DeliveryOrderPickId)
+    SELECT t.LineId, t.LotId, t.SerialId, t.LotCode, t.ExpiryDate, t.QtyBase, t.DeliveryOrderPickId
+    FROM OPENJSON(@Lots) WITH (LineId bigint, LotId int, SerialId int, LotCode nvarchar(50), ExpiryDate date, QtyBase decimal(19,6),
+        DeliveryOrderPickId bigint) AS t
     JOIN sales.SalesDeliveryNoteLine AS l ON l.Id = t.LineId AND l.DeliveryNoteId = @Id;
 
     IF EXISTS (SELECT 1 FROM sales.SalesDeliveryNoteLine AS l
@@ -43,7 +44,7 @@ BEGIN
     WHERE Id = @Id;
 
     COMMIT;
-    SELECT t.Id, t.LineId, t.LotId, t.SerialId, t.QtyBase
+    SELECT t.Id, t.LineId, t.LotId, t.SerialId, t.QtyBase, t.DeliveryOrderPickId
     FROM sales.SalesDeliveryNoteLot AS t JOIN sales.SalesDeliveryNoteLine AS l ON l.Id = t.LineId
     WHERE l.DeliveryNoteId = @Id ORDER BY l.[LineNo], t.Id;
 END;

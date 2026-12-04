@@ -46,6 +46,7 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'SEF_DEPOZIT',        N'Sales.CustomerTerms.View'),
         (N'CONTABIL_CLIENTI',   N'Sales.CustomerTerms.View'),
         (N'CONTABIL_CLIENTI',   N'Sales.Credit.ViewExposure'),
+        (N'CONTABIL_CLIENTI',   N'Sales.ETransport.Manage'),
         -- Preturile (V2 8): consultarea listelor pentru toti cei care vand; costul doar key account si contabilitate.
         (N'KEY_ACCOUNT',        N'Sales.PriceList.View'),
         (N'KEY_ACCOUNT',        N'Sales.PriceChange.Prepare'),
@@ -130,13 +131,24 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'SEF_DEPOZIT',        N'Sales.DeliveryNote.Edit'),
         (N'SEF_DEPOZIT',        N'Sales.DeliveryNote.Validate'),
         (N'SEF_DEPOZIT',        N'Sales.DeliveryNote.Reverse'),
+        (N'SEF_DEPOZIT',        N'Sales.DeliveryNote.Confirm'),
+        (N'SEF_DEPOZIT',        N'Sales.DeliveryOrder.View'),
+        (N'SEF_DEPOZIT',        N'Sales.DeliveryOrder.Edit'),
+        (N'SEF_DEPOZIT',        N'Sales.DeliveryOrder.Release'),
+        (N'SEF_DEPOZIT',        N'Sales.DeliveryOrder.Pick'),
+        (N'SEF_DEPOZIT',        N'Sales.DeliveryPlan.Manage'),
+        (N'SEF_DEPOZIT',        N'Sales.ETransport.Manage'),
+        (N'SEF_DEPOZIT',        N'Sales.Consignment.Manage'),
         (N'SEF_DEPOZIT',        N'Sales.Order.View'),
         (N'GESTIONAR',          N'Sales.DeliveryNote.View'),
         (N'GESTIONAR',          N'Sales.DeliveryNote.Edit'),
+        (N'GESTIONAR',          N'Sales.DeliveryOrder.View'),
+        (N'GESTIONAR',          N'Sales.DeliveryOrder.Pick'),
         (N'AGENT_VANZARI',      N'Sales.DeliveryNote.View'),
         (N'AGENT_VANZARI',      N'Sales.DeliveryNote.Edit'),
         (N'AGENT_VANZARI',      N'Sales.DeliveryNote.Validate'),
         (N'OPERATOR_FACTURARE', N'Sales.DeliveryNote.View'),
+        (N'OPERATOR_FACTURARE', N'Sales.DeliveryNote.Confirm'),
         (N'OPERATOR_COMENZI',   N'Sales.DeliveryNote.View')
     ) AS fixed (RoleCode, PermissionCode)
 )

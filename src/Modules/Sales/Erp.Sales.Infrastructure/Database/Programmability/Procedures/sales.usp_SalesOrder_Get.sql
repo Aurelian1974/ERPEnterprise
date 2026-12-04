@@ -33,7 +33,8 @@ BEGIN
     SELECT l.Id, l.[LineNo], l.LineKind AS Kind, l.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, CAST(ISNULL(i.IsStockable, 0) AS bit) AS IsStockable,
            l.UomId, uom.Code AS UomCode, l.Qty, l.QtyBase, l.[Description], l.ListPrice, l.UnitPrice, l.ManualDiscountPct, l.IsPriceOverridden, l.VatRateId,
            l.VatPercent, l.NetAmount, l.VatAmount, l.WarehouseId, l.QuoteLineId, l.CustomerItemCode, l.MinShelfLifeDays, l.ClosedQtyBase, l.ClosedReasonId,
-           ISNULL(dv.DeliveredQtyBase, 0) AS DeliveredQtyBase, ISNULL(dv.ReversedQtyBase, 0) AS ReversedQtyBase, ISNULL(dv.DraftQtyBase, 0) AS DraftDeliveryQtyBase
+           ISNULL(dv.DeliveredQtyBase, 0) AS DeliveredQtyBase, ISNULL(dv.ReversedQtyBase, 0) AS ReversedQtyBase, ISNULL(dv.DraftQtyBase, 0) AS DraftDeliveryQtyBase,
+           ISNULL(dv.PreparingQtyBase, 0) AS PreparingQtyBase
     FROM sales.SalesOrderLine AS l
     LEFT JOIN sales.fn_SalesOrderLineDelivery(@CompanyId) AS dv ON dv.SalesOrderLineId = l.Id
     LEFT JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId

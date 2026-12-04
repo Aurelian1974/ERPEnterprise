@@ -7,7 +7,7 @@ CREATE OR ALTER PROCEDURE sales.usp_DeliveryNote_Save
 AS
 BEGIN
     -- Ciorna avizului (02.03, V4 3.2): antetul si liniile calculate de aplicatie (SP-13), cu loturile alese (optional; FEFO la validare). Liniile se rescriu
-    -- integral. Avizul validat nu se mai modifica (se storneaza, 52359). Liniile din comanda sunt ale unor comenzi confirmate ale clientului (52354).
+    -- integral; din dispozitie (AV-DL) linia si loturile pastreaza linia si alegerea dispozitiei. Avizul validat nu se mai modifica (se storneaza, 52359). Liniile din comanda sunt ale unor comenzi confirmate ale clientului (52354).
     -- Lipsa (52020); versiune diferita (52017). Intoarce antetul (Id, RowVersion) si liniile (LineNo, Id).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -39,16 +39,17 @@ BEGIN
         INSERT INTO sales.SalesDeliveryNote (CompanyId, TransactionTypeId, DocDate, PartnerId, DeliveryPointId, PayerPartnerId, WarehouseId, DepotId,
             CustomerOrderRef, CurrencyCode, ExchangeRate, ShippingMethodId, CarrierPartnerId, VehicleNo, TrailerNo, DriverName, DelegateName, DelegateIdDocument,
             PackagesCount, NetWeightKg, GrossWeightKg, NetAmount, VatAmount, TotalAmount, NetAmountRon, VatAmountRon, TotalAmountRon, PrintValues, NoteToCustomer,
-            CreatedBy)
+            DeliveryOrderId, ConsignmentWarehouseId, CreatedBy)
         SELECT @CompanyId, h.TransactionTypeId, h.DocDate, h.PartnerId, h.DeliveryPointId, h.PayerPartnerId, h.WarehouseId, h.DepotId, h.CustomerOrderRef,
             h.CurrencyCode, h.ExchangeRate, h.ShippingMethodId, h.CarrierPartnerId, h.VehicleNo, h.TrailerNo, h.DriverName, h.DelegateName, h.DelegateIdDocument,
             h.PackagesCount, ISNULL(h.NetWeightKg, 0), ISNULL(h.GrossWeightKg, 0), h.NetAmount, h.VatAmount, h.TotalAmount, h.NetAmountRon, h.VatAmountRon,
-            h.TotalAmountRon, h.PrintValues, h.NoteToCustomer, @UserId
+            h.TotalAmountRon, h.PrintValues, h.NoteToCustomer, h.DeliveryOrderId, h.ConsignmentWarehouseId, @UserId
         FROM OPENJSON(@Header) WITH (TransactionTypeId int, DocDate date, PartnerId int, DeliveryPointId int, PayerPartnerId int, WarehouseId int, DepotId int,
             CustomerOrderRef nvarchar(50), CurrencyCode char(3), ExchangeRate decimal(19,6), ShippingMethodId int, CarrierPartnerId int, VehicleNo nvarchar(15),
             TrailerNo nvarchar(15), DriverName nvarchar(100), DelegateName nvarchar(100), DelegateIdDocument nvarchar(30), PackagesCount smallint,
             NetWeightKg decimal(19,3), GrossWeightKg decimal(19,3), NetAmount decimal(19,4), VatAmount decimal(19,4), TotalAmount decimal(19,4),
-            NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), TotalAmountRon decimal(19,4), PrintValues bit, NoteToCustomer nvarchar(1000)) AS h;
+            NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), TotalAmountRon decimal(19,4), PrintValues bit, NoteToCustomer nvarchar(1000),
+            DeliveryOrderId bigint, ConsignmentWarehouseId int) AS h;
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -59,30 +60,33 @@ BEGIN
             DriverName = h.DriverName, DelegateName = h.DelegateName, DelegateIdDocument = h.DelegateIdDocument, PackagesCount = h.PackagesCount,
             NetWeightKg = ISNULL(h.NetWeightKg, 0), GrossWeightKg = ISNULL(h.GrossWeightKg, 0), NetAmount = h.NetAmount, VatAmount = h.VatAmount,
             TotalAmount = h.TotalAmount, NetAmountRon = h.NetAmountRon, VatAmountRon = h.VatAmountRon, TotalAmountRon = h.TotalAmountRon,
-            PrintValues = h.PrintValues, NoteToCustomer = h.NoteToCustomer, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+            PrintValues = h.PrintValues, NoteToCustomer = h.NoteToCustomer, ConsignmentWarehouseId = h.ConsignmentWarehouseId,
+            ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         FROM sales.SalesDeliveryNote AS d
         CROSS JOIN OPENJSON(@Header) WITH (DocDate date, PartnerId int, DeliveryPointId int, PayerPartnerId int, WarehouseId int, DepotId int,
             CustomerOrderRef nvarchar(50), CurrencyCode char(3), ExchangeRate decimal(19,6), ShippingMethodId int, CarrierPartnerId int, VehicleNo nvarchar(15),
             TrailerNo nvarchar(15), DriverName nvarchar(100), DelegateName nvarchar(100), DelegateIdDocument nvarchar(30), PackagesCount smallint,
             NetWeightKg decimal(19,3), GrossWeightKg decimal(19,3), NetAmount decimal(19,4), VatAmount decimal(19,4), TotalAmount decimal(19,4),
-            NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), TotalAmountRon decimal(19,4), PrintValues bit, NoteToCustomer nvarchar(1000)) AS h
+            NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), TotalAmountRon decimal(19,4), PrintValues bit, NoteToCustomer nvarchar(1000),
+            ConsignmentWarehouseId int) AS h
         WHERE d.Id = @Id;
         DELETE lot FROM sales.SalesDeliveryNoteLot AS lot JOIN sales.SalesDeliveryNoteLine AS l ON l.Id = lot.LineId WHERE l.DeliveryNoteId = @Id;
         DELETE FROM sales.SalesDeliveryNoteLine WHERE DeliveryNoteId = @Id;
     END;
 
     INSERT INTO sales.SalesDeliveryNoteLine (DeliveryNoteId, [LineNo], SalesOrderLineId, ItemVariantId, UomId, Qty, QtyBase, ListPrice, UnitPrice, DiscountPct,
-        VatRateId, VatPercent, NetAmount, VatAmount, NetAmountRon, VatAmountRon, CustomerItemCode, MinShelfLifeDays)
+        VatRateId, VatPercent, NetAmount, VatAmount, NetAmountRon, VatAmountRon, CustomerItemCode, MinShelfLifeDays, DeliveryOrderLineId)
     SELECT @Id, j.[LineNo], j.SalesOrderLineId, j.ItemVariantId, j.UomId, j.Qty, j.QtyBase, j.ListPrice, j.UnitPrice, ISNULL(j.DiscountPct, 0), j.VatRateId,
-        j.VatPercent, j.NetAmount, j.VatAmount, j.NetAmountRon, j.VatAmountRon, j.CustomerItemCode, j.MinShelfLifeDays
+        j.VatPercent, j.NetAmount, j.VatAmount, j.NetAmountRon, j.VatAmountRon, j.CustomerItemCode, j.MinShelfLifeDays, j.DeliveryOrderLineId
     FROM OPENJSON(@Lines) WITH ([LineNo] smallint, SalesOrderLineId bigint, ItemVariantId int, UomId int, Qty decimal(19,6), QtyBase decimal(19,6),
         ListPrice decimal(19,6), UnitPrice decimal(19,6), DiscountPct decimal(9,4), VatRateId int, VatPercent decimal(9,4), NetAmount decimal(19,4),
-        VatAmount decimal(19,4), NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), CustomerItemCode nvarchar(50), MinShelfLifeDays smallint) AS j;
+        VatAmount decimal(19,4), NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), CustomerItemCode nvarchar(50), MinShelfLifeDays smallint,
+        DeliveryOrderLineId bigint) AS j;
 
-    INSERT INTO sales.SalesDeliveryNoteLot (LineId, LotId, SerialId, LotCode, ExpiryDate, QtyBase)
-    SELECT l.Id, t.LotId, t.SerialId, t.LotCode, t.ExpiryDate, t.QtyBase
+    INSERT INTO sales.SalesDeliveryNoteLot (LineId, LotId, SerialId, LotCode, ExpiryDate, QtyBase, DeliveryOrderPickId)
+    SELECT l.Id, t.LotId, t.SerialId, t.LotCode, t.ExpiryDate, t.QtyBase, t.DeliveryOrderPickId
     FROM OPENJSON(@Lines) WITH ([LineNo] smallint, Lots nvarchar(max) AS JSON) AS j
-    CROSS APPLY OPENJSON(j.Lots) WITH (LotId int, SerialId int, LotCode nvarchar(50), ExpiryDate date, QtyBase decimal(19,6)) AS t
+    CROSS APPLY OPENJSON(j.Lots) WITH (LotId int, SerialId int, LotCode nvarchar(50), ExpiryDate date, QtyBase decimal(19,6), DeliveryOrderPickId bigint) AS t
     JOIN sales.SalesDeliveryNoteLine AS l ON l.DeliveryNoteId = @Id AND l.[LineNo] = j.[LineNo];
 
     IF EXISTS (SELECT 1 FROM sales.SalesDeliveryNoteLine AS l

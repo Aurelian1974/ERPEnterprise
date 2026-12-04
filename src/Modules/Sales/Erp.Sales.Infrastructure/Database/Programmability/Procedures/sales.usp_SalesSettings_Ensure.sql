@@ -31,7 +31,7 @@ BEGIN
         INSERT INTO @Series (Code, Prefix, IsFiscal) VALUES
             (N'Sales.Quote', N'OV', 0), (N'Sales.Order', N'CV', 0), (N'Sales.Proforma', N'PF', 0), (N'Sales.DeliveryOrder', N'DL', 0),
             (N'Sales.DeliveryNote', N'AV', 1), (N'Sales.Invoice', N'FV', 1), (N'Sales.CustomerReturn', N'RC', 0), (N'Sales.BillingPlan', N'PR', 0),
-            (N'Sales.PriceChange', N'MPV', 0);
+            (N'Sales.PriceChange', N'MPV', 0), (N'Sales.DeliveryPlan', N'DP', 0), (N'Sales.ConsignmentReport', N'RCS', 0);
 
         DECLARE @Code nvarchar(50), @Prefix nvarchar(20), @IsFiscal bit;
         DECLARE @Saved TABLE (Id int, RowVersion binary(8));

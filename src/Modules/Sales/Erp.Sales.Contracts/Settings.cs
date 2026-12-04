@@ -40,6 +40,8 @@ public static class SalesDocumentTypes
     public const string CreditNote = "Sales.CreditNote";
     public const string CustomerReturn = "Sales.CustomerReturn";
     public const string BillingPlan = "Sales.BillingPlan";
+    public const string DeliveryPlan = "Sales.DeliveryPlan";
+    public const string ConsignmentReport = "Sales.ConsignmentReport";
 
     /// <summary>Modificarea de pret (V2 3.3, seria interna MPV): numerotata, dar nu e un document de vanzare cu tranzactie.</summary>
     public const string PriceChange = "Sales.PriceChange";

@@ -15,7 +15,9 @@ USING (VALUES
     (N'Sales.CreditNote',     N'Sales', N'Factură storno',                  1),
     (N'Sales.CustomerReturn', N'Sales', N'Retur de la client',              0),
     (N'Sales.BillingPlan',    N'Sales', N'Plan de facturare recurentă',     0),
-    (N'Sales.PriceChange',    N'Sales', N'Modificare de preț de vânzare',   0)
+    (N'Sales.PriceChange',    N'Sales', N'Modificare de preț de vânzare',   0),
+    (N'Sales.DeliveryPlan',   N'Sales', N'Plan de livrare',                 0),
+    (N'Sales.ConsignmentReport', N'Sales', N'Raport de consum (consignație)', 0)
 ) AS source (Code, ModuleCode, Name, IsFiscalDefault)
 ON target.Code = source.Code
 WHEN MATCHED AND (target.Name <> source.Name OR target.IsFiscalDefault <> source.IsFiscalDefault) THEN

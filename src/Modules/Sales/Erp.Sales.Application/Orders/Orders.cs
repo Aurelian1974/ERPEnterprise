@@ -165,7 +165,7 @@ public sealed record SalesOrderLineDto(long Id, short LineNo, QuoteLineKind Kind
     int? UomId, string? UomCode, decimal? Qty, decimal? QtyBase, string? Description, decimal? ListPrice, decimal? UnitPrice, decimal ManualDiscountPct,
     bool IsPriceOverridden, int? VatRateId, decimal? VatPercent, decimal NetAmount, decimal VatAmount, int? WarehouseId, long? QuoteLineId,
     string? CustomerItemCode, short? MinShelfLifeDays, decimal ClosedQtyBase, int? ClosedReasonId, decimal DeliveredQtyBase, decimal ReversedQtyBase,
-    decimal DraftDeliveryQtyBase, IReadOnlyList<SalesOrderScheduleDto> Schedules)
+    decimal DraftDeliveryQtyBase, decimal PreparingQtyBase, IReadOnlyList<SalesOrderScheduleDto> Schedules)
 {
     /// <summary>Restul deschis in UM de baza (V3 3.9, V4 3.3): cantitatea minus partea inchisa manual si livrarea neta (avize validate minus stornari).</summary>
     public decimal OpenQtyBase => Math.Max(0m, (QtyBase ?? 0m) - ClosedQtyBase - DeliveredQtyBase);

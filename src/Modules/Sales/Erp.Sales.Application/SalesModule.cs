@@ -63,6 +63,14 @@ public static class SalesPermissions
     public const string DeliveryNoteEdit = "Sales.DeliveryNote.Edit";
     public const string DeliveryNoteValidate = "Sales.DeliveryNote.Validate";
     public const string DeliveryNoteReverse = "Sales.DeliveryNote.Reverse";
+    public const string DeliveryNoteConfirm = "Sales.DeliveryNote.Confirm";
+    public const string DeliveryOrderView = "Sales.DeliveryOrder.View";
+    public const string DeliveryOrderEdit = "Sales.DeliveryOrder.Edit";
+    public const string DeliveryOrderRelease = "Sales.DeliveryOrder.Release";
+    public const string DeliveryOrderPick = "Sales.DeliveryOrder.Pick";
+    public const string DeliveryPlanManage = "Sales.DeliveryPlan.Manage";
+    public const string ETransportManage = "Sales.ETransport.Manage";
+    public const string ConsignmentManage = "Sales.Consignment.Manage";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

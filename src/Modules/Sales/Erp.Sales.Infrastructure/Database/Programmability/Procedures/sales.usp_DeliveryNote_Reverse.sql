@@ -5,7 +5,8 @@ CREATE OR ALTER PROCEDURE sales.usp_DeliveryNote_Reverse
     @UserId    int
 AS
 BEGIN
-    -- Stornarea avizului nefacturat (02.03, V4 3.8; AV-STO): un aviz separat, validat direct (IsReversal = 1), cu liniile si loturile originalului in cantitatile
+    -- Stornarea avizului nefacturat (02.03, V4 3.8; AV-STO): un aviz separat, validat direct (IsReversal = 1) sau, la refuzul de la livrare (Draft), in
+    -- ciorna fara numar pana cand marfa ajunge inapoi (sales.usp_DeliveryNote_ValidateReversal), cu liniile si loturile originalului in cantitatile
     -- stornate (pozitive), pretul si TVA-ul originalului. Doar un aviz validat, nestornat integral (52201); motiv de tip 7 sau 8 (52013); cantitatea stornata
     -- nu trece de ce a ramas nefacturat si nestornat pe linie (52016) si pe lot (52019). Originalul stornat integral trece in Stornat (8) dupa legaturile
     -- REVERSE (sales.usp_DeliveryNote_MarkReversed), ca Nucleul sa-l vada inca validat.
@@ -13,7 +14,8 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @OriginalId bigint = JSON_VALUE(@Header, '$.ReversalOfId'), @ReasonId int = JSON_VALUE(@Header, '$.ReasonId'), @NewId bigint;
+    DECLARE @OriginalId bigint = JSON_VALUE(@Header, '$.ReversalOfId'), @ReasonId int = JSON_VALUE(@Header, '$.ReasonId'), @NewId bigint,
+            @Draft bit = ISNULL(CAST(JSON_VALUE(@Header, '$.Draft') AS bit), 0);
 
     BEGIN TRANSACTION;
 
@@ -61,7 +63,8 @@ BEGIN
     SELECT d.CompanyId, h.TransactionTypeId, h.Number, h.DocDate, 1, d.Id, h.ReasonId, h.ReasonNote, d.PartnerId, d.DeliveryPointId, d.PayerPartnerId,
         d.WarehouseId, d.DepotId, d.CustomerOrderRef, d.CurrencyCode, d.ExchangeRate, d.ShippingMethodId, d.CarrierPartnerId, d.VehicleNo, d.TrailerNo,
         d.DriverName, d.DelegateName, d.DelegateIdDocument, h.NetAmount, h.VatAmount, h.NetAmount + h.VatAmount, h.NetAmountRon, h.VatAmountRon,
-        h.NetAmountRon + h.VatAmountRon, d.PrintValues, 3, @UserId, SYSUTCDATETIME(), @UserId
+        h.NetAmountRon + h.VatAmountRon, d.PrintValues, CASE WHEN @Draft = 1 THEN 1 ELSE 3 END, @UserId,
+        CASE WHEN @Draft = 1 THEN NULL ELSE SYSUTCDATETIME() END, CASE WHEN @Draft = 1 THEN NULL ELSE @UserId END
     FROM sales.SalesDeliveryNote AS d
     CROSS JOIN OPENJSON(@Header) WITH (TransactionTypeId int, Number nvarchar(30), DocDate date, ReasonId int, ReasonNote nvarchar(500),
         NetAmount decimal(19,4), VatAmount decimal(19,4), NetAmountRon decimal(19,4), VatAmountRon decimal(19,4)) AS h

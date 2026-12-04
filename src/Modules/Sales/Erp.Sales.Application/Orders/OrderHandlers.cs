@@ -192,10 +192,12 @@ public sealed class OrderReservations(IStockLedger ledger, ICurrentContext conte
         var horizonEnd = today.AddDays(settings.ReservationHorizonDays);
         foreach (var line in order.Lines.Where(l => l.Kind == QuoteLineKind.Item))
         {
-            // Blocajul = cererea scadenta in orizont minus livrarea neta, cel mult restul deschis (V4 3.3). Stocurile tin rezervarea ca total pe linie,
-            // inclusiv partea consumata de avize (consumul nu revine la stornare), deci totalul cerut = livrat brut (validat + stornat) + blocajul.
+            // Blocajul = cererea scadenta in orizont minus livrarea neta, cel mult restul deschis (V4 3.3), fara ce e in pregatire pe dispozitii (rezervat
+            // specific pe loturi, V4 3.1). Stocurile tin rezervarea ca total pe linie, inclusiv partea consumata de avize (consumul nu revine la stornare),
+            // deci totalul cerut = livrat brut (validat + stornat) + blocajul.
             var due = line.Schedules.Where(s => s.RequestedDate <= horizonEnd).ToList();
-            var qty = Math.Min(Math.Max(0m, due.Sum(s => s.QtyBase) - line.DeliveredQtyBase), line.OpenQtyBase);
+            var qty = Math.Min(Math.Max(0m, due.Sum(s => s.QtyBase) - line.DeliveredQtyBase - line.PreparingQtyBase),
+                line.OpenQtyBase - line.PreparingQtyBase);
             if (h.Status != SalesOrderStatus.Confirmed || !settings.ReserveOnConfirm || !line.IsStockable || qty <= 0)
             {
                 await ledger.ReleaseAsync(context.CompanyId, SalesDocumentTypes.Module, line.Id,

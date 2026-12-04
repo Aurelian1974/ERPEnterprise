@@ -11,6 +11,7 @@ BEGIN
     WHERE d.Id = @Id AND d.CompanyId = @CompanyId AND d.IsReversal = 0 AND d.[Status] IN (3, 6, 7)
       AND NOT EXISTS (SELECT 1 FROM sales.SalesDeliveryNoteLine AS l
                       WHERE l.DeliveryNoteId = d.Id
-                        AND l.QtyBase > ISNULL((SELECT SUM(x.QtyBase) FROM sales.SalesDeliveryNoteLine AS x WHERE x.ReversalOfLineId = l.Id), 0));
+                        AND l.QtyBase > ISNULL((SELECT SUM(x.QtyBase) FROM sales.SalesDeliveryNoteLine AS x JOIN sales.SalesDeliveryNote AS xd ON xd.Id = x.DeliveryNoteId
+                                                WHERE x.ReversalOfLineId = l.Id AND xd.[Status] = 3), 0));
     SELECT [Status] FROM sales.SalesDeliveryNote WHERE Id = @Id AND CompanyId = @CompanyId;
 END;

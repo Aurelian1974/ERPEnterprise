@@ -9,7 +9,7 @@ CREATE OR ALTER PROCEDURE sales.usp_SalesDocument_Source
     @CurrencyCode char(3) = NULL
 AS
 BEGIN
-    -- Oferta (@DocumentType 1), comanda (2) si avizul (3) ca documente sursa pentru legaturi (02.03, V3 4.4, V4 3.3; ILinkableDocumentSource din Nucleu
+    -- Oferta (@DocumentType 1), comanda (2), avizul (3) si dispozitia (4) ca documente sursa pentru legaturi (02.03, V3 4.4, V4 3.3; ILinkableDocumentSource din Nucleu
     -- 3.6.2). @Mode 1: documentele numerotate cu linii de articol (starile din @Statuses, clientul, gestiunea si moneda ca filtre); @Mode 2: liniile de articol
     -- ale documentelor din @Ids (JSON), doar din firma data, cu cantitatea de baza (oferta acceptata: cantitatea acceptata; comanda: fara restul inchis
     -- manual, plus cantitatea stornata de pe avize, fiindca legaturile DELIVER ale avizelor stornate raman active; avizul: cantitatea liniei, iar limita
@@ -63,6 +63,33 @@ BEGIN
             ORDER BY d.Id, l.[LineNo];
         ELSE
             SELECT COUNT(*) AS Total FROM sales.SalesDeliveryNote WHERE TransactionTypeId = TRY_CAST(@Ids AS int);
+        RETURN;
+    END;
+
+    IF @DocumentType = 4
+    BEGIN
+        -- Dispozitia de livrare (V4 3.1): sursa avizelor AV-DL; cantitatea liniei e cea pregatita, clientul e al fiecarei linii (antetul n-are client).
+        IF @Mode = 1
+            SELECT o.Id AS DocumentId, o.Number, o.DocDate, o.[Status], CAST(NULL AS int) AS PartnerId, CAST(NULL AS nvarchar(200)) AS PartnerName,
+                   CAST(NULL AS char(3)) AS CurrencyCode
+            FROM sales.DeliveryOrder AS o
+            WHERE o.CompanyId = @CompanyId
+              AND (@Statuses IS NULL OR o.[Status] IN (SELECT TRY_CAST([value] AS tinyint) FROM OPENJSON(@Statuses)))
+              AND (@WarehouseId IS NULL OR o.WarehouseId = @WarehouseId)
+              AND (@PartnerId IS NULL OR EXISTS (SELECT 1 FROM sales.DeliveryOrderLine AS l WHERE l.DeliveryOrderId = o.Id AND l.PartnerId = @PartnerId))
+            ORDER BY o.PlannedDate DESC, o.Id DESC;
+        ELSE IF @Mode = 2
+            SELECT o.Id AS DocumentId, l.Id AS LineId, o.[Status] AS DocumentStatus, l.QtyPicked AS Qty, v.Code + N' · ' + v.Name AS Label,
+                   u.Code AS Unit
+            FROM sales.DeliveryOrder AS o
+            JOIN sales.DeliveryOrderLine AS l ON l.DeliveryOrderId = o.Id
+            JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+            JOIN core.Item AS i ON i.Id = v.ItemId
+            JOIN core.UnitOfMeasure AS u ON u.Id = i.BaseUomId
+            WHERE o.CompanyId = @CompanyId AND o.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@Ids))
+            ORDER BY o.Id, l.[LineNo];
+        ELSE
+            SELECT COUNT(*) AS Total FROM sales.DeliveryOrder WHERE TransactionTypeId = TRY_CAST(@Ids AS int);
         RETURN;
     END;
 

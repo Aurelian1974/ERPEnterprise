@@ -72,6 +72,15 @@ public sealed class FakeWarehouseLookup : IWarehouseLookup
         return id;
     }
 
+    /// <summary>O gestiune cu tipul, tertul (gestiunea la client) si modul dispozitiei de livrare date.</summary>
+    public static int Add(int companyId, WarehouseKind kind, int? thirdPartyId = null, byte deliveryOrderMode = 1)
+    {
+        var id = Interlocked.Increment(ref next);
+        Warehouses[id] = new WarehouseDto(id, companyId, "G" + id, "Gestiune " + id, kind, ValuationBasis.Cost, null, thirdPartyId, id, NegativeStockPolicy.Blocked,
+            false, true, deliveryOrderMode);
+        return id;
+    }
+
     public Task<WarehouseDto?> GetAsync(int warehouseId, CancellationToken ct) => Task.FromResult(Warehouses.TryGetValue(warehouseId, out var w) ? w : null);
 
     public Task<IReadOnlyList<WarehouseDto>> ListForUserAsync(int companyId, CancellationToken ct) =>
