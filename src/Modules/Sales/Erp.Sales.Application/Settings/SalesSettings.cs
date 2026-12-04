@@ -30,7 +30,7 @@ public sealed record SaveSalesSettings(bool AllowInvoiceWithDelivery, bool Allow
     bool ReserveOnConfirm, short ReservationExpiryDays, CreditCheckMode CreditCheckMode, CreditCheckPoint CreditCheckPoints, bool CreditExposureIncludesOrders,
     short OverdueBlockDays, short CreditReleaseValidHours, short QuoteValidityDays, bool RequiresCustomerOrderRef, InvoiceGrouping DefaultInvoiceGrouping,
     short UninvoicedDeliveryAlertDays, short MaxPaymentTermDays, int? DefaultDeliveryWarehouseId, int? DefaultPaymentMethodId, byte EInvoiceSendDeadlineDays,
-    byte EInvoiceDeadlineKind, short EInvoiceCreditNoteFormat, byte[] RowVersion) : ICommand<SalesSaved>;
+    byte EInvoiceDeadlineKind, short EInvoiceCreditNoteFormat, byte[] RowVersion, PriceDateBasis PriceDateBasis = PriceDateBasis.DocumentDate) : ICommand<SalesSaved>;
 
 internal sealed class SaveSalesSettingsValidator : AbstractValidator<SaveSalesSettings>
 {
@@ -54,6 +54,7 @@ internal sealed class SaveSalesSettingsValidator : AbstractValidator<SaveSalesSe
         RuleFor(x => x.EInvoiceSendDeadlineDays).InclusiveBetween((byte)1, (byte)30).WithMessage("Termenul de transmitere în e-Factura este între 1 și 30 de zile.");
         RuleFor(x => x.EInvoiceDeadlineKind).InclusiveBetween((byte)1, (byte)2).WithMessage("Alegeți tipul zilelor: lucrătoare sau calendaristice.");
         RuleFor(x => x.EInvoiceCreditNoteFormat).Must(f => f is 380 or 381).WithMessage("Stornarea în e-Factura este nota de credit (381) sau factura negativă (380).");
+        RuleFor(x => x.PriceDateBasis).IsInEnum().WithMessage("Alegeți data prețului: data documentului sau data de livrare cerută.");
         RuleFor(x => x.RowVersion).NotNull().WithMessage("Lipsește versiunea înregistrării.");
     }
 }

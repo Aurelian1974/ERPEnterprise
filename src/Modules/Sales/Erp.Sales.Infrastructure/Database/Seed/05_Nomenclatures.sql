@@ -68,6 +68,7 @@ USING (VALUES
     (6, N'NEGOCIAT',     N'Preț negociat cu clientul',                           1),
     (6, N'CAMPANIE',     N'Campanie promoțională',                               0),
     (6, N'ALINIERE',     N'Aliniere la prețul concurenței',                      1),
+    (6, N'CLIENTNOU',    N'Preț de introducere pentru client nou',               0),
     (7, N'RENUNTARE',    N'Clientul a renunțat',                                 0),
     (7, N'INTROGRESIT',  N'Document introdus greșit',                            0),
     (8, N'LIPSARAFT',    N'Lipsă la raft',                                       0),

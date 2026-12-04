@@ -19,7 +19,7 @@ public sealed class SalesSettingsStore(IDbSession session) : ISalesSettingsStore
             r.ReservationExpiryDays, (CreditCheckMode)r.CreditCheckMode, (CreditCheckPoint)r.CreditCheckPoints, r.CreditExposureIncludesOrders,
             r.OverdueBlockDays, r.CreditReleaseValidHours, r.QuoteValidityDays, r.RequiresCustomerOrderRef, (InvoiceGrouping)r.DefaultInvoiceGrouping,
             r.UninvoicedDeliveryAlertDays, r.MaxPaymentTermDays, r.DefaultDeliveryWarehouseId, r.DefaultPaymentMethodId, r.EInvoiceSendDeadlineDays,
-            r.EInvoiceDeadlineKind, r.EInvoiceCreditNoteFormat, r.RowVersion);
+            r.EInvoiceDeadlineKind, r.EInvoiceCreditNoteFormat, r.RowVersion, (PriceDateBasis)r.PriceDateBasis);
     }
 
     public Task EnsureAsync(int companyId, int userId, CancellationToken ct) =>
@@ -34,14 +34,14 @@ public sealed class SalesSettingsStore(IDbSession session) : ISalesSettingsStore
             s.ReservationExpiryDays, CreditCheckMode = (byte)s.CreditCheckMode, CreditCheckPoints = (byte)s.CreditCheckPoints, s.CreditExposureIncludesOrders,
             s.OverdueBlockDays, s.CreditReleaseValidHours, s.QuoteValidityDays, s.RequiresCustomerOrderRef, DefaultInvoiceGrouping = (byte)s.DefaultInvoiceGrouping,
             s.UninvoicedDeliveryAlertDays, s.MaxPaymentTermDays, s.DefaultDeliveryWarehouseId, s.DefaultPaymentMethodId, s.EInvoiceSendDeadlineDays,
-            s.EInvoiceDeadlineKind, s.EInvoiceCreditNoteFormat, s.RowVersion, UserId = userId,
+            s.EInvoiceDeadlineKind, s.EInvoiceCreditNoteFormat, s.RowVersion, PriceDateBasis = (byte)s.PriceDateBasis, UserId = userId,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private sealed record Row(bool AllowInvoiceWithDelivery, bool AllowAdvanceInvoices, decimal DeliveryTolerancePct, decimal UnderDeliveryAutoClosePct,
         bool ReserveOnConfirm, short ReservationExpiryDays, byte CreditCheckMode, byte CreditCheckPoints, bool CreditExposureIncludesOrders,
         short OverdueBlockDays, short CreditReleaseValidHours, short QuoteValidityDays, bool RequiresCustomerOrderRef, byte DefaultInvoiceGrouping,
         short UninvoicedDeliveryAlertDays, short MaxPaymentTermDays, int? DefaultDeliveryWarehouseId, int? DefaultPaymentMethodId,
-        byte EInvoiceSendDeadlineDays, byte EInvoiceDeadlineKind, short EInvoiceCreditNoteFormat, byte[] RowVersion);
+        byte EInvoiceSendDeadlineDays, byte EInvoiceDeadlineKind, short EInvoiceCreditNoteFormat, byte[] RowVersion, byte PriceDateBasis);
 }
 
 /// <summary>Setarile firmei pentru celelalte parti si module (V1 6): citire fara scriere, cu valorile implicite pentru firma neactivata.</summary>

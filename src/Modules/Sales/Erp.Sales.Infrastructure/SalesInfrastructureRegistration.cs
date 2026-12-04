@@ -5,9 +5,11 @@ using Erp.Sales.Application.Catalog;
 using Erp.Sales.Application.Credit;
 using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.Nomenclatures;
+using Erp.Sales.Application.Pricing;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
 using Erp.Sales.Infrastructure.Customers;
+using Erp.Sales.Infrastructure.Pricing;
 using Erp.Sales.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -38,6 +40,13 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<ICustomerCatalogStore, CustomerCatalogStore>();
         services.AddScoped<ISalesCreditStore, SalesCreditStore>();
         services.AddScoped<ICreditCheck, CreditCheckService>();
+        services.AddScoped<IPriceListStore, PriceListStore>();
+        services.AddScoped<IPriceStore, PriceStore>();
+        services.AddScoped<IPriceChangeStore, PriceChangeStore>();
+        services.AddScoped<PriceEngine>();
+        services.AddScoped<IPriceEngine>(sp => sp.GetRequiredService<PriceEngine>());
+        services.AddScoped<IPriceListQueries, PriceListQueries>();
+        services.AddTransient<PriceChangeApplyJob>();
         return services;
     }
 }
@@ -45,7 +54,8 @@ public static class SalesInfrastructureRegistration
 /// <summary>
 /// Codurile THROW ale Vanzarilor (02.03, V1 7): plaja 52000–52999, impartita pe parti (V1 52000–52099, V2 52100–52199, V3 52200–52349,
 /// V4 52350–52499, V5 52500–52699, V6 52700–52799, V7 52800–52899). 52001–52016 sunt cele din V1 7; 52017–52021 sunt adaugate la implementarea V1.1
-/// (concurenta, referinta invalida, date invalide, inexistent, cod duplicat).
+/// (concurenta, referinta invalida, date invalide, inexistent, cod duplicat). 52101–52120 sunt ale preturilor (V2 7); V2.1 le foloseste pe cele
+/// ale listelor si modificarilor, iar 52109–52115 si 52117 vin cu discounturile si aprobarile (V2.2).
 /// </summary>
 public sealed class SalesSqlErrors : ISqlErrorMap
 {
@@ -72,5 +82,17 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52019] = (ErpErrorKind.Validation, "SALES_INVALID_DATA"),
         [52020] = (ErpErrorKind.NotFound, "SALES_NOT_FOUND"),
         [52021] = (ErpErrorKind.Conflict, "SALES_CODE_DUPLICATE"),
+        [52101] = (ErpErrorKind.Conflict, "SALES_PRICE_LINE_DUPLICATE"),
+        [52102] = (ErpErrorKind.Validation, "SALES_PRICELIST_PARENT_INVALID"),
+        [52103] = (ErpErrorKind.Validation, "SALES_PRICELIST_PARENT_MISMATCH"),
+        [52104] = (ErpErrorKind.Validation, "SALES_PRICE_TARGET_INVALID"),
+        [52105] = (ErpErrorKind.Conflict, "SALES_PRICE_LINE_IN_EFFECT"),
+        [52106] = (ErpErrorKind.Conflict, "SALES_PRICE_MISSING"),
+        [52107] = (ErpErrorKind.Validation, "SALES_RETAIL_LIST_INVALID"),
+        [52108] = (ErpErrorKind.Conflict, "SALES_PRICE_CHANGE_INVALID"),
+        [52116] = (ErpErrorKind.Forbidden, "SALES_APPROVAL_SELF"),
+        [52118] = (ErpErrorKind.Conflict, "SALES_PRICELIST_IN_USE"),
+        [52119] = (ErpErrorKind.Conflict, "SALES_PRICE_TEMP_OVERLAP"),
+        [52120] = (ErpErrorKind.Conflict, "SALES_PARTNER_PRICELIST_INVALID"),
     };
 }

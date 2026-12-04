@@ -10869,6 +10869,278 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/rounding-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPriceRoundingRules"];
+        put?: never;
+        post: operations["CreatePriceRoundingRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/rounding-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdatePriceRoundingRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPriceLists"];
+        put?: never;
+        post: operations["CreatePriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPriceList"];
+        put: operations["UpdatePriceList"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-lists/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AssignPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-list-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPriceListLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-lists/{priceListId}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreatePriceListLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-lists/{priceListId}/lines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdatePriceListLine"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-lists/{priceListId}/lines/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeletePriceListLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPriceQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPriceChanges"];
+        put?: never;
+        post: operations["CreatePriceChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-changes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPriceChange"];
+        put: operations["UpdatePriceChange"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-changes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewPriceChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-changes/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SubmitPriceChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-changes/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReturnPriceChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-changes/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApprovePriceChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-changes/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelPriceChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -11183,6 +11455,23 @@ export interface components {
             fileBase64: string;
             nomenclatures: string[];
         };
+        AppliedDiscountDto: {
+            /** Format: int32 */
+            discountRuleId: null | number;
+            code: string;
+            level: components["schemas"]["DiscountLevel"];
+            calc: components["schemas"]["DiscountCalc"];
+            /** Format: double */
+            pct: number;
+            /** Format: double */
+            amountPerUnit: number;
+            /** Format: double */
+            amount: number;
+            /** Format: int16 */
+            sequence: number;
+            isPromotion: boolean;
+            isManual: boolean;
+        };
         ApplyImportCosts: {
             /** Format: int64 */
             receiptId: number;
@@ -11279,6 +11568,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ApprovePriceChange: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ApproverKind: number;
         ApproveStockDocument: {
             /** Format: int32 */
@@ -11287,6 +11582,14 @@ export interface components {
             note: null | string;
             /** Format: byte */
             rowVersion: string;
+        };
+        AssignPriceList: {
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: int32 */
+            customerGroupId: null | number;
+            /** Format: int32 */
+            priceListId: null | number;
         };
         AttachCompensationScan: {
             /** Format: int32 */
@@ -11883,6 +12186,12 @@ export interface components {
             rowVersion: string;
         };
         CancelPenaltyCalculation: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CancelPriceChange: {
             /** Format: int32 */
             id: number;
             /** Format: byte */
@@ -13891,6 +14200,14 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        DeletePriceListLine: {
+            /** Format: int32 */
+            priceListId: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         DeleteRoleBody: {
             /** Format: byte */
             rowVersion: string;
@@ -14235,6 +14552,9 @@ export interface components {
         DisableTwoFactorRequest: {
             password: string;
         };
+        DiscountCalc: number;
+        DiscountLevel: number;
+        DiscountPresentation: number;
         DiscrepanciesBody: {
             items: components["schemas"]["DiscrepancyDecisionInput"][];
         };
@@ -18843,6 +19163,165 @@ export interface components {
             columnCode: string;
             value: string;
         };
+        PreviewPriceChange: {
+            /** Format: int32 */
+            priceListId: number;
+            /** Format: date */
+            effectiveFrom: string;
+            method: components["schemas"]["PriceChangeMethod"];
+            /** Format: double */
+            value: null | number;
+            /** Format: int32 */
+            sourcePriceListId: null | number;
+            /** Format: int32 */
+            roundingRuleId: null | number;
+            /** Format: int32 */
+            filterItemGroupId: null | number;
+            /** Format: int32 */
+            filterItemId: null | number;
+        };
+        PriceChainLevel: {
+            /** Format: uint8 */
+            depth: number;
+            /** Format: int32 */
+            priceListId: number;
+            code: string;
+            currencyCode: string;
+            pricesIncludeVat: boolean;
+            /** Format: double */
+            parentAdjustPct: number;
+            /** Format: uint8 */
+            pricePrecision: null | number;
+            /** Format: double */
+            roundingStep: null | number;
+            /** Format: double */
+            roundingEnding: null | number;
+            /** Format: uint8 */
+            roundingDirection: null | number;
+        };
+        PriceChangeDetail: {
+            header: components["schemas"]["PriceChangeDto"];
+            lines: components["schemas"]["PriceChangeLineDto"][];
+        };
+        PriceChangeDto: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            /** Format: int32 */
+            priceListId: number;
+            priceListCode: string;
+            priceListName: string;
+            priceListKind: components["schemas"]["PriceListKind"];
+            currencyCode: string;
+            name: string;
+            /** Format: date */
+            effectiveFrom: string;
+            /** Format: date */
+            effectiveTo: null | string;
+            method: components["schemas"]["PriceChangeMethod"];
+            /** Format: double */
+            value: null | number;
+            /** Format: int32 */
+            sourcePriceListId: null | number;
+            sourcePriceListCode: null | string;
+            /** Format: int32 */
+            roundingRuleId: null | number;
+            /** Format: int32 */
+            filterItemGroupId: null | number;
+            /** Format: int32 */
+            filterItemId: null | number;
+            status: components["schemas"]["PriceChangeStatus"];
+            /** Format: int32 */
+            preparedBy: number;
+            preparedByName: string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            /** Format: int32 */
+            approvedBy: null | number;
+            approvedByName: null | string;
+            /** Format: date-time */
+            approvedAt: null | string;
+            /** Format: date-time */
+            appliedAt: null | string;
+            /** Format: date-time */
+            cancelledAt: null | string;
+            notes: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PriceChangeLineDto: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: int32 */
+            itemId: null | number;
+            variantCode: null | string;
+            variantName: null | string;
+            itemCode: string;
+            itemName: string;
+            /** Format: double */
+            minQty: number;
+            /** Format: double */
+            oldPrice: null | number;
+            /** Format: double */
+            calculatedPrice: null | number;
+            /** Format: double */
+            newPrice: number;
+            /** Format: double */
+            minPrice: null | number;
+            /** Format: double */
+            unitCostRon: null | number;
+            isExcluded: boolean;
+        };
+        PriceChangeLineInput: {
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: int32 */
+            itemId: null | number;
+            /** Format: double */
+            minQty: number;
+            /** Format: double */
+            oldPrice: null | number;
+            /** Format: double */
+            calculatedPrice: null | number;
+            /** Format: double */
+            newPrice: number;
+            /** Format: double */
+            minPrice: null | number;
+            isExcluded: boolean;
+        };
+        PriceChangeMethod: number;
+        PriceChangeStatus: number;
+        /** @default 1 */
+        PriceDateBasis: number;
+        PricedLineDto: {
+            /** Format: int32 */
+            lineKey: number;
+            /** Format: int32 */
+            parentLineKey: null | number;
+            /** Format: double */
+            listPrice: null | number;
+            source: null | components["schemas"]["PriceSourceDto"];
+            discounts: components["schemas"]["AppliedDiscountDto"][];
+            /** Format: double */
+            unitPrice: null | number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            unitCostRon: null | number;
+            /** Format: double */
+            marginPct: null | number;
+            presentation: components["schemas"]["DiscountPresentation"];
+            /** @default false */
+            isPriceOverridden: boolean;
+            /** Format: double */
+            minPrice?: null | number;
+        };
         PriceHistoryDto: {
             /** Format: int32 */
             itemVariantId: number;
@@ -18865,6 +19344,7 @@ export interface components {
             /** Format: date */
             validTo: null | string;
         };
+        PriceLineView: number;
         PriceListChange: {
             /** Format: int32 */
             priceListId: number;
@@ -18886,6 +19366,48 @@ export interface components {
             header: components["schemas"]["PriceListRow"];
             lines: components["schemas"]["PriceListLineDto"][];
         };
+        PriceListDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            kind: components["schemas"]["PriceListKind"];
+            currencyCode: string;
+            pricesIncludeVat: boolean;
+            /** Format: int32 */
+            parentPriceListId: null | number;
+            parentCode: null | string;
+            /** Format: double */
+            parentAdjustPct: number;
+            /** Format: int32 */
+            roundingRuleId: null | number;
+            roundingCode: null | string;
+            /** Format: int32 */
+            precisionPolicyId: null | number;
+            requiresApproval: boolean;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            isDefault: boolean;
+            isActive: boolean;
+            notes: null | string;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: int32 */
+            customerCount: number;
+            /** Format: int32 */
+            groupCount: number;
+            /** Format: int32 */
+            childCount: number;
+            isUsed: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PriceListKind: number;
         PriceListLineDto: {
             /** Format: int32 */
             id: number;
@@ -18949,6 +19471,12 @@ export interface components {
             /** Format: double */
             unitCostRon: null | number;
         };
+        PriceQuote: {
+            /** Format: int32 */
+            priceListId: null | number;
+            line: null | components["schemas"]["PricedLineDto"];
+            chain: components["schemas"]["PriceChainLevel"][];
+        };
         PriceReference: {
             source: string;
             /** Format: int32 */
@@ -18970,6 +19498,45 @@ export interface components {
             /** Format: double */
             qty: number;
         };
+        PriceRoundingRuleDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: double */
+            step: number;
+            /** Format: double */
+            ending: null | number;
+            direction: components["schemas"]["RoundingDirection"];
+            isSystem: boolean;
+            isActive: boolean;
+            isUsed: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PriceSourceDto: {
+            /** Format: int32 */
+            priceListId: number;
+            /** Format: int64 */
+            priceListLineId: number;
+            level: components["schemas"]["PriceTargetKind"];
+            /** Format: uint8 */
+            depth: number;
+            /** Format: double */
+            cumulativeAdjustPct: number;
+            isConverted: boolean;
+            /** Format: double */
+            exchangeRate: null | number;
+            /** Format: date */
+            priceDate: string;
+            /** Format: double */
+            baseQty: number;
+            /** Format: double */
+            uomFactor: number;
+            /** Format: double */
+            vatPercent: null | number;
+        };
+        PriceTargetKind: number;
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -20885,6 +21452,12 @@ export interface components {
             id?: null | number;
             reason?: null | components["schemas"]["PostingFailureReason"];
         };
+        ReturnPriceChange: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ReturnSupplierEvaluation: {
             /** Format: int64 */
             id: number;
@@ -21154,6 +21727,7 @@ export interface components {
             name: string;
             isSystem: boolean;
         };
+        RoundingDirection: number;
         RowVersionBody: {
             /** Format: byte */
             rowVersion: string;
@@ -21229,6 +21803,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SalesLineSaved: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SalesNomenclatureKind: number;
         SalesNomenclatureRow: {
             /** Format: int32 */
@@ -21301,6 +21881,7 @@ export interface components {
             eInvoiceCreditNoteFormat: number;
             /** Format: byte */
             rowVersion: string;
+            priceDateBasis?: components["schemas"]["PriceDateBasis"];
         };
         SalesZoneDto: {
             /** Format: int32 */
@@ -22715,6 +23296,101 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SavePriceChange: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            priceListId: number;
+            name: string;
+            /** Format: date */
+            effectiveFrom: string;
+            /** Format: date */
+            effectiveTo: null | string;
+            method: components["schemas"]["PriceChangeMethod"];
+            /** Format: double */
+            value: null | number;
+            /** Format: int32 */
+            sourcePriceListId: null | number;
+            /** Format: int32 */
+            roundingRuleId: null | number;
+            /** Format: int32 */
+            filterItemGroupId: null | number;
+            /** Format: int32 */
+            filterItemId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["PriceChangeLineInput"][];
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
+        SavePriceList: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            kind: components["schemas"]["PriceListKind"];
+            currencyCode: string;
+            pricesIncludeVat: boolean;
+            /** Format: int32 */
+            parentPriceListId: null | number;
+            /** Format: double */
+            parentAdjustPct: number;
+            /** Format: int32 */
+            roundingRuleId: null | number;
+            /** Format: int32 */
+            precisionPolicyId: null | number;
+            requiresApproval: boolean;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: int32 */
+            partnerId: null | number;
+            isDefault: boolean;
+            isActive: boolean;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
+        SavePriceListLine: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            priceListId: number;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: int32 */
+            itemId: null | number;
+            /** Format: double */
+            minQty: number;
+            /** Format: double */
+            price: number;
+            /** Format: double */
+            minPrice: null | number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            isTemporary: boolean;
+            /** Format: int32 */
+            reasonCodeId: null | number;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
+        SavePriceRoundingRule: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: double */
+            step: number;
+            /** Format: double */
+            ending: null | number;
+            direction: components["schemas"]["RoundingDirection"];
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
         SavePropertyDefinition: {
             /** Format: int32 */
             id: null | number;
@@ -23112,6 +23788,7 @@ export interface components {
             eInvoiceCreditNoteFormat: number;
             /** Format: byte */
             rowVersion: string;
+            priceDateBasis?: components["schemas"]["PriceDateBasis"];
         };
         SaveSalesZone: {
             /** Format: int32 */
@@ -24609,6 +25286,12 @@ export interface components {
             registrationNumber: string;
         };
         SubmitPaymentProposal: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SubmitPriceChange: {
             /** Format: int32 */
             id: number;
             /** Format: byte */
@@ -68489,6 +69172,1145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentProposal"];
+                };
+            };
+        };
+    };
+    GetPriceRoundingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceRoundingRuleDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreatePriceRoundingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePriceRoundingRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePriceRoundingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePriceRoundingRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPriceLists: {
+        parameters: {
+            query?: {
+                partnerId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreatePriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePriceList"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePriceList"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AssignPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignPriceList"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPriceListLines: {
+        parameters: {
+            query?: {
+                priceListId?: number;
+                itemVariantId?: number;
+                itemId?: number;
+                search?: string;
+                view?: components["schemas"]["PriceLineView"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListLineDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreatePriceListLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                priceListId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePriceListLine"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLineSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePriceListLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                priceListId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePriceListLine"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLineSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeletePriceListLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                priceListId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletePriceListLine"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLineSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPriceQuote: {
+        parameters: {
+            query: {
+                partnerId?: number;
+                priceListId?: number;
+                itemVariantId: number;
+                uomId?: number;
+                qty?: number;
+                date?: string;
+                currencyCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceQuote"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPriceChanges: {
+        parameters: {
+            query?: {
+                priceListId?: number;
+                status?: components["schemas"]["PriceChangeStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceChangeDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreatePriceChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePriceChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPriceChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceChangeDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePriceChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePriceChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewPriceChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewPriceChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceChangeLineDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitPriceChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitPriceChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReturnPriceChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnPriceChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApprovePriceChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovePriceChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelPriceChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPriceChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

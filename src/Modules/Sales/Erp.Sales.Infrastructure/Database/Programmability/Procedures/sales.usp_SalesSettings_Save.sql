@@ -22,6 +22,7 @@ CREATE OR ALTER PROCEDURE sales.usp_SalesSettings_Save
     @EInvoiceDeadlineKind         tinyint,
     @EInvoiceCreditNoteFormat     smallint,
     @RowVersion                   binary(8),
+    @PriceDateBasis               tinyint = 1,
     @UserId                       int
 AS
 BEGIN
@@ -37,7 +38,7 @@ BEGIN
        OR (@CreditCheckMode = 2 AND @CreditCheckPoints = 0) OR ISNULL(@OverdueBlockDays, -1) < 0 OR ISNULL(@CreditReleaseValidHours, 0) <= 0
        OR ISNULL(@QuoteValidityDays, 0) <= 0 OR ISNULL(@DefaultInvoiceGrouping, 0) NOT BETWEEN 1 AND 5 OR ISNULL(@UninvoicedDeliveryAlertDays, -1) < 0
        OR ISNULL(@MaxPaymentTermDays, -1) < 0 OR ISNULL(@EInvoiceSendDeadlineDays, 0) = 0 OR ISNULL(@EInvoiceDeadlineKind, 0) NOT IN (1, 2)
-       OR ISNULL(@EInvoiceCreditNoteFormat, 0) NOT IN (380, 381)
+       OR ISNULL(@EInvoiceCreditNoteFormat, 0) NOT IN (380, 381) OR ISNULL(@PriceDateBasis, 0) NOT IN (1, 2)
         THROW 52011, N'Setările de vânzări nu sunt valide: toleranțele sunt între 0 și 100, pragurile nu sunt negative, blocarea pentru credit cere un moment de verificare.', 1;
 
     IF @DefaultPaymentMethodId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.PaymentMethod WHERE Id = @DefaultPaymentMethodId AND IsActive = 1)
@@ -52,6 +53,7 @@ BEGIN
         UninvoicedDeliveryAlertDays = @UninvoicedDeliveryAlertDays, MaxPaymentTermDays = @MaxPaymentTermDays,
         DefaultDeliveryWarehouseId = @DefaultDeliveryWarehouseId, DefaultPaymentMethodId = @DefaultPaymentMethodId,
         EInvoiceSendDeadlineDays = @EInvoiceSendDeadlineDays, EInvoiceDeadlineKind = @EInvoiceDeadlineKind, EInvoiceCreditNoteFormat = @EInvoiceCreditNoteFormat,
+        PriceDateBasis = @PriceDateBasis,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId AND RowVersion = @RowVersion;
 

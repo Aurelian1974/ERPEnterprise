@@ -23,10 +23,22 @@ public static class SalesPermissions
     public const string ReturnWithoutSource = "Sales.Return.WithoutSource";
     public const string NomenclatureManage = "Sales.Nomenclature.Manage";
     public const string SettingsManage = "Sales.Settings.Manage";
+
+    // V2.1: preturile (V2 8).
+    public const string PriceListView = "Sales.PriceList.View";
+    public const string PriceListManage = "Sales.PriceList.Manage";
+    public const string PriceChangePrepare = "Sales.PriceChange.Prepare";
+    public const string PriceChangeApprove = "Sales.PriceChange.Approve";
+    public const string PriceOverride = "Sales.Price.Override";
+    public const string PriceChangeList = "Sales.Price.ChangeList";
+    public const string PriceViewCost = "Sales.Price.ViewCost";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>
 public sealed record SalesSaved(int Id, byte[] RowVersion);
+
+/// <summary>Rezultatul salvarii unei linii (identificator bigint), de exemplu o linie de lista de preturi.</summary>
+public sealed record SalesLineSaved(long Id, byte[] RowVersion);
 
 /// <summary>Rezultatul salvarii unui document (identificator bigint) cu avertizarile care nu blocheaza.</summary>
 public sealed record SalesDocumentSaved(long Id, byte[] RowVersion, IReadOnlyList<string> Warnings);

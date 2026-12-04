@@ -67,7 +67,8 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
     public async Task The_document_types_of_the_module_exist_for_numbering_with_fiscal_delivery_notes_and_invoices()
     {
         var types = await QueryList<(string Code, bool IsFiscalDefault)>("SELECT Code, IsFiscalDefault FROM core.DocumentType WHERE ModuleCode = N'Sales' ORDER BY Code");
-        Assert.Equal(Enum.GetValues<SalesDocumentType>().Select(SalesDocumentTypes.CodeOf).Order(StringComparer.Ordinal), types.Select(t => t.Code));
+        Assert.Equal(Enum.GetValues<SalesDocumentType>().Select(SalesDocumentTypes.CodeOf).Append(SalesDocumentTypes.PriceChange).Order(StringComparer.Ordinal),
+            types.Select(t => t.Code));
         Assert.Equal(["Sales.CreditNote", "Sales.DeliveryNote", "Sales.Invoice"], types.Where(t => t.IsFiscalDefault).Select(t => t.Code));
     }
 
@@ -84,12 +85,14 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
 
         Assert.Equal(all, await Of("SEF_VANZARI"));
         Assert.Equal(all, await Of("ADMIN"));
-        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View"], await Of("AGENT_VANZARI"));
-        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View"], await Of("KEY_ACCOUNT"));
-        Assert.Equal(["Sales.CustomerItem.Manage", "Sales.CustomerTerms.View"], await Of("OPERATOR_FACTURARE"));
-        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerTerms.View"], await Of("CONTABIL_CLIENTI"));
-        Assert.Equal(["Sales.CustomerTerms.View"], await Of("GESTIONAR"));
-        Assert.Equal(["Sales.CustomerTerms.View"], await Of("AUDITOR"));
+        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.Price.Override", "Sales.PriceList.View"],
+            await Of("AGENT_VANZARI"));
+        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.Price.ViewCost", "Sales.PriceChange.Prepare",
+            "Sales.PriceList.View"], await Of("KEY_ACCOUNT"));
+        Assert.Equal(["Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.Price.Override", "Sales.PriceList.View"], await Of("OPERATOR_FACTURARE"));
+        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerTerms.View", "Sales.Price.ViewCost", "Sales.PriceList.View"], await Of("CONTABIL_CLIENTI"));
+        Assert.Equal(["Sales.CustomerTerms.View", "Sales.PriceChange.Prepare", "Sales.PriceList.View"], await Of("GESTIONAR"));
+        Assert.Equal(["Sales.CustomerTerms.View", "Sales.PriceList.View"], await Of("AUDITOR"));
     }
 
     [Fact]
@@ -104,7 +107,12 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
             SELECT t.Code, n.Prefix, n.IsFiscal FROM core.NumberSeries AS n JOIN core.DocumentType AS t ON t.Id = n.DocumentTypeId
             WHERE n.CompanyId = @company AND t.ModuleCode = N'Sales' AND n.[Year] = YEAR(SYSDATETIME()) AND n.IsDefault = 1 ORDER BY t.Code;
             """, new { company });
-        Assert.Equal(8, series.Count);
+        Assert.Equal(9, series.Count);
+        Assert.Equal(("Sales.PriceChange", "MPV", false), series.Single(s => s.Code == SalesDocumentTypes.PriceChange));
+        // Lista BAZA goala, implicita, in lei, cu aprobare (V2 5.2), o singura data.
+        Assert.Equal((1, true, true), await Query<(int, bool, bool)>(
+            "SELECT COUNT(*), CAST(MAX(CAST(IsDefault AS int)) AS bit), CAST(MAX(CAST(RequiresApproval AS int)) AS bit) FROM sales.PriceList WHERE CompanyId = @company",
+            new { company }));
         Assert.Equal(("Sales.DeliveryNote", "AV", true), series.Single(s => s.Code == SalesDocumentTypes.DeliveryNote));
         Assert.Equal(("Sales.Invoice", "FV", true), series.Single(s => s.Code == SalesDocumentTypes.Invoice));
         Assert.Equal(("Sales.Order", "CV", false), series.Single(s => s.Code == SalesDocumentTypes.Order));
@@ -167,7 +175,7 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
         var shipping = await Send(new GetSalesNomenclature(SalesNomenclatureKind.ShippingMethod));
         Assert.True(shipping.Single(s => s.Code == "PROPRIU").RequiresVehicle);
         var reasons = (await Send(new GetSalesNomenclature(SalesNomenclatureKind.ReasonCode))).Where(r => r.IsSystem).ToList();
-        Assert.Equal(32, reasons.Count);
+        Assert.Equal(33, reasons.Count);
         Assert.Equal(4, reasons.Count(r => r.ReasonKind == ReasonKind.DeliveryDifference));
 
         // Clientul redenumeste o valoare livrata; seed-ul rulat din nou nu dubleaza si nu suprascrie (MIG-06).
@@ -180,7 +188,7 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
         var groups = await Send(new GetSalesNomenclature(SalesNomenclatureKind.CustomerGroup));
         Assert.Equal(5, groups.Count(r => r.IsSystem));
         Assert.Equal(("HoReCa Cluj", (short?)15), (groups.Single(r => r.Code == "HORECA").Name, groups.Single(r => r.Code == "HORECA").PaymentTermDays));
-        Assert.Equal(32, (await Send(new GetSalesNomenclature(SalesNomenclatureKind.ReasonCode))).Count(r => r.IsSystem));
+        Assert.Equal(33, (await Send(new GetSalesNomenclature(SalesNomenclatureKind.ReasonCode))).Count(r => r.IsSystem));
     }
 
     [Fact]

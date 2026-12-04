@@ -4,6 +4,7 @@ using Erp.Sales.Application.Catalog;
 using Erp.Sales.Application.Credit;
 using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.Nomenclatures;
+using Erp.Sales.Application.Pricing;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
 using MediatR;
@@ -23,6 +24,7 @@ public static class SalesApiRegistration
         MapNomenclatures(sales);
         MapCustomers(sales);
         MapAgents(sales);
+        MapPricing(sales);
         return endpoints;
     }
 
@@ -114,6 +116,66 @@ public static class SalesApiRegistration
         sales.MapGet("/agents/proposal", (int partnerId, int? deliveryPointId, DateOnly? onDate, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetAgentProposal(partnerId, deliveryPointId, onDate), ct))
             .WithName("GetAgentProposal").Produces<AgentProposal>();
+    }
+
+    // Vânzări › Prețuri: listele, liniile și istoricul, modificările de preț, regulile de rotunjire, prețul pas cu pas (V2 3.1–3.4; v2-01, v2-02, v2-06, v2-10).
+    private static void MapPricing(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/rounding-rules", (ISender sender, CancellationToken ct) => sender.Send(new GetPriceRoundingRules(), ct))
+            .WithName("GetPriceRoundingRules").Produces<IReadOnlyList<PriceRoundingRuleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/rounding-rules", (SavePriceRoundingRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreatePriceRoundingRule").Saves();
+        sales.MapPut("/rounding-rules/{id:int}", (int id, SavePriceRoundingRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdatePriceRoundingRule").Saves();
+
+        sales.MapGet("/price-lists", (int? partnerId, ISender sender, CancellationToken ct) => sender.Send(new GetPriceLists(partnerId), ct))
+            .WithName("GetPriceLists").Produces<IReadOnlyList<PriceListDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/price-lists/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetPriceList(id), ct))
+            .WithName("GetPriceList").Produces<PriceListDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/price-lists", (SavePriceList body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreatePriceList").Saves();
+        sales.MapPut("/price-lists/{id:int}", (int id, SavePriceList body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdatePriceList").Saves();
+        sales.MapPost("/price-lists/assign", (AssignPriceList body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("AssignPriceList").Saves();
+
+        sales.MapGet("/price-list-lines", (int? priceListId, int? itemVariantId, int? itemId, string? search, PriceLineView? view, ISender sender,
+                CancellationToken ct) => sender.Send(new GetPriceListLines(priceListId, itemVariantId, itemId, search, view ?? PriceLineView.CurrentAndFuture), ct))
+            .WithName("GetPriceListLines").Produces<IReadOnlyList<PriceListLineDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/price-lists/{priceListId:int}/lines", (int priceListId, SavePriceListLine body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = null, PriceListId = priceListId }, ct))
+            .WithName("CreatePriceListLine").Saves<SalesLineSaved>();
+        sales.MapPut("/price-lists/{priceListId:int}/lines/{id:long}", (int priceListId, long id, SavePriceListLine body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id, PriceListId = priceListId }, ct))
+            .WithName("UpdatePriceListLine").Saves<SalesLineSaved>();
+        sales.MapPost("/price-lists/{priceListId:int}/lines/{id:long}/delete", (int priceListId, long id, DeletePriceListLine body, ISender sender,
+                CancellationToken ct) => sender.Send(body with { Id = id, PriceListId = priceListId }, ct))
+            .WithName("DeletePriceListLine").Saves<SalesLineSaved>();
+
+        sales.MapGet("/price-quote", (int? partnerId, int? priceListId, int itemVariantId, int? uomId, decimal? qty, DateOnly? date, string? currencyCode,
+                ISender sender, CancellationToken ct) =>
+                sender.Send(new GetPriceQuote(partnerId, priceListId, itemVariantId, uomId, qty ?? 1m, date, currencyCode), ct))
+            .WithName("GetPriceQuote").Produces<PriceQuote>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+
+        sales.MapGet("/price-changes", (int? priceListId, PriceChangeStatus? status, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetPriceChanges(priceListId, status), ct))
+            .WithName("GetPriceChanges").Produces<IReadOnlyList<PriceChangeDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/price-changes/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetPriceChange(id), ct))
+            .WithName("GetPriceChange").Produces<PriceChangeDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/price-changes/preview", (PreviewPriceChange body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("PreviewPriceChange").Produces<IReadOnlyList<PriceChangeLineDto>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/price-changes", (SavePriceChange body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreatePriceChange").Saves();
+        sales.MapPut("/price-changes/{id:int}", (int id, SavePriceChange body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdatePriceChange").Saves();
+        sales.MapPost("/price-changes/{id:int}/submit", (int id, SubmitPriceChange body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("SubmitPriceChange").Saves();
+        sales.MapPost("/price-changes/{id:int}/return", (int id, ReturnPriceChange body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("ReturnPriceChange").Saves();
+        sales.MapPost("/price-changes/{id:int}/approve", (int id, ApprovePriceChange body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("ApprovePriceChange").Saves();
+        sales.MapPost("/price-changes/{id:int}/cancel", (int id, CancelPriceChange body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("CancelPriceChange").Saves();
     }
 
     private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder.Saves<SalesSaved>();

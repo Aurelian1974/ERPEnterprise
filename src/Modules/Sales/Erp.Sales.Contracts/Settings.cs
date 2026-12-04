@@ -35,6 +35,9 @@ public static class SalesDocumentTypes
     public const string CustomerReturn = "Sales.CustomerReturn";
     public const string BillingPlan = "Sales.BillingPlan";
 
+    /// <summary>Modificarea de pret (V2 3.3, seria interna MPV): numerotata, dar nu e un document de vanzare cu tranzactie.</summary>
+    public const string PriceChange = "Sales.PriceChange";
+
     public static string CodeOf(SalesDocumentType type) => type switch
     {
         SalesDocumentType.SalesQuote => Quote,
@@ -111,7 +114,14 @@ public sealed record SalesSettingsDto(bool AllowInvoiceWithDelivery, bool AllowA
     bool ReserveOnConfirm, short ReservationExpiryDays, CreditCheckMode CreditCheckMode, CreditCheckPoint CreditCheckPoints, bool CreditExposureIncludesOrders,
     short OverdueBlockDays, short CreditReleaseValidHours, short QuoteValidityDays, bool RequiresCustomerOrderRef, InvoiceGrouping DefaultInvoiceGrouping,
     short UninvoicedDeliveryAlertDays, short MaxPaymentTermDays, int? DefaultDeliveryWarehouseId, int? DefaultPaymentMethodId, byte EInvoiceSendDeadlineDays,
-    byte EInvoiceDeadlineKind, short EInvoiceCreditNoteFormat, byte[] RowVersion);
+    byte EInvoiceDeadlineKind, short EInvoiceCreditNoteFormat, byte[] RowVersion, PriceDateBasis PriceDateBasis = PriceDateBasis.DocumentDate);
+
+/// <summary>Data pretului de lista (V2 3.10): data documentului sau data de livrare ceruta pe linie.</summary>
+public enum PriceDateBasis : byte
+{
+    DocumentDate = 1,
+    RequestedDate = 2,
+}
 
 /// <summary>Setarile firmei pentru celelalte parti si module (V1 6); firma fara rand primeste valorile implicite.</summary>
 public interface ISalesSettingsProvider

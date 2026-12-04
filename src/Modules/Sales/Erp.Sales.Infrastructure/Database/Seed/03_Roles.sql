@@ -41,7 +41,21 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'GESTIONAR',          N'Sales.CustomerTerms.View'),
         (N'SEF_DEPOZIT',        N'Sales.CustomerTerms.View'),
         (N'CONTABIL_CLIENTI',   N'Sales.CustomerTerms.View'),
-        (N'CONTABIL_CLIENTI',   N'Sales.Credit.ViewExposure')
+        (N'CONTABIL_CLIENTI',   N'Sales.Credit.ViewExposure'),
+        -- Preturile (V2 8): consultarea listelor pentru toti cei care vand; costul doar key account si contabilitate.
+        (N'KEY_ACCOUNT',        N'Sales.PriceList.View'),
+        (N'KEY_ACCOUNT',        N'Sales.PriceChange.Prepare'),
+        (N'KEY_ACCOUNT',        N'Sales.Price.ViewCost'),
+        (N'AGENT_VANZARI',      N'Sales.PriceList.View'),
+        (N'AGENT_VANZARI',      N'Sales.Price.Override'),
+        (N'TELESALES',          N'Sales.PriceList.View'),
+        (N'TELESALES',          N'Sales.Price.Override'),
+        (N'OPERATOR_FACTURARE', N'Sales.PriceList.View'),
+        (N'OPERATOR_FACTURARE', N'Sales.Price.Override'),
+        (N'GESTIONAR',          N'Sales.PriceList.View'),
+        (N'GESTIONAR',          N'Sales.PriceChange.Prepare'),
+        (N'CONTABIL_CLIENTI',   N'Sales.PriceList.View'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Price.ViewCost')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

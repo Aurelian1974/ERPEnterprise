@@ -1,5 +1,5 @@
 -- Catalogul permisiunilor Vanzarilor (02.03, V1 8): coduri tehnice fixe „Sales.*”, comparate exact (SQL-21). MERGE pe Code (MIG-06);
--- seed-ul sales ruleaza dupa cel al Nucleului (ordinea modulelor). Permisiunile partilor V2–V7 se adauga cu partile lor.
+-- seed-ul sales ruleaza dupa cel al Nucleului (ordinea modulelor). Permisiunile partilor V2–V7 se adauga cu partile lor (V2.1: preturile).
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
@@ -15,7 +15,14 @@ USING (VALUES
     (N'Sales.Document.ChangeAgent',  N'Schimbarea agentului propus pe un document de vânzare'),
     (N'Sales.Return.WithoutSource',  N'Retur de la client fără aviz sursă'),
     (N'Sales.Nomenclature.Manage',   N'Grupele comerciale, canalele, modurile de livrare și motivele'),
-    (N'Sales.Settings.Manage',       N'Setările de vânzări ale firmei')
+    (N'Sales.Settings.Manage',       N'Setările de vânzări ale firmei'),
+    (N'Sales.PriceList.View',        N'Listele de prețuri și istoricul prețurilor'),
+    (N'Sales.PriceList.Manage',      N'Listele de prețuri; liniile direct doar pe listele fără aprobare și pe liniile viitoare'),
+    (N'Sales.PriceChange.Prepare',   N'Pregătirea modificărilor de preț'),
+    (N'Sales.PriceChange.Approve',   N'Aprobarea modificărilor de preț (nu pe cele pregătite de sine)'),
+    (N'Sales.Price.Override',        N'Scrierea prețului unitar pe linie (preț negociat, preț lipsă)'),
+    (N'Sales.Price.ChangeList',      N'Schimbarea listei de prețuri pe o ciornă'),
+    (N'Sales.Price.ViewCost',        N'Costul și marja pe linii și în rapoarte')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN
