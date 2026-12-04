@@ -9,14 +9,14 @@ namespace Erp.Sales.Application.Orders;
 // avansul, data promisa si rezervarea ferma pe orizont (S5), reviziile comenzii confirmate, inchiderea restului unei linii, anularea si cererea deschisa.
 
 /// <summary>O livrare ceruta: data, cantitatea in UM liniei si, optional, data promisa scrisa de mana (cere Sales.Order.PromiseOverride daca e mai devreme decat calculul).</summary>
-public sealed record OrderScheduleInput(DateOnly RequestedDate, decimal Qty, DateOnly? PromisedDate = null);
+public sealed record SalesOrderScheduleInput(DateOnly RequestedDate, decimal Qty, DateOnly? PromisedDate = null);
 
 /// <summary>
 /// O linie a comenzii: articolul (varianta si UM-ul; gol = UM-ul de comanda din catalogul clientului, altfel cel de baza), cantitatea, pretul scris sau
 /// discountul, gestiunea liniei (gol = cea din antet), durata minima de valabilitate ceruta, linia ofertei sursa si livrarile (goale = una la data ceruta).
 /// </summary>
-public sealed record OrderLineInput(short? LineNo, QuoteLineKind Kind, int? ItemVariantId, int? UomId, decimal? Qty, string? Description, decimal? UnitPrice,
-    decimal ManualDiscountPct, int? WarehouseId, short? MinShelfLifeDays, long? QuoteLineId, IReadOnlyList<OrderScheduleInput>? Schedules);
+public sealed record SalesOrderLineInput(short? LineNo, QuoteLineKind Kind, int? ItemVariantId, int? UomId, decimal? Qty, string? Description, decimal? UnitPrice,
+    decimal ManualDiscountPct, int? WarehouseId, short? MinShelfLifeDays, long? QuoteLineId, IReadOnlyList<SalesOrderScheduleInput>? Schedules);
 
 /// <summary>
 /// Salveaza ciorna comenzii (V3 3.4, 3.6): conditiile goale se propun din conditiile clientului (V1), lista si pretul din motorul de pret (V2); liniile
@@ -28,7 +28,7 @@ public sealed record OrderLineInput(short? LineNo, QuoteLineKind Kind, int? Item
 public sealed record SaveSalesOrder(long? Id, int? TransactionTypeId, DateOnly DocDate, int PartnerId, int? DeliveryPointId, int? SalesAgentId, int? SalesChannelId,
     string? CustomerOrderRef, DateOnly? CustomerOrderDate, string? CurrencyCode, int? PriceListId, short? PaymentTermDays, int? PaymentMethodId,
     int? ShippingMethodId, string? Incoterm, string? IncotermPlace, int? WarehouseId, DateOnly? RequestedDate, bool? AllowPartialDelivery,
-    byte? ReservationPriority, decimal? AdvancePct, string? NoteToCustomer, string? NoteToWarehouse, string? InternalNote, IReadOnlyList<OrderLineInput> Lines,
+    byte? ReservationPriority, decimal? AdvancePct, string? NoteToCustomer, string? NoteToWarehouse, string? InternalNote, IReadOnlyList<SalesOrderLineInput> Lines,
     byte[]? RowVersion) : ICommand<SalesDocumentSaved>;
 
 /// <summary>
@@ -123,7 +123,7 @@ public sealed record SalesOrderConfirmation(long Id, string? Number, SalesOrderS
 
 public sealed record SalesOrderRow(long Id, string? Number, DateOnly DocDate, int PartnerId, string PartnerName, int? SalesAgentId, string? SalesAgentName,
     string? CustomerOrderRef, string CurrencyCode, decimal NetAmount, decimal TotalAmount, SalesOrderStatus Status, short Revision, bool CreditHold,
-    bool AdvanceHold, DateOnly? FirstPromisedDate, bool IsFullyReserved, string TransactionCode);
+    bool AdvanceHold, bool ApprovalHold, DateOnly? FirstPromisedDate, bool IsFullyReserved, string TransactionCode);
 
 public sealed record SalesOrderHeaderDto(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, string TransactionCode, long? SourceQuoteId,
     string? SourceQuoteNumber, int PartnerId, string PartnerName, int? DeliveryPointId, int? PayerPartnerId, int? SalesAgentId, string? SalesAgentName,

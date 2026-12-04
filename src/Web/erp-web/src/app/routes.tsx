@@ -106,6 +106,11 @@ import { CustomersPage } from '../sales/CustomersPage';
 import { PriceChangesPage } from '../sales/PriceChangesPage';
 import { PriceListsPage } from '../sales/PriceListsPage';
 import { PriceQuotePage } from '../sales/PriceQuotePage';
+import { SalesApprovalsPage } from '../sales/ApprovalsPage';
+import { OrderImportPage, OrderImportsPage } from '../sales/OrderImportPages';
+import { ConfirmSalesOrderPage, EditSalesOrderPage, NewSalesOrderPage, ReviseSalesOrderPage, SalesOrderPage, SalesOrdersPage } from '../sales/OrdersPages';
+import { EditProformaPage, NewProformaPage, ProformaPage, ProformasPage } from '../sales/ProformasPages';
+import { EditQuotePage, NewQuotePage, QuotePage, QuotesPage, ReviseQuotePage } from '../sales/QuotesPages';
 import { NotFoundPage } from './NotFoundPage';
 
 // Rutele ecranelor; modulele isi adauga rutele aici odata cu intrarile din meniu (shell/menu.ts).
@@ -288,6 +293,25 @@ export const routes = [
       { path: 'vanzari/preturi', element: <PriceListsPage /> },
       { path: 'vanzari/modificari-pret', element: <PriceChangesPage /> },
       { path: 'vanzari/pret-articol', element: <PriceQuotePage /> },
+      { path: 'vanzari/oferte', element: <QuotesPage /> },
+      { path: 'vanzari/oferte/nou', element: <NewQuotePage /> },
+      { path: 'vanzari/oferte/:id', element: <QuotePage /> },
+      { path: 'vanzari/oferte/:id/editeaza', element: <EditQuotePage /> },
+      { path: 'vanzari/oferte/:id/revizie', element: <ReviseQuotePage /> },
+      { path: 'vanzari/comenzi', element: <SalesOrdersPage /> },
+      { path: 'vanzari/comenzi/nou', element: <NewSalesOrderPage /> },
+      { path: 'vanzari/comenzi/:id', element: <SalesOrderPage /> },
+      { path: 'vanzari/comenzi/:id/editeaza', element: <EditSalesOrderPage /> },
+      { path: 'vanzari/comenzi/:id/revizie', element: <ReviseSalesOrderPage /> },
+      { path: 'vanzari/comenzi/:id/confirmare', element: <ConfirmSalesOrderPage /> },
+      { path: 'vanzari/proforme', element: <ProformasPage /> },
+      { path: 'vanzari/proforme/nou', element: <NewProformaPage /> },
+      { path: 'vanzari/proforme/:id', element: <ProformaPage /> },
+      { path: 'vanzari/proforme/:id/editeaza', element: <EditProformaPage /> },
+      { path: 'vanzari/aprobari', element: <SalesApprovalsPage /> },
+      { path: 'vanzari/import-comenzi', element: <OrderImportsPage /> },
+      { path: 'vanzari/import-comenzi/:id', element: <OrderImportPage /> },
+      { path: 'admin/config/vanzari-documente', element: <ConfigPage /> },
       { path: 'admin/config', element: <ConfigPage /> },
       { path: 'cont/2fa', element: <TwoFactorPage /> },
       { path: '*', element: <NotFoundPage /> },

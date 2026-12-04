@@ -66,7 +66,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
             query.OnlyHolds,
         }, ct)).ConfigureAwait(false)).Select(r => new SalesOrderRow(r.Id, r.Number, Of(r.DocDate), r.PartnerId, r.PartnerName, r.SalesAgentId,
             r.SalesAgentName, r.CustomerOrderRef, r.CurrencyCode.Trim(), r.NetAmount, r.TotalAmount, (SalesOrderStatus)r.Status, r.Revision, r.CreditHold,
-            r.AdvanceHold, Dates.Of(r.FirstPromisedDate), r.IsFullyReserved, r.TransactionCode)).ToList();
+            r.AdvanceHold, r.ApprovalHold, Dates.Of(r.FirstPromisedDate), r.IsFullyReserved, r.TransactionCode)).ToList();
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("sales.usp_SalesOrder_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
@@ -177,5 +177,5 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
 
     private sealed record ListRow(long Id, string? Number, DateTime DocDate, int PartnerId, string PartnerName, int? SalesAgentId, string? SalesAgentName,
         string? CustomerOrderRef, string CurrencyCode, decimal NetAmount, decimal TotalAmount, byte Status, short Revision, bool CreditHold, bool AdvanceHold,
-        DateTime? FirstPromisedDate, bool IsFullyReserved, string TransactionCode);
+        bool ApprovalHold, DateTime? FirstPromisedDate, bool IsFullyReserved, string TransactionCode);
 }

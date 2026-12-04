@@ -172,6 +172,11 @@ export const menuGroups: readonly MenuGroup[] = [
     module: 'Sales',
     icon: Store,
     items: [
+      { id: 'sales-quotes', label: 'menu.salesQuotes', path: '/vanzari/oferte', module: 'Sales', permission: 'Sales.Quote.View' },
+      { id: 'sales-orders', label: 'menu.salesOrders', path: '/vanzari/comenzi', module: 'Sales', permission: 'Sales.Order.View' },
+      { id: 'sales-proformas', label: 'menu.salesProformas', path: '/vanzari/proforme', module: 'Sales', permission: 'Sales.Proforma.View' },
+      { id: 'sales-approvals', label: 'menu.salesApprovals', path: '/vanzari/aprobari', module: 'Sales', permission: 'Sales.Approval.Value' },
+      { id: 'sales-order-import', label: 'menu.salesOrderImport', path: '/vanzari/import-comenzi', module: 'Sales', permission: 'Sales.Order.Import' },
       { id: 'sales-customers', label: 'menu.salesCustomers', path: '/vanzari/clienti', module: 'Sales', permission: 'Sales.CustomerTerms.View' },
       { id: 'sales-catalog', label: 'menu.salesCatalog', path: '/vanzari/catalog-clienti', module: 'Sales', permission: 'Sales.CustomerTerms.View' },
       { id: 'sales-agents', label: 'menu.salesAgents', path: '/vanzari/agenti', module: 'Sales', permission: 'Sales.CustomerTerms.View' },

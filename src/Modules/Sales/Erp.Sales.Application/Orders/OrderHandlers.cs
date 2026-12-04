@@ -288,12 +288,12 @@ internal sealed class CreateSalesOrderFromQuoteHandler(ISalesOrderStore store, I
             ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_NO_ACTIVE_TRANSACTION", "Nu aveți o tranzacție activă pentru comanda din ofertă (CV-OV).");
 
         var accepted = h.Status == QuoteStatus.Accepted;
-        var lines = new List<OrderLineInput>();
+        var lines = new List<SalesOrderLineInput>();
         foreach (var l in quote.Lines.OrderBy(l => l.LineNo))
         {
             if (l.Kind == QuoteLineKind.Text)
             {
-                lines.Add(new OrderLineInput(null, QuoteLineKind.Text, null, null, null, l.Description, null, 0m, null, null, null, null));
+                lines.Add(new SalesOrderLineInput(null, QuoteLineKind.Text, null, null, null, l.Description, null, 0m, null, null, null, null));
                 continue;
             }
 
@@ -304,10 +304,10 @@ internal sealed class CreateSalesOrderFromQuoteHandler(ISalesOrderStore store, I
             }
 
             var qty = accepted && l.AcceptedQty is { } a ? a : l.Qty!.Value;
-            IReadOnlyList<OrderScheduleInput>? schedules = l.Schedules.Count > 0 && l.Schedules.Sum(s => s.Qty) == qty
-                ? [.. l.Schedules.Select(s => new OrderScheduleInput(s.RequestedDate < today ? today : s.RequestedDate, s.Qty))]
+            IReadOnlyList<SalesOrderScheduleInput>? schedules = l.Schedules.Count > 0 && l.Schedules.Sum(s => s.Qty) == qty
+                ? [.. l.Schedules.Select(s => new SalesOrderScheduleInput(s.RequestedDate < today ? today : s.RequestedDate, s.Qty))]
                 : null;
-            lines.Add(new OrderLineInput(null, QuoteLineKind.Item, l.ItemVariantId, l.UomId, qty, l.Description, l.UnitPrice, l.ManualDiscountPct, null, null, l.Id,
+            lines.Add(new SalesOrderLineInput(null, QuoteLineKind.Item, l.ItemVariantId, l.UomId, qty, l.Description, l.UnitPrice, l.ManualDiscountPct, null, null, l.Id,
                 schedules));
         }
 

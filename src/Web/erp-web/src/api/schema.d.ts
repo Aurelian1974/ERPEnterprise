@@ -10517,6 +10517,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/document-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesDocumentSettings"];
+        put: operations["SaveSalesDocumentSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/nomenclatures/{kind}": {
         parameters: {
             query?: never;
@@ -23236,6 +23252,34 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SalesApprovalRuleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: uint8 */
+            appliesTo: number;
+            /** Format: uint8 */
+            level: number;
+            /** Format: int32 */
+            roleId: number;
+            roleCode: string;
+            roleName: string;
+            /** Format: double */
+            maxNetAmountRon: null | number;
+            /** Format: int16 */
+            maxExtraPaymentDays: null | number;
+            /** Format: double */
+            maxManualDiscountPct: null | number;
+            /** Format: double */
+            maxTotalDiscountPct: null | number;
+            /** Format: double */
+            minMarginPct: null | number;
+            allowBelowCost: null | boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SalesDocumentSaved: {
             /** Format: int64 */
             id: number;
@@ -23257,6 +23301,42 @@ export interface components {
             sentByName: string;
             /** Format: int32 */
             attachmentId: null | number;
+        };
+        SalesDocumentSettingsDto: {
+            /** Format: int16 */
+            quoteValidityDays: number;
+            /** Format: int16 */
+            quoteMaxValidityDays: number;
+            quoteSendOnApproval: boolean;
+            /** Format: int16 */
+            quoteFollowUpDays: number;
+            /** Format: int16 */
+            quoteExpiryReminderDays: number;
+            /** Format: int16 */
+            reservationHorizonDays: number;
+            /** Format: int16 */
+            promiseHorizonDays: number;
+            /** Format: int16 */
+            pickLeadDays: number;
+            /** Format: uint8 */
+            promiseMode: number;
+            /** Format: uint8 */
+            duplicateCustomerRefAction: number;
+            orderValueApproval: boolean;
+            /** Format: double */
+            reapprovalTolerancePct: number;
+            /** Format: uint8 */
+            orderConfirmationSendMode: number;
+            autoProformaOnAdvance: boolean;
+            /** Format: double */
+            newCustomerAdvancePct: number;
+            /** Format: int16 */
+            proformaDueDays: number;
+            importAutoConfirm: boolean;
+            /** Format: double */
+            importPriceTolerancePct: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         SalesDocumentType: number;
         SalesLineSaved: {
@@ -23456,6 +23536,29 @@ export interface components {
             /** Format: double */
             openQtyBase?: number;
         };
+        SalesOrderLineInput: {
+            /** Format: int16 */
+            lineNo: null | number;
+            kind: components["schemas"]["QuoteLineKind"];
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: int32 */
+            uomId: null | number;
+            /** Format: double */
+            qty: null | number;
+            description: null | string;
+            /** Format: double */
+            unitPrice: null | number;
+            /** Format: double */
+            manualDiscountPct: number;
+            /** Format: int32 */
+            warehouseId: null | number;
+            /** Format: int16 */
+            minShelfLifeDays: null | number;
+            /** Format: int64 */
+            quoteLineId: null | number;
+            schedules: null | components["schemas"]["SalesOrderScheduleInput"][];
+        };
         SalesOrderRow: {
             /** Format: int64 */
             id: number;
@@ -23479,6 +23582,7 @@ export interface components {
             revision: number;
             creditHold: boolean;
             advanceHold: boolean;
+            approvalHold: boolean;
             /** Format: date */
             firstPromisedDate: null | string;
             isFullyReserved: boolean;
@@ -23501,6 +23605,14 @@ export interface components {
             /** Format: date */
             promiseRiskDate: null | string;
             isInReservationHorizon: boolean;
+        };
+        SalesOrderScheduleInput: {
+            /** Format: date */
+            requestedDate: string;
+            /** Format: double */
+            qty: number;
+            /** Format: date */
+            promisedDate?: null | string;
         };
         SalesOrderState: {
             /** Format: int64 */
@@ -25600,6 +25712,42 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveSalesDocumentSettings: {
+            /** Format: int16 */
+            quoteValidityDays: number;
+            /** Format: int16 */
+            quoteMaxValidityDays: number;
+            quoteSendOnApproval: boolean;
+            /** Format: int16 */
+            quoteFollowUpDays: number;
+            /** Format: int16 */
+            quoteExpiryReminderDays: number;
+            /** Format: int16 */
+            reservationHorizonDays: number;
+            /** Format: int16 */
+            promiseHorizonDays: number;
+            /** Format: int16 */
+            pickLeadDays: number;
+            /** Format: uint8 */
+            promiseMode: number;
+            /** Format: uint8 */
+            duplicateCustomerRefAction: number;
+            orderValueApproval: boolean;
+            /** Format: double */
+            reapprovalTolerancePct: number;
+            /** Format: uint8 */
+            orderConfirmationSendMode: number;
+            autoProformaOnAdvance: boolean;
+            /** Format: double */
+            newCustomerAdvancePct: number;
+            /** Format: int16 */
+            proformaDueDays: number;
+            importAutoConfirm: boolean;
+            /** Format: double */
+            importPriceTolerancePct: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveSalesNomenclature: {
             kind: components["schemas"]["SalesNomenclatureKind"];
             /** Format: int32 */
@@ -25660,7 +25808,7 @@ export interface components {
             noteToCustomer: null | string;
             noteToWarehouse: null | string;
             internalNote: null | string;
-            lines: components["schemas"]["OrderLineInput"][];
+            lines: components["schemas"]["SalesOrderLineInput"][];
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -69808,6 +69956,95 @@ export interface operations {
             };
         };
     };
+    GetSalesDocumentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveSalesDocumentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSalesDocumentSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetSalesNomenclature: {
         parameters: {
             query?: never;
@@ -74002,7 +74239,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApprovalRuleDto"][];
+                    "application/json": components["schemas"]["SalesApprovalRuleDto"][];
                 };
             };
             /** @description Forbidden */

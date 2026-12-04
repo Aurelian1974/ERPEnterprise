@@ -15,6 +15,7 @@ import { PrecisionTab } from '../precision/PrecisionTab';
 import { StockCountTab, StockCustomersTab, StockGeneralTab, StockLotsTab, StockReasonsTab, StockReportsTab } from '../inventory/StockConfigTabs';
 import { ExchangeRatesTab } from '../rates/ExchangeRatesTab';
 import { PurchaseSettingsTab } from '../purchasing/PurchaseSettingsTab';
+import { DocumentSettingsTab } from '../sales/DocumentSettingsTab';
 import { SalesNomenclaturesTab } from '../sales/SalesNomenclaturesTab';
 import { SalesSettingsTab } from '../sales/SalesSettingsTab';
 import { RolesTab } from '../roles/RolesTab';
@@ -82,6 +83,8 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
   // Vanzari (02.03, V1 3.8, 3.9): grupul apare doar cu modulul licentiat.
   { slug: 'vanzari-generale', family: 'sales', icon: Store, label: 'config.tab.salesGeneral',
     allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Settings.Manage'), render: (u) => <SalesSettingsTab user={u} /> },
+  { slug: 'vanzari-documente', family: 'sales', icon: FileText, label: 'config.tab.salesDocuments',
+    allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Settings.Manage'), render: (u) => <DocumentSettingsTab user={u} /> },
   { slug: 'vanzari-nomenclatoare', family: 'sales', icon: ListTree, label: 'config.tab.salesNomenclatures',
     allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Nomenclature.Manage', 'Core.Nomenclature.Manage'), render: (u) => <SalesNomenclaturesTab user={u} /> },
 

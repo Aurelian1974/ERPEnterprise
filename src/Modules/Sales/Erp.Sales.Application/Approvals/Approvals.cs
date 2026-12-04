@@ -25,7 +25,7 @@ public sealed record ApprovalEntryDto(long Id, short Revision, byte RequiredLeve
 /// <summary>Starea documentului dupa decizie (oferta sau comanda).</summary>
 public sealed record ApprovalDecisionState(long Id, string? Number, byte Status, short Revision, byte[] RowVersion);
 
-public sealed record ApprovalRuleDto(int Id, byte Kind, byte AppliesTo, byte Level, int RoleId, string RoleCode, string RoleName, decimal? MaxNetAmountRon,
+public sealed record SalesApprovalRuleDto(int Id, byte Kind, byte AppliesTo, byte Level, int RoleId, string RoleCode, string RoleName, decimal? MaxNetAmountRon,
     short? MaxExtraPaymentDays, decimal? MaxManualDiscountPct, decimal? MaxTotalDiscountPct, decimal? MinMarginPct, bool? AllowBelowCost, bool IsActive,
     byte[] RowVersion);
 
@@ -40,7 +40,7 @@ public interface ISalesApprovalStore
 
     Task<IReadOnlyList<ApprovalEntryDto>> HistoryAsync(int companyId, SalesDocumentType documentType, long id, CancellationToken ct);
 
-    Task<IReadOnlyList<ApprovalRuleDto>> ListRulesAsync(int companyId, byte? kind, CancellationToken ct);
+    Task<IReadOnlyList<SalesApprovalRuleDto>> ListRulesAsync(int companyId, byte? kind, CancellationToken ct);
 
     Task<SalesSaved> SaveRuleAsync(int companyId, SaveSalesApprovalRule rule, int userId, CancellationToken ct);
 }
@@ -82,7 +82,7 @@ public sealed record GetSalesApprovalHistory(SalesDocumentType DocumentType, lon
 
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.SettingsManage)]
-public sealed record GetSalesApprovalRules(byte? Kind) : IQuery<IReadOnlyList<ApprovalRuleDto>>;
+public sealed record GetSalesApprovalRules(byte? Kind) : IQuery<IReadOnlyList<SalesApprovalRuleDto>>;
 
 /// <summary>Regula de aprobare (V2 3.9): tipul (1 pret, 2 valoare, 3 note de credit), documentele, nivelul 0–3, rolul si limitele (goale = fara limita).</summary>
 [Module(SalesModule.Code)]
@@ -133,9 +133,9 @@ internal sealed class GetSalesApprovalHistoryHandler(ISalesApprovalStore store, 
 }
 
 internal sealed class GetSalesApprovalRulesHandler(ISalesApprovalStore store, ICurrentContext context)
-    : IQueryHandler<GetSalesApprovalRules, IReadOnlyList<ApprovalRuleDto>>
+    : IQueryHandler<GetSalesApprovalRules, IReadOnlyList<SalesApprovalRuleDto>>
 {
-    public Task<IReadOnlyList<ApprovalRuleDto>> Handle(GetSalesApprovalRules request, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<SalesApprovalRuleDto>> Handle(GetSalesApprovalRules request, CancellationToken cancellationToken) =>
         store.ListRulesAsync(context.CompanyId, request.Kind, cancellationToken);
 }
 

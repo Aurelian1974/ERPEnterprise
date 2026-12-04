@@ -72,3 +72,20 @@ public sealed class SalesNomenclatureStore(IDbSession session) : ISalesNomenclat
     private sealed record Row(int Id, byte Kind, string Code, string Name, bool IsSystem, bool IsActive, byte? ReasonKind, bool? RequiresNote,
         byte? ShippingKind, bool? RequiresVehicle, short? PaymentTermDays, byte? CreditCheckMode, int? PaymentMethodId, bool IsUsed, byte[] RowVersion);
 }
+
+/// <summary>Setarile ofertelor si comenzilor prin sales.usp_SalesDocumentSettings_* (V3 3.12).</summary>
+public sealed class SalesDocumentSettingsStore(IDbSession session) : ISalesDocumentSettingsStore
+{
+    public Task<SalesDocumentSettingsDto> GetAsync(int companyId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<SalesDocumentSettingsDto>(new CommandDefinition("sales.usp_SalesDocumentSettings_Get", new { CompanyId = companyId },
+            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+    public Task<SalesSaved> SaveAsync(int companyId, SaveSalesDocumentSettings s, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<SalesSaved>(new CommandDefinition("sales.usp_SalesDocumentSettings_Save", new
+        {
+            CompanyId = companyId, s.QuoteValidityDays, s.QuoteMaxValidityDays, s.QuoteSendOnApproval, s.QuoteFollowUpDays, s.QuoteExpiryReminderDays,
+            s.ReservationHorizonDays, s.PromiseHorizonDays, s.PickLeadDays, s.PromiseMode, s.DuplicateCustomerRefAction, s.OrderValueApproval,
+            s.ReapprovalTolerancePct, s.OrderConfirmationSendMode, s.AutoProformaOnAdvance, s.NewCustomerAdvancePct, s.ProformaDueDays, s.ImportAutoConfirm,
+            s.ImportPriceTolerancePct, s.RowVersion, UserId = userId,
+        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+}

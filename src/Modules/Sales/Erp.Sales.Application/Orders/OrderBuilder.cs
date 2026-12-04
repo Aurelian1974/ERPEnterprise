@@ -204,7 +204,7 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
             var itemPrecision = await precision.ResolveAsync(companyId, item.ItemId, priceListId, ct).ConfigureAwait(false);
             var qty = line.Qty!.Value;
             var qtyBase = Math.Round(qty * factor, itemPrecision.QuantityDecimals, itemPrecision.Rounding);
-            var inputs = line.Schedules is { Count: > 0 } ? line.Schedules.OrderBy(s => s.RequestedDate).ToList() : [new OrderScheduleInput(defaultDate, qty)];
+            var inputs = line.Schedules is { Count: > 0 } ? line.Schedules.OrderBy(s => s.RequestedDate).ToList() : [new SalesOrderScheduleInput(defaultDate, qty)];
             if (inputs.Sum(s => s.Qty) != qty)
             {
                 throw new ErpException(ErpErrorKind.Validation, "SALES_SCHEDULE_QTY_MISMATCH", $"Suma livrărilor liniei {item.VariantCode} diferă de cantitatea ei.");
@@ -353,7 +353,7 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private sealed record Prepared(OrderLineInput Input, short LineNo, QuoteItemData? Item, decimal? QtyBase, IReadOnlyList<OrderScheduleSave> Schedules,
+    private sealed record Prepared(SalesOrderLineInput Input, short LineNo, QuoteItemData? Item, decimal? QtyBase, IReadOnlyList<OrderScheduleSave> Schedules,
         byte PriceDecimals, QuoteLineDto? QuoteLine);
 }
 

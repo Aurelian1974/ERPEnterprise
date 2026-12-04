@@ -33,6 +33,7 @@ public static class SalesInfrastructureRegistration
         }
 
         services.AddScoped<ISalesSettingsStore, SalesSettingsStore>();
+        services.AddScoped<ISalesDocumentSettingsStore, SalesDocumentSettingsStore>();
         services.AddScoped<ISalesSettingsProvider, SalesSettingsProvider>();
         services.AddScoped<ISalesNomenclatureStore, SalesNomenclatureStore>();
         services.AddScoped<ISalesAgentStore, SalesAgentStore>();

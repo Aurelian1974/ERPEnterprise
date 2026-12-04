@@ -351,14 +351,14 @@ internal static class ImportTransaction
 
 internal static class ImportOrders
 {
-    public static OrderLineInput Line(ImportLineWrite l, DateOnly? messageDate, DateOnly today)
+    public static SalesOrderLineInput Line(ImportLineWrite l, DateOnly? messageDate, DateOnly today)
     {
         var date = l.RequestedDate ?? messageDate;
-        IReadOnlyList<OrderScheduleInput>? schedules = date is { } d && d != messageDate ? [new OrderScheduleInput(d < today ? today : d, l.Qty)] : null;
-        return new OrderLineInput(null, QuoteLineKind.Item, l.ItemVariantId, l.UomId, l.Qty, null, null, 0m, null, null, null, schedules);
+        IReadOnlyList<SalesOrderScheduleInput>? schedules = date is { } d && d != messageDate ? [new SalesOrderScheduleInput(d < today ? today : d, l.Qty)] : null;
+        return new SalesOrderLineInput(null, QuoteLineKind.Item, l.ItemVariantId, l.UomId, l.Qty, null, null, 0m, null, null, null, schedules);
     }
 
-    public static SaveSalesOrder Draft(ImportMessageWrite m, int transactionTypeId, DateOnly today, IReadOnlyList<OrderLineInput> lines)
+    public static SaveSalesOrder Draft(ImportMessageWrite m, int transactionTypeId, DateOnly today, IReadOnlyList<SalesOrderLineInput> lines)
     {
         var requested = m.RequestedDate is { } r && r >= today ? r : (DateOnly?)null;
         return new SaveSalesOrder(null, transactionTypeId, today, m.PartnerId!.Value, m.DeliveryPointId, null, null, m.CustomerOrderRef, m.CustomerOrderDate, null,
@@ -366,12 +366,12 @@ internal static class ImportOrders
     }
 
     /// <summary>Comanda salvata, ca intrare de salvare: pretul ramane doar cel scris de mana, livrarile cu datele cerute si promisiunile manuale.</summary>
-    public static (SaveSalesOrder Order, List<OrderLineInput> Lines) FromDetail(SalesOrderDetail order)
+    public static (SaveSalesOrder Order, List<SalesOrderLineInput> Lines) FromDetail(SalesOrderDetail order)
     {
         var h = order.Header;
-        var lines = order.Lines.Select(l => new OrderLineInput(l.LineNo, l.Kind, l.ItemVariantId, l.UomId, l.Qty, l.Description,
+        var lines = order.Lines.Select(l => new SalesOrderLineInput(l.LineNo, l.Kind, l.ItemVariantId, l.UomId, l.Qty, l.Description,
             l.IsPriceOverridden ? l.UnitPrice : null, l.ManualDiscountPct, l.WarehouseId, l.MinShelfLifeDays, l.QuoteLineId,
-            l.Schedules.Count == 0 ? null : [.. l.Schedules.Select(s => new OrderScheduleInput(s.RequestedDate, s.Qty, s.IsPromiseManual ? s.PromisedDate : null))]))
+            l.Schedules.Count == 0 ? null : [.. l.Schedules.Select(s => new SalesOrderScheduleInput(s.RequestedDate, s.Qty, s.IsPromiseManual ? s.PromisedDate : null))]))
             .ToList();
         var save = new SaveSalesOrder(h.Id, h.TransactionTypeId, h.DocDate, h.PartnerId, h.DeliveryPointId, h.SalesAgentId, h.SalesChannelId, h.CustomerOrderRef,
             h.CustomerOrderDate, h.CurrencyCode, h.PriceListId, h.PaymentTermDays, h.PaymentMethodId, h.ShippingMethodId, h.Incoterm, h.IncotermPlace, h.WarehouseId,
@@ -403,7 +403,7 @@ internal sealed class ResolveImportLineHandler(IOrderImportStore store, ISalesOr
         }
 
         SaveSalesOrder order;
-        List<OrderLineInput> lines;
+        List<SalesOrderLineInput> lines;
         List<(long? ImportLineId, decimal? ImportPrice, ImportLineStatus? Status)> tags;
         int transactionTypeId;
         if (message.SalesOrderId is { } orderId)

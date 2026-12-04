@@ -40,8 +40,8 @@ public sealed class SalesApprovalStore(IDbSession session) : ISalesApprovalStore
         .Select(r => new ApprovalEntryDto(r.Id, r.Revision, r.RequiredLevel, (ApprovalAction)r.Action, r.NetAmountRon, r.ExtraDays, r.Comment, r.ActorId, r.ActorName,
             r.At)).ToList();
 
-    public async Task<IReadOnlyList<ApprovalRuleDto>> ListRulesAsync(int companyId, byte? kind, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ApprovalRuleDto>(Command("sales.usp_SalesApprovalRule_List", new { CompanyId = companyId, Kind = kind }, ct))
+    public async Task<IReadOnlyList<SalesApprovalRuleDto>> ListRulesAsync(int companyId, byte? kind, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<SalesApprovalRuleDto>(Command("sales.usp_SalesApprovalRule_List", new { CompanyId = companyId, Kind = kind }, ct))
             .ConfigureAwait(false)).ToList();
 
     public async Task<SalesSaved> SaveRuleAsync(int companyId, SaveSalesApprovalRule rule, int userId, CancellationToken ct)

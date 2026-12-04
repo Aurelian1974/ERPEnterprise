@@ -61,10 +61,10 @@ public sealed class SalesOrderFlowIntegrationTests(SalesDatabase database) : Sal
         return (list.Id, variants, codes);
     }
 
-    private static OrderLineInput Line(int variantId, decimal qty) =>
+    private static SalesOrderLineInput Line(int variantId, decimal qty) =>
         new(null, QuoteLineKind.Item, variantId, null, qty, null, null, 0m, null, null, null, null);
 
-    private static SaveSalesOrder Order(int partnerId, int listId, int warehouseId, IReadOnlyList<OrderLineInput> lines, string reference, decimal? advancePct = null,
+    private static SaveSalesOrder Order(int partnerId, int listId, int warehouseId, IReadOnlyList<SalesOrderLineInput> lines, string reference, decimal? advancePct = null,
         short? paymentTermDays = 45) =>
         new(Id: null, TransactionTypeId: null, DocDate: Today, PartnerId: partnerId, DeliveryPointId: null, SalesAgentId: null, SalesChannelId: null,
             CustomerOrderRef: reference, CustomerOrderDate: Today, CurrencyCode: "RON", PriceListId: listId, PaymentTermDays: paymentTermDays, PaymentMethodId: null,

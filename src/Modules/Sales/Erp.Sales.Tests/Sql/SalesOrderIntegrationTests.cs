@@ -109,10 +109,10 @@ public sealed class SalesOrderIntegrationTests(SalesDatabase database) : SalesTe
         return (list.Id, variants);
     }
 
-    private static OrderLineInput Line(int variantId, decimal qty, params OrderScheduleInput[] schedules) =>
+    private static SalesOrderLineInput Line(int variantId, decimal qty, params SalesOrderScheduleInput[] schedules) =>
         new(null, QuoteLineKind.Item, variantId, null, qty, null, null, 0m, null, null, null, schedules.Length == 0 ? null : schedules);
 
-    private static SaveSalesOrder Order(int partnerId, int listId, int warehouseId, IReadOnlyList<OrderLineInput> lines, string? reference = "PO-1",
+    private static SaveSalesOrder Order(int partnerId, int listId, int warehouseId, IReadOnlyList<SalesOrderLineInput> lines, string? reference = "PO-1",
         decimal? advancePct = null) =>
         new(Id: null, TransactionTypeId: null, DocDate: Today, PartnerId: partnerId, DeliveryPointId: null, SalesAgentId: null, SalesChannelId: null,
             CustomerOrderRef: reference, CustomerOrderDate: Today, CurrencyCode: "RON", PriceListId: listId, PaymentTermDays: 30, PaymentMethodId: null,

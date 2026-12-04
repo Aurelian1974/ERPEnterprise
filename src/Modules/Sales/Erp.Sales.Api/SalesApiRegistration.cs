@@ -45,6 +45,10 @@ public static class SalesApiRegistration
             .WithName("GetSalesSettings").Produces<SalesSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPut("/settings", (SaveSalesSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveSalesSettings").Saves();
+        sales.MapGet("/document-settings", (ISender sender, CancellationToken ct) => sender.Send(new GetSalesDocumentSettings(), ct))
+            .WithName("GetSalesDocumentSettings").Produces<SalesDocumentSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPut("/document-settings", (SaveSalesDocumentSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveSalesDocumentSettings").Saves();
     }
 
     // Configurare › Nomenclatoare › Vânzări (V1 3.8; macheta v1-08).
@@ -288,7 +292,7 @@ public static class SalesApiRegistration
                 sender.Send(new GetSalesApprovalHistory(documentType, id), ct))
             .WithName("GetSalesApprovalHistory").Produces<IReadOnlyList<ApprovalEntryDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/approval-rules", (byte? kind, ISender sender, CancellationToken ct) => sender.Send(new GetSalesApprovalRules(kind), ct))
-            .WithName("GetSalesApprovalRules").Produces<IReadOnlyList<ApprovalRuleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+            .WithName("GetSalesApprovalRules").Produces<IReadOnlyList<SalesApprovalRuleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPost("/approval-rules", (SaveSalesApprovalRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
             .WithName("CreateSalesApprovalRule").Saves();
         sales.MapPut("/approval-rules/{id:int}", (int id, SaveSalesApprovalRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
