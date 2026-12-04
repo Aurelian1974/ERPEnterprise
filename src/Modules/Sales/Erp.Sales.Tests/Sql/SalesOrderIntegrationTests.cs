@@ -130,6 +130,45 @@ public sealed class SalesOrderIntegrationTests(SalesDatabase database) : SalesTe
     }
 
     [Fact]
+    [Trait("Criteriu", "02.03-V3-A8")]
+    public async Task A_stock_shortfall_after_confirmation_puts_the_order_at_risk_without_changing_the_promise_and_proposes_a_split()
+    {
+        await Ensure(horizonDays: 14);
+        var partner = await Database.CreatePartner("Risc Comandă SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(10m);
+        FakeStockLedger.Projections[c.Variants[0]] = [.. Enumerable.Repeat(1000m, 60)];
+        var (id, _) = await Confirmed(Order(partner, c.ListId, warehouse, [Line(c.Variants[0], 100m, new SalesOrderScheduleInput(Today.AddDays(5), 100m))]));
+        var promised = (await Send(new GetSalesOrder(id))).Lines[0].Schedules[0].PromisedDate;
+        Assert.Equal(Today.AddDays(5), promised);
+
+        // Disponibilul scade (lot in carantina): proiectatul fara linie e −50 pana in ziua 10, cand intra marfa. Jobul zilnic recalculeaza riscul.
+        FakeStockLedger.Projections[c.Variants[0]] = [.. Enumerable.Repeat(-50m, 10), .. Enumerable.Repeat(1000m, 50)];
+        await Send(new ReserveHorizon(Today));
+        var schedule = (await Send(new GetSalesOrder(id))).Lines[0].Schedules[0];
+        Assert.Equal((promised, Today.AddDays(11)), (schedule.PromisedDate, schedule.PromiseRiskDate));
+        var atRisk = await Send(new GetSalesOrders(Attention: SalesOrderAttention.AtRisk));
+        Assert.True(atRisk.Single(r => r.Id == id).AtRisk);
+        Assert.DoesNotContain(await Send(new GetSalesOrders(Attention: SalesOrderAttention.Late)), r => r.Id == id);
+
+        // Analiza liniei (v3-06): 50 disponibile la data ceruta (partea proprie de 100 adaugata inapoi), restul de 50 acoperit pe ziua 11.
+        var line = (await Send(new GetSalesOrder(id))).Lines[0];
+        var analysis = await Send(new GetSalesOrderLinePromise(id, line.Id));
+        var s0 = analysis.Schedules.Single();
+        Assert.Equal((true, 50m, 50m, Today.AddDays(11)), (analysis.HasStockData, s0.AvailableQty, s0.ShortQty, s0.CoveredOn));
+        Assert.Equal([new PromiseSplitPart(Today.AddDays(5), 50m), new PromiseSplitPart(Today.AddDays(11), 50m)], s0.Split);
+
+        // Marfa revine: riscul dispare. O livrare cu data promisa trecuta face comanda intarziata.
+        FakeStockLedger.Projections[c.Variants[0]] = [.. Enumerable.Repeat(1000m, 60)];
+        await Send(new ReserveHorizon(Today));
+        Assert.Null((await Send(new GetSalesOrder(id))).Lines[0].Schedules[0].PromiseRiskDate);
+        Assert.DoesNotContain(await Send(new GetSalesOrders(Attention: SalesOrderAttention.AtRisk)), r => r.Id == id);
+        await Query<int>("UPDATE sales.SalesOrderSchedule SET PromisedDate = DATEADD(DAY, -1, @Today) WHERE LineId = @L; SELECT 1;",
+            new { Today = Today.ToDateTime(TimeOnly.MinValue), L = line.Id });
+        Assert.True((await Send(new GetSalesOrders(Attention: SalesOrderAttention.Late))).Single(r => r.Id == id).IsLate);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.03-V3-A7")]
     public async Task A_confirmed_order_is_numbered_promised_and_firmly_reserved_only_inside_the_horizon()
     {

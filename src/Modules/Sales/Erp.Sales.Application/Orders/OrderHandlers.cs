@@ -96,6 +96,82 @@ public sealed class OrderPromises(IStockLedger ledger, ICurrentContext context)
 
         return (promises, warnings);
     }
+
+    /// <summary>
+    /// Data de risc a livrarilor deschise ale unei comenzi confirmate (V3 3.9, regula 7; V3.5): acoperirea se recalculeaza din proiectatul de azi, cu
+    /// partea proprie a liniei adaugata (comanda e deja in cerere), iar data promisa ramane cea trimisa clientului. Intoarce livrarile cu data de risc
+    /// schimbata (gol daca nimic nu s-a schimbat).
+    /// </summary>
+    public async Task<IReadOnlyList<OrderSchedulePromise>> RiskAsync(SalesOrderDetail order, OrderSettings settings, DateOnly today, CancellationToken ct)
+    {
+        var changed = new List<OrderSchedulePromise>();
+        var beyond = PromiseRisk.Beyond(today, settings.PromiseHorizonDays);
+        foreach (var line in order.Lines.Where(l => l.Kind == QuoteLineKind.Item && l.Schedules.Count > 0))
+        {
+            IReadOnlyList<DateOnly?>? computed = null;
+            if (line.OpenQtyBase > 0 && line.IsStockable && ledger.IsEnabled)
+            {
+                var warehouseId = line.WarehouseId ?? order.Header.WarehouseId;
+                var projected = await ledger.GetProjectedAvailabilityAsync(context.CompanyId, null, warehouseId, line.ItemVariantId!.Value, today,
+                    settings.PromiseHorizonDays, ct).ConfigureAwait(false);
+                if (projected.Count > 0)
+                {
+                    computed = PromiseCalculator.Calculate(projected, line.OpenQtyBase, [.. line.Schedules.Select(s => (s.RequestedDate, s.QtyBase))],
+                        settings.PickLeadDays, today);
+                }
+            }
+
+            for (var i = 0; i < line.Schedules.Count; i++)
+            {
+                var s = line.Schedules[i];
+                var risk = computed is null ? null : PromiseRisk.Of(s.PromisedDate ?? s.RequestedDate, computed[i], beyond);
+                if (risk != s.PromiseRiskDate)
+                {
+                    changed.Add(new OrderSchedulePromise(s.Id, s.PromisedDate, s.IsPromiseManual, risk, s.IsInReservationHorizon));
+                }
+            }
+        }
+
+        return changed;
+    }
+}
+
+/// <summary>Data de risc a unei livrari (V3 3.9, regula 7): acoperirea calculata azi, daca e dupa data promisa; fara acoperire in orizont, ziua de dupa orizont.</summary>
+public static class PromiseRisk
+{
+    public static DateOnly Beyond(DateOnly today, short promiseHorizonDays) => today.AddDays(promiseHorizonDays + 1);
+
+    public static DateOnly? Of(DateOnly promised, DateOnly? calculated, DateOnly beyond) => calculated switch
+    {
+        null => beyond,
+        { } c when c > promised => c,
+        _ => null,
+    };
+}
+
+/// <summary>
+/// Recalcularea datei de risc a unei comenzi (V3.5): la jobul zilnic si la evenimentele de rezervare ale Stocurilor (RezervareNeacoperita, RezervareAlocata,
+/// RezervareModificata cu cantitate in asteptare). Doar comenzile confirmate; data promisa nu se schimba (alerta, nu o data noua trimisa clientului).
+/// </summary>
+public sealed class OrderRisk(ISalesOrderStore store, OrderPromises promises, ICurrentContext context)
+{
+    public async Task<bool> RecalculateAsync(long orderId, DateOnly today, CancellationToken ct)
+    {
+        var order = await store.GetAsync(context.CompanyId, orderId, context.UserId, today, ct).ConfigureAwait(false);
+        if (order is null || order.Header.Status != SalesOrderStatus.Confirmed)
+        {
+            return false;
+        }
+
+        var settings = await store.LoadSettingsAsync(context.CompanyId, order.Header.PartnerId, ct, orderId).ConfigureAwait(false);
+        var changed = await promises.RiskAsync(order, settings, today, ct).ConfigureAwait(false);
+        if (changed.Count > 0)
+        {
+            await store.SetPromisesAsync(context.CompanyId, orderId, changed, ct).ConfigureAwait(false);
+        }
+
+        return changed.Count > 0;
+    }
 }
 
 /// <summary>
@@ -537,21 +613,17 @@ internal sealed class CancelSalesOrderHandler(ISalesOrderStore store, OrderReser
 }
 
 /// <summary>Jobul de orizont (V3 3.9): livrarile comenzilor confirmate intrate in orizont se rezerva ferm si se marcheaza.</summary>
-internal sealed class ReserveHorizonHandler(ISalesOrderStore store, OrderReservations reservations, ICurrentContext context)
+internal sealed class ReserveHorizonHandler(ISalesOrderStore store, OrderReservations reservations, OrderRisk risk, ICurrentContext context)
     : ICommandHandler<ReserveHorizon, int>
 {
     public async Task<int> Handle(ReserveHorizon request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
         var settings = await store.LoadSettingsAsync(companyId, 0, cancellationToken).ConfigureAwait(false);
-        if (!settings.ReserveOnConfirm)
-        {
-            return 0;
-        }
-
         var until = request.Today.AddDays(settings.ReservationHorizonDays);
         var count = 0;
-        foreach (var id in await store.HorizonCandidatesAsync(companyId, until, cancellationToken).ConfigureAwait(false))
+        var horizon = settings.ReserveOnConfirm ? await store.HorizonCandidatesAsync(companyId, until, cancellationToken).ConfigureAwait(false) : [];
+        foreach (var id in horizon)
         {
             var order = await store.GetAsync(companyId, id, context.UserId, request.Today, cancellationToken).ConfigureAwait(false);
             if (order is null || order.Header.Status != SalesOrderStatus.Confirmed)
@@ -566,6 +638,15 @@ internal sealed class ReserveHorizonHandler(ISalesOrderStore store, OrderReserva
                 .ToList();
             await store.SetPromisesAsync(companyId, id, flags, cancellationToken).ConfigureAwait(false);
             count++;
+        }
+
+        // V3.5: data de risc a tuturor comenzilor cu livrari deschise, din proiectatul de azi (alerta „in risc”, data promisa nu se schimba).
+        foreach (var id in await store.OpenOrdersAsync(companyId, cancellationToken).ConfigureAwait(false))
+        {
+            if (await risk.RecalculateAsync(id, request.Today, cancellationToken).ConfigureAwait(false) && !horizon.Contains(id))
+            {
+                count++;
+            }
         }
 
         return count;
@@ -607,4 +688,39 @@ internal sealed class GetSalesOrderRevisionSnapshotHandler(ISalesOrderStore stor
     public async Task<string> Handle(GetSalesOrderRevisionSnapshot request, CancellationToken cancellationToken) =>
         await store.GetRevisionSnapshotAsync(context.CompanyId, request.Id, request.Revision, cancellationToken).ConfigureAwait(false)
         ?? throw new ErpException(ErpErrorKind.NotFound, "SALES_NOT_FOUND", "Revizia nu există.");
+}
+
+/// <summary>
+/// Analiza datei promise a unei linii (macheta v3-06): proiectatul gestiunii fara cererea liniei (partea ei proprie se adauga inapoi la comanda confirmata),
+/// acoperirea la data ceruta, data la care se acopera tot si impartirea propusa. Nu schimba comanda; impartirea se aplica prin revizie (sau salvarea ciornei).
+/// </summary>
+internal sealed class GetSalesOrderLinePromiseHandler(ISalesOrderStore store, IStockLedger ledger, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<GetSalesOrderLinePromise, SalesOrderLinePromiseDto>
+{
+    public async Task<SalesOrderLinePromiseDto> Handle(GetSalesOrderLinePromise request, CancellationToken cancellationToken)
+    {
+        var today = SalesDays.Today(time);
+        var order = await store.GetAsync(context.CompanyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
+        var line = order.Lines.FirstOrDefault(l => l.Id == request.LineId && l.Kind == QuoteLineKind.Item)
+            ?? throw new ErpException(ErpErrorKind.NotFound, "SALES_ORDER_LINE_NOT_FOUND", "Linia de articol nu există pe comandă.");
+        var settings = await store.LoadSettingsAsync(context.CompanyId, order.Header.PartnerId, cancellationToken, order.Header.Id).ConfigureAwait(false);
+        var warehouseId = line.WarehouseId ?? order.Header.WarehouseId;
+        var schedules = line.Schedules.Select(s => (s.RequestedDate, s.QtyBase)).ToList();
+        IReadOnlyList<ProjectedAvailabilityDto> projected = line.IsStockable && ledger.IsEnabled && line.ItemVariantId is { } variant
+            ? await ledger.GetProjectedAvailabilityAsync(context.CompanyId, null, warehouseId, variant, today, settings.PromiseHorizonDays, cancellationToken)
+                .ConfigureAwait(false)
+            : [];
+        var own = order.Header.Status == SalesOrderStatus.Confirmed ? line.OpenQtyBase : 0m;
+        var hasData = projected.Count > 0;
+        var covered = hasData ? PromiseCalculator.Calculate(projected, own, schedules, settings.PickLeadDays, today) : schedules.Select(s => (DateOnly?)s.RequestedDate).ToList();
+        var available = hasData ? PromiseCalculator.AvailableAtRequested(projected, own, schedules, settings.PickLeadDays, today) : schedules.Select(s => s.QtyBase).ToList();
+        var result = line.Schedules.Select((s, i) =>
+        {
+            var factor = s.QtyBase == 0m ? 1m : s.Qty / s.QtyBase;
+            var availableQty = Math.Round(available[i] * factor, 3);
+            return new SalesOrderSchedulePromiseDto(s.Id, s.Seq, s.RequestedDate, s.Qty, availableQty, Math.Max(0m, s.Qty - availableQty), covered[i], s.PromisedDate,
+                s.PromiseRiskDate, [.. PromiseCalculator.Split(s.RequestedDate, s.Qty, s.QtyBase, available[i], covered[i]).Select(p => new PromiseSplitPart(p.Date, p.Qty))]);
+        }).ToList();
+        return new SalesOrderLinePromiseDto(line.Id, warehouseId, settings.PickLeadDays, settings.PromiseHorizonDays, hasData, result);
+    }
 }

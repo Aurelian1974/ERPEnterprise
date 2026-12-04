@@ -90,6 +90,12 @@ public sealed class SalesOrderFlowIntegrationTests(SalesDatabase database) : Sal
         var order = await Send(new GetSalesOrder(saved.Id));
         Assert.Equal((byte?)1, order.Header.RequiredApprovalLevel);
 
+        // Contextul deciziei (v3-11): cine a cerut, autorul fara regula, valoarea depasita, rolurile care pot aproba.
+        var context = await Send(new GetSalesApprovalContext(SalesDocumentType.SalesOrder, saved.Id));
+        Assert.Equal((operatorUser, false, true, (byte?)1), (context.RequestedBy, context.AuthorHasRule, context.ValueExceeded, context.RequiredLevel));
+        Assert.Contains(context.ApproverRoles, r => r.RoleCode == "SEF_VANZARI" && r.Level == 1);
+        Assert.DoesNotContain(context.ApproverRoles, r => r.RoleCode == "KEY_ACCOUNT");
+
         // Autorul nu-si aproba comanda (52116); key account-ul are nivelul 0 (52227).
         Assert.Equal("SALES_APPROVAL_SELF",
             await Error(() => Send(new DecideSalesApproval(SalesDocumentType.SalesOrder, saved.Id, true, null, order.Header.RowVersion), operatorUser)));

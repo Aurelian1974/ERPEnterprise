@@ -38,6 +38,9 @@ export type ImportProfile = S['OrderImportProfileDto'];
 export type SaveImportProfile = S['SaveOrderImportProfile'];
 export type ImportResult = S['OrderImportResult'];
 export type DocumentSettings = S['SalesDocumentSettingsDto'];
+export type LinePromise = S['SalesOrderLinePromiseDto'];
+export type SchedulePromise = S['SalesOrderSchedulePromiseDto'];
+export type ApprovalContext = S['SalesApprovalContextDto'];
 export type SaveDocumentSettings = S['SaveSalesDocumentSettings'];
 
 /** Valorile enumerarilor de pe server (aceleasi numere). */
@@ -83,6 +86,8 @@ export const docKeys = {
   order: (id: number) => ['sales', 'docs', 'order', id] as const,
   sends: (id: number) => ['sales', 'docs', 'sends', id] as const,
   approvals: (type: number, id: number) => ['sales', 'docs', 'approvals', type, id] as const,
+  approvalContext: (type: number, id: number) => ['sales', 'docs', 'approval-context', type, id] as const,
+  linePromise: (id: number, lineId: number) => ['sales', 'docs', 'order', id, 'promise', lineId] as const,
   rules: ['sales', 'docs', 'approval-rules'] as const,
   proformas: (filter: ProformaFilter) => ['sales', 'docs', 'proformas', filter] as const,
   proforma: (id: number) => ['sales', 'docs', 'proforma', id] as const,
@@ -104,6 +109,8 @@ export interface OrderFilter {
   readonly status?: number;
   readonly search?: string;
   readonly onlyHolds?: boolean;
+  /** 1 = in risc (data de risc dupa cea promisa), 2 = intarziate (data promisa trecuta, cu rest deschis). */
+  readonly attention?: 1 | 2;
   readonly partnerId?: number;
 }
 
@@ -172,6 +179,24 @@ export function useApprovalHistory(type: number, id: number, enabled = true) {
     queryKey: docKeys.approvals(type, id),
     enabled,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/approvals/history', { params: { query: { documentType: type, id } }, signal })),
+  });
+}
+
+/** Contextul deciziei de aprobare (v3-11): valoarea fata de limita autorului, termenul fata de conditii, rolurile care pot aproba. */
+export function useApprovalContext(type: number, id: number, enabled = true) {
+  return useQuery({
+    queryKey: docKeys.approvalContext(type, id),
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/approvals/context', { params: { query: { documentType: type, id } }, signal })),
+  });
+}
+
+/** Analiza promisiunii unei linii (v3-06): disponibilul la data ceruta, lipsa, acoperirea si propunerea de impartire. */
+export function useLinePromise(id: number, lineId: number | null) {
+  return useQuery({
+    queryKey: docKeys.linePromise(id, lineId ?? 0),
+    enabled: lineId !== null,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/orders/{id}/lines/{lineId}/promise', { params: { path: { id, lineId: lineId ?? 0 } }, signal })),
   });
 }
 
@@ -435,6 +460,20 @@ export function draftOfOrder(o: SalesOrderDetail): DocDraft {
   };
 }
 
+/**
+ * Comanda cu impartirea propusa aplicata (v3-06): livrarea `scheduleIndex` a liniei `lineNo` devine partile propuse de server
+ * (cantitatile vin calculate de server; interfata doar le copiaza). Celelalte livrari si linii raman neschimbate.
+ */
+export function withSplit(d: DocDraft, lineNo: number, scheduleIndex: number, parts: readonly { readonly date: string; readonly qty: number }[]): DocDraft {
+  return {
+    ...d,
+    lines: d.lines.map((l) => (l.lineNo !== lineNo ? l : {
+      ...l,
+      schedules: l.schedules.flatMap((s, i) => (i !== scheduleIndex ? [s] : parts.map((p) => ({ requestedDate: p.date, qty: numberText(p.qty), promisedDate: null })))),
+    })),
+  };
+}
+
 const text = (value: string) => (value.trim() === '' ? null : value.trim());
 const intOrNull = (value: string) => { const n = optionalNumber(value); return n === null || Number.isNaN(n) ? null : n; };
 
@@ -524,24 +563,28 @@ export const draftHasErrors = (e: DraftErrors) => e.partner === true || e.lines 
 
 // ---------- Semnele comenzii, vederile listelor ----------
 
-export type OrderSign = 'credit' | 'advance' | 'approval' | 'reserved' | 'pending';
+export type OrderSign = 'credit' | 'advance' | 'approval' | 'late' | 'risk' | 'reserved' | 'pending';
 
 /** Semnele unei comenzi in lista (v3-04): creditul, avansul, aprobarea si acoperirea din orizont. */
-export function orderSigns(r: Pick<SalesOrderRow, 'status' | 'creditHold' | 'advanceHold' | 'approvalHold' | 'isFullyReserved'>): OrderSign[] {
+export function orderSigns(r: Pick<SalesOrderRow, 'status' | 'creditHold' | 'advanceHold' | 'approvalHold' | 'isFullyReserved'> & Partial<Pick<SalesOrderRow, 'atRisk' | 'isLate'>>): OrderSign[] {
   const signs: OrderSign[] = [];
   if (r.status === OrderStatus.pending || r.approvalHold) signs.push('approval');
   if (r.creditHold) signs.push('credit');
   if (r.advanceHold) signs.push('advance');
+  if (r.isLate === true) signs.push('late');
+  else if (r.atRisk === true) signs.push('risk');
   if (r.status === OrderStatus.confirmed) signs.push(r.isFullyReserved ? 'reserved' : 'pending');
   return signs;
 }
 
-export const ORDER_VIEWS = ['open', 'drafts', 'toApprove', 'holds', 'closed', 'all'] as const;
+export const ORDER_VIEWS = ['open', 'atRisk', 'late', 'drafts', 'toApprove', 'holds', 'closed', 'all'] as const;
 export type OrderViewKey = typeof ORDER_VIEWS[number];
 
-export function orderViewFilter(view: OrderViewKey): Pick<OrderFilter, 'status' | 'onlyHolds'> {
+export function orderViewFilter(view: OrderViewKey): Pick<OrderFilter, 'status' | 'onlyHolds' | 'attention'> {
   switch (view) {
     case 'open': return { status: OrderStatus.confirmed };
+    case 'atRisk': return { status: OrderStatus.confirmed, attention: 1 };
+    case 'late': return { status: OrderStatus.confirmed, attention: 2 };
     case 'drafts': return { status: OrderStatus.draft };
     case 'toApprove': return { status: OrderStatus.pending };
     case 'holds': return { onlyHolds: true };

@@ -259,7 +259,7 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
 
       {action === 'accept' && <AcceptForm quote={quote} onDone={done} />}
 
-      <ApprovalPanel documentType={DocType.quote} id={h.id} rowVersion={h.rowVersion} pending={s === QuoteStatus.pending} requiredLevel={null}
+      <ApprovalPanel documentType={DocType.quote} id={h.id} partnerId={h.partnerId} rowVersion={h.rowVersion} pending={s === QuoteStatus.pending} requiredLevel={null}
         canDecide={can('Sales.Approval.Value') && h.createdBy !== user.data?.userId} />
 
       <section className="card">

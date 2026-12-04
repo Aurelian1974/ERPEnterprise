@@ -13,6 +13,50 @@ namespace Erp.Sales.Application.Orders;
 /// </summary>
 public static class PromiseCalculator
 {
+    /// <summary>
+    /// Ce acopera disponibilul la data ceruta a fiecarei livrari (macheta v3-06), in UM de baza: proiectatul din ziua de pregatire (data ceruta − PickLeadDays,
+    /// nu inainte de azi), plus partea proprie a liniei, minus livrarile anterioare ale liniei; intre 0 si cantitatea livrarii.
+    /// </summary>
+    public static IReadOnlyList<decimal> AvailableAtRequested(IReadOnlyList<ProjectedAvailabilityDto> projected, decimal ownQty,
+        IReadOnlyList<(DateOnly RequestedDate, decimal QtyBase)> schedules, short pickLeadDays, DateOnly today)
+    {
+        var days = projected.OrderBy(d => d.Day).ToList();
+        var result = new decimal[schedules.Count];
+        var before = 0m;
+        foreach (var (s, i) in schedules.Select((s, i) => (s, i)).OrderBy(x => x.s.RequestedDate).ThenBy(x => x.i))
+        {
+            var start = s.RequestedDate.AddDays(-pickLeadDays);
+            if (start < today)
+            {
+                start = today;
+            }
+
+            var day = days.FirstOrDefault(d => d.Day >= start) ?? days.LastOrDefault();
+            var free = (day?.Projected ?? 0m) + ownQty - before;
+            result[i] = Math.Clamp(free, 0m, s.QtyBase);
+            before += s.QtyBase;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Propunerea de impartire a unei livrari (macheta v3-06): cat e disponibil la data ceruta pleaca atunci, restul la data la care se acopera totul.
+    /// Cantitatile sunt in UM liniei (factor = Qty / QtyBase), partea de la data ceruta rotunjita in jos (la intreg cand cantitatea livrarii e intreaga).
+    /// Fara propunere cand totul e disponibil, cand nimic nu e disponibil sau cand data acoperirii nu e dupa data ceruta.
+    /// </summary>
+    public static IReadOnlyList<(DateOnly Date, decimal Qty)> Split(DateOnly requested, decimal qty, decimal qtyBase, decimal availableBase, DateOnly? coveredOn)
+    {
+        if (availableBase <= 0m || availableBase >= qtyBase || coveredOn is not { } later || later <= requested || qtyBase <= 0m)
+        {
+            return [];
+        }
+
+        var scale = qty == decimal.Truncate(qty) ? 1m : 1000m;
+        var first = Math.Floor(availableBase * qty / qtyBase * scale) / scale;
+        return first <= 0m || first >= qty ? [] : [(requested, first), (later, qty - first)];
+    }
+
     public static IReadOnlyList<DateOnly?> Calculate(IReadOnlyList<ProjectedAvailabilityDto> projected, decimal ownQty,
         IReadOnlyList<(DateOnly RequestedDate, decimal QtyBase)> schedules, short pickLeadDays, DateOnly today)
     {

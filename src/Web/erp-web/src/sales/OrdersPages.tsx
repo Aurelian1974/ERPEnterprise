@@ -12,13 +12,15 @@ import { ApprovalPanel, ReasonForm, RevisionsPanel, SendForm, TextForm, TotalsRo
 import { DocumentForm } from './DocumentForm';
 import {
   DocType, LineKind, ORDER_PILL, ORDER_VIEWS, OrderStatus, PROFORMA_PILL, ReasonKind, docLabel, docsApi, draftOfOrder, newDraft, orderSigns, orderStatusKey,
-  orderViewFilter, proformaStatusKey, snapshotOfOrder, totalsByCurrency, useOrderSends, useProformas, useSalesOrder, useSalesOrders,
+  orderViewFilter, proformaStatusKey, snapshotOfOrder, toSaveOrder, totalsByCurrency, useLinePromise, useOrderSends, useProformas, useSalesOrder, useSalesOrders, withSplit,
   type OrderSign, type OrderViewKey, type SalesOrderConfirmation, type SalesOrderDetail, type SalesOrderLine,
 } from './documentsApi';
 import { dateText, errorText, moneyText, numberText, useExposure } from './salesApi';
 
 const label = (number: string | null | undefined, id: number) => docLabel('CV', number, id);
-const SIGN_PILL: Record<OrderSign, string> = { credit: 'pill bad', advance: 'pill warn', approval: 'pill warn', reserved: 'pill ok', pending: 'pill info' };
+const SIGN_PILL: Record<OrderSign, string> = {
+  credit: 'pill bad', advance: 'pill warn', approval: 'pill warn', late: 'pill bad', risk: 'pill warn', reserved: 'pill ok', pending: 'pill info',
+};
 
 /**
  * Vânzări › Comenzi (02.03, V3 3.4–3.9; macheta v3-04): comenzile cu starea, data promisă, acoperirea din orizontul de rezervare și semnele care
@@ -34,6 +36,8 @@ export function SalesOrdersPage() {
   const open = useSalesOrders({ status: OrderStatus.confirmed });
   const pending = useSalesOrders({ status: OrderStatus.pending });
   const holds = useSalesOrders({ onlyHolds: true });
+  const atRisk = useSalesOrders(orderViewFilter('atRisk'));
+  const late = useSalesOrders(orderViewFilter('late'));
   const drafts = useSalesOrders({ status: OrderStatus.draft });
   const rows = orders.data ?? [];
 
@@ -59,6 +63,8 @@ export function SalesOrdersPage() {
         {kpi('open', open.data)}
         {kpi('drafts', drafts.data)}
         {kpi('toApprove', pending.data, (pending.data?.length ?? 0) > 0 ? 'warn' : undefined)}
+        {kpi('atRisk', atRisk.data, (atRisk.data?.length ?? 0) > 0 ? 'warn' : undefined)}
+        {kpi('late', late.data, (late.data?.length ?? 0) > 0 ? 'bad' : undefined)}
         {kpi('holds', holds.data, (holds.data?.length ?? 0) > 0 ? 'bad' : undefined)}
       </div>
       <section className="card">
@@ -266,7 +272,7 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
         )}
       </section>
 
-      <ApprovalPanel documentType={DocType.order} id={h.id} rowVersion={h.rowVersion} pending={s === OrderStatus.pending || h.approvalHold}
+      <ApprovalPanel documentType={DocType.order} id={h.id} partnerId={h.partnerId} rowVersion={h.rowVersion} pending={s === OrderStatus.pending || h.approvalHold}
         requiredLevel={h.requiredApprovalLevel} canDecide={can('Sales.Approval.Value')} />
 
       <section className="card">
@@ -284,7 +290,7 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
               onClose={(lineId) => { setCloseLine(lineId); setAction('close'); }}
               onReopen={(lineId) => void run(() => docsApi.reopenLine(h.id, lineId, h.rowVersion), t('sales.order.reopened'))} />
           )}
-          {tab === 'promise' && <PromisePanel order={order} />}
+          {tab === 'promise' && <PromisePanel order={order} canEdit={can('Sales.Order.Edit')} />}
           {tab === 'proformas' && (proformas.data === undefined ? <p className="muted">{t('app.loading')}</p> : proformas.data.length === 0 ? <p className="muted">{t('sales.pf.none')}</p> : (
             <table className="simple">
               <thead><tr><th scope="col">{t('sales.pf.col.proforma')}</th><th scope="col">{t('sales.pf.kind')}</th><th scope="col">{t('sales.doc.col.status')}</th>
@@ -360,7 +366,7 @@ function OrderLinesTable({ order, canClose, busy, onClose, onReopen }: {
 }
 
 /** Data promisa a unei linii (v3-06): disponibilul proiectat pe zile al gestiunii (S5) si livrarile liniei, cu data ceruta si cea promisa. */
-function PromisePanel({ order }: { readonly order: SalesOrderDetail }) {
+function PromisePanel({ order, canEdit }: { readonly order: SalesOrderDetail; readonly canEdit: boolean }) {
   const stockable = order.lines.filter((l) => l.kind === LineKind.item && l.isStockable && l.itemVariantId != null);
   const [lineId, setLineId] = useState<number | undefined>(stockable[0]?.id);
   const line = stockable.find((l) => l.id === lineId);
@@ -375,6 +381,7 @@ function PromisePanel({ order }: { readonly order: SalesOrderDetail }) {
           {stockable.map((l) => <option key={l.id} value={l.id}>{l.lineNo} · {l.variantCode} · {l.variantName}</option>)}
         </select>
       </label>
+      {line !== undefined && <PromiseAnalysis order={order} line={line} canEdit={canEdit} />}
       {projected.isError && <LoadError message={errorText(projected.error)} onRetry={() => void projected.refetch()} />}
       {projected.data !== undefined && (
         <>
@@ -404,6 +411,56 @@ function PromisePanel({ order }: { readonly order: SalesOrderDetail }) {
         </>
       )}
       <p className="muted small">{t('sales.order.promise.help')}</p>
+    </>
+  );
+}
+
+/**
+ * Analiza livrarilor liniei (v3-06), calculata pe server din proiectatul S5: disponibilul la data ceruta, lipsa, ziua acoperirii, data de risc
+ * si propunerea de impartire (partea disponibila la data ceruta, restul la acoperire). Aplicarea salveaza ciorna sau revizuieste comanda confirmata.
+ */
+function PromiseAnalysis({ order, line, canEdit }: { readonly order: SalesOrderDetail; readonly line: SalesOrderLine; readonly canEdit: boolean }) {
+  const h = order.header;
+  const analysis = useLinePromise(h.id, line.id);
+  const { busy, error, run } = useRunner();
+  const editable = canEdit && (h.status === OrderStatus.draft || h.status === OrderStatus.confirmed);
+  if (analysis.isError) return <LoadError message={errorText(analysis.error)} onRetry={() => void analysis.refetch()} />;
+  const a = analysis.data;
+  if (a === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
+  if (!a.hasStockData) return <p className="muted small">{t('sales.order.promise.noData')}</p>;
+  const apply = (scheduleId: number, parts: readonly { date: string; qty: number }[]) => {
+    const index = line.schedules.findIndex((s) => s.id === scheduleId);
+    const body = toSaveOrder(withSplit(draftOfOrder(order), line.lineNo, index, parts));
+    void run(() => (h.status === OrderStatus.confirmed ? docsApi.reviseOrder(h.id, t('sales.order.promise.splitReason'), body) : docsApi.saveOrder(body)),
+      t('sales.order.promise.splitDone'));
+  };
+  return (
+    <>
+      <ErrorBanner message={error} />
+      <table className="simple compact" aria-label={t('sales.order.promise.analysis')}>
+        <thead><tr>
+          <th scope="col">{t('sales.order.promise.requested')}</th><th scope="col" className="num">{t('sales.order.promise.qty')}</th>
+          <th scope="col" className="num">{t('sales.order.promise.available')}</th><th scope="col" className="num">{t('sales.order.promise.short')}</th>
+          <th scope="col">{t('sales.order.promise.covered')}</th><th scope="col">{t('sales.order.promise.promised')}</th><th scope="col">{t('sales.order.promise.split')}</th>
+        </tr></thead>
+        <tbody>
+          {a.schedules.map((s) => (
+            <tr key={s.scheduleId} className={s.shortQty > 0 ? 'invalid' : ''}>
+              <td>{dateText(s.requestedDate)}</td><td className="num">{numberText(s.qty)}</td><td className="num">{numberText(s.availableQty)}</td>
+              <td className="num">{s.shortQty > 0 ? numberText(s.shortQty) : '—'}</td>
+              <td>{s.coveredOn == null ? t('sales.order.promise.beyond', { days: a.promiseHorizonDays }) : dateText(s.coveredOn)}</td>
+              <td>{dateText(s.promisedDate)}{s.promiseRiskDate != null && <> <span className="pill warn">{t('sales.order.atRisk', { date: dateText(s.promiseRiskDate) })}</span></>}</td>
+              <td className="small">{s.split.length === 0 ? '—' : (
+                <>
+                  {s.split.map((p) => `${numberText(p.qty)} · ${dateText(p.date)}`).join(' + ')}
+                  {editable && <> <button type="button" className="btn small" disabled={busy} onClick={() => apply(s.scheduleId, s.split)}>{t('sales.order.promise.applySplit')}</button></>}
+                </>
+              )}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">{t('sales.order.promise.analysisHelp', { days: a.pickLeadDays })}</p>
     </>
   );
 }

@@ -1,4 +1,6 @@
 using Erp.Core.Contracts;
+using Erp.Sales.Application.Orders;
+using Erp.Sales.Application.Quotes;
 using Erp.Sales.Contracts;
 using FluentValidation;
 
@@ -43,7 +45,27 @@ public interface ISalesApprovalStore
     Task<IReadOnlyList<SalesApprovalRuleDto>> ListRulesAsync(int companyId, byte? kind, CancellationToken ct);
 
     Task<SalesSaved> SaveRuleAsync(int companyId, SaveSalesApprovalRule rule, int userId, CancellationToken ct);
+
+    Task<ApprovalAuthorLimit> AuthorLimitAsync(int companyId, int userId, SalesDocumentType documentType, CancellationToken ct);
 }
+
+/// <summary>Plafonul autorului din regulile rolurilor lui (null = fara limita; HasRule false = nicio regula, deci orice document cere aprobare).</summary>
+public sealed record ApprovalAuthorLimit(bool HasRule, decimal? MaxNetAmountRon, short? MaxExtraPaymentDays, bool IsAdmin);
+
+/// <summary>
+/// Contextul aprobarii pe valoare (macheta v3-11): valoarea principala si cea maxima (oferta) in lei, termenul documentului fata de conditiile clientului,
+/// cine a cerut aprobarea si plafonul lui, motivele depasirii si rolurile care pot aproba la nivelul cerut.
+/// </summary>
+public sealed record SalesApprovalContextDto(byte? RequiredLevel, decimal NetAmountRon, decimal? MaxNetAmountRon, short PaymentTermDays, short TermsPaymentDays,
+    short ExtraDays, int? RequestedBy, string? RequestedByName, DateTime? RequestedAt, bool AuthorHasRule, decimal? AuthorMaxNetAmountRon,
+    short? AuthorMaxExtraPaymentDays, bool ValueExceeded, bool TermExceeded, IReadOnlyList<SalesApproverRoleDto> ApproverRoles);
+
+public sealed record SalesApproverRoleDto(string RoleCode, string RoleName, byte Level);
+
+/// <summary>Contextul aprobarii unui document; dreptul de consultare este al documentului (Sales.Quote.View sau Sales.Order.View).</summary>
+[Module(SalesModule.Code)]
+[AuthenticatedUser]
+public sealed record GetSalesApprovalContext(SalesDocumentType DocumentType, long Id) : IQuery<SalesApprovalContextDto>;
 
 /// <summary>
 /// Planul aprobarii pe valoare (V3 3.8): valoarea neta in lei (la oferta, cea maxima) si zilele de plata peste termenul efectiv al clientului (V1).
@@ -147,5 +169,54 @@ internal sealed class SaveSalesApprovalRuleHandler(ISalesApprovalStore store, IC
         var saved = await store.SaveRuleAsync(context.CompanyId, request, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Sales.ApprovalRule", saved.Id, new { request.Kind, request.Level, request.RoleId, request.MaxNetAmountRon, request.MaxExtraPaymentDays });
         return saved;
+    }
+}
+
+internal sealed class GetSalesApprovalContextHandler(ISalesApprovalStore store, IQuoteStore quotes, ISalesOrderStore orders, ICustomerTermsProvider terms,
+    ICurrentContext context, TimeProvider time) : IQueryHandler<GetSalesApprovalContext, SalesApprovalContextDto>
+{
+    public async Task<SalesApprovalContextDto> Handle(GetSalesApprovalContext request, CancellationToken cancellationToken)
+    {
+        var quote = request.DocumentType == SalesDocumentType.SalesQuote;
+        var permission = quote ? SalesPermissions.QuoteView : SalesPermissions.OrderView;
+        if (!context.HasPermission(permission))
+        {
+            throw new ErpException(ErpErrorKind.Forbidden, "CORE_FORBIDDEN", $"Lipsește dreptul {permission}.");
+        }
+
+        var today = SalesDays.Today(time);
+        int partnerId;
+        short paymentTermDays;
+        decimal net;
+        decimal? max;
+        if (quote)
+        {
+            var q = await quotes.GetAsync(context.CompanyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false)
+                ?? throw new ErpException(ErpErrorKind.NotFound, "SALES_QUOTE_NOT_FOUND", "Oferta nu există.");
+            (partnerId, paymentTermDays, net, max) = (q.Header.PartnerId, q.Header.PaymentTermDays, q.Header.NetAmountRon, q.Header.MaxNetAmountRon);
+        }
+        else
+        {
+            var o = await orders.GetAsync(context.CompanyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false)
+                ?? throw new ErpException(ErpErrorKind.NotFound, "SALES_ORDER_NOT_FOUND", "Comanda nu există.");
+            (partnerId, paymentTermDays, net, max) = (o.Header.PartnerId, o.Header.PaymentTermDays, o.Header.NetAmountRon, null);
+        }
+
+        var effective = await terms.GetEffectiveAsync(context.CompanyId, partnerId, cancellationToken).ConfigureAwait(false);
+        var extra = (short)Math.Max(0, paymentTermDays - effective.PaymentTermDays);
+        var history = await store.HistoryAsync(context.CompanyId, request.DocumentType, request.Id, cancellationToken).ConfigureAwait(false);
+        var requested = history.Where(h => h.Action == ApprovalAction.Requested).MaxBy(h => h.Id);
+        var level = requested?.RequiredLevel;
+        var author = requested is null ? null
+            : await store.AuthorLimitAsync(context.CompanyId, requested.ActorId, request.DocumentType, cancellationToken).ConfigureAwait(false);
+        var amount = max ?? net;
+        var valueExceeded = author is { IsAdmin: false } && (!author.HasRule || author.MaxNetAmountRon is { } limit && amount > limit);
+        var termExceeded = author is { IsAdmin: false, HasRule: true } && author.MaxExtraPaymentDays is { } days && extra > days;
+        var rules = await store.ListRulesAsync(context.CompanyId, 2, cancellationToken).ConfigureAwait(false);
+        var docType = (byte)request.DocumentType;
+        IReadOnlyList<SalesApproverRoleDto> approvers = level is null ? [] : rules.Where(r => r.IsActive && r.Level >= level && (r.AppliesTo == docType || r.AppliesTo == 3))
+            .OrderBy(r => r.Level).ThenBy(r => r.RoleName).Select(r => new SalesApproverRoleDto(r.RoleCode, r.RoleName, r.Level)).Distinct().ToList();
+        return new SalesApprovalContextDto(level, net, max, paymentTermDays, effective.PaymentTermDays, extra, requested?.ActorId, requested?.ActorName, requested?.At,
+            author?.HasRule ?? false, author?.MaxNetAmountRon, author?.MaxExtraPaymentDays, valueExceeded, termExceeded, approvers);
     }
 }

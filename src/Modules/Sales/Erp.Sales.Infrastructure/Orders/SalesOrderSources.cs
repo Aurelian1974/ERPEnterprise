@@ -195,3 +195,42 @@ public sealed class RecheckCreditOnPayment(CreditHoldRechecker rechecker) : IInt
         await rechecker.RecheckAsync(evt.PartnerId, ct).ConfigureAwait(false);
     }
 }
+
+/// <summary>
+/// Data de risc la schimbarile de rezervare ale Stocurilor (V3 3.9, tabelul de evenimente; V3.5): o rezervare a unei linii de comanda ramasa fara marfa
+/// (RezervareNeacoperita), alocata dupa o intrare (RezervareAlocata) sau modificata cu cantitate in asteptare (RezervareModificata) recalculeaza data de
+/// risc a livrarilor comenzii. Data promisa nu se schimba: comanda apare „in risc”, iar agentul decide daca trimite o confirmare revizuita.
+/// </summary>
+public sealed class RecalculateRiskOnReservation(OrderRisk risk, TimeProvider time)
+    : IIntegrationEventHandler<RezervareNeacoperita>, IIntegrationEventHandler<RezervareAlocata>, IIntegrationEventHandler<RezervareModificata>
+{
+    public Task HandleAsync(RezervareNeacoperita evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        return RecalculateAsync(evt.SourceModule, evt.SourceDocumentType, evt.SourceDocumentId, ct);
+    }
+
+    public Task HandleAsync(RezervareAlocata evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        return RecalculateAsync(evt.SourceModule, evt.SourceDocumentType, evt.SourceDocumentId, ct);
+    }
+
+    public Task HandleAsync(RezervareModificata evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        return evt.QtyWaiting > 0 ? RecalculateAsync(evt.SourceModule, evt.SourceDocumentType, evt.SourceDocumentId, ct) : Task.CompletedTask;
+    }
+
+    /// <summary>Doar rezervarile comenzilor (modulul sales); cele provizorii ale ofertelor (sales-quote) nu au data promisa.</summary>
+    public static bool IsOrderReservation(string sourceModule, string sourceDocumentType) =>
+        sourceModule == SalesDocumentTypes.Module && sourceDocumentType == SalesDocumentTypes.Order;
+
+    private async Task RecalculateAsync(string sourceModule, string sourceDocumentType, long orderId, CancellationToken ct)
+    {
+        if (IsOrderReservation(sourceModule, sourceDocumentType))
+        {
+            await risk.RecalculateAsync(orderId, SalesDays.Today(time), ct).ConfigureAwait(false);
+        }
+    }
+}

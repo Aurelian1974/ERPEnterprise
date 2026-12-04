@@ -9,10 +9,10 @@ import { VariantPicker } from '../inventory/LotPickers';
 import { UomSelect } from '../purchasing/UomSelect';
 import { t, type TextKey } from '../i18n';
 import {
-  ApprovalAction, Channel, LineKind, diffSnapshots, docKeys, docsApi, emptyLine, parseSnapshot, useApprovalHistory, useRevisions,
+  ApprovalAction, Channel, LineKind, diffSnapshots, docKeys, docsApi, emptyLine, parseSnapshot, useApprovalContext, useApprovalHistory, useRevisions,
   type DraftErrors, type LineErrors, type LineDraft, type RevisionDiff,
 } from './documentsApi';
-import { dateText, errorText, moneyText, NomenclatureKind, numberText, useSalesNomenclature } from './salesApi';
+import { dateText, errorText, moneyText, NomenclatureKind, numberText, useExposure, useSalesNomenclature } from './salesApi';
 
 /** Rularea unei actiuni a documentului: un singur apel odata, reincarcarea documentelor, notificarea si eroarea pe ecran. */
 export function useRunner() {
@@ -294,9 +294,9 @@ const ACTION_LABEL: Record<number, TextKey> = {
 };
 
 /** Aprobarea pe valoare a documentului (v3-11): nivelul cerut, jurnalul si decizia celui cu nivel suficient (serverul verifica nivelul, 52227). */
-export function ApprovalPanel({ documentType, id, rowVersion, pending, requiredLevel, canDecide }: {
-  readonly documentType: number; readonly id: number; readonly rowVersion: string; readonly pending: boolean; readonly requiredLevel: number | null;
-  readonly canDecide: boolean;
+export function ApprovalPanel({ documentType, id, partnerId, rowVersion, pending, requiredLevel, canDecide }: {
+  readonly documentType: number; readonly id: number; readonly partnerId: number; readonly rowVersion: string; readonly pending: boolean;
+  readonly requiredLevel: number | null; readonly canDecide: boolean;
 }) {
   const history = useApprovalHistory(documentType, id);
   const { busy, error, run } = useRunner();
@@ -307,6 +307,7 @@ export function ApprovalPanel({ documentType, id, rowVersion, pending, requiredL
     <section className="card" aria-labelledby={`appr-${id}`}>
       <h2 id={`appr-${id}`}>{t('sales.appr.title')}</h2>
       {pending && <p className="banner warn">{t('sales.appr.waiting', { level: requiredLevel ?? 1 })}</p>}
+      {pending && <ApprovalContextBlock documentType={documentType} id={id} partnerId={partnerId} />}
       {history.isError && <LoadError message={errorText(history.error)} onRetry={() => void history.refetch()} />}
       {rows.length > 0 && (
         <table className="simple">
@@ -343,6 +344,36 @@ export function ApprovalPanel({ documentType, id, rowVersion, pending, requiredL
         </>
       )}
     </section>
+  );
+}
+
+/** Ce vede aprobatorul (v3-11): cine a cerut, valoarea fata de limita autorului, termenul fata de conditiile clientului, expunerea si rolurile care pot aproba. */
+function ApprovalContextBlock({ documentType, id, partnerId }: { readonly documentType: number; readonly id: number; readonly partnerId: number }) {
+  const context = useApprovalContext(documentType, id);
+  const exposure = useExposure(partnerId, true);
+  if (context.isError) return <LoadError message={errorText(context.error)} onRetry={() => void context.refetch()} />;
+  const c = context.data;
+  if (c === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
+  const limit = !c.authorHasRule ? t('sales.appr.ctx.noRule') : c.authorMaxNetAmountRon == null ? t('sales.appr.ctx.unlimited') : `${moneyText(c.authorMaxNetAmountRon)} lei`;
+  const e = exposure.data;
+  return (
+    <dl className="facts" aria-label={t('sales.appr.ctx.title')}>
+      {c.requestedByName != null && (<><dt>{t('sales.appr.ctx.requested')}</dt><dd>{c.requestedByName}{c.requestedAt == null ? '' : ` · ${dateText(c.requestedAt, true)}`}</dd></>)}
+      <dt>{t('sales.appr.ctx.value')}</dt>
+      <dd>{moneyText(c.netAmountRon)} lei{c.maxNetAmountRon == null ? '' : ` (${t('sales.appr.ctx.maxVariant', { amount: moneyText(c.maxNetAmountRon) })})`}
+        {' · '}{t('sales.appr.ctx.authorLimit', { limit })}{' '}
+        <span className={c.valueExceeded ? 'pill bad' : 'pill ok'}>{t(c.valueExceeded ? 'sales.appr.ctx.over' : 'sales.appr.ctx.within')}</span></dd>
+      <dt>{t('sales.appr.ctx.term')}</dt>
+      <dd>{t('sales.appr.ctx.termText', { days: c.paymentTermDays, terms: c.termsPaymentDays, extra: c.extraDays })}
+        {c.authorMaxExtraPaymentDays != null && ` · ${t('sales.appr.ctx.authorDays', { days: c.authorMaxExtraPaymentDays })}`}{' '}
+        <span className={c.termExceeded ? 'pill bad' : c.extraDays > 0 ? 'pill warn' : 'pill ok'}>{t(c.termExceeded ? 'sales.appr.ctx.over' : 'sales.appr.ctx.within')}</span></dd>
+      <dt>{t('sales.appr.ctx.exposure')}</dt>
+      <dd>{e === undefined ? '…' : t('sales.appr.ctx.exposureText', { total: moneyText(e.totalRon), limit: e.creditLimitAmount == null ? '—' : moneyText(e.creditLimitAmount),
+        overdue: moneyText(e.overdueRon), days: e.maxOverdueDays })}
+        {e?.isBlocked === true && <> <span className="pill bad">{t('sales.appr.ctx.blocked')}</span></>}</dd>
+      <dt>{t('sales.appr.ctx.approvers')}</dt>
+      <dd>{c.approverRoles.length === 0 ? '—' : c.approverRoles.map((r) => t('sales.appr.ctx.role', { role: r.roleName, level: r.level })).join(', ')}</dd>
+    </dl>
   );
 }
 

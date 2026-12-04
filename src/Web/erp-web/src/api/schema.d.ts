@@ -11365,6 +11365,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/orders/{id}/lines/{lineId}/promise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesOrderLinePromise"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/orders/{id}": {
         parameters: {
             query?: never;
@@ -11629,6 +11645,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetSalesApprovalHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/approvals/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesApprovalContext"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20763,6 +20795,12 @@ export interface components {
             isFlagged: boolean;
         };
         ProjectedFlowKind: number;
+        PromiseSplitPart: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            qty: number;
+        };
         PropertyDefinitionAdminDto: {
             /** Format: int32 */
             id: number;
@@ -23252,6 +23290,33 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SalesApprovalContextDto: {
+            /** Format: uint8 */
+            requiredLevel: null | number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            maxNetAmountRon: null | number;
+            /** Format: int16 */
+            paymentTermDays: number;
+            /** Format: int16 */
+            termsPaymentDays: number;
+            /** Format: int16 */
+            extraDays: number;
+            /** Format: int32 */
+            requestedBy: null | number;
+            requestedByName: null | string;
+            /** Format: date-time */
+            requestedAt: null | string;
+            authorHasRule: boolean;
+            /** Format: double */
+            authorMaxNetAmountRon: null | number;
+            /** Format: int16 */
+            authorMaxExtraPaymentDays: null | number;
+            valueExceeded: boolean;
+            termExceeded: boolean;
+            approverRoles: components["schemas"]["SalesApproverRoleDto"][];
+        };
         SalesApprovalRuleDto: {
             /** Format: int32 */
             id: number;
@@ -23279,6 +23344,12 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: string;
+        };
+        SalesApproverRoleDto: {
+            roleCode: string;
+            roleName: string;
+            /** Format: uint8 */
+            level: number;
         };
         SalesDocumentSaved: {
             /** Format: int64 */
@@ -23367,6 +23438,7 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SalesOrderAttention: number;
         SalesOrderConfirmation: {
             /** Format: int64 */
             id: number;
@@ -23559,6 +23631,18 @@ export interface components {
             quoteLineId: null | number;
             schedules: null | components["schemas"]["SalesOrderScheduleInput"][];
         };
+        SalesOrderLinePromiseDto: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int16 */
+            pickLeadDays: number;
+            /** Format: int16 */
+            promiseHorizonDays: number;
+            hasStockData: boolean;
+            schedules: components["schemas"]["SalesOrderSchedulePromiseDto"][];
+        };
         SalesOrderRow: {
             /** Format: int64 */
             id: number;
@@ -23587,6 +23671,8 @@ export interface components {
             firstPromisedDate: null | string;
             isFullyReserved: boolean;
             transactionCode: string;
+            atRisk: boolean;
+            isLate: boolean;
         };
         SalesOrderScheduleDto: {
             /** Format: int64 */
@@ -23613,6 +23699,27 @@ export interface components {
             qty: number;
             /** Format: date */
             promisedDate?: null | string;
+        };
+        SalesOrderSchedulePromiseDto: {
+            /** Format: int64 */
+            scheduleId: number;
+            /** Format: int16 */
+            seq: number;
+            /** Format: date */
+            requestedDate: string;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            availableQty: number;
+            /** Format: double */
+            shortQty: number;
+            /** Format: date */
+            coveredOn: null | string;
+            /** Format: date */
+            promisedDate: null | string;
+            /** Format: date */
+            promiseRiskDate: null | string;
+            split: components["schemas"]["PromiseSplitPart"][];
         };
         SalesOrderState: {
             /** Format: int64 */
@@ -73213,6 +73320,7 @@ export interface operations {
                 salesAgentId?: number;
                 search?: string;
                 onlyHolds?: boolean;
+                attention?: components["schemas"]["SalesOrderAttention"];
             };
             header?: never;
             path?: never;
@@ -73291,6 +73399,38 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesOrderLinePromise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                lineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderLinePromiseDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -74213,6 +74353,47 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesApprovalContext: {
+        parameters: {
+            query: {
+                documentType: components["schemas"]["SalesDocumentType"];
+                id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesApprovalContextDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

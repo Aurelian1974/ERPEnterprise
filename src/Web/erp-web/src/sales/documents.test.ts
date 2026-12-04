@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { documentSettingsErrors, draftOfDocumentSettings } from './DocumentSettingsTab';
 import {
-  LineKind, OrderStatus, ProformaKind, diffSnapshots, emptyLine, newDraft, orderSigns, toSaveOrder, toggleAccept, validateDraft,
+  LineKind, OrderStatus, ProformaKind, diffSnapshots, emptyLine, newDraft, orderSigns, orderViewFilter, toSaveOrder, toggleAccept, validateDraft, withSplit,
   type DocumentSettings, type SalesOrderDetail,
 } from './documentsApi';
 import { confirmationChecks } from './OrdersPages';
@@ -72,6 +72,28 @@ describe('orderSigns (v3-04)', () => {
     expect(orderSigns({ ...row, creditHold: true, advanceHold: true, isFullyReserved: false })).toEqual(['credit', 'advance', 'pending']);
     expect(orderSigns({ ...row, status: OrderStatus.pending })).toEqual(['approval']);
     expect(orderSigns({ ...row, approvalHold: true })).toEqual(['approval', 'reserved']);
+  });
+
+  it('intarzierea are prioritate fata de risc; vederile cer serverului comenzile confirmate in risc sau intarziate (V3.5)', () => {
+    expect(orderSigns({ ...row, atRisk: true })).toEqual(['risk', 'reserved']);
+    expect(orderSigns({ ...row, atRisk: true, isLate: true })).toEqual(['late', 'reserved']);
+    expect(orderViewFilter('atRisk')).toEqual({ status: OrderStatus.confirmed, attention: 1 });
+    expect(orderViewFilter('late')).toEqual({ status: OrderStatus.confirmed, attention: 2 });
+  });
+});
+
+describe('withSplit (v3-06)', () => {
+  it('inlocuieste doar livrarea aleasa cu partile propuse de server, fara data promisa manuala', () => {
+    const d = { ...newDraft('2026-12-04'), partnerId: 1, lines: [
+      { ...emptyLine(), lineNo: 1, itemVariantId: 5, qty: '3200', schedules: [{ requestedDate: '2026-12-10', qty: '3200', promisedDate: null }] },
+      { ...emptyLine(), lineNo: 2, itemVariantId: 6, qty: '1', schedules: [] },
+    ] };
+    const next = withSplit(d, 1, 0, [{ date: '2026-12-10', qty: 1150 }, { date: '2026-12-17', qty: 2050.5 }]);
+    expect(next.lines[0]?.schedules).toEqual([
+      { requestedDate: '2026-12-10', qty: '1150', promisedDate: null }, { requestedDate: '2026-12-17', qty: '2050,5', promisedDate: null },
+    ]);
+    expect(next.lines[1]).toBe(d.lines[1]);
+    expect(toSaveOrder(next).lines[0]?.schedules?.map((s) => s.qty)).toEqual([1150, 2050.5]);
   });
 });
 

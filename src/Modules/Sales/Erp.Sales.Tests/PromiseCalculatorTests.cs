@@ -43,4 +43,51 @@ public sealed class PromiseCalculatorTests
         Assert.Equal(Today.AddDays(4), PromiseCalculator.Calculate(days, 0m, [(Today, 80m)], 1, Today)[0]);
         Assert.Equal(Today.AddDays(1), PromiseCalculator.Calculate(days, 80m, [(Today, 80m)], 1, Today)[0]);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V3-A8")]
+    public void The_split_proposal_ships_what_is_available_on_the_requested_day_and_the_rest_when_covered()
+    {
+        // Macheta v3-06 (CEAI05, CV 4452): 1.150 disponibile pana la intrarea confirmata din 10.12; 3.200 cerute pe 08.12 se acopera pe 10.12 → promis 11.12.
+        var days = Projection(1150, 1150, 1150, 1150, 1150, 1150, 5950, 5950, 10750);
+        var requested = Today.AddDays(4);
+        List<(DateOnly, decimal)> schedules = [(requested, 3200m)];
+        var covered = PromiseCalculator.Calculate(days, 0m, schedules, 1, Today)[0];
+        var available = PromiseCalculator.AvailableAtRequested(days, 0m, schedules, 1, Today)[0];
+        Assert.Equal((Today.AddDays(7), 1150m), (covered!.Value, available));
+        Assert.Equal([(requested, 1150m), (Today.AddDays(7), 2050m)], PromiseCalculator.Split(requested, 3200m, 3200m, available, covered));
+
+        // In baxuri de 6 buc (600 baxuri = 3.600 buc): 1.150 buc disponibile = 191 baxuri intregi la data ceruta, restul de 409 la acoperire.
+        Assert.Equal([(requested, 191m), (Today.AddDays(7), 409m)], PromiseCalculator.Split(requested, 600m, 3600m, 1150m, covered));
+    }
+
+    [Fact]
+    public void No_split_when_everything_or_nothing_is_available_or_when_coverage_is_not_later()
+    {
+        var requested = Today.AddDays(4);
+        Assert.Empty(PromiseCalculator.Split(requested, 100m, 100m, 100m, requested.AddDays(2)));
+        Assert.Empty(PromiseCalculator.Split(requested, 100m, 100m, 0m, requested.AddDays(2)));
+        Assert.Empty(PromiseCalculator.Split(requested, 100m, 100m, 40m, null));
+        Assert.Empty(PromiseCalculator.Split(requested, 100m, 100m, 40m, requested));
+    }
+
+    [Fact]
+    public void Later_schedules_get_only_what_the_earlier_ones_leave()
+    {
+        var days = Projection(100, 100, 100, 100, 100);
+        var available = PromiseCalculator.AvailableAtRequested(days, 0m, [(Today.AddDays(3), 60m), (Today.AddDays(1), 70m)], 1, Today);
+        Assert.Equal([30m, 70m], available);
+    }
+
+    [Fact]
+    public void The_risk_date_is_the_coverage_after_the_promise_or_the_day_after_the_horizon()
+    {
+        var promised = Today.AddDays(5);
+        var beyond = PromiseRisk.Beyond(Today, 60);
+        Assert.Equal(Today.AddDays(61), beyond);
+        Assert.Null(PromiseRisk.Of(promised, promised, beyond));
+        Assert.Null(PromiseRisk.Of(promised, Today.AddDays(2), beyond));
+        Assert.Equal(Today.AddDays(8), PromiseRisk.Of(promised, Today.AddDays(8), beyond));
+        Assert.Equal(beyond, PromiseRisk.Of(promised, null, beyond));
+    }
 }

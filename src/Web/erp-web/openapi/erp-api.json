@@ -57803,6 +57803,13 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "attention",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SalesOrderAttention"
+            }
           }
         ],
         "responses": {
@@ -57889,6 +57896,56 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/lines/{lineId}/promise": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesOrderLinePromise",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesOrderLinePromiseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -59085,6 +59142,65 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/approvals/context": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesApprovalContext",
+        "parameters": [
+          {
+            "name": "documentType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SalesDocumentType"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesApprovalContextDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -93413,6 +93529,23 @@
       "ProjectedFlowKind": {
         "type": "integer"
       },
+      "PromiseSplitPart": {
+        "required": [
+          "date",
+          "qty"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "PropertyDefinitionAdminDto": {
         "required": [
           "id",
@@ -102025,6 +102158,107 @@
           }
         }
       },
+      "SalesApprovalContextDto": {
+        "required": [
+          "requiredLevel",
+          "netAmountRon",
+          "maxNetAmountRon",
+          "paymentTermDays",
+          "termsPaymentDays",
+          "extraDays",
+          "requestedBy",
+          "requestedByName",
+          "requestedAt",
+          "authorHasRule",
+          "authorMaxNetAmountRon",
+          "authorMaxExtraPaymentDays",
+          "valueExceeded",
+          "termExceeded",
+          "approverRoles"
+        ],
+        "type": "object",
+        "properties": {
+          "requiredLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxNetAmountRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "paymentTermDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "termsPaymentDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "extraDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "requestedBy": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "requestedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "authorHasRule": {
+            "type": "boolean"
+          },
+          "authorMaxNetAmountRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "authorMaxExtraPaymentDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
+          "valueExceeded": {
+            "type": "boolean"
+          },
+          "termExceeded": {
+            "type": "boolean"
+          },
+          "approverRoles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesApproverRoleDto"
+            }
+          }
+        }
+      },
       "SalesApprovalRuleDto": {
         "required": [
           "id",
@@ -102118,6 +102352,26 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "SalesApproverRoleDto": {
+        "required": [
+          "roleCode",
+          "roleName",
+          "level"
+        ],
+        "type": "object",
+        "properties": {
+          "roleCode": {
+            "type": "string"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer",
+            "format": "uint8"
           }
         }
       },
@@ -102419,6 +102673,9 @@
             "format": "byte"
           }
         }
+      },
+      "SalesOrderAttention": {
+        "type": "integer"
       },
       "SalesOrderConfirmation": {
         "required": [
@@ -103162,6 +103419,44 @@
           }
         }
       },
+      "SalesOrderLinePromiseDto": {
+        "required": [
+          "lineId",
+          "warehouseId",
+          "pickLeadDays",
+          "promiseHorizonDays",
+          "hasStockData",
+          "schedules"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "warehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pickLeadDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "promiseHorizonDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "hasStockData": {
+            "type": "boolean"
+          },
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesOrderSchedulePromiseDto"
+            }
+          }
+        }
+      },
       "SalesOrderRow": {
         "required": [
           "id",
@@ -103182,7 +103477,9 @@
           "approvalHold",
           "firstPromisedDate",
           "isFullyReserved",
-          "transactionCode"
+          "transactionCode",
+          "atRisk",
+          "isLate"
         ],
         "type": "object",
         "properties": {
@@ -103265,6 +103562,12 @@
           },
           "transactionCode": {
             "type": "string"
+          },
+          "atRisk": {
+            "type": "boolean"
+          },
+          "isLate": {
+            "type": "boolean"
           }
         }
       },
@@ -103345,6 +103648,74 @@
               "string"
             ],
             "format": "date"
+          }
+        }
+      },
+      "SalesOrderSchedulePromiseDto": {
+        "required": [
+          "scheduleId",
+          "seq",
+          "requestedDate",
+          "qty",
+          "availableQty",
+          "shortQty",
+          "coveredOn",
+          "promisedDate",
+          "promiseRiskDate",
+          "split"
+        ],
+        "type": "object",
+        "properties": {
+          "scheduleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "requestedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "availableQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "shortQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "coveredOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "promisedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "promiseRiskDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "split": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromiseSplitPart"
+            }
           }
         }
       },

@@ -40,6 +40,10 @@ public sealed class SalesApprovalStore(IDbSession session) : ISalesApprovalStore
         .Select(r => new ApprovalEntryDto(r.Id, r.Revision, r.RequiredLevel, (ApprovalAction)r.Action, r.NetAmountRon, r.ExtraDays, r.Comment, r.ActorId, r.ActorName,
             r.At)).ToList();
 
+    public async Task<ApprovalAuthorLimit> AuthorLimitAsync(int companyId, int userId, SalesDocumentType documentType, CancellationToken ct) =>
+        await session.Connection.QuerySingleAsync<ApprovalAuthorLimit>(Command("sales.usp_SalesApproval_AuthorLimit",
+            new { CompanyId = companyId, UserId = userId, DocumentType = (byte)documentType }, ct)).ConfigureAwait(false);
+
     public async Task<IReadOnlyList<SalesApprovalRuleDto>> ListRulesAsync(int companyId, byte? kind, CancellationToken ct) =>
         (await session.Connection.QueryAsync<SalesApprovalRuleDto>(Command("sales.usp_SalesApprovalRule_List", new { CompanyId = companyId, Kind = kind }, ct))
             .ConfigureAwait(false)).ToList();

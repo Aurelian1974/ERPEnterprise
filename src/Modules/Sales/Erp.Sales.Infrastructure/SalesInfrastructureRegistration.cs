@@ -60,6 +60,7 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<Application.Orders.ISalesOrderStore, Orders.SalesOrderStore>();
         services.AddScoped<Application.Orders.OrderBuilder>();
         services.AddScoped<Application.Orders.OrderPromises>();
+        services.AddScoped<Application.Orders.OrderRisk>();
         services.AddScoped<Application.Orders.OrderReservations>();
         services.AddScoped<Application.Orders.OrderLinks>();
         services.AddScoped<Application.Orders.CreditHoldRechecker>();

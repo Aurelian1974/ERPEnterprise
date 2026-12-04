@@ -99,11 +99,33 @@ public sealed record RecheckCreditHolds(int PartnerId) : ICommand<int>;
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.OrderView)]
 public sealed record GetSalesOrders(SalesOrderStatus? Status = null, int? PartnerId = null, int? SalesAgentId = null, string? Search = null,
-    bool OnlyHolds = false) : IQuery<IReadOnlyList<SalesOrderRow>>;
+    bool OnlyHolds = false, SalesOrderAttention? Attention = null) : IQuery<IReadOnlyList<SalesOrderRow>>;
+
+/// <summary>Vederile de atentie ale listei (V3 11, macheta v3-04): livrari in risc (acoperirea de azi e dupa data promisa) sau intarziate (data promisa trecuta).</summary>
+public enum SalesOrderAttention : byte
+{
+    AtRisk = 1,
+    Late = 2,
+}
 
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.OrderView)]
 public sealed record GetSalesOrder(long Id) : IQuery<SalesOrderDetail>;
+
+/// <summary>Data promisa a unei linii (macheta v3-06): pe fiecare livrare, ce e disponibil la data ceruta, ce lipseste, data acoperirii si impartirea propusa.</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.OrderView)]
+public sealed record GetSalesOrderLinePromise(long Id, long LineId) : IQuery<SalesOrderLinePromiseDto>;
+
+/// <summary>Cantitatile sunt in UM liniei; AvailableQty = ce acopera disponibilul la data ceruta, ShortQty = restul; Split = propunerea (gol = fara).</summary>
+public sealed record SalesOrderSchedulePromiseDto(long ScheduleId, short Seq, DateOnly RequestedDate, decimal Qty, decimal AvailableQty, decimal ShortQty,
+    DateOnly? CoveredOn, DateOnly? PromisedDate, DateOnly? PromiseRiskDate, IReadOnlyList<PromiseSplitPart> Split);
+
+public sealed record PromiseSplitPart(DateOnly Date, decimal Qty);
+
+/// <summary>HasStockData false: articol nestocabil, Stocurile inactive sau fara proiectat (data promisa = data ceruta).</summary>
+public sealed record SalesOrderLinePromiseDto(long LineId, int WarehouseId, short PickLeadDays, short PromiseHorizonDays, bool HasStockData,
+    IReadOnlyList<SalesOrderSchedulePromiseDto> Schedules);
 
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.OrderView)]
@@ -123,7 +145,7 @@ public sealed record SalesOrderConfirmation(long Id, string? Number, SalesOrderS
 
 public sealed record SalesOrderRow(long Id, string? Number, DateOnly DocDate, int PartnerId, string PartnerName, int? SalesAgentId, string? SalesAgentName,
     string? CustomerOrderRef, string CurrencyCode, decimal NetAmount, decimal TotalAmount, SalesOrderStatus Status, short Revision, bool CreditHold,
-    bool AdvanceHold, bool ApprovalHold, DateOnly? FirstPromisedDate, bool IsFullyReserved, string TransactionCode);
+    bool AdvanceHold, bool ApprovalHold, DateOnly? FirstPromisedDate, bool IsFullyReserved, string TransactionCode, bool AtRisk, bool IsLate);
 
 public sealed record SalesOrderHeaderDto(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, string TransactionCode, long? SourceQuoteId,
     string? SourceQuoteNumber, int PartnerId, string PartnerName, int? DeliveryPointId, int? PayerPartnerId, int? SalesAgentId, string? SalesAgentName,
@@ -216,6 +238,9 @@ public interface ISalesOrderStore
 
     /// <summary>Comenzile confirmate cu livrari deschise intrate in orizont (RequestedDate pana la data data) si nemarcate inca.</summary>
     Task<IReadOnlyList<long>> HorizonCandidatesAsync(int companyId, DateOnly until, CancellationToken ct);
+
+    /// <summary>Comenzile confirmate cu livrari deschise (recalcularea datei de risc, V3.5).</summary>
+    Task<IReadOnlyList<long>> OpenOrdersAsync(int companyId, CancellationToken ct);
 
     /// <summary>Comenzile confirmate ale clientului cu CreditHold.</summary>
     Task<IReadOnlyList<long>> CreditHoldOrdersAsync(int companyId, int partnerId, CancellationToken ct);

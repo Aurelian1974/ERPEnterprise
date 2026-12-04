@@ -12,7 +12,8 @@ BEGIN
     -- Citirile mici ale comenzilor (V3 3.5, 3.7, 3.9, 5.2):
     -- 1 numarul comenzilor neanulate ale clientului cu aceeasi referinta, comparata exact cu majusculele (V3-A15), fara comanda @Id;
     -- 2 comenzile confirmate cu livrari deschise intrate in orizont (RequestedDate <= @Until) nemarcate inca;
-    -- 3 comenzile confirmate ale clientului cu CreditHold; 4 reviziile comenzii; 5 instantaneul reviziei @Revision; 6 codul motivului.
+    -- 3 comenzile confirmate ale clientului cu CreditHold; 4 reviziile comenzii; 5 instantaneul reviziei @Revision; 6 codul motivului;
+    -- 7 comenzile confirmate cu livrari deschise (recalcularea zilnica a datei de risc, V3.5).
     SET NOCOUNT ON;
 
     IF @Mode = 1
@@ -34,4 +35,6 @@ BEGIN
         WHERE CompanyId = @CompanyId AND DocumentType = 2 AND DocumentId = @Id AND Revision = @Revision;
     ELSE IF @Mode = 6
         SELECT Code FROM sales.ReasonCode WHERE Id = @ReasonId;
+    ELSE IF @Mode = 7
+        SELECT DISTINCT x.SalesOrderId FROM sales.fn_SalesOrderOpenSchedule(@CompanyId) AS x WHERE x.OpenQtyBase > 0 ORDER BY x.SalesOrderId;
 END;

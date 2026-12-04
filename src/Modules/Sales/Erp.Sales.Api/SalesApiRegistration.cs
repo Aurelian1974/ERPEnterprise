@@ -234,9 +234,13 @@ public static class SalesApiRegistration
     // Comenzile de la clienti (02.03, V3 3.4–3.9, 4.4, 4.7–4.8; machetele v3-04, v3-05).
     private static void MapOrders(RouteGroupBuilder sales)
     {
-        sales.MapGet("/orders", (SalesOrderStatus? status, int? partnerId, int? salesAgentId, string? search, bool? onlyHolds, ISender sender, CancellationToken ct) =>
-                sender.Send(new GetSalesOrders(status, partnerId, salesAgentId, search, onlyHolds ?? false), ct))
+        sales.MapGet("/orders", (SalesOrderStatus? status, int? partnerId, int? salesAgentId, string? search, bool? onlyHolds, SalesOrderAttention? attention,
+                ISender sender, CancellationToken ct) =>
+                sender.Send(new GetSalesOrders(status, partnerId, salesAgentId, search, onlyHolds ?? false, attention), ct))
             .WithName("GetSalesOrders").Produces<IReadOnlyList<SalesOrderRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/orders/{id:long}/lines/{lineId:long}/promise", (long id, long lineId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetSalesOrderLinePromise(id, lineId), ct))
+            .WithName("GetSalesOrderLinePromise").Produces<SalesOrderLinePromiseDto>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapGet("/orders/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSalesOrder(id), ct))
             .WithName("GetSalesOrder").Produces<SalesOrderDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapPost("/orders", (SaveSalesOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
@@ -291,6 +295,10 @@ public static class SalesApiRegistration
         sales.MapGet("/approvals/history", (SalesDocumentType documentType, long id, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetSalesApprovalHistory(documentType, id), ct))
             .WithName("GetSalesApprovalHistory").Produces<IReadOnlyList<ApprovalEntryDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/approvals/context", (SalesDocumentType documentType, long id, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetSalesApprovalContext(documentType, id), ct))
+            .WithName("GetSalesApprovalContext").Produces<SalesApprovalContextDto>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapGet("/approval-rules", (byte? kind, ISender sender, CancellationToken ct) => sender.Send(new GetSalesApprovalRules(kind), ct))
             .WithName("GetSalesApprovalRules").Produces<IReadOnlyList<SalesApprovalRuleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPost("/approval-rules", (SaveSalesApprovalRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
