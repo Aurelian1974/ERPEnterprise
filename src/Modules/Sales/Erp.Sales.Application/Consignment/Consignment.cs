@@ -28,7 +28,11 @@ public sealed record ConsignmentReportLineDto(long Id, short LineNo, int ItemVar
 public sealed record ConsignmentReportDetail(ConsignmentReportHeaderDto Header, IReadOnlyList<ConsignmentReportLineDto> Lines);
 
 /// <summary>Stocul unei variante la client: soldul gestiunii de consignatie, raportat si nefacturat, ramas de raportat.</summary>
-public sealed record ConsignmentStockDto(int ItemVariantId, decimal OnHandQtyBase, decimal ReportedQtyBase, decimal AvailableQtyBase);
+public sealed record ConsignmentStockDto(int ItemVariantId, string VariantCode, string VariantName, string UomCode, decimal OnHandQtyBase, decimal ReportedQtyBase,
+    decimal AvailableQtyBase);
+
+/// <summary>Un articol al gestiunii de consignatie, cu codul, denumirea si UM-ul de baza.</summary>
+public sealed record ConsignmentVariantRow(int ItemVariantId, string VariantCode, string VariantName, string UomCode);
 
 public sealed record ConsignmentReportLineInput(int ItemVariantId, decimal QtyBase);
 
@@ -43,6 +47,9 @@ public interface IConsignmentStore
     Task<byte[]> ValidateAsync(int companyId, long id, string number, byte[] rowVersion, int userId, CancellationToken ct);
 
     Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct);
+
+    /// <summary>Articolele trimise in gestiunea de consignatie, din rapoartele ei si cele cerute.</summary>
+    Task<IReadOnlyList<ConsignmentVariantRow>> VariantsAsync(int companyId, int warehouseId, IReadOnlyCollection<int>? variantIds, CancellationToken ct);
 
     /// <summary>Cantitatile din rapoartele validate si inca nefacturate ale gestiunii (fara raportul dat); blocheaza rapoartele gestiunii.</summary>
     Task<IReadOnlyDictionary<int, decimal>> PendingAsync(int companyId, int warehouseId, long? excludeId, CancellationToken ct);
@@ -118,16 +125,17 @@ public sealed class ConsignmentStock(IConsignmentStore store, IStockLedger ledge
         CancellationToken ct)
     {
         var pending = await store.PendingAsync(context.CompanyId, warehouseId, excludeReportId, ct).ConfigureAwait(false);
-        var ids = (variantIds ?? []).Concat(pending.Keys).Distinct().ToList();
+        var variants = await store.VariantsAsync(context.CompanyId, warehouseId, variantIds, ct).ConfigureAwait(false);
+        var ids = variants.Select(v => v.ItemVariantId).ToList();
         var onHand = ledger.IsEnabled
             ? (await ledger.GetAvailabilityAsync(context.CompanyId, null, warehouseId, ids, onDate, ct).ConfigureAwait(false))
                 .GroupBy(a => a.ItemVariantId).ToDictionary(g => g.Key, g => g.Sum(a => a.OnHand))
             : [];
-        return [.. ids.Select(id =>
+        return [.. variants.Select(v =>
         {
-            var stock = onHand.GetValueOrDefault(id);
-            var reported = pending.GetValueOrDefault(id);
-            return new ConsignmentStockDto(id, stock, reported, stock - reported);
+            var stock = onHand.GetValueOrDefault(v.ItemVariantId);
+            var reported = pending.GetValueOrDefault(v.ItemVariantId);
+            return new ConsignmentStockDto(v.ItemVariantId, v.VariantCode, v.VariantName, v.UomCode.Trim(), stock, reported, stock - reported);
         })];
     }
 }

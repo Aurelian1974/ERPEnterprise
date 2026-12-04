@@ -519,7 +519,7 @@ internal sealed class GenerateDeliveryNotesFromOrderHandler(IDeliveryOrderStore 
             var stopLines = stop.OrderBy(l => l.LineNo).ToList();
             var input = new SaveDeliveryNote(null, transaction.Id, date, stop.Key.PartnerId, stop.Key.DeliveryPointId, order.Header.WarehouseId, null, null,
                 null, null, null, null, null, null, null, order.Header.PackagesCount, null, null, true, null,
-                [.. stopLines.Select(l => new DeliveryNoteLineInput(l.SalesOrderLineId, l.ItemVariantId, null, l.ToDeliverQtyBase, null, null, null, null))],
+                [.. stopLines.Select(l => new SalesDeliveryNoteLineInput(l.SalesOrderLineId, l.ItemVariantId, null, l.ToDeliverQtyBase, null, null, null, null))],
                 null);
             var (save, rows) = await builder.BuildAsync(input, transaction, cancellationToken).ConfigureAwait(false);
             var lineByNo = stopLines.Select((l, i) => (No: (short)(i + 1), Line: l)).ToDictionary(x => x.No, x => x.Line);
@@ -569,7 +569,7 @@ internal sealed class GenerateDeliveryNotesFromOrderHandler(IDeliveryOrderStore 
 /// </summary>
 public sealed class DeliveryOrderClosing(IDeliveryOrderStore store, PickReservations reservations, ICurrentContext context)
 {
-    public async Task EnsureDeliverableAsync(long deliveryOrderId, DeliveryNoteDetail note, CancellationToken ct)
+    public async Task EnsureDeliverableAsync(long deliveryOrderId, SalesDeliveryNoteDetail note, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(note);
         var order = await store.GetAsync(context.CompanyId, deliveryOrderId, ct).ConfigureAwait(false) ?? throw DeliveryOrderErrors.NotFound();

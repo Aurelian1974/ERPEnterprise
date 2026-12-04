@@ -8,16 +8,16 @@ using Erp.Sales.Contracts;
 namespace Erp.Sales.Application.DeliveryNotes;
 
 internal sealed class GetDeliveryNotesHandler(IDeliveryNoteStore store, ICurrentContext context, TimeProvider time)
-    : IQueryHandler<GetDeliveryNotes, IReadOnlyList<DeliveryNoteRow>>
+    : IQueryHandler<GetDeliveryNotes, IReadOnlyList<SalesDeliveryNoteRow>>
 {
-    public Task<IReadOnlyList<DeliveryNoteRow>> Handle(GetDeliveryNotes request, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<SalesDeliveryNoteRow>> Handle(GetDeliveryNotes request, CancellationToken cancellationToken) =>
         store.ListAsync(context.CompanyId, request, context.UserId, SalesDays.Today(time), cancellationToken);
 }
 
 internal sealed class GetDeliveryNoteHandler(IDeliveryNoteStore store, ICurrentContext context, TimeProvider time)
-    : IQueryHandler<GetDeliveryNote, DeliveryNoteDetail>
+    : IQueryHandler<GetDeliveryNote, SalesDeliveryNoteDetail>
 {
-    public async Task<DeliveryNoteDetail> Handle(GetDeliveryNote request, CancellationToken cancellationToken) =>
+    public async Task<SalesDeliveryNoteDetail> Handle(GetDeliveryNote request, CancellationToken cancellationToken) =>
         await store.GetAsync(context.CompanyId, request.Id, context.UserId, SalesDays.Today(time), cancellationToken).ConfigureAwait(false)
         ?? throw DeliveryNoteErrors.NotFound();
 }
@@ -38,7 +38,7 @@ internal sealed class GenerateDeliveryNoteHandler(IDeliveryNoteStore store, Deli
         var transaction = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
         var input = new SaveDeliveryNote(null, transaction.Id, request.DocDate ?? SalesDays.Today(time), first.PartnerId, first.DeliveryPointId, null, null, null,
             null, null, null, null, null, null, null, null, null, null, true, null,
-            [.. picks.Select(p => new DeliveryNoteLineInput(p.LineId, rows.FirstOrDefault(r => r.LineId == p.LineId)?.ItemVariantId ?? 0, null, p.Qty, null,
+            [.. picks.Select(p => new SalesDeliveryNoteLineInput(p.LineId, rows.FirstOrDefault(r => r.LineId == p.LineId)?.ItemVariantId ?? 0, null, p.Qty, null,
                 null, null, null))], null);
         var (save, sourceRows) = await builder.BuildAsync(input, transaction, cancellationToken).ConfigureAwait(false);
         var written = await store.SaveAsync(context.CompanyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -59,7 +59,7 @@ internal sealed class SaveDeliveryNoteHandler(IDeliveryNoteStore store, Delivery
             ? await store.GetAsync(companyId, id, context.UserId, SalesDays.Today(time), cancellationToken).ConfigureAwait(false)
                 ?? throw DeliveryNoteErrors.NotFound()
             : null;
-        if (existing is not null && (existing.Header.Status != DeliveryNoteStatus.Draft || existing.Header.IsReversal))
+        if (existing is not null && (existing.Header.Status != SalesDeliveryNoteStatus.Draft || existing.Header.IsReversal))
         {
             throw DeliveryNoteErrors.Locked();
         }
@@ -114,7 +114,7 @@ internal sealed class DeleteDeliveryNoteHandler(IDeliveryNoteStore store, IDocum
     {
         var note = await store.GetAsync(context.CompanyId, request.Id, context.UserId, SalesDays.Today(time), cancellationToken).ConfigureAwait(false)
             ?? throw DeliveryNoteErrors.NotFound();
-        if (note.Header.Status != DeliveryNoteStatus.Draft)
+        if (note.Header.Status != SalesDeliveryNoteStatus.Draft)
         {
             throw DeliveryNoteErrors.Locked();
         }
@@ -140,7 +140,7 @@ internal sealed class ValidateDeliveryNoteHandler(IDeliveryNoteStore store, Deli
         var detail = await store.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false)
             ?? throw DeliveryNoteErrors.NotFound();
         var h = detail.Header;
-        if (h.Status != DeliveryNoteStatus.Draft)
+        if (h.Status != SalesDeliveryNoteStatus.Draft)
         {
             throw DeliveryNoteErrors.Locked();
         }
@@ -282,14 +282,14 @@ internal sealed class ValidateDeliveryNoteHandler(IDeliveryNoteStore store, Deli
         {
             Number = number, h.TotalAmountRon, validated.Header.CostAmountRon, Movements = movements.Count, ClosedOrderLines = closed, ETransport = etStatus,
         });
-        return new DeliveryNoteState(h.Id, number, DeliveryNoteStatus.Validated, validated.Header.RowVersion, warnings);
+        return new DeliveryNoteState(h.Id, number, SalesDeliveryNoteStatus.Validated, validated.Header.RowVersion, warnings);
     }
 
     /// <summary>
     /// Loturile finale: cele alese in ciorna (sau pregatite pe dispozitie) raman; liniile stocabile fara lot primesc propunerea FEFO a Stocurilor (S4), cu durata
     /// minima a clientului si fara rezervarea propriei linii de comanda; ce nu acopera propunerea (sau articolul fara lot) ramane un rand fara lot.
     /// </summary>
-    private async Task<IReadOnlyList<DeliveryLotWrite>> LotsAsync(DeliveryNoteDetail detail, CancellationToken ct)
+    private async Task<IReadOnlyList<DeliveryLotWrite>> LotsAsync(SalesDeliveryNoteDetail detail, CancellationToken ct)
     {
         var h = detail.Header;
         var result = new List<DeliveryLotWrite>();

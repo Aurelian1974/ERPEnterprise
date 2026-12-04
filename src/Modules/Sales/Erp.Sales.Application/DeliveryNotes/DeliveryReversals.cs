@@ -15,14 +15,14 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
     private const string ReturnMovement = "RETURN_FROM_CUSTOMER";
 
     /// <summary>Creeaza stornarea liniilor date (cantitati in UM de baza) ale avizului original; refuzul cere stornarea in ciorna si da 52364 dupa factura.</summary>
-    public async Task<DeliveryNoteState> CreateAsync(DeliveryNoteDetail original, IReadOnlyList<(long LineId, decimal QtyBase)> picks, int transactionTypeId,
+    public async Task<DeliveryNoteState> CreateAsync(SalesDeliveryNoteDetail original, IReadOnlyList<(long LineId, decimal QtyBase)> picks, int transactionTypeId,
         int reasonId, string? reasonNote, DateOnly? docDate, bool refusal, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(original);
         ArgumentNullException.ThrowIfNull(picks);
         var companyId = context.CompanyId;
         var h = original.Header;
-        if (h.IsReversal || h.Status is not (DeliveryNoteStatus.Validated or DeliveryNoteStatus.Dispatched or DeliveryNoteStatus.Delivered))
+        if (h.IsReversal || h.Status is not (SalesDeliveryNoteStatus.Validated or SalesDeliveryNoteStatus.Dispatched or SalesDeliveryNoteStatus.Delivered))
         {
             throw OrderErrors.Locked("Se stornează doar un aviz validat, nefacturat integral și nestornat integral.");
         }
@@ -77,7 +77,7 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
             .ConfigureAwait(false);
         if (refusal)
         {
-            return new DeliveryNoteState(written.Id, null, DeliveryNoteStatus.Draft, written.RowVersion, []);
+            return new DeliveryNoteState(written.Id, null, SalesDeliveryNoteStatus.Draft, written.RowVersion, []);
         }
 
         var qtyOfLot = save.Lines.SelectMany(l => l.Lots).ToDictionary(t => t.ReversalOfLotId, t => t.QtyBase);
@@ -86,7 +86,7 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
     }
 
     /// <summary>Valideaza stornarea in ciorna (refuzul): marfa a ajuns inapoi; numarul, miscarile, legaturile active.</summary>
-    public async Task<DeliveryNoteState> ValidateDraftAsync(DeliveryNoteDetail draft, byte[] rowVersion, CancellationToken ct)
+    public async Task<DeliveryNoteState> ValidateDraftAsync(SalesDeliveryNoteDetail draft, byte[] rowVersion, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var companyId = context.CompanyId;
@@ -101,7 +101,7 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
             .ConfigureAwait(false);
     }
 
-    private async Task<DeliveryNoteState> PostAsync(DeliveryNoteDetail original, long reversalId, string number, DateOnly date,
+    private async Task<DeliveryNoteState> PostAsync(SalesDeliveryNoteDetail original, long reversalId, string number, DateOnly date,
         IReadOnlyList<(long Id, long ReversalOfLotId, decimal QtyBase)> lots, CancellationToken ct)
     {
         var companyId = context.CompanyId;
@@ -146,9 +146,9 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
         var reversedLines = reversal.Lines.Select(l => l.ReversalOfLineId).ToHashSet();
         await orders.SyncAsync(original.Lines.Where(l => l.SalesOrderId is not null && reversedLines.Contains(l.Id)).Select(l => l.SalesOrderId!.Value), today, ct)
             .ConfigureAwait(false);
-        await outbox.EnqueueAsync(DeliveryNoteEvents.Reversed(reversal, originalStatus == DeliveryNoteStatus.Reversed, companyId, context.CorrelationId), ct)
+        await outbox.EnqueueAsync(DeliveryNoteEvents.Reversed(reversal, originalStatus == SalesDeliveryNoteStatus.Reversed, companyId, context.CorrelationId), ct)
             .ConfigureAwait(false);
-        return new DeliveryNoteState(reversalId, number, DeliveryNoteStatus.Validated, rowVersion, []);
+        return new DeliveryNoteState(reversalId, number, SalesDeliveryNoteStatus.Validated, rowVersion, []);
     }
 
     private async Task EnsureOpenAsync(DateOnly date, CancellationToken ct)

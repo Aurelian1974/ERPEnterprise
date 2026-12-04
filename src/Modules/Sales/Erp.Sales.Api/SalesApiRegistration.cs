@@ -355,12 +355,12 @@ public static class SalesApiRegistration
     // Avizele (V4 3.2, 3.3, 3.8; machetele v4-03, v4-04, v4-06): din comanda (generarea), fara comanda (ciorna), validarea, stergerea ciornei si stornarea.
     private static void MapDeliveryNotes(RouteGroupBuilder sales)
     {
-        sales.MapGet("/delivery-notes", (DeliveryNoteStatus? status, int? partnerId, long? salesOrderId, string? search, long? deliveryOrderId,
+        sales.MapGet("/delivery-notes", (SalesDeliveryNoteStatus? status, int? partnerId, long? salesOrderId, string? search, long? deliveryOrderId,
                 long? deliveryPlanId, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetDeliveryNotes(status, partnerId, salesOrderId, search, deliveryOrderId, deliveryPlanId), ct))
-            .WithName("GetDeliveryNotes").Produces<IReadOnlyList<DeliveryNoteRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+            .WithName("GetDeliveryNotes").Produces<IReadOnlyList<SalesDeliveryNoteRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/delivery-notes/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetDeliveryNote(id), ct))
-            .WithName("GetDeliveryNote").Produces<DeliveryNoteDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+            .WithName("GetDeliveryNote").Produces<SalesDeliveryNoteDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapPost("/delivery-notes/generate", (GenerateDeliveryNote body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("GenerateDeliveryNote").Saves<SalesDocumentSaved>();
         sales.MapPost("/delivery-notes", (SaveDeliveryNote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))

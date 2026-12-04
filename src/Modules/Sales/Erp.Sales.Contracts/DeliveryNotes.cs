@@ -4,7 +4,7 @@ using Erp.Finance.Contracts.Accounting;
 namespace Erp.Sales.Contracts;
 
 /// <summary>Starea avizului (02.03, V4 3.2): Plecat si Livrat sunt optionale (V4.2); Inchis = facturat integral (V5); Stornat = stornat integral.</summary>
-public enum DeliveryNoteStatus : byte
+public enum SalesDeliveryNoteStatus : byte
 {
     Draft = 1,
     Validated = 3,

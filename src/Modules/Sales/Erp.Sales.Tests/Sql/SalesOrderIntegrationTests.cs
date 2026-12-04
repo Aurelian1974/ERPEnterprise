@@ -36,6 +36,18 @@ public sealed class FakeStockLedger : IStockLedger
 
     private static long movementId;
 
+    /// <summary>Starea testului anterior (alta baza, aceleasi Id-uri de linie) nu trece in testul urmator.</summary>
+    public static void Reset()
+    {
+        Reservations.Clear();
+        Projections.Clear();
+        Consumed.Clear();
+        Postings.Clear();
+        Lots.Clear();
+        Costs.Clear();
+        OnHand.Clear();
+    }
+
     public bool IsEnabled => true;
 
     /// <summary>Ca S5: rezervarea tine totalul liniei, consumul inclus; blocat = max(total, consumat) − consumat.</summary>

@@ -119,14 +119,14 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
     /// Evalueaza avizul (la validare sau la plecarea planului, cu incarcatura vehiculului) si scrie declaratia necesara sau o sterge. Un UIT cerut sau obtinut
     /// ramane; cu ETransportRequestAt = 1 si integrarea instalata, declaratia necesara se trimite imediat. Intoarce starea e-Transport a avizului.
     /// </summary>
-    private async Task<ETransportNoteData> DataAsync(DeliveryNoteHeaderDto h, CancellationToken ct)
+    private async Task<ETransportNoteData> DataAsync(SalesDeliveryNoteHeaderDto h, CancellationToken ct)
     {
         var loading = (await warehouses.GetAsync(h.WarehouseId, ct).ConfigureAwait(false))?.LocationId;
         var consignment = h.ConsignmentWarehouseId is { } cw ? (await warehouses.GetAsync(cw, ct).ConfigureAwait(false))?.LocationId : null;
         return await store.GetDataAsync(context.CompanyId, h.Id, loading, consignment, ct).ConfigureAwait(false) ?? throw DeliveryNoteErrors.NotFound();
     }
 
-    public async Task<byte> EvaluateAsync(DeliveryNoteDetail note, DateOnly transportDate, IReadOnlyList<ETransportGoods>? vehicleLoad, bool autoSubmit,
+    public async Task<byte> EvaluateAsync(SalesDeliveryNoteDetail note, DateOnly transportDate, IReadOnlyList<ETransportGoods>? vehicleLoad, bool autoSubmit,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(note);
@@ -159,7 +159,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
     }
 
     /// <summary>„Cere UIT”: trimite declaratia avizului prin integrare (fara integrare: SALES_ETRANSPORT_NOT_CONFIGURED, codul se introduce manual).</summary>
-    public async Task<byte> RequestAsync(DeliveryNoteDetail note, DateOnly transportDate, CancellationToken ct)
+    public async Task<byte> RequestAsync(SalesDeliveryNoteDetail note, DateOnly transportDate, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(note);
         var h = note.Header;
@@ -176,7 +176,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
     }
 
     /// <summary>Codul UIT obtinut manual din SPV (fara integrare), cu valabilitatea lui.</summary>
-    public async Task RecordManualAsync(DeliveryNoteDetail note, string uit, DateOnly validUntil, DateOnly transportDate, CancellationToken ct)
+    public async Task RecordManualAsync(SalesDeliveryNoteDetail note, string uit, DateOnly validUntil, DateOnly transportDate, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(note);
         var h = note.Header;
@@ -192,7 +192,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
     /// <summary>
     /// Plecarea avizului (V4 decizia 6): cu UIT necesar si neobtinut, 52356 cand ETransportCheck = 2 (altfel avertizare); UIT expirat la data plecarii, 52357.
     /// </summary>
-    public async Task<string?> EnsureDispatchableAsync(DeliveryNoteHeaderDto note, DateOnly dispatchDate, CancellationToken ct)
+    public async Task<string?> EnsureDispatchableAsync(SalesDeliveryNoteHeaderDto note, DateOnly dispatchDate, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(note);
         if (note.ETransportStatus == Obtained && note.UitValidUntil is { } until && until < dispatchDate)
@@ -216,7 +216,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
     }
 
     /// <summary>Datele de transport schimbate dupa obtinerea codului: corectia declaratiei (CorrectAsync), daca integrarea e instalata.</summary>
-    public async Task CorrectAsync(DeliveryNoteHeaderDto note, CancellationToken ct)
+    public async Task CorrectAsync(SalesDeliveryNoteHeaderDto note, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(note);
         if (note.ETransportStatus == Obtained && note.Uit is { } uit && gateway.IsConfigured)
@@ -226,7 +226,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
     }
 
     /// <summary>Stornarea integrala a avizului cu UIT: declaratia se anuleaza (CancelAsync, daca integrarea e instalata).</summary>
-    public async Task CancelAsync(DeliveryNoteHeaderDto note, string reason, CancellationToken ct)
+    public async Task CancelAsync(SalesDeliveryNoteHeaderDto note, string reason, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(note);
         if (note.ETransportStatus is not (Needed or Requested or Obtained or Rejected))
@@ -244,7 +244,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
             context.UserId, ct).ConfigureAwait(false);
     }
 
-    private async Task<byte> SubmitAsync(DeliveryNoteDetail note, DateOnly transportDate, string operation, string purpose, int? ruleId, ETransportNoteData data,
+    private async Task<byte> SubmitAsync(SalesDeliveryNoteDetail note, DateOnly transportDate, string operation, string purpose, int? ruleId, ETransportNoteData data,
         CancellationToken ct)
     {
         if (!gateway.IsConfigured)
@@ -348,7 +348,7 @@ internal sealed class RequestETransportUitHandler(IDeliveryNoteStore notes, ETra
         var today = SalesDays.Today(time);
         var note = await notes.GetAsync(context.CompanyId, request.DeliveryNoteId, context.UserId, today, cancellationToken).ConfigureAwait(false)
             ?? throw DeliveryNoteErrors.NotFound();
-        if (note.Header.IsReversal || note.Header.Status is DeliveryNoteStatus.Cancelled or DeliveryNoteStatus.Reversed)
+        if (note.Header.IsReversal || note.Header.Status is SalesDeliveryNoteStatus.Cancelled or SalesDeliveryNoteStatus.Reversed)
         {
             throw DeliveryNoteErrors.Locked();
         }
@@ -367,7 +367,7 @@ internal sealed class RecordETransportUitHandler(IDeliveryNoteStore notes, ETran
         var today = SalesDays.Today(time);
         var note = await notes.GetAsync(context.CompanyId, request.DeliveryNoteId, context.UserId, today, cancellationToken).ConfigureAwait(false)
             ?? throw DeliveryNoteErrors.NotFound();
-        if (note.Header.IsReversal || note.Header.Status is DeliveryNoteStatus.Cancelled or DeliveryNoteStatus.Reversed)
+        if (note.Header.IsReversal || note.Header.Status is SalesDeliveryNoteStatus.Cancelled or SalesDeliveryNoteStatus.Reversed)
         {
             throw DeliveryNoteErrors.Locked();
         }

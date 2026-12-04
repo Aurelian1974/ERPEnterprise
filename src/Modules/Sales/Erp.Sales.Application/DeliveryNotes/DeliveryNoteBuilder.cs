@@ -221,7 +221,7 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
             null, null))];
 
     private async Task<Dictionary<short, DeliveryLineSave>> ManualAsync(SaveDeliveryNote request, int transactionTypeId, int warehouseId, int? deliveryPointId,
-        string currency, EffectiveCustomerTerms effective, IReadOnlyList<(short LineNo, DeliveryNoteLineInput Input)> inputs, bool unpriced, CancellationToken ct)
+        string currency, EffectiveCustomerTerms effective, IReadOnlyList<(short LineNo, SalesDeliveryNoteLineInput Input)> inputs, bool unpriced, CancellationToken ct)
     {
         var companyId = context.CompanyId;
         var data = await quotes.LoadLineDataAsync(companyId, request.PartnerId, request.DocDate,
@@ -317,7 +317,7 @@ public sealed class DeliveryOrderSync(IDeliveryNoteStore store, ISalesOrderStore
 /// </summary>
 public static class DeliveryNoteEvents
 {
-    public static AccountingPayload? Accounting(DeliveryNoteDetail note)
+    public static AccountingPayload? Accounting(SalesDeliveryNoteDetail note)
     {
         ArgumentNullException.ThrowIfNull(note);
         var h = note.Header;
@@ -348,7 +348,7 @@ public static class DeliveryNoteEvents
             };
     }
 
-    public static LivrareEfectuata Delivered(DeliveryNoteDetail note, int companyId, Guid correlationId)
+    public static LivrareEfectuata Delivered(SalesDeliveryNoteDetail note, int companyId, Guid correlationId)
     {
         ArgumentNullException.ThrowIfNull(note);
         var h = note.Header;
@@ -359,7 +359,7 @@ public static class DeliveryNoteEvents
         };
     }
 
-    public static AvizStornat Reversed(DeliveryNoteDetail reversal, bool fully, int companyId, Guid correlationId)
+    public static AvizStornat Reversed(SalesDeliveryNoteDetail reversal, bool fully, int companyId, Guid correlationId)
     {
         ArgumentNullException.ThrowIfNull(reversal);
         var h = reversal.Header;
@@ -369,7 +369,7 @@ public static class DeliveryNoteEvents
         };
     }
 
-    private static List<DeliveryEventLine> Lines(DeliveryNoteDetail note) =>
+    private static List<DeliveryEventLine> Lines(SalesDeliveryNoteDetail note) =>
         [.. note.Lines.Select(l => new DeliveryEventLine(l.Id, l.SalesOrderLineId, l.ItemVariantId, l.QtyBase, l.NetAmountRon, l.VatAmountRon,
             l.CostAmountRon ?? 0m))];
 }

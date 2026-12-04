@@ -32,7 +32,7 @@ public sealed record DeliveryPlanHeaderDto(long Id, string Number, DateOnly Plan
 
 public sealed record DeliveryPlanStopDto(long Id, short Seq, int PartnerId, string PartnerName, int? DeliveryPointId, DateTime? ArrivedAt, DateTime? DeliveredAt);
 
-public sealed record DeliveryPlanNoteDto(long Id, string? Number, long? DeliveryPlanStopId, int PartnerId, DeliveryNoteStatus Status, decimal GrossWeightKg,
+public sealed record DeliveryPlanNoteDto(long Id, string? Number, long? DeliveryPlanStopId, int PartnerId, SalesDeliveryNoteStatus Status, decimal GrossWeightKg,
     decimal TotalAmountRon, byte ETransportStatus, string? Uit, DateOnly? UitValidUntil, string? VehicleNo);
 
 public sealed record DeliveryPlanOrderDto(long Id, string Number, DeliveryOrderStatus Status, decimal GrossWeightKg);
@@ -212,13 +212,13 @@ internal sealed class SaveDeliveryPlanHandler(IDeliveryPlanStore store, INumberS
 public sealed class DeliveryPlanETransport(IDeliveryNoteStore notes, IETransportStore store, ETransportService etransport, ICurrentContext context,
     TimeProvider time)
 {
-    public async Task<IReadOnlyList<DeliveryNoteDetail>> EvaluateAsync(DeliveryPlanDetail plan, DateOnly transportDate, bool autoSubmit, CancellationToken ct)
+    public async Task<IReadOnlyList<SalesDeliveryNoteDetail>> EvaluateAsync(DeliveryPlanDetail plan, DateOnly transportDate, bool autoSubmit, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(plan);
         var load = await store.GetPlanGoodsAsync(context.CompanyId, plan.Header.Id, ct).ConfigureAwait(false);
         var today = SalesDays.Today(time);
-        var result = new List<DeliveryNoteDetail>();
-        foreach (var n in plan.Notes.Where(n => n.Status == DeliveryNoteStatus.Validated))
+        var result = new List<SalesDeliveryNoteDetail>();
+        foreach (var n in plan.Notes.Where(n => n.Status == SalesDeliveryNoteStatus.Validated))
         {
             var note = await notes.GetAsync(context.CompanyId, n.Id, 0, today, ct).ConfigureAwait(false) ?? throw DeliveryNoteErrors.NotFound();
             await etransport.EvaluateAsync(note, transportDate, load, autoSubmit, ct).ConfigureAwait(false);
@@ -284,7 +284,7 @@ internal sealed class DispatchDeliveryPlanHandler(IDeliveryPlanStore store, IDel
 
         var rowVersion = await store.SetStatusAsync(companyId, request.Id, [DeliveryPlanStatus.Planned, DeliveryPlanStatus.Loaded], DeliveryPlanStatus.Dispatched,
             request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
-        var ids = plan.Notes.Where(n => n.Status == DeliveryNoteStatus.Validated).Select(n => n.Id).ToList();
+        var ids = plan.Notes.Where(n => n.Status == SalesDeliveryNoteStatus.Validated).Select(n => n.Id).ToList();
         if (ids.Count > 0)
         {
             await notes.DispatchAsync(companyId, ids, h.PlateNo, h.TrailerNo, h.DriverName, at, context.UserId, cancellationToken).ConfigureAwait(false);

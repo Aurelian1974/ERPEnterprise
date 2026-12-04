@@ -159,7 +159,7 @@ public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
             h.Note, h.DispatchedAt, h.CompletedAt, h.RowVersion);
         var stops = (await grid.ReadAsync<DeliveryPlanStopDto>().ConfigureAwait(false)).ToList();
         var notes = (await grid.ReadAsync<NoteRow>().ConfigureAwait(false)).Select(n => new DeliveryPlanNoteDto(n.Id, n.Number, n.DeliveryPlanStopId, n.PartnerId,
-            (DeliveryNoteStatus)n.Status, n.GrossWeightKg, n.TotalAmountRon, n.ETransportStatus, n.Uit, Dates.Of(n.UitValidUntil), n.VehicleNo)).ToList();
+            (SalesDeliveryNoteStatus)n.Status, n.GrossWeightKg, n.TotalAmountRon, n.ETransportStatus, n.Uit, Dates.Of(n.UitValidUntil), n.VehicleNo)).ToList();
         var orders = (await grid.ReadAsync<OrderRow>().ConfigureAwait(false))
             .Select(o => new DeliveryPlanOrderDto(o.Id, o.Number, (DeliveryOrderStatus)o.Status, o.GrossWeightKg)).ToList();
         return new DeliveryPlanDetail(header, stops, notes, orders);
@@ -245,6 +245,13 @@ public sealed class ConsignmentStore(IDbSession session) : IConsignmentStore
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("sales.usp_ConsignmentReport_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
+
+    public async Task<IReadOnlyList<ConsignmentVariantRow>> VariantsAsync(int companyId, int warehouseId, IReadOnlyCollection<int>? variantIds,
+        CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<ConsignmentVariantRow>(Command("sales.usp_Consignment_Variants", new
+        {
+            CompanyId = companyId, WarehouseId = warehouseId, Variants = variantIds is null ? null : JsonSerializer.Serialize(variantIds),
+        }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyDictionary<int, decimal>> PendingAsync(int companyId, int warehouseId, long? excludeId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<PendingRow>(Command("sales.usp_ConsignmentReport_Pending",

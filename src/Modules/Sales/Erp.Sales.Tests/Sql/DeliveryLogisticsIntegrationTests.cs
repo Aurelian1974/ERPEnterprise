@@ -138,7 +138,7 @@ public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : 
         Assert.Equal((draft.Id, 276m), (note.Header.DeliveryOrderId ?? 0, note.Lines.Sum(l => l.QtyBase)));
         Assert.Equal("SALES_DO_LOCKED", await Error(() => Send(new SaveDeliveryNote(noteId, null, Today, partner, null, warehouse, "RON", null, null, null, null, null,
             null, null, null, null, null, null, true, null,
-            [new DeliveryNoteLineInput(line.Id, c.Variant, null, 200m, null, null, null, null)], note.Header.RowVersion))));
+            [new SalesDeliveryNoteLineInput(line.Id, c.Variant, null, 200m, null, null, null, null)], note.Header.RowVersion))));
         await Send(new ValidateDeliveryNote(noteId, note.Header.RowVersion));
         var pickIds = detail.Picks.Where(p => p.QtyPicked > 0).Select(p => (long?)-p.Id).Order().ToList();
         Assert.Equal(pickIds, FakeStockLedger.Postings[noteId].Lines.Select(l => l.ConsumesReservationOfSourceLineId).Order());
@@ -185,7 +185,7 @@ public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : 
         var csg = await Transaction("AV-CSG");
 
         SaveDeliveryNote Note(int customer) => new(null, csg, Today, customer, null, warehouse, "RON", null, null, null, null, null, null, null, null, null, null,
-            null, false, null, [new DeliveryNoteLineInput(null, c.Variant, null, 600m, null, null, null, null)], null, atCustomer);
+            null, false, null, [new SalesDeliveryNoteLineInput(null, c.Variant, null, 600m, null, null, null, null)], null, atCustomer);
 
         // Gestiunea de consignatie trebuie sa fie a clientului (52361).
         Assert.Equal("SALES_CONSIGNMENT_WAREHOUSE_INVALID", await Error(() => Send(Note(other))));
@@ -231,13 +231,13 @@ public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : 
 
         // Plecarea, apoi confirmarea cu 24 refuzate: diferenta cere motiv (52353), refuzul devine stornare in ciorna.
         var dispatched = await Send(new DispatchDeliveryNote(draft.Id));
-        Assert.Equal(DeliveryNoteStatus.Dispatched, dispatched.Status);
+        Assert.Equal(SalesDeliveryNoteStatus.Dispatched, dispatched.Status);
         var noteLine = (await Send(new GetDeliveryNote(draft.Id))).Lines.Single().Id;
         Assert.Equal("SALES_PICK_DIFFERENCE_REASON", await Error(() => Send(new ConfirmDeliveryNote(draft.Id, DateTime.UtcNow, "Ion Popescu", null,
             [new DeliveryReceiptInput(noteLine, 76m, null)], dispatched.RowVersion))));
         var confirmed = await Send(new ConfirmDeliveryNote(draft.Id, DateTime.UtcNow, "Ion Popescu", null,
             [new DeliveryReceiptInput(noteLine, 76m, await Reason(8))], dispatched.RowVersion));
-        Assert.Equal((DeliveryNoteStatus.Delivered, validated.Number), (confirmed.Status, confirmed.Number));
+        Assert.Equal((SalesDeliveryNoteStatus.Delivered, validated.Number), (confirmed.Status, confirmed.Number));
         Assert.Equal((1, 24m), await Query<(int, decimal)>("""
             SELECT COUNT(DISTINCT d.Id), SUM(l.QtyBase) FROM sales.SalesDeliveryNote AS d JOIN sales.SalesDeliveryNoteLine AS l ON l.DeliveryNoteId = d.Id
             WHERE d.ReversalOfId = @Id AND d.IsReversal = 1 AND d.[Status] = 1

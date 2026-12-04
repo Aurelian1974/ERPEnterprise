@@ -7,17 +7,17 @@ namespace Erp.Sales.Application.DeliveryNotes;
 // Vanzari V4.1 (02.03, V4 3.2, 3.3, 3.8): avizul din comanda (AV-CV) sau fara comanda (AV-MAN), validarea cu iesirea din stoc si consumul rezervarii,
 // stornarea avizului nefacturat (AV-STO, document separat validat direct).
 
-public sealed record DeliveryNoteRow(long Id, string? Number, DateOnly DocDate, string TransactionCode, bool IsReversal, long? ReversalOfId, int PartnerId,
-    string PartnerName, int WarehouseId, string CurrencyCode, decimal NetAmount, decimal TotalAmount, decimal TotalAmountRon, DeliveryNoteStatus Status,
+public sealed record SalesDeliveryNoteRow(long Id, string? Number, DateOnly DocDate, string TransactionCode, bool IsReversal, long? ReversalOfId, int PartnerId,
+    string PartnerName, int WarehouseId, string CurrencyCode, decimal NetAmount, decimal TotalAmount, decimal TotalAmountRon, SalesDeliveryNoteStatus Status,
     byte ETransportStatus, string? Uit, long? DeliveryOrderId, long? DeliveryPlanId, bool IsConsignment, DateTime? DeliveredAt);
 
-public sealed record DeliveryNoteHeaderDto(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, string TransactionCode, string Behavior,
+public sealed record SalesDeliveryNoteHeaderDto(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, string TransactionCode, string Behavior,
     bool IsInvoiceDelivery, bool IsReversal, long? ReversalOfId, string? ReversalOfNumber, int? ReasonId, string? ReasonNote, int PartnerId, string PartnerName,
     int? DeliveryPointId, int? PayerPartnerId, int WarehouseId, int? DepotId, string? CustomerOrderRef, string CurrencyCode, decimal ExchangeRate,
     int? ShippingMethodId, int? CarrierPartnerId, string? VehicleNo, string? TrailerNo, string? DriverName, string? DelegateName, string? DelegateIdDocument,
     DateTime? DispatchAt, short? PackagesCount, decimal NetWeightKg, decimal GrossWeightKg, byte ETransportStatus, string? Uit, DateOnly? UitValidUntil,
     decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, decimal CostAmountRon,
-    bool PrintValues, DeliveryNoteStatus Status, string? NoteToCustomer, DateTime CreatedAt, int CreatedBy, string CreatedByName, DateTime? ValidatedAt,
+    bool PrintValues, SalesDeliveryNoteStatus Status, string? NoteToCustomer, DateTime CreatedAt, int CreatedBy, string CreatedByName, DateTime? ValidatedAt,
     byte[] RowVersion, long? DeliveryOrderId, string? DeliveryOrderNumber, int? ConsignmentWarehouseId, long? DeliveryPlanId, string? DeliveryPlanNumber,
     DateTime? DeliveredAt, string? ReceivedByName, int? PodAttachmentId, DateTime? ConfirmedAt, string? DestinationCountryCode)
 {
@@ -28,7 +28,7 @@ public sealed record DeliveryNoteHeaderDto(long Id, string? Number, DateOnly Doc
 /// Linia avizului: sursa (linia comenzii sau linia stornata, linia dispozitiei), valorile, costul de la Stocuri, cat s-a stornat (validat), facturat sau e in
 /// stornarea in ciorna a refuzului, cantitatea primita la confirmare, masa si codul NC (e-Transport).
 /// </summary>
-public sealed record DeliveryNoteLineDto(long Id, short LineNo, long? SalesOrderLineId, long? SalesOrderId, string? SalesOrderNumber, long? ReversalOfLineId,
+public sealed record SalesDeliveryNoteLineDto(long Id, short LineNo, long? SalesOrderLineId, long? SalesOrderId, string? SalesOrderNumber, long? ReversalOfLineId,
     int ItemVariantId, string VariantCode, string VariantName, bool IsStockable, int UomId, string UomCode, decimal Qty, decimal QtyBase, decimal? ListPrice,
     decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, decimal NetAmount, decimal VatAmount, decimal NetAmountRon, decimal VatAmountRon,
     decimal? UnitCostRon, decimal? CostAmountRon, string? CustomerItemCode, short? MinShelfLifeDays, decimal ReversedQtyBase, decimal InvoicedQtyBase,
@@ -40,13 +40,13 @@ public sealed record DeliveryNoteLineDto(long Id, short LineNo, long? SalesOrder
 }
 
 /// <summary>Un lot al liniei (LotId gol = articol fara lot), cu miscarea de stoc, costul si cat s-a stornat din el.</summary>
-public sealed record DeliveryNoteLotDto(long Id, long LineId, int? LotId, int? SerialId, string? LotCode, DateOnly? ExpiryDate, decimal QtyBase,
+public sealed record SalesDeliveryNoteLotDto(long Id, long LineId, int? LotId, int? SerialId, string? LotCode, DateOnly? ExpiryDate, decimal QtyBase,
     long? ReversalOfLotId, long? StockMovementId, decimal? UnitCostRon, decimal? CostAmountRon, decimal ReversedQtyBase, long? DeliveryOrderPickId);
 
-public sealed record DeliveryNoteDetail(DeliveryNoteHeaderDto Header, IReadOnlyList<DeliveryNoteLineDto> Lines, IReadOnlyList<DeliveryNoteLotDto> Lots);
+public sealed record SalesDeliveryNoteDetail(SalesDeliveryNoteHeaderDto Header, IReadOnlyList<SalesDeliveryNoteLineDto> Lines, IReadOnlyList<SalesDeliveryNoteLotDto> Lots);
 
 /// <summary>Starea avizului dupa validare sau stornare, cu avertizarile care nu blocheaza (creditul in avertizare).</summary>
-public sealed record DeliveryNoteState(long Id, string? Number, DeliveryNoteStatus Status, byte[] RowVersion, IReadOnlyList<string> Warnings);
+public sealed record DeliveryNoteState(long Id, string? Number, SalesDeliveryNoteStatus Status, byte[] RowVersion, IReadOnlyList<string> Warnings);
 
 // ---------- Ce citeste si scrie aplicatia ----------
 
@@ -103,9 +103,9 @@ public interface IDeliveryNoteStore
 
     Task<DeliveryNoteWritten> SaveAsync(int companyId, DeliveryNoteSave save, int userId, CancellationToken ct);
 
-    Task<DeliveryNoteDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct);
+    Task<SalesDeliveryNoteDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct);
 
-    Task<IReadOnlyList<DeliveryNoteRow>> ListAsync(int companyId, GetDeliveryNotes query, int userId, DateOnly today, CancellationToken ct);
+    Task<IReadOnlyList<SalesDeliveryNoteRow>> ListAsync(int companyId, GetDeliveryNotes query, int userId, DateOnly today, CancellationToken ct);
 
     Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct);
 
@@ -117,7 +117,7 @@ public interface IDeliveryNoteStore
     Task<DeliveryReversalWritten> ReverseAsync(int companyId, DeliveryReversalSave save, int userId, CancellationToken ct);
 
     /// <summary>Avizul acoperit integral de stornari trece in Stornat; intoarce starea lui.</summary>
-    Task<DeliveryNoteStatus> MarkReversedAsync(int companyId, long id, int userId, CancellationToken ct);
+    Task<SalesDeliveryNoteStatus> MarkReversedAsync(int companyId, long id, int userId, CancellationToken ct);
 
     /// <summary>Comenzile fara rest devin Inchise, cele inchise cu rest primit inapoi redevin Confirmate; intoarce comenzile schimbate.</summary>
     Task<IReadOnlyList<(long Id, SalesOrderStatus Status)>> SyncOrdersAsync(int companyId, IReadOnlyCollection<long> orderIds, int userId, CancellationToken ct);
@@ -148,13 +148,13 @@ public sealed record DeliveryReceiptLine(long LineId, decimal ReceivedQtyBase, i
 
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.DeliveryNoteView)]
-public sealed record GetDeliveryNotes(DeliveryNoteStatus? Status = null, int? PartnerId = null, long? SalesOrderId = null, string? Search = null,
+public sealed record GetDeliveryNotes(SalesDeliveryNoteStatus? Status = null, int? PartnerId = null, long? SalesOrderId = null, string? Search = null,
     long? DeliveryOrderId = null, long? DeliveryPlanId = null)
-    : IQuery<IReadOnlyList<DeliveryNoteRow>>;
+    : IQuery<IReadOnlyList<SalesDeliveryNoteRow>>;
 
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.DeliveryNoteView)]
-public sealed record GetDeliveryNote(long Id) : IQuery<DeliveryNoteDetail>;
+public sealed record GetDeliveryNote(long Id) : IQuery<SalesDeliveryNoteDetail>;
 
 /// <summary>
 /// Avizul din comanda (AV-CV, V4 4.4): asistentul alege liniile comenzilor confirmate ale unui client si cantitatile in UM de baza (restul DELIVER, cu
@@ -168,14 +168,14 @@ public sealed record GenerateDeliveryNote(int TransactionTypeId, IReadOnlyList<G
     : GenerateFromSourcesCommand<SalesDocumentSaved>(TransactionTypeId, Picks);
 
 /// <summary>Un lot ales in ciorna (optional; fara loturi, Stocurile propun FEFO la validare).</summary>
-public sealed record DeliveryNoteLotInput(int? LotId, int? SerialId, string? LotCode, DateOnly? ExpiryDate, decimal QtyBase);
+public sealed record SalesDeliveryNoteLotInput(int? LotId, int? SerialId, string? LotCode, DateOnly? ExpiryDate, decimal QtyBase);
 
 /// <summary>
 /// O linie de aviz: din comanda (SalesOrderLineId; cantitatea in UM-ul liniei comenzii, pretul copiat) sau manuala (varianta, UM-ul, cantitatea, pretul din
 /// motorul de pret sau suprascris cu Sales.Price.Override, discountul).
 /// </summary>
-public sealed record DeliveryNoteLineInput(long? SalesOrderLineId, int ItemVariantId, int? UomId, decimal Qty, decimal? UnitPrice, decimal? DiscountPct,
-    string? CustomerItemCode, IReadOnlyList<DeliveryNoteLotInput>? Lots);
+public sealed record SalesDeliveryNoteLineInput(long? SalesOrderLineId, int ItemVariantId, int? UomId, decimal Qty, decimal? UnitPrice, decimal? DiscountPct,
+    string? CustomerItemCode, IReadOnlyList<SalesDeliveryNoteLotInput>? Lots);
 
 /// <summary>
 /// Salveaza ciorna avizului (Id gol = aviz nou; fara comanda cere tranzactia AV-MAN). Liniile se rescriu; cele din comanda isi refac legaturile DELIVER in
@@ -187,7 +187,7 @@ public sealed record DeliveryNoteLineInput(long? SalesOrderLineId, int ItemVaria
 public sealed record SaveDeliveryNote(long? Id, int? TransactionTypeId, DateOnly DocDate, int PartnerId, int? DeliveryPointId, int? WarehouseId,
     string? CurrencyCode, string? CustomerOrderRef, int? ShippingMethodId, int? CarrierPartnerId, string? VehicleNo, string? TrailerNo, string? DriverName,
     string? DelegateName, string? DelegateIdDocument, short? PackagesCount, decimal? NetWeightKg, decimal? GrossWeightKg, bool PrintValues,
-    string? NoteToCustomer, IReadOnlyList<DeliveryNoteLineInput> Lines, byte[]? RowVersion, int? ConsignmentWarehouseId = null)
+    string? NoteToCustomer, IReadOnlyList<SalesDeliveryNoteLineInput> Lines, byte[]? RowVersion, int? ConsignmentWarehouseId = null)
     : ICommand<SalesDocumentSaved>;
 
 /// <summary>

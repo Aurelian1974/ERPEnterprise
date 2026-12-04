@@ -14881,6 +14881,9 @@ export interface components {
         ConsignmentStockDto: {
             /** Format: int32 */
             itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            uomCode: string;
             /** Format: double */
             onHandQtyBase: number;
             /** Format: double */
@@ -15964,7 +15967,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             number: null | string;
-            status: components["schemas"]["DeliveryNoteStatus"];
+            status: components["schemas"]["SalesDeliveryNoteStatus"];
             /** Format: byte */
             rowVersion: string;
             warnings: string[];
@@ -16193,7 +16196,7 @@ export interface components {
             deliveryPlanStopId: null | number;
             /** Format: int32 */
             partnerId: number;
-            status: components["schemas"]["DeliveryNoteStatus"];
+            status: components["schemas"]["SalesDeliveryNoteStatus"];
             /** Format: double */
             grossWeightKg: number;
             /** Format: double */
@@ -24551,6 +24554,268 @@ export interface components {
             /** Format: uint8 */
             level: number;
         };
+        SalesDeliveryNoteDetail: {
+            header: components["schemas"]["SalesDeliveryNoteHeaderDto"];
+            lines: components["schemas"]["SalesDeliveryNoteLineDto"][];
+            lots: components["schemas"]["SalesDeliveryNoteLotDto"][];
+        };
+        SalesDeliveryNoteHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            behavior: string;
+            isInvoiceDelivery: boolean;
+            isReversal: boolean;
+            /** Format: int64 */
+            reversalOfId: null | number;
+            reversalOfNumber: null | string;
+            /** Format: int32 */
+            reasonId: null | number;
+            reasonNote: null | string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            /** Format: int32 */
+            payerPartnerId: null | number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            depotId: null | number;
+            customerOrderRef: null | string;
+            currencyCode: string;
+            /** Format: double */
+            exchangeRate: number;
+            /** Format: int32 */
+            shippingMethodId: null | number;
+            /** Format: int32 */
+            carrierPartnerId: null | number;
+            vehicleNo: null | string;
+            trailerNo: null | string;
+            driverName: null | string;
+            delegateName: null | string;
+            delegateIdDocument: null | string;
+            /** Format: date-time */
+            dispatchAt: null | string;
+            /** Format: int16 */
+            packagesCount: null | number;
+            /** Format: double */
+            netWeightKg: number;
+            /** Format: double */
+            grossWeightKg: number;
+            /** Format: uint8 */
+            eTransportStatus: number;
+            uit: null | string;
+            /** Format: date */
+            uitValidUntil: null | string;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            vatAmount: number;
+            /** Format: double */
+            totalAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            /** Format: double */
+            totalAmountRon: number;
+            /** Format: double */
+            costAmountRon: number;
+            printValues: boolean;
+            status: components["schemas"]["SalesDeliveryNoteStatus"];
+            noteToCustomer: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            createdByName: string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int64 */
+            deliveryOrderId: null | number;
+            deliveryOrderNumber: null | string;
+            /** Format: int32 */
+            consignmentWarehouseId: null | number;
+            /** Format: int64 */
+            deliveryPlanId: null | number;
+            deliveryPlanNumber: null | string;
+            /** Format: date-time */
+            deliveredAt: null | string;
+            receivedByName: null | string;
+            /** Format: int32 */
+            podAttachmentId: null | number;
+            /** Format: date-time */
+            confirmedAt: null | string;
+            destinationCountryCode: null | string;
+            isConsignment?: boolean;
+        };
+        SalesDeliveryNoteLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNo: number;
+            /** Format: int64 */
+            salesOrderLineId: null | number;
+            /** Format: int64 */
+            salesOrderId: null | number;
+            salesOrderNumber: null | string;
+            /** Format: int64 */
+            reversalOfLineId: null | number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            isStockable: boolean;
+            /** Format: int32 */
+            uomId: number;
+            uomCode: string;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: double */
+            listPrice: null | number;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            discountPct: number;
+            /** Format: int32 */
+            vatRateId: number;
+            /** Format: double */
+            vatPercent: number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            vatAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            /** Format: double */
+            unitCostRon: null | number;
+            /** Format: double */
+            costAmountRon: null | number;
+            customerItemCode: null | string;
+            /** Format: int16 */
+            minShelfLifeDays: null | number;
+            /** Format: double */
+            reversedQtyBase: number;
+            /** Format: double */
+            invoicedQtyBase: number;
+            /** Format: int64 */
+            deliveryOrderLineId: null | number;
+            /** Format: double */
+            receivedQtyBase: null | number;
+            /** Format: int32 */
+            receiveDifferenceReasonId: null | number;
+            /** Format: double */
+            pendingReversalQtyBase: number;
+            /** Format: double */
+            unitGrossWeightKg: number;
+            /** Format: double */
+            unitNetWeightKg: number;
+            cnCode: null | string;
+            /** Format: double */
+            reversibleQtyBase?: number;
+        };
+        SalesDeliveryNoteLineInput: {
+            /** Format: int64 */
+            salesOrderLineId: null | number;
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            uomId: null | number;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            unitPrice: null | number;
+            /** Format: double */
+            discountPct: null | number;
+            customerItemCode: null | string;
+            lots: null | components["schemas"]["SalesDeliveryNoteLotInput"][];
+        };
+        SalesDeliveryNoteLotDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int32 */
+            lotId: null | number;
+            /** Format: int32 */
+            serialId: null | number;
+            lotCode: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: int64 */
+            reversalOfLotId: null | number;
+            /** Format: int64 */
+            stockMovementId: null | number;
+            /** Format: double */
+            unitCostRon: null | number;
+            /** Format: double */
+            costAmountRon: null | number;
+            /** Format: double */
+            reversedQtyBase: number;
+            /** Format: int64 */
+            deliveryOrderPickId: null | number;
+        };
+        SalesDeliveryNoteLotInput: {
+            /** Format: int32 */
+            lotId: null | number;
+            /** Format: int32 */
+            serialId: null | number;
+            lotCode: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: double */
+            qtyBase: number;
+        };
+        SalesDeliveryNoteRow: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            transactionCode: string;
+            isReversal: boolean;
+            /** Format: int64 */
+            reversalOfId: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            warehouseId: number;
+            currencyCode: string;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            totalAmount: number;
+            /** Format: double */
+            totalAmountRon: number;
+            status: components["schemas"]["SalesDeliveryNoteStatus"];
+            /** Format: uint8 */
+            eTransportStatus: number;
+            uit: null | string;
+            /** Format: int64 */
+            deliveryOrderId: null | number;
+            /** Format: int64 */
+            deliveryPlanId: null | number;
+            isConsignment: boolean;
+            /** Format: date-time */
+            deliveredAt: null | string;
+        };
+        SalesDeliveryNoteStatus: number;
         SalesDeliverySettingsDto: {
             /** Format: uint8 */
             pickingDocument: number;
@@ -25637,7 +25902,7 @@ export interface components {
             grossWeightKg: null | number;
             printValues: boolean;
             noteToCustomer: null | string;
-            lines: components["schemas"]["DeliveryNoteLineInput"][];
+            lines: components["schemas"]["SalesDeliveryNoteLineInput"][];
             /** Format: byte */
             rowVersion: null | string;
             /** Format: int32 */
@@ -76621,7 +76886,7 @@ export interface operations {
     GetDeliveryNotes: {
         parameters: {
             query?: {
-                status?: components["schemas"]["DeliveryNoteStatus"];
+                status?: components["schemas"]["SalesDeliveryNoteStatus"];
                 partnerId?: number;
                 salesOrderId?: number;
                 search?: string;
@@ -76640,7 +76905,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeliveryNoteRow"][];
+                    "application/json": components["schemas"]["SalesDeliveryNoteRow"][];
                 };
             };
             /** @description Forbidden */
@@ -76731,7 +76996,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeliveryNoteDetail"];
+                    "application/json": components["schemas"]["SalesDeliveryNoteDetail"];
                 };
             };
             /** @description Not Found */

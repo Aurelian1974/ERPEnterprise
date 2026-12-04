@@ -34,7 +34,7 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
         return new DeliveryNoteWritten(saved.Id, saved.RowVersion, lines);
     }
 
-    public async Task<DeliveryNoteDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
+    public async Task<SalesDeliveryNoteDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryNote_Get",
             new { CompanyId = companyId, Id = id, UserId = userId, Today = Day(today) }, ct)).ConfigureAwait(false);
@@ -44,34 +44,34 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
             return null;
         }
 
-        var header = new DeliveryNoteHeaderDto(h.Id, h.Number, Of(h.DocDate), h.TransactionTypeId, h.TransactionCode, h.Behavior, h.IsInvoiceDelivery,
+        var header = new SalesDeliveryNoteHeaderDto(h.Id, h.Number, Of(h.DocDate), h.TransactionTypeId, h.TransactionCode, h.Behavior, h.IsInvoiceDelivery,
             h.IsReversal, h.ReversalOfId, h.ReversalOfNumber, h.ReasonId, h.ReasonNote, h.PartnerId, h.PartnerName, h.DeliveryPointId, h.PayerPartnerId,
             h.WarehouseId, h.DepotId, h.CustomerOrderRef, h.CurrencyCode.Trim(), h.ExchangeRate, h.ShippingMethodId, h.CarrierPartnerId, h.VehicleNo,
             h.TrailerNo, h.DriverName, h.DelegateName, h.DelegateIdDocument, h.DispatchAt, h.PackagesCount, h.NetWeightKg, h.GrossWeightKg,
             h.ETransportStatus, h.Uit, Dates.Of(h.UitValidUntil), h.NetAmount, h.VatAmount, h.TotalAmount, h.NetAmountRon, h.VatAmountRon, h.TotalAmountRon,
-            h.CostAmountRon, h.PrintValues, (DeliveryNoteStatus)h.Status, h.NoteToCustomer, h.CreatedAt, h.CreatedBy, h.CreatedByName, h.ValidatedAt,
+            h.CostAmountRon, h.PrintValues, (SalesDeliveryNoteStatus)h.Status, h.NoteToCustomer, h.CreatedAt, h.CreatedBy, h.CreatedByName, h.ValidatedAt,
             h.RowVersion, h.DeliveryOrderId, h.DeliveryOrderNumber, h.ConsignmentWarehouseId, h.DeliveryPlanId, h.DeliveryPlanNumber, h.DeliveredAt,
             h.ReceivedByName, h.PodAttachmentId, h.ConfirmedAt, h.DestinationCountryCode?.Trim());
-        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new DeliveryNoteLineDto(l.Id, l.LineNo, l.SalesOrderLineId,
+        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new SalesDeliveryNoteLineDto(l.Id, l.LineNo, l.SalesOrderLineId,
             l.SalesOrderId, l.SalesOrderNumber, l.ReversalOfLineId, l.ItemVariantId, l.VariantCode, l.VariantName, l.IsStockable, l.UomId, l.UomCode, l.Qty,
             l.QtyBase, l.ListPrice, l.UnitPrice, l.DiscountPct, l.VatRateId, l.VatPercent, l.NetAmount, l.VatAmount, l.NetAmountRon, l.VatAmountRon,
             l.UnitCostRon, l.CostAmountRon, l.CustomerItemCode, l.MinShelfLifeDays, l.ReversedQtyBase, l.InvoicedQtyBase, l.DeliveryOrderLineId,
             l.ReceivedQtyBase, l.ReceiveDifferenceReasonId, l.PendingReversalQtyBase, l.UnitGrossWeightKg, l.UnitNetWeightKg, l.CnCode)).ToList();
-        var lots = (await grid.ReadAsync<LotRow>().ConfigureAwait(false)).Select(t => new DeliveryNoteLotDto(t.Id, t.LineId, t.LotId, t.SerialId, t.LotCode,
+        var lots = (await grid.ReadAsync<LotRow>().ConfigureAwait(false)).Select(t => new SalesDeliveryNoteLotDto(t.Id, t.LineId, t.LotId, t.SerialId, t.LotCode,
             Dates.Of(t.ExpiryDate), t.QtyBase, t.ReversalOfLotId, t.StockMovementId, t.UnitCostRon, t.CostAmountRon, t.ReversedQtyBase,
             t.DeliveryOrderPickId)).ToList();
-        return new DeliveryNoteDetail(header, lines, lots);
+        return new SalesDeliveryNoteDetail(header, lines, lots);
     }
 
-    public async Task<IReadOnlyList<DeliveryNoteRow>> ListAsync(int companyId, GetDeliveryNotes query, int userId, DateOnly today, CancellationToken ct)
+    public async Task<IReadOnlyList<SalesDeliveryNoteRow>> ListAsync(int companyId, GetDeliveryNotes query, int userId, DateOnly today, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return [.. (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_DeliveryNote_List", new
         {
             CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId, query.SalesOrderId,
             Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(), query.DeliveryOrderId, query.DeliveryPlanId,
-        }, ct)).ConfigureAwait(false)).Select(r => new DeliveryNoteRow(r.Id, r.Number, Of(r.DocDate), r.TransactionCode, r.IsReversal, r.ReversalOfId,
-            r.PartnerId, r.PartnerName, r.WarehouseId, r.CurrencyCode.Trim(), r.NetAmount, r.TotalAmount, r.TotalAmountRon, (DeliveryNoteStatus)r.Status,
+        }, ct)).ConfigureAwait(false)).Select(r => new SalesDeliveryNoteRow(r.Id, r.Number, Of(r.DocDate), r.TransactionCode, r.IsReversal, r.ReversalOfId,
+            r.PartnerId, r.PartnerName, r.WarehouseId, r.CurrencyCode.Trim(), r.NetAmount, r.TotalAmount, r.TotalAmountRon, (SalesDeliveryNoteStatus)r.Status,
             r.ETransportStatus, r.Uit, r.DeliveryOrderId, r.DeliveryPlanId, r.IsConsignment, r.DeliveredAt))];
     }
 
@@ -102,8 +102,8 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
         return new DeliveryReversalWritten(saved.Id, saved.RowVersion, lines, lots);
     }
 
-    public async Task<DeliveryNoteStatus> MarkReversedAsync(int companyId, long id, int userId, CancellationToken ct) =>
-        (DeliveryNoteStatus)await session.Connection.QuerySingleAsync<byte>(Command("sales.usp_DeliveryNote_MarkReversed",
+    public async Task<SalesDeliveryNoteStatus> MarkReversedAsync(int companyId, long id, int userId, CancellationToken ct) =>
+        (SalesDeliveryNoteStatus)await session.Connection.QuerySingleAsync<byte>(Command("sales.usp_DeliveryNote_MarkReversed",
             new { CompanyId = companyId, Id = id, UserId = userId }, ct)).ConfigureAwait(false);
 
     public async Task<IReadOnlyList<(long Id, SalesOrderStatus Status)>> SyncOrdersAsync(int companyId, IReadOnlyCollection<long> orderIds, int userId,

@@ -142,7 +142,7 @@ internal sealed class ConfirmDeliveryNoteHandler(IDeliveryNoteStore store, Deliv
             CompanyId = companyId, CorrelationId = context.CorrelationId,
         }, cancellationToken).ConfigureAwait(false);
         audit.Describe("Sales.DeliveryNote", request.Id, new { request.DeliveredAt, Refused = refused.Count, Reversal = reversalId });
-        return new DeliveryNoteState(request.Id, note.Header.Number, DeliveryNoteStatus.Delivered, rowVersion,
+        return new DeliveryNoteState(request.Id, note.Header.Number, SalesDeliveryNoteStatus.Delivered, rowVersion,
             reversalId is null ? [] : [$"Stornarea refuzului a fost creată în ciornă; validați-o când marfa ajunge înapoi în depozit."]);
     }
 }

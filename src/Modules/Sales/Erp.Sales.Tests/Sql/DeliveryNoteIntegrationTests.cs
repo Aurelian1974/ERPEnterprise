@@ -102,7 +102,7 @@ public sealed class DeliveryNoteIntegrationTests(SalesDatabase database) : Sales
         // Ciorna din comanda: 2.520 din 3.000, cu pretul si TVA-ul copiate proportional.
         var draft = await Send(new GenerateDeliveryNote(await Transaction("AV-CV"), [Pick(order, 2520m)]));
         var note = await Send(new GetDeliveryNote(draft.Id));
-        Assert.Equal((DeliveryNoteStatus.Draft, (string?)null, 25200m), (note.Header.Status, note.Header.Number, note.Header.NetAmount));
+        Assert.Equal((SalesDeliveryNoteStatus.Draft, (string?)null, 25200m), (note.Header.Status, note.Header.Number, note.Header.NetAmount));
         Assert.Equal(Math.Round(line.VatAmount * 0.84m, 2), note.Header.VatAmount);
         Assert.Equal(2520m, (await Send(new GetSalesOrder(order.Header.Id))).Lines[0].DraftDeliveryQtyBase);
 
@@ -110,7 +110,7 @@ public sealed class DeliveryNoteIntegrationTests(SalesDatabase database) : Sales
         var validated = await Send(new ValidateDeliveryNote(draft.Id, draft.RowVersion));
         Assert.StartsWith("AV", validated.Number);
         note = await Send(new GetDeliveryNote(draft.Id));
-        Assert.Equal(DeliveryNoteStatus.Validated, note.Header.Status);
+        Assert.Equal(SalesDeliveryNoteStatus.Validated, note.Header.Status);
         Assert.Equal([(9101, 2000m), (9102, 520m)], note.Lots.Select(t => (t.LotId ?? 0, t.QtyBase)));
         var posting = FakeStockLedger.Postings[draft.Id];
         Assert.All(posting.Lines, l => Assert.Equal(("ISSUE_SALE", (long?)line.Id), (l.MovementTypeCode, l.ConsumesReservationOfSourceLineId)));
@@ -156,7 +156,7 @@ public sealed class DeliveryNoteIntegrationTests(SalesDatabase database) : Sales
         var reversal = await Send(new ReverseDeliveryNote(await Transaction("AV-STO"),
             [new GenerationPick(SalesDocumentTypes.DeliveryNote, note.Header.Id, noteLine.Id, 24m, null, null)], reasonId, "Refuz la livrare"));
         var reversed = await Send(new GetDeliveryNote(reversal.Id));
-        Assert.Equal((true, note.Header.Id, DeliveryNoteStatus.Validated), (reversed.Header.IsReversal, reversed.Header.ReversalOfId, reversed.Header.Status));
+        Assert.Equal((true, note.Header.Id, SalesDeliveryNoteStatus.Validated), (reversed.Header.IsReversal, reversed.Header.ReversalOfId, reversed.Header.Status));
         Assert.Equal(96m, reversed.Header.NetAmount);
         var back = Assert.Single(FakeStockLedger.Postings[reversal.Id].Lines);
         Assert.Equal(("RETURN_FROM_CUSTOMER", 24m, (decimal?)1.21m), (back.MovementTypeCode, back.QtyBase, back.InboundUnitCost));
@@ -165,7 +165,7 @@ public sealed class DeliveryNoteIntegrationTests(SalesDatabase database) : Sales
         Assert.Equal((SalesOrderStatus.Confirmed, 276m, 24m, 24m), (reopened.Header.Status, reopened.Lines[0].DeliveredQtyBase, reopened.Lines[0].ReversedQtyBase,
             reopened.Lines[0].OpenQtyBase));
         Assert.Equal(24m, FakeStockLedger.Open(line.Id));
-        Assert.Equal(DeliveryNoteStatus.Validated, (await Send(new GetDeliveryNote(note.Header.Id))).Header.Status);
+        Assert.Equal(SalesDeliveryNoteStatus.Validated, (await Send(new GetDeliveryNote(note.Header.Id))).Header.Status);
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%AvizStornat%' AND Payload LIKE '%' + @N + '%'",
             new { N = reversal.Number }));
 
@@ -198,7 +198,7 @@ public sealed class DeliveryNoteIntegrationTests(SalesDatabase database) : Sales
         var note = await Send(new GetDeliveryNote(delivered.Id));
         await Send(new ReverseDeliveryNote(await Transaction("AV-STO"),
             [new GenerationPick(SalesDocumentTypes.DeliveryNote, note.Header.Id, note.Lines[0].Id, 100m, null, null)], await Reason(7)));
-        Assert.Equal(DeliveryNoteStatus.Reversed, (await Send(new GetDeliveryNote(note.Header.Id))).Header.Status);
+        Assert.Equal(SalesDeliveryNoteStatus.Reversed, (await Send(new GetDeliveryNote(note.Header.Id))).Header.Status);
         var reopened = await Send(new GetSalesOrder(order.Header.Id));
         Assert.Equal((SalesOrderStatus.Confirmed, 0m, 100m), (reopened.Header.Status, reopened.Lines[0].DeliveredQtyBase, reopened.Lines[0].OpenQtyBase));
         Assert.Equal(100m, FakeStockLedger.Open(order.Lines[0].Id));
@@ -279,14 +279,14 @@ public sealed class DeliveryNoteIntegrationTests(SalesDatabase database) : Sales
             new { C = Database.CompanyId, L = c.ListId });
         var shipping = await Query<int>("SELECT Id FROM sales.ShippingMethod WHERE Code = N'PROPRIU'");
         var saved = await Send(new SaveDeliveryNote(null, null, Today, partner, null, warehouse, "RON", null, shipping, null, null, null, null, null, null, null,
-            null, null, true, null, [new DeliveryNoteLineInput(null, c.Variant, null, 12m, null, null, null, null)], null));
+            null, null, true, null, [new SalesDeliveryNoteLineInput(null, c.Variant, null, 12m, null, null, null, null)], null));
         var note = await Send(new GetDeliveryNote(saved.Id));
         Assert.Equal(("AV-MAN", 84m), (note.Header.TransactionCode, note.Header.NetAmount));
 
         // Transportul propriu cere vehiculul si soferul (52355); cu ele, validarea iese din stoc fara consum de rezervare.
         Assert.Equal("SALES_DN_TRANSPORT_DATA", await Error(() => Send(new ValidateDeliveryNote(saved.Id, saved.RowVersion))));
         var withVehicle = await Send(new SaveDeliveryNote(saved.Id, null, Today, partner, null, warehouse, "RON", null, shipping, null, "cj 07 exd", null,
-            "Ion Șofer", null, null, null, null, null, true, null, [new DeliveryNoteLineInput(null, c.Variant, null, 12m, null, null, null, null)],
+            "Ion Șofer", null, null, null, null, null, true, null, [new SalesDeliveryNoteLineInput(null, c.Variant, null, 12m, null, null, null, null)],
             saved.RowVersion));
         var validated = await Send(new ValidateDeliveryNote(saved.Id, withVehicle.RowVersion));
         Assert.Equal("CJ 07 EXD", (await Send(new GetDeliveryNote(saved.Id))).Header.VehicleNo);

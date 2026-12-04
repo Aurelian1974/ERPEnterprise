@@ -135,9 +135,19 @@ public sealed class SalesDatabase(SqlServerFixture sql) : IAsyncLifetime
 }
 
 /// <summary>Trimiterea cererilor prin pipeline-ul comun (licenta, permisiuni, validare, tranzactie, audit), ca in Erp.Host.</summary>
-public abstract class SalesTestBase(SalesDatabase database)
+public abstract class SalesTestBase
 {
-    protected SalesDatabase Database { get; } = database;
+    /// <summary>
+    /// Fiecare clasa are baza ei, deci Id-urile liniilor se repeta intre clase; starea statica a registrului simulat (rezervari, consum, miscari) se
+    /// goleste la fiecare test (testele SQL ruleaza secvential, in aceeasi colectie), ca un consum ramas din alta baza sa nu schimbe rezervarea.
+    /// </summary>
+    protected SalesTestBase(SalesDatabase database)
+    {
+        Database = database;
+        FakeStockLedger.Reset();
+    }
+
+    protected SalesDatabase Database { get; }
 
     protected static CancellationToken Ct => TestContext.Current.CancellationToken;
 
