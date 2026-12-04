@@ -20,7 +20,6 @@ namespace Erp.Setup.Tests.Sql;
 [Trait("Category", "Integration")]
 public sealed class UpgradeIntegrationTests(SqlServerFixture sql) : IDisposable
 {
-    private const string BackupFolder = "/var/opt/mssql/data/erp-upgrade-it";
     private const string GoodMigration = "migrations/core/2099.01.001_Add_UpgradeProbe.sql";
     private const string DefectiveMigration = "migrations/core/2099.01.002_Defect.sql";
 
@@ -32,6 +31,8 @@ public sealed class UpgradeIntegrationTests(SqlServerFixture sql) : IDisposable
     private readonly RecordingReporter reporter = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private string BackupFolder => sql.DataFolder("erp-upgrade-it");
 
     private ILogger Log => new LoggerConfiguration().MinimumLevel.Debug().WriteTo.Sink(logSink).CreateLogger();
 

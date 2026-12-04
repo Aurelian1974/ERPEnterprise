@@ -33,8 +33,8 @@ public sealed class SqlServerProbeIntegrationTests(SqlServerFixture sql)
 
             var request = CheckFixtures.Request(license) with
             {
-                Sql = new SqlRequest(sql.Server, database, "/var/opt/mssql/data", "/var/opt/mssql/data", AppIdentity.VirtualAccounts, null),
-                Backup = CheckFixtures.Request(license).Backup with { Folder = "/var/opt/mssql/data/erp-backup-check" },
+                Sql = new SqlRequest(sql.Server, database, sql.DataFolder(), sql.DataFolder(), AppIdentity.VirtualAccounts, null),
+                Backup = CheckFixtures.Request(license).Backup with { Folder = sql.DataFolder("erp-backup-check") },
             };
             var target = CheckTarget.From(request, CheckMode.Install) with { Sql = sql.Target(database) };
             var checker = new RequirementsChecker(new FakeWindowsProbe { MachineName = machine }, sql.Connector(login, password), new FakeNetwork(),
@@ -57,7 +57,7 @@ public sealed class SqlServerProbeIntegrationTests(SqlServerFixture sql)
         var info = await probe.GetServerInfoAsync(Ct);
 
         Assert.True(info.MajorVersion >= 16);
-        Assert.Equal("SQL_Latin1_General_CP1_CI_AS", info.Collation);
+        Assert.Equal(sql.ServerCollation(), info.Collation);
         Assert.True(info.IsSysadmin);
         Assert.False(string.IsNullOrEmpty(info.MachineName));
         Assert.True((DateTime.UtcNow - info.UtcNow).Duration() < TimeSpan.FromMinutes(2));
@@ -81,10 +81,10 @@ public sealed class SqlServerProbeIntegrationTests(SqlServerFixture sql)
     {
         var report = await RunChecker("ERP_IT_NEW");
 
-        // Certificatul SQL din container e autosemnat: conexiunea e criptata, dar serverul nu e verificat (C-10, avertisment).
+        // Certificatul SQL de test e autosemnat: conexiunea e criptata, dar serverul nu e verificat (C-10, avertisment).
         Assert.Equal(CheckStatus.Warning, Result(report, "C-10").Status);
         Assert.True(report.TrustServerCertificate);
-        Assert.Equal(CheckStatus.Warning, Result(report, "C-11").Status); // imaginea ruleaza Developer
+        Assert.Equal(CheckStatus.Warning, Result(report, "C-11").Status); // serverele de test ruleaza Developer
         Assert.Equal(CheckStatus.Passed, Result(report, "C-12").Status);
         Assert.Equal(CheckStatus.Passed, Result(report, "C-14").Status);
         Assert.Equal(CheckStatus.Passed, Result(report, "C-15").Status);
@@ -92,7 +92,7 @@ public sealed class SqlServerProbeIntegrationTests(SqlServerFixture sql)
         Assert.Equal(CheckStatus.Passed, Result(report, "C-18").Status);
         Assert.Equal(CheckStatus.Passed, Result(report, "C-20").Status);
         Assert.False(report.SqlIsRemote);
-        Assert.Equal("/var/opt/mssql/data/erp-backup-check", report.BackupFolder);
+        Assert.Equal(sql.DataFolder("erp-backup-check"), report.BackupFolder);
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public sealed class SqlServerProbeIntegrationTests(SqlServerFixture sql)
     public async Task Folders_are_created_by_the_SQL_Server_account_and_database_info_is_read()
     {
         await using var probe = await ConnectAsSa();
-        var created = $"/var/opt/mssql/data/erp-it-{Guid.NewGuid():N}/FULL";
+        var created = sql.DataFolder($"erp-it-{Guid.NewGuid():N}/FULL");
 
         await probe.CreateDirectoryAsync(created, Ct);
         await probe.CreateDirectoryAsync(created, Ct);

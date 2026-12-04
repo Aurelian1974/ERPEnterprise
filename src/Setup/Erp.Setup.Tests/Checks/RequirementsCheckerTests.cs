@@ -194,6 +194,10 @@ public sealed class RequirementsCheckerTests : IDisposable
         sql.Info = sql.Info with { MajorVersion = 16, Edition = "Developer Edition (64-bit)" };
         Assert.Equal(CheckStatus.Warning, Result(await Run(), "C-11").Status);
 
+        // SQL Server 2025 numeste editiile de dezvoltare „Enterprise Developer” si „Standard Developer”.
+        sql.Info = sql.Info with { MajorVersion = 17, Edition = "Enterprise Developer Edition (64-bit)" };
+        Assert.Equal(CheckStatus.Warning, Result(await Run(), "C-11").Status);
+
         sql.Info = sql.Info with { Edition = "Express Edition (64-bit)" };
         var express = await Run();
         Assert.Equal(CheckStatus.Warning, Result(express, "C-11").Status);

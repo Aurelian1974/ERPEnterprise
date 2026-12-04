@@ -13,7 +13,6 @@ namespace Erp.Setup.Tests.Sql;
 [Trait("Criteriu", "08-IA-15")]
 public sealed class AgentJobIntegrationTests(SqlServerFixture sql)
 {
-    private const string BackupRoot = "/var/opt/mssql/data/erp-backup-it";
     private static readonly TimeSpan Poll = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
@@ -21,8 +20,8 @@ public sealed class AgentJobIntegrationTests(SqlServerFixture sql)
 
     private SqlOperator Operator() => sql.Operator();
 
-    private static BackupSettings Settings(string database) =>
-        new(database, BackupRoot, new TimeOnly(1, 0), 15, 14, DayOfWeek.Sunday, new TimeOnly(3, 0));
+    private BackupSettings Settings(string database) =>
+        new(database, sql.DataFolder("erp-backup-it"), new TimeOnly(1, 0), 15, 14, DayOfWeek.Sunday, new TimeOnly(3, 0));
 
     private async Task Deploy(string database, string instance)
     {

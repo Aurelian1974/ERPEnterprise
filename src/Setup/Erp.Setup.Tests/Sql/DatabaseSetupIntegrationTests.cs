@@ -120,10 +120,12 @@ public sealed class DatabaseSetupIntegrationTests(SqlServerFixture sql)
     [Trait("Criteriu", "08-IA-03")]
     public async Task Leftover_data_file_is_not_overwritten()
     {
-        await sql.ExecuteAsync("""
+        // Pe un server existent baza ramasa din rularea anterioara se sterge intai.
+        await sql.DropTestDatabaseAsync("ERP_IT_OWNER");
+        await sql.ExecuteAsync($"""
             CREATE DATABASE [ERP_IT_OWNER]
-            ON PRIMARY (NAME = N'owner_data', FILENAME = N'/var/opt/mssql/data/ERP_IT_FILES.mdf')
-            LOG ON (NAME = N'owner_log', FILENAME = N'/var/opt/mssql/data/ERP_IT_OWNER_log.ldf');
+            ON PRIMARY (NAME = N'owner_data', FILENAME = N'{sql.DataFolder("ERP_IT_FILES.mdf")}')
+            LOG ON (NAME = N'owner_log', FILENAME = N'{sql.DataFolder("ERP_IT_OWNER_log.ldf")}');
             """);
 
         var ex = await Assert.ThrowsAsync<SqlSetupException>(() => new DatabaseCreator(Operator()).CreateAsync(Options("ERP_IT_FILES"), Ct));

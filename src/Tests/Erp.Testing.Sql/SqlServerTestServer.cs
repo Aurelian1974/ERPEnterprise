@@ -28,8 +28,9 @@ public static class TestPaths
 /// <summary>
 /// SQL Server 2022 real in container, cu collation-ul implicit al serverului SQL_Latin1_General_CP1_CI_AS (TST-09).
 /// Fiecare proiect de teste il foloseste printr-un fixture de colectie propriu (xUnit cere fixture-ul in assembly-ul testelor).
-/// Optional, pentru masinile fara Docker si numai pentru testele de modul (nu Erp.Setup.Tests, care creeaza login-uri si joburi):
-/// ERP_TEST_SQL_SERVER = un SQL Server existent, cu autentificare Windows; bazele de test (doar ERP_IT_*) se recreeaza la fiecare rulare.
+/// Optional, pentru masinile fara Docker: ERP_TEST_SQL_SERVER = un SQL Server existent (Windows sau Linux, orice colatie a serverului),
+/// operatorul cu autentificare Windows si sysadmin; bazele de test (doar ERP_IT_*) se recreeaza la fiecare rulare. Erp.Setup.Tests
+/// creeaza si login-uri SQL (erp_it_*) si joburi SQL Agent, deci serverul cere autentificarea mixta si SQL Agent pornit.
 /// </summary>
 public class SqlServerTestServer
 {
@@ -42,6 +43,9 @@ public class SqlServerTestServer
     public string Server { get; private set; } = string.Empty;
 
     public string? SaPassword { get; private set; }
+
+    /// <summary>Serverul vine din ERP_TEST_SQL_SERVER, nu din container.</summary>
+    public bool IsExternal => externalServer is not null;
 
     public async Task StartAsync()
     {
@@ -85,11 +89,12 @@ public class SqlServerTestServer
 
     /// <summary>
     /// Installer-ul foloseste doar Windows authentication (08, D3); containerul Linux nu o are, deci testele inlocuiesc
-    /// autentificarea cu un login SQL. Pe un server extern (ERP_TEST_SQL_SERVER) ramane Windows authentication.
+    /// autentificarea cu un login SQL. Pe un server extern (ERP_TEST_SQL_SERVER) operatorul implicit ramane contul Windows;
+    /// un login sau o parola cerute explicit (operatorul fara sysadmin, parola gresita) se folosesc ca autentificare SQL.
     /// </summary>
     public Action<SqlConnectionStringBuilder>? Credentials(string login = "sa", string? password = null)
     {
-        if (externalServer is not null)
+        if (externalServer is not null && login == "sa" && password is null)
         {
             return null;
         }
@@ -108,6 +113,30 @@ public class SqlServerTestServer
         new(Target("master"), log ?? new LoggerConfiguration().CreateLogger(), Credentials(login, password));
 
     public SqlServerConnector Connector(string login = "sa", string? password = null) => new(Credentials(login, password));
+
+    /// <summary>
+    /// Un folder sub folderul implicit de date al serverului (fara separator la final), cu separatorul serverului:
+    /// /var/opt/mssql/data/... in container, D:\...\DATA\... pe un server Windows. Fara nume, folderul de date insusi.
+    /// </summary>
+    public string DataFolder(string? name = null)
+    {
+        using var connection = new SqlConnection(ConnectionString("master"));
+        connection.Open();
+        using var command = new SqlCommand("SELECT CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS nvarchar(260));", connection);
+        var root = (string)command.ExecuteScalar()!;
+        var separator = root.Contains('/', StringComparison.Ordinal) ? '/' : '\\';
+        var trimmed = root.TrimEnd('/', '\\');
+        return string.IsNullOrEmpty(name) ? trimmed : trimmed + separator + name.Replace('/', separator);
+    }
+
+    /// <summary>Colatia serverului (in container SQL_Latin1_General_CP1_CI_AS; pe un server extern, cea instalata).</summary>
+    public string ServerCollation()
+    {
+        using var connection = new SqlConnection(ConnectionString("master"));
+        connection.Open();
+        using var command = new SqlCommand("SELECT CAST(SERVERPROPERTY('Collation') AS nvarchar(128));", connection);
+        return (string)command.ExecuteScalar()!;
+    }
 
     /// <summary>Sirul de conexiune ca sa la o baza anume.</summary>
     public string ConnectionString(string database) =>

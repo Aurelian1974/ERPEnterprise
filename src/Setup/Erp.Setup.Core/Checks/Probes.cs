@@ -96,7 +96,7 @@ public sealed record SqlServerInfo(
 {
     public bool IsExpress => Edition.StartsWith("Express", StringComparison.OrdinalIgnoreCase);
 
-    public bool IsDeveloper => Edition.StartsWith("Developer", StringComparison.OrdinalIgnoreCase);
+    public bool IsDeveloper => Edition.Contains("Developer", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Starea unei baze existente (08, C-14).</summary>
