@@ -11141,6 +11141,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetQuotes"];
+        put?: never;
+        post: operations["CreateQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetQuote"];
+        put: operations["UpdateQuote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SubmitQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SendQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviseQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcceptQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}/lost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MarkQuoteLost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetQuotePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetQuoteRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/quotes/{id}/revisions/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetQuoteRevisionSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -12201,6 +12393,15 @@ export interface components {
             /** Format: int64 */
             id: number;
             reason: string;
+        };
+        CancelQuote: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            reasonId: number;
+            note: null | string;
+            /** Format: byte */
+            rowVersion: string;
         };
         CancelReservation: {
             /** Format: int64 */
@@ -14203,6 +14404,12 @@ export interface components {
         DeletePriceListLine: {
             /** Format: int32 */
             priceListId: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeleteQuote: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -17633,6 +17840,16 @@ export interface components {
             accountId: number;
             percent: string;
         };
+        MarkQuoteLost: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            reasonId: number;
+            competitorName: null | string;
+            competitorPriceNote: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         MatchConfidence: number;
         MatchCustomerLines: {
             /** Format: int32 */
@@ -20706,6 +20923,244 @@ export interface components {
             /** Format: int64 */
             replacedId: null | number;
         };
+        QuoteAcceptanceLine: {
+            /** Format: int64 */
+            lineId: number;
+            isAccepted: boolean;
+            /** Format: double */
+            acceptedQty: null | number;
+        };
+        QuoteDetail: {
+            header: components["schemas"]["QuoteHeaderDto"];
+            lines: components["schemas"]["QuoteLineDto"][];
+            sends: components["schemas"]["SalesSendDto"][];
+        };
+        QuoteHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            kind: components["schemas"]["QuoteKind"];
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            isProspect: boolean;
+            /** Format: int32 */
+            contactId: null | number;
+            contactName: null | string;
+            quoteEmail: null | string;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            /** Format: int32 */
+            salesAgentId: null | number;
+            salesAgentName: null | string;
+            /** Format: int32 */
+            salesChannelId: null | number;
+            customerRfqRef: null | string;
+            /** Format: date */
+            customerRfqDate: null | string;
+            rfqSource: null | components["schemas"]["RfqSource"];
+            currencyCode: string;
+            /** Format: int32 */
+            priceListId: null | number;
+            priceListCode: null | string;
+            /** Format: date */
+            priceDate: string;
+            /** Format: int16 */
+            paymentTermDays: number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: int32 */
+            shippingMethodId: null | number;
+            incoterm: null | string;
+            incotermPlace: null | string;
+            /** Format: int32 */
+            warehouseId: null | number;
+            /** Format: date */
+            requestedDate: null | string;
+            /** Format: date */
+            validUntil: string;
+            tentativeReserve: boolean;
+            status: components["schemas"]["QuoteStatus"];
+            /** Format: int16 */
+            revision: number;
+            /** Format: double */
+            listAmount: number;
+            /** Format: double */
+            discountAmount: number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            vatAmount: number;
+            /** Format: double */
+            totalAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            maxNetAmount: number;
+            /** Format: double */
+            maxNetAmountRon: number;
+            /** Format: date-time */
+            sentAt: null | string;
+            /** Format: date */
+            acceptedAt: null | string;
+            acceptedByContact: null | string;
+            acceptanceRef: null | string;
+            /** Format: date-time */
+            lostAt: null | string;
+            /** Format: int32 */
+            lostReasonId: null | number;
+            lostReasonName: null | string;
+            competitorName: null | string;
+            competitorPriceNote: null | string;
+            /** Format: date-time */
+            cancelledAt: null | string;
+            /** Format: int32 */
+            cancelReasonId: null | number;
+            cancelNote: null | string;
+            /** Format: date */
+            nextFollowUpDate: null | string;
+            noteToCustomer: null | string;
+            internalNote: null | string;
+            /** Format: int32 */
+            createdBy: number;
+            createdByName: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        QuoteKind: number;
+        QuoteLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNo: number;
+            kind: components["schemas"]["QuoteLineKind"];
+            /** Format: int32 */
+            itemVariantId: null | number;
+            variantCode: null | string;
+            variantName: null | string;
+            isStockable: boolean;
+            /** Format: int32 */
+            uomId: null | number;
+            uomCode: null | string;
+            /** Format: double */
+            qty: null | number;
+            /** Format: double */
+            qtyBase: null | number;
+            description: null | string;
+            alternativeGroup: null | string;
+            isPrincipal: boolean;
+            isOptional: boolean;
+            /** Format: double */
+            listPrice: null | number;
+            /** Format: double */
+            unitPrice: null | number;
+            /** Format: double */
+            manualDiscountPct: number;
+            isPriceOverridden: boolean;
+            /** Format: int32 */
+            vatRateId: null | number;
+            /** Format: double */
+            vatPercent: null | number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            vatAmount: number;
+            customerItemCode: null | string;
+            leadTimeText: null | string;
+            isAccepted: null | boolean;
+            /** Format: double */
+            acceptedQty: null | number;
+            schedules: components["schemas"]["QuoteScheduleDto"][];
+        };
+        QuoteLineInput: {
+            /** Format: int16 */
+            lineNo: null | number;
+            kind: components["schemas"]["QuoteLineKind"];
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: int32 */
+            uomId: null | number;
+            /** Format: double */
+            qty: null | number;
+            description: null | string;
+            alternativeGroup: null | string;
+            isPrincipal: boolean;
+            isOptional: boolean;
+            /** Format: double */
+            unitPrice: null | number;
+            /** Format: double */
+            manualDiscountPct: number;
+            leadTimeText: null | string;
+            schedules: null | components["schemas"]["QuoteScheduleInput"][];
+        };
+        QuoteLineKind: number;
+        QuoteRow: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            kind: components["schemas"]["QuoteKind"];
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            isProspect: boolean;
+            /** Format: int32 */
+            salesAgentId: null | number;
+            salesAgentName: null | string;
+            currencyCode: string;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            maxNetAmount: number;
+            /** Format: date */
+            validUntil: string;
+            status: components["schemas"]["QuoteStatus"];
+            /** Format: int16 */
+            revision: number;
+            customerRfqRef: null | string;
+            /** Format: date-time */
+            sentAt: null | string;
+            /** Format: date */
+            nextFollowUpDate: null | string;
+            /** Format: int32 */
+            daysToExpiry: null | number;
+            /** Format: int32 */
+            daysWithoutAnswer: null | number;
+            expiringSoon: boolean;
+        };
+        QuoteScheduleDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            seq: number;
+            /** Format: date */
+            requestedDate: string;
+            /** Format: double */
+            qty: number;
+        };
+        QuoteScheduleInput: {
+            /** Format: date */
+            requestedDate: string;
+            /** Format: double */
+            qty: number;
+        };
+        QuoteState: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            status: components["schemas"]["QuoteStatus"];
+            /** Format: int16 */
+            revision: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        QuoteStatus: number;
         ReasonBody: {
             reason: null | string;
         };
@@ -21054,6 +21509,17 @@ export interface components {
             qty: string;
             isZeroConfirmed: boolean;
             binCode: null | string;
+        };
+        RecordQuoteAcceptance: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            acceptedAt: null | string;
+            acceptedByContact: null | string;
+            acceptanceRef: null | string;
+            lines: components["schemas"]["QuoteAcceptanceLine"][];
+            /** Format: byte */
+            rowVersion: string;
         };
         RecordTerminalLines: {
             /** Format: uuid */
@@ -21521,6 +21987,13 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ReviseQuote: {
+            /** Format: int64 */
+            id: number;
+            reason: string;
+            recalculatePrices: boolean;
+            quote: components["schemas"]["SaveQuote"];
+        };
         RevokeCreditRelease: {
             /** Format: int64 */
             id: number;
@@ -21641,6 +22114,7 @@ export interface components {
             /** Format: int32 */
             emailed: number;
         };
+        RfqSource: number;
         RfqSupplierDto: {
             /** Format: int64 */
             id: number;
@@ -21803,6 +22277,13 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SalesDocumentSaved: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            warnings: string[];
+        };
         SalesLineSaved: {
             /** Format: int64 */
             id: number;
@@ -21871,6 +22352,21 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SalesRevisionRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            revision: number;
+            /** Format: date-time */
+            changedAt: string;
+            changedByName: string;
+            reason: string;
+            /** Format: double */
+            netAmountRonBefore: number;
+            /** Format: double */
+            netAmountRonAfter: number;
+            requiredReapproval: boolean;
+        };
         SalesSaved: {
             /** Format: int32 */
             id: number;
@@ -21883,6 +22379,19 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             warnings: string[];
+        };
+        SalesSendDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            revision: number;
+            channel: components["schemas"]["SendChannel"];
+            recipient: null | string;
+            /** Format: date-time */
+            sentAt: string;
+            sentByName: string;
+            /** Format: int32 */
+            attachmentId: null | number;
         };
         SalesSettingsDto: {
             allowInvoiceWithDelivery: boolean;
@@ -23629,6 +24138,55 @@ export interface components {
              */
             landedCostAutoValidateBelowRon: number;
         };
+        SaveQuote: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            transactionTypeId: null | number;
+            kind: components["schemas"]["QuoteKind"];
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            contactId: null | number;
+            quoteEmail: null | string;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            /** Format: int32 */
+            salesAgentId: null | number;
+            /** Format: int32 */
+            salesChannelId: null | number;
+            customerRfqRef: null | string;
+            /** Format: date */
+            customerRfqDate: null | string;
+            rfqSource: null | components["schemas"]["RfqSource"];
+            currencyCode: null | string;
+            /** Format: int32 */
+            priceListId: null | number;
+            /** Format: int16 */
+            paymentTermDays: null | number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: int32 */
+            shippingMethodId: null | number;
+            incoterm: null | string;
+            incotermPlace: null | string;
+            /** Format: int32 */
+            warehouseId: null | number;
+            /** Format: date */
+            requestedDate: null | string;
+            /** Format: date */
+            validUntil: null | string;
+            tentativeReserve: boolean;
+            /** Format: date */
+            nextFollowUpDate: null | string;
+            noteToCustomer: null | string;
+            internalNote: null | string;
+            lines: components["schemas"]["QuoteLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveRecall: {
             /** Format: int32 */
             id: null | number;
@@ -24343,6 +24901,15 @@ export interface components {
             batchId: number;
             onlyUnanswered: boolean;
             ids?: null | number[];
+        };
+        SendChannel: number;
+        SendQuote: {
+            /** Format: int64 */
+            id: number;
+            channel: null | components["schemas"]["SendChannel"];
+            recipient: null | string;
+            /** Format: byte */
+            rowVersion: string;
         };
         SendReplenishmentProposal: {
             lines: components["schemas"]["ReplenishmentProposalInput"][];
@@ -25333,6 +25900,12 @@ export interface components {
         };
         SubmitPriceChange: {
             /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SubmitQuote: {
+            /** Format: int64 */
             id: number;
             /** Format: byte */
             rowVersion: string;
@@ -70346,6 +70919,719 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetQuotes: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["QuoteStatus"];
+                partnerId?: number;
+                salesAgentId?: number;
+                search?: string;
+                expiringSoon?: boolean;
+                unanswered?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveQuote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveQuote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteQuote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitQuote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SendQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendQuote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReviseQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviseQuote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AcceptQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordQuoteAcceptance"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MarkQuoteLost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkQuoteLost"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelQuote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetQuotePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetQuoteRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRevisionRow"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetQuoteRevisionSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

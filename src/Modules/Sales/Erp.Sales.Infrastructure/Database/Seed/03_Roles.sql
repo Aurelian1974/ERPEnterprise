@@ -55,7 +55,24 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'GESTIONAR',          N'Sales.PriceList.View'),
         (N'GESTIONAR',          N'Sales.PriceChange.Prepare'),
         (N'CONTABIL_CLIENTI',   N'Sales.PriceList.View'),
-        (N'CONTABIL_CLIENTI',   N'Sales.Price.ViewCost')
+        (N'CONTABIL_CLIENTI',   N'Sales.Price.ViewCost'),
+        -- Ofertele (V3 8): agentii, key account si telesales pe portofoliu; rezervarea provizorie doar key account si agentii de teren.
+        (N'KEY_ACCOUNT',        N'Sales.Quote.View'),
+        (N'KEY_ACCOUNT',        N'Sales.Quote.Edit'),
+        (N'KEY_ACCOUNT',        N'Sales.Quote.Send'),
+        (N'KEY_ACCOUNT',        N'Sales.Quote.Cancel'),
+        (N'AGENT_VANZARI',      N'Sales.Quote.View'),
+        (N'AGENT_VANZARI',      N'Sales.Quote.Edit'),
+        (N'AGENT_VANZARI',      N'Sales.Quote.Send'),
+        (N'AGENT_VANZARI',      N'Sales.Quote.Cancel'),
+        (N'TELESALES',          N'Sales.Quote.View'),
+        (N'TELESALES',          N'Sales.Quote.Edit'),
+        (N'TELESALES',          N'Sales.Quote.Send'),
+        (N'TELESALES',          N'Sales.Quote.Cancel'),
+        (N'KEY_ACCOUNT',        N'Sales.Quote.Reserve'),
+        (N'AGENT_VANZARI',      N'Sales.Quote.Reserve'),
+        (N'OPERATOR_FACTURARE', N'Sales.Quote.View'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Quote.View')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

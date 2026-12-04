@@ -56707,6 +56707,961 @@
         }
       }
     },
+    "/api/sales/quotes": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetQuotes",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/QuoteStatus"
+            }
+          },
+          {
+            "name": "partnerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "salesAgentId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expiringSoon",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "unanswered",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuoteRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "CreateQuote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "UpdateQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}/delete": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "DeleteQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteQuote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}/submit": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SubmitQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitQuote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}/send": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SendQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendQuote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}/revise": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ReviseQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseQuote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}/accept": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "AcceptQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordQuoteAcceptance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}/lost": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "MarkQuoteLost",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkQuoteLost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "CancelQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelQuote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetQuotePdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}/revisions": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetQuoteRevisions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SalesRevisionRow"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/quotes/{id}/revisions/{revision}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetQuoteRevisionSnapshot",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/two-factor": {
       "get": {
         "tags": [
@@ -60538,6 +61493,35 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "CancelQuote": {
+        "required": [
+          "id",
+          "reasonId",
+          "note",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reasonId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -68025,6 +69009,23 @@
             "type": "integer",
             "format": "int32"
           },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "DeleteQuote": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
           "id": {
             "type": "integer",
             "format": "int64"
@@ -80987,6 +81988,42 @@
           }
         }
       },
+      "MarkQuoteLost": {
+        "required": [
+          "id",
+          "reasonId",
+          "competitorName",
+          "competitorPriceNote",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reasonId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "competitorName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "competitorPriceNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "MatchConfidence": {
         "type": "integer"
       },
@@ -91726,6 +92763,938 @@
           }
         }
       },
+      "QuoteAcceptanceLine": {
+        "required": [
+          "lineId",
+          "isAccepted",
+          "acceptedQty"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isAccepted": {
+            "type": "boolean"
+          },
+          "acceptedQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "QuoteDetail": {
+        "required": [
+          "header",
+          "lines",
+          "sends"
+        ],
+        "type": "object",
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/QuoteHeaderDto"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteLineDto"
+            }
+          },
+          "sends": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesSendDto"
+            }
+          }
+        }
+      },
+      "QuoteHeaderDto": {
+        "required": [
+          "id",
+          "number",
+          "docDate",
+          "transactionTypeId",
+          "transactionCode",
+          "kind",
+          "partnerId",
+          "partnerName",
+          "isProspect",
+          "contactId",
+          "contactName",
+          "quoteEmail",
+          "deliveryPointId",
+          "salesAgentId",
+          "salesAgentName",
+          "salesChannelId",
+          "customerRfqRef",
+          "customerRfqDate",
+          "rfqSource",
+          "currencyCode",
+          "priceListId",
+          "priceListCode",
+          "priceDate",
+          "paymentTermDays",
+          "paymentMethodId",
+          "shippingMethodId",
+          "incoterm",
+          "incotermPlace",
+          "warehouseId",
+          "requestedDate",
+          "validUntil",
+          "tentativeReserve",
+          "status",
+          "revision",
+          "listAmount",
+          "discountAmount",
+          "netAmount",
+          "vatAmount",
+          "totalAmount",
+          "netAmountRon",
+          "maxNetAmount",
+          "maxNetAmountRon",
+          "sentAt",
+          "acceptedAt",
+          "acceptedByContact",
+          "acceptanceRef",
+          "lostAt",
+          "lostReasonId",
+          "lostReasonName",
+          "competitorName",
+          "competitorPriceNote",
+          "cancelledAt",
+          "cancelReasonId",
+          "cancelNote",
+          "nextFollowUpDate",
+          "noteToCustomer",
+          "internalNote",
+          "createdBy",
+          "createdByName",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "transactionTypeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "transactionCode": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/QuoteKind"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "isProspect": {
+            "type": "boolean"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quoteEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryPointId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "salesAgentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "salesAgentName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "salesChannelId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "customerRfqRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customerRfqDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "rfqSource": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RfqSource"
+              }
+            ]
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "priceListId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "priceListCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "paymentTermDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "paymentMethodId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "shippingMethodId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "incoterm": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incotermPlace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warehouseId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "requestedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "tentativeReserve": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuoteStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "listAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "discountAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxNetAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxNetAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "acceptedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "acceptedByContact": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "acceptanceRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lostAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lostReasonId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lostReasonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "competitorName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "competitorPriceNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cancelledAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "cancelReasonId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "cancelNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextFollowUpDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "noteToCustomer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "internalNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "QuoteKind": {
+        "type": "integer"
+      },
+      "QuoteLineDto": {
+        "required": [
+          "id",
+          "lineNo",
+          "kind",
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "isStockable",
+          "uomId",
+          "uomCode",
+          "qty",
+          "qtyBase",
+          "description",
+          "alternativeGroup",
+          "isPrincipal",
+          "isOptional",
+          "listPrice",
+          "unitPrice",
+          "manualDiscountPct",
+          "isPriceOverridden",
+          "vatRateId",
+          "vatPercent",
+          "netAmount",
+          "vatAmount",
+          "customerItemCode",
+          "leadTimeText",
+          "isAccepted",
+          "acceptedQty",
+          "schedules"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineNo": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/QuoteLineKind"
+          },
+          "itemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "variantName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isStockable": {
+            "type": "boolean"
+          },
+          "uomId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "uomCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "qty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "qtyBase": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "alternativeGroup": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isPrincipal": {
+            "type": "boolean"
+          },
+          "isOptional": {
+            "type": "boolean"
+          },
+          "listPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "unitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "manualDiscountPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "isPriceOverridden": {
+            "type": "boolean"
+          },
+          "vatRateId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "vatPercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "netAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "customerItemCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "leadTimeText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isAccepted": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "acceptedQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteScheduleDto"
+            }
+          }
+        }
+      },
+      "QuoteLineInput": {
+        "required": [
+          "lineNo",
+          "kind",
+          "itemVariantId",
+          "uomId",
+          "qty",
+          "description",
+          "alternativeGroup",
+          "isPrincipal",
+          "isOptional",
+          "unitPrice",
+          "manualDiscountPct",
+          "leadTimeText",
+          "schedules"
+        ],
+        "type": "object",
+        "properties": {
+          "lineNo": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/QuoteLineKind"
+          },
+          "itemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "uomId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "qty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "alternativeGroup": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isPrincipal": {
+            "type": "boolean"
+          },
+          "isOptional": {
+            "type": "boolean"
+          },
+          "unitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "manualDiscountPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "leadTimeText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "schedules": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/QuoteScheduleInput"
+            }
+          }
+        }
+      },
+      "QuoteLineKind": {
+        "type": "integer"
+      },
+      "QuoteRow": {
+        "required": [
+          "id",
+          "number",
+          "docDate",
+          "kind",
+          "partnerId",
+          "partnerName",
+          "isProspect",
+          "salesAgentId",
+          "salesAgentName",
+          "currencyCode",
+          "netAmount",
+          "maxNetAmount",
+          "validUntil",
+          "status",
+          "revision",
+          "customerRfqRef",
+          "sentAt",
+          "nextFollowUpDate",
+          "daysToExpiry",
+          "daysWithoutAnswer",
+          "expiringSoon"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/QuoteKind"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "isProspect": {
+            "type": "boolean"
+          },
+          "salesAgentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "salesAgentName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "netAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxNetAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuoteStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "customerRfqRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "nextFollowUpDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "daysToExpiry": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "daysWithoutAnswer": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "expiringSoon": {
+            "type": "boolean"
+          }
+        }
+      },
+      "QuoteScheduleDto": {
+        "required": [
+          "id",
+          "seq",
+          "requestedDate",
+          "qty"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "requestedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "QuoteScheduleInput": {
+        "required": [
+          "requestedDate",
+          "qty"
+        ],
+        "type": "object",
+        "properties": {
+          "requestedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "QuoteState": {
+        "required": [
+          "id",
+          "number",
+          "status",
+          "revision",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuoteStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "QuoteStatus": {
+        "type": "integer"
+      },
       "ReasonBody": {
         "required": [
           "reason"
@@ -92977,6 +94946,52 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RecordQuoteAcceptance": {
+        "required": [
+          "id",
+          "acceptedAt",
+          "acceptedByContact",
+          "acceptanceRef",
+          "lines",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "acceptedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "acceptedByContact": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "acceptanceRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteAcceptanceLine"
+            }
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -94702,6 +96717,30 @@
           }
         }
       },
+      "ReviseQuote": {
+        "required": [
+          "id",
+          "reason",
+          "recalculatePrices",
+          "quote"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "recalculatePrices": {
+            "type": "boolean"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/SaveQuote"
+          }
+        }
+      },
       "RevokeCreditRelease": {
         "required": [
           "id",
@@ -95146,6 +97185,9 @@
             "format": "int32"
           }
         }
+      },
+      "RfqSource": {
+        "type": "integer"
       },
       "RfqSupplierDto": {
         "required": [
@@ -95744,6 +97786,30 @@
           }
         }
       },
+      "SalesDocumentSaved": {
+        "required": [
+          "id",
+          "rowVersion",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SalesLineSaved": {
         "required": [
           "id",
@@ -96021,6 +98087,50 @@
           }
         }
       },
+      "SalesRevisionRow": {
+        "required": [
+          "id",
+          "revision",
+          "changedAt",
+          "changedByName",
+          "reason",
+          "netAmountRonBefore",
+          "netAmountRonAfter",
+          "requiredReapproval"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedByName": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "netAmountRonBefore": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmountRonAfter": {
+            "type": "number",
+            "format": "double"
+          },
+          "requiredReapproval": {
+            "type": "boolean"
+          }
+        }
+      },
       "SalesSaved": {
         "required": [
           "id",
@@ -96059,6 +98169,51 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "SalesSendDto": {
+        "required": [
+          "id",
+          "revision",
+          "channel",
+          "recipient",
+          "sentAt",
+          "sentByName",
+          "attachmentId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/SendChannel"
+          },
+          "recipient": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentByName": {
+            "type": "string"
+          },
+          "attachmentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -102712,6 +104867,226 @@
           }
         }
       },
+      "SaveQuote": {
+        "required": [
+          "id",
+          "transactionTypeId",
+          "kind",
+          "docDate",
+          "partnerId",
+          "contactId",
+          "quoteEmail",
+          "deliveryPointId",
+          "salesAgentId",
+          "salesChannelId",
+          "customerRfqRef",
+          "customerRfqDate",
+          "rfqSource",
+          "currencyCode",
+          "priceListId",
+          "paymentTermDays",
+          "paymentMethodId",
+          "shippingMethodId",
+          "incoterm",
+          "incotermPlace",
+          "warehouseId",
+          "requestedDate",
+          "validUntil",
+          "tentativeReserve",
+          "nextFollowUpDate",
+          "noteToCustomer",
+          "internalNote",
+          "lines",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "transactionTypeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/QuoteKind"
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "quoteEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryPointId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "salesAgentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "salesChannelId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "customerRfqRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customerRfqDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "rfqSource": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RfqSource"
+              }
+            ]
+          },
+          "currencyCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceListId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "paymentTermDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
+          "paymentMethodId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "shippingMethodId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "incoterm": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incotermPlace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warehouseId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "requestedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "validUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "tentativeReserve": {
+            "type": "boolean"
+          },
+          "nextFollowUpDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "noteToCustomer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "internalNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteLineInput"
+            }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "SaveRecall": {
         "required": [
           "id",
@@ -105573,6 +107948,44 @@
               "type": "integer",
               "format": "int32"
             }
+          }
+        }
+      },
+      "SendChannel": {
+        "type": "integer"
+      },
+      "SendQuote": {
+        "required": [
+          "id",
+          "channel",
+          "recipient",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "channel": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SendChannel"
+              }
+            ]
+          },
+          "recipient": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -109363,6 +111776,23 @@
           "id": {
             "type": "integer",
             "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "SubmitQuote": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
           },
           "rowVersion": {
             "type": "string",

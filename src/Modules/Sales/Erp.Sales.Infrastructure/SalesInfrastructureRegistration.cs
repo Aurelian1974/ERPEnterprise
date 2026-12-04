@@ -6,10 +6,12 @@ using Erp.Sales.Application.Credit;
 using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Pricing;
+using Erp.Sales.Application.Quotes;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
 using Erp.Sales.Infrastructure.Customers;
 using Erp.Sales.Infrastructure.Pricing;
+using Erp.Sales.Infrastructure.Quotes;
 using Erp.Sales.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -47,6 +49,12 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<IPriceEngine>(sp => sp.GetRequiredService<PriceEngine>());
         services.AddScoped<IPriceListQueries, PriceListQueries>();
         services.AddTransient<PriceChangeApplyJob>();
+        services.AddScoped<IQuoteStore, QuoteStore>();
+        services.AddSingleton<IQuotePrinter, QuotePrinter>();
+        services.AddScoped<QuoteBuilder>();
+        services.AddScoped<QuoteReservations>();
+        services.AddScoped<QuoteSender>();
+        services.AddTransient<QuoteExpiryJob>();
         return services;
     }
 }
@@ -55,7 +63,8 @@ public static class SalesInfrastructureRegistration
 /// Codurile THROW ale Vanzarilor (02.03, V1 7): plaja 52000–52999, impartita pe parti (V1 52000–52099, V2 52100–52199, V3 52200–52349,
 /// V4 52350–52499, V5 52500–52699, V6 52700–52799, V7 52800–52899). 52001–52016 sunt cele din V1 7; 52017–52021 sunt adaugate la implementarea V1.1
 /// (concurenta, referinta invalida, date invalide, inexistent, cod duplicat). 52101–52120 sunt ale preturilor (V2 7); V2.1 le foloseste pe cele
-/// ale listelor si modificarilor, iar 52109–52115 si 52117 vin cu discounturile si aprobarile (V2.2).
+/// ale listelor si modificarilor, iar 52109–52115 si 52117 vin cu discounturile si aprobarile (V2.2). 52200–52225 sunt ale ofertelor si
+/// comenzilor (V3 7); 52226 (linie de oferta fara pret la iesirea din ciorna) e adaugat la implementarea V3.1.
 /// </summary>
 public sealed class SalesSqlErrors : ISqlErrorMap
 {
@@ -94,5 +103,32 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52118] = (ErpErrorKind.Conflict, "SALES_PRICELIST_IN_USE"),
         [52119] = (ErpErrorKind.Conflict, "SALES_PRICE_TEMP_OVERLAP"),
         [52120] = (ErpErrorKind.Conflict, "SALES_PARTNER_PRICELIST_INVALID"),
+        [52200] = (ErpErrorKind.Conflict, "SALES_QUOTE_EXPIRED"),
+        [52201] = (ErpErrorKind.Conflict, "SALES_DOCUMENT_LOCKED"),
+        [52202] = (ErpErrorKind.Validation, "SALES_VARIANT_NOT_SELLABLE"),
+        [52203] = (ErpErrorKind.Validation, "SALES_LINE_QTY_INVALID"),
+        [52204] = (ErpErrorKind.Validation, "SALES_QUOTE_LOST_REASON"),
+        [52205] = (ErpErrorKind.Validation, "SALES_QUOTE_VALIDITY_INVALID"),
+        [52206] = (ErpErrorKind.Conflict, "SALES_QUOTE_STATE_FOR_ORDER"),
+        [52207] = (ErpErrorKind.Conflict, "SALES_CUSTOMER_REF_REQUIRED"),
+        [52208] = (ErpErrorKind.Conflict, "SALES_CUSTOMER_REF_DUPLICATE"),
+        [52209] = (ErpErrorKind.Validation, "SALES_CONTACT_INVALID"),
+        [52210] = (ErpErrorKind.Validation, "SALES_REQUESTED_DATE_INVALID"),
+        [52211] = (ErpErrorKind.Validation, "SALES_WAREHOUSE_INVALID"),
+        [52212] = (ErpErrorKind.Conflict, "SALES_IMPORT_UNRESOLVED"),
+        [52213] = (ErpErrorKind.Validation, "SALES_SCHEDULE_QTY_MISMATCH"),
+        [52214] = (ErpErrorKind.Conflict, "SALES_ORDER_KEY_LOCKED"),
+        [52215] = (ErpErrorKind.Conflict, "SALES_LINE_BELOW_DOWNSTREAM"),
+        [52216] = (ErpErrorKind.Conflict, "SALES_ORDER_HAS_DOWNSTREAM"),
+        [52217] = (ErpErrorKind.Validation, "SALES_ALTERNATIVE_MULTIPLE"),
+        [52218] = (ErpErrorKind.Forbidden, "SALES_PROMISE_TOO_EARLY"),
+        [52219] = (ErpErrorKind.Conflict, "SALES_PROFORMA_OVER_SOURCE"),
+        [52220] = (ErpErrorKind.Conflict, "SALES_PROFORMA_ISSUED"),
+        [52221] = (ErpErrorKind.Conflict, "SALES_PROFORMA_HAS_PAYMENTS"),
+        [52222] = (ErpErrorKind.Conflict, "SALES_ORDER_ADVANCE_HOLD"),
+        [52223] = (ErpErrorKind.Validation, "SALES_REVISION_REASON"),
+        [52224] = (ErpErrorKind.Forbidden, "SALES_TENTATIVE_NOT_ALLOWED"),
+        [52225] = (ErpErrorKind.Validation, "SALES_IMPORT_PROFILE_INVALID"),
+        [52226] = (ErpErrorKind.Conflict, "SALES_LINE_PRICE_MISSING"),
     };
 }

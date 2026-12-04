@@ -625,6 +625,7 @@ Proceduri: `sales.usp_Quote_Save` (antet + linii + livrări prin TVP), `sales.us
 | 52223 | `SALES_REVISION_REASON` | 400 | Revizie fără motiv |
 | 52224 | `SALES_TENTATIVE_NOT_ALLOWED` | 403 | Rezervare provizorie fără `Sales.Quote.Reserve` sau pe o ofertă cadru |
 | 52225 | `SALES_IMPORT_PROFILE_INVALID` | 400 | Fișierul nu se potrivește profilului (coloane lipsă, format de dată sau de număr greșit) |
+| 52226 | `SALES_LINE_PRICE_MISSING` | 409 | Ieșirea din ciornă a unei oferte cu o linie de articol fără preț (adăugat la implementarea V3.1) |
 
 ## 8. Permisiuni și roluri
 
@@ -748,3 +749,21 @@ Modulul 02.12 CRM ([README](../12-crm/README.md), părțile CR1–CR5) a fost do
 | 11 | Proforma și avansul | Proformă integrală sau de avans (procent sau sumă, pe cote de TVA), fără efect fiscal; avansul cerut pe client blochează livrarea până la încasare; încasarea se leagă automat după numărul proformei din detaliile plății; factura de avans o emite V5 | 2 regula 9, 3.11, 4.6 | ✓ DA (27.11.2026) |
 | 12 | Prognoza de trezorerie | Comenzile confirmate și nefacturate și proformele emise intră în F5 ca „Comenzi de la clienți (portofoliu)”, la data promisă + termenul de plată, cele blocate pe rând separat | 6, 9 | ✓ DA (27.11.2026) |
 | 13 | Nomenclatoare și precizări | 3 motive noi în seed (fără răspuns; clientul a anulat; comandă dublă), coloanele noi pe client (prioritatea rezervării, avansul cerut) și precizările din 9 pentru V1, V2, S5 și F5 | 3.12, 9 | ✓ DA (27.11.2026) |
+
+## Note de implementare
+
+### V3.1 (04.12.2026) — oferta, serverul
+
+- **Schema** (migrația `2026.12.139`): `sales.SalesQuote`, `SalesQuoteLine`, `SalesQuoteSchedule`, tabelele comune `SalesDocumentRevision` și `SalesDocumentSend` (doar adăugare, declanșatori care aruncă `52019`) și setările ofertelor pe `SalesSettings`: `QuoteMaxValidityDays` (90), `QuoteSendOnApproval` (1), `QuoteFollowUpDays` (7), `QuoteExpiryReminderDays` (5). Setările noi sunt doar în bază; ecranul lor vine cu `v3-12` (V3.4). Seed: 5 permisiuni (`Sales.Quote.View/.Edit/.Send/.Cancel/.Reserve`) cu rolurile din 8 (`AUDITOR` primește `View` prin regula comună a permisiunilor de vizualizare).
+- **Aprobarea pe valoare vine în V3.3.** Ieșirea din ciornă (`SubmitQuote`) alocă numărul din seria `OV` și trece oferta direct în „Aprobată” (5); starea 2 nu se folosește încă. Cu `QuoteSendOnApproval`, o adresă de email și dreptul `Sales.Quote.Send`, oferta pleacă imediat. O linie de articol fără preț oprește ieșirea din ciornă: cod nou `52226 SALES_LINE_PRICE_MISSING`. La salvare, prețul lipsă e doar o avertizare.
+- **Discounturile, plafoanele și marja vin în V2.2.** Discountul manual al liniei se acceptă fără plafon, iar `UnitCostRon` și `MarginPct` rămân goale.
+- **Calculul** (`QuoteCalculator`, SP-13): prețul unitar e prețul scris (cere `Sales.Price.Override`) sau prețul de listă minus discountul, rotunjit la precizia prețului firmei; valoarea și TVA-ul pe linie se rotunjesc la precizia sumelor. Totalul cuprinde liniile principale fără opționale. Valoarea maximă adaugă opționalele și ia cea mai scumpă alternativă a fiecărui grup.
+- **Liniile** se scriu ca JSON (`usp_Quote_ApplyVersion`, comun ciornei și reviziei). Se potrivesc după `LineNo` și se actualizează pe loc, ca `Id`-ul liniei, folosit de rezervarea provizorie, să rămână același. Livrările se rescriu.
+- **Revizia** (`usp_Quote_Revise`) pornește dintr-o ofertă trimisă, dintr-una pierdută încă valabilă sau dintr-una expirată cu o valabilitate nouă de azi încolo. Instantaneul JSON al versiunii înlocuite (antet, linii, livrări) intră în `SalesDocumentRevision`. Oferta trece în „Aprobată”, cu `Revision + 1`, și se retrimite imediat (fără reaprobare până la V3.3). Prețurile liniilor păstrate rămân cele trimise, afară de `RecalculatePrices`; liniile noi se prețuiesc la data prețului ofertei.
+- **Trimiterea** (`QuoteSender`): PDF-ul (`QuotePrinter`, QuestPDF) se atașează ofertei. Emailul trece prin outbox-ul Nucleului; fără adresă, trimiterea e manuală. Se scriu jurnalul `SalesDocumentSend`, urmărirea propusă la `QuoteFollowUpDays`, rezervarea provizorie prin `IStockLedger` (până la `ValidUntil` + 1 zi) și evenimentul `OfertaTrimisa`.
+- **Acceptarea, pierderea și anularea** se închid cu `OfertaInchisa`. Acceptarea, totală sau parțială, ia cel mult o alternativă pe grup (`52217`). Pierderea cere un motiv de tip 1 (`52204`) și eliberează rezervările. Anularea cere un motiv de tip 7 (`52013`); ciorna fără număr se șterge.
+- **Expirarea**: jobul `QuoteExpiryJob` rulează la 00:15. Ofertele trimise cu valabilitatea depășită devin „Expirate”, iar cele acceptate ajunse la valabilitate se închid.
+- **API**: `/api/sales/quotes` (listă, creare, modificare), apoi `/{id}/delete`, `/submit`, `/send`, `/revise`, `/accept`, `/lost`, `/cancel`, `/pdf`, `/revisions` și `/revisions/{revision}`. Ecranele ofertei vin în V3.4.
+- **Teste**:
+  - `QuoteCalculatorTests`: V3-A1 cu cifrele ofertei OV 0197 (net 125.172,00; TVA 16.860,12; maxim 153.612,00) și V3-A3.
+  - `SalesQuoteIntegrationTests`: numerotarea, trimiterea, PDF-ul și evenimentul; V3-A2 (prețul garantat la revizie, recalcularea, instantaneul); V3-A3, V3-A4 (expirarea și prelungirea), pierderea, anularea și prețul lipsă.

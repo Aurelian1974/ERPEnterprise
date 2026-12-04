@@ -85,14 +85,16 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
 
         Assert.Equal(all, await Of("SEF_VANZARI"));
         Assert.Equal(all, await Of("ADMIN"));
-        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.Price.Override", "Sales.PriceList.View"],
-            await Of("AGENT_VANZARI"));
+        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.Price.Override", "Sales.PriceList.View",
+            "Sales.Quote.Cancel", "Sales.Quote.Edit", "Sales.Quote.Reserve", "Sales.Quote.Send", "Sales.Quote.View"], await Of("AGENT_VANZARI"));
         Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.Price.ViewCost", "Sales.PriceChange.Prepare",
-            "Sales.PriceList.View"], await Of("KEY_ACCOUNT"));
-        Assert.Equal(["Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.Price.Override", "Sales.PriceList.View"], await Of("OPERATOR_FACTURARE"));
-        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerTerms.View", "Sales.Price.ViewCost", "Sales.PriceList.View"], await Of("CONTABIL_CLIENTI"));
+            "Sales.PriceList.View", "Sales.Quote.Cancel", "Sales.Quote.Edit", "Sales.Quote.Reserve", "Sales.Quote.Send", "Sales.Quote.View"], await Of("KEY_ACCOUNT"));
+        Assert.Equal(["Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.Price.Override", "Sales.PriceList.View", "Sales.Quote.View"],
+            await Of("OPERATOR_FACTURARE"));
+        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerTerms.View", "Sales.Price.ViewCost", "Sales.PriceList.View",
+            "Sales.Quote.View"], await Of("CONTABIL_CLIENTI"));
         Assert.Equal(["Sales.CustomerTerms.View", "Sales.PriceChange.Prepare", "Sales.PriceList.View"], await Of("GESTIONAR"));
-        Assert.Equal(["Sales.CustomerTerms.View", "Sales.PriceList.View"], await Of("AUDITOR"));
+        Assert.Equal(["Sales.CustomerTerms.View", "Sales.PriceList.View", "Sales.Quote.View"], await Of("AUDITOR"));
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using Erp.Sales.Application.Credit;
 using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Pricing;
+using Erp.Sales.Application.Quotes;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
 using MediatR;
@@ -25,6 +26,7 @@ public static class SalesApiRegistration
         MapCustomers(sales);
         MapAgents(sales);
         MapPricing(sales);
+        MapQuotes(sales);
         return endpoints;
     }
 
@@ -176,6 +178,45 @@ public static class SalesApiRegistration
             .WithName("ApprovePriceChange").Saves();
         sales.MapPost("/price-changes/{id:int}/cancel", (int id, CancelPriceChange body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("CancelPriceChange").Saves();
+    }
+
+    // Ofertele (V3 3.1–3.3, 3.7, 4.1–4.3).
+    private static void MapQuotes(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/quotes", (QuoteStatus? status, int? partnerId, int? salesAgentId, string? search, bool? expiringSoon, bool? unanswered, ISender sender,
+                CancellationToken ct) => sender.Send(new GetQuotes(status, partnerId, salesAgentId, search, expiringSoon ?? false, unanswered ?? false), ct))
+            .WithName("GetQuotes").Produces<IReadOnlyList<QuoteRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/quotes/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetQuote(id), ct))
+            .WithName("GetQuote").Produces<QuoteDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/quotes", (SaveQuote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateQuote").Saves<SalesDocumentSaved>();
+        sales.MapPut("/quotes/{id:long}", (long id, SaveQuote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateQuote").Saves<SalesDocumentSaved>();
+        sales.MapPost("/quotes/{id:long}/delete", (long id, DeleteQuote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("DeleteQuote").Saves<bool>();
+        sales.MapPost("/quotes/{id:long}/submit", (long id, SubmitQuote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("SubmitQuote").Saves<QuoteState>();
+        sales.MapPost("/quotes/{id:long}/send", (long id, SendQuote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("SendQuote").Saves<QuoteState>();
+        sales.MapPost("/quotes/{id:long}/revise", (long id, ReviseQuote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("ReviseQuote").Saves<QuoteState>();
+        sales.MapPost("/quotes/{id:long}/accept", (long id, RecordQuoteAcceptance body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("AcceptQuote").Saves<QuoteState>();
+        sales.MapPost("/quotes/{id:long}/lost", (long id, MarkQuoteLost body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("MarkQuoteLost").Saves<QuoteState>();
+        sales.MapPost("/quotes/{id:long}/cancel", (long id, CancelQuote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("CancelQuote").Saves<QuoteState>();
+        sales.MapGet("/quotes/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var pdf = await sender.Send(new GetQuotePdf(id), ct).ConfigureAwait(false);
+                return Results.File(pdf.Content, "application/pdf", pdf.FileName);
+            })
+            .WithName("GetQuotePdf").Produces(StatusCodes.Status200OK, contentType: "application/pdf").ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/quotes/{id:long}/revisions", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetQuoteRevisions(id), ct))
+            .WithName("GetQuoteRevisions").Produces<IReadOnlyList<SalesRevisionRow>>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/quotes/{id:long}/revisions/{revision:int}", async (long id, short revision, ISender sender, CancellationToken ct) =>
+                Results.Content(await sender.Send(new GetQuoteRevisionSnapshot(id, revision), ct).ConfigureAwait(false), "application/json"))
+            .WithName("GetQuoteRevisionSnapshot").Produces(StatusCodes.Status200OK, contentType: "application/json").ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder.Saves<SalesSaved>();

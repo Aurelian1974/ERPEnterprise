@@ -32,6 +32,13 @@ public static class SalesPermissions
     public const string PriceOverride = "Sales.Price.Override";
     public const string PriceChangeList = "Sales.Price.ChangeList";
     public const string PriceViewCost = "Sales.Price.ViewCost";
+
+    // V3.1: ofertele (V3 8).
+    public const string QuoteView = "Sales.Quote.View";
+    public const string QuoteEdit = "Sales.Quote.Edit";
+    public const string QuoteSend = "Sales.Quote.Send";
+    public const string QuoteCancel = "Sales.Quote.Cancel";
+    public const string QuoteReserve = "Sales.Quote.Reserve";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

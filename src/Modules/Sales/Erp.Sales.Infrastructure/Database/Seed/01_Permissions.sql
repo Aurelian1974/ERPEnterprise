@@ -22,7 +22,12 @@ USING (VALUES
     (N'Sales.PriceChange.Approve',   N'Aprobarea modificărilor de preț (nu pe cele pregătite de sine)'),
     (N'Sales.Price.Override',        N'Scrierea prețului unitar pe linie (preț negociat, preț lipsă)'),
     (N'Sales.Price.ChangeList',      N'Schimbarea listei de prețuri pe o ciornă'),
-    (N'Sales.Price.ViewCost',        N'Costul și marja pe linii și în rapoarte')
+    (N'Sales.Price.ViewCost',        N'Costul și marja pe linii și în rapoarte'),
+    (N'Sales.Quote.View',            N'Ofertele către clienți (agenții doar pe portofoliul lor)'),
+    (N'Sales.Quote.Edit',            N'Ofertele: ciorna, reviziile, acceptarea și pierderea'),
+    (N'Sales.Quote.Send',            N'Trimiterea ofertei la client (email sau predare)'),
+    (N'Sales.Quote.Cancel',          N'Anularea ofertei'),
+    (N'Sales.Quote.Reserve',         N'Rezervarea provizorie a mărfii pe ofertă')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

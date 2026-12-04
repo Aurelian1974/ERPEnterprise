@@ -190,6 +190,7 @@ public abstract class SalesTestBase(SalesDatabase database)
 
     protected virtual ServiceProvider Services(int? userId, int? companyId)
     {
+        Erp.Pdf.PdfSetup.Configure(null);
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddErpMediator(SalesApplication.Assembly);
