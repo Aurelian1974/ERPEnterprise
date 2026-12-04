@@ -8,7 +8,8 @@ CREATE OR ALTER PROCEDURE sales.usp_SalesOrder_CloseLines
 AS
 BEGIN
     -- Inchide restul deschis al liniilor date (toate liniile de articol, daca @LineIds lipseste) cu un motiv activ de tip 2 (V3 4.8; 52013). Doar din
-    -- Confirmata (52201). Cand nicio linie de articol nu mai are rest, comanda devine Inchisa. Lipsa (52020); versiune diferita (52017).
+    -- Confirmata (52201). Restul e cantitatea fara ce s-a livrat net (V4 3.3); avizele in ciorna o pastreaza (52215). Cand nicio linie de articol nu mai are
+    -- rest, comanda devine Inchisa. Lipsa (52020); versiune diferita (52017).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
@@ -32,11 +33,16 @@ BEGIN
     IF EXISTS (SELECT 1 FROM @Ids AS i WHERE NOT EXISTS (SELECT 1 FROM sales.SalesOrderLine AS l WHERE l.Id = i.Id AND l.SalesOrderId = @Id AND l.LineKind = 1))
         THROW 52018, N'O linie nu este a comenzii sau nu este de articol.', 1;
 
-    UPDATE l SET ClosedQtyBase = l.QtyBase, ClosedReasonId = @ReasonId, ClosedAt = SYSUTCDATETIME(), ClosedBy = @UserId
-    FROM sales.SalesOrderLine AS l JOIN @Ids AS i ON i.Id = l.Id
-    WHERE l.ClosedQtyBase < l.QtyBase;
+    IF EXISTS (SELECT 1 FROM @Ids AS i JOIN sales.fn_SalesOrderLineDelivery(@CompanyId) AS dv ON dv.SalesOrderLineId = i.Id WHERE dv.DraftQtyBase > 0)
+        THROW 52215, N'O linie are un aviz în ciornă: validați sau ștergeți avizul înainte de a închide restul.', 1;
 
-    IF NOT EXISTS (SELECT 1 FROM sales.SalesOrderLine WHERE SalesOrderId = @Id AND LineKind = 1 AND ClosedQtyBase < QtyBase)
+    UPDATE l SET ClosedQtyBase = l.QtyBase - ISNULL(dv.DeliveredQtyBase, 0), ClosedReasonId = @ReasonId, ClosedAt = SYSUTCDATETIME(), ClosedBy = @UserId
+    FROM sales.SalesOrderLine AS l JOIN @Ids AS i ON i.Id = l.Id
+    LEFT JOIN sales.fn_SalesOrderLineDelivery(@CompanyId) AS dv ON dv.SalesOrderLineId = l.Id
+    WHERE l.ClosedQtyBase + ISNULL(dv.DeliveredQtyBase, 0) < l.QtyBase;
+
+    IF NOT EXISTS (SELECT 1 FROM sales.SalesOrderLine AS l LEFT JOIN sales.fn_SalesOrderLineDelivery(@CompanyId) AS dv ON dv.SalesOrderLineId = l.Id
+                   WHERE l.SalesOrderId = @Id AND l.LineKind = 1 AND l.ClosedQtyBase + ISNULL(dv.DeliveredQtyBase, 0) < l.QtyBase)
         UPDATE sales.SalesOrder SET [Status] = 4, ClosedAt = SYSUTCDATETIME(), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;
     ELSE
         UPDATE sales.SalesOrder SET ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;

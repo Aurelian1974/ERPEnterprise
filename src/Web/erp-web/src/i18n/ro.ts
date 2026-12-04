@@ -3157,6 +3157,7 @@ export const ro = {
   'acctRole.SalesRevenue': 'Venituri din vânzări',
   'acctRole.PurchaseExpense': 'Cheltuieli la achiziție',
   'acctRole.CostOfGoodsSold': 'Costul mărfurilor vândute',
+  'acctRole.CustomerInvoicesToIssue': 'Clienți - facturi de întocmit (418)',
   'acctRole.VatCollected': 'TVA colectată',
   'acctRole.VatDeductible': 'TVA deductibilă',
   'acctRole.VatPending': 'TVA neexigibilă',

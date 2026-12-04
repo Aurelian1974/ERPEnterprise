@@ -20,12 +20,30 @@ public sealed class FakeStockLedger : IStockLedger
 
     public static readonly ConcurrentDictionary<int, decimal[]> Projections = new();
 
+    /// <summary>Consumul rezervarii pe linia sursa, din iesirile cu ConsumesReservationOfSourceLineId (ca S5: nu revine la stornare).</summary>
+    public static readonly ConcurrentDictionary<long, decimal> Consumed = new();
+
+    /// <summary>Miscarile scrise, pe documentul sursa.</summary>
+    public static readonly ConcurrentDictionary<long, StockPostingRequest> Postings = new();
+
+    /// <summary>Loturile propuse FEFO pe varianta si costul unitar pe varianta (implicit 2,5).</summary>
+    public static readonly ConcurrentDictionary<int, LotAllocationDto[]> Lots = new();
+
+    public static readonly ConcurrentDictionary<int, decimal> Costs = new();
+
+    private static long movementId;
+
     public bool IsEnabled => true;
+
+    /// <summary>Ca S5: rezervarea tine totalul liniei, consumul inclus; blocat = max(total, consumat) − consumat.</summary>
+    public static decimal Open(long lineId) =>
+        Reservations.TryGetValue(("sales", lineId), out var r) ? Math.Max(r.QtyBase, Consumed.GetValueOrDefault(lineId)) - Consumed.GetValueOrDefault(lineId) : 0m;
 
     public Task<ReservationResult> ReserveAsync(ReservationRequest request, CancellationToken ct)
     {
         Reservations[(request.SourceModule, request.SourceLineId)] = request;
-        return Task.FromResult(new ReservationResult(request.SourceLineId, request.QtyBase, 0m, ReservationStatus.Active));
+        var consumed = request.SourceModule == "sales" ? Consumed.GetValueOrDefault(request.SourceLineId) : 0m;
+        return Task.FromResult(new ReservationResult(request.SourceLineId, Math.Max(request.QtyBase, consumed) - consumed, 0m, ReservationStatus.Active));
     }
 
     public Task ReleaseAsync(int companyId, string sourceModule, long sourceLineId, ReleaseReason reason, CancellationToken ct)
@@ -40,7 +58,20 @@ public sealed class FakeStockLedger : IStockLedger
             ? [.. p.Take(days).Select((q, i) => new ProjectedAvailabilityDto(from.AddDays(i), 0m, 0m, q))]
             : []);
 
-    public Task<StockPostingResult> PostAsync(StockPostingRequest request, CancellationToken ct) => throw new NotSupportedException();
+    public Task<StockPostingResult> PostAsync(StockPostingRequest request, CancellationToken ct)
+    {
+        Postings[request.SourceDocumentId] = request;
+        foreach (var line in request.Lines.Where(l => l.ConsumesReservationOfSourceLineId is not null && l.QtyBase < 0))
+        {
+            Consumed.AddOrUpdate(line.ConsumesReservationOfSourceLineId!.Value, -line.QtyBase, (_, q) => q - line.QtyBase);
+        }
+
+        return Task.FromResult(new StockPostingResult([.. request.Lines.Select(l =>
+        {
+            var cost = l.InboundUnitCost ?? Costs.GetValueOrDefault(l.ItemVariantId, 2.5m);
+            return new PostedMovementDto(Interlocked.Increment(ref movementId), l.SourceLineId, l.QtyBase, cost, l.QtyBase * cost, false);
+        })]));
+    }
 
     public Task<StockPostingResult> ReverseAsync(StockReversalRequest request, CancellationToken ct) => throw new NotSupportedException();
 
@@ -49,7 +80,8 @@ public sealed class FakeStockLedger : IStockLedger
 
     public Task<int> AdjustInboundCostAsync(InboundCostAdjustmentRequest request, CancellationToken ct) => throw new NotSupportedException();
 
-    public Task<IReadOnlyList<LotAllocationDto>> ProposeLotsAsync(LotProposalRequest request, CancellationToken ct) => throw new NotSupportedException();
+    public Task<IReadOnlyList<LotAllocationDto>> ProposeLotsAsync(LotProposalRequest request, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<LotAllocationDto>>(Lots.TryGetValue(request.ItemVariantId, out var lots) ? lots : []);
 
     public Task<LotInfoDto?> FindLotAsync(int companyId, int itemVariantId, string lotCode, DateOnly? expiryDate, CancellationToken ct) =>
         Task.FromResult<LotInfoDto?>(null);

@@ -1,0 +1,57 @@
+-- Modelele de contare ale livrarii (02.03 Vanzari, V4 3.3 pasul 8, 3.8; 02.02, C2 3.2, 3.3; MIG-06). Miscarea de stoc a avizului isi trimite singura descarcarea
+-- de gestiune, „607 = 371” (MiscareStocValidata, ISSUE_SALE si RETURN_FROM_CUSTOMER, 16_InventoryPostingModels); avizul trimite valoarea de facturat, „418 = 707”
+-- (componenta Net, venitul pe centrul de cost si gestiune) si TVA-ul neexigibil, „418 = 4428” (componenta Vat). Stornarea avizului nefacturat (AvizStornat) are
+-- conturile inverse. Cheia noua CustomerInvoicesToIssue: override → rolul CustomerInvoicesToIssue (418) → implicit. Un model se creeaza doar daca tipul lui de
+-- eveniment nu are inca model (clientul il poate schimba din ecran). CopyDimensions: 60 ca la venitul facturii (11_PostingModels).
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+MERGE fin.AccountKey AS target
+USING (VALUES
+    ('CustomerInvoicesToIssue', N'Clienți - facturi de întocmit (418)', N'Override → rolul CustomerInvoicesToIssue → implicit')
+) AS source (Code, Name, Chain)
+ON target.Code = source.Code
+WHEN MATCHED AND (target.Name <> source.Name OR target.Chain <> source.Chain) THEN UPDATE SET Name = source.Name, Chain = source.Chain
+WHEN NOT MATCHED BY TARGET THEN INSERT (Code, Name, Chain) VALUES (source.Code, source.Name, source.Chain);
+
+DECLARE @Chart int = (SELECT Id FROM fin.ChartOfAccounts WHERE Kind = 1);
+
+INSERT INTO fin.GlAccountRoleAssignment (CompanyId, Role, AccountId, ValidFrom, CreatedBy)
+SELECT NULL, 'CustomerInvoicesToIssue', a.Id, '20000101', 1
+FROM fin.GlAccount AS a
+WHERE a.ChartId = @Chart AND a.Code = N'418'
+  AND NOT EXISTS (SELECT 1 FROM fin.GlAccountRoleAssignment AS r WHERE r.CompanyId IS NULL AND r.Role = 'CustomerInvoicesToIssue' AND r.PartnerKind IS NULL
+                  AND r.CurrencyCode IS NULL);
+
+DECLARE @New TABLE (EventType varchar(80));
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+OUTPUT inserted.EventType INTO @New
+SELECT t.EventType, t.Name, j.Id, 1, 1
+FROM (VALUES ('LivrareEfectuata', N'Livrare pe aviz (de facturat)'), ('AvizStornat', N'Stornarea avizului nefacturat')) AS t (EventType, Name)
+CROSS JOIN fin.Journal AS j
+WHERE j.CompanyId IS NULL AND j.CodeKey = N'ST' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = t.EventType);
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM @New AS n
+JOIN fin.PostingModel AS pm ON pm.EventType = n.EventType;
+
+DECLARE @Lines TABLE (EventType varchar(80), LineNumber int, Component varchar(40), Side tinyint, AccountKey varchar(40), DefaultCode nvarchar(20),
+                      CopyDimensions tinyint);
+INSERT INTO @Lines VALUES
+    ('LivrareEfectuata', 1, 'Net', 1, 'CustomerInvoicesToIssue', N'418',  0),
+    ('LivrareEfectuata', 2, 'Net', 2, 'Revenue',                 N'707',  60),
+    ('LivrareEfectuata', 3, 'Vat', 1, 'CustomerInvoicesToIssue', N'418',  0),
+    ('LivrareEfectuata', 4, 'Vat', 2, 'VatPending',              N'4428', 0),
+    ('AvizStornat',      1, 'Net', 1, 'Revenue',                 N'707',  60),
+    ('AvizStornat',      2, 'Net', 2, 'CustomerInvoicesToIssue', N'418',  0),
+    ('AvizStornat',      3, 'Vat', 1, 'VatPending',              N'4428', 0),
+    ('AvizStornat',      4, 'Vat', 2, 'CustomerInvoicesToIssue', N'418',  0);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, l.LineNumber, l.Component, NULL, l.Side, l.AccountKey, a.Id, l.CopyDimensions, N'{DocumentNumber}'
+FROM @Lines AS l
+JOIN @New AS n ON n.EventType = l.EventType
+JOIN fin.PostingModel AS pm ON pm.EventType = n.EventType
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = l.DefaultCode;

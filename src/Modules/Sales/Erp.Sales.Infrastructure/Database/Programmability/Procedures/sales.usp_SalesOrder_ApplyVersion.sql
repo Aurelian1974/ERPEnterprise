@@ -67,11 +67,17 @@ BEGIN
         THROW 52019, N'O linie are articolul, UM-ul, cantitatea sau cota de TVA nevalide.', 1;
     IF EXISTS (SELECT 1 FROM #L AS l WHERE l.LineKind = 1 AND NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v WHERE v.Id = l.ItemVariantId))
         THROW 52018, N'O linie are o variantă de articol inexistentă.', 1;
+    -- Partea luata a liniei: inchisa manual, livrata net si din avizele in ciorna (V4 3.3); linia nu scade sub ea, nu-si schimba articolul si nu se scoate.
     IF EXISTS (SELECT 1 FROM #L AS l JOIN sales.SalesOrderLine AS o ON o.SalesOrderId = @Id AND o.[LineNo] = l.[LineNo]
-               WHERE o.ClosedQtyBase > 0 AND (l.LineKind <> 1 OR l.ItemVariantId <> o.ItemVariantId OR l.QtyBase < o.ClosedQtyBase))
-        THROW 52215, N'O linie închisă parțial nu-și schimbă articolul și nu scade sub partea închisă.', 1;
-    IF EXISTS (SELECT 1 FROM sales.SalesOrderLine AS o WHERE o.SalesOrderId = @Id AND o.ClosedQtyBase > 0 AND o.[LineNo] NOT IN (SELECT [LineNo] FROM #L))
-        THROW 52215, N'O linie închisă parțial nu se scoate din comandă.', 1;
+               LEFT JOIN sales.fn_SalesOrderLineDelivery(@CompanyId) AS dv ON dv.SalesOrderLineId = o.Id
+               WHERE o.ClosedQtyBase + ISNULL(dv.DeliveredQtyBase, 0) + ISNULL(dv.DraftQtyBase, 0) + ISNULL(dv.ReversedQtyBase, 0) > 0
+                 AND (l.LineKind <> 1 OR l.ItemVariantId <> o.ItemVariantId
+                      OR l.QtyBase < o.ClosedQtyBase + ISNULL(dv.DeliveredQtyBase, 0) + ISNULL(dv.DraftQtyBase, 0)))
+        THROW 52215, N'O linie închisă parțial sau livrată nu-și schimbă articolul și nu scade sub partea închisă și livrată.', 1;
+    IF EXISTS (SELECT 1 FROM sales.SalesOrderLine AS o LEFT JOIN sales.fn_SalesOrderLineDelivery(@CompanyId) AS dv ON dv.SalesOrderLineId = o.Id
+               WHERE o.SalesOrderId = @Id AND o.ClosedQtyBase + ISNULL(dv.DeliveredQtyBase, 0) + ISNULL(dv.DraftQtyBase, 0) + ISNULL(dv.ReversedQtyBase, 0) > 0
+                 AND o.[LineNo] NOT IN (SELECT [LineNo] FROM #L))
+        THROW 52215, N'O linie închisă parțial sau livrată nu se scoate din comandă.', 1;
 
     CREATE TABLE #S ([LineNo] smallint NOT NULL, Seq smallint NOT NULL, RequestedDate date NOT NULL, Qty decimal(19,6) NOT NULL, QtyBase decimal(19,6) NOT NULL,
         PromisedDate date NULL, IsPromiseManual bit NOT NULL, PRIMARY KEY ([LineNo], Seq));

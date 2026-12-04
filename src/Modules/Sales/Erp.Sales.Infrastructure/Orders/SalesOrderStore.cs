@@ -54,6 +54,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
         var lineDtos = lines.Select(l => new SalesOrderLineDto(l.Id, l.LineNo, (QuoteLineKind)l.Kind, l.ItemVariantId, l.VariantCode, l.VariantName,
             l.IsStockable, l.UomId, l.UomCode, l.Qty, l.QtyBase, l.Description, l.ListPrice, l.UnitPrice, l.ManualDiscountPct, l.IsPriceOverridden, l.VatRateId,
             l.VatPercent, l.NetAmount, l.VatAmount, l.WarehouseId, l.QuoteLineId, l.CustomerItemCode, l.MinShelfLifeDays, l.ClosedQtyBase, l.ClosedReasonId,
+            l.DeliveredQtyBase, l.ReversedQtyBase, l.DraftDeliveryQtyBase,
             [.. schedules[l.Id].Select(s => new SalesOrderScheduleDto(s.Id, s.Seq, Of(s.RequestedDate), s.Qty, s.QtyBase, Dates.Of(s.PromisedDate),
                 s.IsPromiseManual, Dates.Of(s.PromiseRiskDate), s.IsInReservationHorizon))])).ToList();
         return new SalesOrderDetail(header, lineDtos);
@@ -173,7 +174,8 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
     private sealed record LineRow(long Id, short LineNo, byte Kind, int? ItemVariantId, string? VariantCode, string? VariantName, bool IsStockable, int? UomId,
         string? UomCode, decimal? Qty, decimal? QtyBase, string? Description, decimal? ListPrice, decimal? UnitPrice, decimal ManualDiscountPct,
         bool IsPriceOverridden, int? VatRateId, decimal? VatPercent, decimal NetAmount, decimal VatAmount, int? WarehouseId, long? QuoteLineId,
-        string? CustomerItemCode, short? MinShelfLifeDays, decimal ClosedQtyBase, int? ClosedReasonId);
+        string? CustomerItemCode, short? MinShelfLifeDays, decimal ClosedQtyBase, int? ClosedReasonId, decimal DeliveredQtyBase, decimal ReversedQtyBase,
+        decimal DraftDeliveryQtyBase);
 
     private sealed record ScheduleRow(long Id, long LineId, short Seq, DateTime RequestedDate, decimal Qty, decimal QtyBase, DateTime? PromisedDate,
         bool IsPromiseManual, DateTime? PromiseRiskDate, bool IsInReservationHorizon);

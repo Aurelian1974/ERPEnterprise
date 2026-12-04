@@ -9,9 +9,11 @@ CREATE OR ALTER PROCEDURE sales.usp_SalesDocument_Source
     @CurrencyCode char(3) = NULL
 AS
 BEGIN
-    -- Oferta (@DocumentType 1) si comanda (2) ca documente sursa pentru legaturi (02.03, V3 4.4; ILinkableDocumentSource din Nucleu 3.6.2). @Mode 1:
-    -- documentele numerotate cu linii de articol (starile din @Statuses, clientul, gestiunea si moneda ca filtre); @Mode 2: liniile de articol ale
-    -- documentelor din @Ids (JSON), doar din firma data, cu cantitatea de baza (oferta acceptata: cantitatea acceptata; comanda: fara restul inchis manual);
+    -- Oferta (@DocumentType 1), comanda (2) si avizul (3) ca documente sursa pentru legaturi (02.03, V3 4.4, V4 3.3; ILinkableDocumentSource din Nucleu
+    -- 3.6.2). @Mode 1: documentele numerotate cu linii de articol (starile din @Statuses, clientul, gestiunea si moneda ca filtre); @Mode 2: liniile de articol
+    -- ale documentelor din @Ids (JSON), doar din firma data, cu cantitatea de baza (oferta acceptata: cantitatea acceptata; comanda: fara restul inchis
+    -- manual, plus cantitatea stornata de pe avize, fiindca legaturile DELIVER ale avizelor stornate raman active; avizul: cantitatea liniei, iar limita
+    -- intre grupuri o pune modulul, sub blocarea avizului: stornarea nu trece de partea nefacturata, 52016, factura V5 nu trece de partea nestornata);
     -- @Mode 3: cate documente folosesc o tranzactie (@Ids = identificatorul tranzactiei).
     SET NOCOUNT ON;
 
@@ -40,6 +42,30 @@ BEGIN
         RETURN;
     END;
 
+    IF @DocumentType = 3
+    BEGIN
+        IF @Mode = 1
+            SELECT d.Id AS DocumentId, d.Number, d.DocDate, d.[Status], d.PartnerId, p.Name AS PartnerName, d.CurrencyCode
+            FROM sales.SalesDeliveryNote AS d JOIN core.Partner AS p ON p.Id = d.PartnerId
+            WHERE d.CompanyId = @CompanyId AND d.Number IS NOT NULL AND d.IsReversal = 0
+              AND (@Statuses IS NULL OR d.[Status] IN (SELECT TRY_CAST([value] AS tinyint) FROM OPENJSON(@Statuses)))
+              AND (@PartnerId IS NULL OR d.PartnerId = @PartnerId) AND (@WarehouseId IS NULL OR d.WarehouseId = @WarehouseId)
+              AND (@CurrencyCode IS NULL OR d.CurrencyCode = @CurrencyCode)
+            ORDER BY d.DocDate DESC, d.Id DESC;
+        ELSE IF @Mode = 2
+            SELECT d.Id AS DocumentId, l.Id AS LineId, d.[Status] AS DocumentStatus, l.QtyBase AS Qty,
+                   v.Code + N' · ' + v.Name AS Label, u.Code AS Unit
+            FROM sales.SalesDeliveryNote AS d
+            JOIN sales.SalesDeliveryNoteLine AS l ON l.DeliveryNoteId = d.Id
+            JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+            JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
+            WHERE d.CompanyId = @CompanyId AND d.IsReversal = 0 AND d.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@Ids))
+            ORDER BY d.Id, l.[LineNo];
+        ELSE
+            SELECT COUNT(*) AS Total FROM sales.SalesDeliveryNote WHERE TransactionTypeId = TRY_CAST(@Ids AS int);
+        RETURN;
+    END;
+
     IF @Mode = 1
         SELECT o.Id AS DocumentId, o.Number, o.DocDate, o.[Status], o.PartnerId, p.Name AS PartnerName, o.CurrencyCode
         FROM sales.SalesOrder AS o JOIN core.Partner AS p ON p.Id = o.PartnerId
@@ -47,13 +73,16 @@ BEGIN
           AND (@Statuses IS NULL OR o.[Status] IN (SELECT TRY_CAST([value] AS tinyint) FROM OPENJSON(@Statuses)))
           AND (@PartnerId IS NULL OR o.PartnerId = @PartnerId) AND (@WarehouseId IS NULL OR o.WarehouseId = @WarehouseId)
           AND (@CurrencyCode IS NULL OR o.CurrencyCode = @CurrencyCode)
-          AND EXISTS (SELECT 1 FROM sales.SalesOrderLine AS l WHERE l.SalesOrderId = o.Id AND l.LineKind = 1 AND l.ClosedQtyBase < l.QtyBase)
+          AND EXISTS (SELECT 1 FROM sales.SalesOrderLine AS l
+                      LEFT JOIN sales.fn_SalesOrderLineDelivery(@CompanyId) AS dv ON dv.SalesOrderLineId = l.Id
+                      WHERE l.SalesOrderId = o.Id AND l.LineKind = 1 AND l.ClosedQtyBase + ISNULL(dv.DeliveredQtyBase, 0) < l.QtyBase)
         ORDER BY o.DocDate DESC, o.Id DESC;
     ELSE IF @Mode = 2
-        SELECT o.Id AS DocumentId, l.Id AS LineId, o.[Status] AS DocumentStatus, l.QtyBase - l.ClosedQtyBase AS Qty, v.Code + N' · ' + v.Name AS Label,
-               u.Code AS Unit
+        SELECT o.Id AS DocumentId, l.Id AS LineId, o.[Status] AS DocumentStatus, l.QtyBase - l.ClosedQtyBase + ISNULL(dv.ReversedQtyBase, 0) AS Qty,
+               v.Code + N' · ' + v.Name AS Label, u.Code AS Unit
         FROM sales.SalesOrder AS o
         JOIN sales.SalesOrderLine AS l ON l.SalesOrderId = o.Id AND l.LineKind = 1
+        LEFT JOIN sales.fn_SalesOrderLineDelivery(@CompanyId) AS dv ON dv.SalesOrderLineId = l.Id
         JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
         JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
         WHERE o.CompanyId = @CompanyId AND o.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@Ids))

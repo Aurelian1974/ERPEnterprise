@@ -57,6 +57,12 @@ public static class SalesPermissions
     public const string ProformaIssue = "Sales.Proforma.Issue";
     public const string ProformaCancel = "Sales.Proforma.Cancel";
     public const string ProformaLinkPayment = "Sales.Proforma.LinkPayment";
+
+    // Avizul (V4 8): consultarea, ciorna, validarea cu iesirea din stoc si stornarea avizului nefacturat.
+    public const string DeliveryNoteView = "Sales.DeliveryNote.View";
+    public const string DeliveryNoteEdit = "Sales.DeliveryNote.Edit";
+    public const string DeliveryNoteValidate = "Sales.DeliveryNote.Validate";
+    public const string DeliveryNoteReverse = "Sales.DeliveryNote.Reverse";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

@@ -1,0 +1,172 @@
+using System.Data;
+using System.Text.Json;
+using Dapper;
+using Erp.Core.Contracts;
+using Erp.Sales.Application.DeliveryNotes;
+using Erp.Sales.Contracts;
+using Erp.Sales.Infrastructure.Customers;
+using Erp.Sales.Infrastructure.Orders;
+
+namespace Erp.Sales.Infrastructure.DeliveryNotes;
+
+/// <summary>Avizele prin sales.usp_DeliveryNote_* (V4 3.2, 3.3, 3.8): antetul, liniile si loturile ca JSON (valorile le calculeaza aplicatia, SP-13).</summary>
+public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore
+{
+    public async Task<IReadOnlyList<DeliverySourceLine>> GetOrderLinesAsync(int companyId, IReadOnlyCollection<long> lineIds, CancellationToken ct) =>
+        [.. (await session.Connection.QueryAsync<SourceRow>(Command("sales.usp_DeliveryNote_OrderLines",
+            new { CompanyId = companyId, LineIds = JsonSerializer.Serialize(lineIds) }, ct)).ConfigureAwait(false))
+            .Select(r => new DeliverySourceLine(r.SalesOrderId, r.SalesOrderNumber, (SalesOrderStatus)r.OrderStatus, r.PartnerId, r.DeliveryPointId,
+                r.PayerPartnerId, r.WarehouseId, r.CurrencyCode.Trim(), r.ExchangeRate, r.CustomerOrderRef, r.ShippingMethodId, r.CreditHold, r.AdvanceHold,
+                r.ApprovalHold, r.LineId, r.ItemVariantId, r.IsStockable, r.UomId, r.Qty, r.QtyBase, r.ListPrice, r.UnitPrice, r.ManualDiscountPct, r.VatRateId,
+                r.VatPercent ?? 0m, r.NetAmount, r.VatAmount, r.CustomerItemCode, r.MinShelfLifeDays, r.OpenQtyBase, r.DraftQtyBase))];
+
+    public async Task<DeliveryNoteWritten> SaveAsync(int companyId, DeliveryNoteSave save, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryNote_Save", new
+        {
+            CompanyId = companyId, Header = JsonSerializer.Serialize(save with { Lines = [], RowVersion = null }), Lines = JsonSerializer.Serialize(save.Lines),
+            save.RowVersion, UserId = userId,
+        }, ct)).ConfigureAwait(false);
+        var saved = await grid.ReadSingleAsync<SavedRow>().ConfigureAwait(false);
+        var lines = (await grid.ReadAsync<LineIdRow>().ConfigureAwait(false)).ToDictionary(l => l.LineNo, l => l.Id);
+        return new DeliveryNoteWritten(saved.Id, saved.RowVersion, lines);
+    }
+
+    public async Task<DeliveryNoteDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryNote_Get",
+            new { CompanyId = companyId, Id = id, UserId = userId, Today = Day(today) }, ct)).ConfigureAwait(false);
+        var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
+        if (h is null)
+        {
+            return null;
+        }
+
+        var header = new DeliveryNoteHeaderDto(h.Id, h.Number, Of(h.DocDate), h.TransactionTypeId, h.TransactionCode, h.Behavior, h.IsInvoiceDelivery,
+            h.IsReversal, h.ReversalOfId, h.ReversalOfNumber, h.ReasonId, h.ReasonNote, h.PartnerId, h.PartnerName, h.DeliveryPointId, h.PayerPartnerId,
+            h.WarehouseId, h.DepotId, h.CustomerOrderRef, h.CurrencyCode.Trim(), h.ExchangeRate, h.ShippingMethodId, h.CarrierPartnerId, h.VehicleNo,
+            h.TrailerNo, h.DriverName, h.DelegateName, h.DelegateIdDocument, h.DispatchAt, h.PackagesCount, h.NetWeightKg, h.GrossWeightKg,
+            h.ETransportStatus, h.Uit, Dates.Of(h.UitValidUntil), h.NetAmount, h.VatAmount, h.TotalAmount, h.NetAmountRon, h.VatAmountRon, h.TotalAmountRon,
+            h.CostAmountRon, h.PrintValues, (DeliveryNoteStatus)h.Status, h.NoteToCustomer, h.CreatedAt, h.CreatedBy, h.CreatedByName, h.ValidatedAt,
+            h.RowVersion);
+        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new DeliveryNoteLineDto(l.Id, l.LineNo, l.SalesOrderLineId,
+            l.SalesOrderId, l.SalesOrderNumber, l.ReversalOfLineId, l.ItemVariantId, l.VariantCode, l.VariantName, l.IsStockable, l.UomId, l.UomCode, l.Qty,
+            l.QtyBase, l.ListPrice, l.UnitPrice, l.DiscountPct, l.VatRateId, l.VatPercent, l.NetAmount, l.VatAmount, l.NetAmountRon, l.VatAmountRon,
+            l.UnitCostRon, l.CostAmountRon, l.CustomerItemCode, l.MinShelfLifeDays, l.ReversedQtyBase, l.InvoicedQtyBase)).ToList();
+        var lots = (await grid.ReadAsync<LotRow>().ConfigureAwait(false)).Select(t => new DeliveryNoteLotDto(t.Id, t.LineId, t.LotId, t.SerialId, t.LotCode,
+            Dates.Of(t.ExpiryDate), t.QtyBase, t.ReversalOfLotId, t.StockMovementId, t.UnitCostRon, t.CostAmountRon, t.ReversedQtyBase)).ToList();
+        return new DeliveryNoteDetail(header, lines, lots);
+    }
+
+    public async Task<IReadOnlyList<DeliveryNoteRow>> ListAsync(int companyId, GetDeliveryNotes query, int userId, DateOnly today, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return [.. (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_DeliveryNote_List", new
+        {
+            CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId, query.SalesOrderId,
+            Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
+        }, ct)).ConfigureAwait(false)).Select(r => new DeliveryNoteRow(r.Id, r.Number, Of(r.DocDate), r.TransactionCode, r.IsReversal, r.ReversalOfId,
+            r.PartnerId, r.PartnerName, r.WarehouseId, r.CurrencyCode.Trim(), r.NetAmount, r.TotalAmount, r.TotalAmountRon, (DeliveryNoteStatus)r.Status,
+            r.ETransportStatus))];
+    }
+
+    public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("sales.usp_DeliveryNote_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
+
+    public async Task<IReadOnlyList<DeliveryLotRow>> ValidateAsync(int companyId, long id, string number, IReadOnlyList<DeliveryLotWrite> lots,
+        byte[] rowVersion, int userId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<DeliveryLotRow>(Command("sales.usp_DeliveryNote_Validate", new
+        {
+            CompanyId = companyId, Id = id, Number = number, Lots = JsonSerializer.Serialize(lots), RowVersion = rowVersion, UserId = userId,
+        }, ct)).ConfigureAwait(false)];
+
+    public Task<byte[]> SetMovementsAsync(int companyId, long id, IReadOnlyList<DeliveryMovement> movements, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_DeliveryNote_SetMovements",
+            new { CompanyId = companyId, Id = id, Movements = JsonSerializer.Serialize(movements) }, ct));
+
+    public async Task<DeliveryReversalWritten> ReverseAsync(int companyId, DeliveryReversalSave save, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryNote_Reverse", new
+        {
+            CompanyId = companyId, Header = JsonSerializer.Serialize(save with { Lines = [] }), Lines = JsonSerializer.Serialize(save.Lines), UserId = userId,
+        }, ct)).ConfigureAwait(false);
+        var saved = await grid.ReadSingleAsync<SavedRow>().ConfigureAwait(false);
+        var lines = (await grid.ReadAsync<LineIdRow>().ConfigureAwait(false)).ToDictionary(l => l.LineNo, l => l.Id);
+        var lots = (await grid.ReadAsync<ReversalLotRow>().ConfigureAwait(false)).ToList();
+        return new DeliveryReversalWritten(saved.Id, saved.RowVersion, lines, lots);
+    }
+
+    public async Task<DeliveryNoteStatus> MarkReversedAsync(int companyId, long id, int userId, CancellationToken ct) =>
+        (DeliveryNoteStatus)await session.Connection.QuerySingleAsync<byte>(Command("sales.usp_DeliveryNote_MarkReversed",
+            new { CompanyId = companyId, Id = id, UserId = userId }, ct)).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<(long Id, SalesOrderStatus Status)>> SyncOrdersAsync(int companyId, IReadOnlyCollection<long> orderIds, int userId,
+        CancellationToken ct) =>
+        [.. (await session.Connection.QueryAsync<StatusRow>(Command("sales.usp_SalesOrder_SyncDelivered",
+            new { CompanyId = companyId, OrderIds = JsonSerializer.Serialize(orderIds), UserId = userId }, ct)).ConfigureAwait(false))
+            .Select(r => (r.Id, (SalesOrderStatus)r.Status))];
+
+    private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
+
+    private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
+
+    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
+        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+
+    private sealed record SavedRow(long Id, byte[] RowVersion);
+
+    private sealed record LineIdRow(short LineNo, long Id);
+
+    private sealed record StatusRow(long Id, byte Status);
+
+    private sealed record SourceRow(long SalesOrderId, string? SalesOrderNumber, byte OrderStatus, int PartnerId, int? DeliveryPointId, int? PayerPartnerId,
+        int WarehouseId, string CurrencyCode, decimal ExchangeRate, string? CustomerOrderRef, int? ShippingMethodId, bool CreditHold, bool AdvanceHold,
+        bool ApprovalHold, long LineId, int ItemVariantId, bool IsStockable, int UomId, decimal Qty, decimal QtyBase, decimal? ListPrice, decimal? UnitPrice,
+        decimal ManualDiscountPct, int? VatRateId, decimal? VatPercent, decimal NetAmount, decimal VatAmount, string? CustomerItemCode, short? MinShelfLifeDays,
+        decimal OpenQtyBase, decimal DraftQtyBase);
+
+    private sealed record HeaderRow(long Id, string? Number, DateTime DocDate, int TransactionTypeId, string TransactionCode, string Behavior,
+        bool IsInvoiceDelivery, bool IsReversal, long? ReversalOfId, string? ReversalOfNumber, int? ReasonId, string? ReasonNote, int PartnerId,
+        string PartnerName, int? DeliveryPointId, int? PayerPartnerId, int WarehouseId, int? DepotId, string? CustomerOrderRef, string CurrencyCode,
+        decimal ExchangeRate, int? ShippingMethodId, int? CarrierPartnerId, string? VehicleNo, string? TrailerNo, string? DriverName, string? DelegateName,
+        string? DelegateIdDocument, DateTime? DispatchAt, short? PackagesCount, decimal NetWeightKg, decimal GrossWeightKg, byte ETransportStatus, string? Uit,
+        DateTime? UitValidUntil, decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon,
+        decimal CostAmountRon, bool PrintValues, byte Status, string? NoteToCustomer, DateTime CreatedAt, int CreatedBy, string CreatedByName,
+        DateTime? ValidatedAt, byte[] RowVersion);
+
+    private sealed record LineRow(long Id, short LineNo, long? SalesOrderLineId, long? SalesOrderId, string? SalesOrderNumber, long? ReversalOfLineId,
+        int ItemVariantId, string VariantCode, string VariantName, bool IsStockable, int UomId, string UomCode, decimal Qty, decimal QtyBase, decimal? ListPrice,
+        decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, decimal NetAmount, decimal VatAmount, decimal NetAmountRon,
+        decimal VatAmountRon, decimal? UnitCostRon, decimal? CostAmountRon, string? CustomerItemCode, short? MinShelfLifeDays, decimal ReversedQtyBase,
+        decimal InvoicedQtyBase);
+
+    private sealed record LotRow(long Id, long LineId, int? LotId, int? SerialId, string? LotCode, DateTime? ExpiryDate, decimal QtyBase, long? ReversalOfLotId,
+        long? StockMovementId, decimal? UnitCostRon, decimal? CostAmountRon, decimal ReversedQtyBase);
+
+    private sealed record ListRow(long Id, string? Number, DateTime DocDate, string TransactionCode, bool IsReversal, long? ReversalOfId, int PartnerId,
+        string PartnerName, int WarehouseId, string CurrencyCode, decimal NetAmount, decimal TotalAmount, decimal TotalAmountRon, byte Status,
+        byte ETransportStatus);
+}
+
+/// <summary>Avizul ca document sursa (V4 3.8; Nucleu 3.6.2): stornarea (grupul REVERSE) si, din V5, facturarea (INVOICE) consuma liniile lui.</summary>
+public sealed class DeliveryNoteLinkSource(IDbSession session) : SalesLinkSource(session, 3), ITransactionUsageProbe
+{
+    public override string DocumentType => SalesDocumentTypes.DeliveryNote;
+}
+
+/// <summary>Contarea avizului si a stornarii lui (V4 3.3 pasul 8, 3.8): blocul „418 = 707 + 4428” (sau inversul) prin modelele LivrareEfectuata si AvizStornat din C2.</summary>
+public sealed class PostDeliveryEvents(Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting)
+    : IIntegrationEventHandler<LivrareEfectuata>, IIntegrationEventHandler<AvizStornat>
+{
+    public Task HandleAsync(LivrareEfectuata evt, CancellationToken ct) =>
+        evt.Accounting is null || evt.Accounting.Components.Count == 0
+            ? Task.CompletedTask
+            : accounting.PostAsync(evt.EventId, nameof(LivrareEfectuata), evt.CompanyId, evt.Accounting, ct);
+
+    public Task HandleAsync(AvizStornat evt, CancellationToken ct) =>
+        evt.Accounting is null || evt.Accounting.Components.Count == 0
+            ? Task.CompletedTask
+            : accounting.PostAsync(evt.EventId, nameof(AvizStornat), evt.CompanyId, evt.Accounting, ct);
+}

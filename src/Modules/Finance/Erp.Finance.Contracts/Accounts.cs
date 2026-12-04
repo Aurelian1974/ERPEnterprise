@@ -15,6 +15,7 @@ public static class GlAccountRoles
     public const string SupplierPayable = "SupplierPayable";
     public const string SupplierAdvance = "SupplierAdvance";
     public const string SupplierInvoicesToReceive = "SupplierInvoicesToReceive";
+    public const string CustomerInvoicesToIssue = "CustomerInvoicesToIssue";
     public const string VatCollected = "VatCollected";
     public const string VatDeductible = "VatDeductible";
     public const string VatPending = "VatPending";
@@ -36,7 +37,7 @@ public static class GlAccountRoles
 
     public static IReadOnlyList<string> All { get; } =
     [
-        CustomerReceivable, CustomerAdvance, SupplierPayable, SupplierAdvance, SupplierInvoicesToReceive, VatCollected, VatDeductible, VatPending,
+        CustomerReceivable, CustomerAdvance, SupplierPayable, SupplierAdvance, SupplierInvoicesToReceive, CustomerInvoicesToIssue, VatCollected, VatDeductible, VatPending,
         VatPayable, VatReceivable, FxGain, FxLoss, IndexGain, IndexLoss, CashInTransit, ProfitOrLoss, RetainedEarnings, ProfitAppropriation,
         RoundingGain, RoundingLoss, SalesRevenue, PurchaseExpense, CostOfGoodsSold,
     ];

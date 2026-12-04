@@ -496,3 +496,62 @@ Criteriile V4-A4, V4-A5, V4-A6 și V4-A11 sunt critice: ele decid ieșirea corec
 | 9 | Valorile și contarea avizului | Avizul are mereu valori (din comandă); tipărirea lor e opțională pe client; avizul nefacturat se contează pe `418` / `707` / `4428` la validare | 2 regula 6, 3.9 | ✓ DA (27.11.2026) |
 | 10 | Confirmarea livrării | Opțională, cu avizul semnat scanat și cantitatea primită pe linii; setare pentru firmele care facturează doar după confirmare | 3.8, 3.11 | ✓ DA (27.11.2026) |
 | 11 | Nomenclatoare și precizări | Motivele de tip 8 (4, în seed), tipurile și scopurile e-Transport în Nucleu (seed), vehiculele; precizările din 9 pentru V1, S1, S5, Nucleu, C2 și 02.14 | 3.5, 3.7, 9 | ✓ DA (27.11.2026) |
+
+## Note de implementare
+
+### V4.1 (04.12.2026) — avizul, serverul
+
+- **Schema (migrația `2026.12.142`)**: `sales.SalesDeliveryNote`, `SalesDeliveryNoteLine` și `SalesDeliveryNoteLot`.
+  - Numărul fiscal se alocă la validare, din seria `AV`.
+  - Coloanele de transport, e-Transport și consignație există deja pe aviz, dar le folosește V4.2.
+  - Fiecare linie are cel puțin un rând de lot. Articolul fără lot are un rând cu `LotId` gol.
+  - Gestiunea, loturile și mișcările sunt ale Stocurilor, deci tabelele nu au chei străine spre ele.
+- **Livrat, stornat și restul comenzii**: `sales.fn_SalesOrderLineDelivery` dă pe linia comenzii:
+  - livratul net: avizele validate minus stornările;
+  - stornatul;
+  - cantitatea din avizele în ciornă.
+
+  Restul deschis e cantitatea minus partea închisă manual și minus livratul net. Folosesc acest rest `usp_SalesOrder_Get` (`DeliveredQtyBase`, `ReversedQtyBase`, `DraftDeliveryQtyBase`), restul pe livrări (`fn_SalesOrderOpenSchedule`), expunerea de credit, închiderea liniilor și revizia (`52215`). Livrarea se scade din primele livrări programate, iar partea închisă din ultimele.
+- **Sursa de legături**:
+  - Legăturile `DELIVER` rămân active și după stornare, ca istoric al consumului. Pentru ca restul să rămână corect, sursa comenzii adaugă înapoi cantitatea stornată.
+  - Avizul este și el sursă (tipul 3), pentru `REVERSE` și, în V5, pentru `INVOICE`. Măsura lui e cantitatea întreagă a liniei.
+  - Limita între grupuri o pune modulul, sub blocarea avizului: stornarea nu depășește partea nefacturată (`52016`). Factura din V5 va trebui să nu depășească partea nestornată.
+- **Avizul din comandă (`AV-CV`)**: se generează prin `POST /api/sales/delivery-notes/generate` (`GenerateDeliveryNote`).
+  - Cantitățile sunt în UM de bază, din restul `DELIVER`. Nucleul refuză depășirea cu `50045` și blochează sursele la generările simultane (V1-A4).
+  - Prețul, discountul și TVA-ul se copiază proporțional din linia comenzii.
+  - Avizul are un singur client și un singur punct de livrare (`52354`), o singură gestiune și o singură monedă.
+  - Comanda trebuie să fie confirmată, fără oprire de credit (`52005`) și fără avans așteptat (`52222`).
+- **Avizul fără comandă (`AV-MAN`)**: se salvează prin `POST` sau `PUT /api/sales/delivery-notes`.
+  - Prețul vine din motorul de preț, pe lista clientului. Prețul scris de mână cere `Sales.Price.Override`.
+  - Ciorna se poate modifica sau șterge. Avizul validat nu se mai modifică (`52359`).
+- **Validarea (`/validate`)**: rulează într-o singură tranzacție, în ordinea de mai jos.
+  1. Verifică luna deschisă, clientul neblocat, comenzile livrabile, creditul la punctul „livrare” (fără dublarea comenzii deja în expunere), codurile clientului (`52358`) și datele de transport cerute de modul de livrare (`52355`).
+  2. Alocă numărul din seria `AV`.
+  3. Fixează loturile: cele alese rămân, iar pentru restul se ia propunerea FEFO a Stocurilor.
+  4. Scrie câte o mișcare `ISSUE_SALE` pe fiecare rând de lot, cu consumul rezervării liniei comenzii (`ConsumesReservationOfSourceLineId`), și costul întors de Stocuri.
+  5. Activează legăturile `DELIVER`.
+  6. Închide comanda fără rest (`usp_SalesOrder_SyncDelivered`).
+  7. Reface rezervarea.
+  8. Pune evenimentul `LivrareEfectuata` în outbox.
+- **Rezervarea după livrări**: Stocurile țin rezervarea ca total pe linie, inclusiv partea consumată, iar consumul nu revine la stornare.
+  - Comanda blochează cererea scadentă în orizont minus livratul net, cel mult restul deschis.
+  - Cere totalul = livrat net + stornat + blocajul.
+  - Dacă blocajul întors de Stocuri diferă, de exemplu la o rezervare nouă după una consumată integral, cere o corecție la blocajul exact.
+- **Stornarea (`AV-STO`, `POST /api/sales/delivery-notes/reverse`)**: este un aviz separat (`IsReversal = 1`), validat direct, cu motiv de tip 7 sau 8.
+  - Ia loturile în ordinea inversă a ieșirii.
+  - Marfa intră înapoi pe același lot cu `RETURN_FROM_CUSTOMER`, la costul ieșirii (cost impus).
+  - Consumă `REVERSE` pe liniile avizului original.
+  - Originalul stornat integral trece în Stornat (8) după legături, ca Nucleul să-l vadă încă validat.
+  - Comanda își recapătă restul și rezervarea și, dacă era închisă, redevine confirmată.
+  - Evenimentul `AvizStornat` se pune în outbox.
+- **Contarea**: `LivrareEfectuata` trimite pe linie componentele `Net` (418 = 707) și `Vat` (418 = 4428), iar `AvizStornat` le trimite inversat.
+  - Modelele sunt în seed-ul Finance `19_SalesPostingModels.sql`, cu cheia nouă `CustomerInvoicesToIssue` (rolul 418) și jurnalul `ST`.
+  - Consumatorul e `PostDeliveryEvents`, în Worker.
+  - Descărcarea de gestiune (607 = 371) o contează mișcarea de stoc.
+- **Drepturi**: `Sales.DeliveryNote.View`, `.Edit`, `.Validate` și `.Reverse`.
+  - `SEF_DEPOZIT` le are pe toate.
+  - `GESTIONAR` are consultarea și ciorna.
+  - `AGENT_VANZARI` are în plus validarea, pentru livrarea din mașină.
+  - `OPERATOR_FACTURARE`, `OPERATOR_COMENZI` și `AUDITOR` au doar consultarea.
+- **Rămân pentru V4.2 și V4.3**: dispoziția, planul, e-Transport, confirmarea și refuzul (care va crea stornarea în ciornă), consignația, închiderea automată sub `UnderDeliveryAutoClosePct`, bonusurile proporționale și ecranele.
+- **Teste**: `DeliveryNoteIntegrationTests` acoperă V1-A3, V1-A4, V1-A7, V4-A3, V4-A4, V4-A5 și refuzul din V4-A8, stornarea integrală cu relivrarea, precum și `AV-MAN` cu transportul cerut. `FakeStockLedger` simulează consumul rezervării, mișcările și loturile FEFO.

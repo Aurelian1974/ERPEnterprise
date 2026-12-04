@@ -41,7 +41,11 @@ USING (VALUES
     (N'Sales.Proforma.Edit',         N'Proformele: ciorna, din comandă sau ofertă, avansul'),
     (N'Sales.Proforma.Issue',        N'Emiterea și trimiterea proformei'),
     (N'Sales.Proforma.Cancel',       N'Anularea proformei'),
-    (N'Sales.Proforma.LinkPayment',  N'Legarea încasărilor de proformă')
+    (N'Sales.Proforma.LinkPayment',  N'Legarea încasărilor de proformă'),
+    (N'Sales.DeliveryNote.View',     N'Avizele de însoțire a mărfii'),
+    (N'Sales.DeliveryNote.Edit',     N'Avizele: ciorna, din comandă sau fără comandă'),
+    (N'Sales.DeliveryNote.Validate', N'Validarea avizului: numărul fiscal, ieșirea din stoc și consumul rezervării'),
+    (N'Sales.DeliveryNote.Reverse',  N'Stornarea avizului nefacturat')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

@@ -124,7 +124,20 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'CONTABIL_CLIENTI',   N'Sales.Proforma.LinkPayment'),
         (N'CONTABIL_CLIENTI',   N'Sales.Order.ReleaseAdvanceHold'),
         -- Aprobarea pe valoare: cei cu reguli de aprobare (nivelul real vine din sales.SalesApprovalRule).
-        (N'KEY_ACCOUNT',        N'Sales.Approval.Value')
+        (N'KEY_ACCOUNT',        N'Sales.Approval.Value'),
+        -- Avizele (V4 8): seful de depozit toate; gestionarul ciorna; agentul de teren livreaza din masina, fara stornare; facturarea si comenzile consulta.
+        (N'SEF_DEPOZIT',        N'Sales.DeliveryNote.View'),
+        (N'SEF_DEPOZIT',        N'Sales.DeliveryNote.Edit'),
+        (N'SEF_DEPOZIT',        N'Sales.DeliveryNote.Validate'),
+        (N'SEF_DEPOZIT',        N'Sales.DeliveryNote.Reverse'),
+        (N'SEF_DEPOZIT',        N'Sales.Order.View'),
+        (N'GESTIONAR',          N'Sales.DeliveryNote.View'),
+        (N'GESTIONAR',          N'Sales.DeliveryNote.Edit'),
+        (N'AGENT_VANZARI',      N'Sales.DeliveryNote.View'),
+        (N'AGENT_VANZARI',      N'Sales.DeliveryNote.Edit'),
+        (N'AGENT_VANZARI',      N'Sales.DeliveryNote.Validate'),
+        (N'OPERATOR_FACTURARE', N'Sales.DeliveryNote.View'),
+        (N'OPERATOR_COMENZI',   N'Sales.DeliveryNote.View')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

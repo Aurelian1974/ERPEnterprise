@@ -89,6 +89,12 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<Application.Imports.IOrderImportStore, Imports.OrderImportStore>();
         services.AddSingleton<Application.Imports.IOrderFileReader, Imports.OrderFileReader>();
         services.AddScoped<Application.Imports.ImportOrderWriter>();
+        // V4.1: avizul (din comanda, fara comanda, stornarea), sursa lui de legaturi (REVERSE, INVOICE) si sincronizarea comenzilor livrate.
+        services.AddScoped<Application.DeliveryNotes.IDeliveryNoteStore, DeliveryNotes.DeliveryNoteStore>();
+        services.AddScoped<Application.DeliveryNotes.DeliveryNoteBuilder>();
+        services.AddScoped<Application.DeliveryNotes.DeliveryOrderSync>();
+        services.AddScoped<ILinkableDocumentSource, DeliveryNotes.DeliveryNoteLinkSource>();
+        services.AddScoped<ITransactionUsageProbe, DeliveryNotes.DeliveryNoteLinkSource>();
         return services;
     }
 }
@@ -166,5 +172,9 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52225] = (ErpErrorKind.Validation, "SALES_IMPORT_PROFILE_INVALID"),
         [52226] = (ErpErrorKind.Conflict, "SALES_LINE_PRICE_MISSING"),
         [52227] = (ErpErrorKind.Forbidden, "SALES_APPROVAL_LEVEL"),
+        [52354] = (ErpErrorKind.Validation, "SALES_DN_MIXED_CUSTOMERS"),
+        [52355] = (ErpErrorKind.Validation, "SALES_DN_TRANSPORT_DATA"),
+        [52358] = (ErpErrorKind.Conflict, "SALES_CUSTOMER_ITEM_CODE_MISSING"),
+        [52359] = (ErpErrorKind.Conflict, "SALES_DN_VALIDATED_LOCKED"),
     };
 }

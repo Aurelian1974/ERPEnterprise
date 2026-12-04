@@ -4,6 +4,7 @@ using Erp.Sales.Application.Approvals;
 using Erp.Sales.Application.Catalog;
 using Erp.Sales.Application.Credit;
 using Erp.Sales.Application.Customers;
+using Erp.Sales.Application.DeliveryNotes;
 using Erp.Sales.Application.Imports;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Pricing;
@@ -34,6 +35,7 @@ public static class SalesApiRegistration
         MapOrders(sales);
         MapApprovals(sales);
         MapProformas(sales);
+        MapDeliveryNotes(sales);
         MapImports(sales);
         return endpoints;
     }
@@ -336,6 +338,30 @@ public static class SalesApiRegistration
                 return Results.File(pdf.Content, "application/pdf", pdf.FileName);
             })
             .WithName("GetProformaPdf").Produces(StatusCodes.Status200OK, contentType: "application/pdf").ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    // Avizele (V4 3.2, 3.3, 3.8; machetele v4-03, v4-04, v4-06): din comanda (generarea), fara comanda (ciorna), validarea, stergerea ciornei si stornarea.
+    private static void MapDeliveryNotes(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/delivery-notes", (DeliveryNoteStatus? status, int? partnerId, long? salesOrderId, string? search, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetDeliveryNotes(status, partnerId, salesOrderId, search), ct))
+            .WithName("GetDeliveryNotes").Produces<IReadOnlyList<DeliveryNoteRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/delivery-notes/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetDeliveryNote(id), ct))
+            .WithName("GetDeliveryNote").Produces<DeliveryNoteDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/delivery-notes/generate", (GenerateDeliveryNote body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateDeliveryNote").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-notes", (SaveDeliveryNote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateDeliveryNote").Saves<SalesDocumentSaved>();
+        sales.MapPut("/delivery-notes/{id:long}", (long id, SaveDeliveryNote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateDeliveryNote").Saves<SalesDocumentSaved>();
+        sales.MapPost("/delivery-notes/{id:long}/delete", (long id, DeleteDeliveryNote body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("DeleteDeliveryNote").Saves<bool>();
+        sales.MapPost("/delivery-notes/{id:long}/validate", (long id, ValidateDeliveryNote body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ValidateDeliveryNote").Saves<DeliveryNoteState>();
+        sales.MapPost("/delivery-notes/reverse", (ReverseDeliveryNote body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ReverseDeliveryNote").Saves<DeliveryNoteState>();
     }
 
     // Importul comenzilor (V3 3.12; macheta v3-08). Fisierul vine in corp ca base64.

@@ -189,6 +189,7 @@ public static class PostingEngine
             "Stock" => First(Override(), (Role("StockAccount"), ResolvedFrom.Role)),
             "RetailMarkup" => First(Override(), (Role("RetailMarkup"), ResolvedFrom.Role)),
             "GoodsReceivedNotInvoiced" => First(Override(), (Role("SupplierInvoicesToReceive"), ResolvedFrom.Role)),
+            "CustomerInvoicesToIssue" => First(Override(), (Role("CustomerInvoicesToIssue"), ResolvedFrom.Role)),
             "PartnerReceivable" => First(Override(), (Role("CustomerReceivable"), ResolvedFrom.Role)),
             "PartnerPayable" => First(Override(), (Role("SupplierPayable"), ResolvedFrom.Role)),
             "CustomerAdvance" => First(Override(), (Role("CustomerAdvance"), ResolvedFrom.Role)),

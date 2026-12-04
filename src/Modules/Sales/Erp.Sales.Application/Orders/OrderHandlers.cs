@@ -192,8 +192,10 @@ public sealed class OrderReservations(IStockLedger ledger, ICurrentContext conte
         var horizonEnd = today.AddDays(settings.ReservationHorizonDays);
         foreach (var line in order.Lines.Where(l => l.Kind == QuoteLineKind.Item))
         {
+            // Blocajul = cererea scadenta in orizont minus livrarea neta, cel mult restul deschis (V4 3.3). Stocurile tin rezervarea ca total pe linie,
+            // inclusiv partea consumata de avize (consumul nu revine la stornare), deci totalul cerut = livrat brut (validat + stornat) + blocajul.
             var due = line.Schedules.Where(s => s.RequestedDate <= horizonEnd).ToList();
-            var qty = Math.Min(due.Sum(s => s.QtyBase), line.OpenQtyBase);
+            var qty = Math.Min(Math.Max(0m, due.Sum(s => s.QtyBase) - line.DeliveredQtyBase), line.OpenQtyBase);
             if (h.Status != SalesOrderStatus.Confirmed || !settings.ReserveOnConfirm || !line.IsStockable || qty <= 0)
             {
                 await ledger.ReleaseAsync(context.CompanyId, SalesDocumentTypes.Module, line.Id,
@@ -202,10 +204,17 @@ public sealed class OrderReservations(IStockLedger ledger, ICurrentContext conte
             }
 
             var last = due.Max(s => s.RequestedDate);
-            await ledger.ReserveAsync(new ReservationRequest(context.CompanyId, SalesDocumentTypes.Module, SalesDocumentTypes.Order, h.Id, line.Id, null,
-                line.WarehouseId ?? h.WarehouseId, line.ItemVariantId!.Value, null, null, qty, ReservationKind.Firm, h.PartnerId, due.Min(s => s.RequestedDate),
-                h.ReservationPriority, last.AddDays(settings.ReservationExpiryDays + 1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), AllowWaiting: true), ct)
-                .ConfigureAwait(false);
+            ReservationRequest Request(decimal total) => new(context.CompanyId, SalesDocumentTypes.Module, SalesDocumentTypes.Order, h.Id, line.Id, null,
+                line.WarehouseId ?? h.WarehouseId, line.ItemVariantId!.Value, null, null, total, ReservationKind.Firm, h.PartnerId, due.Min(s => s.RequestedDate),
+                h.ReservationPriority, last.AddDays(settings.ReservationExpiryDays + 1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), AllowWaiting: true);
+            var total = line.DeliveredQtyBase + line.ReversedQtyBase + qty;
+            var result = await ledger.ReserveAsync(Request(total), ct).ConfigureAwait(false);
+            var open = result.QtyReserved + result.QtyWaiting;
+            if (open != qty)
+            {
+                // Consumul real difera de livrarea bruta (rezervare noua dupa una consumata integral, consum plafonat): se corecteaza la blocajul exact.
+                await ledger.ReserveAsync(Request(Math.Max(qty, total - open + qty)), ct).ConfigureAwait(false);
+            }
         }
     }
 
