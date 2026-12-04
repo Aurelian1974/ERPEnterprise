@@ -89,6 +89,7 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
         // Baza lipseste: se creeaza cu tot ce trebuie pentru lucru — administratorul cu parola configurata si structura Carpatica.
         var created = await sync.SyncAsync(Ct);
         Assert.True(created.Succeeded, created.Reason);
+        Assert.Null(created.SampleDataError);
         Assert.Equal(SyncAction.Create, created.Action);
         Assert.Equal(0, await Scalar<int>(database, "SELECT COUNT(*) FROM ids.UserAccount WHERE NormalizedUserName = N'ADMINISTRATOR' AND (MustChangePassword = 1 OR TwoFactorRequired = 1);"));
         Assert.True(IdentityPasswordHasher.Verify(
@@ -153,6 +154,31 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
         var fixedResult = await sync.SyncAsync(Ct);
         Assert.Equal((SyncAction.Apply, true), (fixedResult.Action, fixedResult.Succeeded));
         Assert.NotNull(await Scalar<int?>(database, "SELECT OBJECT_ID(N'core.usp_DevProbe_Get');"));
+    }
+
+    [Fact]
+    public async Task Failed_sample_data_is_reported_without_rebuilding_again_while_the_guard_refusal_is_not_an_error()
+    {
+        const string database = "ERP_IT_DEVSYNC_SAMPLE";
+        await sql.DropTestDatabaseAsync(database);
+        var sampleData = Path.Combine("build", "dev-sample-data.sql");
+        Write(Path.Combine(Core, "Migrations", ProbeMigration), "CREATE TABLE core.DevProbe (Id int NOT NULL CONSTRAINT PK_DevProbe PRIMARY KEY);\n");
+        var sync = Sync(database);
+
+        // Scriptul datelor pica: structura e construita si marcata la zi, eroarea ajunge in rezultat, iar urmatoarea sincronizare nu reface baza.
+        Write(sampleData, "THROW 50001, N'Tipul de document nu există.', 1;\n");
+        var created = await sync.SyncAsync(Ct);
+        Assert.True(created.Succeeded, created.Reason);
+        Assert.Equal(SyncAction.Create, created.Action);
+        Assert.Contains("Tipul de document nu există.", created.SampleDataError, StringComparison.Ordinal);
+        var next = await sync.SyncAsync(Ct);
+        Assert.Equal((SyncAction.UpToDate, true, null), (next.Action, next.Succeeded, next.SampleDataError));
+
+        // Garda ERP_DEV* refuza voit baza: nu e o eroare a datelor demonstrative.
+        Write(sampleData, $"THROW {DevDatabaseSync.SampleDataGuardError}, N'Doar într-o bază ERP_DEV*.', 1;\n");
+        Write(Path.Combine(Core, "Migrations", ProbeMigration), "CREATE TABLE core.DevProbe (Id int NOT NULL CONSTRAINT PK_DevProbe PRIMARY KEY, Note int NULL);\n");
+        var rebuilt = await sync.SyncAsync(Ct);
+        Assert.Equal((SyncAction.Rebuild, true, null), (rebuilt.Action, rebuilt.Succeeded, rebuilt.SampleDataError));
     }
 
     [Fact]

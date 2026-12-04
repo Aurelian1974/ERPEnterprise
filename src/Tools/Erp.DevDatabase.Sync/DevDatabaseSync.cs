@@ -16,7 +16,11 @@ namespace Erp.DevDatabase.Sync;
 /// <param name="SampleDataPath">Datele demonstrative reincarcate dupa reconstruire (build/dev-sample-data.sql); null = fara.</param>
 public sealed record DevSyncOptions(string Database, string Instance, string RepoRoot, string? AdminPassword, string? SampleDataPath);
 
-public sealed record DevSyncResult(SyncAction Action, string Reason, bool Succeeded, IReadOnlyList<string> Warnings);
+/// <param name="SampleDataError">
+/// Eroarea datelor demonstrative la reconstruire (null = incarcate, neconfigurate sau refuzate voit de garda ERP_DEV*). Structura ramane
+/// la zi si marcata ca atare, ca sincronizarea sa nu reconstruiasca baza la nesfarsit; eroarea trebuie doar sa se vada.
+/// </param>
+public sealed record DevSyncResult(SyncAction Action, string Reason, bool Succeeded, IReadOnlyList<string> Warnings, string? SampleDataError = null);
 
 /// <summary>
 /// Tine baza de dezvoltare la zi cu scripturile din depozit (07, „Mediul de dezvoltare”): aplica doar ce s-a schimbat, cu
@@ -50,6 +54,7 @@ public sealed partial class DevDatabaseSync(SqlOperator sql, DevSyncOptions opti
     private async Task<DevSyncResult> SyncCoreAsync(CancellationToken ct)
     {
         var plan = new SyncPlan(SyncAction.UpToDate, "nepornită", false, new HashSet<string>(), new HashSet<string>(), []);
+        string? sampleDataError = null;
         try
         {
             if (!DatabaseName().IsMatch(options.Database))
@@ -76,7 +81,7 @@ public sealed partial class DevDatabaseSync(SqlOperator sql, DevSyncOptions opti
                 case SyncAction.Create:
                 case SyncAction.Rebuild:
                     Log.Warning("Baza de dezvoltare {Database} se reconstruiește: {Reason}.", options.Database, plan.Reason);
-                    await BuildAsync(scripts, repository, bootstrapHash, dropExisting: plan.Action == SyncAction.Rebuild, ct).ConfigureAwait(false);
+                    sampleDataError = await BuildAsync(scripts, repository, bootstrapHash, dropExisting: plan.Action == SyncAction.Rebuild, ct).ConfigureAwait(false);
                     Log.Information("Baza de dezvoltare {Database} a fost reconstruită.", options.Database);
                     break;
                 case SyncAction.Apply:
@@ -91,7 +96,7 @@ public sealed partial class DevDatabaseSync(SqlOperator sql, DevSyncOptions opti
                 Log.Warning("{Warning}", warning);
             }
 
-            return new DevSyncResult(plan.Action, plan.Reason, true, warnings);
+            return new DevSyncResult(plan.Action, plan.Reason, true, warnings, sampleDataError);
         }
         catch (Exception ex) when (ex is SqlException or SqlSetupException or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
@@ -166,8 +171,8 @@ public sealed partial class DevDatabaseSync(SqlOperator sql, DevSyncOptions opti
         }
     }
 
-    /// <summary>Baza refacuta de la zero: bootstrap, toate scripturile, administratorul, datele demonstrative.</summary>
-    private async Task BuildAsync(KitScripts scripts, IReadOnlyList<RepositoryScript> repository, string bootstrapHash, bool dropExisting, CancellationToken ct)
+    /// <summary>Baza refacuta de la zero: bootstrap, toate scripturile, administratorul, datele demonstrative (intoarce eroarea lor).</summary>
+    private async Task<string?> BuildAsync(KitScripts scripts, IReadOnlyList<RepositoryScript> repository, string bootstrapHash, bool dropExisting, CancellationToken ct)
     {
         var installId = dropExisting ? await DropAsync(ct).ConfigureAwait(false) : Guid.NewGuid();
         await new DatabaseCreator(sql).CreateAsync(new DatabaseCreateOptions(options.Database, options.Instance, installId, null, null, 256, 256), ct)
@@ -181,10 +186,11 @@ public sealed partial class DevDatabaseSync(SqlOperator sql, DevSyncOptions opti
         runner.RunSeed(connection, scripts);
 
         await CreateAdministratorAsync(ct).ConfigureAwait(false);
-        await LoadSampleDataAsync(ct).ConfigureAwait(false);
+        var sampleDataError = await LoadSampleDataAsync(ct).ConfigureAwait(false);
 
         // La final: o reconstruire intrerupta lasa amprenta lipsa, deci urmatoarea sincronizare o reia de la zero.
         await SetBootstrapHashAsync(bootstrapHash, ct).ConfigureAwait(false);
+        return sampleDataError;
     }
 
     /// <summary>
@@ -275,25 +281,36 @@ public sealed partial class DevDatabaseSync(SqlOperator sql, DevSyncOptions opti
         Log.Information("Administratorul de dezvoltare folosește parola din user-secrets.");
     }
 
-    private async Task LoadSampleDataAsync(CancellationToken ct)
+    /// <summary>Numarul erorii cu care scriptul datelor demonstrative refuza o baza care nu e ERP_DEV* (garda lui, voita).</summary>
+    public const int SampleDataGuardError = 59999;
+
+    private async Task<string?> LoadSampleDataAsync(CancellationToken ct)
     {
         if (options.SampleDataPath is null || !File.Exists(options.SampleDataPath))
         {
-            return;
+            return null;
         }
 
-        // Datele demonstrative nu sunt structura bazei: daca nu se pot incarca (scriptul refuza orice baza care nu e ERP_DEV*),
-        // baza ramane construita si marcata la zi; altfel fiecare sincronizare ar reface-o din nou, fara capat.
+        // Datele demonstrative nu sunt structura bazei: daca nu se pot incarca, baza ramane construita si marcata la zi (altfel fiecare
+        // sincronizare ar reface-o din nou, fara capat), dar eroarea ajunge in rezultat si in consola ca eroare. Refuzul garzii
+        // ERP_DEV* e voit si ramane o simpla informare.
         try
         {
             await using var connection = await sql.OpenAsync(options.Database, ct).ConfigureAwait(false);
             await using var command = new SqlCommand(await File.ReadAllTextAsync(options.SampleDataPath, ct).ConfigureAwait(false), connection) { CommandTimeout = 120 };
             await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             Log.Information("Datele demonstrative (structura Carpatica) au fost reîncărcate.");
+            return null;
+        }
+        catch (SqlException ex) when (ex.Number == SampleDataGuardError)
+        {
+            Log.Information("Datele demonstrative nu se încarcă în {Database}: {Message}", options.Database, ex.Message);
+            return null;
         }
         catch (SqlException ex)
         {
-            Log.Warning("Datele demonstrative nu s-au încărcat în {Database}: {Message}", options.Database, ex.Message);
+            Log.Error("Structura bazei {Database} este la zi, dar datele demonstrative nu s-au încărcat: {Message}", options.Database, ex.Message);
+            return ex.Message;
         }
     }
 

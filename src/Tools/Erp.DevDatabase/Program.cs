@@ -35,6 +35,9 @@ try
         return 30;
     }
 
+    // Structura e gata, dar datele demonstrative au esuat: pasii urmatori ruleaza, iar codul de iesire spune ca ceva lipseste.
+    var exitCode = result.SampleDataError is null ? 0 : 31;
+
     await sync.ApplyAdministratorPasswordAsync(ct);
 
     var connection = SqlServerConnector.BuildOperatorConnectionString(target, options.Database);
@@ -70,12 +73,19 @@ try
         await database.OpenAsync(ct);
         await using var command = new SqlCommand(await File.ReadAllTextAsync(sampleData, ct), database) { CommandTimeout = 120 };
         await using var counts = await command.ExecuteReaderAsync(ct);
+        exitCode = 0;
         if (await counts.ReadAsync(ct))
         {
             // Dupa numele coloanelor din build/dev-sample-data.sql, nu dupa pozitie.
             log.Information("Date demonstrative: {Groups} grupuri, {Companies} firme, {Branches} sedii secundare, {Shareholdings} participații, {Locations} locații, {Accounts} conturi bancare, {Series} serii",
                 counts["Grupuri"], counts["Firme"], counts["SediiSecundare"], counts["Participatii"], counts["Locatii"], counts["ConturiBancare"], counts["Serii"]);
         }
+    }
+
+    if (exitCode != 0)
+    {
+        log.Error("Baza de dezvoltare {Database} are structura la zi, dar fără datele demonstrative: {Error}", options.Database, result.SampleDataError);
+        return exitCode;
     }
 
     log.Information("Baza de dezvoltare {Database} pe {Server} este gata.", options.Database, options.Server);
