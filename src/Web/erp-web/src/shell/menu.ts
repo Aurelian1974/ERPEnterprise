@@ -1,4 +1,4 @@
-import { Boxes, BookOpen, Calculator, House, Settings, ShoppingCart, Wallet, type LucideIcon } from 'lucide-react';
+import { Boxes, BookOpen, Calculator, House, Settings, ShoppingCart, Store, Wallet, type LucideIcon } from 'lucide-react';
 import type { TextKey } from '../i18n';
 
 /** O intrare de meniu: apare numai daca modulul e activ in licenta si utilizatorul are permisiunea (UI-07). */
@@ -36,7 +36,7 @@ export const CONFIG_PERMISSIONS = [
   'Core.NumberSeries.Manage', 'Core.Precision.Manage', 'Core.Nomenclature.Manage', 'Core.ExchangeRate.ManageManual', 'Core.Dimension.Manage',
   'Core.Company.Manage', 'Core.Property.Manage', 'Core.Role.Manage', 'Core.Audit.View', 'Core.Settings.Manage', 'Core.Import.Run',
   'Core.License.Manage', 'Core.Partner.Manage', 'Core.Item.Manage', 'Fin.Treasury.Configure', 'Fin.CashLimit.Manage', 'Fin.BankFormat.Manage',
-  'Fin.OpeningBalance.Import', 'Fin.Fx.Settings', 'Inv.Settings.Manage', 'Purch.Settings.Manage',
+  'Fin.OpeningBalance.Import', 'Fin.Fx.Settings', 'Inv.Settings.Manage', 'Purch.Settings.Manage', 'Sales.Settings.Manage', 'Sales.Nomenclature.Manage',
 ] as const;
 
 export const homeItem: MenuItem = { id: 'home', label: 'menu.home', path: '/', icon: House };
@@ -165,6 +165,16 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'stock-aging', label: 'menu.stockAging', path: '/stocuri/rapoarte/vechime', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.View' },
       { id: 'stock-below-min', label: 'menu.stockBelowMin', path: '/stocuri/rapoarte/sub-minim', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.View' },
       { id: 'stock-rotation', label: 'menu.stockRotation', path: '/stocuri/rapoarte/rotatie', section: 'menu.stockReports', module: 'Inventory', permission: 'Inv.Report.ViewValue' },
+    ],
+  },
+  // Vanzari (02.03): ecranele se adauga pe masura ce pasii planului le livreaza (V1.4: clienti, catalog, agenti; V3+: oferte, comenzi, avize, facturi).
+  {
+    module: 'Sales',
+    icon: Store,
+    items: [
+      { id: 'sales-customers', label: 'menu.salesCustomers', path: '/vanzari/clienti', module: 'Sales', permission: 'Sales.CustomerTerms.View' },
+      { id: 'sales-catalog', label: 'menu.salesCatalog', path: '/vanzari/catalog-clienti', module: 'Sales', permission: 'Sales.CustomerTerms.View' },
+      { id: 'sales-agents', label: 'menu.salesAgents', path: '/vanzari/agenti', module: 'Sales', permission: 'Sales.CustomerTerms.View' },
     ],
   },
   // Achizitii (02.04): ecranele se adauga pe masura ce pasii planului le livreaza (A1.4: furnizori; A3+: comenzi, receptii, facturi).

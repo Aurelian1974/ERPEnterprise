@@ -100,6 +100,9 @@ import {
 } from '../purchasing/ReportsPages';
 import { CnCodesPage, CustomsDeclarationPage, CustomsDeclarationsPage, ImportShipmentsPage, LandedCostPage, NomenclatureImportPage, TradeNomenclaturesPage } from '../purchasing/ImportPages';
 import { NewManualNotePage, NewManualReceiptPage } from '../purchasing/ManualDocPages';
+import { AgentsPage } from '../sales/AgentsPage';
+import { CustomerCatalogPage } from '../sales/CustomerCatalogPage';
+import { CustomersPage } from '../sales/CustomersPage';
 import { NotFoundPage } from './NotFoundPage';
 
 // Rutele ecranelor; modulele isi adauga rutele aici odata cu intrarile din meniu (shell/menu.ts).
@@ -274,6 +277,11 @@ export const routes = [
       { path: 'admin/config/stocuri-inventar', element: <ConfigPage /> },
       { path: 'admin/config/stocuri-rapoarte', element: <ConfigPage /> },
       { path: 'admin/config/achizitii-generale', element: <ConfigPage /> },
+      { path: 'admin/config/vanzari-generale', element: <ConfigPage /> },
+      { path: 'admin/config/vanzari-nomenclatoare', element: <ConfigPage /> },
+      { path: 'vanzari/clienti', element: <CustomersPage /> },
+      { path: 'vanzari/catalog-clienti', element: <CustomerCatalogPage /> },
+      { path: 'vanzari/agenti', element: <AgentsPage /> },
       { path: 'admin/config', element: <ConfigPage /> },
       { path: 'cont/2fa', element: <TwoFactorPage /> },
       { path: '*', element: <NotFoundPage /> },

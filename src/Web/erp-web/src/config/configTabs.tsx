@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   ArrowLeftRight, ArrowRightLeft, BarChart3, BookOpen, Boxes, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
-  Scale, ScanBarcode, ShoppingCart, Settings, Shapes, ShieldCheck, SlidersHorizontal, Upload, UserRound, Users, type LucideIcon,
+  ListTree, Scale, ScanBarcode, ShoppingCart, Settings, Shapes, ShieldCheck, SlidersHorizontal, Store, Upload, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 import type { CurrentUser } from '../api/session';
 import { AuditTab } from '../audit/AuditTab';
@@ -15,6 +15,8 @@ import { PrecisionTab } from '../precision/PrecisionTab';
 import { StockCountTab, StockCustomersTab, StockGeneralTab, StockLotsTab, StockReasonsTab, StockReportsTab } from '../inventory/StockConfigTabs';
 import { ExchangeRatesTab } from '../rates/ExchangeRatesTab';
 import { PurchaseSettingsTab } from '../purchasing/PurchaseSettingsTab';
+import { SalesNomenclaturesTab } from '../sales/SalesNomenclaturesTab';
+import { SalesSettingsTab } from '../sales/SalesSettingsTab';
 import { RolesTab } from '../roles/RolesTab';
 import { TransactionsTab } from '../transactions/TransactionsTab';
 import { AddressTypesTab } from './AddressTypesTab';
@@ -29,7 +31,7 @@ import { SeriesTab } from './SeriesTab';
 import { SettingsTab } from './SettingsTab';
 
 /** Familiile din Administrare › Configurare (02.01, 11.1), in ordinea din meniul ecranului. */
-export const CONFIG_FAMILIES = ['documents', 'nomenclature', 'security', 'finance', 'inventory', 'purchasing', 'system'] as const;
+export const CONFIG_FAMILIES = ['documents', 'nomenclature', 'security', 'finance', 'sales', 'inventory', 'purchasing', 'system'] as const;
 export type ConfigFamily = (typeof CONFIG_FAMILIES)[number];
 
 /**
@@ -76,6 +78,12 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
   { slug: 'finante-valuta', family: 'finance', icon: Euro, label: 'config.tab.fx', allowed: (u) => finance(u, 'Fin.Fx.Settings', 'Fin.Fx.View'),
     render: (u) => <FxSettingsTab canSave={u.permissions.includes('Fin.Fx.Settings')} /> },
   { slug: 'finante-solduri-initiale', family: 'finance', icon: Scale, label: 'config.tab.openingBalances', allowed: (u) => finance(u, 'Fin.OpeningBalance.Import'), render: () => <OpeningBalancesTab /> },
+
+  // Vanzari (02.03, V1 3.8, 3.9): grupul apare doar cu modulul licentiat.
+  { slug: 'vanzari-generale', family: 'sales', icon: Store, label: 'config.tab.salesGeneral',
+    allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Settings.Manage'), render: (u) => <SalesSettingsTab user={u} /> },
+  { slug: 'vanzari-nomenclatoare', family: 'sales', icon: ListTree, label: 'config.tab.salesNomenclatures',
+    allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Nomenclature.Manage', 'Core.Nomenclature.Manage'), render: (u) => <SalesNomenclaturesTab user={u} /> },
 
   { slug: 'stocuri-generale', family: 'inventory', icon: Boxes, label: 'config.tab.stockGeneral', allowed: inventory, render: () => <StockGeneralTab /> },
   { slug: 'stocuri-documente', family: 'inventory', icon: FileText, label: 'config.tab.stockDocuments', allowed: inventory, render: () => <StockReasonsTab /> },

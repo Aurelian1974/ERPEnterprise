@@ -56,7 +56,7 @@ public static class SalesApiRegistration
             .WithName("GetCustomerTerms").Produces<CustomerTermsDetail>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPut("/customers/{partnerId:int}/terms", (int partnerId, SaveCustomerTerms body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { PartnerId = partnerId }, ct))
-            .WithName("SaveCustomerTerms").Saves();
+            .WithName("SaveCustomerTerms").Saves<SalesSavedWithWarnings>();
         sales.MapGet("/customers/{partnerId:int}/delivery-points", (int partnerId, ISender sender, CancellationToken ct) => sender.Send(new GetDeliveryPoints(partnerId), ct))
             .WithName("GetDeliveryPoints").Produces<IReadOnlyList<DeliveryPointDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPost("/customers/{partnerId:int}/delivery-points", (int partnerId, SaveDeliveryPoint body, ISender sender, CancellationToken ct) =>
@@ -116,8 +116,10 @@ public static class SalesApiRegistration
             .WithName("GetAgentProposal").Produces<AgentProposal>();
     }
 
-    private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder
-        .Produces<SalesSaved>()
+    private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder.Saves<SalesSaved>();
+
+    private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder
+        .Produces<TResult>()
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)

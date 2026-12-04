@@ -17,6 +17,7 @@ import { DataType, PAGE_SIZE, PartnerType, searchQuery, usePartner, usePartnerLo
 import { PartnerForm, type PartnerSection } from './PartnerForm';
 import { anafBadge, displayFiscalCode } from './partnerModel';
 import { PartnerBlockTab } from './BlockTab';
+import { CustomerTermsPanel } from '../sales/CustomerTermsPanel';
 import { DefaultDimensionsTab } from '../dimensions/DefaultDimensions';
 import { blockedText } from './blockApi';
 import { PartnerAddressesTab, PartnerBankAccountsTab, PartnerContactsTab, PartnerHistoryTab } from './PartnerTabs';
@@ -345,7 +346,7 @@ function blockedTitle(mask: number): string {
   return blockedText(mask, 7, (f) => t(`block.partner.${f as 1 | 2 | 4}`), t('block.all')).toLocaleLowerCase('ro-RO');
 }
 
-type PartnerTab = PartnerSection | 'addresses' | 'bank' | 'contacts' | 'block' | 'dimensions' | 'history';
+type PartnerTab = PartnerSection | 'addresses' | 'bank' | 'contacts' | 'block' | 'sales' | 'dimensions' | 'history';
 
 /** Fisa partenerului cu tab-urile machetei; un panou se monteaza la prima vizita si apoi doar se ascunde (UI-18). */
 function PartnerPanel({ partnerId, lookups, orgLookups, user }: {
@@ -374,6 +375,9 @@ function PartnerPanel({ partnerId, lookups, orgLookups, user }: {
     ['bank', t('partner.tab.bank')],
     ['contacts', t('partner.tab.contacts')],
     ['block', t('partner.tab.block')],
+    // Vanzari (02.03, V1 3.1; v1-03): conditiile clientului in firma, doar cu modulul licentiat si dreptul de vizualizare.
+    ...(data.isCustomer && user.modules.includes('Sales') && user.permissions.includes('Sales.CustomerTerms.View')
+      ? [['sales', t('partner.tab.sales')] as [PartnerTab, string]] : []),
     ['dimensions', t('tab.dimensions')],
     ['history', t('partner.tab.history')],
   ];
@@ -449,6 +453,7 @@ function PartnerPanel({ partnerId, lookups, orgLookups, user }: {
       {panel('contacts', <PartnerContactsTab partner={data} canManage={canManage} />)}
       {panel('block', <PartnerBlockTab partnerId={partnerId} active={tab === 'block'} canManage={canManage} isCustomer={data.isCustomer}
         canCredit={user.permissions.includes('Core.Partner.ManageCredit')} />)}
+      {panel('sales', <CustomerTermsPanel partnerId={partnerId} user={user} />)}
       {panel('dimensions', <DefaultDimensionsTab source={1} sourceId={partnerId} active={tab === 'dimensions'}
         canManage={user.permissions.includes('Core.Dimension.Manage')} />)}
       {panel('history', <PartnerHistoryTab partnerId={partnerId} active={tab === 'history'} />)}

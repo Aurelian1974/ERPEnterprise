@@ -3899,3 +3899,37 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .wizard-steps li.on { color: var(--ink); font-weight: 600; }
 .wizard-steps li.on::before { background: var(--action); border-color: var(--action); color: var(--on-dark); }
 .wizard-steps li.done::before { background: var(--info-bg); border-color: var(--action); color: var(--action-hover); }
+
+/* Vanzari V1 (02.03): fisa de vanzari a clientului, nomenclatoarele si paginile modulului; si in afara paginilor Achizitii (fisa partenerului, Configurare). */
+.sales-panel label.stacked {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.sales-panel label.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.sales-panel label.check.inline {
+  display: inline-flex;
+  margin: 0 12px 0 0;
+}
+
+.sales-panel table.simple.pick-list tbody tr {
+  cursor: pointer;
+}
+
+.sales-panel table.simple tbody tr.current td {
+  background: color-mix(in srgb, var(--info-bg) 80%, transparent);
+}
+
+.sales-panel .danger-zone {
+  border: 1px solid var(--error);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  margin: 12px 0;
+}
