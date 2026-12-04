@@ -18,6 +18,7 @@ namespace Erp.Sales.Tests.Sql;
 /// importul comenzilor si prognoza incasarilor.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class SalesOrderFlowIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {
     private static readonly DateOnly Today = SalesDays.Today(TimeProvider.System);

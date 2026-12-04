@@ -10,6 +10,7 @@ namespace Erp.Sales.Tests.Sql;
 
 /// <summary>Conditiile clientului, punctele de livrare, catalogul, agentii, zonele si portofoliile pe baza reala (02.03, V1.2).</summary>
 [Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class SalesCustomerIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(2));

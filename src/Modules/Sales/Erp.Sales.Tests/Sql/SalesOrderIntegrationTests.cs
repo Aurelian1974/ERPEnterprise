@@ -67,6 +67,7 @@ public sealed class FakeStockLedger : IStockLedger
 /// revizia, inchiderea liniilor, anularea si cererea deschisa citita de alte module.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class SalesOrderIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {
     private static readonly DateOnly Today = SalesDays.Today(TimeProvider.System);

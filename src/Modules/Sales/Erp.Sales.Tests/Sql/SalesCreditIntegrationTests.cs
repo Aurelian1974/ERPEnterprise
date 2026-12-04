@@ -10,6 +10,7 @@ namespace Erp.Sales.Tests.Sql;
 
 /// <summary>Expunerea si verificarea creditului, deblocarile unice si vizibilitatea pe portofoliu, pe baza reala (02.03, V1.3).</summary>
 [Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class SalesCreditIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(2));

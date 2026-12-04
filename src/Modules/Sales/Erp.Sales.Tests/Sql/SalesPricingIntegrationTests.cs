@@ -10,6 +10,7 @@ namespace Erp.Sales.Tests.Sql;
 
 /// <summary>Listele de preturi, liniile cu istoric, cautarea pretului si modificarile de pret pe baza reala (02.03, V2.1).</summary>
 [Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class SalesPricingIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {
     private static readonly DateOnly Today = SalesDays.Today(TimeProvider.System);

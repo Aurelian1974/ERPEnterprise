@@ -10,6 +10,7 @@ namespace Erp.Sales.Tests.Sql;
 
 /// <summary>Oferta pe baza reala (02.03, V3.1): ciorna, numerotarea, trimiterea, reviziile cu pretul garantat, acceptarea, pierderea, anularea si expirarea.</summary>
 [Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class SalesQuoteIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {
     private static readonly DateOnly Today = SalesDays.Today(TimeProvider.System);

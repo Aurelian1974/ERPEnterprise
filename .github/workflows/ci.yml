@@ -119,6 +119,8 @@ jobs:
             project: src/Modules/Inventory/Erp.Inventory.Tests/Erp.Inventory.Tests.csproj
           - name: Purchasing
             project: src/Modules/Purchasing/Erp.Purchasing.Tests/Erp.Purchasing.Tests.csproj
+          - name: Sales
+            project: src/Modules/Sales/Erp.Sales.Tests/Erp.Sales.Tests.csproj
     steps:
       - uses: actions/checkout@v4
 

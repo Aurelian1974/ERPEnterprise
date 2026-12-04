@@ -27,18 +27,16 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
 
     public void Dispose() => Directory.Delete(repo, recursive: true);
 
-    /// <summary>Depozitul minim: scripturile Nucleului, ids si hangfire, bootstrap-ul si datele demonstrative.</summary>
+    /// <summary>
+    /// Depozitul de scripturi: toate modulele existente, ids si hangfire, bootstrap-ul si datele demonstrative. Datele demonstrative
+    /// folosesc tipuri de documente din seed-urile modulelor (de exemplu Sales.Invoice), deci o copie doar cu Nucleul nu le poate incarca.
+    /// </summary>
     private static string CopyRepository()
     {
         var source = TestPaths.RepositoryRoot();
         var target = Path.Combine(Path.GetTempPath(), "erp-devsync-repo-" + Guid.NewGuid().ToString("N"));
-        foreach (var folder in new[]
-                 {
-                     Core,
-                     Path.Combine("src", "Auth", "Erp.Auth", "Database"),
-                     Path.Combine("src", "Worker", "Erp.Worker", "Database"),
-                     Path.Combine("src", "Setup", "Erp.Setup.Sql", "Database", "Bootstrap"),
-                 })
+        foreach (var folder in RepositoryScripts.DatabaseFolders(source).Select(f => Path.GetRelativePath(source, f.Folder))
+                     .Append(Path.Combine("src", "Setup", "Erp.Setup.Sql", "Database", "Bootstrap")))
         {
             foreach (var file in Directory.EnumerateFiles(Path.Combine(source, folder), "*.sql", SearchOption.AllDirectories))
             {

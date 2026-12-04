@@ -11,6 +11,7 @@ namespace Erp.Sales.Tests.Sql;
 
 /// <summary>Configurarea vanzarilor pe baza reala (02.03, V1.1): tranzactiile livrate, tipurile de documente, permisiunile, setarile, nomenclatoarele.</summary>
 [Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {
     private sealed record TransactionRow(int Id, string Code, string Name, string Behavior, string DocumentType, byte Mode, string? ConsumptionGroup,
