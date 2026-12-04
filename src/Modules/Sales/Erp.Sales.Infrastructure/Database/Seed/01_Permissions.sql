@@ -53,7 +53,18 @@ USING (VALUES
     (N'Sales.DeliveryOrder.Pick',    N'Înregistrarea cantităților pregătite și a diferențelor'),
     (N'Sales.DeliveryPlan.Manage',   N'Planurile de livrare, vehiculele și plecarea'),
     (N'Sales.ETransport.Manage',     N'Codurile UIT (cererea, corecția, anularea) și regulile e-Transport'),
-    (N'Sales.Consignment.Manage',    N'Consignația: avizele, rapoartele de consum și stocul la client')
+    (N'Sales.Consignment.Manage',    N'Consignația: avizele, rapoartele de consum și stocul la client'),
+    (N'Sales.Invoice.View',          N'Facturile de vânzare (agenții doar pe portofoliul lor)'),
+    (N'Sales.Invoice.Edit',          N'Facturile: ciorna din avize, din comandă, fără sursă, cu livrare'),
+    (N'Sales.Invoice.Validate',      N'Validarea facturii: numărul fiscal, legăturile și trimiterea spre contare și e-Factura'),
+    (N'Sales.Invoice.Mass',          N'Facturarea în masă'),
+    (N'Sales.Invoice.Advance',       N'Facturile de avans și regularizarea avansurilor'),
+    (N'Sales.Invoice.WithDelivery',  N'Factura cu livrare (cere și drepturile de stoc pe gestiune)'),
+    (N'Sales.Invoice.ViewCost',      N'Costul și marja pe factură'),
+    (N'Sales.BillingPlan.Manage',    N'Planurile de facturare recurentă'),
+    (N'Sales.EInvoice.View',         N'Starea e-Factura a facturilor'),
+    (N'Sales.EInvoice.Resubmit',     N'Retrimiterea facturii în e-Factura'),
+    (N'Sales.EInvoice.Correct',      N'Corecția datelor nefiscale după respingerea ANAF')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

@@ -63,6 +63,37 @@ public sealed class PostingEngineTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.03-V5-A1")]
+    public void An_invoice_from_a_delivery_note_closes_418_and_moves_the_note_vat_to_collected()
+    {
+        // Modelul V5 (seed 19): DeliveredNet credit 418; DeliveredVat 4428 = 418. Avizul 1.000 + 210 (418 = 707 + 4428); factura 1.000 + 210.
+        PostingModelDef Model(string vatKey, string vatAccount) => new("FacturaEmisa", 1,
+        [
+            new(90, 90, "Standard", [], [],
+            [
+                new(1, "Total", 1, "PartnerReceivable", CopyDimensions: Dimensions.Partner), new(2, "Net", 2, "Revenue", "707"),
+                new(3, "Vat", 2, vatKey, vatAccount), new(11, "DeliveredNet", 2, "CustomerInvoicesToIssue", "418"),
+                new(12, "DeliveredVat", 1, "VatPending", "4428"), new(13, "DeliveredVat", 2, "CustomerInvoicesToIssue", "418"),
+            ], Day.AddYears(-5)),
+        ]);
+        var payload = new AccountingPayload("Sales.Invoice", "FV 1", Day, Day, "RON", 1m, ["Customer"],
+        [
+            new("Total", 1210m, 1210m), new("DeliveredNet", 1000m, 1000m) { VatRateCode = "S21" }, new("DeliveredVat", 210m, 210m) { VatRateCode = "S21" },
+            new("Vat", 210m, 210m) { VatRateCode = "S21" },
+        ]) { PartnerId = 1187 };
+
+        var standard = PostingEngine.Build(Model("VatCollected", "4427"), payload, Context());
+        Assert.True(standard.Succeeded, standard.Details);
+        decimal Net(PostingResult r, string account) =>
+            r.Lines.Where(l => l.AccountCode == account).Sum(l => l.Side == 1 ? l.AmountRon : -l.AmountRon);
+        Assert.Equal((1210m, -1210m, 210m, -210m), (Net(standard, "4111.01"), Net(standard, "418"), Net(standard, "4428"), Net(standard, "4427")));
+
+        // Cu TVA la incasare, TVA-ul facturii ramane pe 4428: 418 se inchide, 4428 ramane cu TVA-ul neexigibil o singura data (cu cel al avizului, -210).
+        var onCollection = PostingEngine.Build(Model("VatPending", "4428"), payload, Context());
+        Assert.Equal((-1210m, 0m), (Net(onCollection, "418"), Net(onCollection, "4428")));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-C2-A3")]
     public void The_partner_kind_picks_the_analytic_of_the_role_without_an_account_on_the_partner()
     {

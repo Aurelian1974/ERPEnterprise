@@ -9,7 +9,7 @@ CREATE OR ALTER PROCEDURE sales.usp_SalesDocument_Source
     @CurrencyCode char(3) = NULL
 AS
 BEGIN
-    -- Oferta (@DocumentType 1), comanda (2), avizul (3) si dispozitia (4) ca documente sursa pentru legaturi (02.03, V3 4.4, V4 3.3; ILinkableDocumentSource din Nucleu
+    -- Oferta (@DocumentType 1), comanda (2), avizul (3), dispozitia (4) si factura (5) ca documente sursa pentru legaturi (02.03, V3 4.4, V4 3.3; ILinkableDocumentSource din Nucleu
     -- 3.6.2). @Mode 1: documentele numerotate cu linii de articol (starile din @Statuses, clientul, gestiunea si moneda ca filtre); @Mode 2: liniile de articol
     -- ale documentelor din @Ids (JSON), doar din firma data, cu cantitatea de baza (oferta acceptata: cantitatea acceptata; comanda: fara restul inchis
     -- manual, plus cantitatea stornata de pe avize, fiindca legaturile DELIVER ale avizelor stornate raman active; avizul: cantitatea liniei, iar limita
@@ -90,6 +90,23 @@ BEGIN
             ORDER BY o.Id, l.[LineNo];
         ELSE
             SELECT COUNT(*) AS Total FROM sales.DeliveryOrder WHERE TransactionTypeId = TRY_CAST(@Ids AS int);
+        RETURN;
+    END;
+
+    IF @DocumentType = 5
+    BEGIN
+        -- Factura (V5): sursa pe antet a regularizarii avansului (FV-AV, FV-LIV, grupul SETTLE); lista si liniile vin cu avansul (V5.2).
+        IF @Mode = 1
+            SELECT i.Id AS DocumentId, i.Number, i.DocDate, i.[Status], i.PartnerId, p.Name AS PartnerName, i.CurrencyCode
+            FROM sales.SalesInvoice AS i JOIN core.Partner AS p ON p.Id = i.PartnerId
+            WHERE 1 = 0;
+        ELSE IF @Mode = 2
+            SELECT i.Id AS DocumentId, i.Id AS LineId, i.[Status] AS DocumentStatus, CAST(0 AS decimal(19,6)) AS Qty, i.Number AS Label,
+                   i.CurrencyCode AS Unit
+            FROM sales.SalesInvoice AS i
+            WHERE 1 = 0;
+        ELSE
+            SELECT COUNT(*) AS Total FROM sales.SalesInvoice WHERE TransactionTypeId = TRY_CAST(@Ids AS int);
         RETURN;
     END;
 

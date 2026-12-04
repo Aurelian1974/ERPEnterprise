@@ -729,3 +729,38 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
 | 9 | Termenele de plată | Din condițiile clientului, cu tranșe opționale; avertizare peste 60 de zile, blocare peste 30 pentru autorități publice | 2 regula 9, 3.10 | ✓ DA (27.11.2026) |
 | 10 | Numerotarea și data | Număr la validare, serie continuă, fără facturi cu dată anterioară ultimei din serie; ciornele fără număr | 2 regula 5 | ✓ DA (27.11.2026) |
 | 11 | Nomenclatoare și precizări | Motivele de scutire (VATEX), unitățile UN/ECE, CPV, șabloanele de scadență, cu seed; precizările din 9 pentru V1, Nucleu, C2, C3, F5 și 02.14 | 3.8, 9 | ✓ DA (27.11.2026) |
+
+## Note de implementare
+
+### V5.1 (05.12.2026) — factura, serverul
+
+- **Schema (migrațiile `2026.12.145` și `2026.12.146`)**:
+  - Nucleul primește `core.VatExemptionReason` (codurile VATEX ale listei CEF, cu mențiunea și articolul din Codul fiscal; implicite: `VATEX-EU-IC` pentru K, `VATEX-EU-G`, `VATEX-EU-AE`, `VATEX-EU-O`, seed `47`) și `core.Item.DomesticReverseChargeCode`. Lista se reverifică cu consultantul fiscal la punerea în funcțiune.
+  - `sales.SalesInvoice` cu liniile, rezumatul TVA (`SalesInvoiceVatSummary`) și scadențele (`SalesInvoiceDueDate`); șabloanele de scadențe în tranșe (`PaymentScheduleTemplate`, seed `10` cu 30-60, 0-30, 30-60-90). Coloanele avansului, planului, consignației și e-Facturii există deja (V5.2, V5.3).
+  - `CustomerTerms` primește șablonul de scadențe și regimul de autoritate publică; `SalesSettings` primește setările V5; avizul primește `InvoiceId` (avizul intern al facturii cu livrare).
+  - Căutarea după număr folosește `NumberKey` (`UPPER(Number)`, SQL-24).
+- **Factura din avize (`FV-AV`)**: `POST /api/sales/invoices/generate`, cu liniile de aviz alese și cantitatea de bază.
+  - Valorile se copiază proporțional din aviz, nerecalculate (regula 3); costul vine din aviz.
+  - Un client, un plătitor, o monedă (`52500`), avizele din aceeași lună (`52501`). Nucleul refuză depășirea restului (`50045`) și avizul închis.
+  - Legăturile `INVOICE` se scriu pe linia avizului și pe linia comenzii lui (V1-A5), în ciornă până la validare.
+  - `TaxPointDate` este data ultimei livrări.
+- **Factura din comandă (`FV-CV`)**: doar liniile nestocabile (`52509`), cu termenul și modalitatea comenzii; consumă `INVOICE` pe linia comenzii.
+- **Factura fără sursă (`FV-MAN`)**: `POST /api/sales/invoices`. Articolele nestocabile se prețuiesc cu motorul V2, serviciile au textul, UM-ul, prețul și cota date. Articolele stocabile se refuză (`52509`).
+- **Factura cu livrare (`FV-LIV`)**: cere `Sales.Invoice.WithDelivery`.
+  - La salvare se scrie avizul intern în ciornă (`AV-CV` pentru liniile din comandă, `AV-MAN` pentru articole; nu ambele), cu `IsInvoiceDelivery` și `InvoiceId`, cu legăturile `DELIVER` lui. Liniile facturii oglindesc liniile avizului.
+  - Avizul intern nu se modifică, nu se validează și nu se șterge separat (`SALES_DN_INVOICE_DELIVERY`).
+  - La validarea facturii, avizul intern trece prin validarea comună a avizului (`DeliveryNoteValidation`), cu numărul facturii: loturile FEFO, ieșirea din stoc, consumul rezervării, legăturile `DELIVER`. Un eșec la stoc anulează tot, fără număr consumat (V1-A6). Avizul intern nu se contează pe 418 și trece în Închis.
+- **Categoria de TVA (3.4)**, pe linie, prima regulă care se aplică: categoria forțată a cotei; bunuri către un client UE cu cod de TVA → K; bunuri către un client din afara UE → G; articol cu taxare inversă către un client român plătitor → AE (cu codul NC); altfel S. Liniile K, G, AE trec pe cota de 0 % a categoriei și primesc motivul implicit; mențiunile intră în `LegalMentions` (cu „TVA la încasare” pentru regimul firmei).
+- **Calculele**: rezumatul TVA pe categorie și cotă (TVA = bază × cotă, rotunjit la 2 zecimale, BR-CO-17); valorile în lei la cursul BNR al datei facturii; scadențele din șablonul cererii sau al clientului, ultima tranșă preia diferența de rotunjire.
+- **Validarea (`/validate`)**, într-o singură tranzacție:
+  1. Luna deschisă (`SALES_INV_PERIOD_CLOSED`), clientul neblocat.
+  2. Sursele: avizele validate cu rest suficient (`52502`), confirmarea livrării dacă setarea o cere (`52513`), prețul nemodificat față de aviz sau comandă (`52510`), aceeași lună.
+  3. Elementele fiscale: motivul pe categoriile scutite (`52506`), codul fiscal al persoanei juridice (`52508`), VIES valid pentru K (`52507`; fără răspuns tot se refuză, consultarea intră în jurnalul de audit), termenul autorității publice (`52512`), suma scadențelor (`52511`), plafonul de numerar de 5.000 lei pe zi și client (`52530`, Legea 70/2015, doar persoane juridice); termenul peste maximul firmei e doar avertizare.
+  4. Numărul din seria `FV`; data nu înaintea ultimei facturi validate din serie (`52503`).
+  5. Avizul intern (factura cu livrare), costurile liniilor, legăturile active.
+  6. Starea e-Factura: „De trimis” cu termenul în zile lucrătoare (`EInvoiceSendDeadlineDays`, fără sâmbete și duminici; calendarul Nucleului vine cu V5.3); partenerii străini nu se trimit dacă setarea nu o cere.
+  7. Avizele facturate integral trec în Închis; `FacturaEmisa` cu blocul de contare.
+- **Contarea (`FacturaEmisa`)**: `Total` = 4111; pe liniile din aviz `DeliveredNet` închide 418 cu valoarea avizului și `DeliveredVat` mută TVA-ul avizului (4428 = 418); `Net` = 707 pentru liniile fără aviz și diferența de curs față de aviz; `Vat` = TVA-ul facturii pe cotă (4427, sau 4428 cu TVA la încasare). Seed-ul Finance `19` adaugă liniile modelului; registrul de TVA ia baza din `Net` + `DeliveredNet`.
+- **VIES** s-a mutat din Achiziții în Nucleu (`IViesClient`), ca Vânzările să-l folosească fără să depindă de Achiziții.
+- **Amânate**: avansul, facturarea în masă, recurentă și de consignație (V5.2); e-Factura, nomenclatoarele UNECE și CPV, calendarul sărbătorilor (V5.3); ecranele (V5.4); `usp_Fact_Write` (V7); pragurile pe telefoane la taxarea inversă și interfața pentru codul de taxare inversă pe articol.
+- **Teste**: `InvoiceCalculatorTests` (V5-A1 rezumatul și blocul de contare, V5-A9 categoriile, V5-A10, V5-A11), `InvoiceIntegrationTests` (V1-A5, V1-A6, V5-A1 parțial, V5-A2, V5-A4 data și numărul neconsumat, V5-A6 numerarul, V5-A9 VIES, V5-A12), Finance `PostingEngineTests` și `VatRegisterTests` (factura din aviz).

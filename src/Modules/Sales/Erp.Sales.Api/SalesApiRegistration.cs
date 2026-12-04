@@ -10,6 +10,7 @@ using Erp.Sales.Application.DeliveryOrders;
 using Erp.Sales.Application.DeliveryPlans;
 using Erp.Sales.Application.ETransport;
 using Erp.Sales.Application.Imports;
+using Erp.Sales.Application.Invoices;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Pricing;
 using Erp.Sales.Application.Orders;
@@ -40,6 +41,7 @@ public static class SalesApiRegistration
         MapApprovals(sales);
         MapProformas(sales);
         MapDeliveryNotes(sales);
+        MapInvoices(sales);
         MapDeliveryOrders(sales);
         MapDeliveryPlans(sales);
         MapETransport(sales);
@@ -387,6 +389,27 @@ public static class SalesApiRegistration
         sales.MapGet("/delivery-notes/uninvoiced", (int? partnerId, DateOnly? upToDate, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetUninvoicedDeliveryNotes(partnerId, upToDate), ct))
             .WithName("GetUninvoicedDeliveryNotes").Produces<IReadOnlyList<UninvoicedDeliveryDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+    }
+
+    // Facturile (V5 3.1, 3.2; machetele v5-01, v5-02): din avize sau din comanda (generarea), fara sursa si cu livrare (ciorna), validarea, stergerea ciornei.
+    private static void MapInvoices(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/invoices", (SalesInvoiceStatus? status, int? partnerId, string? search, DateOnly? from, DateOnly? to, SalesInvoiceKind? kind,
+                ISender sender, CancellationToken ct) => sender.Send(new GetInvoices(status, partnerId, search, from, to, kind), ct))
+            .WithName("GetInvoices").Produces<IReadOnlyList<SalesInvoiceRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/invoices/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetInvoice(id), ct))
+            .WithName("GetInvoice").Produces<SalesInvoiceDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/invoices/generate", (GenerateInvoice body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateInvoice").Saves<SalesDocumentSaved>();
+        sales.MapPost("/invoices", (SaveInvoice body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateInvoice").Saves<SalesDocumentSaved>();
+        sales.MapPut("/invoices/{id:long}", (long id, SaveInvoice body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateInvoice").Saves<SalesDocumentSaved>();
+        sales.MapPost("/invoices/{id:long}/delete", (long id, DeleteInvoice body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("DeleteInvoice").Saves<bool>();
+        sales.MapPost("/invoices/{id:long}/validate", (long id, ValidateInvoice body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ValidateInvoice").Saves<InvoiceState>();
     }
 
     // Dispozitiile de livrare (02.03, V4 3.1; machetele v4-01, v4-02).

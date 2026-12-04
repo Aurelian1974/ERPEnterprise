@@ -2,7 +2,8 @@ namespace Erp.Setup.Tests.Sql;
 
 /// <summary>
 /// Containerul SQL comun (Erp.Testing.Sql), ca fixture de colectie al acestui assembly. Pe un server existent (ERP_TEST_SQL_SERVER)
-/// testele pornesc de la zero ca in container: se sterg bazele, joburile SQL Agent si login-urile ramase de la rularea anterioara.
+/// testele pornesc de la zero ca in container si nu lasa nimic in urma: bazele, joburile SQL Agent si login-urile lor se sterg
+/// la pornire (resturile unei rulari intrerupte) si la oprire.
 /// </summary>
 public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
 {
@@ -22,6 +23,17 @@ public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await StartAsync();
+        await CleanAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await CleanAsync();
+        await StopAsync();
+    }
+
+    private async Task CleanAsync()
+    {
         if (!IsExternal)
         {
             return;
@@ -58,9 +70,23 @@ public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
                 FETCH NEXT FROM logins INTO @login;
             END;
             """);
-    }
 
-    public ValueTask DisposeAsync() => StopAsync();
+        // Backup-urile testelor de joburi si de actualizare (xp_delete_file sterge doar fisiere de backup, si in subfoldere).
+        foreach (var folder in new[] { "erp-backup-it", "erp-upgrade-it" })
+        {
+            foreach (var extension in new[] { "bak", "trn" })
+            {
+                try
+                {
+                    await ExecuteAsync($"EXEC master.dbo.xp_delete_file 0, N'{DataFolder(folder)}', N'{extension}', N'2999-01-01', 1;");
+                }
+                catch (Microsoft.Data.SqlClient.SqlException)
+                {
+                    // Folderul lipseste: nimic de sters.
+                }
+            }
+        }
+    }
 }
 
 /// <summary>Un singur container SQL pentru toate clasele de integrare.</summary>

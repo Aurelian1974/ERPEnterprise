@@ -55,3 +55,22 @@ JOIN @New AS n ON n.EventType = l.EventType
 JOIN fin.PostingModel AS pm ON pm.EventType = n.EventType
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = l.DefaultCode;
+
+-- Factura din avize (V5 3.9): liniile din aviz inchid 418 cu valoarea avizului (DeliveredNet) si muta TVA-ul avizului din 4428 (DeliveredVat: 4428 = 418), in
+-- ambele variante ale modelului FacturaEmisa (cu TVA la incasare TVA-ul facturii ramane pe 4428 prin componenta Vat). Liniile se adauga doar variantelor
+-- care nu au inca o linie pentru componenta (clientul poate schimba modelul din ecran).
+DECLARE @InvoiceLines TABLE (LineNumber int, Component varchar(40), Side tinyint, AccountKey varchar(40), DefaultCode nvarchar(20));
+INSERT INTO @InvoiceLines VALUES
+    (11, 'DeliveredNet', 2, 'CustomerInvoicesToIssue', N'418'),
+    (12, 'DeliveredVat', 1, 'VatPending',              N'4428'),
+    (13, 'DeliveredVat', 2, 'CustomerInvoicesToIssue', N'418');
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, l.LineNumber, l.Component, NULL, l.Side, l.AccountKey, a.Id, 0, N'{DocumentNumber}'
+FROM fin.PostingModel AS pm
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id
+CROSS JOIN @InvoiceLines AS l
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = l.DefaultCode
+WHERE pm.EventType = 'FacturaEmisa' AND pv.Priority IN (10, 90)
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS x WHERE x.VariantId = pv.Id AND x.Component = l.Component)
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS x WHERE x.VariantId = pv.Id AND x.LineNumber = l.LineNumber);

@@ -39,4 +39,13 @@ public sealed class VatRegisterTests
         Assert.Equal("A-IMP", VatRegister.Build(2, [], 3, [C("Net", 1000), C("Vat", 210)], Day, Rates).Single().OperationTypeCode);
         Assert.Equal("A-NOD", VatRegister.Build(2, [], 1, [C("Net", 50)], Day, Rates).Single().OperationTypeCode);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-A1")]
+    public void The_base_invoiced_from_delivery_notes_counts_in_the_register()
+    {
+        var rows = VatRegister.Build(1, [], 1, [C("Total", 1270.5m), C("DeliveredNet", 1000, "S21"), C("Net", 50, "S21"), C("DeliveredVat", 210, "S21"),
+            C("Vat", 220.5m, "S21")], Day, Rates);
+        Assert.Equal([new VatRow("L-S21", "S21", 21, 1050, 220.5m)], rows);
+    }
 }

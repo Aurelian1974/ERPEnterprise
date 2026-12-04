@@ -8,6 +8,7 @@ AS
 BEGIN
     -- Ciorna avizului (02.03, V4 3.2): antetul si liniile calculate de aplicatie (SP-13), cu loturile alese (optional; FEFO la validare). Liniile se rescriu
     -- integral; din dispozitie (AV-DL) linia si loturile pastreaza linia si alegerea dispozitiei. Avizul validat nu se mai modifica (se storneaza, 52359). Liniile din comanda sunt ale unor comenzi confirmate ale clientului (52354).
+    -- Avizul intern al facturii cu livrare (IsInvoiceDelivery, V4 3.6) se scrie din factura, care il leaga apoi de ea (InvoiceId).
     -- Lipsa (52020); versiune diferita (52017). Intoarce antetul (Id, RowVersion) si liniile (LineNo, Id).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -39,17 +40,17 @@ BEGIN
         INSERT INTO sales.SalesDeliveryNote (CompanyId, TransactionTypeId, DocDate, PartnerId, DeliveryPointId, PayerPartnerId, WarehouseId, DepotId,
             CustomerOrderRef, CurrencyCode, ExchangeRate, ShippingMethodId, CarrierPartnerId, VehicleNo, TrailerNo, DriverName, DelegateName, DelegateIdDocument,
             PackagesCount, NetWeightKg, GrossWeightKg, NetAmount, VatAmount, TotalAmount, NetAmountRon, VatAmountRon, TotalAmountRon, PrintValues, NoteToCustomer,
-            DeliveryOrderId, ConsignmentWarehouseId, CreatedBy)
+            DeliveryOrderId, ConsignmentWarehouseId, IsInvoiceDelivery, CreatedBy)
         SELECT @CompanyId, h.TransactionTypeId, h.DocDate, h.PartnerId, h.DeliveryPointId, h.PayerPartnerId, h.WarehouseId, h.DepotId, h.CustomerOrderRef,
             h.CurrencyCode, h.ExchangeRate, h.ShippingMethodId, h.CarrierPartnerId, h.VehicleNo, h.TrailerNo, h.DriverName, h.DelegateName, h.DelegateIdDocument,
             h.PackagesCount, ISNULL(h.NetWeightKg, 0), ISNULL(h.GrossWeightKg, 0), h.NetAmount, h.VatAmount, h.TotalAmount, h.NetAmountRon, h.VatAmountRon,
-            h.TotalAmountRon, h.PrintValues, h.NoteToCustomer, h.DeliveryOrderId, h.ConsignmentWarehouseId, @UserId
+            h.TotalAmountRon, h.PrintValues, h.NoteToCustomer, h.DeliveryOrderId, h.ConsignmentWarehouseId, ISNULL(h.IsInvoiceDelivery, 0), @UserId
         FROM OPENJSON(@Header) WITH (TransactionTypeId int, DocDate date, PartnerId int, DeliveryPointId int, PayerPartnerId int, WarehouseId int, DepotId int,
             CustomerOrderRef nvarchar(50), CurrencyCode char(3), ExchangeRate decimal(19,6), ShippingMethodId int, CarrierPartnerId int, VehicleNo nvarchar(15),
             TrailerNo nvarchar(15), DriverName nvarchar(100), DelegateName nvarchar(100), DelegateIdDocument nvarchar(30), PackagesCount smallint,
             NetWeightKg decimal(19,3), GrossWeightKg decimal(19,3), NetAmount decimal(19,4), VatAmount decimal(19,4), TotalAmount decimal(19,4),
             NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), TotalAmountRon decimal(19,4), PrintValues bit, NoteToCustomer nvarchar(1000),
-            DeliveryOrderId bigint, ConsignmentWarehouseId int) AS h;
+            DeliveryOrderId bigint, ConsignmentWarehouseId int, IsInvoiceDelivery bit) AS h;
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE

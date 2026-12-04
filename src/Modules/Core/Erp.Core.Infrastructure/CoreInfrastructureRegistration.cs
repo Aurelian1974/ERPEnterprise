@@ -24,6 +24,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IEmailOutbox, Data.EmailOutbox>();
         services.TryAddSingleton<Application.Settings.IEmailTransport, Data.MailKitTransport>();
         services.TryAddSingleton<Application.Settings.ISecretProtector, Data.SecretProtector>();
+        services.TryAddSingleton<IViesClient, Anaf.ViesRestClient>();
         services.TryAddSingleton<IPayloadSigner, Data.PayloadSigner>();
         services.AddScoped<IUserContextLoader, UserContextLoader>();
         services.AddScoped<Application.Organization.IOrganizationStore, Organization.OrganizationStore>();

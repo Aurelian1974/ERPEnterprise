@@ -10,7 +10,8 @@ public sealed record VatRateInfo(string Code, decimal Percent, string Category, 
 public sealed record VatRow(string OperationTypeCode, string VatRateCode, decimal VatRatePercent, decimal BaseRon, decimal VatRon);
 
 /// <summary>
-/// Registrul de TVA al unui document (C4 3.1, 3.2), ca functie pura: componentele Net si Vat ale contractului de contare (C2 3.1) se grupeaza pe
+/// Registrul de TVA al unui document (C4 3.1, 3.2), ca functie pura: componentele Net (si DeliveredNet, baza facturata din avize, V5) si Vat ale
+/// contractului de contare (C2 3.1) se grupeaza pe
 /// cota; tipul de operatiune vine din sensul documentului, categoria cotei, tipul partenerului (1 RO, 2 UE, 3 non-UE, 4 persoana fizica),
 /// articolul (bunuri sau servicii) si marcaje (ReverseCharge, Services). Documentele fara cota pe componente (facturile pe totaluri) primesc
 /// cota standard cea mai apropiata de raportul TVA / baza la data documentului; fara TVA, regimul dupa partener.
@@ -26,7 +27,7 @@ public static class VatRegister
         ArgumentNullException.ThrowIfNull(flags);
         ArgumentNullException.ThrowIfNull(components);
         ArgumentNullException.ThrowIfNull(rates);
-        var relevant = components.Where(c => c.Component is "Net" or "Vat").ToList();
+        var relevant = components.Where(c => c.Component is "Net" or "DeliveredNet" or "Vat").ToList();
         if (relevant.Count == 0)
         {
             return [];
@@ -39,7 +40,7 @@ public static class VatRegister
             .GroupBy(c => c.VatRateCode)
             .Select(g =>
             {
-                var net = g.Where(c => c.Component == "Net").Sum(c => c.AmountRon);
+                var net = g.Where(c => c.Component is "Net" or "DeliveredNet").Sum(c => c.AmountRon);
                 var vat = g.Where(c => c.Component == "Vat").Sum(c => c.AmountRon);
                 var rate = g.Key is { } code ? Find(rates, code, date) : Derive(direction, partnerKind, reverse, net, vat, date, rates);
                 return new VatRow(OperationType(direction, rate, partnerKind, reverse, services), rate.Code, rate.Percent, net, vat);

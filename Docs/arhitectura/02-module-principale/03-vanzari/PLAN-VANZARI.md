@@ -71,3 +71,31 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - **V4.1 avizul, serverul (04.12.2026)**: implementat. Avizul se face din comandă (`AV-CV`, prin generare din restul `DELIVER`) sau fără comandă (`AV-MAN`, cu prețul din motorul de preț). La validare primește numărul `AV`, loturile FEFO și mișcările `ISSUE_SALE` cu consumul rezervării; comanda fără rest se închide, iar rezervarea se reface. `LivrareEfectuata` se contează pe 418 / 707 / 4428 (seed-ul Finance `19`). Stornarea avizului nefacturat (`AV-STO`) e un aviz separat: marfa intră înapoi la costul ieșirii, comanda își recapătă restul, iar partea facturată se refuză (`52016`). Ecranele vin în V4.3. Detaliile sunt în [V4 › Note de implementare](V4-LIVRARE.md#v41-04122026--avizul-serverul). Teste: `DeliveryNoteIntegrationTests`.
 - **V4.2 dispoziția, consignația, confirmarea, serverul (04.12.2026)**: implementat. Dispoziția de livrare (`DL-CV`) rezervă loturile la lansare, cere motiv pentru diferențele de pregătire și generează avizele `AV-DL`; gestiunea decide dacă livrarea trece prin dispoziție (`DeliveryOrderMode`). Planul de livrare cu vehiculele, e-Transport (regulile, declarația, UIT-ul și verificarea la plecare), plecarea și confirmarea livrării cu refuzul ca stornare în ciornă, consignația (`AV-CSG` și raportul de consum), închiderea restului mic, avizele nefacturate și setările livrării. Amânate: bonusul proporțional (V4-A10) și contractele WMS/TMS. Detaliile sunt în [V4 › Note de implementare](V4-LIVRARE.md#v42-04122026--dispoziția-consignația-confirmarea-serverul). Teste: `DeliveryLogisticsIntegrationTests`, `ETransportEvaluatorTests`.
 - **V4.3 ecranele (04.12.2026)**: implementat. Avizele (lista, asistentul, avizul manual și de consignație, detaliul cu transportul, confirmarea, stornarea și e-Transport), dispozițiile cu pregătirea pe loturi, planurile de livrare, consignația cu raportul de consum, avizele nefacturate, configurarea livrării (setări, reguli e-Transport, vehicule) și butoanele din comandă. Amânate: modificarea avizului în ciornă, încărcarea avizului semnat, tipăririle PDF. Detaliile sunt în [V4 › Note de implementare](V4-LIVRARE.md#v43-04122026--ecranele). Teste: `delivery.test.ts`.
+- **V5.1 factura, serverul (05.12.2026)**: implementat. Migrațiile `2026.12.145` (Nucleu: motivele de scutire VATEX, codul de taxare inversă pe articol) și `2026.12.146` (factura, liniile, rezumatul TVA, scadențele, șabloanele în tranșe, setările V5). Factura din avize (`FV-AV`, cu `INVOICE` și pe comandă), din comandă (`FV-CV`, doar nestocabile), fără sursă (`FV-MAN`) și cu livrare (`FV-LIV`, cu avizul intern validat cu numărul facturii, în aceeași tranzacție); categoriile de TVA cu VIES, scadențele, verificările fiscale, numărul din seria `FV` în ordinea datelor, avizele închise la facturarea integrală și `FacturaEmisa` cu blocul de contare (418 închis, TVA-ul avizului mutat din 4428). VIES s-a mutat în Nucleu. Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v51-05122026--factura-serverul). Teste: `InvoiceCalculatorTests`, `InvoiceIntegrationTests`, Finance `PostingEngineTests`, `VatRegisterTests`.
+
+## 5. Progres
+
+- [x] V5.1 Factura (`FV-AV`, `FV-CV`, `FV-MAN`, `FV-LIV` cu avizul intern), TVA, scadențe, validarea și `FacturaEmisa` cu blocul de contare
+- [ ] V5.2 Avansul și regularizarea, facturarea în masă, facturarea recurentă, factura de consignație
+- [ ] V5.3 e-Factura emisă: XML-ul UBL CIUS-RO, stările, corecția după respingere
+- [ ] V5.4 Ecranele v5-01…v5-09
+
+## 6. Decizii luate autonom
+
+Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea mai conservatoare.
+
+| Pas | Decizie | Motiv |
+|---|---|---|
+| V5.1 | VIES se mută din Achiziții în Nucleu (`IViesClient`, `ViesNumbers`) | Vânzările nu pot depinde de Achiziții (modulele comunică doar prin contracte) |
+| V5.1 | `core.UneceUnit` și `core.CpvCode` se fac în V5.3 | Le folosește doar e-Factura; unitatea de măsură are deja codul UNECE |
+| V5.1 | Factura cu livrare: avizul intern se scrie la salvarea ciornei, cu tranzacția `AV-CV` (linii din comandă) sau `AV-MAN` (articole), nu ambele | Validarea comună a avizului rămâne una singură; liniile amestecate ar cere două avize interne |
+| V5.1 | Factura cu livrare nu are legătură spre avizul ei intern; consumă `INVOICE` pe linia comenzii | Avizul intern e facturat integral prin construcție; legătura ar dubla consumul |
+| V5.1 | Regulile K și G se aplică doar bunurilor (articole stocabile); serviciile către străini rămân S | Locul prestării serviciilor cere reguli separate (art. 278 Cod fiscal), neacoperite de V5 |
+| V5.1 | VIES fără răspuns refuză factura K (`52507`); rezultatul consultării se păstrează în jurnalul de audit | Scutirea fără cod valid verificat atrage TVA de plată; refuzul e varianta sigură |
+| V5.1 | Plafonul de numerar se verifică doar pentru clienții persoane juridice, pe facturile validate din aceeași zi | Legea 70/2015 limitează încasările între persoane juridice și de la persoane fizice cu plafoane diferite; plafonul PF rămâne la Trezorerie |
+| V5.1 | Codul fiscal lipsă se refuză doar la persoanele juridice (`52508`); persoana fizică fără CNP trece | e-Factura acceptă cumpărătorul persoană fizică fără CNP (cod generic) |
+| V5.1 | Termenul e-Factura în V5.1 numără zilele lucrătoare fără sărbători; calendarul Nucleului se aplică în V5.3 | Termenul contează doar la trimitere (V5.3) |
+| V5.1 | Contarea: componentele noi `DeliveredNet` și `DeliveredVat` (seed Finance `19`), iar registrul de TVA numără `DeliveredNet` ca bază | Registrul de TVA se construiește din componente; liniile din aviz trebuie să rămână în registru |
+| V5.1 | `usp_Fact_Write` (V7) nu se scrie încă | V7 nu există |
+| V5.1 | Stornarea refuzului la confirmarea livrării se datează cu cea mai mare dintre data livrării și data avizului | Ora livrării vine în UTC; după miezul nopții ora României data ei cădea înaintea avizului și confirmarea era refuzată |
+| V5.1 | Filtrul pe dată al jurnalului de excepții din Achiziții (`OccurredAt` în UTC față de data locală) rămâne neschimbat; testul `FA_9921` pică doar între 00:00 și 02:00 ora locală | Schimbarea fusului orar în Achiziții iese din perimetrul V5 |

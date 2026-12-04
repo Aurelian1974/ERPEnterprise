@@ -111,7 +111,6 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<Application.Quotations.QuotationComparer>();
         services.AddScoped<ILinkableDocumentSource, Quotations.RfqLinkSource>();
         services.AddScoped<ILinkableDocumentSource, Quotations.QuotationLinkSource>();
-        services.AddSingleton<Application.Invoices.IViesClient, Invoices.ViesRestClient>();
         services.AddScoped<Application.Invoices.IEInvoiceInboxStore, Invoices.EInvoiceInboxStore>();
         services.AddScoped<Application.Invoices.InboxProcessor>();
         services.AddScoped<Application.Invoices.InboxRegistration>();

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Erp.Setup.Core.Checks;
 using Erp.Setup.Sql;
 using Erp.Setup.Sql.Database;
@@ -39,6 +40,7 @@ public class SqlServerTestServer
 
     private readonly string? externalServer = Environment.GetEnvironmentVariable(ExternalServerVariable) is { Length: > 0 } server ? server : null;
     private MsSqlContainer? container;
+    private readonly ConcurrentDictionary<string, byte> createdDatabases = new(StringComparer.Ordinal);
 
     public string Server { get; private set; } = string.Empty;
 
@@ -81,6 +83,48 @@ public class SqlServerTestServer
             {
                 // Un fisier ramas nu strica nimic: rularea urmatoare are alt nume.
             }
+        }
+
+        // Bazele acestui proces nu raman pe server dupa rulare; nici sabloanele ramase de la rulari intrerupte (mai vechi de 3 ore,
+        // ca sa nu atinga sablonul altui proiect de teste care ruleaza acum in paralel).
+        foreach (var database in createdDatabases.Keys)
+        {
+            await TryDropAsync(database);
+        }
+
+        await TryDropStaleTemplatesAsync();
+    }
+
+    private async Task TryDropAsync(string database)
+    {
+        try
+        {
+            await DropTestDatabaseAsync(database);
+        }
+        catch (SqlException)
+        {
+            // O baza ramasa (de exemplu folosita inca) se sterge la rularea urmatoare.
+        }
+    }
+
+    private async Task TryDropStaleTemplatesAsync()
+    {
+        var stale = new List<string>();
+        await using (var connection = new SqlConnection(ConnectionString("master")))
+        {
+            await connection.OpenAsync();
+            await using var command = new SqlCommand(
+                "SELECT name FROM sys.databases WHERE name LIKE N'ERP[_]IT[_]TPL[_]%' AND create_date < DATEADD(HOUR, -3, GETDATE());", connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                stale.Add(reader.GetString(0));
+            }
+        }
+
+        foreach (var database in stale)
+        {
+            await TryDropAsync(database);
         }
     }
 
@@ -172,6 +216,7 @@ public class SqlServerTestServer
             await DropTestDatabaseAsync(database);
         }
 
+        createdDatabases.TryAdd(database, 0);
         var (backup, dataFile, logFile) = await TemplateAsync(ct);
         var dataPath = await ScalarAsync("SELECT CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS nvarchar(260));");
         var logPath = await ScalarAsync("SELECT CAST(SERVERPROPERTY('InstanceDefaultLogPath') AS nvarchar(260));");
@@ -255,7 +300,7 @@ public class SqlServerTestServer
         return builder.ConnectionString;
     }
 
-    /// <summary>Pe un server existent (ERP_TEST_SQL_SERVER) se sterg doar bazele de test ERP_IT_*.</summary>
+    /// <summary>Pe un server existent (ERP_TEST_SQL_SERVER) se sterg doar bazele de test ERP_IT_*; snapshot-urile lor se sterg intai.</summary>
     public async Task DropTestDatabaseAsync(string database)
     {
         if (!System.Text.RegularExpressions.Regex.IsMatch(database, "^ERP_IT_[A-Z0-9_]+$"))
@@ -264,7 +309,17 @@ public class SqlServerTestServer
         }
 
         await ExecuteAsync($"""
-            IF DB_ID(N'{database}') IS NOT NULL
+            DECLARE @snapshot sysname, @drop nvarchar(400);
+            WHILE 1 = 1
+            BEGIN
+                SET @snapshot = (SELECT TOP (1) name FROM sys.databases WHERE source_database_id = DB_ID(N'{database}'));
+                IF @snapshot IS NULL BREAK;
+                SET @drop = N'DROP DATABASE ' + QUOTENAME(@snapshot) + N';';
+                EXEC (@drop);
+            END;
+            IF DB_ID(N'{database}') IS NOT NULL AND (SELECT source_database_id FROM sys.databases WHERE name = N'{database}') IS NOT NULL
+                DROP DATABASE [{database}];
+            ELSE IF DB_ID(N'{database}') IS NOT NULL
             BEGIN
                 ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
                 DROP DATABASE [{database}];

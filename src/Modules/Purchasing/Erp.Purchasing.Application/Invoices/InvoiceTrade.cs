@@ -28,26 +28,7 @@ public static class IntraEuVatRules
     }
 
     /// <summary>Codul de tara VIES (Grecia e „EL”) si numarul fara prefixul tarii, fara spatii si separatori.</summary>
-    public static (string Country, string Number) ViesNumber(string countryCode, string fiscalCode)
-    {
-        var country = countryCode == "GR" ? "EL" : countryCode;
-        var clean = new string([.. fiscalCode.Where(char.IsLetterOrDigit)]).ToUpperInvariant();
-        if (clean.StartsWith(country, StringComparison.Ordinal) || clean.StartsWith(countryCode, StringComparison.Ordinal))
-        {
-            clean = clean[2..];
-        }
-
-        return (country, clean);
-    }
-}
-
-/// <summary>Raspunsul VIES: IsValid null = serviciul n-a raspuns.</summary>
-public sealed record ViesResult(bool? IsValid, DateOnly RequestDate, string? TraderName, string? TraderAddress, string? ConsultationNumber, string? Error);
-
-/// <summary>Verificarea codului de TVA in VIES (A6 4.1; apelul il va face modulul Integrari, 02.14, pe acelasi port).</summary>
-public interface IViesClient
-{
-    Task<ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct);
+    public static (string Country, string Number) ViesNumber(string countryCode, string fiscalCode) => ViesNumbers.Split(countryCode, fiscalCode);
 }
 
 public sealed record ViesCheckDto(long Id, int PartnerId, string CountryCode, string VatNumber, DateOnly RequestDate, bool? IsValid, string? TraderName,

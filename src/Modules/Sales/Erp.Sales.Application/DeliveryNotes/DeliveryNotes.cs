@@ -73,7 +73,7 @@ public sealed record DeliveryNoteSave(long? Id, int TransactionTypeId, DateOnly 
     string? VehicleNo, string? TrailerNo, string? DriverName, string? DelegateName, string? DelegateIdDocument, short? PackagesCount, decimal NetWeightKg,
     decimal GrossWeightKg, decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon,
     bool PrintValues, string? NoteToCustomer, IReadOnlyList<DeliveryLineSave> Lines, byte[]? RowVersion, long? DeliveryOrderId = null,
-    int? ConsignmentWarehouseId = null);
+    int? ConsignmentWarehouseId = null, bool IsInvoiceDelivery = false);
 
 public sealed record DeliveryNoteWritten(long Id, byte[] RowVersion, IReadOnlyDictionary<short, long> LineIds);
 
@@ -272,6 +272,9 @@ internal static class DeliveryNoteErrors
     public static ErpException Locked() => new(ErpErrorKind.Conflict, "SALES_DN_VALIDATED_LOCKED", "Avizul validat nu se mai modifică; stornați-l.");
 
     public static ErpException Mixed(string message) => new(ErpErrorKind.Validation, "SALES_DN_MIXED_CUSTOMERS", message);
+
+    public static ErpException InvoiceDelivery() =>
+        new(ErpErrorKind.Conflict, "SALES_DN_INVOICE_DELIVERY", "Avizul intern al facturii cu livrare se modifică, se validează și se șterge din factură.");
 
     public static DocumentRef Ref(long id) => new(SalesDocumentTypes.Module, SalesDocumentTypes.DeliveryNote, id);
 }

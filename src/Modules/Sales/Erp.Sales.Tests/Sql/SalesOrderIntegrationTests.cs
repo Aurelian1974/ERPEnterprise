@@ -34,6 +34,9 @@ public sealed class FakeStockLedger : IStockLedger
     /// <summary>Stocul faptic pe gestiune si varianta (de exemplu, marfa in consignatie la client).</summary>
     public static readonly ConcurrentDictionary<(int WarehouseId, int ItemVariantId), decimal> OnHand = new();
 
+    /// <summary>Variantele a caror iesire esueaza (stoc insuficient), pentru tranzactia facturii cu livrare (V1-A6).</summary>
+    public static readonly ConcurrentDictionary<int, bool> Failing = new();
+
     private static long movementId;
 
     /// <summary>Starea testului anterior (alta baza, aceleasi Id-uri de linie) nu trece in testul urmator.</summary>
@@ -46,6 +49,7 @@ public sealed class FakeStockLedger : IStockLedger
         Lots.Clear();
         Costs.Clear();
         OnHand.Clear();
+        Failing.Clear();
     }
 
     public bool IsEnabled => true;
@@ -75,6 +79,11 @@ public sealed class FakeStockLedger : IStockLedger
 
     public Task<StockPostingResult> PostAsync(StockPostingRequest request, CancellationToken ct)
     {
+        if (request.Lines.Any(l => l.QtyBase < 0 && Failing.ContainsKey(l.ItemVariantId)))
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "INV_STOCK_INSUFFICIENT", "Stoc insuficient (simulat).");
+        }
+
         Postings[request.SourceDocumentId] = request;
         foreach (var line in request.Lines.Where(l => l.ConsumesReservationOfSourceLineId is not null && l.QtyBase < 0))
         {

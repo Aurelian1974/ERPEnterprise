@@ -220,8 +220,25 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
             rows.First(r => r.LineId == l.SalesOrderLineId).SalesOrderId, l.SalesOrderLineId, SalesConsumptionGroups.Deliver), lineIds[l.LineNo], l.QtyBase,
             null, null))];
 
-    private async Task<Dictionary<short, DeliveryLineSave>> ManualAsync(SaveDeliveryNote request, int transactionTypeId, int warehouseId, int? deliveryPointId,
-        string currency, EffectiveCustomerTerms effective, IReadOnlyList<(short LineNo, SalesDeliveryNoteLineInput Input)> inputs, bool unpriced, CancellationToken ct)
+    /// <summary>
+    /// Liniile fara comanda pretuite ca pe aviz (motorul de pret V2, suprascrierea doar cu Sales.Price.Override, UM-ul din setul articolului), pentru factura
+    /// fara sursa (V5 3.1): fara gestiune, cu tipul de document dat motorului de pret. Intoarce liniile in ordinea cererii (LineNo de la 1), cu valorile in
+    /// moneda documentului.
+    /// </summary>
+    public async Task<IReadOnlyList<DeliveryLineSave>> PriceManualAsync(SaveDeliveryNote request, int transactionTypeId, SalesDocumentType documentType,
+        string currency, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var effective = await terms.GetEffectiveAsync(context.CompanyId, request.PartnerId, ct).ConfigureAwait(false);
+        var numbered = request.Lines.Select((l, i) => (LineNo: (short)(i + 1), Input: l)).ToList();
+        var priced = await ManualAsync(request, transactionTypeId, request.WarehouseId, request.DeliveryPointId, currency, effective, numbered, false, ct,
+            documentType).ConfigureAwait(false);
+        return [.. numbered.Select(n => priced[n.LineNo])];
+    }
+
+    private async Task<Dictionary<short, DeliveryLineSave>> ManualAsync(SaveDeliveryNote request, int transactionTypeId, int? warehouseId, int? deliveryPointId,
+        string currency, EffectiveCustomerTerms effective, IReadOnlyList<(short LineNo, SalesDeliveryNoteLineInput Input)> inputs, bool unpriced, CancellationToken ct,
+        SalesDocumentType documentType = SalesDocumentType.SalesDeliveryNote)
     {
         var companyId = context.CompanyId;
         var data = await quotes.LoadLineDataAsync(companyId, request.PartnerId, request.DocDate,
@@ -248,7 +265,7 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
         var priced = new Dictionary<int, PricedLineDto>();
         if (!unpriced && await prices.ResolvePriceListAsync(companyId, request.PartnerId, currency, ct).ConfigureAwait(false) is { } listId)
         {
-            var result = await prices.PriceAsync(new PriceRequest(companyId, request.PartnerId, deliveryPointId, SalesDocumentType.SalesDeliveryNote,
+            var result = await prices.PriceAsync(new PriceRequest(companyId, request.PartnerId, deliveryPointId, documentType,
                 transactionTypeId, listId, request.DocDate, currency, effective.PaymentMethodId, effective.SalesAgentId, context.UserId, null, [],
                 [.. inputs.Select(i => new PriceRequestLine(i.LineNo, i.Input.ItemVariantId, items[(i.Input.ItemVariantId, i.Input.UomId)].UomId, i.Input.Qty,
                     warehouseId, request.DocDate, null, null, []))]), ct).ConfigureAwait(false);
@@ -352,10 +369,11 @@ public static class DeliveryNoteEvents
     {
         ArgumentNullException.ThrowIfNull(note);
         var h = note.Header;
-        // Consignatia nu e vanzare: fara contare de venit (V4 3.10; transferul 371 -> 357 il conteaza miscarea de stoc).
+        // Consignatia nu e vanzare: fara contare de venit (V4 3.10; transferul 371 -> 357 il conteaza miscarea de stoc). Avizul intern al facturii cu
+        // livrare nu trece prin 418 (V4 3.6): venitul il conteaza factura.
         return new LivrareEfectuata(h.Id, h.Number!, h.PartnerId, h.WarehouseId, h.DocDate, h.IsInvoiceDelivery, h.IsConsignment, Lines(note))
         {
-            Accounting = h.IsConsignment ? null : Accounting(note), CompanyId = companyId, CorrelationId = correlationId,
+            Accounting = h.IsConsignment || h.IsInvoiceDelivery ? null : Accounting(note), CompanyId = companyId, CorrelationId = correlationId,
         };
     }
 

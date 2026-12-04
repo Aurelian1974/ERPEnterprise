@@ -1,0 +1,115 @@
+using Erp.Sales.Application.Invoices;
+using Erp.Sales.Contracts;
+
+namespace Erp.Sales.Tests;
+
+/// <summary>Calculele facturii (V5 regula 4, 3.1, 3.4, 3.7) si blocul de contare FacturaEmisa (V5 3.9).</summary>
+public sealed class InvoiceCalculatorTests
+{
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-A1")]
+    public void The_vat_summary_rounds_per_category_and_rate_and_gives_the_invoice_totals()
+    {
+        // Exemplul V5 5.1: 11 % pe 6.413,92 si 21 % pe 1.305,60, din linii cu valori de mai multe zecimale in suma.
+        var lines = new[]
+        {
+            new InvoiceVatLine("S", 11m, 4000.10m, 4000.10m, null, null), new InvoiceVatLine("S", 11m, 2413.82m, 2413.82m, null, null),
+            new InvoiceVatLine("S", 21m, 1305.60m, 1305.60m, null, null),
+        };
+        var summary = InvoiceCalculator.Summarize(lines, "RON", 1m);
+        Assert.Equal([("S", 21m, 1305.60m, 274.18m), ("S", 11m, 6413.92m, 705.53m)],
+            summary.Select(r => (r.Category, r.VatPercent, r.TaxableAmount, r.VatAmount)));
+        var totals = InvoiceCalculator.Totals(summary);
+        Assert.Equal((7719.52m, 979.71m, 8699.23m), (totals.NetAmount, totals.VatAmount, totals.TotalAmount));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-A11")]
+    public void A_foreign_currency_invoice_has_its_vat_in_lei_at_the_invoice_rate()
+    {
+        var summary = InvoiceCalculator.Summarize([new InvoiceVatLine("S", 21m, 1000m, 4975.30m, null, null)], "EUR", 4.9753m);
+        var row = Assert.Single(summary);
+        Assert.Equal((210m, 4975.30m, 1044.81m), (row.VatAmount, row.TaxableAmountRon, row.VatAmountRon));
+    }
+
+    [Theory]
+    [Trait("Criteriu", "02.03-V5-A9")]
+    [InlineData("S", true, false, "DE", true, true, true, "K")]
+    [InlineData("S", true, false, "DE", true, true, false, "S")]
+    [InlineData("S", true, false, "US", false, false, false, "G")]
+    [InlineData("S", false, false, "DE", true, true, true, "S")]
+    [InlineData("S", true, true, "RO", false, true, true, "AE")]
+    [InlineData("S", true, true, "RO", false, false, false, "S")]
+    [InlineData("E", true, false, "RO", false, true, true, "E")]
+    public void The_vat_category_follows_the_first_matching_rule(string rateCategory, bool goods, bool reverseCharge, string country, bool eu, bool vatPayer,
+        bool vatCode, string expected) =>
+        Assert.Equal(expected, InvoiceCalculator.Category(new VatCategoryInput(rateCategory, goods, reverseCharge, country, eu, vatPayer, vatCode)));
+
+    [Fact]
+    public void Due_dates_split_the_amount_by_the_template_and_the_last_one_takes_the_rounding()
+    {
+        var date = new DateOnly(2026, 12, 1);
+        var dues = InvoiceCalculator.DueDates(date, 30, 1000m, [(33.3333m, 30), (33.3333m, 60), (33.3334m, 90)]);
+        Assert.Equal([(1, date.AddDays(30), 333.33m), (2, date.AddDays(60), 333.33m), (3, date.AddDays(90), 333.34m)],
+            dues.Select(d => ((int)d.Seq, d.DueDate, d.Amount)));
+        Assert.Equal(date.AddDays(90), InvoiceCalculator.LastDueDate(date, 30, dues));
+        Assert.Equal([(1, date.AddDays(15), 1000m)], InvoiceCalculator.DueDates(date, 15, 1000m, null).Select(d => ((int)d.Seq, d.DueDate, d.Amount)));
+        Assert.Empty(InvoiceCalculator.DueDates(date, 15, 0m, null));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-A10")]
+    public void The_einvoice_deadline_counts_working_days()
+    {
+        Assert.Equal(new DateOnly(2026, 12, 8), InvoiceCalculator.AddWorkingDays(new DateOnly(2026, 12, 1), 5));
+        Assert.Equal(new DateOnly(2026, 12, 9), InvoiceCalculator.AddWorkingDays(new DateOnly(2026, 12, 1), 5, d => d == new DateOnly(2026, 12, 2)));
+    }
+
+    [Fact]
+    public void Legal_mentions_list_the_exemption_texts_once_and_the_vat_on_collection_regime()
+    {
+        var summary = new[]
+        {
+            new InvoiceVatRow("K", 0m, 100m, 0m, 100m, 0m, "VATEX-EU-IC", "Scutit cu drept de deducere"),
+            new InvoiceVatRow("S", 21m, 100m, 21m, 100m, 21m, null, null),
+        };
+        Assert.Equal("TVA la încasare; Scutit cu drept de deducere", InvoiceCalculator.LegalMentions(summary, true));
+        Assert.Null(InvoiceCalculator.LegalMentions([summary[1]], false));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-A1")]
+    public void The_accounting_block_of_an_invoice_from_a_delivery_note_closes_418_and_moves_the_vat_from_4428_to_4427()
+    {
+        // Avizul: 100 buc × 10 = 1.000 + 210 TVA, contat 418 = 707 + 4428. Factura: 60 buc la 10 (600 + 126) plus un serviciu de 50 + 10,50.
+        var note = Source(lineId: 7, qty: 100m, net: 1000m, vat: 210m);
+        var invoice = Invoice(
+        [
+            Line(1, SalesInvoiceLineSource.DeliveryNote, 7, 60m, 600m, 126m),
+            Line(2, SalesInvoiceLineSource.Manual, null, 1m, 50m, 10.50m),
+        ], net: 650m, vat: 136.50m);
+        var payload = InvoiceEvents.Accounting(invoice, new Dictionary<long, InvoiceDeliverySource> { [7] = note }, new Dictionary<int, string> { [1] = "S21" });
+        decimal Sum(string component) => payload.Components.Where(c => c.Component == component).Sum(c => c.AmountRon);
+        Assert.Equal((786.50m, 600m, 126m, 50m, 136.50m), (Sum("Total"), Sum("DeliveredNet"), Sum("DeliveredVat"), Sum("Net"), Sum("Vat")));
+
+        // Debit: 4111 (Total) + 4428 (DeliveredVat); credit: 418 (DeliveredNet + DeliveredVat) + 707 (Net) + 4427 (Vat): nota e echilibrata.
+        Assert.Equal(Sum("Total") + Sum("DeliveredVat"), Sum("DeliveredNet") + Sum("DeliveredVat") + Sum("Net") + Sum("Vat"));
+        Assert.All(payload.Components.Where(c => c.Component != "Total"), c => Assert.Equal("S21", c.VatRateCode));
+        Assert.DoesNotContain("VatOnCollection", payload.Flags);
+    }
+
+    private static InvoiceDeliverySource Source(long lineId, decimal qty, decimal net, decimal vat) =>
+        new(1, "AV-2026-000001", new DateOnly(2026, 12, 1), SalesDeliveryNoteStatus.Validated, false, false, 10, null, null, "RON", 1m, null, null, lineId, 1,
+            null, null, 5, true, 1, qty, qty, null, net / qty, 0m, 1, 21m, net, vat, net, vat, null, 6m, null, qty);
+
+    private static SalesInvoiceLineDto Line(short no, SalesInvoiceLineSource source, long? noteLine, decimal qty, decimal net, decimal vat) =>
+        new(no, no, source, noteLine, noteLine is null ? null : 1, null, null, null, null, 5, "V", "Articol", true, 1, "BUC", qty, qty, null, net / qty, 0m, 1, 21m,
+            "S", null, null, net, vat, net, vat, null, null, null, null, null, null, null);
+
+    private static SalesInvoiceDetail Invoice(IReadOnlyList<SalesInvoiceLineDto> lines, decimal net, decimal vat) =>
+        new(new SalesInvoiceHeaderDto(99, "FV-2026-000001", new DateOnly(2026, 12, 5), null, 1, "FV-AV", InvoiceBuilder.FromDeliveryNotesBehavior,
+                SalesInvoiceKind.Standard, 10, "Client", "RO123", null, null, null, null, "RON", 1m, null, false, null, 30, null, new DateOnly(2027, 1, 4), null,
+                null, null, null, null, null, net, vat, net + vat, 0m, net + vat, net, vat, net + vat, 0m, SalesEInvoiceStatus.ToSend, null,
+                SalesInvoiceStatus.Validated, null, null, DateTime.UtcNow, "Test", null, [1]),
+            lines, [new SalesInvoiceVatDto("S", 21m, net, vat, net, vat, null, null)], []);
+}

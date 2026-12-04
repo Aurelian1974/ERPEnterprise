@@ -115,6 +115,14 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<Application.DeliveryPlans.DeliveryPlanETransport>();
         services.AddScoped<Application.Consignment.IConsignmentStore, DeliveryOrders.ConsignmentStore>();
         services.AddScoped<Application.Consignment.ConsignmentStock>();
+        // V5.1: factura (din avize, din comanda, fara sursa, cu livrare), validarea comuna a avizului si contarea facturii.
+        services.AddScoped<Application.DeliveryNotes.DeliveryNoteValidation>();
+        services.AddScoped<Invoices.InvoiceStore>();
+        services.AddScoped<Application.Invoices.IInvoiceStore>(sp => sp.GetRequiredService<Invoices.InvoiceStore>());
+        services.AddScoped<ISalesInvoiceQueries>(sp => sp.GetRequiredService<Invoices.InvoiceStore>());
+        services.AddScoped<Application.Invoices.InvoiceBuilder>();
+        services.AddScoped<ILinkableDocumentSource, Invoices.InvoiceLinkSource>();
+        services.AddScoped<ITransactionUsageProbe, Invoices.InvoiceLinkSource>();
         return services;
     }
 }
@@ -208,5 +216,28 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52365] = (ErpErrorKind.Conflict, "SALES_PLAN_VEHICLE_BUSY"),
         [52366] = (ErpErrorKind.Conflict, "SALES_PLAN_OVER_CAPACITY"),
         [52367] = (ErpErrorKind.Conflict, "SALES_POD_REQUIRED"),
+        // V5 (V5 7): factura, avansul, plafonul de numerar, planurile, e-Factura.
+        [52500] = (ErpErrorKind.Validation, "SALES_INV_MIXED_SOURCES"),
+        [52501] = (ErpErrorKind.Validation, "SALES_INV_MIXED_MONTHS"),
+        [52502] = (ErpErrorKind.Conflict, "SALES_INV_SOURCE_INVOICED"),
+        [52503] = (ErpErrorKind.Conflict, "SALES_INV_DATE_BEFORE_LAST"),
+        [52504] = (ErpErrorKind.Conflict, "SALES_INV_LOCKED"),
+        [52505] = (ErpErrorKind.Conflict, "SALES_INV_PERIOD_CLOSED"),
+        [52506] = (ErpErrorKind.Validation, "SALES_INV_VAT_MENTION_MISSING"),
+        [52507] = (ErpErrorKind.Conflict, "SALES_INV_VIES_INVALID"),
+        [52508] = (ErpErrorKind.Validation, "SALES_INV_BUYER_ID_MISSING"),
+        [52509] = (ErpErrorKind.Validation, "SALES_INV_NONSTOCK_ONLY"),
+        [52510] = (ErpErrorKind.Conflict, "SALES_INV_PRICE_CHANGED"),
+        [52511] = (ErpErrorKind.Validation, "SALES_INV_DUE_SPLIT"),
+        [52512] = (ErpErrorKind.Conflict, "SALES_INV_AUTHORITY_TERM"),
+        [52513] = (ErpErrorKind.Conflict, "SALES_INV_POD_REQUIRED"),
+        [52520] = (ErpErrorKind.Conflict, "SALES_ADVANCE_OVER_BALANCE"),
+        [52521] = (ErpErrorKind.Validation, "SALES_ADVANCE_CURRENCY"),
+        [52522] = (ErpErrorKind.Conflict, "SALES_ADVANCE_NOT_COLLECTED"),
+        [52530] = (ErpErrorKind.Conflict, "SALES_CASH_LIMIT"),
+        [52540] = (ErpErrorKind.Conflict, "SALES_BILLING_PERIOD_BILLED"),
+        [52541] = (ErpErrorKind.Validation, "SALES_BILLING_PLAN_STOCK_ITEM"),
+        [52550] = (ErpErrorKind.Conflict, "SALES_EINV_NOT_CORRECTABLE"),
+        [52551] = (ErpErrorKind.Conflict, "SALES_EINV_ALREADY_VALID"),
     };
 }

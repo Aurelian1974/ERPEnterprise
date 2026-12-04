@@ -68,7 +68,7 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
         Erp.Finance.Infrastructure.FinanceInfrastructureRegistration.AddFinanceInfrastructure(services, Database.ConnectionString);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILicenseInfo>(new FakeLicense());
-        services.AddSingleton<Erp.Purchasing.Application.Invoices.IViesClient>(Vies);
+        services.AddSingleton<Erp.Core.Contracts.IViesClient>(Vies);
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };
         context.Permissions.UnionWith(Permissions);
         context.DeniedDimensionValues.UnionWith(DeniedDimensionValues);
@@ -200,16 +200,16 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
 }
 
 /// <summary>VIES simulat: Valid null = serviciul nu răspunde; data cererii e azi.</summary>
-public sealed class FakeVies : Erp.Purchasing.Application.Invoices.IViesClient
+public sealed class FakeVies : Erp.Core.Contracts.IViesClient
 {
     public bool? Valid { get; set; } = true;
 
     public int Calls { get; private set; }
 
-    public Task<Erp.Purchasing.Application.Invoices.ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct)
+    public Task<Erp.Core.Contracts.ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct)
     {
         Calls++;
-        return Task.FromResult(new Erp.Purchasing.Application.Invoices.ViesResult(Valid, DateOnly.FromDateTime(DateTime.Today), Valid == true ? "Test GmbH" : null, null,
+        return Task.FromResult(new Erp.Core.Contracts.ViesResult(Valid, DateOnly.FromDateTime(DateTime.Today), Valid == true ? "Test GmbH" : null, null,
             Valid is null ? null : "WAPI" + Calls, Valid is null ? "VIES nu răspunde (test)." : null));
     }
 }

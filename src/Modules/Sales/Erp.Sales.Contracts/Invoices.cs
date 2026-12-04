@@ -1,0 +1,54 @@
+namespace Erp.Sales.Contracts;
+
+/// <summary>Starea facturii de vanzare (V5 3.1): 4 Incasata vine din alocarile F3, 8 Stornata din V6; ciorna se sterge (9 nefolosit).</summary>
+public enum SalesInvoiceStatus : byte
+{
+    Draft = 1,
+    Validated = 3,
+    Paid = 4,
+    Reversed = 8,
+    Cancelled = 9,
+}
+
+/// <summary>Felul facturii (V5 3.1): standard (din avize, din comanda, fara sursa), avans, recurenta, consignatie, cu livrare.</summary>
+public enum SalesInvoiceKind : byte
+{
+    Standard = 1,
+    Advance = 2,
+    Recurring = 3,
+    Consignment = 4,
+    WithDelivery = 5,
+}
+
+/// <summary>Sursa liniei de factura (V5 3.1): avizul (si avizul intern al facturii cu livrare), comanda, planul, raportul de consum, manuala, regularizarea avansului.</summary>
+public enum SalesInvoiceLineSource : byte
+{
+    DeliveryNote = 1,
+    Order = 2,
+    BillingPlan = 3,
+    ConsignmentReport = 4,
+    Manual = 5,
+    AdvanceSettlement = 6,
+}
+
+/// <summary>Starea e-Factura a facturii (V5 3.7).</summary>
+public enum SalesEInvoiceStatus : byte
+{
+    NotSent = 0,
+    ToSend = 1,
+    Sent = 2,
+    Valid = 3,
+    Rejected = 4,
+    TransmissionError = 5,
+    Late = 6,
+}
+
+/// <summary>Factura emisa, pentru celelalte module (V5 6): F3 (afisarea pe partida), CRM, portalul B2B.</summary>
+public sealed record SalesInvoiceSummaryDto(long Id, int CompanyId, string? Number, DateOnly DocDate, SalesInvoiceKind Kind, int PartnerId, string CurrencyCode,
+    decimal TotalAmount, decimal AmountDue, decimal TotalAmountRon, DateOnly DueDate, SalesInvoiceStatus Status, SalesEInvoiceStatus EInvoiceStatus);
+
+/// <summary>Citirea facturilor de vanzare de catre alte module (V5 6); restul contractului (avansurile deschise, problemele e-Factura) vine cu V5.2–V5.3.</summary>
+public interface ISalesInvoiceQueries
+{
+    Task<SalesInvoiceSummaryDto?> GetAsync(long invoiceId, CancellationToken ct);
+}

@@ -149,7 +149,29 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'AGENT_VANZARI',      N'Sales.DeliveryNote.Validate'),
         (N'OPERATOR_FACTURARE', N'Sales.DeliveryNote.View'),
         (N'OPERATOR_FACTURARE', N'Sales.DeliveryNote.Confirm'),
-        (N'OPERATOR_COMENZI',   N'Sales.DeliveryNote.View')
+        (N'OPERATOR_COMENZI',   N'Sales.DeliveryNote.View'),
+        -- Facturile (V5 8): operatorul de facturare toate; agentul de teren factura cu livrare din masina; contabilul de clienti consulta si corecteaza
+        -- datele e-Factura; comenzile si depozitul consulta.
+        (N'OPERATOR_FACTURARE', N'Sales.Invoice.View'),
+        (N'OPERATOR_FACTURARE', N'Sales.Invoice.Edit'),
+        (N'OPERATOR_FACTURARE', N'Sales.Invoice.Validate'),
+        (N'OPERATOR_FACTURARE', N'Sales.Invoice.Mass'),
+        (N'OPERATOR_FACTURARE', N'Sales.Invoice.Advance'),
+        (N'OPERATOR_FACTURARE', N'Sales.Invoice.WithDelivery'),
+        (N'OPERATOR_FACTURARE', N'Sales.BillingPlan.Manage'),
+        (N'OPERATOR_FACTURARE', N'Sales.EInvoice.View'),
+        (N'OPERATOR_FACTURARE', N'Sales.EInvoice.Resubmit'),
+        (N'OPERATOR_FACTURARE', N'Sales.EInvoice.Correct'),
+        (N'AGENT_VANZARI',      N'Sales.Invoice.View'),
+        (N'AGENT_VANZARI',      N'Sales.Invoice.Edit'),
+        (N'AGENT_VANZARI',      N'Sales.Invoice.Validate'),
+        (N'AGENT_VANZARI',      N'Sales.Invoice.WithDelivery'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Invoice.View'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Invoice.ViewCost'),
+        (N'CONTABIL_CLIENTI',   N'Sales.EInvoice.View'),
+        (N'CONTABIL_CLIENTI',   N'Sales.EInvoice.Correct'),
+        (N'OPERATOR_COMENZI',   N'Sales.Invoice.View'),
+        (N'SEF_DEPOZIT',        N'Sales.Invoice.View')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)
