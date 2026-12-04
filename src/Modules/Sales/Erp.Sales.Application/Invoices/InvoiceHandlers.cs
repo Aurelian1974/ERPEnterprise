@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Sales.Application.BillingPlans;
 using Erp.Sales.Application.DeliveryNotes;
 using Erp.Sales.Contracts;
 
@@ -15,6 +16,13 @@ internal sealed class GetInvoiceHandler(IInvoiceStore store, ICurrentContext con
     public async Task<SalesInvoiceDetail> Handle(GetInvoice request, CancellationToken cancellationToken) =>
         await store.GetAsync(context.CompanyId, request.Id, context.UserId, SalesDays.Today(time), cancellationToken).ConfigureAwait(false)
         ?? throw InvoiceErrors.NotFound();
+}
+
+/// <summary>Liniile de regularizare a avansului ale ciornei, pastrate cand se refac celelalte linii (V5 3.3).</summary>
+internal static class InvoiceSettlements
+{
+    public static IReadOnlyList<InvoiceLineSave> Kept(SalesInvoiceDetail? existing) =>
+        existing is null ? [] : [.. InvoiceBuilder.Existing(existing).Where(l => l.SourceKind == SalesInvoiceLineSource.AdvanceSettlement)];
 }
 
 /// <summary>Legaturile facturii (V5 3.2, V1-A5): INVOICE pe linia avizului si pe linia comenzii lui; la factura din comanda si cu livrare, pe linia comenzii.</summary>
@@ -106,14 +114,16 @@ internal sealed class GenerateInvoiceHandler(IInvoiceStore store, InvoiceBuilder
             }
 
             var first = sources.First(s => lines.Any(l => l.DeliveryNoteLineId == s.LineId));
-            draft = Draft(existing, transaction, docDate, first.PartnerId, first.CurrencyCode.Trim(), first.CustomerOrderRef, first.DeliveryPointId, lines,
+            draft = Draft(existing, transaction, docDate, first.PartnerId, first.CurrencyCode.Trim(), first.CustomerOrderRef, first.DeliveryPointId,
+                [.. lines, .. InvoiceSettlements.Kept(existing)],
                 request.RowVersion, first.PayerPartnerId, null, null, null);
         }
         else
         {
             var (lines, sources) = await builder.FromOrderAsync(picks, existing?.Header.Id, cancellationToken).ConfigureAwait(false);
             var first = sources.First(s => lines.Any(l => l.SalesOrderLineId == s.LineId));
-            draft = Draft(existing, transaction, docDate, first.PartnerId, first.CurrencyCode.Trim(), first.CustomerOrderRef, first.DeliveryPointId, lines,
+            draft = Draft(existing, transaction, docDate, first.PartnerId, first.CurrencyCode.Trim(), first.CustomerOrderRef, first.DeliveryPointId,
+                [.. lines, .. InvoiceSettlements.Kept(existing)],
                 request.RowVersion, first.PayerPartnerId, first.SalesAgentId, first.PaymentTermDays, first.PaymentMethodId);
         }
 
@@ -173,7 +183,7 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
         int? warehouseId = request.WarehouseId ?? h?.WarehouseId;
         var deliveryPointId = request.DeliveryPointId ?? h?.DeliveryPointId;
         var currency = request.CurrencyCode ?? h?.CurrencyCode;
-        var kind = SalesInvoiceKind.Standard;
+        var kind = h?.InvoiceKind ?? SalesInvoiceKind.Standard;
         switch (transaction.Behavior)
         {
             case InvoiceBuilder.FromDeliveryNotesBehavior or InvoiceBuilder.FromOrderBehavior:
@@ -189,7 +199,7 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
             case InvoiceBuilder.ManualBehavior:
                 lines = request.Lines is null && existing is not null
                     ? InvoiceBuilder.Existing(existing)
-                    : await ManualLinesAsync(request, transaction, currency, cancellationToken).ConfigureAwait(false);
+                    : [.. await ManualLinesAsync(request, transaction, currency, cancellationToken).ConfigureAwait(false), .. InvoiceSettlements.Kept(existing)];
                 warehouseId = null;
                 break;
             case InvoiceBuilder.WithDeliveryBehavior:
@@ -207,6 +217,19 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
 
                 var internalNote = await InternalNoteAsync(request, existing, currency, cancellationToken).ConfigureAwait(false);
                 (lines, noteId, warehouseId, deliveryPointId, currency) = internalNote;
+                lines = [.. lines, .. InvoiceSettlements.Kept(existing)];
+                break;
+            case InvoiceBuilder.AdvanceBehavior or InvoiceBuilder.FromBillingPlanBehavior or InvoiceBuilder.FromConsignmentBehavior:
+                // Avansul se reface din IssueAdvanceInvoice, raportul de consum se factureaza intreg; pe factura recurenta se pot scoate linii.
+                if (existing is null)
+                {
+                    throw SalesErrors.InvalidReference("Factura de avans, recurentă sau de consignație se creează din comanda, planul sau raportul ei.");
+                }
+
+                var dropped = transaction.Behavior == InvoiceBuilder.FromBillingPlanBehavior ? request.RemoveLineIds ?? [] : [];
+                lines = [.. InvoiceBuilder.Existing(existing).Where(l => !dropped.Contains(existing.Lines.First(x => x.LineNo == l.LineNo).Id))];
+                currency = h!.CurrencyCode;
+                warehouseId = h.WarehouseId;
                 break;
             default:
                 throw SalesErrors.InvalidReference("Tranzacția nu este a unei facturi standard.");
@@ -214,7 +237,8 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
 
         var draft = new InvoiceDraft(h?.Id, transaction, kind, request.DocDate, request.PartnerId, currency, request.PaymentTermDays, request.PaymentMethodId,
             request.PaymentScheduleTemplateId, request.CustomerOrderRef, request.ContractRef, request.BuyerReference, request.Notes, warehouseId, deliveryPointId,
-            noteId, lines, request.RowVersion, h?.PayerPartnerId, h?.SalesAgentId);
+            noteId, lines, request.RowVersion, h?.PayerPartnerId, h?.SalesAgentId, h?.TaxPointDate, h?.BillingPlanId, h?.BillingPeriodFrom, h?.BillingPeriodTo,
+            h?.AdvanceOrderId, h?.ConsignmentReportId, h?.CostCenterId, h?.ProjectId);
         var save = await builder.ComposeAsync(draft, cancellationToken).ConfigureAwait(false);
         var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
         await InvoiceLinks.ReplaceAsync(links, companyId, written.Id, transaction.Id,
@@ -308,8 +332,8 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
     }
 }
 
-internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IDocumentLinkService links, ICurrentContext context, IAuditScope audit, TimeProvider time)
-    : ICommandHandler<DeleteInvoice, bool>
+internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IBillingPlanStore plans, IDocumentLinkService links, ICurrentContext context, IAuditScope audit,
+    TimeProvider time) : ICommandHandler<DeleteInvoice, bool>
 {
     public async Task<bool> Handle(DeleteInvoice request, CancellationToken cancellationToken)
     {
@@ -327,6 +351,18 @@ internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IDocumentLinkSer
         }
 
         await store.DeleteAsync(context.CompanyId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
+
+        // Ciorna ultimei perioade facturate a planului: planul revine la perioada ei, ca s-o refactureze rularea urmatoare.
+        if (invoice.Header is { BillingPlanId: { } planId, BillingPeriodFrom: { } from, BillingPeriodTo: { } to }
+            && await plans.GetAsync(context.CompanyId, planId, cancellationToken).ConfigureAwait(false) is { } plan
+            && plan.Header.Status is BillingPlanStatus.Active or BillingPlanStatus.Suspended && plan.Header.LastBilledPeriodEnd == to)
+        {
+            var p = plan.Header;
+            var previous = from.AddDays(-1);
+            await plans.SetScheduleAsync(context.CompanyId, planId, new BillingPlanSchedule(p.Status, from, BillingCalendar.NextBilling(p, from),
+                previous < p.StartDate ? null : previous, p.NextIndexationDate, p.SuspendReason, null), null, context.UserId, cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("Sales.Invoice", request.Id, new { Deleted = true });
         return true;
     }
@@ -334,8 +370,9 @@ internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IDocumentLinkSer
 
 /// <summary>Validarea facturii (V5 3.2): verificarile, avizul intern, numarul, legaturile, costurile, e-Factura si FacturaEmisa, intr-o singura tranzactie.</summary>
 internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteStore noteStore, DeliveryNoteValidation noteValidation,
-    ICustomerTermsProvider terms, IPeriodLock periods, INumberSeriesService numbers, IDocumentLinkService links, IViesClient vies, IOutbox outbox,
-    ICurrentContext context, IAuditScope audit, TimeProvider time) : ICommandHandler<ValidateInvoice, InvoiceState>
+    ConsignmentIssue consignment, IBillingPlanStore plans, ICustomerTermsProvider terms, IPeriodLock periods, INumberSeriesService numbers,
+    IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    : ICommandHandler<ValidateInvoice, InvoiceState>
 {
     public async Task<InvoiceState> Handle(ValidateInvoice request, CancellationToken cancellationToken)
     {
@@ -364,9 +401,16 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         var ctx = await store.GetContextAsync(companyId, h.PartnerId, h.DocDate, variantIds, h.PaymentScheduleTemplateId, cancellationToken).ConfigureAwait(false);
         var notes = await CheckSourcesAsync(invoice, ctx, cancellationToken).ConfigureAwait(false);
         var warnings = await CheckFiscalAsync(invoice, ctx, cancellationToken).ConfigureAwait(false);
+        if (h.BillingPlanId is { } planId
+            && (await plans.GetAsync(companyId, planId, cancellationToken).ConfigureAwait(false))?.Header.Status is not BillingPlanStatus.Active)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "SALES_BILLING_PLAN_STATE", "Planul facturii nu mai este activ; ștergeți ciorna sau reactivați planul.");
+        }
 
+        // Facturile de avans pot avea seria lor (AdvanceInvoiceSeries, V5 3.10); altfel seria facturilor.
+        var seriesId = h.InvoiceKind == SalesInvoiceKind.Advance ? ctx.AdvanceInvoiceSeriesId : null;
         var allocated = await numbers.NextAsync(companyId, SalesDocumentTypes.Invoice, h.DocDate, cancellationToken,
-            choice: new NumberSeriesChoice(UserId: context.UserId)).ConfigureAwait(false);
+            choice: new NumberSeriesChoice(SeriesId: seriesId, UserId: context.UserId)).ConfigureAwait(false);
         var number = allocated.Formatted;
 
         // Costul liniilor: din aviz (FV-AV) sau, la factura cu livrare, din avizul intern validat acum cu numarul facturii (iesirea din stoc).
@@ -385,6 +429,10 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
                     costs.Add(new InvoiceLineCost(line.Id, noteLine.UnitCostRon, noteLine.CostAmountRon));
                 }
             }
+        }
+        else if (h.InvoiceKind == SalesInvoiceKind.Consignment)
+        {
+            costs.AddRange(await consignment.PostAsync(invoice, number, cancellationToken).ConfigureAwait(false));
         }
         else
         {

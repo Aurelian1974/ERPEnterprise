@@ -8,7 +8,8 @@ namespace Erp.Sales.Application.Invoices;
 public sealed record InvoiceDraft(long? Id, TransactionTypeDto Transaction, SalesInvoiceKind Kind, DateOnly DocDate, int PartnerId, string? CurrencyCode,
     short? PaymentTermDays, int? PaymentMethodId, int? PaymentScheduleTemplateId, string? CustomerOrderRef, string? ContractRef, string? BuyerReference,
     string? Notes, int? WarehouseId, int? DeliveryPointId, long? InternalDeliveryNoteId, IReadOnlyList<InvoiceLineSave> Lines, byte[]? RowVersion,
-    int? PayerPartnerId = null, int? SalesAgentId = null);
+    int? PayerPartnerId = null, int? SalesAgentId = null, DateOnly? TaxPointDate = null, long? BillingPlanId = null, DateOnly? BillingPeriodFrom = null,
+    DateOnly? BillingPeriodTo = null, long? AdvanceOrderId = null, long? ConsignmentReportId = null, int? CostCenterId = null, int? ProjectId = null);
 
 /// <summary>
 /// Liniile si antetul facturii (V5 3.1–3.4): din avize si din comanda valorile se copiaza proportional, nerecalculate (regula 3); un client, un platitor si o
@@ -22,6 +23,9 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
     public const string FromOrderBehavior = "Invoice.FromOrder";
     public const string ManualBehavior = "Invoice.Manual";
     public const string WithDeliveryBehavior = "Invoice.WithDelivery";
+    public const string AdvanceBehavior = "Invoice.Advance";
+    public const string FromBillingPlanBehavior = "Invoice.FromBillingPlan";
+    public const string FromConsignmentBehavior = "Invoice.FromConsignment";
 
     /// <summary>Liniile din avize alese (V5 3.2 pasul 1); o linie fara cantitate ia tot restul, un aviz fara linie ia toate liniile cu rest.</summary>
     public async Task<(IReadOnlyList<InvoiceLineSave> Lines, IReadOnlyList<InvoiceDeliverySource> Sources)> FromDeliveryNotesAsync(
@@ -207,7 +211,7 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
         [.. detail.Lines.OrderBy(l => l.LineNo).Select(l => new InvoiceLineSave(l.LineNo, l.SourceKind, l.DeliveryNoteLineId, l.SalesOrderLineId, l.ItemVariantId,
             l.ServiceText, l.UomId, l.Qty, l.QtyBase, l.ListPrice, l.UnitPrice, l.DiscountPct, l.VatRateId, l.VatPercent, l.VatCategoryCode,
             l.VatExemptionReasonId, l.NetAmount, l.VatAmount, l.NetAmountRon, l.VatAmountRon, l.CustomerItemCode, l.CnCode, l.DeliveryPointId, l.DeliveryDate,
-            l.UnitCostRon, l.CostAmountRon, l.SalesOrderId))];
+            l.UnitCostRon, l.CostAmountRon, l.SalesOrderId, l.BillingPlanLineId, l.ConsignmentReportLineId, l.AdvanceInvoiceId))];
 
     /// <summary>
     /// Compune factura de salvat: antetul din cerere, surse si conditiile clientului; categoria de TVA, cota si motivul pe linii (3.4; linia sursei cu cota
@@ -280,15 +284,16 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
         var dues = InvoiceCalculator.DueDates(draft.DocDate, term, totals.TotalAmount, templateId is null ? null : ctx.Schedule);
         var taxPoint = draft.Kind == SalesInvoiceKind.Standard && lines.Any(l => l.SourceKind == SalesInvoiceLineSource.DeliveryNote)
             ? lines.Where(l => l.DeliveryDate is not null).Max(l => l.DeliveryDate)
-            : null;
+            : draft.Kind == SalesInvoiceKind.Advance ? draft.TaxPointDate : null;
         var cost = lines.Sum(l => l.CostAmountRon ?? 0m);
         return new InvoiceSave(draft.Id, draft.Transaction.Id, draft.Kind, draft.DocDate, taxPoint, draft.PartnerId, draft.PayerPartnerId ?? effective.PayerPartnerId,
             draft.DeliveryPointId, draft.WarehouseId, draft.InternalDeliveryNoteId, currency, rate, rateDate, company.VatOnCollection,
             draft.PaymentMethodId ?? effective.PaymentMethodId ?? ctx.DefaultPaymentMethodId, term, templateId,
             InvoiceCalculator.LastDueDate(draft.DocDate, term, dues), Trim(draft.CustomerOrderRef), Trim(draft.ContractRef), Trim(draft.BuyerReference),
-            draft.SalesAgentId ?? effective.SalesAgentId, null, null, totals.NetAmount, totals.VatAmount, totals.TotalAmount, totals.TotalAmount,
+            draft.SalesAgentId ?? effective.SalesAgentId, draft.CostCenterId, draft.ProjectId, totals.NetAmount, totals.VatAmount, totals.TotalAmount, totals.TotalAmount,
             totals.NetAmountRon, totals.VatAmountRon, totals.TotalAmountRon, cost, Trim(draft.Notes),
-            InvoiceCalculator.LegalMentions(summary, company.VatOnCollection), lines, summary, dues, draft.RowVersion);
+            InvoiceCalculator.LegalMentions(summary, company.VatOnCollection), lines, summary, dues, draft.RowVersion, draft.BillingPlanId,
+            draft.BillingPeriodFrom, draft.BillingPeriodTo, draft.AdvanceOrderId, draft.ConsignmentReportId);
     }
 
     private static string? Trim(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

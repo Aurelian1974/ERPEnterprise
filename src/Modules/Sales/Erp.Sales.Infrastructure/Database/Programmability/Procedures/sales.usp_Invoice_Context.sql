@@ -8,7 +8,7 @@ AS
 BEGIN
     -- Contextul facturii (02.03, V5 3.2, 3.4, 3.10): (1) clientul (tipul, codul fiscal, tara si UE, platitor de TVA, CNP-ul), conditiile lui (autoritate
     -- publica, sablonul de scadente) si setarile V5 ale firmei; (2) articolele (stocabil, taxare inversa interna, NC); (3) cotele de TVA; (4) motivele de
-    -- scutire active; (5) transele sablonului cerut sau, fara el, ale celui din conditii; (6) modalitatile de plata numerar (Kind 1).
+    -- scutire active (si seria facturilor de avans, V5.2); (5) transele sablonului cerut sau, fara el, ale celui din conditii; (6) modalitatile de plata numerar (Kind 1); (7) unitatea generica.
     SET NOCOUNT ON;
     DECLARE @Template int = @ScheduleTemplateId;
     IF @Template IS NULL
@@ -21,7 +21,7 @@ BEGIN
            ct.PaymentScheduleTemplateId, ISNULL(s.MaxPaymentTermDays, 60) AS MaxPaymentTermDays, ISNULL(s.PublicAuthorityMaxTermDays, 30) AS PublicAuthorityMaxTermDays,
            CAST(ISNULL(s.CashPaymentLimitCheck, 1) AS bit) AS CashPaymentLimitCheck, ISNULL(s.CashPaymentLimitAmount, 5000) AS CashPaymentLimitAmount,
            ISNULL(s.EInvoiceSendDeadlineDays, 5) AS EInvoiceSendDeadlineDays, CAST(ISNULL(s.EInvoiceForeignPartners, 0) AS bit) AS EInvoiceForeignPartners,
-           CAST(ISNULL(s.PodRequiredForInvoice, 0) AS bit) AS PodRequiredForInvoice, s.DefaultPaymentMethodId
+           CAST(ISNULL(s.PodRequiredForInvoice, 0) AS bit) AS PodRequiredForInvoice, s.DefaultPaymentMethodId, s.AdvanceInvoiceSeriesId
     FROM core.Partner AS p
     LEFT JOIN core.Country AS c ON c.Code = p.CountryCode
     LEFT JOIN sales.CustomerTerms AS ct ON ct.CompanyId = @CompanyId AND ct.PartnerId = p.Id
@@ -42,4 +42,7 @@ BEGIN
     ORDER BY l.Seq;
 
     SELECT Id FROM core.PaymentMethod WHERE Kind = 1;
+
+    -- (7) unitatea generica (UN/ECE C62), pentru liniile fara articol ale facturii de avans si ale regularizarii (V5.2).
+    SELECT TOP (1) Id FROM core.UnitOfMeasure WHERE UneceCode = 'C62' ORDER BY Id;
 END;

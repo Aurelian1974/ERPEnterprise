@@ -764,3 +764,48 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
 - **VIES** s-a mutat din Achiziții în Nucleu (`IViesClient`), ca Vânzările să-l folosească fără să depindă de Achiziții.
 - **Amânate**: avansul, facturarea în masă, recurentă și de consignație (V5.2); e-Factura, nomenclatoarele UNECE și CPV, calendarul sărbătorilor (V5.3); ecranele (V5.4); `usp_Fact_Write` (V7); pragurile pe telefoane la taxarea inversă și interfața pentru codul de taxare inversă pe articol.
 - **Teste**: `InvoiceCalculatorTests` (V5-A1 rezumatul și blocul de contare, V5-A9 categoriile, V5-A10, V5-A11), `InvoiceIntegrationTests` (V1-A5, V1-A6, V5-A1 parțial, V5-A2, V5-A4 data și numărul neconsumat, V5-A6 numerarul, V5-A9 VIES, V5-A12), Finance `PostingEngineTests` și `VatRegisterTests` (factura din aviz).
+
+### V5.2 (05.12.2026) — avansul, facturarea în masă, recurentă și de consignație, serverul
+
+- **Schema (migrația `2026.12.147`)**: `sales.BillingPlan` cu liniile și istoricul indexărilor; `sales.MassInvoicingRun` cu propunerile (`MassInvoicingRunItem`, rezultatul pe factură). Factura primește perioada planului (`UX_SI_BillingPeriod`: o factură pe perioadă, `52540`), comanda avansului și raportul de consum (o factură pe raport). `CustomerTerms.InvoiceSplitDays` dă decadele grupării lunare („10,20”).
+- **Avansul (`FV-AVS`)**: `POST /api/sales/invoices/advance`.
+  - Din comanda confirmată sau închisă, cel mult valoarea comenzii minus avansurile anterioare (`52520`), sau fără comandă, cu cota dată.
+  - Suma se împarte pe cotele comenzii proporțional cu totalul cu TVA, iar ultima cotă preia rotunjirea (`AdvanceSplitter` din proforme). Pentru 3.123,21 lei pe `CV 4449` rezultă 2.055,00 + 226,05 la 11 % și 696,00 + 146,16 la 21 %.
+  - `TaxPointDate` este data încasării. Termenul e ziua de 15 a lunii următoare (art. 319 alin. 16); validatorul refuză data facturii de după termen.
+  - Contarea: componenta `Advance` (419) în loc de `Net`.
+- **Regularizarea**: `POST /api/sales/invoices/{id}/settle-advances`, doar pe ciorna facturii finale (din avize, din comandă sau cu livrare).
+  - Fără listă se propun întâi avansurile comenzilor facturii, apoi cele fără comandă, doar în moneda facturii (`52521`).
+  - Pe fiecare cotă se adaugă o linie negativă: restul avansului, plafonat la baza pozitivă a facturii pe cotă. Regularizarea integrală a cotei preia TVA-ul facturat pe avans; cea parțială calculează baza × cota.
+  - Liniile intră în total, deci `AmountDue` = total. Componenta `Advance` negativă stornează 419, iar registrul de TVA o numără în bază.
+  - La validare, `usp_Invoice_Validate` blochează facturile de avans și refuză depășirea restului pe cotă sau a bazei facturii (`52520`).
+  - `GET /api/sales/partners/{id}/open-advances` dă resturile pe cote.
+- **Facturarea în masă**:
+  - Rutele: `POST /api/sales/mass-invoicing/preview`, `POST /api/sales/mass-invoicing/runs` și `GET /api/sales/mass-invoicing/runs[/{id}]`.
+  - Candidații sunt avizele validate cu rest de facturat. `MassInvoicingPlanner` le grupează pe client, plătitor, monedă și lună, apoi după gruparea clientului: pe aviz, pe comandă, pe zi, pe săptămână tăiată la sfârșitul lunii, sau pe lună cu decadele clientului.
+  - Un grup intră doar după sfârșitul perioadei lui. Avizele fără confirmarea livrării cerută de setări rămân pe dinafară.
+  - Problemele afișate: codul fiscal lipsă, emailul lipsă și avansurile neregularizate.
+  - Fiecare factură se generează (și se validează, după setare sau cerere) în tranzacția ei (`MassInvoicingRunner`). O eroare se notează pe propunere, iar rularea continuă.
+  - Jobul `sales-mass-invoicing` rulează orar și pornește firmele cu `MassInvoicingMode` = 1 în ora `MassInvoicingTime`.
+- **Planurile recurente (seria `PR`)**: `GET/POST/PUT /api/sales/billing-plans`, plus `/activate`, `/suspend`, `/close`, `/index`, `/delete` și `/run-due`.
+  - Liniile sunt doar articole nestocabile sau text (`52541`).
+  - Facturarea poate fi în avans (în luna începutului perioadei) sau la sfârșitul perioadei (după ea). Ziua 0 înseamnă ultima zi a lunii.
+  - Jobul `sales-billing-plans-due` (06:00) creează ciornele `FV-REC` cu `{perioada}` înlocuit și le validează pe cele cu validare automată, fiecare în tranzacția ei. O factură care nu se validează rămâne ciornă.
+  - Indexarea cu procent fix se aplică la aniversare. Ștergerea ultimei ciorne derulează planul înapoi.
+- **Factura de consignație (`FV-CSG`)**: `POST /api/sales/invoices/consignment`, din raportul de consum validat, cu prețurile listei clientului la data facturii. La validare, marfa iese din gestiunea „La terți” a clientului (`ISSUE_SALE` pe loturile FEFO), cu costul pe linie, iar raportul trece în Facturat.
+- **Amânate**:
+  - La V5.3: e-Factura.
+  - La V5.4: ecranele, inclusiv decadele clientului.
+  - Fără termen:
+    - trimiterea PDF-ului pe email (nu există încă șablonul PDF al facturii);
+    - indexarea după curs;
+    - `PlanFacturareModificat` și prognoza planurilor;
+    - prorata liniilor;
+    - legăturile documentului pe `FV-CSG`.
+- **Teste**:
+  - `InvoicingV52Tests`: calendarul, gruparea și liniile de regularizare.
+  - `InvoicingV52IntegrationTests`:
+    - V5-A5: avansul 3.123,21 și regularizarea care lasă 3.123,21 de plată;
+    - V5-A7: o factură pe perioadă, `52540` și `{perioada}`;
+    - V5-A3: o factură cu eroare nu oprește restul, numerele sunt continue;
+    - `FV-CSG`.
+  - Finance `VatRegisterTests`: avansul în bază.

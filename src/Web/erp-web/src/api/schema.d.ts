@@ -12005,6 +12005,326 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInvoices"];
+        put?: never;
+        post: operations["CreateInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInvoice"];
+        put: operations["UpdateInvoice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["IssueAdvanceInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/{id}/settle-advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SettleAdvances"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/partners/{partnerId}/open-advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOpenAdvances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/consignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateConsignmentInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/mass-invoicing/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewMassInvoicing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/mass-invoicing/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMassInvoicingRuns"];
+        put?: never;
+        post: operations["RunMassInvoicing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/mass-invoicing/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMassInvoicingRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/billing-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBillingPlans"];
+        put?: never;
+        post: operations["CreateBillingPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/billing-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBillingPlan"];
+        put: operations["UpdateBillingPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/billing-plans/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ActivateBillingPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/billing-plans/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SuspendBillingPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/billing-plans/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CloseBillingPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/billing-plans/{id}/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["IndexBillingPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/billing-plans/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteBillingPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/billing-plans/run-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RunDueBillingPlans"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/delivery-orders": {
         parameters: {
             query?: never;
@@ -12658,6 +12978,12 @@ export interface components {
             /** Format: date */
             validTo: null | string;
         };
+        ActivateBillingPlan: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         AddressTypeDto: {
             /** Format: int32 */
             id: number;
@@ -12670,12 +12996,38 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        AdvanceBalanceDto: {
+            /** Format: int64 */
+            advanceInvoiceId: number;
+            number: string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int64 */
+            salesOrderId: null | number;
+            salesOrderNumber: null | string;
+            currencyCode: string;
+            vatCategoryCode: string;
+            /** Format: double */
+            vatPercent: number;
+            /** Format: double */
+            base: number;
+            /** Format: double */
+            vat: number;
+            /** Format: double */
+            settledBase: number;
+            /** Format: double */
+            openBase: number;
+        };
         AdvanceLookupsDto: {
             employees: components["schemas"]["CashEmployeeOptionDto"][];
             cashAccounts: components["schemas"]["CashAccountOptionDto"][];
             expenseTypes: components["schemas"]["ExpenseTypeOptionDto"][];
         };
         AdvancePurpose: number;
+        AdvanceSettlementInput: {
+            /** Format: int64 */
+            advanceInvoiceId: number;
+        };
         AdvanceStatus: number;
         AgentKind: number;
         AgentPortfolioDto: {
@@ -13439,6 +13791,178 @@ export interface components {
             /** Format: uint8 */
             score: number;
             description: string;
+        };
+        BillingFrequency: number;
+        BillingPlanDetail: {
+            header: components["schemas"]["BillingPlanHeaderDto"];
+            lines: components["schemas"]["BillingPlanLineDto"][];
+            indexations: components["schemas"]["BillingPlanIndexationDto"][];
+            invoices: components["schemas"]["BillingPlanInvoiceDto"][];
+        };
+        BillingPlanHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            contractRef: null | string;
+            currencyCode: string;
+            frequency: components["schemas"]["BillingFrequency"];
+            /** Format: uint8 */
+            intervalCount: number;
+            /** Format: uint8 */
+            billingDay: number;
+            /** Format: uint8 */
+            billingMode: number;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: null | string;
+            /** Format: date */
+            nextPeriodStart: null | string;
+            /** Format: date */
+            nextBillingDate: null | string;
+            /** Format: date */
+            lastBilledPeriodEnd: null | string;
+            /** Format: uint8 */
+            indexation: number;
+            /** Format: double */
+            indexationPct: null | number;
+            /** Format: date */
+            nextIndexationDate: null | string;
+            autoValidate: boolean;
+            /** Format: int16 */
+            paymentTermDays: null | number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            notes: null | string;
+            suspendReason: null | string;
+            status: components["schemas"]["BillingPlanStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        BillingPlanIndexationDto: {
+            /** Format: date */
+            effectiveFrom: string;
+            /** Format: double */
+            pct: number;
+            /** Format: uint8 */
+            source: number;
+            /** Format: double */
+            amountBefore: number;
+            /** Format: double */
+            amountAfter: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BillingPlanInvoiceDto: {
+            /** Format: int64 */
+            invoiceId: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: double */
+            totalAmount: number;
+            status: components["schemas"]["SalesInvoiceStatus"];
+        };
+        BillingPlanLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNo: number;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            variantCode: null | string;
+            variantName: null | string;
+            lineText: null | string;
+            /** Format: int32 */
+            uomId: number;
+            uomCode: string;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: int32 */
+            vatRateId: number;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+        };
+        BillingPlanLineInput: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            lineText: null | string;
+            /** Format: int32 */
+            uomId: null | number;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: int32 */
+            vatRateId: number;
+            /** Format: date */
+            validFrom: null | string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+        };
+        BillingPlanRow: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            contractRef: null | string;
+            currencyCode: string;
+            frequency: components["schemas"]["BillingFrequency"];
+            /** Format: uint8 */
+            intervalCount: number;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: null | string;
+            /** Format: date */
+            nextBillingDate: null | string;
+            status: components["schemas"]["BillingPlanStatus"];
+            /** Format: double */
+            periodAmount: number;
+            autoValidate: boolean;
+        };
+        BillingPlanStatus: number;
+        BillingRunRequest: {
+            /** Format: date */
+            onDate: null | string;
+        };
+        BillingRunSummary: {
+            /** Format: int32 */
+            plans: number;
+            /** Format: int32 */
+            invoices: number;
+            /** Format: int32 */
+            validated: number;
+            errors: string[];
         };
         BlockWarehouse: {
             /** Format: int32 */
@@ -14210,6 +14734,12 @@ export interface components {
             /** Format: uint8 */
             parentKind: null | number;
             postalCode: null | string;
+        };
+        CloseBillingPlan: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         CloseBody: {
             /** Format: date */
@@ -15778,6 +16308,12 @@ export interface components {
             daysTo: null | number;
             isUncollectible: boolean;
         };
+        DeleteBillingPlan: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         DeleteCompanyShareholdingBody: {
             /** Format: byte */
             rowVersion: string;
@@ -15808,6 +16344,12 @@ export interface components {
         };
         DeleteFxRevaluationDraft: {
             /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeleteInvoice: {
+            /** Format: int64 */
             id: number;
             /** Format: byte */
             rowVersion: string;
@@ -17398,6 +17940,14 @@ export interface components {
             minBalance: string;
             partnerIds: null | number[];
         };
+        GenerateConsignmentInvoice: {
+            /** Format: int64 */
+            consignmentReportId: number;
+            /** Format: date */
+            docDate?: null | string;
+            /** Format: int32 */
+            transactionTypeId?: null | number;
+        };
         GenerateCustomsDeclaration: {
             /** Format: int64 */
             invoiceId: number;
@@ -17463,6 +18013,17 @@ export interface components {
             receiptDate: null | string;
             /** Format: int32 */
             warehouseId: null | number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            picks: components["schemas"]["GenerationPick"][];
+        };
+        GenerateInvoice: {
+            /** Format: date */
+            docDate?: null | string;
+            /** Format: int64 */
+            invoiceId?: null | number;
+            /** Format: byte */
+            rowVersion?: null | string;
             /** Format: int32 */
             transactionTypeId: number;
             picks: components["schemas"]["GenerationPick"][];
@@ -18256,6 +18817,16 @@ export interface components {
             unitPrice: null | number;
             orderReference: null | string;
         };
+        IndexBillingPlan: {
+            /** Format: int64 */
+            id: number;
+            /** Format: double */
+            pct: number;
+            /** Format: date */
+            effectiveFrom: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         InstallationSettingsDto: {
             anafVatRegistryUrl: string;
             defaultAnafVatRegistryUrl: string;
@@ -18655,6 +19226,15 @@ export interface components {
             /** Format: double */
             amount: null | number;
         };
+        InvoiceState: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            status: components["schemas"]["SalesInvoiceStatus"];
+            /** Format: byte */
+            rowVersion: string;
+            warnings: string[];
+        };
         InvoiceTradeDto: {
             /** Format: int64 */
             invoiceId: number;
@@ -18709,6 +19289,28 @@ export interface components {
             vatOperationType: null | string;
             /** Format: double */
             vatDocument: number;
+        };
+        IssueAdvanceInvoice: {
+            /** Format: int64 */
+            invoiceId: null | number;
+            /** Format: int32 */
+            transactionTypeId: null | number;
+            /** Format: int64 */
+            salesOrderId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            /** Format: double */
+            amount: number;
+            /** Format: date */
+            docDate: string;
+            /** Format: date */
+            collectionDate: string;
+            /** Format: int32 */
+            vatRateId: null | number;
+            currencyCode: null | string;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
         };
         IssueProforma: {
             /** Format: int64 */
@@ -19707,6 +20309,94 @@ export interface components {
             competitorPriceNote: null | string;
             /** Format: byte */
             rowVersion: string;
+        };
+        MassInvoicingExcluded: {
+            /** Format: int64 */
+            deliveryNoteId: number;
+            number: null | string;
+            partnerName: string;
+            reason: string;
+        };
+        MassInvoicingFilter: {
+            /** Format: date */
+            upTo: string;
+            /** Format: int32 */
+            warehouseId?: null | number;
+            /** Format: int32 */
+            salesAgentId?: null | number;
+            /** Format: int32 */
+            salesZoneId?: null | number;
+            /** Format: int32 */
+            partnerId?: null | number;
+        };
+        MassInvoicingItemStatus: number;
+        MassInvoicingPreview: {
+            proposals: components["schemas"]["MassInvoicingProposal"][];
+            excluded: components["schemas"]["MassInvoicingExcluded"][];
+            /** Format: double */
+            totalAmount?: number;
+        };
+        MassInvoicingProposal: {
+            groupKey: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            currencyCode: string;
+            /** Format: date */
+            periodEnd: string;
+            noteIds: number[];
+            noteNumbers: string[];
+            /** Format: double */
+            amount: number;
+            issues: string[];
+        };
+        MassInvoicingRunDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            upToDate: string;
+            filters: null | string;
+            autoValidate: boolean;
+            isAutomatic: boolean;
+            isFinished: boolean;
+            /** Format: int32 */
+            invoiceCount: number;
+            /** Format: int32 */
+            failedCount: number;
+            /** Format: double */
+            totalAmountRon: number;
+            /** Format: date-time */
+            startedAt: string;
+            startedByName: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            items: components["schemas"]["MassInvoicingRunItemDto"][];
+        };
+        MassInvoicingRunItemDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            seq: number;
+            groupKey: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            currencyCode: string;
+            /** Format: int32 */
+            noteCount: number;
+            /** Format: double */
+            amount: number;
+            /** Format: int64 */
+            invoiceId: null | number;
+            invoiceNumber: null | string;
+            status: components["schemas"]["MassInvoicingItemStatus"];
+            errorCode: null | string;
+            errorMessage: null | string;
+        };
+        MassInvoicingRunRequest: {
+            filter: components["schemas"]["MassInvoicingFilter"];
+            groupKeys: null | string[];
+            autoValidate: null | boolean;
         };
         MatchConfidence: number;
         MatchCustomerLines: {
@@ -21363,6 +22053,9 @@ export interface components {
             rowCode: string;
             columnCode: string;
             value: string;
+        };
+        PreviewMassInvoicing: {
+            filter: components["schemas"]["MassInvoicingFilter"];
         };
         PreviewPriceChange: {
             /** Format: int32 */
@@ -24893,6 +25586,246 @@ export interface components {
             rowVersion: string;
         };
         SalesDocumentType: number;
+        SalesEInvoiceStatus: number;
+        SalesInvoiceDetail: {
+            header: components["schemas"]["SalesInvoiceHeaderDto"];
+            lines: components["schemas"]["SalesInvoiceLineDto"][];
+            vat: components["schemas"]["SalesInvoiceVatDto"][];
+            dueDates: components["schemas"]["SalesInvoiceDueDto"][];
+        };
+        SalesInvoiceDueDto: {
+            /** Format: uint8 */
+            seq: number;
+            /** Format: date */
+            dueDate: string;
+            /** Format: double */
+            amount: number;
+        };
+        SalesInvoiceHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            /** Format: date */
+            taxPointDate: null | string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            behavior: string;
+            invoiceKind: components["schemas"]["SalesInvoiceKind"];
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            partnerFiscalCode: null | string;
+            /** Format: int32 */
+            payerPartnerId: null | number;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            /** Format: int32 */
+            warehouseId: null | number;
+            /** Format: int64 */
+            internalDeliveryNoteId: null | number;
+            currencyCode: string;
+            /** Format: double */
+            exchangeRate: number;
+            /** Format: date */
+            exchangeRateDate: null | string;
+            vatOnCollection: boolean;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: int16 */
+            paymentTermDays: number;
+            /** Format: int32 */
+            paymentScheduleTemplateId: null | number;
+            /** Format: date */
+            dueDate: string;
+            customerOrderRef: null | string;
+            contractRef: null | string;
+            buyerReference: null | string;
+            /** Format: int32 */
+            salesAgentId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            vatAmount: number;
+            /** Format: double */
+            totalAmount: number;
+            /** Format: double */
+            advanceSettledAmount: number;
+            /** Format: double */
+            amountDue: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            /** Format: double */
+            totalAmountRon: number;
+            /** Format: double */
+            costAmountRon: number;
+            eInvoiceStatus: components["schemas"]["SalesEInvoiceStatus"];
+            /** Format: date */
+            eInvoiceDeadline: null | string;
+            status: components["schemas"]["SalesInvoiceStatus"];
+            notes: null | string;
+            legalMentions: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int64 */
+            billingPlanId?: null | number;
+            /** Format: date */
+            billingPeriodFrom?: null | string;
+            /** Format: date */
+            billingPeriodTo?: null | string;
+            /** Format: int64 */
+            advanceOrderId?: null | number;
+            /** Format: int64 */
+            consignmentReportId?: null | number;
+        };
+        SalesInvoiceKind: number;
+        SalesInvoiceLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNo: number;
+            sourceKind: components["schemas"]["SalesInvoiceLineSource"];
+            /** Format: int64 */
+            deliveryNoteLineId: null | number;
+            /** Format: int64 */
+            deliveryNoteId: null | number;
+            deliveryNoteNumber: null | string;
+            /** Format: int64 */
+            salesOrderLineId: null | number;
+            /** Format: int64 */
+            salesOrderId: null | number;
+            salesOrderNumber: null | string;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            variantCode: null | string;
+            description: null | string;
+            isStockable: boolean;
+            /** Format: int32 */
+            uomId: number;
+            uomCode: string;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: double */
+            listPrice: null | number;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            discountPct: number;
+            /** Format: int32 */
+            vatRateId: number;
+            /** Format: double */
+            vatPercent: number;
+            vatCategoryCode: string;
+            /** Format: int32 */
+            vatExemptionReasonId: null | number;
+            vatExemptionReasonCode: null | string;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            vatAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            customerItemCode: null | string;
+            cnCode: null | string;
+            /** Format: date */
+            deliveryDate: null | string;
+            /** Format: double */
+            unitCostRon: null | number;
+            /** Format: double */
+            costAmountRon: null | number;
+            serviceText: null | string;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            /** Format: int64 */
+            billingPlanLineId?: null | number;
+            /** Format: int64 */
+            consignmentReportLineId?: null | number;
+            /** Format: int64 */
+            advanceInvoiceId?: null | number;
+            advanceInvoiceNumber?: null | string;
+        };
+        SalesInvoiceLineInput: {
+            /** Format: int64 */
+            salesOrderLineId: null | number;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            serviceText: null | string;
+            /** Format: int32 */
+            uomId: null | number;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            unitPrice: null | number;
+            /** Format: double */
+            discountPct: null | number;
+            /** Format: int32 */
+            vatRateId: null | number;
+            customerItemCode: null | string;
+            lots: null | components["schemas"]["SalesDeliveryNoteLotInput"][];
+        };
+        SalesInvoiceLineSource: number;
+        SalesInvoiceRow: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            transactionCode: string;
+            invoiceKind: components["schemas"]["SalesInvoiceKind"];
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            currencyCode: string;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            vatAmount: number;
+            /** Format: double */
+            totalAmount: number;
+            /** Format: double */
+            amountDue: number;
+            /** Format: double */
+            totalAmountRon: number;
+            /** Format: date */
+            dueDate: string;
+            status: components["schemas"]["SalesInvoiceStatus"];
+            eInvoiceStatus: components["schemas"]["SalesEInvoiceStatus"];
+            /** Format: date */
+            eInvoiceDeadline: null | string;
+        };
+        SalesInvoiceStatus: number;
+        SalesInvoiceVatDto: {
+            vatCategoryCode: string;
+            /** Format: double */
+            vatRate: number;
+            /** Format: double */
+            taxableAmount: number;
+            /** Format: double */
+            vatAmount: number;
+            /** Format: double */
+            taxableAmountRon: number;
+            /** Format: double */
+            vatAmountRon: number;
+            exemptionReasonCode: null | string;
+            exemptionReasonText: null | string;
+        };
         SalesLineSaved: {
             /** Format: int64 */
             id: number;
@@ -25438,6 +26371,42 @@ export interface components {
             /** Format: int16 */
             maxRemittanceLength: number;
             isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveBillingPlan: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            contractRef: null | string;
+            currencyCode: string;
+            frequency: components["schemas"]["BillingFrequency"];
+            /** Format: uint8 */
+            intervalCount: number;
+            /** Format: uint8 */
+            billingDay: number;
+            /** Format: uint8 */
+            billingMode: number;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: null | string;
+            /** Format: uint8 */
+            indexation: number;
+            /** Format: double */
+            indexationPct: null | number;
+            autoValidate: boolean;
+            /** Format: int16 */
+            paymentTermDays: null | number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["BillingPlanLineInput"][];
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -26262,6 +27231,35 @@ export interface components {
             handoverId: null | number;
             notes: null | string;
             scope: components["schemas"]["InventoryScopeItem"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveInvoice: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            transactionTypeId: null | number;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            currencyCode: null | string;
+            /** Format: int16 */
+            paymentTermDays: null | number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: int32 */
+            paymentScheduleTemplateId: null | number;
+            customerOrderRef: null | string;
+            contractRef: null | string;
+            buyerReference: null | string;
+            notes: null | string;
+            /** Format: int32 */
+            warehouseId: null | number;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            lines: null | components["schemas"]["SalesInvoiceLineInput"][];
+            removeLineIds: null | number[];
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -28376,6 +29374,13 @@ export interface components {
             id: number;
             blocked: boolean;
         };
+        SettleAdvances: {
+            /** Format: int64 */
+            invoiceId: number;
+            advances: null | components["schemas"]["AdvanceSettlementInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
         SettleDifference: {
             /** Format: int64 */
             inventoryCountId: number;
@@ -29732,6 +30737,13 @@ export interface components {
             autoEmailSupplier: boolean;
             partnerEmail?: null | string;
         };
+        SuspendBillingPlan: {
+            /** Format: int64 */
+            id: number;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         TakeCashFlowSnapshot: {
             name?: null | string;
             /** Format: date */
@@ -30661,6 +31673,12 @@ export interface components {
         };
         ValidateFxRevaluation: {
             /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValidateInvoice: {
+            /** Format: int64 */
             id: number;
             /** Format: byte */
             rowVersion: string;
@@ -77525,6 +78543,1301 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInvoices: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SalesInvoiceStatus"];
+                partnerId?: number;
+                search?: string;
+                from?: string;
+                to?: string;
+                kind?: components["schemas"]["SalesInvoiceKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    IssueAdvanceInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueAdvanceInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SettleAdvances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleAdvances"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOpenAdvances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partnerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceBalanceDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateConsignmentInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateConsignmentInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewMassInvoicing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMassInvoicing"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MassInvoicingPreview"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMassInvoicingRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MassInvoicingRunDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RunMassInvoicing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MassInvoicingRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MassInvoicingRunDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMassInvoicingRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MassInvoicingRunDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBillingPlans: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["BillingPlanStatus"];
+                partnerId?: number;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlanRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateBillingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveBillingPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBillingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlanDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateBillingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveBillingPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ActivateBillingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivateBillingPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SuspendBillingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspendBillingPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CloseBillingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseBillingPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    IndexBillingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndexBillingPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteBillingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteBillingPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RunDueBillingPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRunSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

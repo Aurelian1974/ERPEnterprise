@@ -47,8 +47,18 @@ public enum SalesEInvoiceStatus : byte
 public sealed record SalesInvoiceSummaryDto(long Id, int CompanyId, string? Number, DateOnly DocDate, SalesInvoiceKind Kind, int PartnerId, string CurrencyCode,
     decimal TotalAmount, decimal AmountDue, decimal TotalAmountRon, DateOnly DueDate, SalesInvoiceStatus Status, SalesEInvoiceStatus EInvoiceStatus);
 
-/// <summary>Citirea facturilor de vanzare de catre alte module (V5 6); restul contractului (avansurile deschise, problemele e-Factura) vine cu V5.2–V5.3.</summary>
+/// <summary>
+/// Restul unui avans facturat pe o cota de TVA (V5 3.3): baza si TVA-ul facturate pe cota, cat s-a regularizat pe facturile validate si ce a ramas; comanda
+/// avansului, daca exista.
+/// </summary>
+public sealed record AdvanceBalanceDto(long AdvanceInvoiceId, string Number, DateOnly DocDate, long? SalesOrderId, string? SalesOrderNumber, string CurrencyCode,
+    string VatCategoryCode, decimal VatPercent, decimal Base, decimal Vat, decimal SettledBase, decimal OpenBase);
+
+/// <summary>Citirea facturilor de vanzare de catre alte module (V5 6); problemele e-Factura vin cu V5.3.</summary>
 public interface ISalesInvoiceQueries
 {
     Task<SalesInvoiceSummaryDto?> GetAsync(long invoiceId, CancellationToken ct);
+
+    /// <summary>Avansurile facturate si neregularizate ale clientului, pe cote (V5 3.3).</summary>
+    Task<IReadOnlyList<AdvanceBalanceDto>> GetOpenAdvancesAsync(int companyId, int partnerId, CancellationToken ct);
 }

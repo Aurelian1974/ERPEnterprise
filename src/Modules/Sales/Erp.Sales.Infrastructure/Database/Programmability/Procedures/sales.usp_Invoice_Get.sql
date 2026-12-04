@@ -20,7 +20,8 @@ BEGIN
            i.CurrencyCode, i.ExchangeRate, i.ExchangeRateDate, i.VatOnCollection, i.PaymentMethodId, i.PaymentTermDays, i.PaymentScheduleTemplateId, i.DueDate,
            i.CustomerOrderRef, i.ContractRef, i.BuyerReference, i.SalesAgentId, i.CostCenterId, i.ProjectId, i.NetAmount, i.VatAmount, i.TotalAmount,
            i.AdvanceSettledAmount, i.AmountDue, i.NetAmountRon, i.VatAmountRon, i.TotalAmountRon, i.CostAmountRon, i.EInvoiceStatus, i.EInvoiceDeadline,
-           i.[Status], i.Notes, i.LegalMentions, i.CreatedAt, u.DisplayName AS CreatedByName, i.ValidatedAt, i.RowVersion
+           i.[Status], i.Notes, i.LegalMentions, i.CreatedAt, u.DisplayName AS CreatedByName, i.ValidatedAt, i.RowVersion, i.BillingPlanId,
+           i.BillingPeriodFrom, i.BillingPeriodTo, i.AdvanceOrderId, i.ConsignmentReportId
     FROM sales.SalesInvoice AS i
     JOIN core.TransactionType AS tt ON tt.Id = i.TransactionTypeId
     JOIN core.Partner AS pa ON pa.Id = i.PartnerId
@@ -28,10 +29,11 @@ BEGIN
     WHERE i.Id = @Id;
 
     SELECT l.Id, l.[LineNo], l.SourceKind, l.DeliveryNoteLineId, dl.DeliveryNoteId, d.Number AS DeliveryNoteNumber, l.SalesOrderLineId, ol.SalesOrderId,
-           o.Number AS SalesOrderNumber, l.ItemVariantId, v.Code AS VariantCode, ISNULL(v.Name, l.ServiceText) AS [Description],
+           o.Number AS SalesOrderNumber, l.ItemVariantId, v.Code AS VariantCode, COALESCE(l.ServiceText, v.Name) AS [Description],
            CAST(ISNULL(it.IsStockable, 0) AS bit) AS IsStockable, l.UomId, uom.Code AS UomCode, l.Qty, l.QtyBase, l.ListPrice, l.UnitPrice, l.DiscountPct,
            l.VatRateId, l.VatPercent, l.VatCategoryCode, l.VatExemptionReasonId, er.Code AS VatExemptionReasonCode, l.NetAmount, l.VatAmount, l.NetAmountRon,
-           l.VatAmountRon, l.CustomerItemCode, l.CnCode, l.DeliveryDate, l.UnitCostRon, l.CostAmountRon, l.ServiceText, l.DeliveryPointId
+           l.VatAmountRon, l.CustomerItemCode, l.CnCode, l.DeliveryDate, l.UnitCostRon, l.CostAmountRon, l.ServiceText, l.DeliveryPointId,
+           l.BillingPlanLineId, l.ConsignmentReportLineId, l.AdvanceInvoiceId, adv.Number AS AdvanceInvoiceNumber
     FROM sales.SalesInvoiceLine AS l
     JOIN core.UnitOfMeasure AS uom ON uom.Id = l.UomId
     LEFT JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
@@ -41,6 +43,7 @@ BEGIN
     LEFT JOIN sales.SalesOrderLine AS ol ON ol.Id = l.SalesOrderLineId
     LEFT JOIN sales.SalesOrder AS o ON o.Id = ol.SalesOrderId
     LEFT JOIN core.VatExemptionReason AS er ON er.Id = l.VatExemptionReasonId
+    LEFT JOIN sales.SalesInvoice AS adv ON adv.Id = l.AdvanceInvoiceId
     WHERE l.InvoiceId = @Id
     ORDER BY l.[LineNo];
 

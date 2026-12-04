@@ -48,4 +48,15 @@ public sealed class VatRegisterTests
             C("Vat", 220.5m, "S21")], Day, Rates);
         Assert.Equal([new VatRow("L-S21", "S21", 21, 1050, 220.5m)], rows);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-A5")]
+    public void The_advance_counts_in_the_base_and_its_settlement_reduces_it()
+    {
+        // Factura de avans: baza 696 la 21 %; factura finala: 1.392 din aviz minus regularizarea de 696, deci 696 ramase in registru.
+        Assert.Equal([new VatRow("L-S21", "S21", 21, 696, 146.16m)],
+            VatRegister.Build(1, [], 1, [C("Total", 842.16m), C("Advance", 696, "S21"), C("Vat", 146.16m, "S21")], Day, Rates));
+        Assert.Equal([new VatRow("L-S21", "S21", 21, 696, 146.16m)], VatRegister.Build(1, [], 1, [C("Total", 842.16m), C("DeliveredNet", 1392, "S21"),
+            C("Advance", -696, "S21"), C("DeliveredVat", 292.32m, "S21"), C("Vat", 146.16m, "S21")], Day, Rates));
+    }
 }

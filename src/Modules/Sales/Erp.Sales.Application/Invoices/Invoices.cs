@@ -19,7 +19,8 @@ public sealed record SalesInvoiceHeaderDto(long Id, string? Number, DateOnly Doc
     string? BuyerReference, int? SalesAgentId, int? CostCenterId, int? ProjectId, decimal NetAmount, decimal VatAmount, decimal TotalAmount,
     decimal AdvanceSettledAmount, decimal AmountDue, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, decimal CostAmountRon,
     SalesEInvoiceStatus EInvoiceStatus, DateOnly? EInvoiceDeadline, SalesInvoiceStatus Status, string? Notes, string? LegalMentions, DateTime CreatedAt,
-    string CreatedByName, DateTime? ValidatedAt, byte[] RowVersion);
+    string CreatedByName, DateTime? ValidatedAt, byte[] RowVersion, long? BillingPlanId = null, DateOnly? BillingPeriodFrom = null,
+    DateOnly? BillingPeriodTo = null, long? AdvanceOrderId = null, long? ConsignmentReportId = null);
 
 /// <summary>Linia facturii cu sursa (avizul si numarul lui, comanda), valorile, categoria si motivul de TVA, costul.</summary>
 public sealed record SalesInvoiceLineDto(long Id, short LineNo, SalesInvoiceLineSource SourceKind, long? DeliveryNoteLineId, long? DeliveryNoteId,
@@ -27,7 +28,8 @@ public sealed record SalesInvoiceLineDto(long Id, short LineNo, SalesInvoiceLine
     bool IsStockable, int UomId, string UomCode, decimal Qty, decimal QtyBase, decimal? ListPrice, decimal UnitPrice, decimal DiscountPct, int VatRateId,
     decimal VatPercent, string VatCategoryCode, int? VatExemptionReasonId, string? VatExemptionReasonCode, decimal NetAmount, decimal VatAmount,
     decimal NetAmountRon, decimal VatAmountRon, string? CustomerItemCode, string? CnCode, DateOnly? DeliveryDate, decimal? UnitCostRon, decimal? CostAmountRon,
-    string? ServiceText, int? DeliveryPointId);
+    string? ServiceText, int? DeliveryPointId, long? BillingPlanLineId = null, long? ConsignmentReportLineId = null, long? AdvanceInvoiceId = null,
+    string? AdvanceInvoiceNumber = null);
 
 public sealed record SalesInvoiceVatDto(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, decimal TaxableAmountRon,
     decimal VatAmountRon, string? ExemptionReasonCode, string? ExemptionReasonText);
@@ -75,13 +77,30 @@ public sealed record InvoiceContext(int PartnerId, string PartnerName, byte Part
     bool PartnerVatPayer, bool HasPersonalId, bool IsPublicAuthority, bool AuthorityLongerTermAllowed, int? PaymentScheduleTemplateId, short MaxPaymentTermDays,
     short PublicAuthorityMaxTermDays, bool CashPaymentLimitCheck, decimal CashPaymentLimitAmount, byte EInvoiceSendDeadlineDays, bool EInvoiceForeignPartners,
     bool PodRequiredForInvoice, int? DefaultPaymentMethodId, IReadOnlyList<InvoiceItemInfo> Items, IReadOnlyList<InvoiceVatRateInfo> VatRates,
-    IReadOnlyList<InvoiceExemptionInfo> Exemptions, IReadOnlyList<(decimal Pct, short DaysAfter)> Schedule, IReadOnlyList<int> CashPaymentMethodIds);
+    IReadOnlyList<InvoiceExemptionInfo> Exemptions, IReadOnlyList<(decimal Pct, short DaysAfter)> Schedule, IReadOnlyList<int> CashPaymentMethodIds,
+    int? AdvanceInvoiceSeriesId = null, int? UnitUomId = null);
+
+/// <summary>Restul unui avans pe o cota (V5 3.3), cu cota si UM-ul liniei de avans, pentru linia de regularizare.</summary>
+public sealed record InvoiceAdvanceOpen(long AdvanceInvoiceId, string Number, DateOnly DocDate, int PartnerId, long? SalesOrderId, string? SalesOrderNumber,
+    string CurrencyCode, int VatRateId, string VatCategoryCode, decimal VatPercent, int UomId, decimal Base, decimal Vat, decimal SettledBase, decimal OpenBase);
+
+/// <summary>O linie a raportului de consum validat, sursa facturii de consignatie (V5 4.6), cu gestiunea clientului si factura care l-a preluat.</summary>
+public sealed record InvoiceConsignmentSource(long ReportId, string? Number, ConsignmentReportStatusCode Status, int PartnerId, int WarehouseId, DateOnly PeriodTo,
+    long? InvoiceId, long LineId, short LineNo, int ItemVariantId, int UomId, decimal QtyBase);
+
+/// <summary>Starea raportului de consum, vazuta de factura (Consignment.ConsignmentReportStatus).</summary>
+public enum ConsignmentReportStatusCode : byte
+{
+    Draft = 1,
+    Validated = 3,
+    Invoiced = 4,
+}
 
 public sealed record InvoiceLineSave(short LineNo, SalesInvoiceLineSource SourceKind, long? DeliveryNoteLineId, long? SalesOrderLineId, int? ItemVariantId,
     string? ServiceText, int UomId, decimal Qty, decimal QtyBase, decimal? ListPrice, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent,
     string VatCategoryCode, int? VatExemptionReasonId, decimal NetAmount, decimal VatAmount, decimal NetAmountRon, decimal VatAmountRon,
     string? CustomerItemCode, string? CnCode, int? DeliveryPointId, DateOnly? DeliveryDate, decimal? UnitCostRon, decimal? CostAmountRon,
-    long? SalesOrderId = null);
+    long? SalesOrderId = null, long? BillingPlanLineId = null, long? ConsignmentReportLineId = null, long? AdvanceInvoiceId = null);
 
 public sealed record InvoiceSave(long? Id, int TransactionTypeId, SalesInvoiceKind InvoiceKind, DateOnly DocDate, DateOnly? TaxPointDate, int PartnerId,
     int? PayerPartnerId, int? DeliveryPointId, int? WarehouseId, long? InternalDeliveryNoteId, string CurrencyCode, decimal ExchangeRate,
@@ -89,7 +108,8 @@ public sealed record InvoiceSave(long? Id, int TransactionTypeId, SalesInvoiceKi
     string? CustomerOrderRef, string? ContractRef, string? BuyerReference, int? SalesAgentId, int? CostCenterId, int? ProjectId, decimal NetAmount,
     decimal VatAmount, decimal TotalAmount, decimal AmountDue, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, decimal CostAmountRon,
     string? Notes, string? LegalMentions, IReadOnlyList<InvoiceLineSave> Lines, IReadOnlyList<InvoiceVatRow> Vat, IReadOnlyList<InvoiceDue> DueDates,
-    byte[]? RowVersion);
+    byte[]? RowVersion, long? BillingPlanId = null, DateOnly? BillingPeriodFrom = null, DateOnly? BillingPeriodTo = null, long? AdvanceOrderId = null,
+    long? ConsignmentReportId = null);
 
 public sealed record InvoiceWritten(long Id, byte[] RowVersion, IReadOnlyDictionary<short, long> LineIds);
 
@@ -127,6 +147,15 @@ public interface IInvoiceStore
     /// Validarea (sales.usp_Invoice_Validate): seria din numar, data nu inaintea ultimei facturi validate din serie (52503), costurile liniilor, starea
     /// Validata, starea si termenul e-Factura; avizele facturate integral trec in Inchis. Intoarce versiunea noua si avizele inchise.
     /// </summary>
+    /// <summary>Avansurile validate ale clientului cu rest pe cota (regularizarile altor facturi, fara factura data, scad restul), cele mai vechi primele.</summary>
+    Task<IReadOnlyList<InvoiceAdvanceOpen>> GetOpenAdvancesAsync(int companyId, int partnerId, long? excludeInvoiceId, CancellationToken ct);
+
+    /// <summary>Totalul (cu TVA) al facturilor de avans ale comenzii, ciorne si validate, fara factura data.</summary>
+    Task<decimal> GetOrderAdvancedAsync(int companyId, long salesOrderId, long? excludeInvoiceId, CancellationToken ct);
+
+    /// <summary>Liniile raportului de consum al firmei.</summary>
+    Task<IReadOnlyList<InvoiceConsignmentSource>> GetConsignmentSourceAsync(int companyId, long reportId, CancellationToken ct);
+
     Task<(byte[] RowVersion, IReadOnlyList<long> ClosedNoteIds)> ValidateAsync(int companyId, long id, DocumentNumber number, IReadOnlyList<InvoiceLineCost> costs,
         SalesEInvoiceStatus eInvoiceStatus, DateOnly? eInvoiceDeadline, byte[] rowVersion, int userId, CancellationToken ct);
 }

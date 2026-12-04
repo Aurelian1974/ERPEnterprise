@@ -72,11 +72,19 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - **V4.2 dispoziția, consignația, confirmarea, serverul (04.12.2026)**: implementat. Dispoziția de livrare (`DL-CV`) rezervă loturile la lansare, cere motiv pentru diferențele de pregătire și generează avizele `AV-DL`; gestiunea decide dacă livrarea trece prin dispoziție (`DeliveryOrderMode`). Planul de livrare cu vehiculele, e-Transport (regulile, declarația, UIT-ul și verificarea la plecare), plecarea și confirmarea livrării cu refuzul ca stornare în ciornă, consignația (`AV-CSG` și raportul de consum), închiderea restului mic, avizele nefacturate și setările livrării. Amânate: bonusul proporțional (V4-A10) și contractele WMS/TMS. Detaliile sunt în [V4 › Note de implementare](V4-LIVRARE.md#v42-04122026--dispoziția-consignația-confirmarea-serverul). Teste: `DeliveryLogisticsIntegrationTests`, `ETransportEvaluatorTests`.
 - **V4.3 ecranele (04.12.2026)**: implementat. Avizele (lista, asistentul, avizul manual și de consignație, detaliul cu transportul, confirmarea, stornarea și e-Transport), dispozițiile cu pregătirea pe loturi, planurile de livrare, consignația cu raportul de consum, avizele nefacturate, configurarea livrării (setări, reguli e-Transport, vehicule) și butoanele din comandă. Amânate: modificarea avizului în ciornă, încărcarea avizului semnat, tipăririle PDF. Detaliile sunt în [V4 › Note de implementare](V4-LIVRARE.md#v43-04122026--ecranele). Teste: `delivery.test.ts`.
 - **V5.1 factura, serverul (05.12.2026)**: implementat. Migrațiile `2026.12.145` (Nucleu: motivele de scutire VATEX, codul de taxare inversă pe articol) și `2026.12.146` (factura, liniile, rezumatul TVA, scadențele, șabloanele în tranșe, setările V5). Factura din avize (`FV-AV`, cu `INVOICE` și pe comandă), din comandă (`FV-CV`, doar nestocabile), fără sursă (`FV-MAN`) și cu livrare (`FV-LIV`, cu avizul intern validat cu numărul facturii, în aceeași tranzacție); categoriile de TVA cu VIES, scadențele, verificările fiscale, numărul din seria `FV` în ordinea datelor, avizele închise la facturarea integrală și `FacturaEmisa` cu blocul de contare (418 închis, TVA-ul avizului mutat din 4428). VIES s-a mutat în Nucleu. Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v51-05122026--factura-serverul). Teste: `InvoiceCalculatorTests`, `InvoiceIntegrationTests`, Finance `PostingEngineTests`, `VatRegisterTests`.
+- **V5.2 avansul, facturarea în masă, recurentă și de consignație, serverul (05.12.2026)**: implementat.
+  - Migrația `2026.12.147`: planurile de facturare, rulările în masă, perioada planului, comanda avansului și raportul de consum pe factură.
+  - Avansul `FV-AVS` se împarte pe cotele comenzii (componenta `Advance`, 419). Regularizarea pe ciorna finală se face prin linii negative pe cote, cu garda la validare (`52520`).
+  - Facturarea în masă: gruparea clientului, fiecare factură în tranzacția ei, jobul orar.
+  - Planurile `PR`: ciornele `FV-REC`, o factură pe perioadă (`52540`), jobul de la 06:00, validarea automată separată.
+  - `FV-CSG` se face din raportul de consum, cu ieșirea din gestiunea clientului.
+  - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v52-05122026--avansul-facturarea-în-masă-recurentă-și-de-consignație-serverul).
+  - Teste: `InvoicingV52Tests`, `InvoicingV52IntegrationTests`, Finance `VatRegisterTests`.
 
 ## 5. Progres
 
 - [x] V5.1 Factura (`FV-AV`, `FV-CV`, `FV-MAN`, `FV-LIV` cu avizul intern), TVA, scadențe, validarea și `FacturaEmisa` cu blocul de contare
-- [ ] V5.2 Avansul și regularizarea, facturarea în masă, facturarea recurentă, factura de consignație
+- [x] V5.2 Avansul și regularizarea, facturarea în masă, facturarea recurentă, factura de consignație
 - [ ] V5.3 e-Factura emisă: XML-ul UBL CIUS-RO, stările, corecția după respingere
 - [ ] V5.4 Ecranele v5-01…v5-09
 
@@ -99,3 +107,13 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V5.1 | `usp_Fact_Write` (V7) nu se scrie încă | V7 nu există |
 | V5.1 | Stornarea refuzului la confirmarea livrării se datează cu cea mai mare dintre data livrării și data avizului | Ora livrării vine în UTC; după miezul nopții ora României data ei cădea înaintea avizului și confirmarea era refuzată |
 | V5.1 | Filtrul pe dată al jurnalului de excepții din Achiziții (`OccurredAt` în UTC față de data locală) rămâne neschimbat; testul `FA_9921` pică doar între 00:00 și 02:00 ora locală | Schimbarea fusului orar în Achiziții iese din perimetrul V5 |
+| V5.2 | Regularizarea avansului se face prin linii negative incluse în total; `AdvanceSettledAmount` rămâne 0, iar `AmountDue` = total | Totalul, rezumatul TVA și e-Factura (BG-25 cu linii negative) rămân consistente; exemplul `FV EXD 10262` dă 3.123,21 de plată |
+| V5.2 | Regularizarea parțială a unei cote calculează TVA-ul ca bază × cotă; cea integrală preia TVA-ul facturat pe avans | Varianta conservatoare: regularizarea integrală anulează exact avansul |
+| V5.2 | Facturarea în masă nu regularizează automat avansurile; doar le semnalează ca problemă a propunerii | Alegerea avansului e o decizie fiscală a operatorului |
+| V5.2 | Trimiterea PDF-ului facturii pe email după rularea în masă nu se face | Nu există încă șablonul PDF al facturii |
+| V5.2 | Reluarea unui plan suspendat sare perioadele a căror dată de facturare a trecut | Nicio factură retroactivă fără cererea operatorului |
+| V5.2 | Facturile planurilor cu validare automată se validează în tranzacția lor, după crearea ciornei; o eroare lasă ciorna | O eroare de validare nu trebuie să piardă perioada facturată |
+| V5.2 | Indexarea după curs, prorata liniilor, `PlanFacturareModificat` și prognoza planurilor sunt amânate | Nu sunt cerute de criteriile V5 |
+| V5.2 | `FV-CSG` nu scrie legături de document spre raportul de consum; unicitatea e pe `ConsignmentReportId` | Raportul de consum nu e sursă de legături în V4 |
+| V5.2 | `CustomerTerms.InvoiceSplitDays` (decadele) nu are încă interfață; se completează în V5.4 | Ecranele sunt pasul V5.4 |
+| V5.2 | Jobul de facturare în masă rulează orar și pornește firmele în ora `MassInvoicingTime` (minutele se ignoră) | Hangfire are o programare fixă; ora e granularitatea setării în machetă |

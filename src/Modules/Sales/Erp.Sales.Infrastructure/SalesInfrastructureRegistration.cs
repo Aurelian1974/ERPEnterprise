@@ -123,6 +123,15 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<Application.Invoices.InvoiceBuilder>();
         services.AddScoped<ILinkableDocumentSource, Invoices.InvoiceLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Invoices.InvoiceLinkSource>();
+        // V5.2: avansul si regularizarea, facturarea in masa, planurile recurente, factura de consignatie.
+        services.AddScoped<Application.Invoices.ConsignmentIssue>();
+        services.AddScoped<Application.Invoices.IMassInvoicingStore, Invoices.MassInvoicingStore>();
+        services.AddScoped<Application.Invoices.MassInvoicingPreviewer>();
+        services.AddScoped<Application.Invoices.MassInvoicingRunner>();
+        services.AddScoped<Application.BillingPlans.IBillingPlanStore, BillingPlans.BillingPlanStore>();
+        services.AddScoped<Application.BillingPlans.BillingPlansRunner>();
+        services.AddTransient<BillingPlans.BillingPlansDueJob>();
+        services.AddTransient<Invoices.MassInvoicingJob>();
         return services;
     }
 }

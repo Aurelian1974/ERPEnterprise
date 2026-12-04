@@ -1,6 +1,7 @@
 using Erp.Sales.Application;
 using Erp.Sales.Application.Agents;
 using Erp.Sales.Application.Approvals;
+using Erp.Sales.Application.BillingPlans;
 using Erp.Sales.Application.Catalog;
 using Erp.Sales.Application.Consignment;
 using Erp.Sales.Application.Credit;
@@ -42,6 +43,7 @@ public static class SalesApiRegistration
         MapProformas(sales);
         MapDeliveryNotes(sales);
         MapInvoices(sales);
+        MapInvoicingV52(sales);
         MapDeliveryOrders(sales);
         MapDeliveryPlans(sales);
         MapETransport(sales);
@@ -412,6 +414,59 @@ public static class SalesApiRegistration
             .WithName("ValidateInvoice").Saves<InvoiceState>();
     }
 
+    // V5.2 (V5 3.3–3.6; machetele v5-03, v5-04, v5-05): avansul si regularizarea, factura de consignatie, facturarea in masa, planurile recurente.
+    private static void MapInvoicingV52(RouteGroupBuilder sales)
+    {
+        sales.MapPost("/invoices/advance", (IssueAdvanceInvoice body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("IssueAdvanceInvoice").Saves<SalesDocumentSaved>();
+        sales.MapPost("/invoices/{id:long}/settle-advances", (long id, SettleAdvances body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InvoiceId = id }, ct))
+            .WithName("SettleAdvances").Saves<SalesDocumentSaved>();
+        sales.MapGet("/partners/{partnerId:int}/open-advances", (int partnerId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetOpenAdvances(partnerId), ct))
+            .WithName("GetOpenAdvances").Produces<IReadOnlyList<AdvanceBalanceDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/invoices/consignment", (GenerateConsignmentInvoice body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateConsignmentInvoice").Saves<SalesDocumentSaved>();
+
+        sales.MapPost("/mass-invoicing/preview", (PreviewMassInvoicing body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("PreviewMassInvoicing").Produces<MassInvoicingPreview>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/mass-invoicing/runs", (MassInvoicingRunRequest body, MassInvoicingRunner runner, CancellationToken ct) =>
+                runner.RunAsync(body.Filter, body.GroupKeys, body.AutoValidate, false, ct))
+            .WithName("RunMassInvoicing").Saves<MassInvoicingRunDto>();
+        sales.MapGet("/mass-invoicing/runs", (ISender sender, CancellationToken ct) => sender.Send(new GetMassInvoicingRuns(), ct))
+            .WithName("GetMassInvoicingRuns").Produces<IReadOnlyList<MassInvoicingRunDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/mass-invoicing/runs/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetMassInvoicingRun(id), ct))
+            .WithName("GetMassInvoicingRun").Produces<MassInvoicingRunDto>().ProducesProblem(StatusCodes.Status404NotFound);
+
+        sales.MapGet("/billing-plans", (BillingPlanStatus? status, int? partnerId, string? search, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetBillingPlans(status, partnerId, search), ct))
+            .WithName("GetBillingPlans").Produces<IReadOnlyList<BillingPlanRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/billing-plans/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetBillingPlan(id), ct))
+            .WithName("GetBillingPlan").Produces<BillingPlanDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/billing-plans", (SaveBillingPlan body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateBillingPlan").Saves<SalesDocumentSaved>();
+        sales.MapPut("/billing-plans/{id:long}", (long id, SaveBillingPlan body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateBillingPlan").Saves<SalesDocumentSaved>();
+        sales.MapPost("/billing-plans/{id:long}/activate", (long id, ActivateBillingPlan body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ActivateBillingPlan").Saves<SalesDocumentSaved>();
+        sales.MapPost("/billing-plans/{id:long}/suspend", (long id, SuspendBillingPlan body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SuspendBillingPlan").Saves<SalesDocumentSaved>();
+        sales.MapPost("/billing-plans/{id:long}/close", (long id, CloseBillingPlan body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CloseBillingPlan").Saves<SalesDocumentSaved>();
+        sales.MapPost("/billing-plans/{id:long}/index", (long id, IndexBillingPlan body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("IndexBillingPlan").Saves<SalesDocumentSaved>();
+        sales.MapPost("/billing-plans/{id:long}/delete", (long id, DeleteBillingPlan body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("DeleteBillingPlan").Saves<bool>();
+        sales.MapPost("/billing-plans/run-due", (BillingRunRequest body, BillingPlansRunner runner, TimeProvider time, CancellationToken ct) =>
+                runner.RunDueAsync(body.OnDate ?? SalesDays.Today(time), ct))
+            .WithName("RunDueBillingPlans").Saves<BillingRunSummary>();
+    }
+
     // Dispozitiile de livrare (02.03, V4 3.1; machetele v4-01, v4-02).
     private static void MapDeliveryOrders(RouteGroupBuilder sales)
     {
@@ -551,3 +606,9 @@ public static class SalesApiRegistration
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 }
+
+/// <summary>Cererea de rulare a facturarii in masa din ecran (propunerile alese prin GroupKeys sau toate).</summary>
+public sealed record MassInvoicingRunRequest(MassInvoicingFilter Filter, IReadOnlyList<string>? GroupKeys, bool? AutoValidate);
+
+/// <summary>Cererea de rulare a planurilor scadente (implicit azi).</summary>
+public sealed record BillingRunRequest(DateOnly? OnDate);

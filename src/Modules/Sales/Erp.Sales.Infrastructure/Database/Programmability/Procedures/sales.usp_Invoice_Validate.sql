@@ -14,7 +14,8 @@ BEGIN
     -- Validarea facturii (02.03, V5 3.2 pasii 4–7), in tranzactia comenzii aplicatiei, dupa activarea legaturilor: seria numarului alocat, data nu inaintea
     -- ultimei facturi validate din serie (52503, Codul fiscal art. 319: numerotare in ordine cronologica), costul liniilor, starea Validata, starea si termenul
     -- e-Factura; avizele facturate integral (fara rest dupa stornari si legaturile INVOICE active) trec in Inchis. Doar ciorna (52504). Lipsa (52020);
-    -- versiune diferita (52017). Intoarce versiunea noua si avizele inchise.
+    -- versiune diferita (52017). V5.2: regularizarea nu depaseste restul avansului pe cota nici baza pozitiva a facturii pe cota (52520, verificat sub blocarea
+    -- facturilor de avans); raportul de consum facturat trece in Facturat (4). Intoarce versiunea noua si avizele inchise.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
@@ -35,6 +36,32 @@ BEGIN
         THROW 52020, N'Seria numărului facturii nu există în firmă.', 1;
     IF EXISTS (SELECT 1 FROM sales.SalesInvoice WITH (UPDLOCK) WHERE NumberSeriesId = @SeriesId AND [Status] IN (3, 4, 8) AND DocDate > @DocDate)
         THROW 52503, N'Data facturii este înaintea ultimei facturi validate din serie; numerele se alocă în ordinea datelor.', 1;
+
+    IF EXISTS (SELECT 1 FROM sales.SalesInvoiceLine WHERE InvoiceId = @Id AND AdvanceInvoiceId IS NOT NULL)
+    BEGIN
+        DECLARE @Advances TABLE (Id bigint PRIMARY KEY);
+        INSERT INTO @Advances (Id)
+        SELECT a.Id FROM sales.SalesInvoice AS a WITH (UPDLOCK, HOLDLOCK)
+        WHERE a.Id IN (SELECT AdvanceInvoiceId FROM sales.SalesInvoiceLine WHERE InvoiceId = @Id AND AdvanceInvoiceId IS NOT NULL);
+
+        IF EXISTS (
+            SELECT 1
+            FROM (SELECT l.AdvanceInvoiceId, l.VatCategoryCode, l.VatPercent FROM sales.SalesInvoiceLine AS l
+                  WHERE l.InvoiceId = @Id AND l.AdvanceInvoiceId IS NOT NULL GROUP BY l.AdvanceInvoiceId, l.VatCategoryCode, l.VatPercent) AS k
+            CROSS APPLY (SELECT ISNULL(SUM(al.NetAmount), 0) AS Base FROM sales.SalesInvoiceLine AS al
+                         WHERE al.InvoiceId = k.AdvanceInvoiceId AND al.VatCategoryCode = k.VatCategoryCode AND al.VatPercent = k.VatPercent) AS b
+            CROSS APPLY (SELECT ISNULL(-SUM(sl.NetAmount), 0) AS Settled FROM sales.SalesInvoiceLine AS sl JOIN sales.SalesInvoice AS si ON si.Id = sl.InvoiceId
+                         WHERE sl.AdvanceInvoiceId = k.AdvanceInvoiceId AND sl.VatCategoryCode = k.VatCategoryCode AND sl.VatPercent = k.VatPercent
+                           AND (si.Id = @Id OR si.[Status] IN (3, 4))) AS s
+            WHERE s.Settled > b.Base)
+            THROW 52520, N'Regularizarea depășește restul avansului pe cotă.', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM sales.SalesInvoiceLine AS l WHERE l.InvoiceId = @Id
+            GROUP BY l.VatCategoryCode, l.VatPercent
+            HAVING SUM(CASE WHEN l.AdvanceInvoiceId IS NOT NULL THEN -l.NetAmount ELSE 0 END) > SUM(CASE WHEN l.AdvanceInvoiceId IS NULL THEN l.NetAmount ELSE 0 END))
+            THROW 52520, N'Regularizarea depășește baza facturii pe cotă.', 1;
+    END;
 
     UPDATE l SET UnitCostRon = c.UnitCostRon, CostAmountRon = c.CostAmountRon
     FROM sales.SalesInvoiceLine AS l
@@ -62,6 +89,10 @@ BEGIN
                             - ISNULL((SELECT SUM(k.Qty) FROM core.DocumentLink AS k
                                       WHERE k.SourceDocumentType = N'Sales.DeliveryNote' AND k.SourceLineId = l.Id AND k.ConsumptionGroup = 'INVOICE'
                                         AND k.State = 2), 0) > 0);
+
+    UPDATE r SET [Status] = 4, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM sales.ConsignmentReport AS r JOIN sales.SalesInvoice AS i ON i.ConsignmentReportId = r.Id
+    WHERE i.Id = @Id AND r.[Status] = 3;
 
     -- Avizul intern al facturii cu livrare e facturat integral de ea.
     UPDATE sales.SalesDeliveryNote SET [Status] = 4, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId

@@ -183,6 +183,13 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         jobs.AddOrUpdate<Erp.Sales.Infrastructure.Orders.ReserveHorizonJob>(Erp.Sales.Infrastructure.Orders.ReserveHorizonJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.Orders.ReserveHorizonJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.03, V5 3.5–3.6: planurile recurente scadente zilnic la 06:00; facturarea in masa automata verificata din ora in ora (MassInvoicingTime).
+        jobs.AddOrUpdate<Erp.Sales.Infrastructure.BillingPlans.BillingPlansDueJob>(Erp.Sales.Infrastructure.BillingPlans.BillingPlansDueJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.BillingPlans.BillingPlansDueJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        jobs.AddOrUpdate<Erp.Sales.Infrastructure.Invoices.MassInvoicingJob>(Erp.Sales.Infrastructure.Invoices.MassInvoicingJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.Invoices.MassInvoicingJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Lots.LotExpiryJob>(Erp.Inventory.Infrastructure.Lots.LotExpiryJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Lots.LotExpiryJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
