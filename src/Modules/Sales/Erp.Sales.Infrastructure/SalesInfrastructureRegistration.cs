@@ -55,6 +55,22 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<QuoteReservations>();
         services.AddScoped<QuoteSender>();
         services.AddTransient<QuoteExpiryJob>();
+        // Comanda (V3.2): store-ul, calculul, data promisa, rezervarea ferma, legaturile cu oferta, sursele de legaturi si cererea deschisa pentru alte module.
+        services.AddScoped<Application.Orders.ISalesOrderStore, Orders.SalesOrderStore>();
+        services.AddScoped<Application.Orders.OrderBuilder>();
+        services.AddScoped<Application.Orders.OrderPromises>();
+        services.AddScoped<Application.Orders.OrderReservations>();
+        services.AddScoped<Application.Orders.OrderLinks>();
+        services.AddScoped<Application.Orders.CreditHoldRechecker>();
+        services.AddScoped<ILinkableDocumentSource, Orders.QuoteLinkSource>();
+        services.AddScoped<ILinkableDocumentSource, Orders.SalesOrderLinkSource>();
+        services.AddScoped<ITransactionUsageProbe, Orders.QuoteLinkSource>();
+        services.AddScoped<ITransactionUsageProbe, Orders.SalesOrderLinkSource>();
+        services.AddScoped<Orders.SalesOrderDemand>();
+        services.AddScoped<ISalesOrderDemand>(sp => sp.GetRequiredService<Orders.SalesOrderDemand>());
+        services.AddScoped<ISalesOrderQueries>(sp => sp.GetRequiredService<Orders.SalesOrderDemand>());
+        services.AddScoped<Erp.Inventory.Contracts.IProjectedFlowSource>(sp => sp.GetRequiredService<Orders.SalesOrderDemand>());
+        services.AddTransient<Orders.ReserveHorizonJob>();
         return services;
     }
 }

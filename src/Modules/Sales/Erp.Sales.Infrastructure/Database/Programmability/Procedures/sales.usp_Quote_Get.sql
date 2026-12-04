@@ -11,7 +11,7 @@ BEGIN
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     IF NOT EXISTS (SELECT 1 FROM sales.SalesQuote AS q WHERE q.Id = @Id AND q.CompanyId = @CompanyId
                    AND (@Scope = 1 OR q.PartnerId IN (SELECT PartnerId FROM sales.fn_VisibleCustomers(@CompanyId, @UserId, @Today))))
-        RETURN;
+        SET @Id = NULL; -- seturile goale: invizibila sau inexistenta
 
     SELECT q.Id, q.Number, q.DocDate, q.TransactionTypeId, tt.Code AS TransactionCode, q.QuoteKind AS Kind, q.PartnerId, p.Name AS PartnerName,
            CAST(CASE WHEN p.IsCustomer = 1 THEN 0 ELSE 1 END AS bit) AS IsProspect, q.ContactId, c.Name AS ContactName, q.QuoteEmail, q.DeliveryPointId,

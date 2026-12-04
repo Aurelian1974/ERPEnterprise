@@ -87,6 +87,7 @@ builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezacti
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Inventory.Infrastructure.Events.InitializeCompanyStock>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Sales.Infrastructure.Events.InitializeCompanySales>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaAchitata, Erp.Sales.Infrastructure.Orders.RecheckCreditOnPayment>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerModificat, Erp.Purchasing.Infrastructure.Events.DeactivateCatalogForPartner>();
 // Contarea documentelor Achizitiilor (02.04, A4 4.7): NIR-ul, NIR-ul de stornare si returul trimit TVA-ul nefacturat (si, fara Stocuri, marfa) la C2.
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRValidata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptEvents>();
@@ -167,6 +168,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         // 02.03, V3 3.2: ofertele trimise expira la valabilitate, cele acceptate se inchid, zilnic la 00:15 ora Romaniei.
         jobs.AddOrUpdate<Erp.Sales.Infrastructure.Quotes.QuoteExpiryJob>(Erp.Sales.Infrastructure.Quotes.QuoteExpiryJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.Quotes.QuoteExpiryJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.03, V3 3.9: livrarile comenzilor confirmate intrate in orizont se rezerva ferm, zilnic la 06:00 ora Romaniei.
+        jobs.AddOrUpdate<Erp.Sales.Infrastructure.Orders.ReserveHorizonJob>(Erp.Sales.Infrastructure.Orders.ReserveHorizonJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.Orders.ReserveHorizonJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Lots.LotExpiryJob>(Erp.Inventory.Infrastructure.Lots.LotExpiryJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Lots.LotExpiryJob.Schedule,

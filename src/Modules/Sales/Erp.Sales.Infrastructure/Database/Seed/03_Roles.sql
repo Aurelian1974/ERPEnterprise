@@ -10,7 +10,8 @@ USING (VALUES
     (N'KEY_ACCOUNT',        N'Key account',          N'Clienții din portofoliu (lanțuri de retail): condiții, catalogul clientului, expunerea.'),
     (N'TELESALES',          N'Telesales',            N'Comenzile clienților din portofoliu, preluate telefonic.'),
     (N'OPERATOR_FACTURARE', N'Operator facturare',   N'Emiterea facturilor; consultarea condițiilor și catalogul clienților.'),
-    (N'CONTABIL_CLIENTI',   N'Contabil clienți',     N'Consultarea configurării Vânzărilor, expunerea și creditul clienților.')
+    (N'CONTABIL_CLIENTI',   N'Contabil clienți',     N'Consultarea configurării Vânzărilor, expunerea și creditul clienților.'),
+    (N'OPERATOR_COMENZI',   N'Operator comenzi',     N'Comenzile tuturor clienților firmei: înregistrarea, confirmarea și închiderea liniilor.')
 ) AS source (Code, Name, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR ISNULL(target.Description, N'') <> source.Description) THEN
@@ -72,7 +73,31 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'KEY_ACCOUNT',        N'Sales.Quote.Reserve'),
         (N'AGENT_VANZARI',      N'Sales.Quote.Reserve'),
         (N'OPERATOR_FACTURARE', N'Sales.Quote.View'),
-        (N'CONTABIL_CLIENTI',   N'Sales.Quote.View')
+        (N'CONTABIL_CLIENTI',   N'Sales.Quote.View'),
+        -- Comenzile (V3 8): agentii, key account si telesales pe portofoliu, fara data promisa scrisa de mana; operatorul de comenzi pe toata firma.
+        (N'KEY_ACCOUNT',        N'Sales.Order.View'),
+        (N'KEY_ACCOUNT',        N'Sales.Order.Edit'),
+        (N'KEY_ACCOUNT',        N'Sales.Order.Confirm'),
+        (N'KEY_ACCOUNT',        N'Sales.Order.Cancel'),
+        (N'KEY_ACCOUNT',        N'Sales.Order.CloseLine'),
+        (N'AGENT_VANZARI',      N'Sales.Order.View'),
+        (N'AGENT_VANZARI',      N'Sales.Order.Edit'),
+        (N'AGENT_VANZARI',      N'Sales.Order.Confirm'),
+        (N'AGENT_VANZARI',      N'Sales.Order.Cancel'),
+        (N'AGENT_VANZARI',      N'Sales.Order.CloseLine'),
+        (N'TELESALES',          N'Sales.Order.View'),
+        (N'TELESALES',          N'Sales.Order.Edit'),
+        (N'TELESALES',          N'Sales.Order.Confirm'),
+        (N'TELESALES',          N'Sales.Order.Cancel'),
+        (N'TELESALES',          N'Sales.Order.CloseLine'),
+        (N'OPERATOR_COMENZI',   N'Sales.Order.View'),
+        (N'OPERATOR_COMENZI',   N'Sales.Order.Edit'),
+        (N'OPERATOR_COMENZI',   N'Sales.Order.Confirm'),
+        (N'OPERATOR_COMENZI',   N'Sales.Order.CloseLine'),
+        (N'OPERATOR_COMENZI',   N'Sales.CustomerTerms.View'),
+        (N'OPERATOR_COMENZI',   N'Sales.PriceList.View'),
+        (N'OPERATOR_FACTURARE', N'Sales.Order.View'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Order.View')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

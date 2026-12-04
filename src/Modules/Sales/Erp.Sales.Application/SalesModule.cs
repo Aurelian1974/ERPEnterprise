@@ -39,6 +39,14 @@ public static class SalesPermissions
     public const string QuoteSend = "Sales.Quote.Send";
     public const string QuoteCancel = "Sales.Quote.Cancel";
     public const string QuoteReserve = "Sales.Quote.Reserve";
+
+    // V3.2: comenzile (V3 8).
+    public const string OrderView = "Sales.Order.View";
+    public const string OrderEdit = "Sales.Order.Edit";
+    public const string OrderConfirm = "Sales.Order.Confirm";
+    public const string OrderCancel = "Sales.Order.Cancel";
+    public const string OrderCloseLine = "Sales.Order.CloseLine";
+    public const string OrderPromiseOverride = "Sales.Order.PromiseOverride";
 }
 
 /// <summary>Rezultatul unei salvari: identificatorul si versiunea noua (SQL-19).</summary>

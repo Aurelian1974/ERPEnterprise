@@ -203,6 +203,12 @@ public abstract class SalesTestBase(SalesDatabase database)
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };
         context.Permissions.UnionWith(Permissions);
         services.AddSingleton<ICurrentContext>(context);
+        Configure(services);
         return services.BuildServiceProvider();
+    }
+
+    /// <summary>Inlocuirile unui test (de exemplu registrul de stoc), dupa inregistrarile comune.</summary>
+    protected virtual void Configure(IServiceCollection services)
+    {
     }
 }

@@ -25,6 +25,12 @@ public static class SalesDocumentTypes
 {
     public const string Module = "sales";
 
+    /// <summary>
+    /// Modulul sursa al rezervarilor provizorii ale ofertelor in S5: rezervarea e cheiata pe (modul, linie), iar liniile ofertei si ale comenzii au
+    /// numerotari separate.
+    /// </summary>
+    public const string QuoteReservationModule = "sales-quote";
+
     public const string Quote = "Sales.Quote";
     public const string Order = "Sales.Order";
     public const string Proforma = "Sales.Proforma";

@@ -28,7 +28,7 @@ public sealed class QuoteReservations(IStockLedger ledger, ICurrentContext conte
         var h = quote.Header;
         foreach (var id in removedLineIds)
         {
-            await ledger.ReleaseAsync(context.CompanyId, SalesDocumentTypes.Module, id, ReleaseReason.LineCancelled, ct).ConfigureAwait(false);
+            await ledger.ReleaseAsync(context.CompanyId, SalesDocumentTypes.QuoteReservationModule, id, ReleaseReason.LineCancelled, ct).ConfigureAwait(false);
         }
 
         var accepted = h.Status == QuoteStatus.Accepted;
@@ -38,12 +38,12 @@ public sealed class QuoteReservations(IStockLedger ledger, ICurrentContext conte
             var qtyBase = accepted && line.Qty is > 0 && line.AcceptedQty is { } a ? decimal.Round(a * (line.QtyBase ?? 0) / line.Qty.Value, 6) : line.QtyBase ?? 0;
             if (!h.TentativeReserve || !included || !line.IsStockable || h.WarehouseId is not { } warehouseId || qtyBase <= 0)
             {
-                await ledger.ReleaseAsync(context.CompanyId, SalesDocumentTypes.Module, line.Id, ReleaseReason.LineCancelled, ct).ConfigureAwait(false);
+                await ledger.ReleaseAsync(context.CompanyId, SalesDocumentTypes.QuoteReservationModule, line.Id, ReleaseReason.LineCancelled, ct).ConfigureAwait(false);
                 continue;
             }
 
             var first = line.Schedules.Count == 0 ? h.RequestedDate ?? h.DocDate : line.Schedules.Min(s => s.RequestedDate);
-            await ledger.ReserveAsync(new ReservationRequest(context.CompanyId, SalesDocumentTypes.Module, SalesDocumentTypes.Quote, h.Id, line.Id, null, warehouseId,
+            await ledger.ReserveAsync(new ReservationRequest(context.CompanyId, SalesDocumentTypes.QuoteReservationModule, SalesDocumentTypes.Quote, h.Id, line.Id, null, warehouseId,
                 line.ItemVariantId!.Value, null, null, qtyBase, ReservationKind.Tentative, h.PartnerId, first, null,
                 h.ValidUntil.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), AllowWaiting: true), ct).ConfigureAwait(false);
         }
@@ -53,7 +53,7 @@ public sealed class QuoteReservations(IStockLedger ledger, ICurrentContext conte
     {
         foreach (var line in quote.Lines.Where(l => l.Kind == QuoteLineKind.Item))
         {
-            await ledger.ReleaseAsync(context.CompanyId, SalesDocumentTypes.Module, line.Id, ReleaseReason.LineCancelled, ct).ConfigureAwait(false);
+            await ledger.ReleaseAsync(context.CompanyId, SalesDocumentTypes.QuoteReservationModule, line.Id, ReleaseReason.LineCancelled, ct).ConfigureAwait(false);
         }
     }
 }

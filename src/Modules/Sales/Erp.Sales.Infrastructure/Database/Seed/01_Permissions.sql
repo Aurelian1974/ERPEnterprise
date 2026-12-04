@@ -27,7 +27,13 @@ USING (VALUES
     (N'Sales.Quote.Edit',            N'Ofertele: ciorna, reviziile, acceptarea și pierderea'),
     (N'Sales.Quote.Send',            N'Trimiterea ofertei la client (email sau predare)'),
     (N'Sales.Quote.Cancel',          N'Anularea ofertei'),
-    (N'Sales.Quote.Reserve',         N'Rezervarea provizorie a mărfii pe ofertă')
+    (N'Sales.Quote.Reserve',         N'Rezervarea provizorie a mărfii pe ofertă'),
+    (N'Sales.Order.View',            N'Comenzile clienților (agenții doar pe portofoliul lor)'),
+    (N'Sales.Order.Edit',            N'Comenzile: ciorna, comanda din ofertă și reviziile'),
+    (N'Sales.Order.Confirm',         N'Confirmarea comenzii (creditul, avansul, rezervarea și data promisă)'),
+    (N'Sales.Order.Cancel',          N'Anularea comenzii'),
+    (N'Sales.Order.CloseLine',       N'Închiderea manuală a restului unei linii și redeschiderea'),
+    (N'Sales.Order.PromiseOverride', N'Data promisă scrisă de mână, mai devreme decât calculul sau fără acoperire')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

@@ -767,3 +767,57 @@ Modulul 02.12 CRM ([README](../12-crm/README.md), părțile CR1–CR5) a fost do
 - **Teste**:
   - `QuoteCalculatorTests`: V3-A1 cu cifrele ofertei OV 0197 (net 125.172,00; TVA 16.860,12; maxim 153.612,00) și V3-A3.
   - `SalesQuoteIntegrationTests`: numerotarea, trimiterea, PDF-ul și evenimentul; V3-A2 (prețul garantat la revizie, recalcularea, instantaneul); V3-A3, V3-A4 (expirarea și prelungirea), pierderea, anularea și prețul lipsă.
+
+### V3.2 (04.12.2026) — comanda, serverul
+
+- **Schema** (migrația `2026.12.140`): `sales.SalesOrder`, `SalesOrderLine` (restul închis manual în `ClosedQtyBase`, cu motiv de tip 2), `SalesOrderSchedule` (data cerută, data promisă calculată sau scrisă de mână, data de risc, semnul „în orizontul rezervării ferme”) și setările comenzilor pe `SalesSettings`: `ReservationHorizonDays` (14), `PromiseHorizonDays` (60), `PickLeadDays` (1), `PromiseMode` (1 avertizare, 2 strict), `DuplicateCustomerRefAction` (1 avertizare, 2 blocare). Setările noi sunt doar în bază; ecranul lor vine cu `v3-12` (V3.4). Seed: 6 permisiuni (`Sales.Order.View/.Edit/.Confirm/.Cancel/.CloseLine/.PromiseOverride`) și rolul nou `OPERATOR_COMENZI` (vizibilitate pe toată firma).
+- **Aprobarea pe valoare vine în V3.3.** Confirmarea trece comanda direct din ciornă în „Confirmată” (3) și alocă numărul din seria `CV`; starea 2 nu se folosește încă. `ApprovedNetAmountRon` primește valoarea confirmată, iar `ApprovalSourceQuoteId` se completează când valoarea nu depășește maximul ofertei sursă (baza pentru V3-A5). Confirmarea trimisă clientului (PDF, email) vine tot în V3.3.
+- **Comanda manuală** (`CV-MAN`) se calculează ca oferta (`QuoteCalculator`, fără grupuri și opționale). Gestiunea e obligatorie: cea cerută, apoi cea din condițiile clientului, apoi cea implicită din setări, verificată prin `IWarehouseLookup`.
+- **Comanda din ofertă** (`CV-OV`, `CreateSalesOrderFromQuote`):
+  - Pornește dintr-o ofertă trimisă și valabilă sau dintr-una acceptată; oferta cadru doar acceptată (`52206`), cea expirată `52200`.
+  - Copiază liniile acceptate cu cantitatea acceptată sau, fără acceptare, liniile principale fără opționale. Livrările și prețurile ofertei se păstrează (V2 regula 8), fără dreptul de suprascriere.
+  - Legăturile cu oferta (grupul `ORDER`) se scriu în ciornă la fiecare salvare, devin active la confirmare și se dezactivează la ștergere sau anulare.
+  - La confirmare, oferta încă trimisă devine acceptată, cu liniile comandate, și publică `OfertaInchisa`; rezervarea ei provizorie se eliberează.
+- **Confirmarea** (`ConfirmSalesOrder`) verifică, în ordine:
+  - partenerul să fie client (`52001`) și să nu fie blocat (`52004`);
+  - referința clientului, dacă e cerută de firmă sau de client (`52207`);
+  - referința dublă (`52208` sau avertizare după `DuplicateCustomerRefAction`), comparată exact, cu majusculele (`Latin1_General_100_CS_AS`, V3-A15);
+  - prețul pe fiecare linie (`52226`);
+  - creditul la punctul `OrderConfirm`, cu consumul deblocării. Oprirea nu refuză comanda: o confirmă cu `CreditHold` și motivul ei (limită, restanță, ambele).
+- **Avansul**: procentul vine din comandă sau din `RequiredAdvancePct` al clientului. Suma rezultată pune `AdvanceHold`; proforma de avans și ridicarea semnului vin în V3.3.
+- **Data promisă** (`PromiseCalculator`, V3-A8) pornește de la disponibilul proiectat al Stocurilor (S5) pe gestiunea liniei.
+  - Pentru fiecare livrare, în ordinea datelor, data promisă e prima zi de la data cerută minus `PickLeadDays` în care proiectatul acoperă cantitatea cumulată, plus `PickLeadDays`.
+  - La revizie se adaugă partea proprie a liniei, deja în proiectat.
+  - Fără acoperire în `PromiseHorizonDays`, data rămâne goală, cu avertizare. În modul strict, o asemenea livrare sau una promisă după data cerută cere `Sales.Order.PromiseOverride` (`52218`). Aceeași permisiune trebuie pentru o dată scrisă de mână mai devreme decât calculul.
+  - Articolele nestocabile și Stocurile inactive primesc data cerută.
+  - **Nu se folosesc încă** zilele de livrare ale punctului de livrare și calendarul zilelor lucrătoare.
+- **Rezervarea fermă** (`OrderReservations`, cu `ReserveOnConfirm`): pe fiecare linie stocabilă deschisă, cantitatea livrărilor cu data cerută în `ReservationHorizonDays`, prin `IStockLedger` (modulul `sales`). Prioritatea e a comenzii, cu data primei livrări și expirarea la ultima livrare rezervată + `ReservationExpiryDays` + 1 zi.
+  - Restul rămâne cerere: un flux de ieșire al disponibilului proiectat (`IProjectedFlowSource`), marcat când comanda e oprită pentru credit.
+  - Jobul `ReserveHorizonJob` rulează la 06:00 și mută livrările intrate în orizont în rezervare.
+  - Rezervarea provizorie a ofertei folosește acum modulul `sales-quote`, ca Id-urile liniilor de ofertă și de comandă să nu se ciocnească în S5.
+- **Revizia comenzii confirmate** (`usp_SalesOrder_Revise`):
+  - Cere un motiv (`52223`). Clientul, moneda și gestiunea nu se schimbă (`52214`).
+  - Instantaneul versiunii înlocuite intră în `SalesDocumentRevision` (`DocumentType` 2), cu `Revision + 1`.
+  - Liniile păstrate își țin prețul. Datele promise și rezervarea se recalculează, iar liniile scoase se eliberează.
+  - O valoare crescută se reverifică la credit. Se publică `ComandaVanzareModificata`.
+  - O linie închisă parțial nu scade sub partea închisă și nu se scoate (`52215`).
+- **Închiderea și anularea**:
+  - Închiderea restului (`CloseSalesOrderLines`, motiv de tip 2) eliberează rezervarea liniilor. Fără rest deschis, comanda devine „Închisă” și publică `ComandaVanzareInchisa`; redeschiderea unei linii o readuce în „Confirmată”.
+  - Anularea cere un motiv de tip 7. Comanda confirmată se anulează doar fără documente în aval: `EnsureSourceFreeAsync`, cu `CORE_SOURCE_LINE_LOCKED` → `52216`. Se publică `ComandaVanzareAnulata`.
+  - Ciorna fără număr se șterge.
+- **Creditul**:
+  - `usp_Credit_OpenAmounts` adaugă la expunere restul comenzilor confirmate: valoarea liniei cu TVA, la cursul comenzii, proporțional cu restul deschis.
+  - Consumatorul `FacturaAchitata` (rolul client) reverifică comenzile oprite ale clientului și ridică `CreditHold` unde verificarea trece (V3 5.2). Aceeași reverificare e disponibilă și la cerere (`RecheckCreditHolds`).
+- **Pentru alte module**:
+  - `ISalesOrderDemand` dă restul pe livrare (închiderea manuală se scade din ultimele livrări, prin `sales.fn_SalesOrderOpenSchedule`).
+  - `ISalesOrderQueries` dă liniile deschise pentru dispozițiile din V4 (fără cele oprite, afară de cerere explicită) și rezumatul comenzii.
+  - Oferta și comanda sunt documente sursă pentru legături (`sales.usp_SalesDocument_Source`), cu proba de folosire a tranzacțiilor.
+  - `ISalesBacklogForecast` vine cu V3.3.
+- **API**:
+  - `/api/sales/orders`: listă, creare, modificare și `/from-quote`.
+  - Acțiunile comenzii: `/{id}/delete`, `/confirm`, `/revise`, `/close-lines`, `/reopen-line`, `/cancel`, `/revisions` și `/revisions/{revision}`.
+  - Reverificarea creditului: `/orders/recheck-credit`.
+  - Ecranele comenzii vin în V3.4.
+- **Teste**:
+  - `PromiseCalculatorTests`: V3-A8.
+  - `SalesOrderIntegrationTests`, cu un registru de stoc fals: V3-A7 (orizontul, `ExpiresAt`, jobul, cererea V3-A14 și fluxul proiectat, expunerea), V3-A15, V3-A6 (oprirea pentru restanță și ridicarea ei, avansul, liniile deschise), V3-A2 (prețul ofertei, acceptarea automată, legăturile), V3-A12 (revizia), V3-A11 (închiderea, redeschiderea, anularea, ștergerea).

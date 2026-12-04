@@ -11333,6 +11333,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesOrders"];
+        put?: never;
+        post: operations["CreateSalesOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesOrder"];
+        put: operations["UpdateSalesOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/from-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateSalesOrderFromQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteSalesOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmSalesOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviseSalesOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}/close-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CloseSalesOrderLines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}/reopen-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReopenSalesOrderLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelSalesOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/recheck-credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecheckSalesOrderCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesOrderRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}/revisions/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesOrderRevisionSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -12415,6 +12607,15 @@ export interface components {
             id: number;
             reason: string;
         };
+        CancelSalesOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            reasonId: number;
+            note: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         CardAcquirerDto: {
             /** Format: int32 */
             id: number;
@@ -13008,6 +13209,15 @@ export interface components {
             startedByName: null | string;
             steps: components["schemas"]["CloseStepDto"][];
         };
+        CloseSalesOrderLines: {
+            /** Format: int64 */
+            id: number;
+            lineIds: null | number[];
+            /** Format: int32 */
+            reasonId: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         CloseStepDto: {
             stepCode: string;
             name: string;
@@ -13479,6 +13689,12 @@ export interface components {
             priceDecision: null | components["schemas"]["DifferenceDecision"];
             schedules: null | components["schemas"]["ConfirmScheduleInput"][];
         };
+        ConfirmSalesOrder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ConfirmScheduleInput: {
             /** Format: int64 */
             scheduleId: number;
@@ -13799,6 +14015,17 @@ export interface components {
             /** Format: date */
             documentDate: string;
         };
+        CreateSalesOrderFromQuote: {
+            /** Format: int64 */
+            quoteId: number;
+            /** Format: int32 */
+            transactionTypeId: null | number;
+            customerOrderRef: null | string;
+            /** Format: date */
+            customerOrderDate: null | string;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+        };
         CreateSupplierEvaluation: {
             /** Format: int32 */
             partnerId: number;
@@ -13841,6 +14068,7 @@ export interface components {
             isBlocked: boolean;
             blockReason: null | string;
         };
+        CreditHoldReason: number;
         CreditReleaseDto: {
             /** Format: int64 */
             id: number;
@@ -14416,6 +14644,12 @@ export interface components {
             rowVersion: string;
         };
         DeleteRoleBody: {
+            /** Format: byte */
+            rowVersion: string;
+        };
+        DeleteSalesOrder: {
+            /** Format: int64 */
+            id: number;
             /** Format: byte */
             rowVersion: string;
         };
@@ -21427,6 +21661,10 @@ export interface components {
             /** Format: double */
             vatAmountRon: number;
         };
+        RecheckCreditHolds: {
+            /** Format: int32 */
+            partnerId: number;
+        };
         ReconciliationExplanationDto: {
             /** Format: int64 */
             queueId: number;
@@ -21614,6 +21852,14 @@ export interface components {
             id: number;
             reason: string;
             toSoftClosed: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReopenSalesOrderLine: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            lineId: number;
             /** Format: byte */
             rowVersion: string;
         };
@@ -21994,6 +22240,12 @@ export interface components {
             recalculatePrices: boolean;
             quote: components["schemas"]["SaveQuote"];
         };
+        ReviseSalesOrder: {
+            /** Format: int64 */
+            id: number;
+            reason: string;
+            order: components["schemas"]["SaveSalesOrder"];
+        };
         RevokeCreditRelease: {
             /** Format: int64 */
             id: number;
@@ -22312,6 +22564,225 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SalesOrderConfirmation: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            status: components["schemas"]["SalesOrderStatus"];
+            /** Format: int16 */
+            revision: number;
+            /** Format: byte */
+            rowVersion: string;
+            creditHold: boolean;
+            advanceHold: boolean;
+            warnings: string[];
+        };
+        SalesOrderDetail: {
+            header: components["schemas"]["SalesOrderHeaderDto"];
+            lines: components["schemas"]["SalesOrderLineDto"][];
+        };
+        SalesOrderHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            /** Format: int64 */
+            sourceQuoteId: null | number;
+            sourceQuoteNumber: null | string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            /** Format: int32 */
+            payerPartnerId: null | number;
+            /** Format: int32 */
+            salesAgentId: null | number;
+            salesAgentName: null | string;
+            /** Format: int32 */
+            salesChannelId: null | number;
+            customerOrderRef: null | string;
+            /** Format: date */
+            customerOrderDate: null | string;
+            currencyCode: string;
+            /** Format: double */
+            exchangeRate: number;
+            /** Format: int32 */
+            priceListId: null | number;
+            priceListCode: null | string;
+            /** Format: date */
+            priceDate: string;
+            /** Format: int16 */
+            paymentTermDays: number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: int32 */
+            shippingMethodId: null | number;
+            incoterm: null | string;
+            incotermPlace: null | string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date */
+            requestedDate: null | string;
+            allowPartialDelivery: boolean;
+            /** Format: uint8 */
+            reservationPriority: number;
+            /** Format: double */
+            advancePct: number;
+            /** Format: double */
+            advanceAmount: number;
+            advanceHold: boolean;
+            creditHold: boolean;
+            creditHoldReason: null | components["schemas"]["CreditHoldReason"];
+            status: components["schemas"]["SalesOrderStatus"];
+            /** Format: int16 */
+            revision: number;
+            /** Format: double */
+            listAmount: number;
+            /** Format: double */
+            discountAmount: number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            vatAmount: number;
+            /** Format: double */
+            totalAmount: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            totalAmountRon: number;
+            /** Format: double */
+            approvedNetAmountRon: null | number;
+            /** Format: int64 */
+            approvalSourceQuoteId: null | number;
+            /** Format: date-time */
+            confirmedAt: null | string;
+            noteToCustomer: null | string;
+            noteToWarehouse: null | string;
+            internalNote: null | string;
+            /** Format: date-time */
+            closedAt: null | string;
+            /** Format: date-time */
+            cancelledAt: null | string;
+            /** Format: int32 */
+            cancelReasonId: null | number;
+            cancelNote: null | string;
+            /** Format: int32 */
+            createdBy: number;
+            createdByName: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SalesOrderLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNo: number;
+            kind: components["schemas"]["QuoteLineKind"];
+            /** Format: int32 */
+            itemVariantId: null | number;
+            variantCode: null | string;
+            variantName: null | string;
+            isStockable: boolean;
+            /** Format: int32 */
+            uomId: null | number;
+            uomCode: null | string;
+            /** Format: double */
+            qty: null | number;
+            /** Format: double */
+            qtyBase: null | number;
+            description: null | string;
+            /** Format: double */
+            listPrice: null | number;
+            /** Format: double */
+            unitPrice: null | number;
+            /** Format: double */
+            manualDiscountPct: number;
+            isPriceOverridden: boolean;
+            /** Format: int32 */
+            vatRateId: null | number;
+            /** Format: double */
+            vatPercent: null | number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            vatAmount: number;
+            /** Format: int32 */
+            warehouseId: null | number;
+            /** Format: int64 */
+            quoteLineId: null | number;
+            customerItemCode: null | string;
+            /** Format: int16 */
+            minShelfLifeDays: null | number;
+            /** Format: double */
+            closedQtyBase: number;
+            /** Format: int32 */
+            closedReasonId: null | number;
+            schedules: components["schemas"]["SalesOrderScheduleDto"][];
+            /** Format: double */
+            openQtyBase?: number;
+        };
+        SalesOrderRow: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            salesAgentId: null | number;
+            salesAgentName: null | string;
+            customerOrderRef: null | string;
+            currencyCode: string;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            totalAmount: number;
+            status: components["schemas"]["SalesOrderStatus"];
+            /** Format: int16 */
+            revision: number;
+            creditHold: boolean;
+            advanceHold: boolean;
+            /** Format: date */
+            firstPromisedDate: null | string;
+            isFullyReserved: boolean;
+            transactionCode: string;
+        };
+        SalesOrderScheduleDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            seq: number;
+            /** Format: date */
+            requestedDate: string;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: date */
+            promisedDate: null | string;
+            isPromiseManual: boolean;
+            /** Format: date */
+            promiseRiskDate: null | string;
+            isInReservationHorizon: boolean;
+        };
+        SalesOrderState: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            status: components["schemas"]["SalesOrderStatus"];
+            /** Format: int16 */
+            revision: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SalesOrderStatus: number;
         SalesPriceListLineDto: {
             /** Format: int64 */
             id: number;
@@ -24348,6 +24819,51 @@ export interface components {
             paymentMethodId?: null | number;
             /** Format: byte */
             rowVersion?: null | string;
+        };
+        SaveSalesOrder: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            transactionTypeId: null | number;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            /** Format: int32 */
+            salesAgentId: null | number;
+            /** Format: int32 */
+            salesChannelId: null | number;
+            customerOrderRef: null | string;
+            /** Format: date */
+            customerOrderDate: null | string;
+            currencyCode: null | string;
+            /** Format: int32 */
+            priceListId: null | number;
+            /** Format: int16 */
+            paymentTermDays: null | number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: int32 */
+            shippingMethodId: null | number;
+            incoterm: null | string;
+            incotermPlace: null | string;
+            /** Format: int32 */
+            warehouseId: null | number;
+            /** Format: date */
+            requestedDate: null | string;
+            allowPartialDelivery: null | boolean;
+            /** Format: uint8 */
+            reservationPriority: null | number;
+            /** Format: double */
+            advancePct: null | number;
+            noteToCustomer: null | string;
+            noteToWarehouse: null | string;
+            internalNote: null | string;
+            lines: components["schemas"]["OrderLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
         };
         SaveSalesSettings: {
             allowInvoiceWithDelivery: boolean;
@@ -71612,6 +72128,747 @@ export interface operations {
         };
     };
     GetQuoteRevisionSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesOrders: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SalesOrderStatus"];
+                partnerId?: number;
+                salesAgentId?: number;
+                search?: string;
+                onlyHolds?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSalesOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSalesOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSalesOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSalesOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSalesOrderFromQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSalesOrderFromQuote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteSalesOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteSalesOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ConfirmSalesOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmSalesOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderConfirmation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReviseSalesOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviseSalesOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderConfirmation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CloseSalesOrderLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseSalesOrderLines"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReopenSalesOrderLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReopenSalesOrderLine"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelSalesOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelSalesOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecheckSalesOrderCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecheckCreditHolds"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesOrderRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRevisionRow"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesOrderRevisionSnapshot: {
         parameters: {
             query?: never;
             header?: never;

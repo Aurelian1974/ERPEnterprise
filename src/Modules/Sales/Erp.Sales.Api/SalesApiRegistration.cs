@@ -5,6 +5,7 @@ using Erp.Sales.Application.Credit;
 using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Pricing;
+using Erp.Sales.Application.Orders;
 using Erp.Sales.Application.Quotes;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
@@ -27,6 +28,7 @@ public static class SalesApiRegistration
         MapAgents(sales);
         MapPricing(sales);
         MapQuotes(sales);
+        MapOrders(sales);
         return endpoints;
     }
 
@@ -219,6 +221,44 @@ public static class SalesApiRegistration
             .WithName("GetQuoteRevisionSnapshot").Produces(StatusCodes.Status200OK, contentType: "application/json").ProducesProblem(StatusCodes.Status404NotFound);
     }
 
+    // Comenzile de la clienti (02.03, V3 3.4–3.9, 4.4, 4.7–4.8; machetele v3-04, v3-05).
+    private static void MapOrders(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/orders", (SalesOrderStatus? status, int? partnerId, int? salesAgentId, string? search, bool? onlyHolds, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetSalesOrders(status, partnerId, salesAgentId, search, onlyHolds ?? false), ct))
+            .WithName("GetSalesOrders").Produces<IReadOnlyList<SalesOrderRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/orders/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSalesOrder(id), ct))
+            .WithName("GetSalesOrder").Produces<SalesOrderDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/orders", (SaveSalesOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateSalesOrder").Saves<SalesDocumentSaved>();
+        sales.MapPut("/orders/{id:long}", (long id, SaveSalesOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateSalesOrder").Saves<SalesDocumentSaved>();
+        sales.MapPost("/orders/from-quote", (CreateSalesOrderFromQuote body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateSalesOrderFromQuote").Saves<SalesDocumentSaved>();
+        sales.MapPost("/orders/{id:long}/delete", (long id, DeleteSalesOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("DeleteSalesOrder").Saves<bool>();
+        sales.MapPost("/orders/{id:long}/confirm", (long id, ConfirmSalesOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("ConfirmSalesOrder").Saves<SalesOrderConfirmation>();
+        sales.MapPost("/orders/{id:long}/revise", (long id, ReviseSalesOrder body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id, Order = body.Order with { Id = id } }, ct))
+            .WithName("ReviseSalesOrder").Saves<SalesOrderConfirmation>();
+        sales.MapPost("/orders/{id:long}/close-lines", (long id, CloseSalesOrderLines body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CloseSalesOrderLines").Saves<SalesOrderState>();
+        sales.MapPost("/orders/{id:long}/reopen-line", (long id, ReopenSalesOrderLine body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ReopenSalesOrderLine").Saves<SalesOrderState>();
+        sales.MapPost("/orders/{id:long}/cancel", (long id, CancelSalesOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("CancelSalesOrder").Saves<SalesOrderState>();
+        sales.MapPost("/orders/recheck-credit", (RecheckCreditHolds body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("RecheckSalesOrderCredit").Saves<int>();
+        sales.MapGet("/orders/{id:long}/revisions", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSalesOrderRevisions(id), ct))
+            .WithName("GetSalesOrderRevisions").Produces<IReadOnlyList<SalesRevisionRow>>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/orders/{id:long}/revisions/{revision:int}", async (long id, short revision, ISender sender, CancellationToken ct) =>
+                Results.Content(await sender.Send(new GetSalesOrderRevisionSnapshot(id, revision), ct).ConfigureAwait(false), "application/json"))
+            .WithName("GetSalesOrderRevisionSnapshot").Produces(StatusCodes.Status200OK, contentType: "application/json")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
     private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder.Saves<SalesSaved>();
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder

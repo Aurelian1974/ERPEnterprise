@@ -1,0 +1,63 @@
+CREATE OR ALTER PROCEDURE sales.usp_SalesDocument_Source
+    @CompanyId    int,
+    @DocumentType tinyint,
+    @Mode         tinyint,
+    @Ids          nvarchar(max) = NULL,
+    @Statuses     nvarchar(max) = NULL,
+    @PartnerId    int = NULL,
+    @WarehouseId  int = NULL,
+    @CurrencyCode char(3) = NULL
+AS
+BEGIN
+    -- Oferta (@DocumentType 1) si comanda (2) ca documente sursa pentru legaturi (02.03, V3 4.4; ILinkableDocumentSource din Nucleu 3.6.2). @Mode 1:
+    -- documentele numerotate cu linii de articol (starile din @Statuses, clientul, gestiunea si moneda ca filtre); @Mode 2: liniile de articol ale
+    -- documentelor din @Ids (JSON), doar din firma data, cu cantitatea de baza (oferta acceptata: cantitatea acceptata; comanda: fara restul inchis manual);
+    -- @Mode 3: cate documente folosesc o tranzactie (@Ids = identificatorul tranzactiei).
+    SET NOCOUNT ON;
+
+    IF @DocumentType = 1
+    BEGIN
+        IF @Mode = 1
+            SELECT q.Id AS DocumentId, q.Number, q.DocDate, q.[Status], q.PartnerId, p.Name AS PartnerName, q.CurrencyCode
+            FROM sales.SalesQuote AS q JOIN core.Partner AS p ON p.Id = q.PartnerId
+            WHERE q.CompanyId = @CompanyId AND q.Number IS NOT NULL
+              AND (@Statuses IS NULL OR q.[Status] IN (SELECT TRY_CAST([value] AS tinyint) FROM OPENJSON(@Statuses)))
+              AND (@PartnerId IS NULL OR q.PartnerId = @PartnerId) AND (@WarehouseId IS NULL OR q.WarehouseId = @WarehouseId)
+              AND (@CurrencyCode IS NULL OR q.CurrencyCode = @CurrencyCode)
+            ORDER BY q.DocDate DESC, q.Id DESC;
+        ELSE IF @Mode = 2
+            SELECT q.Id AS DocumentId, l.Id AS LineId, q.[Status] AS DocumentStatus,
+                   CAST(CASE WHEN l.AcceptedQty IS NOT NULL AND l.Qty > 0 THEN l.AcceptedQty * l.QtyBase / l.Qty ELSE l.QtyBase END AS decimal(19,6)) AS Qty,
+                   v.Code + N' · ' + v.Name AS Label, u.Code AS Unit
+            FROM sales.SalesQuote AS q
+            JOIN sales.SalesQuoteLine AS l ON l.QuoteId = q.Id AND l.LineKind = 1
+            JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+            JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
+            WHERE q.CompanyId = @CompanyId AND q.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@Ids))
+            ORDER BY q.Id, l.[LineNo];
+        ELSE
+            SELECT COUNT(*) AS Total FROM sales.SalesQuote WHERE TransactionTypeId = TRY_CAST(@Ids AS int);
+        RETURN;
+    END;
+
+    IF @Mode = 1
+        SELECT o.Id AS DocumentId, o.Number, o.DocDate, o.[Status], o.PartnerId, p.Name AS PartnerName, o.CurrencyCode
+        FROM sales.SalesOrder AS o JOIN core.Partner AS p ON p.Id = o.PartnerId
+        WHERE o.CompanyId = @CompanyId AND o.Number IS NOT NULL
+          AND (@Statuses IS NULL OR o.[Status] IN (SELECT TRY_CAST([value] AS tinyint) FROM OPENJSON(@Statuses)))
+          AND (@PartnerId IS NULL OR o.PartnerId = @PartnerId) AND (@WarehouseId IS NULL OR o.WarehouseId = @WarehouseId)
+          AND (@CurrencyCode IS NULL OR o.CurrencyCode = @CurrencyCode)
+          AND EXISTS (SELECT 1 FROM sales.SalesOrderLine AS l WHERE l.SalesOrderId = o.Id AND l.LineKind = 1 AND l.ClosedQtyBase < l.QtyBase)
+        ORDER BY o.DocDate DESC, o.Id DESC;
+    ELSE IF @Mode = 2
+        SELECT o.Id AS DocumentId, l.Id AS LineId, o.[Status] AS DocumentStatus, l.QtyBase - l.ClosedQtyBase AS Qty, v.Code + N' · ' + v.Name AS Label,
+               u.Code AS Unit
+        FROM sales.SalesOrder AS o
+        JOIN sales.SalesOrderLine AS l ON l.SalesOrderId = o.Id AND l.LineKind = 1
+        JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+        JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
+        WHERE o.CompanyId = @CompanyId AND o.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@Ids))
+        ORDER BY o.Id, l.[LineNo];
+    ELSE
+        SELECT COUNT(*) AS Total FROM sales.SalesOrder WHERE TransactionTypeId = TRY_CAST(@Ids AS int);
+END;
