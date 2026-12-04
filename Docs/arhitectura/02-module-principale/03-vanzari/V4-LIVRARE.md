@@ -581,5 +581,19 @@ Criteriile V4-A4, V4-A5, V4-A6 și V4-A11 sunt critice: ele decid ieșirea corec
 - **Avizele nefacturate** (`GET /delivery-notes/uninvoiced`): vechimea, termenul legal și alerta după `UninvoicedDeliveryAlertDays`.
 - **Setările livrării**: `GET/PUT /api/sales/delivery-settings`.
 - **Drepturi noi**: `Sales.DeliveryNote.Confirm`, `Sales.DeliveryOrder.View`, `.Edit`, `.Release`, `.Pick`, `Sales.DeliveryPlan.Manage`, `Sales.ETransport.Manage`, `Sales.Consignment.Manage`. `SEF_DEPOZIT` le are pe toate; `GESTIONAR` are consultarea și pregătirea dispoziției; `OPERATOR_FACTURARE` confirmarea; `CONTABIL_CLIENTI` e-Transport; `AUDITOR` consultarea.
-- **Amânate**: livrarea proporțională a bonusului (V4-A10) și contractele WMS/TMS; ecranele vin în V4.3.
+- **Amânate**: livrarea proporțională a bonusului (V4-A10) și contractele WMS/TMS; ecranele au venit în V4.3.
 - **Teste**: `DeliveryLogisticsIntegrationTests` (V4-A1, A2, A3, A8 refuzul la confirmare, A9, A12, A13) și `ETransportEvaluatorTests` (V4-A6, regulile).
+
+### V4.3 (04.12.2026) — ecranele
+
+- **Avize** (`/vanzari/avize`, `v4-06`): lista cu starea, UIT-ul, livrat și facturat. „Aviz nou” deschide asistentul de generare (`AV-CV` din comenzi) sau formularul manual (`AV-MAN`, prețul din lista clientului) și cel de consignație (`AV-CSG`, gestiunea „La terți” a clientului, fără valori de vânzare).
+- **Avizul** (`/vanzari/avize/:id`, `v4-03`, `v4-05`, `v4-07`): antetul, liniile cu loturile, datele de transport, plecarea, confirmarea livrării cu cantitățile primite și motivul diferenței, stornarea pe linii, cardul e-Transport (declarațiile, „Cere UIT”, UIT-ul introdus manual) și legăturile.
+- **Dispoziții** (`/vanzari/dispozitii`, `v4-02`, `v4-04`): lista și dispoziția cu lansarea, retragerea, anularea, redeschiderea, data planificată, pregătirea pe loturi (cantitatea propusă implicit; lipsa cere motiv, surplusul e refuzat), încheierea pregătirii și generarea avizelor `AV-DL`.
+- **Planuri de livrare** (`/vanzari/livrari`, `v4-01`): perioada, planul cu vehiculul, avizele și dispozițiile neplanificate, încărcarea față de capacitate, opririle, încărcarea, plecarea (avertizarea pentru avizele fără UIT valabil) și încheierea.
+- **Consignație** (`/vanzari/consignatie`, `v4-08`): locul de la client, stocul (trimis, raportat, disponibil), raportul de consum introdus direct pe stoc, rapoartele și avizele de consignație; raportul se validează sau se șterge din pagina lui.
+- **Avize nefacturate** (`/vanzari/avize/nefacturate`, `v4-09`): pe client, cu vechimea, termenul legal și alerta (galben peste zilele de alertă, roșu pentru luna trecută).
+- **Configurare › Vânzări › Livrare** (`v4-10`): setările firmei, regulile e-Transport și vehiculele.
+- **Comanda**: butoanele „Aviz din comandă” (`AV-CV` din restul liber) și „Dispoziție de livrare” (`DL-CV`), pentru comanda confirmată fără blocaje.
+- **Corecții la server** (commitul anterior): tipurile avizului de vânzare au prefixul `Sales` în OpenAPI, ca să nu se suprapună cu avizul furnizorului; stocul la client arată și articolele trimise încă neraportate (`usp_Consignment_Variants`); testele SQL golesc registrul simulat de stoc la fiecare test.
+- **Amânate**: modificarea avizului în ciornă din ecran (avizul generat se validează sau se șterge), încărcarea avizului semnat la confirmare (`PodAttachmentId`), tipărirea PDF a avizului și a listei de pregătire, terminalul de pregătire.
+- **Teste**: `delivery.test.ts` (restul liber, stornarea, confirmarea, pregătirea, încărcarea, nefacturatele, raportul de consum, avizul manual, regula e-Transport).

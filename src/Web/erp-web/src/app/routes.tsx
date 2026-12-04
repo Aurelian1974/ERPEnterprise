@@ -107,6 +107,10 @@ import { PriceChangesPage } from '../sales/PriceChangesPage';
 import { PriceListsPage } from '../sales/PriceListsPage';
 import { PriceQuotePage } from '../sales/PriceQuotePage';
 import { SalesApprovalsPage } from '../sales/ApprovalsPage';
+import { ConsignmentPage, ConsignmentReportPage } from '../sales/ConsignmentPage';
+import { DeliveryNotePage as SalesDeliveryNotePage, DeliveryNotesPage as SalesDeliveryNotesPage, NewDeliveryNotePage as NewSalesDeliveryNotePage, UninvoicedNotesPage } from '../sales/DeliveryNotesPages';
+import { DeliveryOrderPage, DeliveryOrdersPage } from '../sales/DeliveryOrdersPages';
+import { DeliveryPlanPage, DeliveryPlansPage, EditDeliveryPlanPage, NewDeliveryPlanPage } from '../sales/DeliveryPlansPages';
 import { OrderImportPage, OrderImportsPage } from '../sales/OrderImportPages';
 import { ConfirmSalesOrderPage, EditSalesOrderPage, NewSalesOrderPage, ReviseSalesOrderPage, SalesOrderPage, SalesOrdersPage } from '../sales/OrdersPages';
 import { EditProformaPage, NewProformaPage, ProformaPage, ProformasPage } from '../sales/ProformasPages';
@@ -312,6 +316,19 @@ export const routes = [
       { path: 'vanzari/import-comenzi', element: <OrderImportsPage /> },
       { path: 'vanzari/import-comenzi/:id', element: <OrderImportPage /> },
       { path: 'admin/config/vanzari-documente', element: <ConfigPage /> },
+      { path: 'admin/config/vanzari-livrare', element: <ConfigPage /> },
+      { path: 'vanzari/avize', element: <SalesDeliveryNotesPage /> },
+      { path: 'vanzari/avize/nou', element: <NewSalesDeliveryNotePage /> },
+      { path: 'vanzari/avize/nefacturate', element: <UninvoicedNotesPage /> },
+      { path: 'vanzari/avize/:id', element: <SalesDeliveryNotePage /> },
+      { path: 'vanzari/dispozitii', element: <DeliveryOrdersPage /> },
+      { path: 'vanzari/dispozitii/:id', element: <DeliveryOrderPage /> },
+      { path: 'vanzari/livrari', element: <DeliveryPlansPage /> },
+      { path: 'vanzari/livrari/nou', element: <NewDeliveryPlanPage /> },
+      { path: 'vanzari/livrari/:id', element: <DeliveryPlanPage /> },
+      { path: 'vanzari/livrari/:id/editeaza', element: <EditDeliveryPlanPage /> },
+      { path: 'vanzari/consignatie', element: <ConsignmentPage /> },
+      { path: 'vanzari/consignatie/rapoarte/:id', element: <ConsignmentReportPage /> },
       { path: 'admin/config', element: <ConfigPage /> },
       { path: 'cont/2fa', element: <TwoFactorPage /> },
       { path: '*', element: <NotFoundPage /> },

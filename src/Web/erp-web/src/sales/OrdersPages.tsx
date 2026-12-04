@@ -9,6 +9,7 @@ import { t, type TextKey } from '../i18n';
 import { useProjected } from '../inventory/reservationsApi';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
 import { ApprovalPanel, ReasonForm, RevisionsPanel, SendForm, TextForm, TotalsRow, useRunner } from './DocumentParts';
+import { deliveryApi, orderPicks, transactionFor } from './deliveryApi';
 import { DocumentForm } from './DocumentForm';
 import {
   DocType, LineKind, ORDER_PILL, ORDER_VIEWS, OrderStatus, PROFORMA_PILL, ReasonKind, docLabel, docsApi, draftOfOrder, newDraft, orderSigns, orderStatusKey,
@@ -243,6 +244,16 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
           )}
           {confirmed && h.advanceHold && can('Sales.Order.ReleaseAdvanceHold') && (
             <button type="button" className="btn" disabled={busy} onClick={() => setAction('release')}>{t('sales.order.releaseAdvance')}</button>
+          )}
+          {confirmed && !h.advanceHold && !h.creditHold && orderPicks(h.id, order.lines).length > 0 && can('Sales.DeliveryNote.Generate') && (
+            <button type="button" className="btn" disabled={busy}
+              onClick={() => void run(async () => deliveryApi.generateNote(await transactionFor('Sales.DeliveryNote', 'AV-CV'), orderPicks(h.id, order.lines)),
+                t('sales.order.noteCreated'), (r) => void navigate(`/vanzari/avize/${r.id}`))}>{t('sales.order.newNote')}</button>
+          )}
+          {confirmed && !h.advanceHold && !h.creditHold && orderPicks(h.id, order.lines).length > 0 && can('Sales.DeliveryOrder.Generate') && (
+            <button type="button" className="btn" disabled={busy}
+              onClick={() => void run(async () => deliveryApi.generateOrder(await transactionFor('Sales.DeliveryOrder', 'DL-CV'), orderPicks(h.id, order.lines), null, null),
+                t('sales.order.deliveryOrderCreated'), (r) => void navigate(`/vanzari/dispozitii/${r.id}`))}>{t('sales.order.newDeliveryOrder')}</button>
           )}
           {confirmed && rest && can('Sales.Order.CloseLine') && (
             <button type="button" className="btn" disabled={busy} onClick={() => { setCloseLine(null); setAction('close'); }}>{t('sales.order.closeRest')}</button>
