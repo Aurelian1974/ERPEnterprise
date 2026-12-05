@@ -15,7 +15,7 @@ Console.OutputEncoding = Encoding.UTF8;
 var options = DevOptions.Parse(args);
 if (options is null)
 {
-    Console.Error.WriteLine("Utilizare: Erp.DevDatabase --server <server> --database <bază> --repo <rădăcina depozitului> [--instance DEV] [--create-admin] [--e2e-user e2e.<nume> --password-file <fișier> [--e2e-role STANDARD|ADMIN]] [--sample-data <script>] [--dev-smtp <server:port>]");
+    Console.Error.WriteLine("Utilizare: Erp.DevDatabase --server <server> --database <bază> --repo <rădăcina depozitului> [--instance DEV] [--create-admin] [--e2e-user e2e.<nume> --password-file <fișier> [--e2e-role STANDARD|ADMIN]] [--sample-data <script>] [--dev-smtp <server:port>] [--dev-anaf <adresa simulatorului>]");
     return 3;
 }
 
@@ -104,6 +104,21 @@ try
         log.Information("SMTP-ul de dezvoltare: {Host}:{Port}, fără autentificare.", host, port);
     }
 
+    if (options.DevAnaf is { } anafUrl)
+    {
+        // Simulatorul ANAF (WireMock in Docker, build/test-e2e.ps1) in locul serviciului real de verificare a contribuabililor.
+        await using var database = new SqlConnection(connection.ConnectionString);
+        await database.OpenAsync(ct);
+        await using var command = new SqlCommand("""
+            DELETE FROM core.Setting WHERE Scope = 'Installation' AND [Key] = 'Anaf.VatRegistryUrl';
+            INSERT INTO core.Setting (Scope, ScopeId, [Key], Value, CreatedBy)
+            VALUES ('Installation', NULL, 'Anaf.VatRegistryUrl', @Value, (SELECT MIN(Id) FROM core.[User]));
+            """, database);
+        command.Parameters.AddWithValue("@Value", anafUrl);
+        await command.ExecuteNonQueryAsync(ct);
+        log.Information("Serviciul ANAF de dezvoltare: {Url}.", anafUrl);
+    }
+
     if (exitCode != 0)
     {
         log.Error("Baza de dezvoltare {Database} are structura la zi, dar fără datele demonstrative: {Error}", options.Database, result.SampleDataError);
@@ -171,7 +186,7 @@ static async Task ResetE2EUserAsync(SqlConnection database, string userName, str
 }
 
 internal sealed record DevOptions(string Server, string Database, string Repo, string Instance, bool CreateAdmin, string? E2EUser, string? PasswordFile,
-    string E2ERole, string? SampleData, string? DevSmtp = null)
+    string E2ERole, string? SampleData, string? DevSmtp = null, string? DevAnaf = null)
 {
     public static DevOptions? Parse(string[] args)
     {
@@ -193,6 +208,13 @@ internal sealed record DevOptions(string Server, string Database, string Repo, s
             return null;
         }
 
+        // Doar un simulator local (http://localhost:<port>/...): baza de dezvoltare nu se indreapta spre alt server.
+        var devAnaf = Value("--dev-anaf");
+        if (devAnaf is not null && !System.Text.RegularExpressions.Regex.IsMatch(devAnaf, "^http://localhost:[0-9]{1,5}/[A-Za-z0-9/._-]+$"))
+        {
+            return null;
+        }
+
         if (e2eUser is not null && (passwordFile is null || !System.Text.RegularExpressions.Regex.IsMatch(e2eUser, "^e2e\\.[a-z0-9.]+$")
             || e2eRole is not ("STANDARD" or "ADMIN")))
         {
@@ -202,6 +224,6 @@ internal sealed record DevOptions(string Server, string Database, string Repo, s
         return server is null || database is null || repo is null
             ? null
             : new DevOptions(server, database, repo, Value("--instance") ?? "DEV", args.Contains("--create-admin"), e2eUser, passwordFile, e2eRole, Value("--sample-data"),
-                devSmtp);
+                devSmtp, devAnaf);
     }
 }

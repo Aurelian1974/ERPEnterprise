@@ -5,10 +5,11 @@
     pe portul 7190. Baza de dezvoltare (Valeria/ERP_DEV) nu se atinge.
 
 .DESCRIPTION
-    1. Porneste containerele erp-e2e-sql (SQL Server 2025 CU11, SQL_Latin1_General_CP1_CS_AS, portul 14330) si erp-e2e-mail (Mailpit: SMTP 1025,
-       interfata si API http://localhost:8025).
+    1. Porneste containerele erp-e2e-sql (SQL Server 2025 CU11, SQL_Latin1_General_CP1_CS_AS, portul 14330), erp-e2e-mail (Mailpit: SMTP 1025,
+       interfata si API http://localhost:8025) si erp-e2e-anaf (simulatorul ANAF, WireMock pe http://localhost:8090, cu raspunsurile din
+       build/e2e-sim/anaf/mappings: serviciul v9 de verificare a contribuabililor raspunde pentru orice CUI cu o firma simulata).
     2. Creeaza baza ERP_DEV_E2E (numele ERP_DEV* e cerut de datele demonstrative) cu src/Tools/Erp.DevDatabase (aceeasi sincronizare ca Erp.Host in Development), incarca datele demonstrative si
-       indreapta SMTP-ul instalarii spre Mailpit.
+       indreapta SMTP-ul instalarii spre Mailpit si serviciul ANAF spre simulator.
     3. Construieste interfata (npm run build, in wwwroot) si solutia, apoi porneste Erp.Host (https://localhost:7190) si Erp.Worker cu baza ERP_E2E.
        Conexiunea foloseste loginul SQL al containerului (ERP_DEV_SQL_PASSWORD), care exista doar in build-ul Debug.
     4. Ruleaza Playwright cu ERP_E2E_BASE_URL, ERP_E2E_SQL_SERVER, ERP_E2E_DATABASE si ERP_E2E_MAILPIT_URL; utilizatorii E2E se reseteaza in global-setup.
@@ -39,6 +40,8 @@ New-Item -ItemType Directory -Force $logs | Out-Null
 
 $sqlName = 'erp-e2e-sql'
 $mailName = 'erp-e2e-mail'
+$anafName = 'erp-e2e-anaf'
+$anafPort = 8090
 $sqlPort = 14330
 $hostUrl = 'https://localhost:7190'
 $database = 'ERP_DEV_E2E'
@@ -47,7 +50,7 @@ $image = 'mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-22.04'
 $password = 'E2e!' + [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(12))
 
 function Remove-Environment {
-    foreach ($name in $sqlName, $mailName) { docker rm -f $name 2>$null | Out-Null }
+    foreach ($name in $sqlName, $mailName, $anafName) { docker rm -f $name 2>$null | Out-Null }
 }
 
 function Stop-Processes([Diagnostics.Process[]] $Processes) {
@@ -62,12 +65,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Docker nu ruleaza (porniti Docker Desktop, cu 
 if (Get-NetTCPConnection -LocalPort 7190 -State Listen -ErrorAction SilentlyContinue) { throw 'Portul 7190 e ocupat (un mediu e2e ramas? ./build/test-e2e.ps1 il curata la pornire doar pentru containere).' }
 
 Remove-Environment
-Write-Host 'Pornesc SQL Server si Mailpit...' -ForegroundColor Cyan
+Write-Host 'Pornesc SQL Server, Mailpit si simulatorul ANAF...' -ForegroundColor Cyan
 docker run -d --name $sqlName -p "${sqlPort}:1433" -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$password" -e MSSQL_COLLATION=SQL_Latin1_General_CP1_CS_AS `
     -e MSSQL_AGENT_ENABLED=true $image | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Containerul SQL Server nu a pornit.' }
 docker run -d --name $mailName -p 1025:1025 -p 8025:8025 axllent/mailpit | Out-Null
 if ($LASTEXITCODE -ne 0) { Remove-Environment; throw 'Containerul Mailpit nu a pornit.' }
+docker run -d --name $anafName -p "${anafPort}:8080" -v "$(Join-Path $PSScriptRoot 'e2e-sim/anaf'):/home/wiremock:ro" wiremock/wiremock:3.13.2 --disable-banner | Out-Null
+if ($LASTEXITCODE -ne 0) { Remove-Environment; throw 'Containerul simulatorului ANAF nu a pornit.' }
 
 $processes = @()
 $failed = $true
@@ -98,7 +103,8 @@ try {
 
     Write-Host "Creez baza $database cu datele demonstrative..." -ForegroundColor Cyan
     dotnet run --project (Join-Path $root 'src/Tools/Erp.DevDatabase/Erp.DevDatabase.csproj') -- --server $server --database $database --instance DEV `
-        --repo $root --sample-data (Join-Path $PSScriptRoot 'dev-sample-data.sql') --dev-smtp localhost:1025 *> (Join-Path $logs 'database.log')
+        --repo $root --sample-data (Join-Path $PSScriptRoot 'dev-sample-data.sql') --dev-smtp localhost:1025 `
+        --dev-anaf "http://localhost:$anafPort/api/PlatitorTvaRest/v9/tva" *> (Join-Path $logs 'database.log')
     if ($LASTEXITCODE -ne 0) { throw "Baza $database nu s-a creat (cod $LASTEXITCODE); vezi artifacts/test-e2e/database.log." }
 
     # Host-ul si Worker-ul cu baza din container; fara sincronizarea automata a bazei (e deja la zi) si fara profilul de lansare (portul 7180).
@@ -121,12 +127,13 @@ try {
         try { $up = (Invoke-WebRequest "$hostUrl/health" -SkipCertificateCheck -TimeoutSec 2 -ErrorAction Stop).StatusCode -eq 200 } catch { }
     }
     if (-not $up) { throw "Erp.Host nu raspunde pe $hostUrl in 90 s; vezi artifacts/test-e2e/Host.log." }
-    Write-Host "Mediul e2e e gata: $hostUrl, Mailpit http://localhost:8025" -ForegroundColor Green
+    Write-Host "Mediul e2e e gata: $hostUrl, Mailpit http://localhost:8025, simulatorul ANAF http://localhost:$anafPort" -ForegroundColor Green
 
     $env:ERP_E2E_BASE_URL = $hostUrl
     $env:ERP_E2E_SQL_SERVER = $server
     $env:ERP_E2E_DATABASE = $database
     $env:ERP_E2E_MAILPIT_URL = 'http://localhost:8025'
+    $env:ERP_E2E_ANAF_SIMULATOR = '1'
     Push-Location $web
     try {
         npx playwright test @Spec --reporter=list
@@ -137,13 +144,14 @@ try {
 finally {
     if ($Keep) {
         Write-Host "Raman pornite: $hostUrl (PID $(($processes | ForEach-Object Id) -join ', ')), SQL localhost,$sqlPort (sa), Mailpit http://localhost:8025." -ForegroundColor Yellow
-        Write-Host "Oprire: docker rm -f $sqlName $mailName; Stop-Process $(($processes | ForEach-Object Id) -join ',')" -ForegroundColor Yellow
+        Write-Host "Oprire: docker rm -f $sqlName $mailName $anafName; Stop-Process $(($processes | ForEach-Object Id) -join ',')" -ForegroundColor Yellow
     }
     else {
         Stop-Processes $processes
         Remove-Environment
     }
-    foreach ($name in 'ERP_DEV_SQL_PASSWORD', 'ERP_DEV_SQL_USER', 'Database__Server', 'Database__Name', 'DevDatabase__AutoSync', 'ASPNETCORE_URLS') {
+    foreach ($name in 'ERP_DEV_SQL_PASSWORD', 'ERP_DEV_SQL_USER', 'Database__Server', 'Database__Name', 'DevDatabase__AutoSync', 'ASPNETCORE_URLS',
+        'ERP_E2E_BASE_URL', 'ERP_E2E_SQL_SERVER', 'ERP_E2E_DATABASE', 'ERP_E2E_MAILPIT_URL', 'ERP_E2E_ANAF_SIMULATOR') {
         Remove-Item "env:$name" -ErrorAction SilentlyContinue
     }
 }

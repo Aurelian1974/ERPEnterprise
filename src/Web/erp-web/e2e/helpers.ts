@@ -53,6 +53,9 @@ export function newFiscalCode(): string {
   return body + String(((sum * 10) % 11) % 10);
 }
 
+/** Simulatorul ANAF al mediului e2e din Docker (build/test-e2e.ps1, WireMock); fara el, testele care interogheaza ANAF se sar. */
+export const anafSimulator = process.env.ERP_E2E_ANAF_SIMULATOR === '1';
+
 /** Mailpit-ul mediului e2e din Docker (build/test-e2e.ps1); fara el (baza de dezvoltare), verificarea emailurilor se sare. */
 export const mailpitUrl = process.env.ERP_E2E_MAILPIT_URL;
 

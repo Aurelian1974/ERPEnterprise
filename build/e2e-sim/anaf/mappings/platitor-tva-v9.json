@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/api/PlatitorTvaRest/v9/tva"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json; charset=utf-8" },
+    "transformers": ["response-template"],
+    "body": "{\"found\":[{\"date_generale\":{\"data\":\"{{jsonPath request.body '$[0].data'}}\",\"cui\":{{jsonPath request.body '$[0].cui'}},\"denumire\":\"SIMULAT ANAF {{jsonPath request.body '$[0].cui'}} SRL\",\"adresa\":\"MUNICIPIUL CLUJ-NAPOCA, STR. SIMULATORULUI, NR.7\",\"telefon\":\"0264000000\",\"fax\":\"\",\"codPostal\":\"400001\",\"act\":\"\",\"stare_inregistrare\":\"INREGISTRAT din data 01.03.2015\",\"data_inreg_Reg_RO_e_Factura\":\"2024-01-01\",\"organFiscalCompetent\":\"Administraţia Judeţeană a Finanţelor Publice Cluj\",\"forma_de_proprietate\":\"PROPR.PRIVATA-CAPITAL PRIVAT AUTOHTON\",\"forma_organizare\":\"PERSOANA JURIDICA\",\"forma_juridica\":\"SOCIETATE CU RĂSPUNDERE LIMITATĂ\",\"statusRO_e_Factura\":true,\"data_inregistrare\":\"2015-03-01\",\"cod_CAEN\":\"4690\",\"iban\":\"\",\"nrRegCom\":\"J12/700/2015\"},\"inregistrare_scop_Tva\":{\"scpTVA\":true,\"perioade_TVA\":[{\"data_inceput_ScpTVA\":\"2015-03-01\",\"data_sfarsit_ScpTVA\":\"\",\"data_anul_imp_ScpTVA\":\"\",\"mesaj_ScpTVA\":\"\"}]},\"inregistrare_RTVAI\":{\"dataSfarsitTvaInc\":\"\",\"dataInceputTvaInc\":\"\",\"tipActTvaInc\":\"\",\"statusTvaIncasare\":false,\"dataActualizareTvaInc\":\"\",\"dataPublicareTvaInc\":\"\"},\"stare_inactiv\":{\"dataInactivare\":\"\",\"dataReactivare\":\"\",\"dataPublicare\":\"\",\"dataRadiere\":\"\",\"statusInactivi\":false},\"inregistrare_SplitTVA\":{\"dataInceputSplitTVA\":\"\",\"dataAnulareSplitTVA\":\"\",\"statusSplitTVA\":false},\"adresa_sediu_social\":{\"sdenumire_Localitate\":\"Mun. Cluj-Napoca\",\"stara\":\"\",\"sdenumire_Judet\":\"CLUJ\",\"scod_Judet\":\"12\",\"scod_JudetAuto\":\"CJ\",\"sdetalii_Adresa\":\"\",\"scod_Postal\":\"400001\",\"sdenumire_Strada\":\"Str. Simulatorului\",\"snumar_Strada\":\"7\",\"scod_Localitate\":\"1\"},\"adresa_domiciliu_fiscal\":{\"dtara\":\"\",\"dcod_Postal\":\"400001\",\"ddenumire_Localitate\":\"Mun. Cluj-Napoca\",\"ddenumire_Strada\":\"Str. Simulatorului\",\"dnumar_Strada\":\"7\",\"dcod_Localitate\":\"1\",\"ddenumire_Judet\":\"CLUJ\",\"dcod_Judet\":\"12\",\"dcod_JudetAuto\":\"CJ\",\"ddetalii_Adresa\":\"\"}}],\"notFound\":[]}"
+  }
+}
