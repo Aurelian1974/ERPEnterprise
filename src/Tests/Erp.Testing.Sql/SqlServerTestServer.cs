@@ -72,6 +72,13 @@ public class SqlServerTestServer
             return;
         }
 
+        // Containerul nu a pornit (Docker oprit si fara ERP_TEST_SQL_SERVER): nu e nimic de curatat; eroarea reala e cea de la pornire,
+        // nu una de conexiune fara parola aici.
+        if (externalServer is null)
+        {
+            return;
+        }
+
         // Pe un server existent backup-ul sablonului nu ramane in urma (xp_delete_file sterge doar backup-uri).
         if (template is { } done)
         {
