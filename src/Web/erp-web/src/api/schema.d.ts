@@ -12581,6 +12581,278 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReturns"];
+        put?: never;
+        post: operations["CreateReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/returns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReturn"];
+        put: operations["UpdateReturn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/returns/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApproveReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/returns/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/returns/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReceiveReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/returns/{id}/disposition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordReturnDisposition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/returns/{id}/credit-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateCreditFromReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/return-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReturnSettings"];
+        put: operations["SaveReturnSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/return-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReturnPolicies"];
+        put?: never;
+        post: operations["CreateReturnPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/return-policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateReturnPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateInvoiceReversal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/{id}/price-difference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreatePriceDifferenceCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/{id}/reverse-and-reinvoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseAndReinvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/{id}/reinvoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReinvoiceReversed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/credit-notes/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateValueCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/credit-notes/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SubmitCreditForApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/credit-notes/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DecideCreditApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/invoices/{id}/e-invoice/xml": {
         parameters: {
             query?: never;
@@ -13717,6 +13989,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ApproveReturn: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ApproverKind: number;
         ApproveStockDocument: {
             /** Format: int32 */
@@ -14578,6 +14856,12 @@ export interface components {
             /** Format: int64 */
             id: number;
             reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CancelReturn: {
+            /** Format: int64 */
+            id: number;
             /** Format: byte */
             rowVersion: string;
         };
@@ -16038,6 +16322,12 @@ export interface components {
             /** Format: date */
             accountingDate?: string;
         };
+        CreateCreditFromReturn: {
+            /** Format: int64 */
+            returnId: number;
+            /** Format: date */
+            docDate?: null | string;
+        };
         CreateDepreciationProposal: {
             /** Format: int32 */
             warehouseId: number;
@@ -16054,6 +16344,16 @@ export interface components {
              * @default 1
              */
             vatPeriodicity: number;
+        };
+        CreateInvoiceReversal: {
+            /** Format: int64 */
+            invoiceId: number;
+            /** Format: int32 */
+            reasonId: number;
+            reasonNote: null | string;
+            lines?: null | components["schemas"]["CreditLineInput"][];
+            /** Format: date */
+            docDate?: null | string;
         };
         CreateManualReservation: {
             /** Format: int32 */
@@ -16127,6 +16427,16 @@ export interface components {
             validTo: null | string;
             lines: components["schemas"]["PostingModelLineInput"][];
         };
+        CreatePriceDifferenceCredit: {
+            /** Format: int64 */
+            invoiceId: number;
+            /** Format: int32 */
+            reasonId: number;
+            reasonNote: null | string;
+            lines: components["schemas"]["PriceDifferenceInput"][];
+            /** Format: date */
+            docDate?: null | string;
+        };
         CreateReceiptFromShipment: {
             /** Format: int32 */
             shipmentId: number;
@@ -16152,12 +16462,40 @@ export interface components {
             /** Format: date */
             periodTo?: null | string;
         };
+        CreateValueCredit: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: double */
+            netAmount: number;
+            /** Format: int32 */
+            reasonId: number;
+            reasonNote: null | string;
+            invoiceIds?: null | number[];
+            /** Format: date */
+            periodFrom?: null | string;
+            /** Format: date */
+            periodTo?: null | string;
+            currencyCode?: null | string;
+            /** Format: date */
+            docDate?: null | string;
+        };
         CreateWriteOffs: {
             items: components["schemas"]["WriteOffInput"][];
             reason: components["schemas"]["WriteOffReason"];
             note?: null | string;
             /** Format: date */
             documentDate?: null | string;
+        };
+        CreditApprovalState: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            status: components["schemas"]["SalesInvoiceStatus"];
+            approvalStatus: null | components["schemas"]["SalesCreditApprovalStatus"];
+            /** Format: uint8 */
+            requiredApprovalLevel: null | number;
+            /** Format: byte */
+            rowVersion: string;
         };
         CreditCheckMode: number;
         CreditCheckPoint: number;
@@ -16187,6 +16525,12 @@ export interface components {
             blockReason: null | string;
         };
         CreditHoldReason: number;
+        CreditLineInput: {
+            /** Format: int64 */
+            invoiceLineId: number;
+            /** Format: double */
+            qtyBase?: null | number;
+        };
         CreditReleaseDto: {
             /** Format: int64 */
             id: number;
@@ -16318,6 +16662,177 @@ export interface components {
             uomToConfirm: boolean;
         };
         CustomerMatchStep: number;
+        CustomerReturnDetail: {
+            header: components["schemas"]["CustomerReturnHeaderDto"];
+            lines: components["schemas"]["CustomerReturnLineDto"][];
+            lots: components["schemas"]["CustomerReturnLotDto"][];
+        };
+        CustomerReturnHeaderDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            deliveryPointId: null | number;
+            /** Format: int64 */
+            deliveryNoteId: null | number;
+            deliveryNoteNumber: null | string;
+            /** Format: date */
+            deliveryNoteDate: null | string;
+            /** Format: date-time */
+            deliveredAt: null | string;
+            customerDocRef: null | string;
+            /** Format: date */
+            customerDocDate: null | string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            targetWarehouseId: null | number;
+            /** Format: int32 */
+            depotId: null | number;
+            /** Format: int32 */
+            reasonId: number;
+            reasonCode: string;
+            reasonName: string;
+            reasonNote: null | string;
+            complaintRef: null | string;
+            requiresPickup: boolean;
+            /** Format: int32 */
+            returnPolicyId: null | number;
+            policyOverride: boolean;
+            currencyCode: string;
+            qualityCheck: boolean;
+            status: components["schemas"]["CustomerReturnStatus"];
+            /** Format: date-time */
+            approvedAt: null | string;
+            /** Format: date */
+            approvalValidUntil: null | string;
+            /** Format: date-time */
+            receivedAt: null | string;
+            /** Format: date-time */
+            verifiedAt: null | string;
+            /** Format: date-time */
+            closedAt: null | string;
+            /** Format: int64 */
+            creditNoteId: null | number;
+            creditNoteNumber: null | string;
+            creditNoteStatus: null | components["schemas"]["SalesInvoiceStatus"];
+            /** Format: double */
+            costAmountRon: number;
+            notes: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            createdByName: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CustomerReturnLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNo: number;
+            /** Format: int64 */
+            deliveryNoteLineId: null | number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            isStockable: boolean;
+            /** Format: int32 */
+            uomId: number;
+            uomCode: string;
+            /** Format: double */
+            qtyAnnounced: number;
+            /** Format: double */
+            qtyReceived: number;
+            /** Format: int32 */
+            reasonId: null | number;
+            disposition: components["schemas"]["ReturnDisposition"];
+            /** Format: double */
+            dispositionQty: null | number;
+            dispositionByName: null | string;
+            /** Format: date-time */
+            dispositionAt: null | string;
+            dispositionNote: null | string;
+            /** Format: double */
+            creditQty: number;
+            /** Format: double */
+            uninvoicedQty: number;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            discountPct: number;
+            /** Format: int32 */
+            vatRateId: number;
+            /** Format: double */
+            vatPercent: number;
+            /** Format: double */
+            unitCostRon: null | number;
+            /** Format: double */
+            costAmountRon: null | number;
+        };
+        CustomerReturnLotDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int64 */
+            deliveryNoteLotId: null | number;
+            /** Format: int32 */
+            lotId: null | number;
+            /** Format: int32 */
+            serialId: null | number;
+            lotCode: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: double */
+            unitCostRon: null | number;
+            /** Format: int64 */
+            stockMovementId: null | number;
+        };
+        CustomerReturnRow: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: date */
+            docDate: string;
+            transactionCode: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int64 */
+            deliveryNoteId: null | number;
+            deliveryNoteNumber: null | string;
+            reasonName: string;
+            status: components["schemas"]["CustomerReturnStatus"];
+            /** Format: double */
+            qtyAnnounced: number;
+            /** Format: double */
+            qtyReceived: number;
+            /** Format: int32 */
+            pendingLines: number;
+            /** Format: double */
+            costAmountRon: number;
+            /** Format: date-time */
+            receivedAt: null | string;
+            /** Format: int64 */
+            creditNoteId: null | number;
+            creditNoteNumber: null | string;
+            /** Format: date */
+            approvalValidUntil: null | string;
+        };
+        CustomerReturnStatus: number;
         CustomerTermsDetail: {
             /** Format: int32 */
             partnerId: number;
@@ -16635,6 +17150,14 @@ export interface components {
             openImports: number;
             /** Format: double */
             awardSavingsYtdRon: number;
+        };
+        DecideCreditApproval: {
+            /** Format: int64 */
+            id: number;
+            approve: boolean;
+            comment: null | string;
+            /** Format: byte */
+            rowVersion: string;
         };
         DecideInvoiceDifference: {
             /** Format: int64 */
@@ -22722,6 +23245,14 @@ export interface components {
         PriceChangeStatus: number;
         /** @default 1 */
         PriceDateBasis: number;
+        PriceDifferenceInput: {
+            /** Format: int64 */
+            invoiceLineId: number;
+            /** Format: double */
+            priceDifference: number;
+            /** Format: double */
+            qtyBase?: null | number;
+        };
         PricedLineDto: {
             /** Format: int32 */
             lineKey: number;
@@ -24793,6 +25324,13 @@ export interface components {
             /** Format: double */
             vatAmountRon: number;
         };
+        ReceiveReturn: {
+            /** Format: int64 */
+            id: number;
+            lines: null | components["schemas"]["ReturnReceiptInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
         RecheckCreditHolds: {
             /** Format: int32 */
             partnerId: number;
@@ -24918,6 +25456,13 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        RecordReturnDisposition: {
+            /** Format: int64 */
+            id: number;
+            lines: components["schemas"]["ReturnDispositionInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
         RecordTerminalLines: {
             /** Format: uuid */
             uid: string;
@@ -24982,6 +25527,15 @@ export interface components {
             maturityDate: string;
             note: null | string;
             invoiceIds: number[];
+        };
+        ReinvoiceResult: {
+            /** Format: int64 */
+            creditNoteId: number;
+            creditNoteNumber: null | string;
+            /** Format: int64 */
+            newInvoiceId: number;
+            /** Format: byte */
+            newInvoiceRowVersion: string;
         };
         ReleaseAdvanceHold: {
             /** Format: int64 */
@@ -25358,16 +25912,112 @@ export interface components {
             id?: null | number;
             reason?: null | components["schemas"]["PostingFailureReason"];
         };
+        ReturnDisposition: number;
+        ReturnDispositionInput: {
+            /** Format: int64 */
+            lineId: number;
+            disposition: components["schemas"]["ReturnDisposition"];
+            note?: null | string;
+        };
+        ReturnLineInput: {
+            /** Format: int64 */
+            deliveryNoteLineId: null | number;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: double */
+            qty: number;
+            /** Format: int32 */
+            reasonId?: null | number;
+            /** Format: double */
+            unitPrice?: null | number;
+            /** Format: int32 */
+            vatRateId?: null | number;
+            /** Format: double */
+            unitCostRon?: null | number;
+            lots?: null | components["schemas"]["ReturnLotInput"][];
+        };
+        ReturnLotInput: {
+            /** Format: int64 */
+            deliveryNoteLotId: null | number;
+            /** Format: int32 */
+            lotId: null | number;
+            /** Format: double */
+            qtyBase: number;
+        };
+        ReturnPolicyDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int16 */
+            maxDays: number;
+            requiresApproval: boolean;
+            /** Format: int16 */
+            approvalValidDays: number;
+            /** Format: double */
+            restockingFeePct: number;
+            /** Format: uint8 */
+            creditMode: number;
+            isDefault: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+            reasonIds: number[];
+        };
         ReturnPriceChange: {
             /** Format: int32 */
             id: number;
             /** Format: byte */
             rowVersion: string;
         };
+        ReturnReceiptInput: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: double */
+            qtyReceived: number;
+            lots?: null | components["schemas"]["ReturnReceivedLot"][];
+        };
+        ReturnReceivedLot: {
+            /** Format: int64 */
+            id: number;
+            /** Format: double */
+            qtyBase: number;
+        };
+        ReturnSettingsDto: {
+            returnQualityCheck: boolean;
+            autoCreditOnReturn: boolean;
+            /** Format: int32 */
+            creditNoteSeriesId: null | number;
+            /** Format: int16 */
+            eInvoiceCreditNoteFormat: number;
+            /** Format: int16 */
+            sgrReturnLookbackDays: number;
+            /** Format: uint8 */
+            rebateSettlementDay: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReturnState: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            status: components["schemas"]["CustomerReturnStatus"];
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int64 */
+            creditNoteId?: null | number;
+        };
         ReturnSupplierEvaluation: {
             /** Format: int64 */
             id: number;
             comment: string;
+        };
+        ReverseAndReinvoice: {
+            /** Format: int64 */
+            invoiceId: number;
+            /** Format: int32 */
+            reasonId: number;
+            reasonNote: null | string;
         };
         ReverseBody: {
             lineIds: null | number[];
@@ -25794,6 +26444,8 @@ export interface components {
             /** Format: uint8 */
             level: number;
         };
+        SalesCreditApprovalStatus: number;
+        SalesCreditKind: number;
         SalesDeliveryNoteDetail: {
             header: components["schemas"]["SalesDeliveryNoteHeaderDto"];
             lines: components["schemas"]["SalesDeliveryNoteLineDto"][];
@@ -26240,6 +26892,34 @@ export interface components {
             /** Format: date-time */
             emailedAt?: null | string;
             emailTo?: null | string;
+            /** @default false */
+            isReversal: boolean;
+            creditKind?: null | components["schemas"]["SalesCreditKind"];
+            /** Format: int64 */
+            reversedInvoiceId?: null | number;
+            reversedInvoiceNumber?: null | string;
+            /** Format: int32 */
+            reasonId?: null | number;
+            reasonName?: null | string;
+            reasonNote?: null | string;
+            /** Format: int64 */
+            customerReturnId?: null | number;
+            customerReturnNumber?: null | string;
+            /** Format: date */
+            creditPeriodFrom?: null | string;
+            /** Format: date */
+            creditPeriodTo?: null | string;
+            /** Format: int64 */
+            replacesInvoiceId?: null | number;
+            replacesInvoiceNumber?: null | string;
+            approvalStatus?: null | components["schemas"]["SalesCreditApprovalStatus"];
+            /** Format: uint8 */
+            requiredApprovalLevel?: null | number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            creditedAmount: number;
         };
         SalesInvoiceKind: number;
         SalesInvoiceLineDto: {
@@ -26310,6 +26990,13 @@ export interface components {
             /** Format: int64 */
             advanceInvoiceId?: null | number;
             advanceInvoiceNumber?: null | string;
+            /** Format: int64 */
+            originalInvoiceLineId?: null | number;
+            /** Format: int64 */
+            originalInvoiceId?: null | number;
+            originalInvoiceNumber?: null | string;
+            /** Format: int64 */
+            returnLineId?: null | number;
         };
         SalesInvoiceLineInput: {
             /** Format: int64 */
@@ -26359,6 +27046,12 @@ export interface components {
             eInvoiceStatus: components["schemas"]["SalesEInvoiceStatus"];
             /** Format: date */
             eInvoiceDeadline: null | string;
+            /** @default false */
+            isReversal: boolean;
+            creditKind?: null | components["schemas"]["SalesCreditKind"];
+            approvalStatus?: null | components["schemas"]["SalesCreditApprovalStatus"];
+            reversedInvoiceNumber?: null | string;
+            reasonName?: null | string;
         };
         SalesInvoiceStatus: number;
         SalesInvoiceVatDto: {
@@ -28960,6 +29653,64 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveReturn: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int64 */
+            deliveryNoteId: null | number;
+            /** Format: int32 */
+            reasonId: number;
+            reasonNote: null | string;
+            customerDocRef: null | string;
+            /** Format: date */
+            customerDocDate: null | string;
+            complaintRef: null | string;
+            requiresPickup: boolean;
+            /** Format: int32 */
+            warehouseId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["ReturnLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveReturnPolicy: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: int16 */
+            maxDays: number;
+            requiresApproval: boolean;
+            /** Format: int16 */
+            approvalValidDays: number;
+            /** Format: double */
+            restockingFeePct: number;
+            /** Format: uint8 */
+            creditMode: number;
+            isDefault: boolean;
+            isActive: boolean;
+            reasonIds: null | number[];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveReturnSettings: {
+            returnQualityCheck: boolean;
+            autoCreditOnReturn: boolean;
+            /** Format: int32 */
+            creditNoteSeriesId: null | number;
+            /** Format: int16 */
+            eInvoiceCreditNoteFormat: number;
+            /** Format: int16 */
+            sgrReturnLookbackDays: number;
+            /** Format: uint8 */
+            rebateSettlementDay: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveRfq: {
             /** Format: int64 */
             id: null | number;
@@ -30775,6 +31526,13 @@ export interface components {
             itemId: number;
             baseUomCode: string;
             onHand: null | string;
+        };
+        SubmitCreditForApproval: {
+            /** Format: int64 */
+            id: number;
+            comment: null | string;
+            /** Format: byte */
+            rowVersion: string;
         };
         SubmitFinancialStatements: {
             /** Format: int32 */
@@ -79811,6 +80569,8 @@ export interface operations {
                 from?: string;
                 to?: string;
                 kind?: components["schemas"]["SalesInvoiceKind"];
+                credit?: boolean;
+                approval?: components["schemas"]["SalesCreditApprovalStatus"];
             };
             header?: never;
             path?: never;
@@ -81302,6 +82062,1157 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingRunSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReturns: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CustomerReturnStatus"];
+                partnerId?: number;
+                search?: string;
+                from?: string;
+                to?: string;
+                pending?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReturnRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReturnDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApproveReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReceiveReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordReturnDisposition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordReturnDisposition"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateCreditFromReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCreditFromReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReturnSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnSettingsDto"];
+                };
+            };
+        };
+    };
+    SaveReturnSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReturnSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReturnPolicies: {
+        parameters: {
+            query?: {
+                partnerId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnPolicyDto"][];
+                };
+            };
+        };
+    };
+    CreateReturnPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReturnPolicy"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateReturnPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReturnPolicy"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateInvoiceReversal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInvoiceReversal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreatePriceDifferenceCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePriceDifferenceCredit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseAndReinvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseAndReinvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReinvoiceResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReinvoiceReversed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateValueCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateValueCredit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitCreditForApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitCreditForApproval"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditApprovalState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DecideCreditApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideCreditApproval"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditApprovalState"];
                 };
             };
             /** @description Bad Request */

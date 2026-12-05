@@ -111,6 +111,8 @@ import { ConsignmentPage, ConsignmentReportPage } from '../sales/ConsignmentPage
 import { DeliveryNotePage as SalesDeliveryNotePage, DeliveryNotesPage as SalesDeliveryNotesPage, NewDeliveryNotePage as NewSalesDeliveryNotePage, UninvoicedNotesPage } from '../sales/DeliveryNotesPages';
 import { DeliveryOrderPage, DeliveryOrdersPage } from '../sales/DeliveryOrdersPages';
 import { InvoicePage as SalesInvoicePage, InvoicesPage as SalesInvoicesPage, NewInvoicePage as NewSalesInvoicePage } from '../sales/InvoicesPages';
+import { CreditNotesPage, PriceDifferencePage, ValueCreditPage } from '../sales/CreditNotesPages';
+import { NewReturnPage as NewSalesReturnPage, ReturnPage as SalesReturnPage, ReturnsPage as SalesReturnsPage } from '../sales/ReturnsPages';
 import { AdvanceInvoicesPage, BillingPlanFormPage, BillingPlanPage, BillingPlansPage, EInvoicesPage, MassInvoicingPage } from '../sales/InvoicingPages';
 import { DeliveryPlanPage, DeliveryPlansPage, EditDeliveryPlanPage, NewDeliveryPlanPage } from '../sales/DeliveryPlansPages';
 import { OrderImportPage, OrderImportsPage } from '../sales/OrderImportPages';
@@ -336,6 +338,13 @@ export const routes = [
       { path: 'vanzari/facturi', element: <SalesInvoicesPage /> },
       { path: 'vanzari/facturi/nou', element: <NewSalesInvoicePage /> },
       { path: 'vanzari/facturi/:id', element: <SalesInvoicePage /> },
+      { path: 'vanzari/facturi/:id/diferenta-pret', element: <PriceDifferencePage /> },
+      { path: 'vanzari/retururi', element: <SalesReturnsPage /> },
+      { path: 'vanzari/retururi/nou', element: <NewSalesReturnPage /> },
+      { path: 'vanzari/retururi/:id', element: <SalesReturnPage /> },
+      { path: 'vanzari/note-credit', element: <CreditNotesPage /> },
+      { path: 'vanzari/note-credit/reducere', element: <ValueCreditPage /> },
+      { path: 'admin/config/vanzari-retururi', element: <ConfigPage /> },
       { path: 'vanzari/facturare-masa', element: <MassInvoicingPage /> },
       { path: 'vanzari/facturi-avans', element: <AdvanceInvoicesPage /> },
       { path: 'vanzari/e-factura', element: <EInvoicesPage /> },

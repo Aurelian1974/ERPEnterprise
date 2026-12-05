@@ -133,6 +133,19 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
         await session.Connection.QuerySingleOrDefaultAsync<ReturnSettings>(Command("sales.usp_Return_Settings", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false) ?? new ReturnSettings(true, true, null, 381);
 
+    public Task<ReturnSettingsDto> GetSettingsFormAsync(int companyId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<ReturnSettingsDto>(Command("sales.usp_ReturnSettings_Get", new { CompanyId = companyId }, ct));
+
+    public Task<Application.SalesSaved> SaveSettingsAsync(int companyId, SaveReturnSettings s, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return session.Connection.QuerySingleAsync<Application.SalesSaved>(Command("sales.usp_ReturnSettings_Save", new
+        {
+            CompanyId = companyId, s.ReturnQualityCheck, s.AutoCreditOnReturn, s.CreditNoteSeriesId, s.EInvoiceCreditNoteFormat, s.SgrReturnLookbackDays,
+            s.RebateSettlementDay, s.RowVersion, UserId = userId,
+        }, ct));
+    }
+
     public async Task<IReadOnlyList<PendingSupplierReturnDto>> GetPendingSupplierReturnsAsync(int companyId, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<PendingSupplierReturnDto>(Command("sales.usp_Return_PendingSupplier", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false)];

@@ -12,6 +12,7 @@ import { useWarehouses } from '../inventory/inventoryApi';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
 import { GenerationWizard } from '../transactions/GenerationWizard';
+import { CreditCard } from './CreditNotesPages';
 import { SendForm, TotalsRow, useRunner } from './DocumentParts';
 import {
   EINV_PILL, EInvStatus, INVOICE_KINDS, INVOICE_PILL, INVOICE_STATUSES, LineSource, cashReceiptPath, eInvStatusKey, invoiceActions, invoiceKindKey, invoiceLabel,
@@ -238,6 +239,7 @@ export function InvoicePage() {
     <Shell title={t('sales.inv.heading', { number: label })} crumb={label}
       sub={<>{h.partnerName} <span className={INVOICE_PILL[h.status] ?? 'pill'}>{t(invoiceStatusKey(h.status))}</span> <span className="pill">{h.transactionCode}</span>
         {' '}<span className="pill info">{t(invoiceKindKey(h.invoiceKind))}</span>
+        {h.isReversal && <> <span className="pill warn">{t('sales.cn.pill')}</span></>}
         {h.eInvoiceStatus !== EInvStatus.notSent && <> <span className={EINV_PILL[h.eInvoiceStatus] ?? 'pill'}>{t(eInvStatusKey(h.eInvoiceStatus))}</span></>}</>}>
       <InvoiceBody key={h.rowVersion} invoice={invoice.data} />
     </Shell>
@@ -293,7 +295,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
               onClick={() => void run(() => invoicesApi.validate(h.id, h.rowVersion), (r) => (r.warnings.length > 0 ? `${t('sales.inv.validated')} ${r.warnings.join(' ')}` : t('sales.inv.validated')))}>
               {t('sales.inv.validate')}</button>
           )}
-          {actions.settle && can('Sales.Invoice.Edit') && (
+          {actions.settle && !h.isReversal && can('Sales.Invoice.Edit') && (
             <button type="button" className="btn" disabled={busy} onClick={() => setSettle(true)}>{t('sales.inv.settle')}</button>
           )}
           {actions.remove && can('Sales.Invoice.Edit') && (
@@ -365,6 +367,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
           )}
         </section>
       </div>
+      <CreditCard invoice={invoice} />
       {h.status !== 1 && <EInvoiceCard invoice={invoice} />}
       <section className="card">
         <h2>{t('sales.doc.tab.trail')}</h2>

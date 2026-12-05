@@ -98,6 +98,58 @@ public interface ICustomerReturnStore
     Task<int> SavePolicyAsync(int companyId, SaveReturnPolicy policy, int userId, CancellationToken ct);
 
     Task<ReturnSettings> GetSettingsAsync(int companyId, CancellationToken ct);
+
+    Task<ReturnSettingsDto> GetSettingsFormAsync(int companyId, CancellationToken ct);
+
+    Task<SalesSaved> SaveSettingsAsync(int companyId, SaveReturnSettings settings, int userId, CancellationToken ct);
+}
+
+/// <summary>Setarile retururilor si ale notelor de credit (V6 3.8), cum le arata ecranul de configurare.</summary>
+public sealed record ReturnSettingsDto(bool ReturnQualityCheck, bool AutoCreditOnReturn, int? CreditNoteSeriesId, short EInvoiceCreditNoteFormat,
+    short SgrReturnLookbackDays, byte RebateSettlementDay, byte[] RowVersion);
+
+[Module(SalesModule.Code)]
+[AuthenticatedUser]
+public sealed record GetReturnSettings : IQuery<ReturnSettingsDto>;
+
+/// <summary>Salveaza setarile retururilor si ale notelor de credit. Valori in afara listelor: 52011; versiune diferita: 52017.</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.SettingsManage)]
+[Audited("Sales.ReturnSettings.Save")]
+public sealed record SaveReturnSettings(bool ReturnQualityCheck, bool AutoCreditOnReturn, int? CreditNoteSeriesId, short EInvoiceCreditNoteFormat,
+    short SgrReturnLookbackDays, byte RebateSettlementDay, byte[] RowVersion) : ICommand<SalesSaved>;
+
+internal sealed class SaveReturnSettingsValidator : AbstractValidator<SaveReturnSettings>
+{
+    public SaveReturnSettingsValidator()
+    {
+        RuleFor(x => x.EInvoiceCreditNoteFormat).Must(v => v is 380 or 381).WithMessage("Formatul e-Factura al notei de credit este 381 sau 380.");
+        RuleFor(x => x.SgrReturnLookbackDays).InclusiveBetween((short)1, (short)3650);
+        RuleFor(x => x.RebateSettlementDay).InclusiveBetween((byte)1, (byte)28);
+        RuleFor(x => x.RowVersion).NotEmpty();
+    }
+}
+
+internal sealed class GetReturnSettingsHandler(Settings.ISalesSettingsStore settings, ICustomerReturnStore store, ICurrentContext context)
+    : IQueryHandler<GetReturnSettings, ReturnSettingsDto>
+{
+    public async Task<ReturnSettingsDto> Handle(GetReturnSettings request, CancellationToken cancellationToken)
+    {
+        await settings.EnsureAsync(context.CompanyId, context.UserId, cancellationToken).ConfigureAwait(false);
+        return await store.GetSettingsFormAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+internal sealed class SaveReturnSettingsHandler(ICustomerReturnStore store, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<SaveReturnSettings, SalesSaved>
+{
+    public async Task<SalesSaved> Handle(SaveReturnSettings request, CancellationToken cancellationToken)
+    {
+        var before = await store.GetSettingsFormAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        var saved = await store.SaveSettingsAsync(context.CompanyId, request, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Sales.SalesSettings", saved.Id, new { Before = before with { RowVersion = [] }, After = request with { RowVersion = [] } });
+        return saved;
+    }
 }
 
 // ---------- Cereri ----------

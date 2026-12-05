@@ -532,3 +532,14 @@ Stare: implementat (backend și API); ecranele sunt pasul V6.2.
 - **Erori**: `52700`–`52712` (retur) și `52720`–`52725` (notă de credit), mapate în `SalesSqlErrors`.
 - **Rămas**: decontul de rabat pe rulaj (V6-A7, `52730`/`52731`) se face la V2.2, odată cu rabatul; ambalajele SGR (3.7, V6-A11, `52740`) nu sunt implementate.
 - **Teste**: `CreditNoteTests` (repartizarea pe cote, restul liniei, politica, UBL 381/380 — V6-A10), `ReturnCreditIntegrationTests` (V6-A1…A6, A8, A9, A12, V1-A7).
+
+### V6.2 (05.12.2026) — ecranele v6-01…v6-08
+
+Stare: implementat, fără v6-06 (decontul de rabat, la V2.2).
+
+- **v6-01, v6-02** (`/vanzari/retururi`): lista cu filtre după stare; returul nou din aviz (`?aviz=`), cu cantitățile limitate la cele livrate; fișa cu autorizarea, recepția, decizia de calitate pe linie și emiterea notei de credit. Acțiunile urmează starea și drepturile (`returnActions`).
+- **v6-03, v6-04**: cardul „Stornare și reduceri” / „Nota de credit” de pe pagina facturii — storno integral, storno cu refacturare, refacturarea facturii stornate, trimiterea la aprobare și decizia; nota afișează factura inițială (din antet sau de pe linii), motivul, returul și perioada.
+- **v6-05** (`/vanzari/facturi/{id}/diferenta-pret`) și reducerea pe valoare (`/vanzari/note-credit/reducere`); valorile afișate sunt orientative, cele salvate se calculează pe server.
+- **v6-07** (`/vanzari/note-credit`): lista notelor de credit, cu filtre după fel și după starea aprobării.
+- **v6-08** (Configurare › Vânzări › Retururi): setările de retur (`sales.usp_ReturnSettings_Get`/`_Save`, `GET/PUT /api/sales/return-settings`) și politicile de retur; plafoanele de aprobare sunt doar afișate.
+- **Teste**: `returns.test.ts` (regulile ecranelor), `e2e/sales-returns.spec.ts` (diferența de preț, storno cu refacturare, retururi și configurare).

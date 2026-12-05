@@ -41,7 +41,7 @@ public static class InvoiceFiles
 
 /// <summary>Construirea PDF-ului facturii si trimiterea lui; folosit de validare (EmailOnValidation), de SendInvoiceEmail si de e-Factura (PDF-ul in UBL).</summary>
 public sealed class InvoiceSender(IInvoiceStore store, IEInvoiceStore einvoices, IInvoicePrinter printer, ISalesDocumentSendStore sends,
-    ICustomerTermsStore terms, ISalesInvoicingSettingsStore settings, IAttachmentStore attachments, IEmailOutbox email, IOutbox outbox,
+    ICustomerTermsStore terms, ISalesSettingsStore salesSettings, ISalesInvoicingSettingsStore settings, IAttachmentStore attachments, IEmailOutbox email, IOutbox outbox,
     ICurrentContext context, TimeProvider time)
 {
     private static readonly CultureInfo Romanian = CultureInfo.GetCultureInfo("ro-RO");
@@ -67,6 +67,8 @@ public sealed class InvoiceSender(IInvoiceStore store, IEInvoiceStore einvoices,
     public async Task<InvoiceState?> SendOnValidationAsync(long id, CancellationToken ct)
     {
         var companyId = context.CompanyId;
+        // O firma fara setari de vanzari inca (evenimentul FirmaModificata neconsumat) le primeste aici, altfel validarea ar cadea cu 500.
+        await salesSettings.EnsureAsync(companyId, context.UserId, ct).ConfigureAwait(false);
         if (!(await settings.GetAsync(companyId, ct).ConfigureAwait(false)).EmailOnValidation)
         {
             return null;

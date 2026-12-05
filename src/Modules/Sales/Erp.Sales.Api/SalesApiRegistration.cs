@@ -444,6 +444,10 @@ public static class SalesApiRegistration
                 sender.Send(body with { ReturnId = id }, ct))
             .WithName("CreateCreditFromReturn").Saves<SalesDocumentSaved>();
 
+        sales.MapGet("/return-settings", (ISender sender, CancellationToken ct) => sender.Send(new GetReturnSettings(), ct))
+            .WithName("GetReturnSettings").Produces<ReturnSettingsDto>();
+        sales.MapPut("/return-settings", (SaveReturnSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveReturnSettings").Saves<SalesSaved>();
         sales.MapGet("/return-policies", (int? partnerId, ISender sender, CancellationToken ct) => sender.Send(new GetReturnPolicies(partnerId), ct))
             .WithName("GetReturnPolicies").Produces<IReadOnlyList<ReturnPolicyDto>>();
         sales.MapPost("/return-policies", (SaveReturnPolicy body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))

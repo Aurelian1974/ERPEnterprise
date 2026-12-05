@@ -109,6 +109,11 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
   - Detaliile sunt în [V6 › Note de implementare](V6-RETURURI-STORNO.md#v61-05122026--returul-de-la-client-notele-de-credit-storno-și-refacturarea).
   - Rămas: decontul de rabat (V6-A7) trece la V2.2; SGR (V6-A11) nu e implementat.
   - Teste: `CreditNoteTests`, `ReturnCreditIntegrationTests`.
+- **V6.2 (05.12.2026)**: implementat. Ecranele v6-01…v6-05, v6-07 și v6-08: lista și fișa returului (recepția, deciziile de calitate, nota de credit), cardul de stornare și de aprobare de pe factură, diferența de preț, reducerea pe valoare, lista notelor de credit, tabul de configurare „Retururi” (setările și politicile de retur; `GET/PUT /api/sales/return-settings`).
+  - Detaliile sunt în [V6 › Note de implementare](V6-RETURURI-STORNO.md#v62-05122026--ecranele-v6-01v6-08).
+  - Rămas: v6-06 (decontul de rabat) trece la V2.2, odată cu rabatul pe rulaj.
+  - Corecție: validarea facturii într-o firmă fără setări de vânzări inițializate cădea cu 500; `InvoiceSender` le asigură acum înainte de citire.
+  - Teste: `returns.test.ts`, `e2e/sales-returns.spec.ts`.
 
 ## 5. Progres
 
@@ -120,6 +125,7 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - [x] V5.6 PDF-ul facturii, e-mailul la validare, încasarea numerar
 - [x] V5.7 Planurile recurente: indexarea, prorata, modificarea, prognoza
 - [x] V6.1 Returul de la client, notele de credit, storno și refacturarea
+- [x] V6.2 Ecranele v6-01…v6-08 (fără v6-06, la V2.2)
 
 ## 6. Decizii luate autonom
 
@@ -200,3 +206,10 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V6.1 | Nivelul de aprobare se calculează la validare și la trimiterea spre aprobare, după utilizatorul care o face | Ciorna poate fi validată direct de cineva cu plafon suficient |
 | V6.1 | Reducerea pe perioadă în valută se acordă doar pe facturi | Baza pe cote a perioadei se calculează în lei |
 | V6.1 | Structura UBL `CreditNote` (381) nu a fost verificată cu validatorul oficial ANAF | Verificarea cere validatorul extern; de făcut înainte de producție |
+| V6.2 | Ecranul v6-06 (decontul de rabat) se face la V2.2 | Decontul nu există fără rabatul pe rulaj (vezi V6.1) |
+| V6.2 | Returul nou din interfață pornește doar din aviz (`RC-AV`); `RC-MAN` rămâne doar prin API | Returul fără sursă cere costul introdus manual; ecranul lui nu e în machete |
+| V6.2 | Nota de credit ia seria implicită a tranzacției; fără selector de serie în ecrane | La fel ca facturile create din alte documente |
+| V6.2 | Plafoanele de aprobare a notelor sunt doar afișate în tabul „Retururi”; se editează în regulile de aprobare existente | O singură sursă pentru regulile de aprobare |
+| V6.2 | Fluxul complet de retur (recepție, decizii, notă) e acoperit de testele SQL, nu de e2e; e2e acoperă notele din factură, listele și configurarea | Scenariul cere un aviz livrat și stoc pregătit; e deja verificat în `ReturnCreditIntegrationTests` |
+| V6.2 | Factura inițială a notei se afișează din antet sau, în lipsa lui, de pe linii | Diferența de preț și returul țin referința pe linie (V6.1), nu în `ReversedInvoiceId` |
+| V6.2 | La validare, setările de vânzări ale firmei se creează dacă lipsesc (`EnsureAsync`) | Eroare 500 pe o firmă al cărei eveniment `FirmaModificata` nu fusese consumat; varianta fără efecte asupra firmelor existente |

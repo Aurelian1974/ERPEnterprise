@@ -185,6 +185,8 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'sales-advances', label: 'menu.salesAdvances', path: '/vanzari/facturi-avans', module: 'Sales', permission: 'Sales.Invoice.View' },
       { id: 'sales-billing-plans', label: 'menu.salesBillingPlans', path: '/vanzari/facturare-recurenta', module: 'Sales', permission: 'Sales.BillingPlan.Manage' },
       { id: 'sales-e-invoices', label: 'menu.salesEInvoices', path: '/vanzari/e-factura', module: 'Sales', permission: 'Sales.EInvoice.View' },
+      { id: 'sales-returns', label: 'menu.salesReturns', path: '/vanzari/retururi', module: 'Sales', permission: 'Sales.Return.View' },
+      { id: 'sales-credit-notes', label: 'menu.salesCreditNotes', path: '/vanzari/note-credit', module: 'Sales', permission: 'Sales.Invoice.View' },
       { id: 'sales-approvals', label: 'menu.salesApprovals', path: '/vanzari/aprobari', module: 'Sales', permission: 'Sales.Approval.Value' },
       { id: 'sales-order-import', label: 'menu.salesOrderImport', path: '/vanzari/import-comenzi', module: 'Sales', permission: 'Sales.Order.Import' },
       { id: 'sales-customers', label: 'menu.salesCustomers', path: '/vanzari/clienti', module: 'Sales', permission: 'Sales.CustomerTerms.View' },
