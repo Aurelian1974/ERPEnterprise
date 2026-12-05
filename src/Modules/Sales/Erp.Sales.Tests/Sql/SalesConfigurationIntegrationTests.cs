@@ -88,28 +88,32 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
         Assert.Equal(all, await Of("SEF_VANZARI"));
         Assert.Equal(all, await Of("ADMIN"));
         Assert.Equal(all, await Of("DIRECTOR_COMERCIAL"));
-        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.DeliveryNote.Edit",
+        Assert.Equal(["Sales.Commission.View", "Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.DeliveryNote.Edit",
             "Sales.DeliveryNote.Validate", "Sales.DeliveryNote.View", "Sales.Discount.View", "Sales.Invoice.Edit", "Sales.Invoice.Validate", "Sales.Invoice.View",
-            "Sales.Invoice.WithDelivery", "Sales.Order.Cancel", "Sales.Order.CloseLine", "Sales.Order.Confirm", "Sales.Order.Edit",
-            "Sales.Order.View", "Sales.Price.Override", "Sales.PriceList.View", "Sales.Proforma.Edit", "Sales.Proforma.Issue", "Sales.Proforma.View",
-            "Sales.Quote.Cancel", "Sales.Quote.Edit", "Sales.Quote.Reserve", "Sales.Quote.Send", "Sales.Quote.View", "Sales.Return.Edit", "Sales.Return.View"],
+            "Sales.Invoice.WithDelivery", "Sales.Order.Cancel", "Sales.Order.CloseLine", "Sales.Order.Confirm", "Sales.Order.Edit", "Sales.Order.View",
+            "Sales.Price.Override", "Sales.PriceList.View", "Sales.Proforma.Edit", "Sales.Proforma.Issue", "Sales.Proforma.View", "Sales.Quote.Cancel",
+            "Sales.Quote.Edit", "Sales.Quote.Reserve", "Sales.Quote.Send", "Sales.Quote.View", "Sales.Report.View", "Sales.Return.Edit", "Sales.Return.View"],
             await Of("AGENT_VANZARI"));
-        Assert.Equal(["Sales.Approval.Value", "Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View", "Sales.Discount.View", "Sales.Order.Cancel", "Sales.Order.CloseLine", "Sales.Order.Confirm", "Sales.Order.Edit", "Sales.Order.View", "Sales.Price.ViewCost", "Sales.PriceChange.Prepare",
-            "Sales.PriceList.View", "Sales.Proforma.Edit", "Sales.Proforma.Issue", "Sales.Proforma.View", "Sales.Quote.Cancel", "Sales.Quote.Edit", "Sales.Quote.Reserve", "Sales.Quote.Send", "Sales.Quote.View",
-            "Sales.Rebate.Manage", "Sales.Return.Edit", "Sales.Return.View"], await Of("KEY_ACCOUNT"));
+        Assert.Equal(["Sales.Approval.Value", "Sales.Commission.View", "Sales.Credit.ViewExposure", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View",
+            "Sales.Discount.View", "Sales.Order.Cancel", "Sales.Order.CloseLine", "Sales.Order.Confirm", "Sales.Order.Edit", "Sales.Order.View",
+            "Sales.Price.ViewCost", "Sales.PriceChange.Prepare", "Sales.PriceList.View", "Sales.Proforma.Edit", "Sales.Proforma.Issue", "Sales.Proforma.View",
+            "Sales.Quote.Cancel", "Sales.Quote.Edit", "Sales.Quote.Reserve", "Sales.Quote.Send", "Sales.Quote.View", "Sales.Rebate.Manage", "Sales.Report.View",
+            "Sales.Report.ViewMargin", "Sales.Return.Edit", "Sales.Return.View"], await Of("KEY_ACCOUNT"));
         Assert.Equal(["Sales.BillingPlan.Manage", "Sales.Credit.Edit", "Sales.Credit.Validate", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View",
             "Sales.DeliveryNote.Confirm",
             "Sales.DeliveryNote.View", "Sales.EInvoice.Correct", "Sales.EInvoice.Resubmit", "Sales.EInvoice.View", "Sales.Invoice.Advance",
             "Sales.Invoice.Edit", "Sales.Invoice.Mass", "Sales.Invoice.Validate", "Sales.Invoice.View", "Sales.Invoice.WithDelivery",
             "Sales.Order.View", "Sales.Price.Override", "Sales.PriceList.View", "Sales.Proforma.Cancel", "Sales.Proforma.Edit",
             "Sales.Proforma.Issue", "Sales.Proforma.LinkPayment", "Sales.Proforma.View", "Sales.Quote.View", "Sales.Return.View"], await Of("OPERATOR_FACTURARE"));
-        Assert.Equal(["Sales.Credit.ViewExposure", "Sales.CustomerTerms.View", "Sales.Discount.View", "Sales.EInvoice.Correct", "Sales.EInvoice.View", "Sales.ETransport.Manage",
-            "Sales.Invoice.View", "Sales.Invoice.ViewCost", "Sales.Order.ReleaseAdvanceHold", "Sales.Order.View", "Sales.Price.ViewCost",
-            "Sales.PriceList.View", "Sales.Proforma.LinkPayment", "Sales.Proforma.View", "Sales.Quote.View", "Sales.Return.View"], await Of("CONTABIL_CLIENTI"));
+        Assert.Equal(["Sales.Commission.View", "Sales.Credit.ViewExposure", "Sales.CustomerTerms.View", "Sales.Discount.View", "Sales.EInvoice.Correct",
+            "Sales.EInvoice.View", "Sales.ETransport.Manage", "Sales.ExceptionLog.View", "Sales.Invoice.View", "Sales.Invoice.ViewCost",
+            "Sales.Order.ReleaseAdvanceHold", "Sales.Order.View", "Sales.Price.ViewCost", "Sales.PriceList.View", "Sales.Proforma.LinkPayment",
+            "Sales.Proforma.View", "Sales.Quote.View", "Sales.Report.View", "Sales.Report.ViewMargin", "Sales.Return.View"], await Of("CONTABIL_CLIENTI"));
         Assert.Equal(["Sales.CustomerTerms.View", "Sales.DeliveryNote.Edit", "Sales.DeliveryNote.View", "Sales.DeliveryOrder.Pick", "Sales.DeliveryOrder.View",
             "Sales.PriceChange.Prepare", "Sales.PriceList.View", "Sales.Return.Receive", "Sales.Return.View"], await Of("GESTIONAR"));
-        Assert.Equal(["Sales.CustomerTerms.View", "Sales.DeliveryNote.View", "Sales.DeliveryOrder.View", "Sales.Discount.View", "Sales.EInvoice.View", "Sales.Invoice.View",
-            "Sales.Order.View", "Sales.PriceList.View", "Sales.Proforma.View", "Sales.Quote.View", "Sales.Return.View"], await Of("AUDITOR"));
+        Assert.Equal(["Sales.Commission.View", "Sales.CustomerTerms.View", "Sales.DeliveryNote.View", "Sales.DeliveryOrder.View", "Sales.Discount.View",
+            "Sales.EInvoice.View", "Sales.ExceptionLog.View", "Sales.Invoice.View", "Sales.Order.View", "Sales.PriceList.View", "Sales.Proforma.View",
+            "Sales.Quote.View", "Sales.Report.View", "Sales.Return.View"], await Of("AUDITOR"));
         Assert.Equal(["Sales.CustomerTerms.View", "Sales.DeliveryNote.View", "Sales.Discount.View", "Sales.Invoice.View", "Sales.Order.CloseLine", "Sales.Order.Confirm",
             "Sales.Order.Edit", "Sales.Order.Import", "Sales.Order.View", "Sales.PriceList.View", "Sales.Proforma.Edit", "Sales.Proforma.View", "Sales.Return.Edit",
             "Sales.Return.View"], await Of("OPERATOR_COMENZI"));

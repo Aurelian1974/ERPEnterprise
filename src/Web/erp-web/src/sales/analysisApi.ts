@@ -1,0 +1,194 @@
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../api/client';
+import { unwrap } from '../api/problem';
+import type { components } from '../api/schema';
+
+// Vanzari V7.1 (02.03): tabloul de bord, vanzari si marja, tintele, extrasele de comision, nivelul de servire, drumul documentului, jurnalul de exceptii
+// si setarile rapoartelor.
+
+type S = components['schemas'];
+export type SalesDashboard = S['SalesDashboard'];
+export type SalesMarginReport = S['SalesMarginReport'];
+export type SalesMarginRow = S['SalesMarginRow'];
+export type SalesTargetRow = S['SalesTargetRow'];
+export type ServiceLevelReport = S['ServiceLevelReport'];
+export type CommissionScheme = S['CommissionSchemeDto'];
+export type SaveCommissionScheme = S['SaveCommissionScheme'];
+export type CommissionStatement = S['CommissionStatementItem'];
+export type CommissionStatementDetail = S['CommissionStatementDetail'];
+export type SalesException = S['SalesExceptionRow'];
+export type SalesTraceNode = S['SalesTraceNodeDto'];
+export type ReportSettings = S['ReportSettingsDto'];
+export type SaveReportSettings = S['SaveReportSettings'];
+
+/** Gruparile raportului „Vanzari si marja” (aceleasi numere ca pe server). */
+export const MARGIN_GROUPS = [1, 2, 3, 4, 5, 6, 7] as const;
+/** Dimensiunile si masurile tintelor. */
+export const TARGET_DIMENSIONS = [1, 2, 3, 4, 5, 6] as const;
+export const TARGET_MEASURES = [1, 2, 3, 4] as const;
+export const StatementStatus = { calculated: 1, approved: 2, exported: 3 } as const;
+export const CommissionBasis = { collectedMargin: 1, collectedNet: 2, invoicedNet: 3 } as const;
+export const EXCEPTION_CODES = ['PRICE_EXCEPTION', 'ORDER_VALUE_APPROVAL', 'CREDIT_NOTE_APPROVAL', 'CREDIT_RELEASE', 'SALES_REASSIGN'] as const;
+export const SALES_DOC_TYPES = ['Sales.Quote', 'Sales.Order', 'Sales.Proforma', 'Sales.DeliveryOrder', 'Sales.DeliveryNote', 'Sales.Invoice', 'Sales.CreditNote',
+  'Sales.CustomerReturn'] as const;
+
+export const analysisKeys = {
+  all: ['sales', 'docs', 'analysis'] as const,
+  dashboard: ['sales', 'docs', 'analysis', 'dashboard'] as const,
+  margin: (from: string, to: string, groupBy: number) => ['sales', 'docs', 'analysis', 'margin', from, to, groupBy] as const,
+  targets: (year: number, month: number) => ['sales', 'docs', 'analysis', 'targets', year, month] as const,
+  service: (from: string, to: string) => ['sales', 'docs', 'analysis', 'service', from, to] as const,
+  schemes: ['sales', 'docs', 'analysis', 'schemes'] as const,
+  statements: (year: number, month: number | undefined) => ['sales', 'docs', 'analysis', 'statements', year, month ?? 0] as const,
+  statement: (id: number) => ['sales', 'docs', 'analysis', 'statement', id] as const,
+  exceptions: (from: string, to: string, code: string) => ['sales', 'docs', 'analysis', 'exceptions', from, to, code] as const,
+  trace: (type: string, id: number) => ['sales', 'docs', 'analysis', 'trace', type, id] as const,
+  settings: ['sales', 'docs', 'analysis', 'settings'] as const,
+};
+
+export function useSalesDashboard() {
+  return useQuery({ queryKey: analysisKeys.dashboard, queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/dashboard', { signal })) });
+}
+
+export function useSalesMargin(from: string, to: string, groupBy: number) {
+  return useQuery({
+    queryKey: analysisKeys.margin(from, to, groupBy),
+    enabled: from !== '' && to !== '' && from <= to,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/sales-margin', { params: { query: { from, to, groupBy } }, signal })),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useSalesTargets(year: number, month: number) {
+  return useQuery({
+    queryKey: analysisKeys.targets(year, month),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/targets', { params: { query: { year, month } }, signal })),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useServiceLevel(from: string, to: string) {
+  return useQuery({
+    queryKey: analysisKeys.service(from, to),
+    enabled: from !== '' && to !== '' && from <= to,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/service-level', { params: { query: { from, to } }, signal })),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useCommissionSchemes(enabled = true) {
+  return useQuery({ queryKey: analysisKeys.schemes, enabled, queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/commission-schemes', { signal })) });
+}
+
+export function useCommissionStatements(year: number, month: number | undefined) {
+  return useQuery({
+    queryKey: analysisKeys.statements(year, month),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/commission-statements', { params: { query: month === undefined ? { year } : { year, month } }, signal })),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useCommissionStatement(id: number | undefined) {
+  return useQuery({
+    queryKey: analysisKeys.statement(id ?? 0),
+    enabled: id !== undefined,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/commission-statements/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+  });
+}
+
+export function useSalesExceptions(from: string, to: string, code: string) {
+  return useQuery({
+    queryKey: analysisKeys.exceptions(from, to, code),
+    enabled: from !== '' && to !== '' && from <= to,
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/exception-log', { params: { query: code === '' ? { from, to } : { from, to, exceptionCode: code } }, signal })),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useSalesTrace(documentType: string, documentId: number | undefined) {
+  return useQuery({
+    queryKey: analysisKeys.trace(documentType, documentId ?? 0),
+    enabled: documentId !== undefined,
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/reports/trace', { params: { query: { documentType, documentId: documentId ?? 0 } }, signal })),
+  });
+}
+
+export function useReportSettings() {
+  return useQuery({ queryKey: analysisKeys.settings, queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/report-settings', { signal })) });
+}
+
+export const analysisApi = {
+  async saveTargets(year: number, month: number, targets: S['SalesTargetInput'][]) {
+    return unwrap(await api.PUT('/api/sales/targets', { body: { year, month, targets } }));
+  },
+  async generateTargets(year: number, month: number, dimension: number, growthPct: number) {
+    return unwrap(await api.POST('/api/sales/targets/generate', { body: { year, month, dimension, growthPct } }));
+  },
+  async saveScheme(body: SaveCommissionScheme) {
+    return body.id == null
+      ? unwrap(await api.POST('/api/sales/commission-schemes', { body }))
+      : unwrap(await api.PUT('/api/sales/commission-schemes/{id}', { params: { path: { id: body.id } }, body }));
+  },
+  async setAgentScheme(agentId: number, schemeId: number | null) {
+    return unwrap(await api.PUT('/api/sales/agents/{agentId}/commission-scheme', { params: { path: { agentId } }, body: { agentId, schemeId } }));
+  },
+  async calculate(year: number, month: number) {
+    return unwrap(await api.POST('/api/sales/commission-statements/calculate', { body: { year, month, agentId: null } }));
+  },
+  async approve(id: number, rowVersion: string) {
+    return unwrap(await api.POST('/api/sales/commission-statements/{id}/approve', { params: { path: { id } }, body: { id, rowVersion } }));
+  },
+  async exportStatement(id: number, rowVersion: string) {
+    return unwrap(await api.POST('/api/sales/commission-statements/{id}/export', { params: { path: { id } }, body: { id, rowVersion } }));
+  },
+  async finalize(year: number, month: number) {
+    return unwrap(await api.POST('/api/sales/fact/finalize', { body: { year, month } }));
+  },
+  async saveSettings(body: SaveReportSettings) {
+    return unwrap(await api.PUT('/api/sales/report-settings', { body }));
+  },
+};
+
+/** Adresa exportului CSV al raportului de vanzari si marja (aceleasi filtre ca pe ecran; coloanele le hotaraste serverul dupa drepturi). */
+export const marginExportUrl = (from: string, to: string, groupBy: number) =>
+  `/api/sales/reports/sales-margin/export?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&groupBy=${groupBy}`;
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Prima si ultima zi a lunii unei date ISO. */
+export function monthRange(iso: string): { from: string; to: string; year: number; month: number } {
+  const [year = 0, month = 1] = iso.split('-').map(Number);
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(last)}`, year, month };
+}
+
+/** Luna dinaintea unei date ISO: luna incheiata pentru care se calculeaza extrasele de comision. */
+export function previousMonth(iso: string): { year: number; month: number } {
+  const [year = 0, month = 1] = iso.split('-').map(Number);
+  return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+}
+
+/** Luna ca text „ll.aaaa”. */
+export const monthText = (year: number, month: number) => `${pad(month)}.${year}`;
+
+/** Culoarea realizarii: verde de la 100 %, galben de la 80 %, altfel rosu; fara tinta, neutra. */
+export function achievementPill(pct: number | null | undefined): string {
+  if (pct == null) return 'pill';
+  return pct >= 100 ? 'pill ok' : pct >= 80 ? 'pill warn' : 'pill off';
+}
+
+/** Latimea barei de realizare, plafonata la 100 %. */
+export const achievementWidth = (pct: number | null | undefined) => `${Math.max(0, Math.min(100, pct ?? 0))}%`;
+
+/** Nodurile drumului in ordinea afisarii: sursele de la cea mai indepartata, documentul cerut, apoi cele generate din el. */
+export function orderTrace<T extends { readonly depth: number }>(nodes: readonly T[]): T[] {
+  return [...nodes].sort((a, b) => a.depth - b.depth);
+}
+
+/** Variatia fata de luna trecuta, in procente cu o zecimala; null cand luna trecuta e zero. */
+export function changePct(current: number, previous: number): number | null {
+  return previous === 0 ? null : Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
+}

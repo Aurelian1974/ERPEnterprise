@@ -118,6 +118,10 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
   - Detaliile sunt în [V2 › Note de implementare](V2-PRETURI-DISCOUNTURI.md#v22-05122026--discounturile-excepțiile-de-preț-și-rabatul-pe-rulaj) și în [V6](V6-RETURURI-STORNO.md#v22-05122026--decontul-de-rabat-v6-a7).
   - Rămas: discounturile și excepțiile pe ofertă, proformă și factura fără sursă; discounturile de nivel document pe documente și prezentarea 3 (V2-A13); documentul MP (V2-A14); timpul din V2-A16.
   - Teste: `DiscountCalculatorTests`, `PricingTests`, `SalesDiscountIntegrationTests`, `InvoiceIntegrationTests` (V2-A12), `ReturnCreditIntegrationTests` (V6-A7), `discounts.test.ts`, `e2e/sales-discounts.spec.ts`.
+- **V7.1 (05.12.2026)**: implementat. Faptul de vânzare scris la validarea facturii, marja provizorie și definitivă, țintele, comisioanele cu extrasul `CMS`, nivelul de servire, jurnalul de excepții, drumul documentului, tabloul de bord și ecranele de rapoarte, cu tabul de configurare.
+  - Detaliile sunt în [V7 › Note de implementare](V7-RAPOARTE.md#v71-05122026--faptul-de-vânzare-marja-țintele-comisioanele-nivelul-de-servire-jurnalul-drumul-și-ecranele).
+  - Rămas: rapoartele din catalog neimplementate (ABC, inactivi, istoricul prețurilor, promoții, order book, livrat nefacturat), vederile `vw_*`, trimiterea programată a rapoartelor, V7-A12 (volum), importul țintelor din Excel, închiderea automată a lunii din Stocuri.
+  - Teste: `CommissionCalculatorTests`, `SalesAnalysisIntegrationTests`, `analysis.test.ts`, `e2e/sales-reports.spec.ts`.
 
 ## 5. Progres
 
@@ -131,6 +135,7 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - [x] V6.1 Returul de la client, notele de credit, storno și refacturarea
 - [x] V6.2 Ecranele v6-01…v6-08 (fără v6-06, la V2.2)
 - [x] V2.2 Regulile de discount, excepțiile de preț și aprobarea lor, rabatul pe rulaj cu decontul (v6-06)
+- [x] V7.1 Faptul de vânzare, marja, țintele, comisioanele, nivelul de servire, jurnalul de excepții, drumul documentului, tabloul de bord și ecranele
 
 ## 6. Decizii luate autonom
 
@@ -233,3 +238,16 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V2.2 | Aprobarea de preț (v2-08) se face în panoul de aprobare al comenzii și în lista existentă „De aprobat”; nivelurile sunt doar afișate în tabul de configurare | O singură listă de aprobări și o singură sursă pentru reguli |
 | V2.2 | Motorul cere cursul doar când are cost de comparat | Un document în valută fără cost nu trebuie să cadă din lipsa cursului (regresie găsită de `SalesPricingIntegrationTests`) |
 | V2.2 | V2-A16 e verificat ca număr de apeluri (prețuri, reguli, cost), nu ca timp | Timpul depinde de mașină; pragul de 300 ms cere un mediu de măsurare stabil |
+| V7.1 | Toate liniile facturii intră în faptul de vânzare; agentul e cel al facturii, altfel al condițiilor clientului; canalul e al comenzii, altfel al condițiilor; „familia” este grupa de articole | Sunt datele existente pe documente; nu se inventează dimensiuni noi |
+| V7.1 | Suma încasată a rândului se ține în termeni de valoare netă, proporțional cu încasarea facturii | Baza comisionului este netă; TVA-ul nu intră în comision |
+| V7.1 | Marja devine definitivă printr-o comandă (`POST /fact/finalize`, cu `Sales.Fact.Reassign`), nu automat | Stocurile nu publică un eveniment de închidere a lunii; fără el, automatizarea ar fi inventată |
+| V7.1 | Costul unui aviz încă nefacturat nu se corectează în fapt | Faptul există doar de la factură (decizia de validare 1) |
+| V7.1 | Nivelul de servire se recalculează la citirea raportului; vânzările pierdute sunt doar restul închis al liniilor | Fără job și fără stare intermediară; anulările fără linie nu au cantitate de raportat |
+| V7.1 | Numărul `CMS` se alocă în procedura extrasului; ajustarea manuală a extrasului rămâne 0 | Extrasul nu e document fiscal; ajustarea nu are flux specificat |
+| V7.1 | Scopul „echipă” = agentul utilizatorului și agenții care îl au ca manager; utilizatorul fără agent și cu scop restrâns nu vede nimic | Varianta cea mai restrictivă a vizibilității |
+| V7.1 | Notele de credit apar în drumul documentului atașate facturii inițiale | Nucleul nu ține o legătură de document între factură și nota de credit |
+| V7.1 | În jurnalul de excepții se scriu: excepția de preț, aprobarea valorii comenzii, aprobarea notei de credit, deblocarea de credit și reatribuirea | Sunt aprobările care există azi în cod; celelalte tipuri din 3.7 nu au încă flux |
+| V7.1 | Amânate: rapoartele ABC, clienți inactivi, istoricul prețurilor, promoții, order book și livrat nefacturat; vederile `vw_*`; trimiterea programată a rapoartelor; V7-A12; importul țintelor din Excel; exportul în alt format decât CSV | Pasul V7.1 acoperă nucleul din plan; restul cere decizii de format și un mediu de volum |
+| V7.1 | În ecrane, ținta nouă se pune doar pe agent, iar pragurile și grupele excluse ale schemei se dau doar prin API; drumul documentului se cere după tip și identificator; ecranele nu au fost comparate cu machetele `v7-01…v7-08` | Ecrane minime, funcționale; restul nu schimbă datele |
+| V7.1 | Setările Vânzărilor se creează la prima citire a tabului de rapoarte; calculul de comision folosește ziua 3 când firma nu are încă setări | Aceeași regulă ca la celelalte taburi; eroare 500 găsită de `e2e/sales-reports.spec.ts` |
+| V7.1 | Stornarea parțială a avizului nu e acoperită în testul V7-A9 | Scenariul cere un flux de livrare mai lung decât pasul; de adăugat |

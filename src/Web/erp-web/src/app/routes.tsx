@@ -114,6 +114,9 @@ import { InvoicePage as SalesInvoicePage, InvoicesPage as SalesInvoicesPage, New
 import { CreditNotesPage, PriceDifferencePage, ValueCreditPage } from '../sales/CreditNotesPages';
 import { DiscountRulesPage } from '../sales/DiscountRulesPage';
 import { RebatesPage, RebateSettlementPage } from '../sales/RebatesPages';
+import {
+  CommissionStatementsPage, SalesDashboardPage, SalesExceptionLogPage, SalesMarginPage, SalesTargetsPage, SalesTracePage, ServiceLevelPage,
+} from '../sales/ReportsPages';
 import { NewReturnPage as NewSalesReturnPage, ReturnPage as SalesReturnPage, ReturnsPage as SalesReturnsPage } from '../sales/ReturnsPages';
 import { AdvanceInvoicesPage, BillingPlanFormPage, BillingPlanPage, BillingPlansPage, EInvoicesPage, MassInvoicingPage } from '../sales/InvoicingPages';
 import { DeliveryPlanPage, DeliveryPlansPage, EditDeliveryPlanPage, NewDeliveryPlanPage } from '../sales/DeliveryPlansPages';
@@ -351,6 +354,14 @@ export const routes = [
       { path: 'vanzari/discounturi', element: <DiscountRulesPage /> },
       { path: 'vanzari/rabaturi', element: <RebatesPage /> },
       { path: 'vanzari/rabaturi/deconturi/:id', element: <RebateSettlementPage /> },
+      { path: 'vanzari/rapoarte', element: <SalesDashboardPage /> },
+      { path: 'vanzari/rapoarte/marja', element: <SalesMarginPage /> },
+      { path: 'vanzari/rapoarte/servire', element: <ServiceLevelPage /> },
+      { path: 'vanzari/tinte', element: <SalesTargetsPage /> },
+      { path: 'vanzari/comisioane', element: <CommissionStatementsPage /> },
+      { path: 'vanzari/drumul-documentului', element: <SalesTracePage /> },
+      { path: 'vanzari/jurnal-exceptii', element: <SalesExceptionLogPage /> },
+      { path: 'admin/config/vanzari-rapoarte', element: <ConfigPage /> },
       { path: 'vanzari/facturare-masa', element: <MassInvoicingPage /> },
       { path: 'vanzari/facturi-avans', element: <AdvanceInvoicesPage /> },
       { path: 'vanzari/e-factura', element: <EInvoicesPage /> },

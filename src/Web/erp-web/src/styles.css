@@ -3993,3 +3993,7 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
   padding-left: 20px;
   color: var(--muted);
 }
+/* Vanzari V7: bara de realizare a tintei si documentul anulat de pe drum. */
+.progress { height: 6px; background: var(--line); border-radius: 3px; margin-top: 4px; overflow: hidden; max-width: 180px; }
+.progress > span { display: block; height: 100%; background: var(--ok); }
+.struck { text-decoration: line-through; }

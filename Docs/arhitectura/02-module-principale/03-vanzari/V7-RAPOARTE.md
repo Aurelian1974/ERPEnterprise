@@ -323,11 +323,14 @@ Proceduri:
 | 52800 | `SALES_FACT_ALREADY_WRITTEN` | 409 | A doua scriere a faptului pentru aceeași linie de factură |
 | 52801 | `SALES_FACT_PERIOD_FINAL` | 409 | Modificarea costului unui rând definitiv, altfel decât prin rând de ajustare |
 | 52802 | `SALES_REASSIGN_RIGHT` | 403 | Reatribuire fără dreptul `Sales.Fact.Reassign` sau fără motiv |
+| 52803 | `SALES_EXCEPTION_LOG_IMMUTABLE` | 409 | Modificarea sau ștergerea unui rând din jurnalul de excepții (adăugat la implementare, V7.1) |
 | 52810 | `SALES_TARGET_DUPLICATE` | 409 | Două ținte pentru aceeași lună, dimensiune și măsură |
+| 52811 | `SALES_TARGET_INVALID` | 400 | Țintă cu lună, dimensiune, măsură sau valoare nevalidă (adăugat la implementare, V7.1) |
 | 52820 | `SALES_COMMISSION_STATEMENT_LOCKED` | 409 | Modificarea sau recalcularea unui extras aprobat |
 | 52821 | `SALES_COMMISSION_SCHEME_IN_USE` | 409 | Modificarea unei scheme folosite într-un extras aprobat |
 | 52822 | `SALES_COMMISSION_PERIOD_OPEN` | 409 | Calcul pentru o lună neîncheiată |
 | 52823 | `SALES_COMMISSION_SELF_APPROVAL` | 409 | Agentul își aprobă propriul extras |
+| 52824 | `SALES_COMMISSION_SCHEME_INVALID` | 400 | Schemă de comision cu bază, procent sau praguri nevalide (adăugat la implementare, V7.1) |
 
 ## 8. Permisiuni și roluri
 
@@ -457,3 +460,24 @@ Modulul 02.12 CRM ([README](../12-crm/README.md), părțile CR1–CR5) a fost do
 | 10 | Vizibilitatea marjei | Costul și marja doar cu drept separat, inclusiv la export; agenții de teren văd doar vânzarea | 8 | ✓ DA (27.11.2026) |
 | 11 | Tabloul de bord și Raportarea | Ecran fix pentru șeful de vânzări și pentru agent; vederile `vw_SalesFact`, `vw_OrderBook`, `vw_OrderLineService`, `vw_CommissionStatement` publicate pentru 02.13 | 7, 11 | ✓ DA (27.11.2026) |
 | 12 | Precizări în alte documente | Cele din 9: V1, V1–V6 (excepțiile), V5 și V6 (faptul de vânzare), Stocuri S3, HR 02.09, Raportare 02.13 | 9 | ✓ DA (27.11.2026) |
+
+## Note de implementare
+
+### V7.1 (05.12.2026) — faptul de vânzare, marja, țintele, comisioanele, nivelul de servire, jurnalul, drumul și ecranele
+
+Stare: implementat (server, API și ecrane), cu amânările de mai jos. Deciziile luate fără consultare sunt în [PLAN-VANZARI, secțiunea 6](PLAN-VANZARI.md#6-decizii-luate-autonom).
+
+- **Schema**: migrația `2026.12.154_Create_SalesFact_Targets_Commissions.sql` — `SalesFactLine`, `SalesTarget`, `CommissionScheme` cu praguri și grupe excluse, `CommissionStatement` cu liniile lui, `OrderLineService`, `ExceptionLog` (doar adăugare, `52803`) și setările din 3.8 pe `SalesSettings`.
+- **Faptul de vânzare** (3.2): `usp_Invoice_Validate` apelează `usp_Fact_Write` în tranzacția facturii (V7-A1); notele de credit scriu rânduri negative. Agentul, zona și canalul se îngheață pe rând; reatribuirea (`usp_Fact_Reassign`) cere `Sales.Fact.Reassign` și motiv și se scrie în jurnal.
+- **Marja** (regulile 2 și 3): consumatorul `CostStocAjustat` corectează rândurile provizorii (`usp_Fact_ApplyCostAdjustment`); după `usp_Fact_Finalize`, corecția devine rând de ajustare pe luna ei (V7-A3). Stocurile nu publică încă închiderea lunii, deci finalizarea este o comandă (`POST /api/sales/fact/finalize`, butonul de pe ecranul de marjă).
+- **Încasarea**: consumatorul `AlocareInregistrata` ține la zi suma încasată a rândurilor (`usp_Fact_ApplyCollection`), baza comisionului pe încasat.
+- **Țintele** (3.3): salvare, generare din luna anterioară cu procent, realizare în `usp_Report_Targets`; `TintaDepasita` se publică o singură dată pe țintă (`usp_SalesTarget_MarkReached`).
+- **Comisioanele** (3.4): calculul este în C# (`CommissionCalculator`, rotunjire prin `IPrecisionService`); procedurile dau sursa și păstrează extrasul. Numărul `CMS` se alocă la scriere; extrasul aprobat nu se recalculează (`52820`), agentul nu își aprobă extrasul (`52823`), iar aprobarea publică `ExtrasComisionAprobat`. Jobul `sales-analysis` (00:40) calculează extrasele din ziua `CommissionCalcDay` și verifică țintele.
+- **Nivelul de servire** (3.5): `usp_Service_Update` recalculează rândurile la citirea raportului; vânzările pierdute sunt restul închis al liniilor.
+- **Jurnalul de excepții** (3.7): se scrie din aprobarea excepțiilor de preț și a valorii comenzii, din aprobarea notei de credit, din deblocarea de credit și din reatribuire, în tranzacția operației.
+- **Drumul documentului** (3.6): `usp_Document_Trace` pornește de la legăturile din Nucleu și atașează notele de credit la factura inițială; `usp_OrderLine_Trace` dă drumul unei linii de comandă.
+- **Vizibilitatea**: rapoartele filtrează după agentul de pe rând, cu scopul utilizatorului (propriu, echipă, toate); costul și marja apar doar cu `Sales.Margin.View`, inclusiv în export (V7-A10, V7-A11).
+- **API**: `/api/sales/reports/*`, `/exception-log`, `/targets`, `/fact/*`, `/commission-schemes`, `/commission-statements`, `/report-settings`.
+- **Ecrane**: Vânzări › Rapoarte (tablou de bord, vânzări și marjă cu export CSV, nivel de servire), Ținte, Comisioane, Drumul documentului, Jurnal de excepții și tabul de configurare „Rapoarte vânzări”.
+- **Amânat**: rapoartele din catalog în afara celor de mai sus (ABC, clienți inactivi, istoricul prețurilor, promoții, order book, livrat nefacturat); vederile `vw_*` pentru Raportare și CRM; trimiterea programată a rapoartelor (parte din V7-A10); testul de volum V7-A12; importul țintelor din Excel; exportul în alt format decât CSV; drumul pe lot; compararea ecranelor cu machetele `v7-01…v7-08`. Din ecrane lipsesc țintele pe alte dimensiuni decât agentul și pragurile ori grupele excluse ale schemei (există doar prin API).
+- **Teste**: `CommissionCalculatorTests`, `SalesAnalysisIntegrationTests` (V7-A1…A6, A8…A11, A13), `SalesConfigurationIntegrationTests`, `analysis.test.ts`, `e2e/sales-reports.spec.ts`.

@@ -77,7 +77,15 @@ USING (VALUES
     (N'Sales.Rebate.Settle',         N'Aprobarea deconturilor de rabat'),
     (N'Sales.Discount.View',         N'Consultarea regulilor de discount și a promoțiilor'),
     (N'Sales.Discount.Manage',       N'Regulile de discount și promoțiile'),
-    (N'Sales.Rebate.Manage',         N'Acordurile de rabat pe rulaj')
+    (N'Sales.Rebate.Manage',         N'Acordurile de rabat pe rulaj'),
+    (N'Sales.Report.View',           N'Rapoartele de vânzări, tabloul de bord și drumul documentului (agenții doar pe portofoliul lor)'),
+    (N'Sales.Report.ViewMargin',     N'Costul și marja în rapoartele de vânzări'),
+    (N'Sales.Target.Manage',         N'Țintele de vânzări'),
+    (N'Sales.Commission.View',       N'Extrasele de comision (agentul doar pe al lui)'),
+    (N'Sales.Commission.Manage',     N'Schemele de comision și calculul extraselor'),
+    (N'Sales.Commission.Approve',    N'Aprobarea și exportul extraselor de comision'),
+    (N'Sales.Fact.Reassign',         N'Reatribuirea vânzărilor și marcarea marjei definitive'),
+    (N'Sales.ExceptionLog.View',     N'Jurnalul de excepții al vânzărilor')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

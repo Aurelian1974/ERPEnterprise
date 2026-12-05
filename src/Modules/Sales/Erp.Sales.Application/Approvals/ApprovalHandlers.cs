@@ -10,7 +10,7 @@ namespace Erp.Sales.Application.Approvals;
 /// email; comanda De aprobat aprobata se confirma (OrderConfirmer, fara un nou plan), cea confirmata si revizuita isi pierde ApprovalHold.
 /// </summary>
 internal sealed class DecideSalesApprovalHandler(ISalesApprovalStore store, IQuoteStore quotes, QuoteSender sender, ISalesOrderStore orders,
-    OrderConfirmer confirmer, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IDocumentPricingStore? pricing = null)
+    OrderConfirmer confirmer, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IDocumentPricingStore? pricing = null, ISalesExceptionWriter? exceptions = null)
     : ICommandHandler<DecideSalesApproval, ApprovalDecisionState>
 {
     public async Task<ApprovalDecisionState> Handle(DecideSalesApproval request, CancellationToken cancellationToken)
@@ -53,6 +53,17 @@ internal sealed class DecideSalesApprovalHandler(ISalesApprovalStore store, IQuo
         if (!request.Approve)
         {
             return decided;
+        }
+
+        // Jurnalul de exceptii (V7 3.7): aprobarea unei exceptii de pret sau a valorii comenzii, in tranzactia deciziei.
+        if (exceptions is not null)
+        {
+            var priceException = px?.State.PriceApprovalLevel is not null;
+            await exceptions.WriteAsync(new SalesExceptionDto(companyId,
+                priceException ? SalesExceptionCodes.PriceException : SalesExceptionCodes.OrderValueApproval, SalesDocumentTypes.Order, request.Id, null,
+                order.Header.PartnerId, null, order.Header.NetAmountRon, null, order.Header.CreatedBy, context.UserId,
+                string.IsNullOrWhiteSpace(request.Comment) ? (priceException ? "Excepție de preț aprobată" : "Valoarea comenzii aprobată") : request.Comment.Trim()),
+                cancellationToken).ConfigureAwait(false);
         }
 
         if (order.Header.Status == SalesOrderStatus.PendingApproval)

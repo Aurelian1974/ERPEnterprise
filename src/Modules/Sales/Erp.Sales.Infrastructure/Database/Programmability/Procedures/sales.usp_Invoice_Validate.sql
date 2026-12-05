@@ -99,6 +99,9 @@ BEGIN
     UPDATE sales.SalesDeliveryNote SET [Status] = 4, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE InvoiceId = @Id AND IsInvoiceDelivery = 1 AND [Status] = 3;
 
+    -- V7: faptul de vanzare se scrie in aceeasi tranzactie; daca scrierea esueaza, factura nu se valideaza (52800 la a doua scriere).
+    EXEC sales.usp_Fact_Write @CompanyId = @CompanyId, @InvoiceId = @Id;
+
     COMMIT;
     SELECT RowVersion FROM sales.SalesInvoice WHERE Id = @Id;
     SELECT Id FROM @Closed;

@@ -212,7 +212,7 @@ internal sealed class SubmitCreditForApprovalHandler(ICreditNoteStore store, ICu
     }
 }
 
-internal sealed class DecideCreditApprovalHandler(ICreditNoteStore store, ICurrentContext context, IAuditScope audit)
+internal sealed class DecideCreditApprovalHandler(ICreditNoteStore store, ICurrentContext context, IAuditScope audit, ISalesExceptionWriter? exceptions = null)
     : ICommandHandler<DecideCreditApproval, CreditApprovalState>
 {
     public async Task<CreditApprovalState> Handle(DecideCreditApproval request, CancellationToken cancellationToken)
@@ -220,6 +220,13 @@ internal sealed class DecideCreditApprovalHandler(ICreditNoteStore store, ICurre
         var state = await store.ApprovalAsync(context.CompanyId, request.Id, (byte)(request.Approve ? 2 : 3), request.Comment, request.RowVersion, context.UserId,
             cancellationToken).ConfigureAwait(false);
         audit.Describe("Sales.Invoice", request.Id, new { CreditApproval = request.Approve ? "Approved" : "Rejected", state.RequiredApprovalLevel });
+        if (request.Approve && exceptions is not null)
+        {
+            // Jurnalul de exceptii (V7 3.7): nota de credit aprobata peste pragul emitentului.
+            await exceptions.WriteAsync(new SalesExceptionDto(context.CompanyId, SalesExceptionCodes.CreditNoteApproval, SalesDocumentTypes.Invoice, request.Id, null, null,
+                null, null, null, context.UserId, context.UserId, string.IsNullOrWhiteSpace(request.Comment) ? "Notă de credit aprobată" : request.Comment.Trim()),
+                cancellationToken).ConfigureAwait(false);
+        }
         return state;
     }
 }

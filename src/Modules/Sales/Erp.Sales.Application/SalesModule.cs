@@ -34,6 +34,17 @@ public static class SalesPermissions
     public const string RebateManage = "Sales.Rebate.Manage";
     public const string DiscountView = "Sales.Discount.View";
     public const string DiscountManage = "Sales.Discount.Manage";
+
+    // V7.1: rapoartele, tintele, comisioanele, faptul de vanzare si jurnalul de exceptii (V7 8).
+    public const string ReportView = "Sales.Report.View";
+    public const string ReportViewMargin = "Sales.Report.ViewMargin";
+    public const string TargetManage = "Sales.Target.Manage";
+    public const string CommissionView = "Sales.Commission.View";
+    public const string CommissionManage = "Sales.Commission.Manage";
+    public const string CommissionApprove = "Sales.Commission.Approve";
+    public const string FactReassign = "Sales.Fact.Reassign";
+    public const string ExceptionLogView = "Sales.ExceptionLog.View";
+
     public const string NomenclatureManage = "Sales.Nomenclature.Manage";
     public const string SettingsManage = "Sales.Settings.Manage";
 

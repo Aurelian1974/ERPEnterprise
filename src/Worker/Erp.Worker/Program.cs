@@ -99,6 +99,9 @@ builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.AvizStornat, Erp
 // Livrarea (02.03, V4 3.1, 3.7): raspunsul e-Transport (UIT sau erori) si dispozitia de refacut cand rezervarea specifica a unei alegeri ramane fara marfa.
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.ETransportRaspuns, Erp.Sales.Infrastructure.DeliveryOrders.SaveETransportResponse>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareNeacoperita, Erp.Sales.Infrastructure.DeliveryOrders.ReworkDeliveryOrderOnReservation>();
+// Vanzari V7 (5.2): corectia de cost si incasarea trec pe randurile de vanzare.
+builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.CostStocAjustat, Erp.Sales.Infrastructure.Analysis.SalesFactEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.AlocareInregistrata, Erp.Sales.Infrastructure.Analysis.SalesFactEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerModificat, Erp.Purchasing.Infrastructure.Events.DeactivateCatalogForPartner>();
 // Contarea documentelor Achizitiilor (02.04, A4 4.7): NIR-ul, NIR-ul de stornare si returul trimit TVA-ul nefacturat (si, fara Stocuri, marfa) la C2.
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRValidata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptEvents>();
@@ -178,6 +181,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         jobs.AddOrUpdate<Erp.Sales.Infrastructure.Pricing.RebateJob>(Erp.Sales.Infrastructure.Pricing.RebateJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.Pricing.RebateJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.03, V7 3.3, 3.4: tintele atinse si extrasele de comision ale lunii trecute, zilnic la 00:40 ora Romaniei.
+        jobs.AddOrUpdate<Erp.Sales.Infrastructure.Analysis.SalesAnalysisJob>(Erp.Sales.Infrastructure.Analysis.SalesAnalysisJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.Analysis.SalesAnalysisJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.03, V3 3.2: ofertele trimise expira la valabilitate, cele acceptate se inchid, zilnic la 00:15 ora Romaniei.
         jobs.AddOrUpdate<Erp.Sales.Infrastructure.Quotes.QuoteExpiryJob>(Erp.Sales.Infrastructure.Quotes.QuoteExpiryJob.JobId,

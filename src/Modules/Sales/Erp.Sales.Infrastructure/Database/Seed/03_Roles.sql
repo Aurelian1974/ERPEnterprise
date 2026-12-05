@@ -68,6 +68,18 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'TELESALES',          N'Sales.Discount.View'),
         (N'OPERATOR_COMENZI',   N'Sales.Discount.View'),
         (N'CONTABIL_CLIENTI',   N'Sales.Discount.View'),
+        -- Rapoartele si comisioanele (V7 8): agentii pe portofoliu, fara marja; key account cu marja; contabilul cu marja si jurnalul de exceptii.
+        (N'AGENT_VANZARI',      N'Sales.Report.View'),
+        (N'AGENT_VANZARI',      N'Sales.Commission.View'),
+        (N'TELESALES',          N'Sales.Report.View'),
+        (N'TELESALES',          N'Sales.Commission.View'),
+        (N'KEY_ACCOUNT',        N'Sales.Report.View'),
+        (N'KEY_ACCOUNT',        N'Sales.Report.ViewMargin'),
+        (N'KEY_ACCOUNT',        N'Sales.Commission.View'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Report.View'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Report.ViewMargin'),
+        (N'CONTABIL_CLIENTI',   N'Sales.ExceptionLog.View'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Commission.View'),
         -- Ofertele (V3 8): agentii, key account si telesales pe portofoliu; rezervarea provizorie doar key account si agentii de teren.
         (N'KEY_ACCOUNT',        N'Sales.Quote.View'),
         (N'KEY_ACCOUNT',        N'Sales.Quote.Edit'),

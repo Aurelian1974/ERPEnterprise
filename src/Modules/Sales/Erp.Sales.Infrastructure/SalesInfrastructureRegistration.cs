@@ -52,6 +52,14 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<IRebateStore, RebateStore>();
         services.AddScoped<RebateSettler>();
         services.AddTransient<RebateJob>();
+        services.AddScoped<Application.Analysis.ISalesAnalysisStore, Analysis.AnalysisStore>();
+        services.AddScoped<Application.Analysis.ICommissionStore, Analysis.CommissionStore>();
+        services.AddScoped<Application.Analysis.SalesAnalysisAccess>();
+        services.AddScoped<Application.Analysis.CommissionRunner>();
+        services.AddScoped<ISalesExceptionWriter, Application.Analysis.SalesExceptionWriter>();
+        services.AddScoped<ICommissionQueries, Application.Analysis.CommissionQueries>();
+        services.AddScoped<ICustomerSalesQueries, Application.Analysis.CustomerSalesQueries>();
+        services.AddTransient<Analysis.SalesAnalysisJob>();
         services.AddScoped<Application.Orders.IDocumentPricingStore, DocumentPricingStore>();
         services.AddScoped<PriceEngine>();
         services.AddScoped<IPriceEngine>(sp => sp.GetRequiredService<PriceEngine>());
@@ -308,5 +316,16 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52725] = (ErpErrorKind.Validation, "SALES_CREDIT_REFERENCE_MISSING"),
         [52730] = (ErpErrorKind.Conflict, "SALES_REBATE_PERIOD_OPEN"),
         [52731] = (ErpErrorKind.Conflict, "SALES_REBATE_ALREADY_SETTLED"),
+        [52800] = (ErpErrorKind.Conflict, "SALES_FACT_ALREADY_WRITTEN"),
+        [52801] = (ErpErrorKind.Conflict, "SALES_FACT_PERIOD_FINAL"),
+        [52802] = (ErpErrorKind.Forbidden, "SALES_REASSIGN_RIGHT"),
+        [52803] = (ErpErrorKind.Conflict, "SALES_EXCEPTION_LOG_IMMUTABLE"),
+        [52810] = (ErpErrorKind.Conflict, "SALES_TARGET_DUPLICATE"),
+        [52811] = (ErpErrorKind.Validation, "SALES_TARGET_INVALID"),
+        [52820] = (ErpErrorKind.Conflict, "SALES_COMMISSION_STATEMENT_LOCKED"),
+        [52821] = (ErpErrorKind.Conflict, "SALES_COMMISSION_SCHEME_IN_USE"),
+        [52822] = (ErpErrorKind.Conflict, "SALES_COMMISSION_PERIOD_OPEN"),
+        [52823] = (ErpErrorKind.Conflict, "SALES_COMMISSION_SELF_APPROVAL"),
+        [52824] = (ErpErrorKind.Validation, "SALES_COMMISSION_SCHEME_INVALID"),
     };
 }

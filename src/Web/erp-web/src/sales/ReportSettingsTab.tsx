@@ -1,0 +1,183 @@
+import { useMemo, useState } from 'react';
+import type { CurrentUser } from '../api/session';
+import { DateInput } from '../components/DateInput';
+import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { todayIso } from '../format/date';
+import { t, type TextKey } from '../i18n';
+import { analysisApi, useCommissionSchemes, useReportSettings, type CommissionScheme, type ReportSettings } from './analysisApi';
+import { useRunner } from './DocumentParts';
+import { errorText, numberText, parseNumber, useSalesAgents } from './salesApi';
+
+const loading = (q: { isError: boolean; error: unknown; refetch: () => unknown }) =>
+  q.isError ? <LoadError message={errorText(q.error)} onRetry={() => void q.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+
+type NumberKey = 'serviceCompleteTolerancePct' | 'serviceOnTimeLateDays' | 'commissionCalcDay' | 'inactiveCustomerDays' | 'decliningCustomerPct' | 'classAPct' | 'classBPct';
+const LIMITS: Record<NumberKey, readonly [number, number, boolean]> = {
+  serviceCompleteTolerancePct: [0, 100, false], serviceOnTimeLateDays: [0, 255, true], commissionCalcDay: [1, 28, true], inactiveCustomerDays: [1, 3650, true],
+  decliningCustomerPct: [0, 100, false], classAPct: [0.01, 99.99, false], classBPct: [0.01, 100, false],
+};
+const KEYS = Object.keys(LIMITS) as NumberKey[];
+
+/** O setare numerica e in afara intervalului ei (sau nu e intreaga, unde se cere). */
+export function settingInvalid(key: NumberKey, text: string): boolean {
+  const value = parseNumber(text);
+  const [min, max, whole] = LIMITS[key];
+  return text.trim() === '' || Number.isNaN(value) || value < min || value > max || (whole && !Number.isInteger(value));
+}
+
+/** Configurare › Vânzări › Rapoarte și comisioane (v7-08): setările V7 §3.8, schemele de comision și schema fiecărui agent. */
+export function ReportSettingsTab({ user }: { readonly user: CurrentUser }) {
+  const settings = useReportSettings();
+  const canSave = user.permissions.includes('Sales.Settings.Manage');
+  const canSchemes = user.permissions.includes('Sales.Commission.Manage');
+  return (
+    <>
+      {settings.data === undefined ? loading(settings) : <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />}
+      {user.permissions.includes('Sales.Commission.View') && <SchemesCard canManage={canSchemes} />}
+    </>
+  );
+}
+
+function SettingsForm({ initial, canSave }: { readonly initial: ReportSettings; readonly canSave: boolean }) {
+  const baseline = useMemo(() => Object.fromEntries(KEYS.map((k) => [k, numberText(initial[k])])) as Record<NumberKey, string>, [initial]);
+  const [texts, setTexts] = useState(baseline);
+  const { busy, error, run } = useRunner();
+  const dirty = JSON.stringify(texts) !== JSON.stringify(baseline);
+  const { markClean } = useUnsavedChanges(dirty);
+  const classesInvalid = parseNumber(texts.classAPct) >= parseNumber(texts.classBPct);
+  const invalid = KEYS.some((k) => settingInvalid(k, texts[k])) || classesInvalid;
+  const save = () => run(() => analysisApi.saveSettings({
+    ...(Object.fromEntries(KEYS.map((k) => [k, parseNumber(texts[k])])) as Record<NumberKey, number>), rowVersion: initial.rowVersion,
+  }), t('sales.rcfg.saved'), markClean);
+
+  return (
+    <section className="card" aria-labelledby="rcfg-title">
+      <h2 id="rcfg-title">{t('config.tab.salesReports')}</h2>
+      {error !== undefined && <ErrorBanner message={error} />}
+      {KEYS.map((key) => (
+        <label key={key} className="setting-row">
+          <span><strong>{t(`sales.rcfg.${key}` as TextKey)}</strong><span className="muted small block">{t(`sales.rcfg.${key}Help` as TextKey)}</span></span>
+          <input className="cell-input num" inputMode="decimal" value={texts[key]} disabled={!canSave} aria-invalid={settingInvalid(key, texts[key])}
+            onChange={(e) => setTexts({ ...texts, [key]: e.target.value })} />
+        </label>
+      ))}
+      {classesInvalid && <p className="field-error" role="alert">{t('sales.rcfg.classesInvalid')}</p>}
+      {canSave && (
+        <div className="actions"><button type="button" className="btn" disabled={busy || !dirty || invalid} onClick={() => void save()}>{t('common.save')}</button></div>
+      )}
+    </section>
+  );
+}
+
+function SchemesCard({ canManage }: { readonly canManage: boolean }) {
+  const schemes = useCommissionSchemes();
+  const agents = useSalesAgents();
+  const [editing, setEditing] = useState<CommissionScheme | 'new' | undefined>();
+  const [assign, setAssign] = useState({ agentId: '', schemeId: '' });
+  const { busy, error, run } = useRunner();
+  const rows = schemes.data ?? [];
+  return (
+    <section className="card" aria-labelledby="rcfg-schemes">
+      <div className="card-head">
+        <h2 id="rcfg-schemes">{t('sales.rcfg.schemes')}</h2>
+        {canManage && <button type="button" className="btn ghost" onClick={() => setEditing('new')}>{t('sales.rcfg.addScheme')}</button>}
+      </div>
+      {error !== undefined && <ErrorBanner message={error} />}
+      {schemes.data === undefined ? loading(schemes) : rows.length === 0 ? <p className="muted">{t('sales.rcfg.noSchemes')}</p> : (
+        <table className="simple">
+          <thead><tr><th scope="col">{t('sales.rcfg.col.scheme')}</th><th scope="col">{t('sales.rcfg.col.basis')}</th><th scope="col" className="num">{t('sales.rcfg.col.rate')}</th>
+            <th scope="col" className="num">{t('sales.rcfg.col.bonus')}</th><th scope="col" className="num">{t('sales.rcfg.col.agents')}</th><th scope="col" /></tr></thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.id}>
+                <td>{s.code}<div className="muted small">{s.name}</div></td><td>{t(`sales.an.basis.${s.basis}` as TextKey)}</td>
+                <td className="num">{s.tiers.length > 0 ? s.tiers.map((x) => `${numberText(x.fromAchievementPct)} % → ${numberText(x.ratePct)} %`).join('; ')
+                  : s.ratePct == null ? '—' : `${numberText(s.ratePct)} %`}</td>
+                <td className="num">{s.targetBonusPct == null ? '—' : `${numberText(s.targetBonusPct)} %`}</td><td className="num">{s.agentCount}</td>
+                <td>{!s.isActive && <span className="pill off">{t('sales.rcfg.inactive')}</span>}{s.isLocked && <span className="pill info">{t('sales.rcfg.locked')}</span>}
+                  {canManage && !s.isLocked && <button type="button" className="link-button" onClick={() => setEditing(s)}>{t('sales.rcfg.edit')}</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {editing !== undefined && (
+        <SchemeEditor key={editing === 'new' ? 'new' : `${editing.id}-${editing.rowVersion}`} scheme={editing === 'new' ? undefined : editing} busy={busy} run={run}
+          onClose={() => setEditing(undefined)} />
+      )}
+      {canManage && rows.length > 0 && (
+        <div className="toolbar">
+          <label className="inline-field">{t('sales.rcfg.agent')}{' '}
+            <select className="cell-input" value={assign.agentId} onChange={(e) => setAssign({ ...assign, agentId: e.target.value })}>
+              <option value="">{t('sales.an.pick')}</option>
+              {(agents.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </label>
+          <label className="inline-field">{t('sales.rcfg.col.scheme')}{' '}
+            <select className="cell-input" value={assign.schemeId} onChange={(e) => setAssign({ ...assign, schemeId: e.target.value })}>
+              <option value="">{t('sales.rcfg.noScheme')}</option>
+              {rows.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn ghost" disabled={busy || assign.agentId === ''}
+            onClick={() => void run(() => analysisApi.setAgentScheme(Number(assign.agentId), assign.schemeId === '' ? null : Number(assign.schemeId)),
+              t('sales.rcfg.assigned'), () => setAssign({ agentId: '', schemeId: '' }))}>{t('sales.rcfg.assign')}</button>
+        </div>
+      )}
+      <p className="muted small">{t('sales.rcfg.schemesHelp')}</p>
+    </section>
+  );
+}
+
+function SchemeEditor({ scheme, busy, run, onClose }: {
+  readonly scheme: CommissionScheme | undefined; readonly busy: boolean; readonly run: ReturnType<typeof useRunner>['run']; readonly onClose: () => void;
+}) {
+  const [d, setD] = useState({
+    code: scheme?.code ?? '', name: scheme?.name ?? '', basis: scheme?.basis ?? 2, rate: numberText(scheme?.ratePct), bonus: numberText(scheme?.targetBonusPct),
+    bonusBasis: scheme?.targetBonusBasis ?? 1, lateDays: String(scheme?.lateCollectionDays ?? 0), validFrom: scheme?.validFrom ?? `${todayIso().slice(0, 4)}-01-01`,
+    isActive: scheme?.isActive ?? true,
+  });
+  const rate = parseNumber(d.rate);
+  const bonus = d.bonus.trim() === '' ? null : parseNumber(d.bonus);
+  const lateDays = Number(d.lateDays);
+  const keepsTiers = (scheme?.tiers.length ?? 0) > 0 && d.rate.trim() === '';
+  const invalid = d.code.trim() === '' || d.name.trim() === '' || d.validFrom === '' || (!keepsTiers && (Number.isNaN(rate) || rate < 0 || rate > 100))
+    || (bonus !== null && (Number.isNaN(bonus) || bonus < 0 || bonus > 100)) || !Number.isInteger(lateDays) || lateDays < 0;
+  const save = () => run(() => analysisApi.saveScheme({
+    id: scheme?.id ?? null, code: d.code.trim(), name: d.name.trim(), basis: d.basis, ratePct: keepsTiers ? null : rate, targetBonusPct: bonus,
+    targetBonusBasis: bonus === null ? null : d.bonusBasis, lateCollectionDays: lateDays, validFrom: d.validFrom, validTo: scheme?.validTo ?? null, isActive: d.isActive,
+    tiers: scheme?.tiers ?? [], excludedGroupIds: (scheme?.excludedGroups ?? []).map((g) => g.itemGroupId), rowVersion: scheme?.rowVersion ?? null,
+  }), t('sales.rcfg.schemeSaved'), onClose);
+
+  return (
+    <div className="card inset" role="group" aria-label={t(scheme === undefined ? 'sales.rcfg.addScheme' : 'sales.rcfg.edit')}>
+      <div className="toolbar">
+        <label className="inline-field">{t('sales.rcfg.code')} <input className="cell-input" value={d.code} maxLength={20} onChange={(e) => setD({ ...d, code: e.target.value })} /></label>
+        <label className="inline-field">{t('sales.rcfg.name')} <input className="cell-input" value={d.name} maxLength={100} onChange={(e) => setD({ ...d, name: e.target.value })} /></label>
+        <label className="inline-field">{t('sales.rcfg.col.basis')}{' '}
+          <select className="cell-input" value={d.basis} onChange={(e) => setD({ ...d, basis: Number(e.target.value) })}>
+            {[1, 2, 3].map((b) => <option key={b} value={b}>{t(`sales.an.basis.${b}` as TextKey)}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="toolbar">
+        <label className="inline-field">{t('sales.rcfg.col.rate')} <input className="cell-input num" inputMode="decimal" value={d.rate} onChange={(e) => setD({ ...d, rate: e.target.value })} /></label>
+        <label className="inline-field">{t('sales.rcfg.col.bonus')} <input className="cell-input num" inputMode="decimal" value={d.bonus} onChange={(e) => setD({ ...d, bonus: e.target.value })} /></label>
+        <label className="inline-field">{t('sales.rcfg.bonusBasis')}{' '}
+          <select className="cell-input" value={d.bonusBasis} disabled={bonus === null} onChange={(e) => setD({ ...d, bonusBasis: Number(e.target.value) })}>
+            <option value={1}>{t('sales.an.measure.1')}</option><option value={2}>{t('sales.an.measure.2')}</option>
+          </select>
+        </label>
+        <label className="inline-field">{t('sales.rcfg.lateDays')} <input className="cell-input num" inputMode="numeric" value={d.lateDays} onChange={(e) => setD({ ...d, lateDays: e.target.value })} /></label>
+        <label className="inline-field">{t('sales.rcfg.validFrom')} <DateInput value={d.validFrom} onChange={(v) => setD({ ...d, validFrom: v ?? '' })} aria-label={t('sales.rcfg.validFrom')} /></label>
+        <label className="inline-field"><input type="checkbox" checked={d.isActive} onChange={(e) => setD({ ...d, isActive: e.target.checked })} /> {t('sales.rcfg.active')}</label>
+      </div>
+      <div className="actions">
+        <button type="button" className="btn" disabled={busy || invalid} onClick={() => void save()}>{t('common.save')}</button>
+        <button type="button" className="btn ghost" onClick={onClose}>{t('sales.rcfg.cancel')}</button>
+      </div>
+    </div>
+  );
+}

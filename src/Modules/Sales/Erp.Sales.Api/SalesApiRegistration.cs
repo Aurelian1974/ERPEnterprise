@@ -1,5 +1,6 @@
 using Erp.Sales.Application;
 using Erp.Sales.Application.Agents;
+using Erp.Sales.Application.Analysis;
 using Erp.Sales.Application.Approvals;
 using Erp.Sales.Application.BillingPlans;
 using Erp.Sales.Application.Catalog;
@@ -54,6 +55,7 @@ public static class SalesApiRegistration
         MapETransport(sales);
         MapConsignment(sales);
         MapImports(sales);
+        MapAnalysis(sales);
         return endpoints;
     }
 
@@ -773,6 +775,75 @@ public static class SalesApiRegistration
         sales.MapPut("/order-import-profiles/{id:int}", (int id, SaveOrderImportProfile body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("UpdateOrderImportProfile").Saves();
     }
+    // Rapoartele, tintele, comisioanele, jurnalul de exceptii si drumul documentului (V7).
+    private static void MapAnalysis(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/reports/dashboard", (ISender sender, CancellationToken ct) => sender.Send(new GetSalesDashboard(), ct))
+            .WithName("GetSalesDashboard").Produces<SalesDashboard>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/sales-margin", (DateOnly from, DateOnly to, byte? groupBy, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetSalesMargin(from, to, groupBy ?? 1), ct))
+            .WithName("GetSalesMargin").Produces<SalesMarginReport>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/sales-margin/export", async (DateOnly from, DateOnly to, byte? groupBy, ISender sender, CancellationToken ct) =>
+            {
+                var csv = await sender.Send(new ExportSalesMargin(from, to, groupBy ?? 1), ct).ConfigureAwait(false);
+                return Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv", "vanzari-marja.csv");
+            })
+            .WithName("ExportSalesMargin").Produces(StatusCodes.Status200OK, contentType: "text/csv").ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/service-level", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) => sender.Send(new GetServiceLevel(from, to), ct))
+            .WithName("GetSalesServiceLevel").Produces<ServiceLevelReport>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/trace", (string documentType, long documentId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetSalesDocumentTrace(documentType, documentId), ct))
+            .WithName("GetSalesDocumentTrace").Produces<SalesDocumentTraceDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/order-line-trace/{orderLineId:long}", (long orderLineId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetSalesOrderLineTrace(orderLineId), ct))
+            .WithName("GetSalesOrderLineTrace").Produces<SalesOrderLineTraceDto>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/exception-log", (DateOnly from, DateOnly to, string? exceptionCode, int? approvedBy, int? partnerId, int? skip, int? take, ISender sender,
+                CancellationToken ct) => sender.Send(new ListSalesExceptionLog(from, to, exceptionCode, approvedBy, partnerId, skip ?? 0, take ?? 200), ct))
+            .WithName("ListSalesExceptionLog").Produces<IReadOnlyList<SalesExceptionRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+
+        sales.MapGet("/targets", (int year, int month, ISender sender, CancellationToken ct) => sender.Send(new GetSalesTargets(year, month), ct))
+            .WithName("GetSalesTargets").Produces<IReadOnlyList<SalesTargetRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPut("/targets", (SaveSalesTargets body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveSalesTargets").Saves<int>();
+        sales.MapPost("/targets/generate", (GenerateSalesTargets body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateSalesTargets").Saves<int>();
+
+        sales.MapPost("/fact/finalize", (FinalizeSalesFact body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("FinalizeSalesFact").Saves<int>();
+        sales.MapPost("/fact/reassign", (ReassignSales body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ReassignSales").Saves<int>();
+
+        sales.MapGet("/commission-schemes", (ISender sender, CancellationToken ct) => sender.Send(new GetCommissionSchemes(), ct))
+            .WithName("GetCommissionSchemes").Produces<IReadOnlyList<CommissionSchemeDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/commission-schemes", (SaveCommissionScheme body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateCommissionScheme").Saves();
+        sales.MapPut("/commission-schemes/{id:int}", (int id, SaveCommissionScheme body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateCommissionScheme").Saves();
+        sales.MapPut("/agents/{agentId:int}/commission-scheme", (int agentId, SetAgentCommissionScheme body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { AgentId = agentId }, ct))
+            .WithName("SetAgentCommissionScheme").Saves<int>();
+        sales.MapGet("/commission-statements", (int year, int? month, ISender sender, CancellationToken ct) => sender.Send(new GetCommissionStatements(year, month), ct))
+            .WithName("GetCommissionStatements").Produces<IReadOnlyList<CommissionStatementItem>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/commission-statements/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetCommissionStatement(id), ct))
+            .WithName("GetCommissionStatement").Produces<CommissionStatementDetail>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/commission-statements/calculate", (CalculateCommissionStatements body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CalculateCommissionStatements").Saves<int>();
+        sales.MapPost("/commission-statements/{id:long}/approve", (long id, ApproveCommissionStatement body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ApproveCommissionStatement").Saves<SalesDocumentSaved>();
+        sales.MapPost("/commission-statements/{id:long}/export", (long id, ExportCommissionStatement body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ExportCommissionStatement").Saves<SalesDocumentSaved>();
+
+        sales.MapGet("/report-settings", (ISender sender, CancellationToken ct) => sender.Send(new GetReportSettings(), ct))
+            .WithName("GetSalesReportSettings").Produces<ReportSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPut("/report-settings", (SaveReportSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveSalesReportSettings").Saves();
+    }
+
     private static RouteHandlerBuilder Saves(this RouteHandlerBuilder builder) => builder.Saves<SalesSaved>();
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder

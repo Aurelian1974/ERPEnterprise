@@ -90,7 +90,7 @@ internal sealed class GetCreditReleasesHandler(ISalesCreditStore store, ICurrent
 }
 
 internal sealed class GrantCreditReleaseHandler(ISalesCreditStore store, ISalesSettingsStore settings, ICurrentContext context, IAuditScope audit, IOutbox outbox,
-    TimeProvider time) : ICommandHandler<GrantCreditRelease, long>
+    TimeProvider time, ISalesExceptionWriter? exceptions = null) : ICommandHandler<GrantCreditRelease, long>
 {
     public async Task<long> Handle(GrantCreditRelease request, CancellationToken cancellationToken)
     {
@@ -105,6 +105,14 @@ internal sealed class GrantCreditReleaseHandler(ISalesCreditStore store, ISalesS
             cancellationToken).ConfigureAwait(false)).Single(r => r.Id == id).ReasonCode;
         await outbox.EnqueueAsync(new DeblocareCreditAcordata(release.PartnerId, release.DocumentRef, release.Amount, validUntil, reason, context.UserId, false)
             { CompanyId = context.CompanyId, CorrelationId = context.CorrelationId }, cancellationToken).ConfigureAwait(false);
+        if (exceptions is not null)
+        {
+            // Jurnalul de exceptii (V7 3.7): deblocarea de credit, pe documentul ei sau pe deblocare.
+            await exceptions.WriteAsync(new SalesExceptionDto(context.CompanyId, SalesExceptionCodes.CreditRelease, release.DocumentType ?? "Sales.CreditRelease",
+                release.DocumentId ?? id, null, release.PartnerId, null, release.Amount, null, context.UserId, context.UserId,
+                release.Note is null ? reason : $"{reason}: {release.Note}"), cancellationToken).ConfigureAwait(false);
+        }
+
         return id;
     }
 }

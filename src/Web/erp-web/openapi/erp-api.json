@@ -69789,6 +69789,1420 @@
         }
       }
     },
+    "/api/sales/reports/dashboard": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesDashboard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDashboard"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/sales-margin": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesMargin",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesMarginReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/sales-margin/export": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ExportSalesMargin",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/service-level": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesServiceLevel",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceLevelReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/trace": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesDocumentTrace",
+        "parameters": [
+          {
+            "name": "documentType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentTraceDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/order-line-trace/{orderLineId}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesOrderLineTrace",
+        "parameters": [
+          {
+            "name": "orderLineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesOrderLineTraceDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/exception-log": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ListSalesExceptionLog",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "exceptionCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "approvedBy",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "partnerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SalesExceptionRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/targets": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesTargets",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SalesTargetRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SaveSalesTargets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSalesTargets"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/targets/generate": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GenerateSalesTargets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateSalesTargets"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/fact/finalize": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "FinalizeSalesFact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalizeSalesFact"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/fact/reassign": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ReassignSales",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignSales"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/commission-schemes": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetCommissionSchemes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommissionSchemeDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "CreateCommissionScheme",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCommissionScheme"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/commission-schemes/{id}": {
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "UpdateCommissionScheme",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCommissionScheme"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/agents/{agentId}/commission-scheme": {
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SetAgentCommissionScheme",
+        "parameters": [
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAgentCommissionScheme"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/commission-statements": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetCommissionStatements",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommissionStatementItem"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/commission-statements/{id}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetCommissionStatement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommissionStatementDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/commission-statements/calculate": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "CalculateCommissionStatements",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculateCommissionStatements"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/commission-statements/{id}/approve": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ApproveCommissionStatement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveCommissionStatement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/commission-statements/{id}/export": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ExportCommissionStatement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportCommissionStatement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/report-settings": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesReportSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SaveSalesReportSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveReportSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/two-factor": {
       "get": {
         "tags": [
@@ -71349,6 +72763,23 @@
           "minApprovers": {
             "type": "integer",
             "format": "uint8"
+          }
+        }
+      },
+      "ApproveCommissionStatement": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -74397,6 +75828,30 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "CalculateCommissionStatements": {
+        "required": [
+          "year",
+          "month"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -77633,6 +79088,24 @@
           }
         }
       },
+      "CommissionExcludedGroupDto": {
+        "required": [
+          "itemGroupId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemGroupId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemGroupName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CommissionMemberDto": {
         "required": [
           "employeeId",
@@ -77668,6 +79141,348 @@
           "role": {
             "type": "integer",
             "format": "uint8"
+          }
+        }
+      },
+      "CommissionSchemeDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "basis",
+          "ratePct",
+          "targetBonusPct",
+          "targetBonusBasis",
+          "lateCollectionDays",
+          "validFrom",
+          "validTo",
+          "isActive",
+          "rowVersion",
+          "agentCount",
+          "isLocked",
+          "tiers",
+          "excludedGroups"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "ratePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "targetBonusPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "targetBonusBasis": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "lateCollectionDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "agentCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isLocked": {
+            "type": "boolean"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionTierDto"
+            }
+          },
+          "excludedGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionExcludedGroupDto"
+            }
+          }
+        }
+      },
+      "CommissionStatementDetail": {
+        "required": [
+          "statement",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "statement": {
+            "$ref": "#/components/schemas/CommissionStatementItem"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionStatementLineDto"
+            }
+          }
+        }
+      },
+      "CommissionStatementItem": {
+        "required": [
+          "id",
+          "number",
+          "agentId",
+          "agentName",
+          "employeeId",
+          "agentPartnerId",
+          "agentKind",
+          "year",
+          "month",
+          "schemeId",
+          "schemeCode",
+          "schemeName",
+          "basis",
+          "ratePct",
+          "achievementPct",
+          "baseAmountRon",
+          "commissionRon",
+          "bonusRon",
+          "adjustmentRon",
+          "totalRon",
+          "status",
+          "calculatedAt",
+          "approvedAt",
+          "approvedByName",
+          "exportedAt",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "agentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agentName": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "agentPartnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "agentKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "schemeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "schemeCode": {
+            "type": "string"
+          },
+          "schemeName": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "ratePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "achievementPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "baseAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "commissionRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "bonusRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "adjustmentRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "calculatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "approvedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exportedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "CommissionStatementLineDto": {
+        "required": [
+          "id",
+          "invoiceId",
+          "invoiceNumber",
+          "docDate",
+          "partnerName",
+          "netAmountRon",
+          "marginAmountRon",
+          "collectedRon",
+          "baseAmountRon",
+          "commissionRon"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invoiceNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "marginAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "collectedRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "baseAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "commissionRon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CommissionTierDto": {
+        "required": [
+          "fromAchievementPct",
+          "ratePct"
+        ],
+        "type": "object",
+        "properties": {
+          "fromAchievementPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "ratePct": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -83151,6 +84966,35 @@
           }
         }
       },
+      "DashboardCustomer": {
+        "required": [
+          "partnerId",
+          "partnerName",
+          "netAmountRon",
+          "marginRon"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "marginRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "DashboardKpis": {
         "required": [
           "orderedThisMonthRon",
@@ -83192,6 +85036,31 @@
           },
           "awardSavingsYtdRon": {
             "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "DashboardMonth": {
+        "required": [
+          "periodMonth",
+          "netAmountRon",
+          "marginRon"
+        ],
+        "type": "object",
+        "properties": {
+          "periodMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "marginRon": {
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
           }
         }
@@ -89387,6 +91256,23 @@
           }
         }
       },
+      "ExportCommissionStatement": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "ExtendReservation": {
         "required": [
           "id",
@@ -89444,6 +91330,23 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "FinalizeSalesFact": {
+        "required": [
+          "year",
+          "month"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -90863,6 +92766,33 @@
               "string"
             ],
             "format": "date"
+          }
+        }
+      },
+      "GenerateSalesTargets": {
+        "required": [
+          "year",
+          "month",
+          "dimension",
+          "growthPct"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dimension": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "growthPct": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -98341,6 +100271,63 @@
           }
         }
       },
+      "LostSaleRow": {
+        "required": [
+          "reasonId",
+          "reasonCode",
+          "reasonName",
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "lines",
+          "lostQty",
+          "lostAmountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "reasonId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reasonCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reasonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lostQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "lostAmountRon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "LotAllocationDto": {
         "required": [
           "lotId",
@@ -99458,6 +101445,28 @@
           },
           "percent": {
             "type": "string"
+          }
+        }
+      },
+      "MarginCostChange": {
+        "required": [
+          "adjustmentKind",
+          "amountRon",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "adjustmentKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "amountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "changes": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -112790,6 +114799,45 @@
           }
         }
       },
+      "ReassignSales": {
+        "required": [
+          "fromAgentId",
+          "toAgentId",
+          "from",
+          "to",
+          "partnerId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "fromAgentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toAgentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "RebateAccrualDto": {
         "required": [
           "periodStart",
@@ -115379,6 +117427,53 @@
           "indent": {
             "type": "integer",
             "format": "uint8"
+          }
+        }
+      },
+      "ReportSettingsDto": {
+        "required": [
+          "serviceCompleteTolerancePct",
+          "serviceOnTimeLateDays",
+          "commissionCalcDay",
+          "inactiveCustomerDays",
+          "decliningCustomerPct",
+          "classAPct",
+          "classBPct",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "serviceCompleteTolerancePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "serviceOnTimeLateDays": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "commissionCalcDay": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "inactiveCustomerDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "decliningCustomerPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "classAPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "classBPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -118143,6 +120238,106 @@
       "SalesCreditKind": {
         "type": "integer"
       },
+      "SalesDashboard": {
+        "required": [
+          "today",
+          "showsMargin",
+          "monthNetRon",
+          "monthMarginRon",
+          "monthMarginPct",
+          "prevNetRon",
+          "prevMarginRon",
+          "monthCustomers",
+          "openOrders",
+          "openOrdersRon",
+          "overdueInvoices",
+          "targetValue",
+          "achievementPct",
+          "months",
+          "topCustomers"
+        ],
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "showsMargin": {
+            "type": "boolean"
+          },
+          "monthNetRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "monthMarginRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "monthMarginPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "prevNetRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "prevMarginRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "monthCustomers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openOrders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openOrdersRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "overdueInvoices": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "achievementPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardMonth"
+            }
+          },
+          "topCustomers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardCustomer"
+            }
+          }
+        }
+      },
       "SalesDeliveryNoteDetail": {
         "required": [
           "header",
@@ -119322,11 +121517,146 @@
           }
         }
       },
+      "SalesDocumentTraceDto": {
+        "required": [
+          "documentType",
+          "documentId",
+          "nodes"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesTraceNodeDto"
+            }
+          }
+        }
+      },
       "SalesDocumentType": {
         "type": "integer"
       },
       "SalesEInvoiceStatus": {
         "type": "integer"
+      },
+      "SalesExceptionRow": {
+        "required": [
+          "id",
+          "occurredAt",
+          "exceptionCode",
+          "docType",
+          "docId",
+          "docLineId",
+          "docNumber",
+          "partnerId",
+          "partnerName",
+          "agentId",
+          "agentName",
+          "amountRon",
+          "details",
+          "requestedBy",
+          "requestedByName",
+          "approvedBy",
+          "approvedByName",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exceptionCode": {
+            "type": "string"
+          },
+          "docType": {
+            "type": "string"
+          },
+          "docId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "docLineId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "docNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "agentName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amountRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "details": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requestedByName": {
+            "type": "string"
+          },
+          "approvedBy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approvedByName": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
       },
       "SalesInvoiceDetail": {
         "required": [
@@ -120470,6 +122800,134 @@
           }
         }
       },
+      "SalesMarginReport": {
+        "required": [
+          "from",
+          "to",
+          "groupBy",
+          "showsMargin",
+          "rows",
+          "total",
+          "costChanges"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "groupBy": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "showsMargin": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesMarginRow"
+            }
+          },
+          "total": {
+            "$ref": "#/components/schemas/SalesMarginRow"
+          },
+          "costChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarginCostChange"
+            }
+          }
+        }
+      },
+      "SalesMarginRow": {
+        "required": [
+          "keyId",
+          "name",
+          "qtyBase",
+          "netAmountRon",
+          "costAmountRon",
+          "marginRon",
+          "marginPct",
+          "provisionalCostRon",
+          "collectedAmountRon",
+          "rowsCount",
+          "finalRows",
+          "customers"
+        ],
+        "type": "object",
+        "properties": {
+          "keyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "qtyBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "costAmountRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "marginRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "marginPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "provisionalCostRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "collectedAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "finalRows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "customers": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SalesNomenclatureKind": {
         "type": "integer"
       },
@@ -121380,6 +123838,77 @@
           }
         }
       },
+      "SalesOrderLineTraceDto": {
+        "required": [
+          "orderLineId",
+          "variantCode",
+          "variantName",
+          "quotedQty",
+          "orderedQty",
+          "deliveredQty",
+          "returnedQty",
+          "invoicedQty",
+          "creditedQty",
+          "closedQty",
+          "invoicedRon",
+          "collectedRon"
+        ],
+        "type": "object",
+        "properties": {
+          "orderLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "variantCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "variantName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quotedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "orderedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "deliveredQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "returnedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "invoicedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "creditedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "closedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "invoicedRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "collectedRon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "SalesOrderRow": {
         "required": [
           "id",
@@ -122076,6 +124605,235 @@
           },
           "priceDateBasis": {
             "$ref": "#/components/schemas/PriceDateBasis"
+          }
+        }
+      },
+      "SalesTargetInput": {
+        "required": [
+          "dimension",
+          "dimensionId",
+          "measure",
+          "targetValue"
+        ],
+        "type": "object",
+        "properties": {
+          "dimension": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "dimensionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "measure": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "targetValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "SalesTargetRow": {
+        "required": [
+          "id",
+          "dimension",
+          "dimensionId",
+          "name",
+          "measure",
+          "targetValue",
+          "realized",
+          "achievementPct",
+          "reachedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dimension": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "dimensionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "measure": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "targetValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "realized": {
+            "type": "number",
+            "format": "double"
+          },
+          "achievementPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "reachedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "SalesTraceLinkDto": {
+        "required": [
+          "consumptionGroup",
+          "qty",
+          "amount",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "consumptionGroup": {
+            "type": "string"
+          },
+          "qty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "state": {
+            "type": "integer",
+            "format": "uint8"
+          }
+        }
+      },
+      "SalesTraceNodeDto": {
+        "required": [
+          "documentType",
+          "documentId",
+          "depth",
+          "parentType",
+          "parentId",
+          "number",
+          "docDate",
+          "status",
+          "partnerName",
+          "valueRon",
+          "validatedByName",
+          "pending",
+          "links",
+          "collectedRon",
+          "isCancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "valueRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "validatedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pending": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesTraceLinkDto"
+            }
+          },
+          "collectedRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "isCancelled": {
+            "type": "boolean"
           }
         }
       },
@@ -123048,6 +125806,109 @@
               "string"
             ],
             "format": "date"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
+      "SaveCommissionScheme": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "basis",
+          "ratePct",
+          "targetBonusPct",
+          "targetBonusBasis",
+          "lateCollectionDays",
+          "validFrom",
+          "validTo",
+          "isActive",
+          "tiers",
+          "excludedGroupIds",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "ratePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "targetBonusPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "targetBonusBasis": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "lateCollectionDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "tiers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CommissionTierDto"
+            }
+          },
+          "excludedGroupIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           },
           "rowVersion": {
             "type": [
@@ -130553,6 +133414,53 @@
           }
         }
       },
+      "SaveReportSettings": {
+        "required": [
+          "serviceCompleteTolerancePct",
+          "serviceOnTimeLateDays",
+          "commissionCalcDay",
+          "inactiveCustomerDays",
+          "decliningCustomerPct",
+          "classAPct",
+          "classBPct",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "serviceCompleteTolerancePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "serviceOnTimeLateDays": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "commissionCalcDay": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "inactiveCustomerDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "decliningCustomerPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "classAPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "classBPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "SaveRetailPriceChange": {
         "required": [
           "id",
@@ -131794,6 +134702,30 @@
           },
           "priceDateBasis": {
             "$ref": "#/components/schemas/PriceDateBasis"
+          }
+        }
+      },
+      "SaveSalesTargets": {
+        "required": [
+          "year",
+          "month",
+          "targets"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesTargetInput"
+            }
           }
         }
       },
@@ -134430,6 +137362,92 @@
       "SerialStatus": {
         "type": "integer"
       },
+      "ServiceLevelReport": {
+        "required": [
+          "from",
+          "to",
+          "lines",
+          "otif",
+          "onTime",
+          "complete",
+          "promisedAsRequested",
+          "otifPct",
+          "onTimePct",
+          "completePct",
+          "fillRatePct",
+          "lostAmountRon",
+          "lost"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "otif": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "onTime": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "complete": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "promisedAsRequested": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "otifPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "onTimePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "completePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "fillRatePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lostAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "lost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LostSaleRow"
+            }
+          }
+        }
+      },
       "SetActiveBody": {
         "required": [
           "isActive"
@@ -134438,6 +137456,26 @@
         "properties": {
           "isActive": {
             "type": "boolean"
+          }
+        }
+      },
+      "SetAgentCommissionScheme": {
+        "required": [
+          "agentId",
+          "schemeId"
+        ],
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "schemeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

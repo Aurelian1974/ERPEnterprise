@@ -13717,6 +13717,326 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/reports/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/sales-margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesMargin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/sales-margin/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExportSalesMargin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/service-level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesServiceLevel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesDocumentTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/order-line-trace/{orderLineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesOrderLineTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/exception-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSalesExceptionLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesTargets"];
+        put: operations["SaveSalesTargets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/targets/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateSalesTargets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/fact/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FinalizeSalesFact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/fact/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReassignSales"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/commission-schemes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCommissionSchemes"];
+        put?: never;
+        post: operations["CreateCommissionScheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/commission-schemes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateCommissionScheme"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/agents/{agentId}/commission-scheme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetAgentCommissionScheme"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/commission-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCommissionStatements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/commission-statements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCommissionStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/commission-statements/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CalculateCommissionStatements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/commission-statements/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApproveCommissionStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/commission-statements/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExportCommissionStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/report-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesReportSettings"];
+        put: operations["SaveSalesReportSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -14185,6 +14505,12 @@ export interface components {
             userIds: number[];
             /** Format: uint8 */
             minApprovers: number;
+        };
+        ApproveCommissionStatement: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         ApproveDepreciationProposal: {
             /** Format: int32 */
@@ -15005,6 +15331,14 @@ export interface components {
             validTo: null | string;
             /** Format: byte */
             rowVersion: string;
+        };
+        CalculateCommissionStatements: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+            /** Format: int32 */
+            agentId?: null | number;
         };
         CalculatePenalties: {
             /** Format: date */
@@ -15871,6 +16205,11 @@ export interface components {
             /** Format: int32 */
             refusedCount: number;
         };
+        CommissionExcludedGroupDto: {
+            /** Format: int32 */
+            itemGroupId: number;
+            itemGroupName?: null | string;
+        };
         CommissionMemberDto: {
             /** Format: int32 */
             employeeId: number;
@@ -15883,6 +16222,113 @@ export interface components {
             employeeId: number;
             /** Format: uint8 */
             role: number;
+        };
+        CommissionSchemeDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            basis: number;
+            /** Format: double */
+            ratePct: null | number;
+            /** Format: double */
+            targetBonusPct: null | number;
+            /** Format: uint8 */
+            targetBonusBasis: null | number;
+            /** Format: int16 */
+            lateCollectionDays: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            agentCount: number;
+            isLocked: boolean;
+            tiers: components["schemas"]["CommissionTierDto"][];
+            excludedGroups: components["schemas"]["CommissionExcludedGroupDto"][];
+        };
+        CommissionStatementDetail: {
+            statement: components["schemas"]["CommissionStatementItem"];
+            lines: components["schemas"]["CommissionStatementLineDto"][];
+        };
+        CommissionStatementItem: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: int32 */
+            agentId: number;
+            agentName: string;
+            /** Format: int32 */
+            employeeId: null | number;
+            /** Format: int32 */
+            agentPartnerId: null | number;
+            /** Format: uint8 */
+            agentKind: number;
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+            /** Format: int32 */
+            schemeId: number;
+            schemeCode: string;
+            schemeName: string;
+            /** Format: uint8 */
+            basis: number;
+            /** Format: double */
+            ratePct: number;
+            /** Format: double */
+            achievementPct: null | number;
+            /** Format: double */
+            baseAmountRon: number;
+            /** Format: double */
+            commissionRon: number;
+            /** Format: double */
+            bonusRon: number;
+            /** Format: double */
+            adjustmentRon: number;
+            /** Format: double */
+            totalRon: number;
+            /** Format: uint8 */
+            status: number;
+            /** Format: date-time */
+            calculatedAt: string;
+            /** Format: date-time */
+            approvedAt: null | string;
+            approvedByName: null | string;
+            /** Format: date-time */
+            exportedAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CommissionStatementLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            invoiceId: number;
+            invoiceNumber: null | string;
+            /** Format: date */
+            docDate: string;
+            partnerName: string;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            marginAmountRon: number;
+            /** Format: double */
+            collectedRon: number;
+            /** Format: double */
+            baseAmountRon: number;
+            /** Format: double */
+            commissionRon: number;
+        };
+        CommissionTierDto: {
+            /** Format: double */
+            fromAchievementPct: number;
+            /** Format: double */
+            ratePct: number;
         };
         CommitteeBody: {
             members: components["schemas"]["ReceiptCommitteeMemberDto"][];
@@ -17384,6 +17830,15 @@ export interface components {
             date: null | string;
             detail: null | string;
         };
+        DashboardCustomer: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            marginRon: null | number;
+        };
         DashboardKpis: {
             /** Format: double */
             orderedThisMonthRon: number;
@@ -17399,6 +17854,14 @@ export interface components {
             openImports: number;
             /** Format: double */
             awardSavingsYtdRon: number;
+        };
+        DashboardMonth: {
+            /** Format: date */
+            periodMonth: string;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            marginRon: null | number;
         };
         DecideCreditApproval: {
             /** Format: int64 */
@@ -19089,6 +19552,12 @@ export interface components {
             rowVersion: string;
             reExportReason?: null | string;
         };
+        ExportCommissionStatement: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ExtendReservation: {
             /** Format: int64 */
             id: number;
@@ -19109,6 +19578,12 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        FinalizeSalesFact: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
         };
         FinanceHistoryEntryDto: {
             /** Format: int64 */
@@ -19487,6 +19962,16 @@ export interface components {
         GenerateRecurringEntries: {
             /** Format: date */
             onDate?: null | string;
+        };
+        GenerateSalesTargets: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+            /** Format: uint8 */
+            dimension: number;
+            /** Format: double */
+            growthPct: number;
         };
         GenerateSupplierCreditNote: {
             header: components["schemas"]["InvoiceHeaderInput"];
@@ -21465,6 +21950,22 @@ export interface components {
             total: number;
             allCompanies: boolean;
         };
+        LostSaleRow: {
+            /** Format: int32 */
+            reasonId: null | number;
+            reasonCode: null | string;
+            reasonName: null | string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: int32 */
+            lines: number;
+            /** Format: double */
+            lostQty: number;
+            /** Format: double */
+            lostAmountRon: number;
+        };
         LotAllocationDto: {
             /** Format: int32 */
             lotId: number;
@@ -21761,6 +22262,14 @@ export interface components {
             /** Format: int32 */
             accountId: number;
             percent: string;
+        };
+        MarginCostChange: {
+            /** Format: uint8 */
+            adjustmentKind: number;
+            /** Format: double */
+            amountRon: number;
+            /** Format: int32 */
+            changes: number;
         };
         MarkQuoteLost: {
             /** Format: int64 */
@@ -25537,6 +26046,19 @@ export interface components {
             /** Format: date */
             onDate: string;
         };
+        ReassignSales: {
+            /** Format: int32 */
+            fromAgentId: number;
+            /** Format: int32 */
+            toAgentId: number;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            reason: string;
+        };
         RebateAccrualDto: {
             /** Format: date */
             periodStart: string;
@@ -26268,6 +26790,24 @@ export interface components {
             isTotal: boolean;
             /** Format: uint8 */
             indent: number;
+        };
+        ReportSettingsDto: {
+            /** Format: double */
+            serviceCompleteTolerancePct: number;
+            /** Format: uint8 */
+            serviceOnTimeLateDays: number;
+            /** Format: uint8 */
+            commissionCalcDay: number;
+            /** Format: int16 */
+            inactiveCustomerDays: number;
+            /** Format: double */
+            decliningCustomerPct: number;
+            /** Format: double */
+            classAPct: number;
+            /** Format: double */
+            classBPct: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         RepostChangeDto: {
             /** Format: int64 */
@@ -27023,6 +27563,35 @@ export interface components {
         };
         SalesCreditApprovalStatus: number;
         SalesCreditKind: number;
+        SalesDashboard: {
+            /** Format: date */
+            today: string;
+            showsMargin: boolean;
+            /** Format: double */
+            monthNetRon: number;
+            /** Format: double */
+            monthMarginRon: null | number;
+            /** Format: double */
+            monthMarginPct: null | number;
+            /** Format: double */
+            prevNetRon: number;
+            /** Format: double */
+            prevMarginRon: null | number;
+            /** Format: int32 */
+            monthCustomers: number;
+            /** Format: int32 */
+            openOrders: number;
+            /** Format: double */
+            openOrdersRon: number;
+            /** Format: int32 */
+            overdueInvoices: number;
+            /** Format: double */
+            targetValue: null | number;
+            /** Format: double */
+            achievementPct: null | number;
+            months: components["schemas"]["DashboardMonth"][];
+            topCustomers: components["schemas"]["DashboardCustomer"][];
+        };
         SalesDeliveryNoteDetail: {
             header: components["schemas"]["SalesDeliveryNoteHeaderDto"];
             lines: components["schemas"]["SalesDeliveryNoteLineDto"][];
@@ -27361,8 +27930,43 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SalesDocumentTraceDto: {
+            documentType: string;
+            /** Format: int64 */
+            documentId: number;
+            nodes: components["schemas"]["SalesTraceNodeDto"][];
+        };
         SalesDocumentType: number;
         SalesEInvoiceStatus: number;
+        SalesExceptionRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            occurredAt: string;
+            exceptionCode: string;
+            docType: string;
+            /** Format: int64 */
+            docId: number;
+            /** Format: int64 */
+            docLineId: null | number;
+            docNumber: null | string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: int32 */
+            agentId: null | number;
+            agentName: null | string;
+            /** Format: double */
+            amountRon: null | number;
+            details: null | string;
+            /** Format: int32 */
+            requestedBy: number;
+            requestedByName: string;
+            /** Format: int32 */
+            approvedBy: number;
+            approvedByName: string;
+            reason: string;
+        };
         SalesInvoiceDetail: {
             header: components["schemas"]["SalesInvoiceHeaderDto"];
             lines: components["schemas"]["SalesInvoiceLineDto"][];
@@ -27675,6 +28279,43 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SalesMarginReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: uint8 */
+            groupBy: number;
+            showsMargin: boolean;
+            rows: components["schemas"]["SalesMarginRow"][];
+            total: components["schemas"]["SalesMarginRow"];
+            costChanges: components["schemas"]["MarginCostChange"][];
+        };
+        SalesMarginRow: {
+            /** Format: int32 */
+            keyId: null | number;
+            name: null | string;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            costAmountRon: null | number;
+            /** Format: double */
+            marginRon: null | number;
+            /** Format: double */
+            marginPct: null | number;
+            /** Format: double */
+            provisionalCostRon: null | number;
+            /** Format: double */
+            collectedAmountRon: number;
+            /** Format: int32 */
+            rowsCount: number;
+            /** Format: int32 */
+            finalRows: number;
+            /** Format: int32 */
+            customers: number;
+        };
         SalesNomenclatureKind: number;
         SalesNomenclatureRow: {
             /** Format: int32 */
@@ -27910,6 +28551,30 @@ export interface components {
             hasStockData: boolean;
             schedules: components["schemas"]["SalesOrderSchedulePromiseDto"][];
         };
+        SalesOrderLineTraceDto: {
+            /** Format: int64 */
+            orderLineId: number;
+            variantCode: null | string;
+            variantName: null | string;
+            /** Format: double */
+            quotedQty: number;
+            /** Format: double */
+            orderedQty: number;
+            /** Format: double */
+            deliveredQty: number;
+            /** Format: double */
+            returnedQty: number;
+            /** Format: double */
+            invoicedQty: number;
+            /** Format: double */
+            creditedQty: number;
+            /** Format: double */
+            closedQty: number;
+            /** Format: double */
+            invoicedRon: number;
+            /** Format: double */
+            collectedRon: number;
+        };
         SalesOrderRow: {
             /** Format: int64 */
             id: number;
@@ -28118,6 +28783,68 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             priceDateBasis?: components["schemas"]["PriceDateBasis"];
+        };
+        SalesTargetInput: {
+            /** Format: uint8 */
+            dimension: number;
+            /** Format: int32 */
+            dimensionId: number;
+            /** Format: uint8 */
+            measure: number;
+            /** Format: double */
+            targetValue: null | number;
+        };
+        SalesTargetRow: {
+            /** Format: int32 */
+            id: number;
+            /** Format: uint8 */
+            dimension: number;
+            /** Format: int32 */
+            dimensionId: number;
+            name: null | string;
+            /** Format: uint8 */
+            measure: number;
+            /** Format: double */
+            targetValue: number;
+            /** Format: double */
+            realized: number;
+            /** Format: double */
+            achievementPct: null | number;
+            /** Format: date */
+            reachedOn: null | string;
+        };
+        SalesTraceLinkDto: {
+            consumptionGroup: string;
+            /** Format: double */
+            qty: null | number;
+            /** Format: double */
+            amount: null | number;
+            /** Format: uint8 */
+            state: number;
+        };
+        SalesTraceNodeDto: {
+            documentType: string;
+            /** Format: int64 */
+            documentId: number;
+            /** Format: int32 */
+            depth: number;
+            parentType: null | string;
+            /** Format: int64 */
+            parentId: null | number;
+            number: null | string;
+            /** Format: date */
+            docDate: null | string;
+            /** Format: uint8 */
+            status: null | number;
+            partnerName: null | string;
+            /** Format: double */
+            valueRon: null | number;
+            validatedByName: null | string;
+            pending: null | string;
+            links: components["schemas"]["SalesTraceLinkDto"][];
+            /** Format: double */
+            collectedRon: null | number;
+            isCancelled: boolean;
         };
         SalesZoneDto: {
             /** Format: int32 */
@@ -28381,6 +29108,31 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveCommissionScheme: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            basis: number;
+            /** Format: double */
+            ratePct: null | number;
+            /** Format: double */
+            targetBonusPct: null | number;
+            /** Format: uint8 */
+            targetBonusBasis: null | number;
+            /** Format: int16 */
+            lateCollectionDays: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            isActive: boolean;
+            tiers: null | components["schemas"]["CommissionTierDto"][];
+            excludedGroupIds: null | number[];
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -30307,6 +31059,24 @@ export interface components {
             chartId: null | number;
             rows: components["schemas"]["ReportRowDto"][];
         };
+        SaveReportSettings: {
+            /** Format: double */
+            serviceCompleteTolerancePct: number;
+            /** Format: uint8 */
+            serviceOnTimeLateDays: number;
+            /** Format: uint8 */
+            commissionCalcDay: number;
+            /** Format: int16 */
+            inactiveCustomerDays: number;
+            /** Format: double */
+            decliningCustomerPct: number;
+            /** Format: double */
+            classAPct: number;
+            /** Format: double */
+            classBPct: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveRetailPriceChange: {
             /** Format: int32 */
             id: null | number;
@@ -30639,6 +31409,13 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             priceDateBasis?: components["schemas"]["PriceDateBasis"];
+        };
+        SaveSalesTargets: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+            targets: components["schemas"]["SalesTargetInput"][];
         };
         SaveSalesZone: {
             /** Format: int32 */
@@ -31287,8 +32064,41 @@ export interface components {
             partnerId: null | number;
         };
         SerialStatus: number;
+        ServiceLevelReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            lines: number;
+            /** Format: int32 */
+            otif: number;
+            /** Format: int32 */
+            onTime: number;
+            /** Format: int32 */
+            complete: number;
+            /** Format: int32 */
+            promisedAsRequested: number;
+            /** Format: double */
+            otifPct: null | number;
+            /** Format: double */
+            onTimePct: null | number;
+            /** Format: double */
+            completePct: null | number;
+            /** Format: double */
+            fillRatePct: null | number;
+            /** Format: double */
+            lostAmountRon: number;
+            lost: components["schemas"]["LostSaleRow"][];
+        };
         SetActiveBody: {
             isActive: boolean;
+        };
+        SetAgentCommissionScheme: {
+            /** Format: int32 */
+            agentId: number;
+            /** Format: int32 */
+            schemeId: null | number;
         };
         SetAltPeriodFrozen: {
             /** Format: int32 */
@@ -87334,6 +88144,1070 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaveOrderImportProfile"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDashboard"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesMargin: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                groupBy?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesMarginReport"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportSalesMargin: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                groupBy?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesServiceLevel: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceLevelReport"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesDocumentTrace: {
+        parameters: {
+            query: {
+                documentType: string;
+                documentId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentTraceDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesOrderLineTrace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderLineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderLineTraceDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSalesExceptionLog: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                exceptionCode?: string;
+                approvedBy?: number;
+                partnerId?: number;
+                skip?: number;
+                take?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesExceptionRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesTargets: {
+        parameters: {
+            query: {
+                year: number;
+                month: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTargetRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveSalesTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSalesTargets"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateSalesTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateSalesTargets"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    FinalizeSalesFact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeSalesFact"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReassignSales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReassignSales"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCommissionSchemes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionSchemeDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateCommissionScheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCommissionScheme"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateCommissionScheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCommissionScheme"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetAgentCommissionScheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAgentCommissionScheme"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCommissionStatements: {
+        parameters: {
+            query: {
+                year: number;
+                month?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionStatementItem"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCommissionStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionStatementDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CalculateCommissionStatements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalculateCommissionStatements"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApproveCommissionStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveCommissionStatement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportCommissionStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportCommissionStatement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesReportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveSalesReportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReportSettings"];
             };
         };
         responses: {

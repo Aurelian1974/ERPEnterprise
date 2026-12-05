@@ -1,0 +1,463 @@
+using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Settlement;
+using Erp.Inventory.Contracts;
+using Erp.Sales.Application;
+using Erp.Sales.Application.Analysis;
+using Erp.Sales.Application.Credits;
+using Erp.Sales.Application.DeliveryNotes;
+using Erp.Sales.Application.Invoices;
+using Erp.Sales.Application.Orders;
+using Erp.Sales.Application.Pricing;
+using Erp.Sales.Application.Quotes;
+using Erp.Sales.Application.Returns;
+using Erp.Sales.Application.Settings;
+using Erp.Sales.Contracts;
+using Erp.Sales.Infrastructure.Analysis;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.Sales.Tests.Sql;
+
+/// <summary>Partea incasata a unei facturi, ca in Finante F3 (fals): suma data pe identificatorul documentului.</summary>
+public sealed class FakeAllocations : IOpenItemAllocationQuery
+{
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<long, decimal> Allocated = new();
+
+    public Task<decimal> GetAllocatedAmountAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct) =>
+        Task.FromResult(Allocated.GetValueOrDefault(sourceDocumentId));
+}
+
+/// <summary>
+/// Rapoartele si comisioanele pe baza reala (02.03, V7.1): faptul de vanzare scris la validare, corectia de cost si marja definitiva, reatribuirea, tintele,
+/// extrasul de comision pe incasari, nivelul de servire, drumul documentului, vizibilitatea si ascunderea marjei.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
+{
+    private static readonly DateOnly Today = SalesDays.Today(TimeProvider.System);
+
+    private static readonly DateOnly Month = new(Today.Year, Today.Month, 1);
+
+    private static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+
+    private static async Task<string> Error(Func<Task> action) => (await Assert.ThrowsAsync<ErpException>(action)).Code;
+
+    protected override void Configure(IServiceCollection services)
+    {
+        services.AddSingleton<IStockLedger, FakeStockLedger>();
+        services.AddSingleton<IViesClient, FakeVies>();
+        services.AddSingleton<IOpenItemAllocationQuery, FakeAllocations>();
+    }
+
+    private async Task Ensure()
+    {
+        FakeVies.Valid = true;
+        await InTransaction(services => services.GetRequiredService<ISalesSettingsStore>().EnsureAsync(Database.CompanyId, 1, Ct));
+        await Query<int>("""
+            UPDATE sales.SalesSettings SET ReservationHorizonDays = 14, ReserveOnConfirm = 1, PromiseMode = 1, ReturnQualityCheck = 0, AutoCreditOnReturn = 1
+            WHERE CompanyId = @C; SELECT 1;
+            """, new { C = Database.CompanyId });
+    }
+
+    private Task<int> Transaction(string code) =>
+        Query<int>("SELECT TOP (1) Id FROM core.TransactionType WHERE Module = 'sales' AND Code = @Code AND (CompanyId = @C OR CompanyId IS NULL) ORDER BY CompanyId DESC",
+            new { Code = code, C = Database.CompanyId });
+
+    private Task<int> Reason(string code) => Query<int>("SELECT Id FROM sales.ReasonCode WHERE CodeKey = @Code", new { Code = code });
+
+    /// <summary>Un agent intern nou, legat de un utilizator nou cu rolul dat (implicit sef de vanzari: vede toate datele).</summary>
+    private async Task<(int AgentId, int UserId)> Agent(string name, string role = "SEF_VANZARI", int? managerId = null)
+    {
+        var userId = await Database.CreateUser(name, role);
+        var agentId = await Query<int>("""
+            INSERT INTO sales.SalesAgent (CompanyId, Code, Name, UserId, AgentKind, ManagerAgentId, ValidFrom, CreatedBy)
+            VALUES (@C, @Code, @Name, @UserId, 1, @Manager, '2020-01-01', 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { C = Database.CompanyId, Code = Unique("AG"), Name = name, UserId = userId, Manager = managerId });
+        return (agentId, userId);
+    }
+
+    private async Task<(int ListId, int Variant)> Catalog(decimal price)
+    {
+        var code = Unique("A");
+        var itemId = await Query<int>("""
+            DECLARE @Base int, @Set int;
+            SELECT TOP (1) @Set = l.UomSetId, @Base = l.UomId FROM core.UomSetLine AS l WHERE l.IsBase = 1 ORDER BY l.UomSetId;
+            INSERT INTO core.Item (Code, Name, ItemType, UomSetId, BaseUomId, DefaultVatRateId, IsStockable, CreatedBy)
+            VALUES (@Code, N'Articol ' + @Code, 1, @Set, @Base, (SELECT TOP (1) Id FROM core.VatRate WHERE Code = N'S21' ORDER BY ValidFrom DESC), 1, 1);
+            DECLARE @ItemId int = SCOPE_IDENTITY();
+            INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@ItemId, @Base, 1);
+            SELECT @ItemId;
+            """, new { Code = code });
+        var list = await Send(new SavePriceList(null, Unique("AN"), "Lista analizelor", PriceListKind.Sales, "RON", false, null, 0m, null, null, false, Today,
+            null, null, false, true, null));
+        var variant = await Query<int>("INSERT INTO core.ItemVariant (ItemId, Code, Name, CreatedBy) VALUES (@ItemId, @Code, @Name, 1); SELECT CAST(SCOPE_IDENTITY() AS int);",
+            new { ItemId = itemId, Code = code, Name = $"Ceai {code}" });
+        await Send(new SavePriceListLine(null, list.Id, variant, null, 0m, price, null, Today, null, false, null, null));
+        return (list.Id, variant);
+    }
+
+    private sealed record Delivery(long OrderId, long OrderLineId, SalesDeliveryNoteDetail Note, int Partner, int Variant, int Warehouse);
+
+    /// <summary>O comanda confirmata de qty bucati la pretul dat si avizul validat pentru deliverQty (implicit toata), la costul dat.</summary>
+    private async Task<Delivery> Delivered(decimal qty, decimal price, decimal cost, decimal? deliverQty = null)
+    {
+        var partner = await Database.CreatePartner("Market Analize SRL");
+        var (warehouse, _) = FakeWarehouseLookup.AddWithReturn(Database.CompanyId);
+        var c = await Catalog(price);
+        FakeStockLedger.Costs[c.Variant] = cost;
+        var saved = await Send(new SaveSalesOrder(Id: null, TransactionTypeId: null, DocDate: Today, PartnerId: partner, DeliveryPointId: null, SalesAgentId: null,
+            SalesChannelId: null, CustomerOrderRef: Unique("PO-"), CustomerOrderDate: Today, CurrencyCode: "RON", PriceListId: c.ListId, PaymentTermDays: null,
+            PaymentMethodId: null, ShippingMethodId: null, Incoterm: null, IncotermPlace: null, WarehouseId: warehouse, RequestedDate: null,
+            AllowPartialDelivery: null, ReservationPriority: 3, AdvancePct: null, NoteToCustomer: null, NoteToWarehouse: null, InternalNote: null,
+            Lines: [new SalesOrderLineInput(null, QuoteLineKind.Item, c.Variant, null, qty, null, null, 0m, null, null, null, null)], RowVersion: null));
+        await Send(new ConfirmSalesOrder(saved.Id, saved.RowVersion));
+        await Query<int>("UPDATE sales.SalesOrder SET CreditHold = 0, CreditHoldReason = NULL, ApprovalHold = 0 WHERE Id = @Id; SELECT 1;", new { saved.Id });
+        var order = await Send(new GetSalesOrder(saved.Id));
+        var note = await Send(new GenerateDeliveryNote(await Transaction("AV-CV"),
+            [new GenerationPick(SalesDocumentTypes.Order, order.Header.Id, order.Lines[0].Id, deliverQty ?? qty, null, null)]));
+        await Send(new ValidateDeliveryNote(note.Id, note.RowVersion));
+        return new Delivery(saved.Id, order.Lines[0].Id, await Send(new GetDeliveryNote(note.Id)), partner, c.Variant, warehouse);
+    }
+
+    /// <summary>Factura validata a avizului, cu agentul dat pe factura (agentul de pe document ajunge pe randul de vanzare).</summary>
+    private async Task<SalesInvoiceDetail> Invoiced(Delivery d, decimal qty, int? agentId = null)
+    {
+        var draft = await Send(new GenerateInvoice(await Transaction("FV-AV"),
+            [new GenerationPick(SalesDocumentTypes.DeliveryNote, d.Note.Header.Id, d.Note.Lines[0].Id, qty, null, null)], null));
+        if (agentId is not null)
+        {
+            await Query<int>("UPDATE sales.SalesInvoice SET SalesAgentId = @A WHERE Id = @Id; SELECT 1;", new { A = agentId, draft.Id });
+        }
+
+        var fresh = await Send(new GetInvoice(draft.Id));
+        await Send(new ValidateInvoice(fresh.Header.Id, fresh.Header.RowVersion));
+        return await Send(new GetInvoice(draft.Id));
+    }
+
+    private async Task<SalesInvoiceDetail> Sold(decimal qty, decimal price, decimal cost, int? agentId = null) =>
+        await Invoiced(await Delivered(qty, price, cost), qty, agentId);
+
+    private sealed record Fact(long Id, decimal QtyBase, decimal NetAmountRon, decimal CostAmountRon, decimal MarginAmountRon, int? AgentId, bool IsFinal,
+        decimal CollectedAmountRon, long? AdjustmentOfLineId, DateTime PeriodMonth);
+
+    private Task<IReadOnlyList<Fact>> Facts(long invoiceId) => QueryList<Fact>("""
+        SELECT Id, QtyBase, NetAmountRon, CostAmountRon, MarginAmountRon, AgentId, IsFinal, CollectedAmountRon, AdjustmentOfLineId, PeriodMonth
+        FROM sales.SalesFactLine WHERE InvoiceId = @Id ORDER BY Id
+        """, new { Id = invoiceId });
+
+    private Task Handle(Func<SalesFactEvents, Task> work) =>
+        InTransaction(services => work(new SalesFactEvents(services.GetRequiredService<ISalesAnalysisStore>())));
+
+    private Task Collect(long allocationId, SalesInvoiceDetail invoice, decimal amountRon, DateOnly on, long? creditNoteId = null) =>
+        Handle(h => h.HandleAsync(new AlocareInregistrata(allocationId, invoice.Header.PartnerId, PartnerRole.Customer,
+            new AllocatedOpenItem(allocationId * 10, FacturaEmisa.DocumentType, invoice.Header.Id, "RON", 1m),
+            new AllocatedOpenItem(allocationId * 10 + 1, creditNoteId is null ? "Finance.Receipt" : FacturaEmisa.DocumentType, creditNoteId ?? 999, "RON", 1m),
+            amountRon, amountRon, amountRon, on, 1, false) { CompanyId = Database.CompanyId }, Ct));
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-A1")]
+    [Trait("Criteriu", "02.03-V7-A2")]
+    [Trait("Criteriu", "02.03-V7-A13")]
+    public async Task Validating_an_invoice_writes_one_sales_row_per_line_and_credit_notes_write_negative_rows()
+    {
+        await Ensure();
+        var d = await Delivered(100m, 2.90m, 1.94m);
+
+        // Scrierea faptului e in tranzactia validarii: daca esueaza (randul exista deja), factura ramane ciorna.
+        var draft = await Send(new GenerateInvoice(await Transaction("FV-AV"),
+            [new GenerationPick(SalesDocumentTypes.DeliveryNote, d.Note.Header.Id, d.Note.Lines[0].Id, 100m, null, null)], null));
+        await Query<int>("EXEC sales.usp_Fact_Write @CompanyId = @C, @InvoiceId = @Id; SELECT 1;", new { C = Database.CompanyId, draft.Id });
+        Assert.Equal("SALES_FACT_ALREADY_WRITTEN", await Error(() => Send(new ValidateInvoice(draft.Id, draft.RowVersion))));
+        Assert.Equal(SalesInvoiceStatus.Draft, (await Send(new GetInvoice(draft.Id))).Header.Status);
+        await Query<int>("DELETE FROM sales.SalesFactLine WHERE InvoiceId = @Id; SELECT 1;", new { draft.Id });
+
+        await Send(new ValidateInvoice(draft.Id, draft.RowVersion));
+        var invoice = await Send(new GetInvoice(draft.Id));
+        var row = Assert.Single(await Facts(invoice.Header.Id));
+        Assert.Equal((100m, 290.00m, 194.00m, 96.00m, false), (row.QtyBase, row.NetAmountRon, row.CostAmountRon, row.MarginAmountRon, row.IsFinal));
+        Assert.Equal(Month.ToDateTime(TimeOnly.MinValue), row.PeriodMonth);
+
+        // A doua scriere e refuzata (52800).
+        var again = await Assert.ThrowsAsync<SqlException>(() => Query<int>("EXEC sales.usp_Fact_Write @CompanyId = @C, @InvoiceId = @Id; SELECT 1;",
+            new { C = Database.CompanyId, invoice.Header.Id }));
+        Assert.Equal(52800, again.Number);
+
+        // Nota de credit din retur: 12 buc → −34,80 vanzare si −23,28 cost.
+        var saved = await Send(new SaveReturn(null, Today, d.Partner, d.Note.Header.Id, await Reason("DETERIORAT"), null, null, null, null, false, null, null,
+            [new ReturnLineInput(d.Note.Lines[0].Id, null, 12m)], null));
+        var received = await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
+        var creditId = received.CreditNoteId ?? (await Send(new CreateCreditFromReturn(saved.Id))).Id;
+        var credit = await Send(new GetInvoice(creditId));
+        await Send(new ValidateInvoice(credit.Header.Id, credit.Header.RowVersion));
+        var back = Assert.Single(await Facts(creditId));
+        Assert.Equal((-12m, -34.80m, -23.28m), (back.QtyBase, back.NetAmountRon, back.CostAmountRon));
+
+        // Reducerea de pret: −60,00 vanzare, cost zero.
+        var big = await Sold(600m, 1.50m, 1m);
+        var difference = await Send(new CreatePriceDifferenceCredit(big.Header.Id, await Reason("PRETGRESIT"), null, [new PriceDifferenceInput(big.Lines[0].Id, 0.10m)]));
+        await Send(new ValidateInvoice(difference.Id, difference.RowVersion));
+        var reduced = Assert.Single(await Facts(difference.Id));
+        Assert.Equal((-60.00m, 0m), (reduced.NetAmountRon, reduced.CostAmountRon));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-A3")]
+    [Trait("Criteriu", "02.03-V7-A5")]
+    public async Task The_margin_follows_the_cost_adjustments_until_the_month_is_final_and_the_report_totals_match_the_example()
+    {
+        await Ensure();
+        var (agentId, _) = await Agent("Agent Marjă");
+
+        // Exemplul 4.1: 418.640,00 vanzare, 320.500,00 cost, 98.140,00 marja.
+        var tea = await Delivered(31000m, 13.00m, 10.00m);
+        var first = await Invoiced(tea, 31000m, agentId);
+        await Sold(1000m, 15.64m, 10.50m, agentId);
+
+        async Task<SalesMarginRow> Row() =>
+            (await Send(new GetSalesMargin(Month, Today, 1))).Rows.Single(r => r.KeyId == agentId);
+
+        var before = await Row();
+        Assert.Equal((418640.00m, 320500.00m, 98140.00m, 23.44m), (before.NetAmountRon, before.CostAmountRon, before.MarginRon, before.MarginPct));
+
+        // Realizat fata de tinta: 418.640,00 din 400.000,00 = 104,66 %; aceeasi tinta de doua ori e refuzata.
+        var target = new SalesTargetInput(1, agentId, 1, 400000m);
+        Assert.Equal("SALES_TARGET_DUPLICATE", await Error(() => Send(new SaveSalesTargets(Today.Year, Today.Month, [target, target]))));
+        await Send(new SaveSalesTargets(Today.Year, Today.Month, [target]));
+        var realized = (await Send(new GetSalesTargets(Today.Year, Today.Month))).Single(t => t.Dimension == 1 && t.DimensionId == agentId);
+        Assert.Equal((400000m, 418640.00m, 104.66m), (realized.TargetValue, realized.Realized, realized.AchievementPct));
+        Assert.Equal(1, await Send(new CheckSalesTargets(Today)));
+        Assert.Equal(0, await Send(new CheckSalesTargets(Today)));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%TintaDepasita%' AND Payload LIKE @P",
+            new { P = $"%\"dimensionId\":{agentId},%" }));
+
+        // CostStocAjustat de +0,04 lei/buc pe 31.000 buc: marja 96.900,00; acelasi eveniment nu se aplica de doua ori.
+        var movement = await Query<long>("""
+            DECLARE @M bigint = (SELECT TOP (1) StockMovementId FROM sales.SalesDeliveryNoteLot WHERE LineId = @L);
+            IF @M IS NULL
+            BEGIN
+                SET @M = 900000000 + @L;
+                UPDATE sales.SalesDeliveryNoteLot SET StockMovementId = @M WHERE LineId = @L;
+                IF @@ROWCOUNT = 0 INSERT INTO sales.SalesDeliveryNoteLot (LineId, QtyBase, StockMovementId) VALUES (@L, 31000, @M);
+            END;
+            SELECT @M;
+            """, new { L = tea.Note.Lines[0].Id });
+        var adjustment = new CostStocAjustat(1, "inventory", "Inventory.Recalculation", 1, Today,
+            [new CostAdjustmentEventLine(tea.Warehouse, tea.Variant, movement, 1240m, "Expense")]) { CompanyId = Database.CompanyId };
+        await Handle(h => h.HandleAsync(adjustment, Ct));
+        await Handle(h => h.HandleAsync(adjustment, Ct));
+        var after = await Row();
+        Assert.Equal((321740.00m, 96900.00m, 320500.00m), (after.CostAmountRon, after.MarginRon, after.ProvisionalCostRon));
+        Assert.Contains((await Send(new GetSalesMargin(Month, Today, 1))).CostChanges, c => c.AdjustmentKind == 1 && c.AmountRon >= 1240m);
+
+        // Dupa marja definitiva, costul randului nu se mai schimba (52801); corectia intra ca rand de ajustare in luna ei.
+        Assert.True(await Send(new FinalizeSalesFact(Today.Year, Today.Month)) >= 2);
+        var direct = await Assert.ThrowsAsync<SqlException>(() => Query<int>("UPDATE sales.SalesFactLine SET CostAmountRon = CostAmountRon + 1 WHERE InvoiceId = @Id; SELECT 1;",
+            new { first.Header.Id }));
+        Assert.Equal(52801, direct.Number);
+        var next = Month.AddMonths(1);
+        await Handle(h => h.HandleAsync(new CostStocAjustat(1, "inventory", "Inventory.Recalculation", 2, next,
+            [new CostAdjustmentEventLine(tea.Warehouse, tea.Variant, movement, 310m, "Expense")]) { CompanyId = Database.CompanyId }, Ct));
+        var rows = await Facts(first.Header.Id);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal((311240.00m, true), (rows[0].CostAmountRon, rows[0].IsFinal));
+        Assert.Equal((rows[0].Id, 0m, 310m, next.ToDateTime(TimeOnly.MinValue)), (rows[1].AdjustmentOfLineId, rows[1].NetAmountRon, rows[1].CostAmountRon, rows[1].PeriodMonth));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-A4")]
+    [Trait("Criteriu", "02.03-V7-A10")]
+    [Trait("Criteriu", "02.03-V7-A11")]
+    public async Task The_agent_on_the_row_stays_until_a_reasoned_reassignment_and_reports_respect_the_data_scope_and_the_margin_right()
+    {
+        await Ensure();
+        var (own, ownUser) = await Agent("Agent Portofoliu", "AGENT_VANZARI");
+        var (other, _) = await Agent("Agent Vecin");
+        var mine = await Sold(10m, 100m, 60m, own);
+        var theirs = await Sold(20m, 100m, 70m, other);
+
+        // Schimbarea portofoliului clientului nu muta vanzarea facuta: agentul de pe rand ramane cel de pe document.
+        await Query<int>("UPDATE sales.CustomerTerms SET SalesAgentId = @A WHERE PartnerId = @P; SELECT 1;", new { A = other, P = mine.Header.PartnerId });
+        Assert.Equal(own, Assert.Single(await Facts(mine.Header.Id)).AgentId);
+
+        // Agentul cu vizibilitatea „portofoliul meu” vede doar vanzarile lui; fara dreptul de marja, costul lipseste si din export.
+        var all = await Send(new GetSalesMargin(Month, Today, 1));
+        Assert.Contains(all.Rows, r => r.KeyId == other);
+        var scoped = await Send(new GetSalesMargin(Month, Today, 1), ownUser);
+        var only = Assert.Single(scoped.Rows);
+        Assert.Equal(((int?)own, 1000m, (decimal?)600m), (only.KeyId, only.NetAmountRon, only.CostAmountRon));
+        Assert.Contains("Marjă", await Send(new ExportSalesMargin(Month, Today, 1), ownUser));
+
+        Permissions.Remove(SalesPermissions.ReportViewMargin);
+        var hidden = await Send(new GetSalesMargin(Month, Today, 1), ownUser);
+        var row = Assert.Single(hidden.Rows);
+        Assert.Equal((false, 1000m, null, null, null), (hidden.ShowsMargin, row.NetAmountRon, row.CostAmountRon, row.MarginRon, row.MarginPct));
+        Assert.Empty(hidden.CostChanges);
+        var csv = await Send(new ExportSalesMargin(Month, Today, 1), ownUser);
+        Assert.DoesNotContain("Marjă", csv, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cost", csv, StringComparison.Ordinal);
+        Assert.DoesNotContain("600,00", csv, StringComparison.Ordinal);
+        var dashboard = await Send(new GetSalesDashboard(), ownUser);
+        Assert.Equal((1000m, null), (dashboard.MonthNetRon, dashboard.MonthMarginRon));
+        Permissions.Add(SalesPermissions.ReportViewMargin);
+
+        // Reatribuirea cere motiv (52802) si dreptul Sales.Fact.Reassign; cea facuta apare in jurnalul de exceptii.
+        Assert.Equal("SALES_REASSIGN_RIGHT", await Error(() => Send(new ReassignSales(other, own, Month, Today, theirs.Header.PartnerId, " "))));
+        Permissions.Remove(SalesPermissions.FactReassign);
+        Assert.Equal(ErpErrorKind.Forbidden, (await Assert.ThrowsAsync<ErpException>(() =>
+            Send(new ReassignSales(other, own, Month, Today, theirs.Header.PartnerId, "Preluare client")))).Kind);
+        Permissions.Add(SalesPermissions.FactReassign);
+        Assert.Equal(1, await Send(new ReassignSales(other, own, Month, Today, theirs.Header.PartnerId, "Preluare client")));
+        Assert.Equal(own, Assert.Single(await Facts(theirs.Header.Id)).AgentId);
+        var logged = (await Send(new ListSalesExceptionLog(Today.AddDays(-1), Today.AddDays(1), SalesExceptionCodes.SalesReassign)))
+            .Single(e => e.PartnerId == theirs.Header.PartnerId);
+        Assert.Equal((2000m, "Preluare client", own), (logged.AmountRon, logged.Reason, logged.AgentId));
+        // Fara filtru de tip, jurnalul arata toate exceptiile perioadei.
+        Assert.Contains(await Send(new ListSalesExceptionLog(Today.AddDays(-1), Today.AddDays(1))), e => e.Id == logged.Id);
+
+        // Jurnalul e doar de adaugare.
+        var immutable = await Assert.ThrowsAsync<SqlException>(() => Query<int>("UPDATE sales.ExceptionLog SET Reason = N'x' WHERE Id = @Id; SELECT 1;", new { logged.Id }));
+        Assert.Equal(52803, immutable.Number);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-A6")]
+    public async Task The_commission_statement_is_calculated_on_what_was_collected_and_is_locked_once_approved()
+    {
+        await Ensure();
+        var (agentId, agentUser) = await Agent("Agent Comision", "AGENT_VANZARI");
+        var previous = Month.AddMonths(-1);
+        var day = previous.AddDays(14);
+
+        var scheme = await Send(new SaveCommissionScheme(null, Unique("CS"), "Comision pe încasări", CommissionCalculator.BasisCollectedNet, 8m, 2m, 1, 0,
+            new DateOnly(2020, 1, 1), null, true, null, null, null));
+        Assert.Equal("SALES_COMMISSION_SCHEME_INVALID", await Error(() => Send(new SaveCommissionScheme(null, Unique("CS"), "Fără procent", 2, null, null, null, 0,
+            new DateOnly(2020, 1, 1), null, true, null, null, null))));
+        await Send(new SetAgentCommissionScheme(agentId, scheme.Id));
+
+        // 20.600,00 (din care 412,00 creditati) + 11.240,00 incasate; 5.000,00 neincasata.
+        var a = await Sold(4120m, 5.00m, 3m, agentId);
+        var b = await Sold(1124m, 10.00m, 6m, agentId);
+        var unpaid = await Sold(500m, 10.00m, 6m, agentId);
+        var difference = await Send(new CreatePriceDifferenceCredit(a.Header.Id, await Reason("PRETGRESIT"), null, [new PriceDifferenceInput(a.Lines[0].Id, 0.10m)]));
+        await Query<int>("UPDATE sales.SalesInvoice SET SalesAgentId = @A WHERE Id = @Id; SELECT 1;", new { A = agentId, difference.Id });
+        var credit = await Send(new GetInvoice(difference.Id));
+        await Send(new ValidateInvoice(credit.Header.Id, credit.Header.RowVersion));
+
+        // Vanzarile si incasarile sunt ale lunii trecute (luna extrasului trebuie sa fie incheiata).
+        await Query<int>("UPDATE sales.SalesFactLine SET PeriodMonth = @M, DocDate = @D WHERE AgentId = @A; SELECT 1;",
+            new { M = previous.ToDateTime(TimeOnly.MinValue), D = day.ToDateTime(TimeOnly.MinValue), A = agentId });
+        var allocation = Random.Shared.Next(1_000_000, 9_000_000);
+        await Collect(allocation, a, 24926.00m - 498.52m, day);
+        await Collect(allocation + 1, a, 498.52m, day, credit.Header.Id);
+        await Collect(allocation + 2, b, 13600.40m, day);
+        await Collect(allocation + 2, b, 13600.40m, day);
+        Assert.Equal(11240.00m, Assert.Single(await Facts(b.Header.Id)).CollectedAmountRon);
+        Assert.Equal(0m, Assert.Single(await Facts(unpaid.Header.Id)).CollectedAmountRon);
+
+        // Tinta de 36.907,80: realizat 36.428,00 = 98,7 % → fara bonus.
+        await Send(new SaveSalesTargets(previous.Year, previous.Month, [new SalesTargetInput(1, agentId, 1, 36907.80m)]));
+        Assert.Equal("SALES_COMMISSION_PERIOD_OPEN", await Error(() => Send(new CalculateCommissionStatements(Today.Year, Today.Month, agentId))));
+        Assert.Equal(1, await Send(new CalculateCommissionStatements(previous.Year, previous.Month, agentId)));
+        var statement = (await Send(new GetCommissionStatements(previous.Year, previous.Month))).Single(s => s.AgentId == agentId);
+        Assert.StartsWith("CMS ", statement.Number, StringComparison.Ordinal);
+        Assert.Equal((31428.00m, 8m, 2514.24m, 0m, 2514.24m, 98.7m, (byte)1),
+            (statement.BaseAmountRon, statement.RatePct, statement.CommissionRon, statement.BonusRon, statement.TotalRon, statement.AchievementPct, statement.Status));
+        var detail = await Send(new GetCommissionStatement(statement.Id));
+        Assert.Equal(3, detail.Lines.Count);
+        Assert.DoesNotContain(detail.Lines, l => l.InvoiceId == unpaid.Header.Id);
+        Assert.Equal(-412.00m, detail.Lines.Single(l => l.InvoiceId == credit.Header.Id).BaseAmountRon);
+
+        // Recalcularea inainte de aprobare inlocuieste extrasul, nu face altul.
+        Assert.Equal(1, await Send(new CalculateCommissionStatements(previous.Year, previous.Month, agentId)));
+        statement = Assert.Single(await Send(new GetCommissionStatements(previous.Year, previous.Month)), s => s.AgentId == agentId);
+
+        // Agentul isi vede doar extrasul lui si nu si-l poate aproba.
+        Permissions.Remove(SalesPermissions.CommissionManage);
+        Permissions.Remove(SalesPermissions.CommissionApprove);
+        Assert.Equal(statement.Id, Assert.Single(await Send(new GetCommissionStatements(previous.Year, previous.Month), agentUser)).Id);
+        Assert.Empty(await Send(new GetCommissionStatements(previous.Year, previous.Month), Database.ChiefUserId));
+        Permissions.Add(SalesPermissions.CommissionManage);
+        Permissions.Add(SalesPermissions.CommissionApprove);
+        Assert.Equal("SALES_COMMISSION_SELF_APPROVAL", await Error(() => Send(new ApproveCommissionStatement(statement.Id, statement.RowVersion), agentUser)));
+
+        var approved = await Send(new ApproveCommissionStatement(statement.Id, statement.RowVersion));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ExtrasComisionAprobat%' AND Payload LIKE @P",
+            new { P = $"%\"statementId\":{statement.Id},%" }));
+        Assert.Equal("SALES_COMMISSION_STATEMENT_LOCKED", await Error(() => Send(new CalculateCommissionStatements(previous.Year, previous.Month, agentId))));
+        Assert.Equal("SALES_COMMISSION_SCHEME_IN_USE", await Error(() => Send(new SaveCommissionScheme(scheme.Id, "X", "Schimbată", 2, 9m, null, null, 0,
+            new DateOnly(2020, 1, 1), null, true, null, null, scheme.RowVersion))));
+        await Send(new ExportCommissionStatement(statement.Id, approved.RowVersion));
+        Assert.Equal((byte)3, (await Send(new GetCommissionStatement(statement.Id))).Statement.Status);
+
+        // Jobul lunar nu recalculeaza ce exista.
+        Assert.Equal(0, await Send(new CalculateDueCommissionStatements(Month.AddDays(27))));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-A8")]
+    public async Task A_line_delivered_in_full_after_the_promised_date_is_complete_but_late_and_a_closed_rest_is_a_lost_sale()
+    {
+        await Ensure();
+        var yesterday = Today.AddDays(-1);
+        var late = await Delivered(100m, 10m, 6m);
+        var partial = await Delivered(100m, 10m, 6m, 60m);
+        await Query<int>("""
+            UPDATE sales.SalesOrderSchedule SET PromisedDate = @Y, RequestedDate = @Y WHERE LineId = @L;
+            UPDATE sales.SalesOrder SET RequestedDate = @Y WHERE Id = @O;
+            SELECT 1;
+            """, new { Y = yesterday.ToDateTime(TimeOnly.MinValue), L = late.OrderLineId, O = late.OrderId });
+        var order = await Send(new GetSalesOrder(partial.OrderId));
+        await Send(new CloseSalesOrderLines(partial.OrderId, [partial.OrderLineId], await Reason("STOCLIPSA"), order.Header.RowVersion));
+
+        var report = await Send(new GetServiceLevel(yesterday, Today.AddDays(30)));
+        Assert.True(report.Lines >= 2);
+        var rows = await QueryList<(long OrderLineId, bool IsOnTime, bool IsComplete, decimal LostQty, decimal LostAmountRon, int? LostReasonId)>(
+            "SELECT OrderLineId, IsOnTime, IsComplete, LostQty, LostAmountRon, LostReasonId FROM sales.OrderLineService WHERE OrderLineId IN (@A, @B)",
+            new { A = late.OrderLineId, B = partial.OrderLineId });
+        var first = rows.Single(r => r.OrderLineId == late.OrderLineId);
+        Assert.Equal((false, true, 0m), (first.IsOnTime, first.IsComplete, first.LostQty));
+        var second = rows.Single(r => r.OrderLineId == partial.OrderLineId);
+        Assert.Equal((false, 40m, 400.00m), (second.IsComplete, second.LostQty, second.LostAmountRon));
+        Assert.NotNull(second.LostReasonId);
+        var lost = report.Lost.Single(l => l.ItemVariantId == partial.Variant);
+        Assert.Equal(("STOCLIPSA", 40m, 400.00m), (lost.ReasonCode, lost.LostQty, lost.LostAmountRon));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-A9")]
+    public async Task The_document_trail_of_an_order_holds_the_note_the_invoice_the_return_the_credit_note_and_what_was_collected()
+    {
+        await Ensure();
+        var d = await Delivered(100m, 2.90m, 1.94m);
+        var invoice = await Invoiced(d, 100m);
+        var saved = await Send(new SaveReturn(null, Today, d.Partner, d.Note.Header.Id, await Reason("DETERIORAT"), null, null, null, null, false, null, null,
+            [new ReturnLineInput(d.Note.Lines[0].Id, null, 12m)], null));
+        var received = await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
+        var creditId = received.CreditNoteId ?? (await Send(new CreateCreditFromReturn(saved.Id))).Id;
+        var credit = await Send(new GetInvoice(creditId));
+        await Send(new ValidateInvoice(credit.Header.Id, credit.Header.RowVersion));
+        FakeAllocations.Allocated[invoice.Header.Id] = 150m;
+
+        var trail = await Send(new GetSalesDocumentTrace(SalesDocumentTypes.Order, d.OrderId));
+        Assert.Equal(0, trail.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.Order && n.DocumentId == d.OrderId).Depth);
+        var note = trail.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.DeliveryNote && n.DocumentId == d.Note.Header.Id);
+        Assert.Equal((1, d.Note.Header.Number), (note.Depth, note.Number));
+        var billed = trail.Nodes.Single(n => n.DocumentId == invoice.Header.Id && n.Number == invoice.Header.Number);
+        Assert.True(billed.Depth >= 1);
+        Assert.Equal(150m, billed.CollectedRon);
+        Assert.Contains(trail.Nodes, n => n.DocumentType == SalesDocumentTypes.CustomerReturn && n.DocumentId == saved.Id && n.Depth >= 1);
+        Assert.Contains(trail.Nodes, n => n.DocumentId == creditId && n.Number == (credit.Header.Number ?? n.Number) && n.Depth >= 1 && n.ValueRon < 0);
+
+        // Din factura, in sus: avizul si comanda sunt surse (adancime negativa).
+        var up = await Send(new GetSalesDocumentTrace(SalesDocumentTypes.Invoice, invoice.Header.Id));
+        Assert.Contains(up.Nodes, n => n.DocumentType == SalesDocumentTypes.Order && n.DocumentId == d.OrderId && n.Depth < 0);
+
+        // Drumul liniei de comanda: 100 comandate, 100 livrate, 12 returnate, 100 facturate, 12 creditate.
+        var line = await Send(new GetSalesOrderLineTrace(d.OrderLineId));
+        Assert.Equal((100m, 100m, 12m, 100m, 12m), (line.OrderedQty, line.DeliveredQty, line.ReturnedQty, line.InvoicedQty, line.CreditedQty));
+        Assert.Equal(255.20m, line.InvoicedRon);
+        Assert.True(line.CollectedRon > 0m);
+    }
+}
