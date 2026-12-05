@@ -61,4 +61,7 @@ public interface ISalesInvoiceQueries
 
     /// <summary>Avansurile facturate si neregularizate ale clientului, pe cote (V5 3.3).</summary>
     Task<IReadOnlyList<AdvanceBalanceDto>> GetOpenAdvancesAsync(int companyId, int partnerId, CancellationToken ct);
+
+    /// <summary>Facturile cu probleme e-Factura: respinse, cu eroare, intarziate sau cu termenul in urmatoarea zi lucratoare (V5 3.7).</summary>
+    Task<IReadOnlyList<EInvoiceIssueDto>> GetEInvoiceIssuesAsync(int companyId, DateOnly today, CancellationToken ct);
 }

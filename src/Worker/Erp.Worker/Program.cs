@@ -190,6 +190,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         jobs.AddOrUpdate<Erp.Sales.Infrastructure.Invoices.MassInvoicingJob>(Erp.Sales.Infrastructure.Invoices.MassInvoicingJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.Invoices.MassInvoicingJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.03, V5 3.7: facturile netrimise sau respinse trecute de termenul e-Factura devin Intarziate, zilnic la 07:00.
+        jobs.AddOrUpdate<Erp.Sales.Infrastructure.EInvoices.EInvoiceLateJob>(Erp.Sales.Infrastructure.EInvoices.EInvoiceLateJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.EInvoices.EInvoiceLateJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Lots.LotExpiryJob>(Erp.Inventory.Infrastructure.Lots.LotExpiryJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Lots.LotExpiryJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });

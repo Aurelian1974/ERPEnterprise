@@ -155,6 +155,24 @@ public sealed class InvoiceStore(IDbSession session) : IInvoiceStore, ISalesInvo
         [.. (await GetOpenAdvancesAsync(companyId, partnerId, null, ct).ConfigureAwait(false)).Select(a => new AdvanceBalanceDto(a.AdvanceInvoiceId, a.Number,
             a.DocDate, a.SalesOrderId, a.SalesOrderNumber, a.CurrencyCode, a.VatCategoryCode, a.VatPercent, a.Base, a.Vat, a.SettledBase, a.OpenBase))];
 
+    /// <summary>Problemele e-Factura (V5 3.7): alerta cu o zi lucratoare inainte de termen (fara sambete si duminici).</summary>
+    public async Task<IReadOnlyList<EInvoiceIssueDto>> GetEInvoiceIssuesAsync(int companyId, DateOnly today, CancellationToken ct)
+    {
+        var alert = today.AddDays(1);
+        while (alert.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        {
+            alert = alert.AddDays(1);
+        }
+
+        return [.. (await session.Connection.QueryAsync<IssueRow>(Command("sales.usp_EInvoice_Issues",
+            new { CompanyId = companyId, AlertBefore = alert.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
+            .Select(r => new EInvoiceIssueDto(r.InvoiceId, r.Number, DateOnly.FromDateTime(r.DocDate), r.PartnerId, r.PartnerName, (SalesEInvoiceStatus)r.Status,
+                r.Deadline is { } d ? DateOnly.FromDateTime(d) : null, Application.EInvoices.EInvoiceMessages.FromJson(r.LastMessage).LastOrDefault()))];
+    }
+
+    private sealed record IssueRow(long InvoiceId, string? Number, DateTime DocDate, int PartnerId, string PartnerName, byte Status, DateTime? Deadline,
+        string? LastMessage);
+
     public Task<decimal> GetOrderAdvancedAsync(int companyId, long salesOrderId, long? excludeInvoiceId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<decimal>(Command("sales.usp_Invoice_OrderAdvanced",
             new { CompanyId = companyId, SalesOrderId = salesOrderId, ExcludeInvoiceId = excludeInvoiceId }, ct));

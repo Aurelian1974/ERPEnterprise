@@ -1,0 +1,277 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
+using Erp.Sales.Contracts;
+
+namespace Erp.Sales.Application.EInvoices;
+
+// Vanzari V5.3 (02.03, V5 3.7, decizia 2 din plan): XML-ul UBL 2.1 CIUS-RO al facturii emise, din documentul e-Factura. Ordinea elementelor urmeaza schema
+// UBL (validarea XSD a ANAF o cere); sumele cu 2 zecimale, cantitatile si preturile cu cel mult 6.
+
+/// <summary>Datele facturii pentru e-Factura, cum le citeste sales.usp_EInvoice_Document.</summary>
+public sealed record EInvoiceHeaderRow(long Id, SalesInvoiceKind InvoiceKind, string? Number, DateOnly DocDate, DateOnly? TaxPointDate, DateOnly DueDate,
+    string CurrencyCode, decimal ExchangeRate, decimal VatAmountRon, string? BuyerReference, string? CustomerOrderRef, string? ContractRef,
+    DateOnly? BillingPeriodFrom, DateOnly? BillingPeriodTo, string? Notes, string? LegalMentions, string PaymentMeansCode, string? PayeeIban,
+    SalesInvoiceStatus Status, SalesEInvoiceStatus EInvoiceStatus, int PartnerId, byte[] RowVersion);
+
+public sealed record EInvoiceSellerRow(string Name, string FiscalCode, bool VatPayer, string? TradeRegisterNo, string Address, string City, string? PostalCode,
+    string? CountyCode, string CountryCode);
+
+public sealed record EInvoiceBuyerRow(string Name, string? FiscalCode, bool VatPayer, byte PartnerType, string? Address, string? City, string? PostalCode,
+    string? CountyCode, string CountryCode, string? Email, string? Phone);
+
+public sealed record EInvoiceLineRow(short LineNo, string? Name, string? SellerItemCode, string? CustomerItemCode, string UneceCode, decimal Qty,
+    decimal UnitPrice, decimal NetAmount, string VatCategoryCode, decimal VatPercent);
+
+public sealed record EInvoiceVatRow(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, string? ExemptionReasonCode,
+    string? ExemptionReasonText);
+
+public sealed record EInvoicePrepaidRow(string Number, DateOnly DocDate);
+
+public sealed record EInvoiceSource(EInvoiceHeaderRow Header, EInvoiceSellerRow Seller, EInvoiceBuyerRow Buyer, IReadOnlyList<EInvoiceLineRow> Lines,
+    IReadOnlyList<EInvoiceVatRow> Vat, IReadOnlyList<EInvoicePrepaidRow> Prepaid);
+
+/// <summary>
+/// Documentul e-Factura din datele facturii, cu verificarile locale ale regulilor CIUS-RO care tin de datele nefiscale (adresa, judetul, sectorul in
+/// Bucuresti, identificatorul cumparatorului). Persoana fizica primeste identificatorul de 13 zerouri (CNP-ul nu se transmite fara acord inregistrat).
+/// </summary>
+public static partial class EInvoiceDocuments
+{
+    public const string AnonymousPersonId = "0000000000000";
+
+    public static (EInvoiceDocumentDto Document, IReadOnlyList<string> Errors) Build(int companyId, EInvoiceSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var h = source.Header;
+        var errors = new List<string>();
+        var seller = Seller(source.Seller, errors);
+        var buyer = Buyer(source.Buyer, errors);
+        var lines = source.Lines.Select(l =>
+        {
+            var name = (l.Name ?? string.Empty).Trim();
+            if (name.Length == 0)
+            {
+                errors.Add($"Linia {l.LineNo}: denumirea articolului lipsește.");
+            }
+
+            var gross = Money(l.Qty * l.UnitPrice);
+            var allowance = l.Qty > 0m && gross > l.NetAmount ? gross - Money(l.NetAmount) : 0m;
+            return new EInvoiceLineDto(l.LineNo, Cut(name, 100), l.SellerItemCode, l.CustomerItemCode, l.UneceCode, l.Qty, l.UnitPrice, allowance,
+                Money(l.NetAmount), l.VatCategoryCode, l.VatPercent);
+        }).ToList();
+        var vat = source.Vat.Select(v => new EInvoiceVatBreakdownDto(v.VatCategoryCode, v.VatRate, Money(v.TaxableAmount), Money(v.VatAmount),
+            v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
+        if (lines.Sum(l => l.NetAmount) != vat.Sum(v => v.TaxableAmount))
+        {
+            errors.Add("Suma liniilor nu este egală cu baza din rezumatul TVA.");
+        }
+
+        if (string.IsNullOrWhiteSpace(h.Number))
+        {
+            errors.Add("Factura nu are număr (nu este validată).");
+        }
+
+        var notes = new[] { h.Notes, h.LegalMentions }.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => Cut(n!.Trim(), 300)).ToList();
+        var document = new EInvoiceDocumentDto(companyId, SalesModule.Code, h.Id, "380", h.Number ?? string.Empty, h.DocDate,
+            h.TaxPointDate is { } tp && tp != h.DocDate ? tp : null, h.DueDate, h.CurrencyCode.Trim(), h.CurrencyCode.Trim() == "RON" ? null : h.ExchangeRate,
+            Money(h.VatAmountRon), seller, buyer, h.BuyerReference, h.CustomerOrderRef, h.ContractRef, h.BillingPeriodFrom, h.BillingPeriodTo, lines, vat,
+            [.. source.Prepaid.Select(p => new EInvoicePrepaidDto(p.Number, p.DocDate))], h.PaymentMeansCode.Trim(), h.PayeeIban, notes);
+        return (document, errors);
+    }
+
+    private static EInvoicePartyDto Seller(EInvoiceSellerRow s, List<string> errors)
+    {
+        var fiscal = Digits(s.FiscalCode);
+        var (city, county) = Place("vânzătorului", s.Address, s.City, s.CountyCode, s.CountryCode, errors);
+        return new EInvoicePartyDto(s.Name.Trim(), s.VatPayer ? "RO" + fiscal : null, s.VatPayer ? (s.TradeRegisterNo ?? fiscal) : fiscal, Cut(s.Address.Trim(), 150),
+            city, s.PostalCode, county, s.CountryCode, null, null);
+    }
+
+    private static EInvoicePartyDto Buyer(EInvoiceBuyerRow b, List<string> errors)
+    {
+        var (city, county) = Place("cumpărătorului", b.Address, b.City, b.CountyCode, b.CountryCode, errors);
+        string? vatId = null, legalId;
+        if (b.CountryCode == "RO")
+        {
+            var fiscal = Digits(b.FiscalCode);
+            if (b.PartnerType == 4)
+            {
+                legalId = AnonymousPersonId;
+            }
+            else
+            {
+                if (fiscal.Length == 0)
+                {
+                    errors.Add("Cumpărătorul persoană juridică nu are cod fiscal.");
+                }
+
+                vatId = b.VatPayer && fiscal.Length > 0 ? "RO" + fiscal : null;
+                legalId = fiscal.Length > 0 ? fiscal : null;
+            }
+        }
+        else
+        {
+            var code = b.FiscalCode?.Trim().ToUpperInvariant();
+            vatId = b.VatPayer ? code : null;
+            legalId = b.VatPayer ? null : code;
+        }
+
+        return new EInvoicePartyDto(b.Name.Trim(), vatId, legalId, Cut((b.Address ?? string.Empty).Trim(), 150), city, b.PostalCode, county, b.CountryCode,
+            b.Email, b.Phone);
+    }
+
+    /// <summary>Localitatea si judetul ISO 3166-2:RO; in Bucuresti localitatea e sectorul (BR-RO-100), luat din localitate sau din adresa.</summary>
+    private static (string? City, string? County) Place(string who, string? address, string? city, string? countyCode, string country, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(address))
+        {
+            errors.Add($"Adresa {who}: strada lipsește.");
+        }
+
+        if (string.IsNullOrWhiteSpace(city))
+        {
+            errors.Add($"Adresa {who}: localitatea lipsește.");
+        }
+
+        if (country != "RO")
+        {
+            return (city?.Trim(), null);
+        }
+
+        var county = countyCode?.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(county))
+        {
+            errors.Add($"Adresa {who}: codul județului lipsește sau e invalid (regulă CIUS-RO).");
+            return (city?.Trim(), null);
+        }
+
+        if (county != "B")
+        {
+            return (city?.Trim(), "RO-" + county);
+        }
+
+        var sector = Sector().Match($"{city} {address}");
+        if (!sector.Success)
+        {
+            errors.Add($"Adresa {who}: în București localitatea trebuie să fie sectorul (SECTOR1–SECTOR6, regula BR-RO-100).");
+            return (city?.Trim(), "RO-B");
+        }
+
+        return ("SECTOR" + sector.Groups[1].Value, "RO-B");
+    }
+
+    [GeneratedRegex(@"sector(?:ul)?\s*([1-6])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Sector();
+
+    private static string Digits(string? fiscal)
+    {
+        var value = (fiscal ?? string.Empty).Trim().ToUpperInvariant();
+        return value.StartsWith("RO", StringComparison.Ordinal) ? value[2..].Trim() : value;
+    }
+
+    private static string Cut(string value, int max) => value.Length <= max ? value : value[..max];
+
+    private static decimal Money(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>Scrierea XML-ului UBL 2.1 CIUS-RO (EN 16931) al documentului e-Factura.</summary>
+public static class UblInvoiceWriter
+{
+    public const string CustomizationId = "urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:CIUS-RO:1.0.1";
+
+    private static readonly XNamespace Inv = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
+    private static readonly XNamespace Cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+    private static readonly XNamespace Cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+
+    public static string Write(EInvoiceDocumentDto d)
+    {
+        ArgumentNullException.ThrowIfNull(d);
+        var currency = d.CurrencyCode;
+        var lineTotal = d.Lines.Sum(l => l.NetAmount);
+        var tax = d.VatBreakdown.Sum(v => v.VatAmount);
+        var root = new XElement(Inv + "Invoice",
+            new XAttribute(XNamespace.Xmlns + "cac", Cac), new XAttribute(XNamespace.Xmlns + "cbc", Cbc),
+            B("CustomizationID", CustomizationId),
+            B("ID", d.Number),
+            B("IssueDate", Day(d.IssueDate)),
+            d.DueDate is { } due ? B("DueDate", Day(due)) : null,
+            B("InvoiceTypeCode", d.InvoiceTypeCode),
+            d.Notes.Select(n => B("Note", n)),
+            d.TaxPointDate is { } tp ? B("TaxPointDate", Day(tp)) : null,
+            B("DocumentCurrencyCode", currency),
+            currency == "RON" ? null : B("TaxCurrencyCode", "RON"),
+            Optional("BuyerReference", d.BuyerReference),
+            d.PeriodFrom is { } from && d.PeriodTo is { } to ? A("InvoicePeriod", B("StartDate", Day(from)), B("EndDate", Day(to))) : null,
+            string.IsNullOrWhiteSpace(d.OrderReference) ? null : A("OrderReference", B("ID", d.OrderReference!.Trim())),
+            d.Prepaid.Select(p => A("BillingReference", A("InvoiceDocumentReference", B("ID", p.Number), B("IssueDate", Day(p.IssueDate))))),
+            string.IsNullOrWhiteSpace(d.ContractReference) ? null : A("ContractDocumentReference", B("ID", d.ContractReference!.Trim())),
+            A("AccountingSupplierParty", Party(d.Seller)),
+            A("AccountingCustomerParty", Party(d.Buyer)),
+            A("PaymentMeans", B("PaymentMeansCode", d.PaymentMeansCode),
+                string.IsNullOrWhiteSpace(d.PayeeIban) ? null : A("PayeeFinancialAccount", B("ID", d.PayeeIban!))),
+            A("TaxTotal", Amount("TaxAmount", tax, currency),
+                d.VatBreakdown.Select(v => A("TaxSubtotal", Amount("TaxableAmount", v.TaxableAmount, currency), Amount("TaxAmount", v.VatAmount, currency),
+                    Category("TaxCategory", v.VatCategoryCode, v.VatPercent, v.ExemptionReasonCode, v.ExemptionReason)))),
+            currency == "RON" ? null : A("TaxTotal", Amount("TaxAmount", d.VatAmountRon, "RON")),
+            A("LegalMonetaryTotal", Amount("LineExtensionAmount", lineTotal, currency), Amount("TaxExclusiveAmount", lineTotal, currency),
+                Amount("TaxInclusiveAmount", lineTotal + tax, currency), Amount("PayableAmount", lineTotal + tax, currency)),
+            d.Lines.Select(l => Line(l, currency)));
+        var settings = new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true, OmitXmlDeclaration = false };
+        var builder = new StringBuilder();
+        using (var writer = XmlWriter.Create(new Utf8StringWriter(builder), settings))
+        {
+            new XDocument(new XDeclaration("1.0", "UTF-8", null), root).Save(writer);
+        }
+
+        return builder.ToString();
+    }
+
+    private static XElement Party(EInvoicePartyDto p) => A("Party",
+        A("PostalAddress", Optional("StreetName", p.Street), Optional("CityName", p.City), Optional("PostalZone", p.PostalCode),
+            Optional("CountrySubentity", p.CountySubentity), A("Country", B("IdentificationCode", p.CountryCode))),
+        string.IsNullOrWhiteSpace(p.VatId) ? null : A("PartyTaxScheme", B("CompanyID", p.VatId!), A("TaxScheme", B("ID", "VAT"))),
+        A("PartyLegalEntity", B("RegistrationName", p.Name), Optional("CompanyID", p.LegalId)),
+        string.IsNullOrWhiteSpace(p.Email) && string.IsNullOrWhiteSpace(p.Phone) ? null
+            : A("Contact", Optional("Telephone", p.Phone), Optional("ElectronicMail", p.Email)));
+
+    private static XElement Line(EInvoiceLineDto l, string currency) => A("InvoiceLine",
+        B("ID", l.LineNo.ToString(CultureInfo.InvariantCulture)),
+        new XElement(Cbc + "InvoicedQuantity", new XAttribute("unitCode", l.UneceCode), Number(l.Qty)),
+        Amount("LineExtensionAmount", l.NetAmount, currency),
+        l.AllowanceAmount == 0m ? null : A("AllowanceCharge", B("ChargeIndicator", "false"), B("AllowanceChargeReasonCode", "95"),
+            B("AllowanceChargeReason", "Discount"), Amount("Amount", l.AllowanceAmount, currency)),
+        A("Item", B("Name", l.Name),
+            string.IsNullOrWhiteSpace(l.BuyerItemCode) ? null : A("BuyersItemIdentification", B("ID", l.BuyerItemCode!)),
+            string.IsNullOrWhiteSpace(l.SellerItemCode) ? null : A("SellersItemIdentification", B("ID", l.SellerItemCode!)),
+            Category("ClassifiedTaxCategory", l.VatCategoryCode, l.VatPercent, null, null)),
+        A("Price", Amount("PriceAmount", l.UnitPrice, currency, money: false)));
+
+    /// <summary>Categoria de TVA: categoria O (in afara sferei) nu are cota (BR-O-05); motivul de scutire doar pe categoriile scutite.</summary>
+    private static XElement Category(string name, string code, decimal percent, string? reasonCode, string? reason) => A(name,
+        B("ID", code),
+        code == "O" ? null : B("Percent", Number(percent)),
+        code is "S" or "Z" or "L" or "M" ? null : Optional("TaxExemptionReasonCode", reasonCode),
+        code is "S" or "Z" or "L" or "M" || !string.IsNullOrWhiteSpace(reasonCode) ? null : Optional("TaxExemptionReason", reason),
+        A("TaxScheme", B("ID", "VAT")));
+
+    private static XElement Amount(string name, decimal value, string currency, bool money = true) =>
+        new(Cbc + name, new XAttribute("currencyID", currency), money ? Math.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.00", CultureInfo.InvariantCulture)
+            : Number(value));
+
+    private static string Number(decimal value) => Math.Round(value, 6, MidpointRounding.AwayFromZero).ToString("0.######", CultureInfo.InvariantCulture);
+
+    private static string Day(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static XElement A(string name, params object?[] content) => new(Cac + name, content.Where(c => c is not null));
+
+    private static XElement B(string name, string value) => new(Cbc + name, value);
+
+    private static XElement? Optional(string name, string? value) => string.IsNullOrWhiteSpace(value) ? null : B(name, value.Trim());
+
+    private sealed class Utf8StringWriter(StringBuilder builder) : StringWriter(builder, CultureInfo.InvariantCulture)
+    {
+        public override Encoding Encoding => new UTF8Encoding(false);
+    }
+}

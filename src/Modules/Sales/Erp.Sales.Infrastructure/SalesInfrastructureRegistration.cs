@@ -132,6 +132,10 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<Application.BillingPlans.BillingPlansRunner>();
         services.AddTransient<BillingPlans.BillingPlansDueJob>();
         services.AddTransient<Invoices.MassInvoicingJob>();
+        // V5.3: e-Factura emisa (XML-ul UBL CIUS-RO, incercarile, raspunsurile, corectia); portul fara transmitere pana la Integrari 02.14.
+        services.AddScoped<Application.EInvoices.IEInvoiceStore, EInvoices.EInvoiceStore>();
+        services.TryAddSingleton<IEInvoiceGateway, EInvoices.ManualEInvoiceGateway>();
+        services.AddTransient<EInvoices.EInvoiceLateJob>();
         return services;
     }
 }

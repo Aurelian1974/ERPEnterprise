@@ -80,12 +80,20 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
   - `FV-CSG` se face din raportul de consum, cu ieșirea din gestiunea clientului.
   - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v52-05122026--avansul-facturarea-în-masă-recurentă-și-de-consignație-serverul).
   - Teste: `InvoicingV52Tests`, `InvoicingV52IntegrationTests`, Finance `VatRegisterTests`.
+- **V5.3 e-Factura emisă, serverul (05.12.2026)**: implementat.
+  - Migrația `2026.12.148`: încercările de încărcare.
+  - XML-ul UBL CIUS-RO din `usp_EInvoice_Document`, cu verificarea locală a datelor nefiscale.
+  - Trimiterea ca încercare nouă, cu același număr. Portul `IEInvoiceGateway` nu transmite încă (încărcarea manuală, decizia 2).
+  - Răspunsurile SPV (încărcată, validată, respinsă, eroare), cu `FacturaEFacturaStare`.
+  - Corecția nefiscală după respingere (`52550` pentru valori), întârzierea și problemele.
+  - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v53-05122026--e-factura-emisă-serverul).
+  - Teste: `UblInvoiceWriterTests`, `EInvoiceIntegrationTests`.
 
 ## 5. Progres
 
 - [x] V5.1 Factura (`FV-AV`, `FV-CV`, `FV-MAN`, `FV-LIV` cu avizul intern), TVA, scadențe, validarea și `FacturaEmisa` cu blocul de contare
 - [x] V5.2 Avansul și regularizarea, facturarea în masă, facturarea recurentă, factura de consignație
-- [ ] V5.3 e-Factura emisă: XML-ul UBL CIUS-RO, stările, corecția după respingere
+- [x] V5.3 e-Factura emisă: XML-ul UBL CIUS-RO, stările, corecția după respingere
 - [ ] V5.4 Ecranele v5-01…v5-09
 
 ## 6. Decizii luate autonom
@@ -117,3 +125,10 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V5.2 | `FV-CSG` nu scrie legături de document spre raportul de consum; unicitatea e pe `ConsignmentReportId` | Raportul de consum nu e sursă de legături în V4 |
 | V5.2 | `CustomerTerms.InvoiceSplitDays` (decadele) nu are încă interfață; se completează în V5.4 | Ecranele sunt pasul V5.4 |
 | V5.2 | Jobul de facturare în masă rulează orar și pornește firmele în ora `MassInvoicingTime` (minutele se ignoră) | Hangfire are o programare fixă; ora e granularitatea setării în machetă |
+| V5.3 | Transmiterea în SPV nu se face din Vânzări. Portul `IEInvoiceGateway` are implementarea fără transmitere, iar indexul și răspunsul se înregistrează pe factură (încărcare manuală) | Decizia 2 din plan: transmiterea vine cu Integrări 02.14, pe același punct de intrare |
+| V5.3 | Tipul facturii este 380 și pentru factura de avans | Varianta acceptată de CIUS-RO în practică; 386 nu e cerut de criteriile V5 |
+| V5.3 | Persoana fizică primește mereu identificatorul de 13 zerouri | Acordul pentru transmiterea CNP-ului nu e înregistrat, iar CNP-ul e criptat în Nucleu |
+| V5.3 | În București, localitatea `SECTORn` se deduce din localitate sau din adresă; altfel trimiterea e oprită local | ANAF respinge orice altă localitate pentru `RO-B` (BR-RO-100) |
+| V5.3 | Se corectează doar referința cumpărătorului și codul articolului la client; adresa, județul și codul fiscal se corectează pe partener (Nucleu), iar XML-ul se regenerează la retrimitere | Datele partenerului au un singur loc de adevăr |
+| V5.3 | Starea Întârziată înlocuiește De trimis, Respinsă și Eroare după termen; mesajele rămân pe încercare | Starea e una singură pe factură (V5 3.7) |
+| V5.3 | `EInvoiceScopeRule`, `core.UneceUnit`, `core.CpvCode`, calendarul sărbătorilor, atașamentele, codul NC pe linie și traducerea regulilor ANAF sunt amânate | Nu sunt cerute de criteriile V5-A8 și V5-A11; codul NC are lista de clasificare de confirmat |

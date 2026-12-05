@@ -809,3 +809,62 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
     - V5-A3: o factură cu eroare nu oprește restul, numerele sunt continue;
     - `FV-CSG`.
   - Finance `VatRegisterTests`: avansul în bază.
+
+### V5.3 (05.12.2026) — e-Factura emisă, serverul
+
+- **Schema**: migrația `2026.12.148` adaugă `sales.EInvoiceSubmission`, o încercare de încărcare pe rând.
+  - Fiecare încercare păstrează XML-ul generat, indexul de încărcare SPV, id-ul de descărcare, XML-ul semnat și mesajele ANAF (JSON).
+  - Unicitate: `(InvoiceId, Attempt)` și indexul de încărcare.
+- **XML-ul UBL 2.1 CIUS-RO**: `sales.usp_EInvoice_Document` furnizează datele, `EInvoiceDocuments.Build` construiește documentul (`EInvoiceDocumentDto`, în contracte), iar `UblInvoiceWriter` scrie XML-ul.
+  - Antetul:
+    - `CustomizationID` CIUS-RO 1.0.1, tipul 380;
+    - data exigibilității, dacă diferă de data facturii;
+    - moneda, cu `TaxCurrencyCode` RON și al doilea `TaxTotal` în lei la facturile în valută (V5-A11);
+    - referința cumpărătorului, comanda, contractul, perioada facturii recurente;
+    - facturile de avans regularizate (`BillingReference`).
+  - Părțile:
+    - județul ISO `RO-XX`; în București, localitatea `SECTORn` se ia din localitate sau din adresă (BR-RO-100);
+    - codul de TVA cu prefix și identificatorul legal;
+    - persoana fizică primește 13 zerouri.
+  - Plata: codul UNCL 4461 al modalității și IBAN-ul implicit al firmei în moneda facturii.
+  - Rezumatul TVA vine din `SalesInvoiceVatSummary`, cu motivul de scutire.
+  - Liniile au codul UN/ECE al unității de măsură, prețul și discountul ca `AllowanceCharge`.
+- **Verificarea locală** (date nefiscale): strada, localitatea și județul ambelor părți, sectorul în București, codul fiscal al persoanei juridice, suma liniilor egală cu baza din rezumat. Erorile opresc trimiterea (`SALES_EINV_LOCAL_INVALID`).
+- **Trimiterea**: `POST /api/sales/invoices/{id}/e-invoice/submit` creează o încercare nouă din datele curente, cu același număr și aceeași dată.
+  - Factura validată de ANAF nu se retrimite (`52551`), iar cea încărcată așteaptă răspunsul (`SALES_EINV_PENDING`).
+  - Portul `IEInvoiceGateway` are acum implementarea fără transmitere: XML-ul se descarcă (`/e-invoice/xml`, `/e-invoice/submissions/{attempt}`) și se încarcă manual în SPV. Integrările 02.14 vor înlocui portul.
+- **Răspunsul**: `POST /api/sales/invoices/{id}/e-invoice/response` înregistrează unul dintre răspunsuri:
+  - încărcată, cu indexul;
+  - validată, cu id-ul de descărcare și XML-ul semnat;
+  - respinsă, cu mesajele;
+  - eroare de transmitere.
+
+  Același răspuns repetat nu schimbă nimic. Factura validată nu mai trece în altă stare (`52551`). Fiecare schimbare publică `FacturaEFacturaStare`.
+- **Corecția după respingere**: `POST /api/sales/invoices/{id}/e-invoice/correct` cere `Sales.EInvoice.Correct` și se auditează.
+  - Se corectează doar referința cumpărătorului și codul articolului la client. Adresa se corectează pe partener.
+  - Cantitatea, prețul sau cota schimbate se refuză (`52550`, factura se stornează).
+- **Termenul**:
+  - Jobul `sales-einvoice-late` (07:00) trece în Întârziată facturile netrimise, respinse sau cu eroare, după termen.
+  - `GET /api/sales/e-invoice/issues` și `ISalesInvoiceQueries.GetEInvoiceIssuesAsync` dau facturile respinse, cu eroare, întârziate sau netrimise cu termenul în următoarea zi lucrătoare.
+- **Amânate**:
+  - transmiterea automată în SPV, `EInvoiceSendMode` și reîncercarea (vin cu Integrări 02.14);
+  - tabelul `EInvoiceScopeRule` (rămâne setarea `EInvoiceForeignPartners`);
+  - `core.UneceUnit` și `core.CpvCode` (unitatea de măsură are deja codul UN/ECE);
+  - calendarul sărbătorilor (Nucleul nu îl are încă);
+  - atașarea fișierelor ca atașamente Nucleu și PDF-ul în UBL;
+  - traducerea regulilor ANAF;
+  - codul NC pe linie.
+- **Teste**:
+  - `UblInvoiceWriterTests`:
+    - XML-ul, totalurile și discountul;
+    - sectorul;
+    - TVA-ul în lei (V5-A11);
+    - scutirea și persoana fizică;
+    - erorile locale.
+  - `EInvoiceIntegrationTests` (V5-A8):
+    - coada;
+    - respingerea cu mesajul păstrat;
+    - `52550`;
+    - corecția și retrimiterea cu același număr;
+    - validarea și `52551`;
+    - întârzierea.

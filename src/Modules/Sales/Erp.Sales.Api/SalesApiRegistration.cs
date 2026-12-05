@@ -9,6 +9,7 @@ using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.DeliveryNotes;
 using Erp.Sales.Application.DeliveryOrders;
 using Erp.Sales.Application.DeliveryPlans;
+using Erp.Sales.Application.EInvoices;
 using Erp.Sales.Application.ETransport;
 using Erp.Sales.Application.Imports;
 using Erp.Sales.Application.Invoices;
@@ -44,6 +45,7 @@ public static class SalesApiRegistration
         MapDeliveryNotes(sales);
         MapInvoices(sales);
         MapInvoicingV52(sales);
+        MapEInvoices(sales);
         MapDeliveryOrders(sales);
         MapDeliveryPlans(sales);
         MapETransport(sales);
@@ -465,6 +467,29 @@ public static class SalesApiRegistration
         sales.MapPost("/billing-plans/run-due", (BillingRunRequest body, BillingPlansRunner runner, TimeProvider time, CancellationToken ct) =>
                 runner.RunDueAsync(body.OnDate ?? SalesDays.Today(time), ct))
             .WithName("RunDueBillingPlans").Saves<BillingRunSummary>();
+    }
+
+    // e-Factura emisa (V5 3.7; machetele v5-02, v5-07): XML-ul UBL CIUS-RO, trimiterea ca incercare noua, raspunsul SPV, corectia dupa respingere, problemele.
+    private static void MapEInvoices(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/invoices/{id:long}/e-invoice/xml", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetEInvoiceXml(id), ct))
+            .WithName("GetEInvoiceXml").Produces<EInvoiceXml>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/invoices/{id:long}/e-invoice/submissions", (long id, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetEInvoiceSubmissions(id), ct))
+            .WithName("GetEInvoiceSubmissions").Produces<IReadOnlyList<EInvoiceSubmissionDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/invoices/{id:long}/e-invoice/submissions/{attempt:int}", (long id, short attempt, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetEInvoiceSubmission(id, attempt), ct))
+            .WithName("GetEInvoiceSubmission").Produces<EInvoiceSubmissionDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/invoices/{id:long}/e-invoice/submit", (long id, ISender sender, CancellationToken ct) => sender.Send(new SubmitEInvoice(id), ct))
+            .WithName("SubmitEInvoice").Saves<EInvoiceState>();
+        sales.MapPost("/invoices/{id:long}/e-invoice/response", (long id, RecordEInvoiceResponse body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InvoiceId = id }, ct))
+            .WithName("RecordEInvoiceResponse").Saves<EInvoiceState>();
+        sales.MapPost("/invoices/{id:long}/e-invoice/correct", (long id, CorrectEInvoice body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InvoiceId = id }, ct))
+            .WithName("CorrectEInvoice").Saves<SalesDocumentSaved>();
+        sales.MapGet("/e-invoice/issues", (ISender sender, CancellationToken ct) => sender.Send(new GetEInvoiceIssues(), ct))
+            .WithName("GetEInvoiceIssues").Produces<IReadOnlyList<EInvoiceIssueDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
     // Dispozitiile de livrare (02.03, V4 3.1; machetele v4-01, v4-02).
