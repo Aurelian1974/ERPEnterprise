@@ -26,6 +26,9 @@ public sealed class AgentJobIntegrationTests(SqlServerFixture sql)
     private async Task Deploy(string database, string instance)
     {
         var op = Operator();
+        // Istoricul backup-urilor din msdb supravietuieste stergerii bazei: pe un server existent (ERP_TEST_SQL_SERVER) rularile anterioare
+        // cu acelasi nume de baza ar intra in numaratori.
+        await sql.ExecuteAsync($"EXEC msdb.dbo.sp_delete_database_backuphistory @database_name = N'{database}';");
         await new DatabaseCreator(op).CreateAsync(new DatabaseCreateOptions(database, "IT", Guid.NewGuid(), null, null, 256, 256), Ct);
         await new BootstrapRunner(op).RunAsync(database, Path.Combine(TestPaths.RepositoryRoot(), "src", "Setup", "Erp.Setup.Sql", "Database", "Bootstrap"), Ct);
         using var kit = TempKitDatabase.FromRepository();

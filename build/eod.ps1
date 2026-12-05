@@ -2,7 +2,8 @@
 .SYNOPSIS
     End of day (GIT-06): commit, push, kit nou si tag pe commit.
 .DESCRIPTION
-    1. opreste serviciile dev (blocheaza build-ul) si ruleaza testele unitare .NET;
+    1. opreste serviciile dev (blocheaza build-ul) si ruleaza testele unitare .NET; cu -SqlTests si testele de integrare SQL pe
+       serverul masinii (build/test-sql.ps1 -Server valeria), pe rand, inainte de commit;
     2. commit (daca exista modificari) si push pe branch-ul curent;
     3. calculeaza versiunea urmatoare AAAA.LL.Major.Release.ServicePack din ultimul tag;
     4. construieste kitul (de test daca lipsesc cheile de semnare) din commitul trimis;
@@ -10,6 +11,7 @@
     Major si Release se schimba manual cu -Major / -Release; ServicePack creste automat.
 .EXAMPLE
     ./build/eod.ps1 -Message "Corectie licente"
+    ./build/eod.ps1 -Message "Sfarsitul zilei" -SqlTests
 #>
 [CmdletBinding()]
 param(
@@ -21,6 +23,7 @@ param(
     [string]$CodeSigningCertThumbprint,
     [string]$HostingBundlePath,
     [switch]$SkipTests,
+    [switch]$SqlTests,
     [switch]$NoRestart
 )
 
@@ -40,6 +43,12 @@ if ($branch -eq 'HEAD') { throw 'HEAD detasat; treceti pe un branch.' }
 if (-not $SkipTests) {
     & dotnet test --solution Erp.slnx --filter-not-trait 'Category=Integration'
     if ($LASTEXITCODE -ne 0) { throw 'Testele au esuat; nu se face commit.' }
+}
+
+# Testele de integrare pe serverul real al masinii (ziua se testeaza in Docker cu build/test-sql.ps1); solutia e deja compilata.
+if ($SqlTests) {
+    & (Join-Path $PSScriptRoot 'test-sql.ps1') -Server valeria -NoBuild:(-not $SkipTests)
+    if ($LASTEXITCODE -ne 0) { throw 'Testele de integrare SQL pe Valeria au esuat; nu se face commit.' }
 }
 
 if (& git status --porcelain) {

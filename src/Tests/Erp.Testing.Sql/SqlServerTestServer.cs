@@ -38,6 +38,12 @@ public class SqlServerTestServer
     public const string Image = "mcr.microsoft.com/mssql/server:2022-latest";
     public const string ExternalServerVariable = "ERP_TEST_SQL_SERVER";
 
+    /// <summary>Imaginea containerului, in locul celei implicite (de exemplu mcr.microsoft.com/mssql/server:2025-latest).</summary>
+    public const string ImageVariable = "ERP_TEST_SQL_IMAGE";
+
+    /// <summary>Colatia serverului din container (MSSQL_COLLATION), in locul celei implicite SQL_Latin1_General_CP1_CI_AS.</summary>
+    public const string CollationVariable = "ERP_TEST_SQL_COLLATION";
+
     private readonly string? externalServer = Environment.GetEnvironmentVariable(ExternalServerVariable) is { Length: > 0 } server ? server : null;
     private MsSqlContainer? container;
     private readonly ConcurrentDictionary<string, byte> createdDatabases = new(StringComparer.Ordinal);
@@ -57,7 +63,15 @@ public class SqlServerTestServer
             return;
         }
 
-        container = new MsSqlBuilder(Image).WithEnvironment("MSSQL_AGENT_ENABLED", "true").Build();
+        // Optional, alt server in container (de exemplu copia masinii de dezvoltare: SQL Server 2025 cu colatia CS_AS, build/test-sql.ps1 -Server dev).
+        var image = Environment.GetEnvironmentVariable(ImageVariable) is { Length: > 0 } custom ? custom : Image;
+        var containerBuilder = new MsSqlBuilder(image).WithEnvironment("MSSQL_AGENT_ENABLED", "true");
+        if (Environment.GetEnvironmentVariable(CollationVariable) is { Length: > 0 } collation)
+        {
+            containerBuilder = containerBuilder.WithEnvironment("MSSQL_COLLATION", collation);
+        }
+
+        container = containerBuilder.Build();
         await container.StartAsync();
         var builder = new SqlConnectionStringBuilder(container.GetConnectionString());
         Server = builder.DataSource;
