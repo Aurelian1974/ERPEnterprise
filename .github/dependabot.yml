@@ -1,6 +1,7 @@
 # Actualizarile dependentelor (PR-uri saptamanale, grupate, validate de ci.yml si ci-web.yml). Excepții deliberate:
 # - MediatR ramane la 12.x: 13+ are licenta comerciala (07, decizie 15.11.2026).
 # - Hangfire se actualizeaza manual, odata cu scriptul din src/Worker/Erp.Worker/Database/Migrations (HangfireMigrationMatchesPinnedPackage).
+# - Microsoft.Extensions.*, Microsoft.AspNetCore.* si pachetele System.* de platforma: fara versiuni majore (11.x pe .NET 10 strica kitul, PackagedKitTests).
 # Imaginile SQL Server din ci.yml si build/*.ps1 (2025-CU11) nu sunt in Dockerfile-uri: se urmaresc manual (TESTE.md, TST-03).
 version: 2
 updates:
@@ -16,6 +17,15 @@ updates:
       - dependency-name: MediatR
         versions: [">= 13"]
       - dependency-name: "Hangfire*"
+      # Pachetele legate de versiunea .NET raman pe 10.0.x (07: .NET 10); versiunea majora urca odata cu trecerea la un .NET nou.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.ServiceProcess.ServiceController"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.Security.Cryptography.ProtectedData"
+        update-types: ["version-update:semver-major"]
     groups:
       opentelemetry:
         patterns: ["OpenTelemetry*"]
