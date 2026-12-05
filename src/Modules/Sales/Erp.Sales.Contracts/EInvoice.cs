@@ -9,9 +9,12 @@ namespace Erp.Sales.Contracts;
 public sealed record EInvoicePartyDto(string Name, string? VatId, string? LegalId, string? Street, string? City, string? PostalCode, string? CountySubentity,
     string CountryCode, string? Email, string? Phone);
 
-/// <summary>O linie (BG-25): cantitatea in codul UN/ECE, pretul (inainte de discount), discountul ca valoare, valoarea neta, categoria si cota de TVA.</summary>
+/// <summary>
+/// O linie (BG-25): cantitatea in codul UN/ECE, pretul (inainte de discount), discountul ca valoare, valoarea neta, categoria si cota de TVA; codul NC
+/// si codul CPV al articolului (BT-158, V5.5).
+/// </summary>
 public sealed record EInvoiceLineDto(short LineNo, string Name, string? SellerItemCode, string? BuyerItemCode, string UneceCode, decimal Qty, decimal UnitPrice,
-    decimal AllowanceAmount, decimal NetAmount, string VatCategoryCode, decimal VatPercent);
+    decimal AllowanceAmount, decimal NetAmount, string VatCategoryCode, decimal VatPercent, string? CnCode = null, string? CpvCode = null);
 
 /// <summary>Rezumatul TVA pe categorie si cota (BG-23), cu motivul de scutire (BT-121) pe categoriile scutite.</summary>
 public sealed record EInvoiceVatBreakdownDto(string VatCategoryCode, decimal VatPercent, decimal TaxableAmount, decimal VatAmount, string? ExemptionReasonCode,

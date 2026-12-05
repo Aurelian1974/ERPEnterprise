@@ -119,7 +119,7 @@ public sealed class ItemStore(IDbSession session) : IItemStore
             Measure(row.NetWeightKg), Measure(row.GrossWeightKg), Measure(row.VolumeM3), row.IsActive, DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc),
             row.ModifiedByName, DateTime.SpecifyKind(row.LastChangedAt, DateTimeKind.Utc), row.RowVersion, uoms, barcodes, properties,
             OwnerRef.LevelOf(row.OwnerCompanyId, row.OwnerBranchId, row.OwnerLocationId).Level,
-            OwnerRef.LevelOf(row.OwnerCompanyId, row.OwnerBranchId, row.OwnerLocationId).NodeId, row.OwnerName);
+            OwnerRef.LevelOf(row.OwnerCompanyId, row.OwnerBranchId, row.OwnerLocationId).NodeId, row.OwnerName, row.CpvCode, row.CpvName);
     }
 
     public Task<SavedEntity> SaveAsync(ItemRecord item, int userId, CancellationToken ct)
@@ -288,7 +288,7 @@ public sealed class ItemStore(IDbSession session) : IItemStore
     private sealed record ItemRow(int Id, string Code, string Name, byte ItemType, int UomSetId, int BaseUomId, int DefaultVatRateId, int? ItemGroupId,
         byte? PricePrecision, byte? QuantityPrecision, bool IsStockable, string? CnCode, int? DepositItemId, string? DepositItemCode, string? DepositItemName,
         decimal? NetWeightKg, decimal? GrossWeightKg, decimal? VolumeM3, bool IsActive, DateTime CreatedAt, string ModifiedByName, DateTime LastChangedAt,
-        byte[] RowVersion, int? OwnerCompanyId, int? OwnerBranchId, int? OwnerLocationId, string? OwnerName);
+        byte[] RowVersion, int? OwnerCompanyId, int? OwnerBranchId, int? OwnerLocationId, string? OwnerName, string? CpvCode, string? CpvName);
 
     private sealed record ValueRow(int PropertyDefinitionId, string? ValueText, decimal? ValueNumber, DateTime? ValueDate, bool? ValueBool, int? ValueOptionId,
         int? ValueUserId);

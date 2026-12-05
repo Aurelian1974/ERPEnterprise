@@ -371,7 +371,7 @@ internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IBillingPlanStor
 /// <summary>Validarea facturii (V5 3.2): verificarile, avizul intern, numarul, legaturile, costurile, e-Factura si FacturaEmisa, intr-o singura tranzactie.</summary>
 internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteStore noteStore, DeliveryNoteValidation noteValidation,
     ConsignmentIssue consignment, IBillingPlanStore plans, ICustomerTermsProvider terms, IPeriodLock periods, INumberSeriesService numbers,
-    IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IWorkingCalendar calendar)
     : ICommandHandler<ValidateInvoice, InvoiceState>
 {
     public async Task<InvoiceState> Handle(ValidateInvoice request, CancellationToken cancellationToken)
@@ -446,9 +446,14 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         }
 
         await links.ActivateAsync(InvoiceErrors.Ref(h.Id), cancellationToken).ConfigureAwait(false);
-        var foreign = !string.Equals(ctx.CountryCode, "RO", StringComparison.Ordinal);
-        var eStatus = foreign && !ctx.EInvoiceForeignPartners ? SalesEInvoiceStatus.NotSent : SalesEInvoiceStatus.ToSend;
-        DateOnly? deadline = eStatus == SalesEInvoiceStatus.ToSend ? InvoiceCalculator.AddWorkingDays(h.DocDate, ctx.EInvoiceSendDeadlineDays) : null;
+        // Regulile e-Factura pe data (V5.5) si termenul in zile lucratoare, cu sarbatorile legale ale Nucleului.
+        var eStatus = InvoiceCalculator.EInvoiceStatusAtValidation(ctx, h.DocDate);
+        DateOnly? deadline = null;
+        if (eStatus == SalesEInvoiceStatus.ToSend)
+        {
+            var holidays = await calendar.GetHolidaysAsync(h.DocDate, h.DocDate.AddDays(ctx.EInvoiceSendDeadlineDays * 3 + 30), cancellationToken).ConfigureAwait(false);
+            deadline = InvoiceCalculator.AddWorkingDays(h.DocDate, ctx.EInvoiceSendDeadlineDays, holidays.Contains);
+        }
         var (rowVersion, closed) = await store.ValidateAsync(companyId, h.Id, allocated, costs, eStatus, deadline, request.RowVersion, context.UserId,
             cancellationToken).ConfigureAwait(false);
 

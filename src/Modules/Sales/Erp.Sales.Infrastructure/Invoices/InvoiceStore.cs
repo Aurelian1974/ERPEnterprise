@@ -9,7 +9,7 @@ using Erp.Sales.Infrastructure.Orders;
 namespace Erp.Sales.Infrastructure.Invoices;
 
 /// <summary>Facturile prin sales.usp_Invoice_* (V5 3.1, 3.2): antetul, liniile, rezumatul TVA si scadentele ca JSON (valorile le calculeaza aplicatia, SP-13).</summary>
-public sealed class InvoiceStore(IDbSession session) : IInvoiceStore, ISalesInvoiceQueries
+public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) : IInvoiceStore, ISalesInvoiceQueries
 {
     public async Task<IReadOnlyList<InvoiceDeliverySource>> GetDeliverySourcesAsync(int companyId, IReadOnlyCollection<long> noteIds,
         IReadOnlyCollection<long> lineIds, long? excludeInvoiceId, CancellationToken ct) =>
@@ -50,10 +50,12 @@ public sealed class InvoiceStore(IDbSession session) : IInvoiceStore, ISalesInvo
         var schedule = (await grid.ReadAsync<ScheduleRow>().ConfigureAwait(false)).Select(s => (s.Pct, s.DaysAfter)).ToList();
         var cash = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToList();
         var unit = (await grid.ReadAsync<int>().ConfigureAwait(false)).Select(u => (int?)u).FirstOrDefault();
+        var rules = (await grid.ReadAsync<ScopeRuleRow>().ConfigureAwait(false))
+            .Select(r => new EInvoiceScopeRuleInfo(r.PartnerScope, r.Mode, Of(r.ValidFrom), r.ValidTo is { } to ? Of(to) : null, r.IsCompanyRule)).ToList();
         return new InvoiceContext(p.PartnerId, p.PartnerName, p.PartnerType, p.FiscalCode, p.CountryCode.Trim(), p.PartnerIsEu, p.PartnerVatPayer,
             p.HasPersonalId, p.IsPublicAuthority, p.AuthorityLongerTermAllowed, p.PaymentScheduleTemplateId, p.MaxPaymentTermDays, p.PublicAuthorityMaxTermDays,
             p.CashPaymentLimitCheck, p.CashPaymentLimitAmount, p.EInvoiceSendDeadlineDays, p.EInvoiceForeignPartners, p.PodRequiredForInvoice,
-            p.DefaultPaymentMethodId, items, rates, exemptions, schedule, cash, p.AdvanceInvoiceSeriesId, unit);
+            p.DefaultPaymentMethodId, items, rates, exemptions, schedule, cash, p.AdvanceInvoiceSeriesId, unit, rules);
     }
 
     public Task<decimal> GetCashTotalAsync(int companyId, int partnerId, DateOnly docDate, long excludeInvoiceId, CancellationToken ct) =>
@@ -155,20 +157,19 @@ public sealed class InvoiceStore(IDbSession session) : IInvoiceStore, ISalesInvo
         [.. (await GetOpenAdvancesAsync(companyId, partnerId, null, ct).ConfigureAwait(false)).Select(a => new AdvanceBalanceDto(a.AdvanceInvoiceId, a.Number,
             a.DocDate, a.SalesOrderId, a.SalesOrderNumber, a.CurrencyCode, a.VatCategoryCode, a.VatPercent, a.Base, a.Vat, a.SettledBase, a.OpenBase))];
 
-    /// <summary>Problemele e-Factura (V5 3.7): alerta cu o zi lucratoare inainte de termen (fara sambete si duminici).</summary>
+    /// <summary>Problemele e-Factura (V5 3.7): alerta cu o zi lucratoare inainte de termen (fara sambete, duminici si sarbatorile legale, V5.5).</summary>
     public async Task<IReadOnlyList<EInvoiceIssueDto>> GetEInvoiceIssuesAsync(int companyId, DateOnly today, CancellationToken ct)
     {
-        var alert = today.AddDays(1);
-        while (alert.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-        {
-            alert = alert.AddDays(1);
-        }
+        var holidays = await calendar.GetHolidaysAsync(today, today.AddDays(20), ct).ConfigureAwait(false);
+        var alert = Application.Invoices.InvoiceCalculator.AddWorkingDays(today, 1, holidays.Contains);
 
         return [.. (await session.Connection.QueryAsync<IssueRow>(Command("sales.usp_EInvoice_Issues",
             new { CompanyId = companyId, AlertBefore = alert.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
             .Select(r => new EInvoiceIssueDto(r.InvoiceId, r.Number, DateOnly.FromDateTime(r.DocDate), r.PartnerId, r.PartnerName, (SalesEInvoiceStatus)r.Status,
                 r.Deadline is { } d ? DateOnly.FromDateTime(d) : null, Application.EInvoices.EInvoiceMessages.FromJson(r.LastMessage).LastOrDefault()))];
     }
+
+    private sealed record ScopeRuleRow(byte PartnerScope, byte Mode, DateTime ValidFrom, DateTime? ValidTo, bool IsCompanyRule);
 
     private sealed record IssueRow(long InvoiceId, string? Number, DateTime DocDate, int PartnerId, string PartnerName, byte Status, DateTime? Deadline,
         string? LastMessage);

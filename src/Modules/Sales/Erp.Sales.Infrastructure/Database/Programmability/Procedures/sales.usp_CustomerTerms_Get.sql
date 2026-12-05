@@ -33,7 +33,7 @@ BEGIN
            COALESCE(t.PaymentMethodId, g.PaymentMethodId, @PaymentMethodId) AS EffectivePaymentMethodId,
            CAST(COALESCE(t.CreditCheckMode, g.CreditCheckMode, @Mode) AS tinyint) AS EffectiveCreditCheckMode,
            CAST(COALESCE(t.OverdueBlockDays, @Overdue) AS smallint) AS EffectiveOverdueBlockDays,
-           @MaxTerm AS MaxPaymentTermDays, t.InvoiceSplitDays
+           @MaxTerm AS MaxPaymentTermDays, t.InvoiceSplitDays, t.PaymentScheduleTemplateId
     FROM core.Partner AS p
     LEFT JOIN sales.CustomerTerms AS t ON t.PartnerId = p.Id AND t.CompanyId = @CompanyId
     LEFT JOIN sales.CustomerGroup AS g ON g.Id = t.CustomerGroupId

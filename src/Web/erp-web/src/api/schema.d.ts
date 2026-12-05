@@ -1525,6 +1525,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/public-holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPublicHolidays"];
+        put: operations["SavePublicHoliday"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/public-holidays/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeletePublicHoliday"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/unece-units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchUneceUnits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/cpv-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchCpvCodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/items/{id}/cpv-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetItemCpvCode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/vat-rates": {
         parameters: {
             query?: never;
@@ -10565,6 +10645,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/e-invoice/scope-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetEInvoiceScopeRules"];
+        put?: never;
+        post: operations["CreateEInvoiceScopeRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/e-invoice/scope-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateEInvoiceScopeRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/payment-schedule-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPaymentScheduleTemplates"];
+        put?: never;
+        post: operations["CreatePaymentScheduleTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/payment-schedule-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdatePaymentScheduleTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/nomenclatures/{kind}": {
         parameters: {
             query?: never;
@@ -15718,6 +15862,13 @@ export interface components {
             countryCode: string;
             name: string;
         };
+        CpvCodeDto: {
+            code: string;
+            /** Format: uint8 */
+            level: number;
+            nameRo: string;
+            nameEn: string;
+        };
         CreateAdvanceInvoice: {
             /** Format: int64 */
             orderId: number;
@@ -16108,6 +16259,8 @@ export interface components {
             /** Format: int16 */
             maxPaymentTermDays: number;
             invoiceSplitDays?: null | string;
+            /** Format: int32 */
+            paymentScheduleTemplateId?: null | number;
         };
         CustomerTermsListItem: {
             /** Format: int32 */
@@ -17330,6 +17483,25 @@ export interface components {
             unitPrice?: null | number;
             /** Format: int32 */
             vatRateId?: null | number;
+        };
+        EInvoiceScopeRuleDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            partnerScope: number;
+            /** Format: uint8 */
+            mode: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            legalBasis: null | string;
+            isActive: boolean;
+            isSystem: boolean;
+            /** Format: byte */
+            rowVersion: string;
         };
         EInvoiceState: {
             /** Format: int64 */
@@ -19634,6 +19806,8 @@ export interface components {
             /** Format: int32 */
             ownerNodeId: null | number;
             ownerName: null | string;
+            cpvCode?: null | string;
+            cpvName?: null | string;
         };
         ItemGroupDto: {
             /** Format: int32 */
@@ -21871,6 +22045,25 @@ export interface components {
             rowVersion: string;
         };
         PaymentPurpose: number;
+        PaymentScheduleLineDto: {
+            /** Format: double */
+            pct: number;
+            /** Format: int16 */
+            daysAfter: number;
+        };
+        PaymentScheduleTemplateDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            isActive: boolean;
+            isSystem: boolean;
+            /** Format: int32 */
+            customerCount: number;
+            lines: components["schemas"]["PaymentScheduleLineDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
         PenaltyCalculationDto: {
             /** Format: int32 */
             id: number;
@@ -23057,6 +23250,11 @@ export interface components {
             date: string;
             currencyCode: string;
             lines: components["schemas"]["PriceRequestLine"][];
+        };
+        PublicHolidayDto: {
+            /** Format: date */
+            holidayDate: string;
+            name: string;
         };
         PurchaseApprovalRuleDto: {
             /** Format: int32 */
@@ -27016,6 +27214,8 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
             invoiceSplitDays?: null | string;
+            /** Format: int32 */
+            paymentScheduleTemplateId?: null | number;
         };
         SaveCustomsCountryGroup: {
             /** Format: int32 */
@@ -27246,6 +27446,24 @@ export interface components {
             validFrom: null | string;
             /** Format: date */
             validTo: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveEInvoiceScopeRule: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            partnerScope: number;
+            /** Format: uint8 */
+            mode: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            legalBasis: null | string;
             isActive: boolean;
             /** Format: byte */
             rowVersion: null | string;
@@ -28101,6 +28319,16 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SavePaymentScheduleTemplate: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            isActive: boolean;
+            lines: components["schemas"]["PaymentScheduleLineDto"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SavePostingDefaults: {
             /** Format: int32 */
             defaultCostCenterId: null | number;
@@ -28270,6 +28498,11 @@ export interface components {
             options: components["schemas"]["PropertyOptionInput"][];
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SavePublicHoliday: {
+            /** Format: date */
+            holidayDate: string;
+            name: string;
         };
         SavePurchaseApprovalRules: {
             documentType: string;
@@ -29551,6 +29784,11 @@ export interface components {
             reason: null | string;
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SetItemCpvCode: {
+            /** Format: int32 */
+            itemId: number;
+            cpvCode: null | string;
         };
         SetItemVariantCnCode: {
             /** Format: int32 */
@@ -31584,6 +31822,11 @@ export interface components {
             /** Format: int64 */
             allocationId: number;
             reason: string;
+        };
+        UneceUnitDto: {
+            code: string;
+            name: null | string;
+            isCommon: boolean;
         };
         UninvoicedDeliveryDto: {
             /** Format: int64 */
@@ -37556,6 +37799,228 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetItemVariantCnCode"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPublicHolidays: {
+        parameters: {
+            query: {
+                Year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicHolidayDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SavePublicHoliday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePublicHoliday"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeletePublicHoliday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchUneceUnits: {
+        parameters: {
+            query?: {
+                Query?: string;
+                OnlyCommon?: boolean;
+                Top?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UneceUnitDto"][];
+                };
+            };
+        };
+    };
+    SearchCpvCodes: {
+        parameters: {
+            query?: {
+                Query?: string;
+                Top?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CpvCodeDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetItemCpvCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetItemCpvCode"];
             };
         };
         responses: {
@@ -73270,6 +73735,290 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaveSalesInvoicingSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetEInvoiceScopeRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceScopeRuleDto"][];
+                };
+            };
+        };
+    };
+    CreateEInvoiceScopeRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveEInvoiceScopeRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateEInvoiceScopeRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveEInvoiceScopeRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPaymentScheduleTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentScheduleTemplateDto"][];
+                };
+            };
+        };
+    };
+    CreatePaymentScheduleTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePaymentScheduleTemplate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePaymentScheduleTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePaymentScheduleTemplate"];
             };
         };
         responses: {

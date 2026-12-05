@@ -2,7 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_Item_Get
     @Id int
 AS
 BEGIN
-    -- Fisa articolului (macheta 05/05b): datele generale, exceptiile de UM, codurile de bare si valorile proprietatilor.
+    -- Fisa articolului (macheta 05/05b): datele generale (cu codul CPV, V5.5), exceptiile de UM, codurile de bare si valorile proprietatilor.
     SET NOCOUNT ON;
 
     SELECT i.Id, i.Code, i.Name, i.ItemType, i.UomSetId, i.BaseUomId, i.DefaultVatRateId, i.ItemGroupId, i.PricePrecision, i.QuantityPrecision,
@@ -11,11 +11,13 @@ BEGIN
            i.RowVersion, i.OwnerCompanyId, i.OwnerBranchId, i.OwnerLocationId,
            CASE WHEN i.OwnerLocationId IS NOT NULL THEN (SELECT x.Name FROM core.Location AS x WHERE x.Id = i.OwnerLocationId)
                 WHEN i.OwnerBranchId IS NOT NULL THEN (SELECT x.Name FROM core.Branch AS x WHERE x.Id = i.OwnerBranchId)
-                WHEN i.OwnerCompanyId IS NOT NULL THEN (SELECT x.Name FROM core.Company AS x WHERE x.Id = i.OwnerCompanyId) END AS OwnerName
+                WHEN i.OwnerCompanyId IS NOT NULL THEN (SELECT x.Name FROM core.Company AS x WHERE x.Id = i.OwnerCompanyId) END AS OwnerName,
+           i.CpvCode, cpv.NameRo AS CpvName
     FROM core.Item AS i
     JOIN core.[User] AS cr ON cr.Id = i.CreatedBy
     LEFT JOIN core.[User] AS m ON m.Id = i.ModifiedBy
     LEFT JOIN core.Item AS d ON d.Id = i.DepositItemId
+    LEFT JOIN core.CpvCode AS cpv ON cpv.Code = i.CpvCode
     WHERE i.Id = @Id;
 
     SELECT x.UomId, x.FactorToBase, CAST(0 AS bit) AS IsBase, x.IsDefaultSales, x.IsDefaultPurchase, x.IsDefaultPos, 0 AS SortOrder

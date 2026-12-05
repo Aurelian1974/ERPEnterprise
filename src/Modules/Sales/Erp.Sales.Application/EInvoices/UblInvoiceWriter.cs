@@ -23,7 +23,7 @@ public sealed record EInvoiceBuyerRow(string Name, string? FiscalCode, bool VatP
     string? CountyCode, string CountryCode, string? Email, string? Phone);
 
 public sealed record EInvoiceLineRow(short LineNo, string? Name, string? SellerItemCode, string? CustomerItemCode, string UneceCode, decimal Qty,
-    decimal UnitPrice, decimal NetAmount, string VatCategoryCode, decimal VatPercent);
+    decimal UnitPrice, decimal NetAmount, string VatCategoryCode, decimal VatPercent, string? CnCode = null, string? CpvCode = null, bool UneceKnown = true);
 
 public sealed record EInvoiceVatRow(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, string? ExemptionReasonCode,
     string? ExemptionReasonText);
@@ -56,10 +56,16 @@ public static partial class EInvoiceDocuments
                 errors.Add($"Linia {l.LineNo}: denumirea articolului lipsește.");
             }
 
+            if (!l.UneceKnown)
+            {
+                errors.Add($"Linia {l.LineNo}: codul UM „{l.UneceCode}” nu este în lista UN/ECE acceptată de e-Factura.");
+            }
+
             var gross = Money(l.Qty * l.UnitPrice);
             var allowance = l.Qty > 0m && gross > l.NetAmount ? gross - Money(l.NetAmount) : 0m;
             return new EInvoiceLineDto(l.LineNo, Cut(name, 100), l.SellerItemCode, l.CustomerItemCode, l.UneceCode, l.Qty, l.UnitPrice, allowance,
-                Money(l.NetAmount), l.VatCategoryCode, l.VatPercent);
+                Money(l.NetAmount), l.VatCategoryCode, l.VatPercent, string.IsNullOrWhiteSpace(l.CnCode) ? null : l.CnCode.Replace(" ", "", StringComparison.Ordinal),
+                string.IsNullOrWhiteSpace(l.CpvCode) ? null : l.CpvCode);
         }).ToList();
         var vat = source.Vat.Select(v => new EInvoiceVatBreakdownDto(v.VatCategoryCode, v.VatRate, Money(v.TaxableAmount), Money(v.VatAmount),
             v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
@@ -245,8 +251,13 @@ public static class UblInvoiceWriter
         A("Item", B("Name", l.Name),
             string.IsNullOrWhiteSpace(l.BuyerItemCode) ? null : A("BuyersItemIdentification", B("ID", l.BuyerItemCode!)),
             string.IsNullOrWhiteSpace(l.SellerItemCode) ? null : A("SellersItemIdentification", B("ID", l.SellerItemCode!)),
+            Classification(l.CnCode, "TSP"), Classification(l.CpvCode, "STI"),
             Category("ClassifiedTaxCategory", l.VatCategoryCode, l.VatPercent, null, null)),
         A("Price", Amount("PriceAmount", l.UnitPrice, currency, money: false)));
+
+    /// <summary>Clasificarea articolului (BT-158): codul NC cu schema TSP, codul CPV cu schema STI (UNTDID 7143), daca exista.</summary>
+    private static XElement? Classification(string? code, string scheme) => string.IsNullOrWhiteSpace(code) ? null
+        : A("CommodityClassification", new XElement(Cbc + "ItemClassificationCode", new XAttribute("listID", scheme), code));
 
     /// <summary>Categoria de TVA: categoria O (in afara sferei) nu are cota (BR-O-05); motivul de scutire doar pe categoriile scutite.</summary>
     private static XElement Category(string name, string code, decimal percent, string? reasonCode, string? reason) => A(name,

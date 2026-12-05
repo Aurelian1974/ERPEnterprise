@@ -48,6 +48,9 @@ căutarea prețului de listă (V2 §3.1–3.4) vin înaintea comenzilor, fiindc�
 | V5.2 | Avansul și regularizarea, facturarea în masă, facturarea recurentă, factura de consignație | V5 (restul) |
 | V5.3 | e-Factura emisă: XML-ul UBL CIUS-RO, stările, corecția după respingere (decizia 2) | V5 (e-Factura) |
 | V5.4 | Ecranele v5-01…v5-09 | — |
+| V5.5 | Nomenclatoarele e-Factura (sărbătorile legale, UN/ECE, CPV), regulile de aplicare e-Factura, șabloanele de scadențe și ecranele lor; codurile NC/CPV și atașamentele XML | V5-A8, A10 |
+| V5.6 | PDF-ul facturii: tipărirea, trimiterea pe e-mail la validare, PDF-ul în XML; încasarea numerar din v5-07 | V5 (restul) |
+| V5.7 | Planurile recurente: indexarea la curs și IPC, prorata, `PlanFacturareModificat`, prognoza | V5 (restul) |
 | V6.1 | Returul de la client (`RC-AV`, `RC-MAN`), notele de credit (`FS-FV`, `FS-RC`, `FS-RED`), storno și refacturare | V1-A7, V6 |
 | V6.2 | Ecranele v6-01…v6-08 | — |
 | V2.2 | Regulile de discount, discountul manual și plafoanele, verificările de preț și aprobarea excepțiilor, rabatul pe rulaj | V2 (restul) |
@@ -93,6 +96,10 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
   - Corecție: cinci coduri de comportament ale Vânzărilor coincideau cu cele ale Achizițiilor și opreau catalogul în gazdă; au acum prefixul `Sales`, iar un test de arhitectură verifică unicitatea.
   - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v54-05122026--ecranele-v5-01v5-09).
   - Teste: `invoicing.test.ts`, `e2e/sales-invoicing.spec.ts`, `ModuleBoundaryTests`.
+- **V5.5 (05.12.2026)**: implementat. Nomenclatoarele e-Factura ale Nucleului (sărbătorile legale cu `IWorkingCalendar`, UN/ECE, CPV), regulile `EInvoiceScopeRule` folosite la validare, șabloanele de scadențe administrabile și alese pe condițiile clientului, codurile NC/CPV în UBL, XML-urile atașate facturii.
+  - Corecție găsită de teste: `usp_CustomerTerms_Save` nu verifica șablonul (al altei firme se putea alege).
+  - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v55-05122026--nomenclatoarele-e-factura-regulile-și-șabloanele-de-scadențe).
+  - Teste: `InvoiceCalculatorTests`, `UblInvoiceWriterTests`, `InvoicingNomenclatureIntegrationTests`, `EInvoiceNomenclatureIntegrationTests`, `invoicing.test.ts`, `e2e/sales-invoicing.spec.ts`.
 
 ## 5. Progres
 
@@ -100,6 +107,9 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - [x] V5.2 Avansul și regularizarea, facturarea în masă, facturarea recurentă, factura de consignație
 - [x] V5.3 e-Factura emisă: XML-ul UBL CIUS-RO, stările, corecția după respingere
 - [x] V5.4 Ecranele v5-01…v5-09
+- [x] V5.5 Nomenclatoarele e-Factura, regulile de aplicare și șabloanele de scadențe
+- [ ] V5.6 PDF-ul facturii, e-mailul la validare, încasarea numerar
+- [ ] V5.7 Planurile recurente: indexarea, prorata, modificarea, prognoza
 
 ## 6. Decizii luate autonom
 
@@ -143,3 +153,10 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V5.4 | „Răspunsul ANAF” apare doar după „Trimite” sau pe factura încărcată | Serverul înregistrează răspunsul doar pe o încercare pregătită |
 | V5.4 | Regulile e-Factura, șabloanele de scadență (v5-09), încasarea numerar și tipărirea (v5-07) nu au ecran în V5.4 | Tabelul regulilor e amânat din V5.3; șabloanele de scadență nu au încă API de administrare; încasarea e la Trezorerie, iar PDF-ul nu are încă șablon |
 | V5.4 | Testele e2e Achiziții și Organizare care pică pe baza de dezvoltare (gestiunea fixă `2` inactivă, câmpul localitate devenit listă) rămân neschimbate | Nu țin de Vânzări; datele și ecranele lor sunt ale altor module |
+| V5.5 | Transmiterea automată în SPV (OAuth ANAF, modul de trimitere la ore fixe) nu se face în Vânzări | Aparține modulului Integrări (02.14, decizia 2), încă inexistent; încărcarea rămâne manuală |
+| V5.5 | Codul UN/ECE al UM se validează strict față de lista completă EN 16931 (BR-CL-23), nu doar față de subsetul uzual | ANAF respinge orice cod din afara listei; subsetul uzual servește doar căutarea |
+| V5.5 | Regulile e-Factura și șabloanele de scadențe livrate nu se modifică (regula doar se activează/dezactivează); o schimbare de lege e o regulă nouă cu data de început | Istoricul rămâne corect pentru facturile vechi; o actualizare a seed-ului nu suprascrie alegerile firmei |
+| V5.5 | XML-urile e-Factura se atașează idempotent după nume | O retrimitere a aceleiași încercări nu dublează atașamentul |
+| V5.5 | Șablonul de scadențe e parametru opțional, la final, pe `SaveCustomerTerms` (ca `InvoiceSplitDays`) | Apelurile existente rămân valide |
+| V5.5 | Sărbătorile legale se livrează pentru 2026–2030; anii următori se completează din ecran | Zilele libere noi se stabilesc prin lege; seed-ul nu poate ghici |
+| V5.5 | Codul CPV se salvează separat de restul fișei articolului (acțiune imediată) | Folosește API-ul dedicat cu verificarea proprietarului; nu schimbă contractul `SaveItem` |

@@ -75,10 +75,14 @@ public sealed class CoreDatabase(SqlServerFixture sql) : IAsyncLifetime
             SELECT Id FROM @Ids WHERE UserName = N'admin.it';
             """, new { Admin, Standard, Inactive, Expired });
 
-        // Permisiunea unui modul livrat dupa Nucleu, fara legatura in core.RolePermission (ca dupa un upgrade).
+        // Permisiunea unui modul livrat dupa Nucleu, fara legatura in core.RolePermission (ca dupa un upgrade). De la V5.1 seed-ul Vanzarilor o
+        // livreaza deja (legata doar de rolurile Vanzarilor); testul o adauga doar daca lipseste, iar ADMIN o primeste tot fara legatura.
         await connection.ExecuteAsync("""
-            INSERT INTO core.Permission (Code, ModuleCode, Description, CreatedBy)
-            VALUES (N'Sales.Invoice.View', N'Sales', N'Vizualizare facturi (test)', 1);
+            IF NOT EXISTS (SELECT 1 FROM core.Permission WHERE Code = N'Sales.Invoice.View')
+                INSERT INTO core.Permission (Code, ModuleCode, Description, CreatedBy)
+                VALUES (N'Sales.Invoice.View', N'Sales', N'Vizualizare facturi (test)', 1);
+            DELETE rp FROM core.RolePermission AS rp JOIN core.Permission AS p ON p.Id = rp.PermissionId JOIN core.Role AS r ON r.Id = rp.RoleId
+            WHERE p.Code = N'Sales.Invoice.View' AND r.Code IN (N'ADMIN', N'STANDARD', N'AUDITOR');
             """);
     }
 

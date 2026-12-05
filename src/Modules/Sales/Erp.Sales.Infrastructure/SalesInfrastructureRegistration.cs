@@ -34,6 +34,7 @@ public static class SalesInfrastructureRegistration
         }
 
         services.AddScoped<ISalesSettingsStore, SalesSettingsStore>();
+        services.AddScoped<Application.Settings.IInvoicingNomenclatureStore, Settings.InvoicingNomenclatureStore>();
         services.AddScoped<ISalesDocumentSettingsStore, SalesDocumentSettingsStore>();
         services.AddScoped<ISalesSettingsProvider, SalesSettingsProvider>();
         services.AddScoped<ISalesNomenclatureStore, SalesNomenclatureStore>();
@@ -253,5 +254,15 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52541] = (ErpErrorKind.Validation, "SALES_BILLING_PLAN_STOCK_ITEM"),
         [52550] = (ErpErrorKind.Conflict, "SALES_EINV_NOT_CORRECTABLE"),
         [52551] = (ErpErrorKind.Conflict, "SALES_EINV_ALREADY_VALID"),
+        [52560] = (ErpErrorKind.Validation, "SALES_EINV_RULE_INVALID"),
+        [52561] = (ErpErrorKind.NotFound, "SALES_EINV_RULE_NOT_FOUND"),
+        [52562] = (ErpErrorKind.Conflict, "SALES_EINV_RULE_DUPLICATE"),
+        [52563] = (ErpErrorKind.Conflict, "SALES_EINV_RULE_SYSTEM"),
+        [52564] = (ErpErrorKind.Conflict, "SALES_CONCURRENCY_CONFLICT"),
+        [52570] = (ErpErrorKind.Validation, "SALES_PAYMENT_TEMPLATE_INVALID"),
+        [52571] = (ErpErrorKind.NotFound, "SALES_PAYMENT_TEMPLATE_NOT_FOUND"),
+        [52572] = (ErpErrorKind.Conflict, "SALES_PAYMENT_TEMPLATE_DUPLICATE"),
+        [52573] = (ErpErrorKind.Conflict, "SALES_PAYMENT_TEMPLATE_SYSTEM"),
+        [52574] = (ErpErrorKind.Conflict, "SALES_CONCURRENCY_CONFLICT"),
     };
 }

@@ -26,7 +26,7 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
         var s = await grid.ReadSingleAsync<SellerRow>().ConfigureAwait(false);
         var b = await grid.ReadSingleAsync<BuyerRow>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new EInvoiceLineRow(l.LineNo, l.Name, l.SellerItemCode, l.CustomerItemCode,
-            l.UneceCode.Trim(), l.Qty, l.UnitPrice, l.NetAmount, l.VatCategoryCode.Trim(), l.VatPercent)).ToList();
+            l.UneceCode.Trim(), l.Qty, l.UnitPrice, l.NetAmount, l.VatCategoryCode.Trim(), l.VatPercent, l.CnCode?.Trim(), l.CpvCode, l.UneceKnown)).ToList();
         var vat = (await grid.ReadAsync<VatRow>().ConfigureAwait(false)).Select(v => new EInvoiceVatRow(v.VatCategoryCode.Trim(), v.VatRate, v.TaxableAmount,
             v.VatAmount, v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
         var prepaid = (await grid.ReadAsync<PrepaidRow>().ConfigureAwait(false)).Select(p => new EInvoicePrepaidRow(p.Number, DateOnly.FromDateTime(p.DocDate)))
@@ -95,7 +95,7 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
         string? CountyCode, string CountryCode, string? Email, string? Phone);
 
     private sealed record LineRow(short LineNo, string? Name, string? SellerItemCode, string? CustomerItemCode, string UneceCode, decimal Qty, decimal UnitPrice,
-        decimal NetAmount, string VatCategoryCode, decimal VatPercent);
+        decimal NetAmount, string VatCategoryCode, decimal VatPercent, string? CnCode, string? CpvCode, bool UneceKnown);
 
     private sealed record VatRow(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, string? ExemptionReasonCode,
         string? ExemptionReasonText);

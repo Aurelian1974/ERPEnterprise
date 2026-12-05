@@ -16,6 +16,7 @@ import { t, type TextKey } from '../i18n';
 import { DataType, type PropertyDefinition } from '../partners/partnerApi';
 import { fromFormProps, propError, propKey, toFormProps, type PropInput } from '../partners/partnerModel';
 import { fromRo, groupPath, ITEM_TYPES, itemApi, itemKeys, ItemType, percentText, toRo, usePackagingItems, type ItemDetail, type ItemLookups, type Saved } from './itemApi';
+import { ItemCpvField } from './ItemCpvField';
 
 const measure = z.string().trim().nullable().refine((v) => v === null || v === '' || /^\d{1,13}([.,]\d{1,6})?$/.test(v), t('validation.number'));
 const propValue = z.union([z.string(), z.boolean(), z.array(z.string()), z.null()]);
@@ -219,6 +220,7 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
             disabled={itemType === ItemType.Service} />
           <SelectField control={form.control} name="defaultVatRateId" label={t('item.field.vat')} options={vatOptions} numeric />
           <TextField control={form.control} name="cnCode" label={t('item.field.cnCode')} />
+          {item !== undefined && <ItemCpvField itemId={item.id} code={item.cpvCode ?? null} name={item.cpvName ?? null} disabled={readOnly} />}
           <SelectField control={form.control} name="depositItemId" label={t('item.field.deposit')} options={depositOptions} allowEmpty={t('item.field.noDeposit')} numeric />
           <SelectField control={form.control} name="uomSetId" label={t('item.field.uomSet')} options={setOptions} numeric />
           <div className="field">

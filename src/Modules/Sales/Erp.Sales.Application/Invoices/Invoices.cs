@@ -78,7 +78,13 @@ public sealed record InvoiceContext(int PartnerId, string PartnerName, byte Part
     short PublicAuthorityMaxTermDays, bool CashPaymentLimitCheck, decimal CashPaymentLimitAmount, byte EInvoiceSendDeadlineDays, bool EInvoiceForeignPartners,
     bool PodRequiredForInvoice, int? DefaultPaymentMethodId, IReadOnlyList<InvoiceItemInfo> Items, IReadOnlyList<InvoiceVatRateInfo> VatRates,
     IReadOnlyList<InvoiceExemptionInfo> Exemptions, IReadOnlyList<(decimal Pct, short DaysAfter)> Schedule, IReadOnlyList<int> CashPaymentMethodIds,
-    int? AdvanceInvoiceSeriesId = null, int? UnitUomId = null);
+    int? AdvanceInvoiceSeriesId = null, int? UnitUomId = null, IReadOnlyList<EInvoiceScopeRuleInfo>? EInvoiceRules = null);
+
+/// <summary>
+/// O regula e-Factura activa (V5 3.7, V5.5). PartnerScope: 1 persoana juridica din Romania · 2 persoana fizica din Romania · 3 UE · 4 din afara UE.
+/// Mode: 0 nu se trimite · 1 se trimite · 2 dupa setarea EInvoiceForeignPartners. IsCompanyRule: regula firmei, cu prioritate fata de cea livrata.
+/// </summary>
+public sealed record EInvoiceScopeRuleInfo(byte PartnerScope, byte Mode, DateOnly ValidFrom, DateOnly? ValidTo, bool IsCompanyRule);
 
 /// <summary>Restul unui avans pe o cota (V5 3.3), cu cota si UM-ul liniei de avans, pentru linia de regularizare.</summary>
 public sealed record InvoiceAdvanceOpen(long AdvanceInvoiceId, string Number, DateOnly DocDate, int PartnerId, long? SalesOrderId, string? SalesOrderNumber,

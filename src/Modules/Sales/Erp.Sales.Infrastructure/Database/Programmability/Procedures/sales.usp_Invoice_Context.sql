@@ -8,7 +8,8 @@ AS
 BEGIN
     -- Contextul facturii (02.03, V5 3.2, 3.4, 3.10): (1) clientul (tipul, codul fiscal, tara si UE, platitor de TVA, CNP-ul), conditiile lui (autoritate
     -- publica, sablonul de scadente) si setarile V5 ale firmei; (2) articolele (stocabil, taxare inversa interna, NC); (3) cotele de TVA; (4) motivele de
-    -- scutire active (si seria facturilor de avans, V5.2); (5) transele sablonului cerut sau, fara el, ale celui din conditii; (6) modalitatile de plata numerar (Kind 1); (7) unitatea generica.
+    -- scutire active (si seria facturilor de avans, V5.2); (5) transele sablonului cerut sau, fara el, ale celui din conditii; (6) modalitatile de plata numerar (Kind 1); (7) unitatea generica;
+    -- (8) regulile e-Factura active ale firmei si cele livrate (V5.5).
     SET NOCOUNT ON;
     DECLARE @Template int = @ScheduleTemplateId;
     IF @Template IS NULL
@@ -45,4 +46,9 @@ BEGIN
 
     -- (7) unitatea generica (UN/ECE C62), pentru liniile fara articol ale facturii de avans si ale regularizarii (V5.2).
     SELECT TOP (1) Id FROM core.UnitOfMeasure WHERE UneceCode = 'C62' ORDER BY Id;
+
+    -- (8) regulile e-Factura (V5 3.7, V5.5): cele livrate si ale firmei, active; alegerea o face aplicatia dupa tipul clientului si data facturii.
+    SELECT PartnerScope, Mode, ValidFrom, ValidTo, CAST(CASE WHEN CompanyId IS NULL THEN 0 ELSE 1 END AS bit) AS IsCompanyRule
+    FROM sales.EInvoiceScopeRule
+    WHERE IsActive = 1 AND (CompanyId IS NULL OR CompanyId = @CompanyId);
 END;

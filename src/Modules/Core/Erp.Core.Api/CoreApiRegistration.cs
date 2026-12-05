@@ -386,6 +386,21 @@ public static class CoreApiRegistration
             .WithName("SetItemVariantCnCode").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // Nomenclatoarele e-Factura (02.03 V5 3.7, 3.8; pasul V5.5): sarbatorile legale, codurile UN/ECE si CPV, CPV-ul articolului.
+        core.MapGet("/public-holidays", ([AsParameters] ListPublicHolidays query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListPublicHolidays").Produces<IReadOnlyList<PublicHolidayDto>>().ProducesValidationProblem();
+        core.MapPut("/public-holidays", (SavePublicHoliday body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SavePublicHoliday").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapDelete("/public-holidays/{date}", (DateOnly date, ISender sender, CancellationToken ct) => sender.Send(new DeletePublicHoliday(date), ct))
+            .WithName("DeletePublicHoliday").Produces<int>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapGet("/unece-units", ([AsParameters] SearchUneceUnits query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchUneceUnits").Produces<IReadOnlyList<UneceUnitDto>>();
+        core.MapGet("/cpv-codes", ([AsParameters] SearchCpvCodes query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchCpvCodes").Produces<IReadOnlyList<CpvCodeDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPut("/items/{id:int}/cpv-code", (int id, SetItemCpvCode body, ISender sender, CancellationToken ct) => sender.Send(body with { ItemId = id }, ct))
+            .WithName("SetItemCpvCode").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         core.MapPut("/vat-rates", (SaveVatRates body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveVatRates").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);

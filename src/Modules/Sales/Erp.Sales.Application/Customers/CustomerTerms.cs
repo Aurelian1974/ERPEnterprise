@@ -18,7 +18,7 @@ public sealed record CustomerTermsDetail(int PartnerId, string PartnerName, stri
     int? DefaultOrderTransactionTypeId, int? DefaultDeliveryTransactionTypeId, int? DefaultInvoiceTransactionTypeId, int? ReturnPolicyId,
     bool? EmailOnValidation, string? InvoiceEmail, bool IsBlocked, string? BlockReason, string? Notes, byte[]? RowVersion, int? GroupPriceListId,
     short EffectivePaymentTermDays, int? EffectivePaymentMethodId, CreditCheckMode EffectiveCreditCheckMode, short EffectiveOverdueBlockDays,
-    short MaxPaymentTermDays, string? InvoiceSplitDays = null);
+    short MaxPaymentTermDays, string? InvoiceSplitDays = null, int? PaymentScheduleTemplateId = null);
 
 /// <summary>Un client din lista conditiilor salvate in firma.</summary>
 public sealed record CustomerTermsListItem(int PartnerId, string PartnerCode, string PartnerName, string? FiscalCode, int CustomerGroupId, string CustomerGroupName,
@@ -57,8 +57,8 @@ public sealed record SaveCustomerTerms(int PartnerId, int CustomerGroupId, int? 
     bool PrintCustomerNames, bool PrintValuesOnDeliveryNote, bool AllowPartialDelivery, byte ReservationPriority, decimal? RequiredAdvancePct,
     byte? ConsignmentReportFrequency, string? Incoterm, string? IncotermPlace, string? TransportModeCode, string? TransactionNatureCode,
     int? DefaultQuoteTransactionTypeId, int? DefaultOrderTransactionTypeId, int? DefaultDeliveryTransactionTypeId, int? DefaultInvoiceTransactionTypeId,
-    bool? EmailOnValidation, string? InvoiceEmail, bool IsBlocked, string? BlockReason, string? Notes, byte[]? RowVersion, string? InvoiceSplitDays = null)
-    : ICommand<SalesSavedWithWarnings>;
+    bool? EmailOnValidation, string? InvoiceEmail, bool IsBlocked, string? BlockReason, string? Notes, byte[]? RowVersion, string? InvoiceSplitDays = null,
+    int? PaymentScheduleTemplateId = null) : ICommand<SalesSavedWithWarnings>;
 
 internal sealed class SaveCustomerTermsValidator : AbstractValidator<SaveCustomerTerms>
 {

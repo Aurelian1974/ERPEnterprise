@@ -65,6 +65,21 @@ internal static class EInvoiceErrors
 
     public static string FileName(string? number) =>
         $"e-Factura_{string.Concat((number ?? "ciorna").Where(c => char.IsLetterOrDigit(c) || c is '-' or '_'))}.xml";
+
+    /// <summary>Un XML e-Factura ca atasament Nucleu al facturii („Sales.Invoice”), cu numele curatat; o singura data pe nume.</summary>
+    public static async Task AttachAsync(IAttachmentStore attachments, long invoiceId, string name, string xml, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(attachments);
+        var file = $"e-Factura_{string.Concat(name.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_'))}.xml";
+        // Acelasi raspuns inregistrat din nou nu dubleaza fisierul (raspunsurile sunt idempotente).
+        if ((await attachments.ListAsync("Sales.Invoice", invoiceId, ct).ConfigureAwait(false)).Any(a => a.FileName == file))
+        {
+            return;
+        }
+
+        using var content = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
+        await attachments.SaveAsync("Sales.Invoice", invoiceId, file, "application/xml", content, ct).ConfigureAwait(false);
+    }
 }
 
 // ---------- Cereri ----------
@@ -168,8 +183,8 @@ internal sealed class GetEInvoiceIssuesHandler(ISalesInvoiceQueries queries, ICu
         queries.GetEInvoiceIssuesAsync(context.CompanyId, SalesDays.Today(time), cancellationToken);
 }
 
-internal sealed class SubmitEInvoiceHandler(IEInvoiceStore store, IEInvoiceGateway gateway, IOutbox outbox, ICurrentContext context, IAuditScope audit)
-    : ICommandHandler<SubmitEInvoice, EInvoiceState>
+internal sealed class SubmitEInvoiceHandler(IEInvoiceStore store, IEInvoiceGateway gateway, IOutbox outbox, ICurrentContext context, IAuditScope audit,
+    IAttachmentStore attachments) : ICommandHandler<SubmitEInvoice, EInvoiceState>
 {
     public async Task<EInvoiceState> Handle(SubmitEInvoice request, CancellationToken cancellationToken)
     {
@@ -200,6 +215,8 @@ internal sealed class SubmitEInvoiceHandler(IEInvoiceStore store, IEInvoiceGatew
 
         var xml = UblInvoiceWriter.Write(document);
         var attempt = await store.EnqueueAsync(companyId, h.Id, xml, context.UserId, cancellationToken).ConfigureAwait(false);
+        // XML-ul trimis se pastreaza si ca atasament al facturii (V5 3.7 „Fisierele”, V5.5), cu retentia documentelor contabile.
+        await EInvoiceErrors.AttachAsync(attachments, h.Id, $"{h.Number}_incercarea_{attempt}", xml, cancellationToken).ConfigureAwait(false);
         var state = new EInvoiceState(h.Id, SalesEInvoiceStatus.ToSend, attempt, null);
         if (gateway.IsEnabled)
         {
@@ -227,14 +244,21 @@ internal sealed class SubmitEInvoiceHandler(IEInvoiceStore store, IEInvoiceGatew
     }
 }
 
-internal sealed class RecordEInvoiceResponseHandler(IEInvoiceStore store, IOutbox outbox, ICurrentContext context, IAuditScope audit)
-    : ICommandHandler<RecordEInvoiceResponse, EInvoiceState>
+internal sealed class RecordEInvoiceResponseHandler(IEInvoiceStore store, IOutbox outbox, ICurrentContext context, IAuditScope audit,
+    IAttachmentStore attachments) : ICommandHandler<RecordEInvoiceResponse, EInvoiceState>
 {
     public async Task<EInvoiceState> Handle(RecordEInvoiceResponse request, CancellationToken cancellationToken)
     {
         var messages = request.Messages?.Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim()).ToList();
         var saved = await store.SaveResponseAsync(context.CompanyId, request.InvoiceId, request.Attempt, request.Status, request.UploadIndex, request.DownloadId,
             messages is { Count: > 0 } ? messages : null, request.SignedXml, context.UserId, cancellationToken).ConfigureAwait(false);
+        if (saved.Status == SalesEInvoiceStatus.Valid && !string.IsNullOrWhiteSpace(request.SignedXml))
+        {
+            // XML-ul semnat de ANAF, atasat facturii (V5 3.7, V5.5).
+            await EInvoiceErrors.AttachAsync(attachments, request.InvoiceId, $"{saved.Number}_semnat_ANAF", request.SignedXml!, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         await outbox.EnqueueAsync(EInvoiceErrors.Event(context.CompanyId, context.CorrelationId, request.InvoiceId, saved.Number, saved.Status, saved.UploadIndex,
             messages), cancellationToken).ConfigureAwait(false);
         audit.Describe("Sales.Invoice", request.InvoiceId, new { EInvoiceAttempt = saved.Attempt, saved.Status, saved.UploadIndex, request.DownloadId });

@@ -1,3 +1,5 @@
+using Erp.Sales.Contracts;
+
 namespace Erp.Sales.Application.Invoices;
 
 /// <summary>O linie de factura vazuta de rezumatul TVA: categoria, cota, baza in moneda facturii si in lei, motivul de scutire.</summary>
@@ -119,9 +121,36 @@ public static class InvoiceCalculator
         dues.Count == 0 ? docDate.AddDays(termDays) : dues.Max(d => d.DueDate);
 
     /// <summary>
-    /// Termenul e-Factura (V5 3.7): data facturii + zilele lucratoare din setare, fara sambete si duminici. Calendarul sarbatorilor Nucleului se aplica la
-    /// e-Factura (V5.3).
+    /// Termenul e-Factura (V5 3.7): data facturii + zilele lucratoare din setare, fara sambete, duminici si sarbatorile legale din calendarul Nucleului
+    /// (isHoliday, V5.5).
     /// </summary>
+    /// <summary>
+    /// Starea e-Factura la validare (V5 3.7, V5.5): tipul clientului (persoana juridica sau fizica din Romania, UE, din afara UE) si regula activa la data
+    /// facturii, cea a firmei inaintea celei livrate, apoi cea mai recenta. Fara regula, factura nu se trimite; modul 2 urmeaza setarea
+    /// EInvoiceForeignPartners. Fara reguli in context (apelurile vechi), vechea regula: doar clientii din Romania, strainii dupa setare.
+    /// </summary>
+    public static SalesEInvoiceStatus EInvoiceStatusAtValidation(InvoiceContext ctx, DateOnly docDate)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var domestic = string.Equals(ctx.CountryCode, "RO", StringComparison.Ordinal);
+        if (ctx.EInvoiceRules is null)
+        {
+            return !domestic && !ctx.EInvoiceForeignPartners ? SalesEInvoiceStatus.NotSent : SalesEInvoiceStatus.ToSend;
+        }
+
+        byte scope = domestic ? (ctx.PartnerType == 4 ? (byte)2 : (byte)1) : ctx.PartnerIsEu ? (byte)3 : (byte)4;
+        var rule = ctx.EInvoiceRules
+            .Where(r => r.PartnerScope == scope && r.ValidFrom <= docDate && (r.ValidTo is null || r.ValidTo >= docDate))
+            .OrderByDescending(r => r.IsCompanyRule).ThenByDescending(r => r.ValidFrom)
+            .FirstOrDefault();
+        return rule?.Mode switch
+        {
+            1 => SalesEInvoiceStatus.ToSend,
+            2 when ctx.EInvoiceForeignPartners => SalesEInvoiceStatus.ToSend,
+            _ => SalesEInvoiceStatus.NotSent,
+        };
+    }
+
     public static DateOnly AddWorkingDays(DateOnly date, int days, Func<DateOnly, bool>? isHoliday = null)
     {
         var current = date;

@@ -28,12 +28,15 @@ BEGIN
     LEFT JOIN core.PartnerAddress AS a ON a.Id = i.BillingAddressId
     WHERE i.Id = @InvoiceId AND i.CompanyId = @CompanyId;
 
+    -- Liniile, cu codul NC (BT-158, schema TSP) si codul CPV al articolului (BT-158, schema STI) si daca UM-ul e in lista EN 16931 (V5.5).
     SELECT l.[LineNo], COALESCE(l.ServiceText, v.Name) AS Name, v.Code AS SellerItemCode, l.CustomerItemCode, uom.UneceCode, l.Qty, l.UnitPrice, l.NetAmount,
-           l.VatCategoryCode, l.VatPercent
+           l.VatCategoryCode, l.VatPercent, l.CnCode, it.CpvCode,
+           CAST(CASE WHEN EXISTS (SELECT 1 FROM core.UneceUnit AS u WHERE u.Code = uom.UneceCode) THEN 1 ELSE 0 END AS bit) AS UneceKnown
     FROM sales.SalesInvoiceLine AS l
     JOIN sales.SalesInvoice AS i ON i.Id = l.InvoiceId
     JOIN core.UnitOfMeasure AS uom ON uom.Id = l.UomId
     LEFT JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+    LEFT JOIN core.Item AS it ON it.Id = v.ItemId
     WHERE l.InvoiceId = @InvoiceId AND i.CompanyId = @CompanyId
     ORDER BY l.[LineNo];
 

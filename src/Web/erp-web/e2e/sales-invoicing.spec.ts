@@ -92,6 +92,45 @@ test('Configurare › Facturare: setările se salvează; termenii clientului ara
   await expect(toast(page, 'Modificările au fost salvate.')).toBeVisible();
 });
 
+test('Configurare › Facturare: regulile e-Factura și un șablon de scadențe propriu, ales apoi pe condițiile clientului', async ({ page }) => {
+  await page.goto('/admin/config/vanzari-facturare');
+  const rules = page.locator('section.card', { has: page.getByRole('heading', { name: 'Aplicarea e-Factura' }) });
+  await expect(rules.getByText('Persoană fizică din România:')).toBeVisible();
+  await expect(rules.locator('tbody tr', { hasText: 'RO-PF' })).toContainText('Obligatorie');
+
+  // Regula livrata: doar activarea se poate schimba.
+  await rules.locator('tbody tr', { hasText: 'RO-PF' }).getByRole('button', { name: 'Modifică' }).click();
+  await expect(rules.getByText('Regulă livrată: se poate doar activa sau dezactiva.')).toBeVisible();
+  await expect(rules.getByLabel('Valabilă de la')).toBeDisabled();
+  await rules.getByRole('button', { name: 'Anulează' }).click();
+
+  // Sablon propriu: procentele trebuie sa insumeze 100.
+  const tplCard = page.locator('section.card', { has: page.getByRole('heading', { name: 'Șabloane de scadențe' }) });
+  const code = `E2E${Date.now().toString(36).slice(-5).toUpperCase()}`;
+  await tplCard.getByRole('button', { name: '+ Șablon de scadențe' }).click();
+  await tplCard.getByLabel('Cod *').fill(code);
+  await tplCard.getByLabel('Denumire *').fill(`Șablon ${code}`);
+  await tplCard.getByLabel('Procentul tranșei 2').fill('40');
+  await expect(tplCard.getByText('Procentele tranșelor trebuie să însumeze exact 100%.')).toBeVisible();
+  await expect(tplCard.getByRole('button', { name: 'Salvează' })).toBeDisabled();
+  await tplCard.getByRole('button', { name: '+ Tranșă' }).click();
+  await tplCard.getByLabel('Procentul tranșei 3').fill('10');
+  await tplCard.getByLabel('Zilele tranșei 3').fill('60');
+  await tplCard.getByRole('button', { name: 'Salvează' }).click();
+  await expect(toast(page, 'Modificările au fost salvate.')).toBeVisible();
+  await expect(tplCard.locator('tbody tr', { hasText: code })).toContainText('50% la 0 zile + 40% la 30 zile + 10% la 60 zile');
+
+  // Pe condițiile clientului, șablonul firmei apare în listă și se salvează.
+  const customer = await newCustomer(page);
+  await page.goto('/vanzari/clienti');
+  await page.getByRole('searchbox', { name: 'Filtrează lista…' }).fill(customer.code);
+  await page.getByRole('button', { name: customer.name }).click();
+  await page.getByLabel('Șablonul de scadențe').selectOption({ label: `${code} · Șablon ${code}` });
+  await page.getByRole('button', { name: 'Salvează' }).click();
+  await expect(toast(page, 'Modificările au fost salvate.')).toBeVisible();
+  await expect(page.getByLabel('Șablonul de scadențe').locator('option:checked')).toHaveText(`${code} · Șablon ${code}`);
+});
+
 test('Facturi de avans: avansul se emite, se validează și apare deschis la client; lista facturilor îl filtrează după fel', async ({ page }) => {
   const customer = await newCustomer(page);
   await page.goto('/vanzari/facturi-avans');

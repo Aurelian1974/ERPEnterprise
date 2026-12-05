@@ -132,6 +132,7 @@ export const routes = [
       { path: 'admin/config/serii', element: <ConfigPage /> },
       { path: 'admin/config/licenta', element: <ConfigPage /> },
       { path: 'admin/config/tipuri-adrese', element: <ConfigPage /> },
+      { path: 'admin/config/sarbatori-legale', element: <ConfigPage /> },
       { path: 'admin/config/grupe-parteneri', element: <ConfigPage /> },
       { path: 'admin/config/setari', element: <ConfigPage /> },
       { path: 'admin/config/proprietati', element: <ConfigPage /> },

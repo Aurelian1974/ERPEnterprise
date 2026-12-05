@@ -45,6 +45,8 @@ public sealed class CoreSqlErrors : ISqlErrorMap
         [50056] = (ErpErrorKind.Validation, "CORE_SHAREHOLDING_OVER_100"),
         [50057] = (ErpErrorKind.Validation, "CORE_SHAREHOLDING_CIRCULAR_CONTROL"),
         [50058] = (ErpErrorKind.Conflict, "CORE_SHAREHOLDING_DUPLICATE"),
+        [50059] = (ErpErrorKind.Validation, Application.Items.EInvoiceNomenclatureCodes.UneceUnitInvalid),
+        [50060] = (ErpErrorKind.Validation, Application.Items.EInvoiceNomenclatureCodes.CpvInvalid),
         [50030] = (ErpErrorKind.Validation, "CORE_ADDRESS_TYPE_PROTECTED"),
         [50031] = (ErpErrorKind.Conflict, "CORE_USER_DUPLICATE_USERNAME"),
         [50032] = (ErpErrorKind.Conflict, "CORE_USER_LICENSE_LIMIT"),

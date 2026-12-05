@@ -127,3 +127,54 @@ public sealed class SalesInvoicingSettingsStore(IDbSession session) : Applicatio
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
 }
+
+/// <summary>Regulile e-Factura si sabloanele de scadente prin sales.usp_EInvoiceScopeRule_*, usp_PaymentScheduleTemplate_* (V5.5).</summary>
+public sealed class InvoicingNomenclatureStore(IDbSession session) : Application.Settings.IInvoicingNomenclatureStore
+{
+    public async Task<IReadOnlyList<Application.Settings.EInvoiceScopeRuleDto>> ListRulesAsync(int companyId, CancellationToken ct) =>
+        [.. (await session.Connection.QueryAsync<RuleRow>(Command("sales.usp_EInvoiceScopeRule_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+            .Select(r => new Application.Settings.EInvoiceScopeRuleDto(r.Id, r.Code, r.Name, r.PartnerScope, r.Mode, DateOnly.FromDateTime(r.ValidFrom),
+                r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.LegalBasis, r.IsActive, r.IsSystem, r.RowVersion))];
+
+    public Task<SalesSaved> SaveRuleAsync(int companyId, Application.Settings.SaveEInvoiceScopeRule rule, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        return session.Connection.QuerySingleAsync<SalesSaved>(Command("sales.usp_EInvoiceScopeRule_Save", new
+        {
+            CompanyId = companyId, rule.Id, Code = rule.Code.Trim(), Name = rule.Name.Trim(), rule.PartnerScope, rule.Mode,
+            ValidFrom = rule.ValidFrom.ToDateTime(TimeOnly.MinValue), ValidTo = rule.ValidTo?.ToDateTime(TimeOnly.MinValue),
+            LegalBasis = string.IsNullOrWhiteSpace(rule.LegalBasis) ? null : rule.LegalBasis.Trim(), rule.IsActive, rule.RowVersion, UserId = userId,
+        }, ct));
+    }
+
+    public async Task<IReadOnlyList<Application.Settings.PaymentScheduleTemplateDto>> ListTemplatesAsync(int companyId, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_PaymentScheduleTemplate_List", new { CompanyId = companyId }, ct))
+            .ConfigureAwait(false);
+        var heads = (await grid.ReadAsync<TemplateRow>().ConfigureAwait(false)).ToList();
+        var lines = (await grid.ReadAsync<TemplateLineRow>().ConfigureAwait(false)).ToLookup(l => l.TemplateId);
+        return [.. heads.Select(h => new Application.Settings.PaymentScheduleTemplateDto(h.Id, h.Code, h.Name, h.IsActive, h.IsSystem, h.CustomerCount,
+            [.. lines[h.Id].OrderBy(l => l.Seq).Select(l => new Application.Settings.PaymentScheduleLineDto(l.Pct, l.DaysAfter))], h.RowVersion))];
+    }
+
+    public Task<SalesSaved> SaveTemplateAsync(int companyId, Application.Settings.SavePaymentScheduleTemplate template, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        return session.Connection.QuerySingleAsync<SalesSaved>(Command("sales.usp_PaymentScheduleTemplate_Save", new
+        {
+            CompanyId = companyId, template.Id, Code = template.Code.Trim(), Name = template.Name.Trim(), template.IsActive,
+            Lines = System.Text.Json.JsonSerializer.Serialize(template.Lines.Select(l => new { pct = l.Pct, daysAfter = l.DaysAfter })),
+            template.RowVersion, UserId = userId,
+        }, ct));
+    }
+
+    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
+        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+
+    private sealed record RuleRow(int Id, string Code, string Name, byte PartnerScope, byte Mode, DateTime ValidFrom, DateTime? ValidTo, string? LegalBasis,
+        bool IsActive, bool IsSystem, byte[] RowVersion);
+
+    private sealed record TemplateRow(int Id, string Code, string Name, bool IsActive, bool IsSystem, byte[] RowVersion, int CustomerCount);
+
+    private sealed record TemplateLineRow(int TemplateId, byte Seq, decimal Pct, short DaysAfter);
+}

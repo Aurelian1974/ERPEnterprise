@@ -38,6 +38,7 @@ CREATE OR ALTER PROCEDURE sales.usp_CustomerTerms_Save
     @BlockReason                      nvarchar(300) = NULL,
     @Notes                            nvarchar(1000) = NULL,
     @InvoiceSplitDays                 varchar(20) = NULL,
+    @PaymentScheduleTemplateId        int = NULL,
     @RowVersion                       binary(8) = NULL,
     @Today                            date,
     @ActorId                          int
@@ -88,6 +89,13 @@ BEGIN
             OR EXISTS (SELECT 1 FROM sales.CustomerTerms WHERE CompanyId = @CompanyId AND PayerPartnerId = @PartnerId))
         THROW 52008, N'Plătitorul trebuie să fie alt client, fără plătitor desemnat; un client plătitor pentru alții nu primește el însuși plătitor.', 1;
 
+    -- Sablonul de scadente (V5 3.8, V5.5): unul livrat sau al firmei, activ (cel deja ales ramane valabil si dezactivat) (52571).
+    IF @PaymentScheduleTemplateId IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM sales.PaymentScheduleTemplate AS t WHERE t.Id = @PaymentScheduleTemplateId AND (t.CompanyId IS NULL OR t.CompanyId = @CompanyId)
+                         AND (t.IsActive = 1 OR EXISTS (SELECT 1 FROM sales.CustomerTerms AS c WHERE c.CompanyId = @CompanyId AND c.PartnerId = @PartnerId
+                                                           AND c.PaymentScheduleTemplateId = t.Id)))
+        THROW 52571, N'Șablonul de scadențe nu există în firmă sau este inactiv.', 1;
+
     IF @IsBlocked = 1 AND NULLIF(LTRIM(RTRIM(@BlockReason)), N'') IS NULL
         THROW 52013, N'Motivul blocării este obligatoriu.', 1;
     IF @IsBlocked = 0
@@ -107,13 +115,13 @@ BEGIN
             RequiresCustomerOrderRef, RequiresCustomerItemCodes, PrintCustomerNames, PrintValuesOnDeliveryNote, AllowPartialDelivery, ReservationPriority,
             RequiredAdvancePct, ConsignmentReportFrequency, Incoterm, IncotermPlace, TransportModeCode, TransactionNatureCode, DefaultQuoteTransactionTypeId,
             DefaultOrderTransactionTypeId, DefaultDeliveryTransactionTypeId, DefaultInvoiceTransactionTypeId, EmailOnValidation, InvoiceEmail, IsBlocked,
-            BlockReason, Notes, InvoiceSplitDays, CreatedBy)
+            BlockReason, Notes, InvoiceSplitDays, PaymentScheduleTemplateId, CreatedBy)
         VALUES (@CompanyId, @PartnerId, @CustomerGroupId, @SalesChannelId, @CurrencyCode, @PaymentTermDays, @PaymentMethodId, @CreditLimitAmount,
             @CreditCheckMode, @OverdueBlockDays, @CashOnly, @PayerPartnerId, @SalesZoneId, @ShippingMethodId, @DefaultWarehouseId, @InvoiceGrouping,
             @RequiresCustomerOrderRef, @RequiresCustomerItemCodes, @PrintCustomerNames, @PrintValuesOnDeliveryNote, @AllowPartialDelivery, @ReservationPriority,
             @RequiredAdvancePct, @ConsignmentReportFrequency, @Incoterm, @IncotermPlace, @TransportModeCode, @TransactionNatureCode, @DefaultQuoteTransactionTypeId,
             @DefaultOrderTransactionTypeId, @DefaultDeliveryTransactionTypeId, @DefaultInvoiceTransactionTypeId, @EmailOnValidation, @InvoiceEmail, @IsBlocked,
-            @BlockReason, @Notes, NULLIF(LTRIM(RTRIM(@InvoiceSplitDays)), ''), @ActorId);
+            @BlockReason, @Notes, NULLIF(LTRIM(RTRIM(@InvoiceSplitDays)), ''), @PaymentScheduleTemplateId, @ActorId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -130,7 +138,7 @@ BEGIN
             DefaultOrderTransactionTypeId = @DefaultOrderTransactionTypeId, DefaultDeliveryTransactionTypeId = @DefaultDeliveryTransactionTypeId,
             DefaultInvoiceTransactionTypeId = @DefaultInvoiceTransactionTypeId, EmailOnValidation = @EmailOnValidation, InvoiceEmail = @InvoiceEmail,
             IsBlocked = @IsBlocked, BlockReason = @BlockReason, Notes = @Notes,
-            InvoiceSplitDays = NULLIF(LTRIM(RTRIM(@InvoiceSplitDays)), ''), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
+            InvoiceSplitDays = NULLIF(LTRIM(RTRIM(@InvoiceSplitDays)), ''), PaymentScheduleTemplateId = @PaymentScheduleTemplateId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
         WHERE Id = @Id AND RowVersion = @RowVersion;
 
         IF @@ROWCOUNT = 0

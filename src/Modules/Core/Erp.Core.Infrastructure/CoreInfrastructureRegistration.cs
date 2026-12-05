@@ -48,6 +48,9 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<Items.TradeNomenclatureStore>();
         services.AddScoped<Application.Items.ITradeNomenclatureStore>(sp => sp.GetRequiredService<Items.TradeNomenclatureStore>());
         services.AddScoped<ITradeNomenclatureQuery>(sp => sp.GetRequiredService<Items.TradeNomenclatureStore>());
+        services.AddScoped<Items.EInvoiceNomenclatureStore>();
+        services.AddScoped<Application.Items.IEInvoiceNomenclatureStore>(sp => sp.GetRequiredService<Items.EInvoiceNomenclatureStore>());
+        services.AddScoped<IWorkingCalendar>(sp => sp.GetRequiredService<Items.EInvoiceNomenclatureStore>());
         services.AddSingleton<Application.Items.IInsNomenclatureReader, Items.InsNomenclatureReader>();
         services.AddScoped<Application.Users.IUserStore, UserStore>();
         services.AddScoped<Application.Users.IRoleStore, RoleStore>();

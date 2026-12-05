@@ -63,6 +63,44 @@ public sealed class InvoiceCalculatorTests
     {
         Assert.Equal(new DateOnly(2026, 12, 8), InvoiceCalculator.AddWorkingDays(new DateOnly(2026, 12, 1), 5));
         Assert.Equal(new DateOnly(2026, 12, 9), InvoiceCalculator.AddWorkingDays(new DateOnly(2026, 12, 1), 5, d => d == new DateOnly(2026, 12, 2)));
+        // 1 Decembrie (marti) si Craciunul: termenul sare peste sarbatorile legale din calendar.
+        var holidays = new HashSet<DateOnly> { new(2026, 12, 1), new(2026, 12, 25), new(2026, 12, 26) };
+        Assert.Equal(new DateOnly(2026, 12, 2), InvoiceCalculator.AddWorkingDays(new DateOnly(2026, 11, 30), 1, holidays.Contains));
+        Assert.Equal(new DateOnly(2026, 12, 28), InvoiceCalculator.AddWorkingDays(new DateOnly(2026, 12, 24), 1, holidays.Contains));
+    }
+
+    private static InvoiceContext Context(string country, bool eu, byte partnerType, bool foreign, IReadOnlyList<EInvoiceScopeRuleInfo>? rules) =>
+        new(1, "Client", partnerType, null, country, eu, true, false, false, false, null, 60, 60, false, 5000m, 5, foreign, false, null, [], [], [], [], [], null, null,
+            rules);
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-A10")]
+    public void The_einvoice_status_follows_the_rule_in_force_for_the_customer_type()
+    {
+        EInvoiceScopeRuleInfo[] rules =
+        [
+            new(1, 1, new DateOnly(2024, 1, 1), null, false),
+            new(2, 1, new DateOnly(2025, 1, 1), null, false),
+            new(3, 2, new DateOnly(2024, 1, 1), null, false),
+            new(4, 2, new DateOnly(2024, 1, 1), null, false),
+        ];
+        var day = new DateOnly(2026, 12, 5);
+        Assert.Equal(SalesEInvoiceStatus.ToSend, InvoiceCalculator.EInvoiceStatusAtValidation(Context("RO", true, 1, false, rules), day));
+        Assert.Equal(SalesEInvoiceStatus.ToSend, InvoiceCalculator.EInvoiceStatusAtValidation(Context("RO", true, 4, false, rules), day));
+        // Persoana fizica inainte de 2025: nicio regula in vigoare, factura nu se trimite.
+        Assert.Equal(SalesEInvoiceStatus.NotSent, InvoiceCalculator.EInvoiceStatusAtValidation(Context("RO", true, 4, false, rules), new DateOnly(2024, 12, 31)));
+        // Strainii (modul 2) urmeaza setarea EInvoiceForeignPartners.
+        Assert.Equal(SalesEInvoiceStatus.NotSent, InvoiceCalculator.EInvoiceStatusAtValidation(Context("DE", true, 1, false, rules), day));
+        Assert.Equal(SalesEInvoiceStatus.ToSend, InvoiceCalculator.EInvoiceStatusAtValidation(Context("DE", true, 1, true, rules), day));
+        Assert.Equal(SalesEInvoiceStatus.ToSend, InvoiceCalculator.EInvoiceStatusAtValidation(Context("US", false, 1, true, rules), day));
+        // Regula firmei (Mode 0 pentru persoanele juridice) are prioritate fata de cea livrata, chiar daca e mai veche.
+        EInvoiceScopeRuleInfo[] withCompany = [.. rules, new(1, 0, new DateOnly(2023, 1, 1), null, true)];
+        Assert.Equal(SalesEInvoiceStatus.NotSent, InvoiceCalculator.EInvoiceStatusAtValidation(Context("RO", true, 1, false, withCompany), day));
+        // O regula expirata nu se mai aplica; fara reguli in context ramane vechea regula.
+        EInvoiceScopeRuleInfo[] expired = [new(1, 1, new DateOnly(2024, 1, 1), new DateOnly(2025, 12, 31), false)];
+        Assert.Equal(SalesEInvoiceStatus.NotSent, InvoiceCalculator.EInvoiceStatusAtValidation(Context("RO", true, 1, false, expired), day));
+        Assert.Equal(SalesEInvoiceStatus.ToSend, InvoiceCalculator.EInvoiceStatusAtValidation(Context("RO", true, 1, false, null), day));
+        Assert.Equal(SalesEInvoiceStatus.NotSent, InvoiceCalculator.EInvoiceStatusAtValidation(Context("DE", true, 1, false, null), day));
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  ArrowLeftRight, ArrowRightLeft, BarChart3, BookOpen, Boxes, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
+  ArrowLeftRight, ArrowRightLeft, BarChart3, BookOpen, Boxes, CalendarDays, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
   ListTree, Receipt, Scale, ScanBarcode, ShoppingCart, Settings, Shapes, ShieldCheck, SlidersHorizontal, Store, Truck, Upload, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 import type { CurrentUser } from '../api/session';
@@ -30,6 +30,7 @@ import { LicenseTab } from './LicenseTab';
 import { NomenclaturesTab } from './NomenclaturesTab';
 import { PartnerGroupsTab } from './PartnerGroupsTab';
 import { PropertiesTab } from './PropertiesTab';
+import { PublicHolidaysTab } from './PublicHolidaysTab';
 import { SeriesTab } from './SeriesTab';
 import { SettingsTab } from './SettingsTab';
 
@@ -69,6 +70,8 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
   { slug: 'grupe-parteneri', family: 'nomenclature', icon: Users, label: 'config.tab.partnerGroups', allowed: (u) => has(u, 'Core.Nomenclature.Manage'), render: () => <PartnerGroupsTab /> },
   { slug: 'proprietati', family: 'nomenclature', icon: SlidersHorizontal, label: 'config.tab.properties', allowed: (u) => has(u, 'Core.Property.Manage'), render: () => <PropertiesTab /> },
   { slug: 'atribute', family: 'nomenclature', icon: Shapes, label: 'config.tab.attributes', allowed: (u) => has(u, 'Core.Nomenclature.Manage'), render: () => <AttributesTab /> },
+  { slug: 'sarbatori-legale', family: 'nomenclature', icon: CalendarDays, label: 'config.tab.publicHolidays', allowed: (u) => has(u, 'Core.Nomenclature.Manage'),
+    render: () => <PublicHolidaysTab canSave /> },
   { slug: 'dubluri', family: 'nomenclature', icon: CopyCheck, label: 'config.tab.duplicates', allowed: (u) => has(u, 'Core.Partner.Manage', 'Core.Item.Manage'), render: (u) => <DuplicatesTab user={u} /> },
 
   { slug: 'roluri', family: 'security', icon: ShieldCheck, label: 'config.tab.roles', allowed: (u) => has(u, 'Core.Role.Manage'), render: (u) => <RolesTab user={u} /> },

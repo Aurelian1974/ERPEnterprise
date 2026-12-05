@@ -15,7 +15,7 @@ import {
   releaseState, salesApi, salesKeys, useCreditReleases, useCustomerTerms, useExposure, usePaymentMethods, useSalesAgents, useSalesNomenclature, useSalesZones,
   type CreditRelease, type CustomerTermsDetail, type SaveCustomerTerms,
 } from './salesApi';
-import { splitDays } from './invoicesApi';
+import { splitDays, useScheduleTemplates } from './invoicesApi';
 import { pricingApi, pricingKeys, usePriceLists } from './pricingApi';
 
 const has = (user: CurrentUser, permission: string) => user.permissions.includes(permission);
@@ -80,7 +80,7 @@ function Kpi({ label, value, note, bad = false }: { readonly label: TextKey; rea
 interface TermsDraft {
   customerGroupId: number | null; salesChannelId: number | null; currencyCode: string; paymentTermDays: string; paymentMethodId: number | null;
   creditLimitAmount: string; creditCheckMode: number | null; overdueBlockDays: string; cashOnly: boolean; payerPartnerId: number | null; payerName: string;
-  salesAgentId: number | null; salesZoneId: number | null; shippingMethodId: number | null; defaultWarehouseId: number | null; invoiceGrouping: number; invoiceSplitDays: string;
+  salesAgentId: number | null; salesZoneId: number | null; shippingMethodId: number | null; defaultWarehouseId: number | null; invoiceGrouping: number; invoiceSplitDays: string; paymentScheduleTemplateId: number | null;
   requiresCustomerOrderRef: boolean; requiresCustomerItemCodes: boolean; printCustomerNames: boolean; printValuesOnDeliveryNote: boolean;
   allowPartialDelivery: boolean; reservationPriority: string; requiredAdvancePct: string; emailOnValidation: boolean; invoiceEmail: string;
   isBlocked: boolean; blockReason: string; notes: string;
@@ -92,7 +92,8 @@ export function draftOfTerms(d: CustomerTermsDetail): TermsDraft {
     paymentMethodId: d.paymentMethodId ?? null, creditLimitAmount: numberText(d.creditLimitAmount), creditCheckMode: d.creditCheckMode ?? null,
     overdueBlockDays: numberText(d.overdueBlockDays), cashOnly: d.cashOnly, payerPartnerId: d.payerPartnerId ?? null, payerName: '',
     salesAgentId: d.salesAgentId ?? null, salesZoneId: d.salesZoneId ?? null, shippingMethodId: d.shippingMethodId ?? null,
-    defaultWarehouseId: d.defaultWarehouseId ?? null, invoiceGrouping: d.invoiceGrouping, invoiceSplitDays: d.invoiceSplitDays ?? '', requiresCustomerOrderRef: d.requiresCustomerOrderRef,
+    defaultWarehouseId: d.defaultWarehouseId ?? null, invoiceGrouping: d.invoiceGrouping, invoiceSplitDays: d.invoiceSplitDays ?? '', paymentScheduleTemplateId: d.paymentScheduleTemplateId ?? null,
+    requiresCustomerOrderRef: d.requiresCustomerOrderRef,
     requiresCustomerItemCodes: d.requiresCustomerItemCodes, printCustomerNames: d.printCustomerNames, printValuesOnDeliveryNote: d.printValuesOnDeliveryNote,
     allowPartialDelivery: d.allowPartialDelivery, reservationPriority: numberText(d.reservationPriority), requiredAdvancePct: numberText(d.requiredAdvancePct),
     emailOnValidation: d.emailOnValidation ?? false, invoiceEmail: d.invoiceEmail ?? '', isBlocked: d.isBlocked, blockReason: d.blockReason ?? '', notes: d.notes ?? '',
@@ -131,6 +132,7 @@ export function toSaveTerms(source: CustomerTermsDetail, d: TermsDraft): SaveCus
     defaultDeliveryTransactionTypeId: source.defaultDeliveryTransactionTypeId ?? null, defaultInvoiceTransactionTypeId: source.defaultInvoiceTransactionTypeId ?? null,
     emailOnValidation: d.emailOnValidation, invoiceEmail: text(d.invoiceEmail), isBlocked: d.isBlocked, blockReason: d.isBlocked ? text(d.blockReason) : null,
     notes: text(d.notes), rowVersion: source.rowVersion ?? null, invoiceSplitDays: splitDays(d.invoiceSplitDays) || null,
+    paymentScheduleTemplateId: d.paymentScheduleTemplateId,
   };
 }
 
@@ -145,6 +147,7 @@ function TermsForm({ terms, canManage, canBlock }: { readonly terms: CustomerTer
   const agents = useSalesAgents();
   const zones = useSalesZones();
   const warehouses = useWarehouses('');
+  const templates = useScheduleTemplates();
   const baseline = useMemo(() => draftOfTerms(terms), [terms]);
   const [d, setD] = useState<TermsDraft>(baseline);
   const [error, setError] = useState<string | undefined>();
@@ -236,6 +239,8 @@ function TermsForm({ terms, canManage, canBlock }: { readonly terms: CustomerTer
           <span className="muted small">{t('sales.terms.splitDaysHelp')}</span>
           {errors.invoiceSplitDays !== undefined && <span className="field-error" role="alert">{t(errors.invoiceSplitDays)}</span>}
         </label>
+        {select(t('sales.tpl.field'), d.paymentScheduleTemplateId, (v) => set({ paymentScheduleTemplateId: v }),
+          (templates.data ?? []).map((x) => ({ id: x.id, text: `${x.code} · ${x.name}`, active: x.isActive })), t('sales.tpl.none'))}
         <label className="stacked">{t('sales.terms.payer')}
           {ro ? <input className="cell-input" disabled value={d.payerPartnerId === null ? '—' : payerName} /> : (
             <PartnerPicker value={d.payerPartnerId === null ? undefined : { id: d.payerPartnerId, name: payerName }}

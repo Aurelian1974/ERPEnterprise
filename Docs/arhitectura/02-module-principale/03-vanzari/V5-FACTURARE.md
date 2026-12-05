@@ -914,3 +914,37 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
     - planul recurent activat și facturat, cu linia „Mentenanță” pe perioadă;
     - previzualizarea facturării în masă și lista e-Factura.
   - `SalesBehaviorTests` (codurile noi), `ModuleBoundaryTests` (unicitatea codurilor).
+
+### V5.5 (05.12.2026) — nomenclatoarele e-Factura, regulile și șabloanele de scadențe
+
+- **Nucleul** (migrația `2026.12.149_Create_EInvoiceNomenclatures.sql`):
+  - `core.PublicHoliday`, cu sărbătorile legale 2026–2030 (seed `50_PublicHolidays.sql`): Paștele ortodox după algoritmul Meeus; 1 iunie se contopește cu a doua zi de Rusalii când coincid.
+    - Portul `IWorkingCalendar` (Contracts) dă zilele libere.
+    - Ecranul: Configurare › Sărbători legale (`/admin/config/sarbatori-legale`), cu `Core.Nomenclature.Manage`.
+  - `core.UneceUnit`: cele 2162 de coduri acceptate de EN 16931 (regula BR-CL-23, UN/ECE Rec. 20 cu Rec. 21), cu subsetul uzual marcat (seed `48_UneceUnits.sql`).
+    - O UM a Nucleului cu cod UN/ECE necunoscut e refuzată (`50059`, `CORE_UNECE_UNIT_INVALID`).
+  - `core.CpvCode`: vocabularul CPV 2008, 9454 de coduri în română și engleză (seed `49_CpvCode_2008.sql`, din fișierul oficial TED). `core.Item.CpvCode` îl leagă de articol.
+    - API: `PUT /api/core/items/{id}/cpv-code` (`50060`).
+    - Ecranul: câmpul „Cod CPV” pe fișa articolului, cu căutare după cod sau denumire.
+  - Seed-urile se regenerează cu `build/einvoice-nomenclatoare-seed.py`.
+- **Regulile de aplicare e-Factura** (migrația `2026.12.150_Create_EInvoiceScopeRule.sql`, seed `11_EInvoiceScopeRules.sql`):
+  - Tabelul `sales.EInvoiceScopeRule`: tipul clientului (1 PJ România, 2 PF România, 3 UE, 4 din afara UE), modul (0 nu, 1 obligatoriu, 2 după `EInvoiceForeignPartners`) și intervalul de valabilitate.
+  - Regulile livrate: `RO-PJ` din 2024-01-01, `RO-PF` din 2025-01-01, `UE` și `NON-UE` cu modul 2.
+  - Regulile livrate se pot doar activa sau dezactiva (`52563`, inclusiv denumirea și temeiul). Regula firmei are prioritate față de cea livrată.
+  - Validarea facturii ia starea e-Factura din regula în vigoare la data facturii (`InvoiceCalculator.EInvoiceStatusAtValidation`), prin contextul `usp_Invoice_Context`.
+  - Termenul de trimitere sare peste sâmbete, duminici și sărbătorile legale, și la validare, și în lista problemelor.
+- **Șabloanele de scadențe**:
+  - API: `GET/POST/PUT /api/sales/payment-schedule-templates` (`usp_PaymentScheduleTemplate_List`, `_Save`).
+  - Tranșele: 1–12, procente pozitive cu suma 100, zile distincte 0–730 (`52570`). Cele livrate sunt doar de citit (`52573`).
+  - Condițiile clientului primesc `PaymentScheduleTemplateId`. `usp_CustomerTerms_Save` acceptă doar un șablon livrat sau al firmei, activ; cel deja ales rămâne valabil și dezactivat (`52571`).
+- **XML-ul UBL**:
+  - Codul NC al liniei se scrie ca `CommodityClassification/ItemClassificationCode listID="TSP"`, iar codul CPV al articolului cu `listID="STI"` (BT-158), după `SellersItemIdentification`.
+  - O UM fără cod UN/ECE valid dă eroare locală.
+  - Fiecare XML trimis și cel semnat de ANAF se atașează facturii (`e-Factura_{număr}_incercarea_{n}.xml`, `_semnat_ANAF.xml`), o singură dată pe nume.
+- **Ecranele**:
+  - v5-09: panourile „Aplicarea e-Factura” (regula în vigoare azi pentru fiecare tip de client, plus tabelul) și „Șabloane de scadențe” (tranșele editabile, numărul de clienți).
+  - Pe condițiile clientului: lista „Șablonul de scadențe”.
+- **Teste**:
+  - `InvoiceCalculatorTests` (regula în vigoare, zilele lucrătoare cu sărbători), `UblInvoiceWriterTests` (clasificările, UM necunoscută).
+  - `InvoicingNomenclatureIntegrationTests` (Vânzări), `EInvoiceNomenclatureIntegrationTests` (Nucleu).
+  - `invoicing.test.ts`, `e2e/sales-invoicing.spec.ts` (regulile, șablonul propriu ales pe condițiile clientului).

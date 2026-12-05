@@ -30,6 +30,10 @@ export type EInvoiceIssue = S['EInvoiceIssueDto'];
 export type EInvoiceXml = S['EInvoiceXml'];
 export type InvoicingSettings = S['SalesInvoicingSettingsDto'];
 export type SaveInvoicingSettings = S['SaveSalesInvoicingSettings'];
+export type EInvoiceRule = S['EInvoiceScopeRuleDto'];
+export type SaveEInvoiceRule = S['SaveEInvoiceScopeRule'];
+export type ScheduleTemplate = S['PaymentScheduleTemplateDto'];
+export type SaveScheduleTemplate = S['SavePaymentScheduleTemplate'];
 export type GenPick = S['GenerationPick'];
 
 /** Valorile enumerarilor de pe server (aceleasi numere). */
@@ -90,6 +94,8 @@ export const invoiceKeys = {
   plan: (id: number) => ['sales', 'docs', 'billing-plan', id] as const,
   issues: ['sales', 'docs', 'e-invoice-issues'] as const,
   settings: ['sales', 'docs', 'invoicing-settings'] as const,
+  scopeRules: ['sales', 'docs', 'e-invoice-scope-rules'] as const,
+  templates: ['sales', 'docs', 'payment-schedule-templates'] as const,
 };
 
 /** Parametrii de cautare fara campurile goale. */
@@ -166,6 +172,14 @@ export function useInvoicingSettings() {
   return useQuery({ queryKey: invoiceKeys.settings, queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/invoicing-settings', { signal })) });
 }
 
+export function useEInvoiceRules() {
+  return useQuery({ queryKey: invoiceKeys.scopeRules, queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/e-invoice/scope-rules', { signal })) });
+}
+
+export function useScheduleTemplates() {
+  return useQuery({ queryKey: invoiceKeys.templates, queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/payment-schedule-templates', { signal })) });
+}
+
 const byId = (id: number) => ({ params: { path: { id } } });
 
 export const invoicesApi = {
@@ -236,6 +250,16 @@ export const invoicesApi = {
   async saveSettings(body: SaveInvoicingSettings) {
     return unwrap(await api.PUT('/api/sales/invoicing-settings', { body }));
   },
+  async saveRule(body: SaveEInvoiceRule) {
+    return body.id == null
+      ? unwrap(await api.POST('/api/sales/e-invoice/scope-rules', { body }))
+      : unwrap(await api.PUT('/api/sales/e-invoice/scope-rules/{id}', { ...byId(body.id), body }));
+  },
+  async saveTemplate(body: SaveScheduleTemplate) {
+    return body.id == null
+      ? unwrap(await api.POST('/api/sales/payment-schedule-templates', { body }))
+      : unwrap(await api.PUT('/api/sales/payment-schedule-templates/{id}', { ...byId(body.id), body }));
+  },
 };
 
 // ---------- Regulile ecranelor (testate in invoicing.test.ts) ----------
@@ -304,4 +328,25 @@ export function daysLeft(deadline: string | null | undefined, today: string): nu
   if (deadline == null) return null;
   const ms = Date.parse(deadline.slice(0, 10)) - Date.parse(today);
   return Math.round(ms / 86_400_000);
+}
+
+/**
+ * Regula e-Factura in vigoare pentru un tip de client la o data (V5 3.7, V5.5), ca la validare: doar regulile active din interval, a firmei inaintea
+ * celei livrate, apoi cea mai recenta.
+ */
+export function ruleInForce(rules: readonly EInvoiceRule[], scope: number, date: string): EInvoiceRule | undefined {
+  return rules
+    .filter((r) => r.isActive && r.partnerScope === scope && r.validFrom <= date && (r.validTo == null || r.validTo >= date))
+    .sort((a, b) => Number(a.isSystem) - Number(b.isSystem) || b.validFrom.localeCompare(a.validFrom))[0];
+}
+
+/** Transele unui sablon de scadente: 1–12, procente pozitive cu suma exact 100, zile intregi 0–730 distincte (V5 3.8). */
+export function templateLinesError(lines: readonly { pct: string; days: string }[]): TextKey | null {
+  if (lines.length === 0 || lines.length > 12) return 'sales.tpl.err.count';
+  const pcts = lines.map((l) => Number(l.pct.replace(',', '.')));
+  const days = lines.map((l) => Number(l.days));
+  if (pcts.some((p) => !Number.isFinite(p) || p <= 0) || days.some((d) => !Number.isInteger(d) || d < 0 || d > 730)) return 'sales.tpl.err.values';
+  if (new Set(days).size !== days.length) return 'sales.tpl.err.days';
+  if (Math.round(pcts.reduce((a, b) => a + b, 0) * 10_000) !== 1_000_000) return 'sales.tpl.err.sum';
+  return null;
 }

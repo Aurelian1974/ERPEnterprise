@@ -73,6 +73,22 @@ public static class SalesApiRegistration
             .WithName("GetSalesInvoicingSettings").Produces<SalesInvoicingSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPut("/invoicing-settings", (SaveSalesInvoicingSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveSalesInvoicingSettings").Saves();
+        // V5.5: regulile e-Factura pe data si sabloanele de scadente (macheta v5-09).
+        sales.MapGet("/e-invoice/scope-rules", (ISender sender, CancellationToken ct) => sender.Send(new GetEInvoiceScopeRules(), ct))
+            .WithName("GetEInvoiceScopeRules").Produces<IReadOnlyList<EInvoiceScopeRuleDto>>();
+        sales.MapPost("/e-invoice/scope-rules", (SaveEInvoiceScopeRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateEInvoiceScopeRule").Saves();
+        sales.MapPut("/e-invoice/scope-rules/{id:int}", (int id, SaveEInvoiceScopeRule body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateEInvoiceScopeRule").Saves();
+        sales.MapGet("/payment-schedule-templates", (ISender sender, CancellationToken ct) => sender.Send(new GetPaymentScheduleTemplates(), ct))
+            .WithName("GetPaymentScheduleTemplates").Produces<IReadOnlyList<PaymentScheduleTemplateDto>>();
+        sales.MapPost("/payment-schedule-templates", (SavePaymentScheduleTemplate body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = null }, ct))
+            .WithName("CreatePaymentScheduleTemplate").Saves();
+        sales.MapPut("/payment-schedule-templates/{id:int}", (int id, SavePaymentScheduleTemplate body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("UpdatePaymentScheduleTemplate").Saves();
     }
 
     // Configurare › Nomenclatoare › Vânzări (V1 3.8; macheta v1-08).

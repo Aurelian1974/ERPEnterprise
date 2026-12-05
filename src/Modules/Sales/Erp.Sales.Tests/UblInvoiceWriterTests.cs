@@ -87,4 +87,27 @@ public sealed class UblInvoiceWriterTests
         Assert.Contains(errors, e => e.Contains("județului", StringComparison.Ordinal));
         Assert.Contains(errors, e => e.Contains("SECTOR1", StringComparison.Ordinal));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-A8")]
+    public void The_cn_and_cpv_codes_are_written_as_item_classifications_after_the_seller_identification()
+    {
+        var root = Root(Source(lines: [new EInvoiceLineRow(1, "Apă minerală", "APA05", null, "H87", 10m, 10m, 100m, "S", 21m, "22011011", "15981000-8")],
+            vat: [new EInvoiceVatRow("S", 21m, 100m, 21m, null, null)]));
+        var item = root.Element(Cac + "InvoiceLine")!.Element(Cac + "Item")!;
+        var classes = item.Elements(Cac + "CommodityClassification").Select(c => c.Element(Cbc + "ItemClassificationCode")!).ToList();
+        Assert.Equal(["TSP", "STI"], classes.Select(c => (string)c.Attribute("listID")!));
+        Assert.Equal(["22011011", "15981000-8"], classes.Select(c => c.Value));
+        var order = item.Elements().Select(e => e.Name.LocalName).ToList();
+        Assert.True(order.IndexOf("SellersItemIdentification") < order.IndexOf("CommodityClassification"));
+        Assert.True(order.IndexOf("CommodityClassification") < order.IndexOf("ClassifiedTaxCategory"));
+    }
+
+    [Fact]
+    public void A_unit_outside_the_en16931_code_list_is_reported_locally()
+    {
+        var (_, errors) = EInvoiceDocuments.Build(1, Source(lines: [new EInvoiceLineRow(1, "Marfă", "M1", null, "XYZ", 1m, 100m, 100m, "S", 21m, UneceKnown: false)],
+            vat: [new EInvoiceVatRow("S", 21m, 100m, 21m, null, null)]));
+        Assert.Contains(errors, e => e.Contains("XYZ", StringComparison.Ordinal));
+    }
 }

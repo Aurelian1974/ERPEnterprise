@@ -101,7 +101,13 @@ public sealed partial class PartnerIntegrationTests
     [Fact]
     public async Task Units_have_unique_unece_codes_and_sets_have_one_base_that_items_follow()
     {
-        var unece = "Z" + (char)('A' + Random.Shared.Next(26)) + (char)('A' + Random.Shared.Next(26));
+        // Un cod din lista EN 16931 (core.UneceUnit, 50059) nefolosit inca de nicio UM.
+        await using var connection = new Microsoft.Data.SqlClient.SqlConnection(database.ConnectionString);
+        var unece = await Dapper.SqlMapper.ExecuteScalarAsync<string>(connection, """
+            SELECT TOP (1) u.Code FROM core.UneceUnit AS u
+            WHERE NOT EXISTS (SELECT 1 FROM core.UnitOfMeasure AS m WHERE m.UneceCode = u.Code) AND LEN(u.Code) = 3
+            ORDER BY NEWID();
+            """) ?? throw new InvalidOperationException("Niciun cod UN/ECE liber.");
         await Send(new SaveUnitsOfMeasure([new UnitOfMeasureInput(null, "u" + unece, "Unitate test", unece, true, null)]));
         var duplicate = await Assert.ThrowsAsync<ErpException>(() =>
             Send(new SaveUnitsOfMeasure([new UnitOfMeasureInput(null, "x" + unece, "Altă unitate", unece, true, null)])));

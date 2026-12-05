@@ -81,3 +81,13 @@ public interface ITradeNomenclatureQuery
 
     Task<DeliveryTermInfo?> GetDeliveryTermAsync(string code, CancellationToken ct);
 }
+
+/// <summary>
+/// Calendarul zilelor lucratoare al Nucleului (02.03 V5 3.7): sambetele, duminicile si sarbatorile legale (core.PublicHoliday) nu sunt zile
+/// lucratoare. Folosit la termenul e-Factura si la celelalte termene in zile lucratoare.
+/// </summary>
+public interface IWorkingCalendar
+{
+    /// <summary>Sarbatorile legale din intervalul inchis [from, to].</summary>
+    Task<IReadOnlySet<DateOnly>> GetHolidaysAsync(DateOnly from, DateOnly to, CancellationToken ct);
+}

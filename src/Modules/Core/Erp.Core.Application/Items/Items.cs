@@ -24,7 +24,7 @@ public sealed record ItemDetailDto(int Id, string Code, string Name, byte ItemTy
     byte? PricePrecision, byte? QuantityPrecision, bool IsStockable, string? CnCode, int? DepositItemId, string? DepositItemCode, string? DepositItemName,
     string? NetWeightKg, string? GrossWeightKg, string? VolumeM3, bool IsActive, DateTime CreatedAt, string ModifiedByName, DateTime LastChangedAt,
     byte[] RowVersion, IReadOnlyList<UomLineDto> Uoms, IReadOnlyList<ItemBarcodeDto> Barcodes, IReadOnlyList<PartnerPropertyValue> Properties,
-    byte OwnerLevel, int? OwnerNodeId, string? OwnerName);
+    byte OwnerLevel, int? OwnerNodeId, string? OwnerName, string? CpvCode = null, string? CpvName = null);
 
 public sealed record ItemSearchCriteria(string? Search, string? Barcode, bool? IsStockable, byte? ItemType, int? ItemGroupId, bool? IsActive,
     int? PropertyDefinitionId, int? PropertyOptionId, bool? PropertyBool, int Offset, int PageSize, int? UserId = null, int? CompanyId = null,

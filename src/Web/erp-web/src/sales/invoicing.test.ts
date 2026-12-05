@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { manualInvoiceErrors } from './InvoicesPages';
 import { planErrors } from './InvoicingPages';
-import { settingsErrors } from './InvoicingSettingsTab';
+import { scopeRuleErrors, settingsErrors } from './InvoicingSettingsTab';
 import {
-  EInvStatus, InvoiceKind, InvoiceStatus, daysLeft, invoiceActions, planPeriodAmount, runnable, splitDays, validSendTimes, validTime, vatSummary, type MassProposal,
+  EInvStatus, InvoiceKind, InvoiceStatus, daysLeft, ruleInForce, templateLinesError, type EInvoiceRule, invoiceActions, planPeriodAmount, runnable, splitDays, validSendTimes, validTime, vatSummary, type MassProposal,
 } from './invoicesApi';
 
 const header = (status: number, eInvoiceStatus: number, invoiceKind: number = InvoiceKind.standard) => ({ status, eInvoiceStatus, invoiceKind, advanceSettledAmount: 0 });
@@ -104,5 +104,40 @@ describe('factura manuala si planul recurent (v5-07, v5-08)', () => {
     const lines = [{ qty: 1, unitPrice: 1000 }, { qty: 2, unitPrice: 50, validFrom: '2027-01-01' }, { qty: 1, unitPrice: 10, validTo: '2026-11-30' }];
     expect(planPeriodAmount(lines)).toBe(1110);
     expect(planPeriodAmount(lines, '2026-12-15')).toBe(1000);
+  });
+});
+
+const rule = (id: number, partnerScope: number, mode: number, validFrom: string, extra: Partial<EInvoiceRule> = {}): EInvoiceRule => ({
+  id, code: `R${id}`, name: `Regula ${id}`, partnerScope, mode, validFrom, validTo: null, legalBasis: null, isActive: true, isSystem: true, rowVersion: '', ...extra,
+});
+
+describe('regulile e-Factura si sabloanele de scadente (V5.5)', () => {
+  it('regula in vigoare: activa, in interval, a firmei inaintea celei livrate, apoi cea mai recenta', () => {
+    const rules = [rule(1, 2, 1, '2025-01-01'), rule(2, 2, 0, '2027-01-01'), rule(3, 1, 1, '2024-01-01'), rule(4, 1, 0, '2024-06-01', { isSystem: false })];
+    expect(ruleInForce(rules, 2, '2026-12-05')?.id).toBe(1);
+    expect(ruleInForce(rules, 2, '2027-02-01')?.id).toBe(2);
+    expect(ruleInForce(rules, 2, '2024-12-31')).toBeUndefined();
+    expect(ruleInForce(rules, 1, '2026-12-05')?.id).toBe(4);
+    expect(ruleInForce([rule(5, 3, 2, '2024-01-01', { isActive: false })], 3, '2026-12-05')).toBeUndefined();
+    expect(ruleInForce([rule(6, 4, 2, '2024-01-01', { validTo: '2025-12-31' })], 4, '2026-12-05')).toBeUndefined();
+  });
+
+  it('formularul regulii cere codul, denumirea si perioada in ordine', () => {
+    const base = { id: null, code: 'X', name: 'Y', partnerScope: 1, mode: 1, validFrom: '2026-01-01', validTo: null, legalBasis: null, isActive: true, rowVersion: null };
+    expect(scopeRuleErrors(base)).toEqual([]);
+    expect(scopeRuleErrors({ ...base, code: ' ' })).toEqual(['required']);
+    expect(scopeRuleErrors({ ...base, validTo: '2025-12-31' })).toEqual(['period']);
+  });
+
+  it('transele: 1–12, procente pozitive cu suma 100, zile intregi 0–730 distincte', () => {
+    expect(templateLinesError([{ pct: '30', days: '0' }, { pct: '70', days: '30' }])).toBeNull();
+    expect(templateLinesError([{ pct: '33,3333', days: '0' }, { pct: '33,3333', days: '30' }, { pct: '33,3334', days: '60' }])).toBeNull();
+    expect(templateLinesError([])).toBe('sales.tpl.err.count');
+    expect(templateLinesError(Array.from({ length: 13 }, (_, i) => ({ pct: '1', days: String(i) })))).toBe('sales.tpl.err.count');
+    expect(templateLinesError([{ pct: '0', days: '0' }, { pct: '100', days: '30' }])).toBe('sales.tpl.err.values');
+    expect(templateLinesError([{ pct: '100', days: '731' }])).toBe('sales.tpl.err.values');
+    expect(templateLinesError([{ pct: '100', days: '1.5' }])).toBe('sales.tpl.err.values');
+    expect(templateLinesError([{ pct: '50', days: '30' }, { pct: '50', days: '30' }])).toBe('sales.tpl.err.days');
+    expect(templateLinesError([{ pct: '50', days: '0' }, { pct: '49', days: '30' }])).toBe('sales.tpl.err.sum');
   });
 });
