@@ -17,7 +17,7 @@ public static class InstallationConfiguration
     public static string ConnectionString(IConfiguration configuration, string component)
     {
         var database = configuration.GetSection("Database");
-        return new SqlConnectionStringBuilder
+        var builder = new SqlConnectionStringBuilder
         {
             DataSource = Required(database, "Server"),
             InitialCatalog = Required(database, "Name"),
@@ -31,7 +31,9 @@ public static class InstallationConfiguration
             TrustServerCertificate = string.Equals(database["TrustServerCertificate"], "true", StringComparison.OrdinalIgnoreCase),
             CommandTimeout = int.TryParse(database["CommandTimeoutSeconds"], out var timeout) ? timeout : 30,
             ApplicationName = $"ERP-{configuration["Erp:Instance"]}-{component}",
-        }.ConnectionString;
+        };
+        DevSqlLogin.Apply(builder);
+        return builder.ConnectionString;
     }
 
     private static string Required(IConfigurationSection section, string key) =>

@@ -27,7 +27,7 @@ public static class DevDatabaseHosting
 
         var log = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Console().CreateLogger();
         var repoRoot = RepositoryScripts.FindRoot(contentRoot);
-        var sql = new SqlOperator(new SqlTarget(server, name, instance, trust), log);
+        var sql = new SqlOperator(new SqlTarget(server, name, instance, trust), log, DevSqlConnection.FromEnvironment());
         var sync = new DevDatabaseSync(sql, new DevSyncOptions(name, instance, repoRoot, configuration["DevDatabase:AdminPassword"],
             Path.Combine(repoRoot, "build", "dev-sample-data.sql")));
         return (sync, new DevDatabaseWatcher(sync, repoRoot, log));

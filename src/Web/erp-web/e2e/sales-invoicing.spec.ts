@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { newFiscalCode, signInFirstTime } from './helpers';
+import { caughtEmails, mailpitUrl, newFiscalCode, signInFirstTime } from './helpers';
 
 // Vanzari V5.4: ecranele facturarii (v5-01…v5-09) pe baza de dezvoltare (build/dev-sample-data.sql), firma EXD (1).
 const company = 1;
@@ -197,10 +197,16 @@ test('Factura validată: PDF-ul se descarcă, pleacă pe email, iar „Încaseaz
   expect((await download).suggestedFilename()).toMatch(/^Factura .+\.pdf$/);
 
   await page.getByRole('button', { name: 'Trimite pe email' }).click();
-  await page.getByLabel('Destinatar *').fill('facturi.e2e@example.com');
+  const recipient = `facturi.${customer.code.toLowerCase()}@example.com`;
+  await page.getByLabel('Destinatar *').fill(recipient);
   await page.locator('.reason-form').getByRole('button', { name: 'Trimite', exact: true }).click();
   await expect(toast(page, 'Documentul a fost trimis.')).toBeVisible();
-  await expect(page.locator('dl.facts')).toContainText('facturi.e2e@example.com');
+  await expect(page.locator('dl.facts')).toContainText(recipient);
+  // In mediul din Docker, Worker-ul trimite emailul din outbox la Mailpit: subiectul cu numarul facturii si PDF-ul atasat.
+  if (mailpitUrl !== undefined) {
+    await expect.poll(async () => (await caughtEmails(recipient)).map((m) => [m.subject.startsWith('Factura '), m.attachments]), { timeout: 60_000 })
+      .toContainEqual([true, 1]);
+  }
 
   await page.getByRole('link', { name: 'Încasează numerar' }).click();
   await expect(page).toHaveURL(/\/finante\/trezorerie\/casa\/document\?.*partener=\d+.*suma=605\.00/);

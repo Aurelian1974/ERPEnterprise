@@ -1,0 +1,151 @@
+#Requires -Version 7.4
+<#
+.SYNOPSIS
+    Testele e2e (Playwright) intr-un mediu separat in Docker: SQL Server ca serverul de dezvoltare, Mailpit pentru email, Erp.Host si Erp.Worker
+    pe portul 7190. Baza de dezvoltare (Valeria/ERP_DEV) nu se atinge.
+
+.DESCRIPTION
+    1. Porneste containerele erp-e2e-sql (SQL Server 2025 CU11, SQL_Latin1_General_CP1_CS_AS, portul 14330) si erp-e2e-mail (Mailpit: SMTP 1025,
+       interfata si API http://localhost:8025).
+    2. Creeaza baza ERP_DEV_E2E (numele ERP_DEV* e cerut de datele demonstrative) cu src/Tools/Erp.DevDatabase (aceeasi sincronizare ca Erp.Host in Development), incarca datele demonstrative si
+       indreapta SMTP-ul instalarii spre Mailpit.
+    3. Construieste interfata (npm run build, in wwwroot) si solutia, apoi porneste Erp.Host (https://localhost:7190) si Erp.Worker cu baza ERP_E2E.
+       Conexiunea foloseste loginul SQL al containerului (ERP_DEV_SQL_PASSWORD), care exista doar in build-ul Debug.
+    4. Ruleaza Playwright cu ERP_E2E_BASE_URL, ERP_E2E_SQL_SERVER, ERP_E2E_DATABASE si ERP_E2E_MAILPIT_URL; utilizatorii E2E se reseteaza in global-setup.
+    5. Opreste Host-ul si Worker-ul si sterge containerele (cu -Keep raman, pentru investigatii: interfata Mailpit, baza).
+    Jurnalele: artifacts/test-e2e/.
+
+.EXAMPLE
+    ./build/test-e2e.ps1
+    ./build/test-e2e.ps1 -Spec e2e/sales-invoicing.spec.ts
+    ./build/test-e2e.ps1 -Keep -NoBuild
+#>
+[CmdletBinding()]
+param(
+    # Fisierele sau filtrul dat lui Playwright (implicit toate testele din e2e/).
+    [string[]] $Spec = @(),
+
+    [switch] $NoBuild,
+
+    # Containerele si procesele raman pornite dupa teste.
+    [switch] $Keep
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$web = Join-Path $root 'src/Web/erp-web'
+$logs = Join-Path $root 'artifacts/test-e2e'
+New-Item -ItemType Directory -Force $logs | Out-Null
+
+$sqlName = 'erp-e2e-sql'
+$mailName = 'erp-e2e-mail'
+$sqlPort = 14330
+$hostUrl = 'https://localhost:7190'
+$database = 'ERP_DEV_E2E'
+$image = 'mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-22.04'
+# Parola containerului: generata la fiecare rulare, doar in memorie si in mediul proceselor pornite aici.
+$password = 'E2e!' + [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(12))
+
+function Remove-Environment {
+    foreach ($name in $sqlName, $mailName) { docker rm -f $name 2>$null | Out-Null }
+}
+
+function Stop-Processes([Diagnostics.Process[]] $Processes) {
+    foreach ($p in $Processes | Where-Object { $_ -and -not $_.HasExited }) {
+        Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+    }
+}
+
+docker info --format '{{.ServerVersion}}' *> $null
+if ($LASTEXITCODE -ne 0) { throw 'Docker nu ruleaza (porniti Docker Desktop, cu containere Linux).' }
+if (Get-NetTCPConnection -LocalPort 7190 -State Listen -ErrorAction SilentlyContinue) { throw 'Portul 7190 e ocupat (un mediu e2e ramas? ./build/test-e2e.ps1 il curata la pornire doar pentru containere).' }
+
+Remove-Environment
+Write-Host 'Pornesc SQL Server si Mailpit...' -ForegroundColor Cyan
+docker run -d --name $sqlName -p "${sqlPort}:1433" -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$password" -e MSSQL_COLLATION=SQL_Latin1_General_CP1_CS_AS `
+    -e MSSQL_AGENT_ENABLED=true $image | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Containerul SQL Server nu a pornit.' }
+docker run -d --name $mailName -p 1025:1025 -p 8025:8025 axllent/mailpit | Out-Null
+if ($LASTEXITCODE -ne 0) { Remove-Environment; throw 'Containerul Mailpit nu a pornit.' }
+
+$processes = @()
+$failed = $true
+try {
+    # Serverul e gata cand accepta loginul sa (dupa schimbarea colatiei, care reporneste serviciul o data).
+    $ready = $false
+    for ($i = 0; $i -lt 120 -and -not $ready; $i++) {
+        Start-Sleep 2
+        docker exec $sqlName /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $password -C -Q 'SELECT 1' -b *> $null
+        $ready = $LASTEXITCODE -eq 0
+    }
+    if (-not $ready) { throw "SQL Server nu raspunde in 4 minute; vezi docker logs $sqlName." }
+
+    $env:ERP_DEV_SQL_PASSWORD = $password
+    $env:ERP_DEV_SQL_USER = 'sa'
+    $server = "localhost,$sqlPort"
+
+    if (-not $NoBuild) {
+        Write-Host 'Construiesc interfata si solutia...' -ForegroundColor Cyan
+        Push-Location $web
+        try { npm run build *> (Join-Path $logs 'npm-build.log'); if ($LASTEXITCODE -ne 0) { throw 'npm run build a esuat; vezi artifacts/test-e2e/npm-build.log.' } }
+        finally { Pop-Location }
+        dotnet build (Join-Path $root 'src/Host/Erp.Host/Erp.Host.csproj') -v q --nologo *> (Join-Path $logs 'dotnet-build.log')
+        if ($LASTEXITCODE -ne 0) { throw 'Compilarea Erp.Host a esuat (Erp.Host pornit din VS Code? opriti-l); vezi artifacts/test-e2e/dotnet-build.log.' }
+        dotnet build (Join-Path $root 'src/Worker/Erp.Worker/Erp.Worker.csproj') -v q --nologo *> (Join-Path $logs 'dotnet-build-worker.log')
+        if ($LASTEXITCODE -ne 0) { throw 'Compilarea Erp.Worker a esuat; vezi artifacts/test-e2e/dotnet-build-worker.log.' }
+    }
+
+    Write-Host "Creez baza $database cu datele demonstrative..." -ForegroundColor Cyan
+    dotnet run --project (Join-Path $root 'src/Tools/Erp.DevDatabase/Erp.DevDatabase.csproj') -- --server $server --database $database --instance DEV `
+        --repo $root --sample-data (Join-Path $PSScriptRoot 'dev-sample-data.sql') --dev-smtp localhost:1025 *> (Join-Path $logs 'database.log')
+    if ($LASTEXITCODE -ne 0) { throw "Baza $database nu s-a creat (cod $LASTEXITCODE); vezi artifacts/test-e2e/database.log." }
+
+    # Host-ul si Worker-ul cu baza din container; fara sincronizarea automata a bazei (e deja la zi) si fara profilul de lansare (portul 7180).
+    $env:ASPNETCORE_ENVIRONMENT = 'Development'
+    $env:DOTNET_ENVIRONMENT = 'Development'
+    $env:Database__Server = $server
+    $env:Database__Name = $database
+    $env:DevDatabase__AutoSync = 'false'
+    $env:ASPNETCORE_URLS = $hostUrl
+    foreach ($target in 'Host', 'Worker') {
+        $project = Join-Path $root "src/$target/Erp.$target/Erp.$target.csproj"
+        $processes += Start-Process dotnet -ArgumentList "run --project `"$project`" --no-build --no-launch-profile" -WorkingDirectory (Split-Path $project) `
+            -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logs "$target.log") -RedirectStandardError (Join-Path $logs "$target.err.log")
+    }
+
+    $up = $false
+    for ($i = 0; $i -lt 90 -and -not $up; $i++) {
+        Start-Sleep 1
+        if ($processes | Where-Object HasExited) { throw 'Erp.Host sau Erp.Worker s-a oprit; vezi artifacts/test-e2e/*.log.' }
+        try { $up = (Invoke-WebRequest "$hostUrl/health" -SkipCertificateCheck -TimeoutSec 2 -ErrorAction Stop).StatusCode -eq 200 } catch { }
+    }
+    if (-not $up) { throw "Erp.Host nu raspunde pe $hostUrl in 90 s; vezi artifacts/test-e2e/Host.log." }
+    Write-Host "Mediul e2e e gata: $hostUrl, Mailpit http://localhost:8025" -ForegroundColor Green
+
+    $env:ERP_E2E_BASE_URL = $hostUrl
+    $env:ERP_E2E_SQL_SERVER = $server
+    $env:ERP_E2E_DATABASE = $database
+    $env:ERP_E2E_MAILPIT_URL = 'http://localhost:8025'
+    Push-Location $web
+    try {
+        npx playwright test @Spec --reporter=list
+        $failed = $LASTEXITCODE -ne 0
+    }
+    finally { Pop-Location }
+}
+finally {
+    if ($Keep) {
+        Write-Host "Raman pornite: $hostUrl (PID $(($processes | ForEach-Object Id) -join ', ')), SQL localhost,$sqlPort (sa), Mailpit http://localhost:8025." -ForegroundColor Yellow
+        Write-Host "Oprire: docker rm -f $sqlName $mailName; Stop-Process $(($processes | ForEach-Object Id) -join ',')" -ForegroundColor Yellow
+    }
+    else {
+        Stop-Processes $processes
+        Remove-Environment
+    }
+    foreach ($name in 'ERP_DEV_SQL_PASSWORD', 'ERP_DEV_SQL_USER', 'Database__Server', 'Database__Name', 'DevDatabase__AutoSync', 'ASPNETCORE_URLS') {
+        Remove-Item "env:$name" -ErrorAction SilentlyContinue
+    }
+}
+
+if ($failed) { exit 1 }

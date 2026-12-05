@@ -52,3 +52,21 @@ export function newFiscalCode(): string {
   }
   return body + String(((sum * 10) % 11) % 10);
 }
+
+/** Mailpit-ul mediului e2e din Docker (build/test-e2e.ps1); fara el (baza de dezvoltare), verificarea emailurilor se sare. */
+export const mailpitUrl = process.env.ERP_E2E_MAILPIT_URL;
+
+export interface CaughtEmail {
+  readonly subject: string;
+  readonly to: readonly string[];
+  readonly attachments: number;
+}
+
+/** Emailurile prinse de Mailpit pentru adresa data, cele mai noi primele. */
+export async function caughtEmails(to: string): Promise<CaughtEmail[]> {
+  if (mailpitUrl === undefined) return [];
+  const response = await fetch(`${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
+  if (!response.ok) throw new Error(`Mailpit a răspuns ${response.status}.`);
+  const body = (await response.json()) as { messages: { Subject: string; To: { Address: string }[]; Attachments: number }[] };
+  return body.messages.map((m) => ({ subject: m.Subject, to: m.To.map((a) => a.Address), attachments: m.Attachments }));
+}

@@ -15,14 +15,15 @@ Console.OutputEncoding = Encoding.UTF8;
 var options = DevOptions.Parse(args);
 if (options is null)
 {
-    Console.Error.WriteLine("Utilizare: Erp.DevDatabase --server <server> --database <bază> --repo <rădăcina depozitului> [--instance DEV] [--create-admin] [--e2e-user e2e.<nume> --password-file <fișier> [--e2e-role STANDARD|ADMIN]] [--sample-data <script>]");
+    Console.Error.WriteLine("Utilizare: Erp.DevDatabase --server <server> --database <bază> --repo <rădăcina depozitului> [--instance DEV] [--create-admin] [--e2e-user e2e.<nume> --password-file <fișier> [--e2e-role STANDARD|ADMIN]] [--sample-data <script>] [--dev-smtp <server:port>]");
     return 3;
 }
 
 using var log = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Console().CreateLogger();
 var ct = CancellationToken.None;
 var target = new SqlTarget(options.Server, options.Database, options.Instance, TrustServerCertificate: true);
-var sql = new SqlOperator(target, log);
+var sqlLogin = DevSqlConnection.FromEnvironment();
+var sql = new SqlOperator(target, log, sqlLogin);
 
 try
 {
@@ -40,7 +41,7 @@ try
 
     await sync.ApplyAdministratorPasswordAsync(ct);
 
-    var connection = SqlServerConnector.BuildOperatorConnectionString(target, options.Database);
+    var connection = SqlServerConnector.BuildOperatorConnectionString(target, options.Database, sqlLogin);
 
     if (options.CreateAdmin)
     {
@@ -80,6 +81,27 @@ try
             log.Information("Date demonstrative: {Groups} grupuri, {Companies} firme, {Branches} sedii secundare, {Shareholdings} participații, {Locations} locații, {Accounts} conturi bancare, {Series} serii",
                 counts["Grupuri"], counts["Firme"], counts["SediiSecundare"], counts["Participatii"], counts["Locatii"], counts["ConturiBancare"], counts["Serii"]);
         }
+    }
+
+    if (options.DevSmtp is { } smtp)
+    {
+        // Serverul SMTP de test (Mailpit in Docker, build/test-e2e.ps1): fara autentificare si fara criptare; parola veche se sterge.
+        var colon = smtp.LastIndexOf(':');
+        var (host, port) = (smtp[..colon], int.Parse(smtp[(colon + 1)..], System.Globalization.CultureInfo.InvariantCulture));
+        var json = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            host, port, security = 0, userName = (string?)null, fromAddress = "erp-dev@localhost", fromName = "Valyan ERP (dezvoltare)", replyTo = (string?)null,
+        });
+        await using var database = new SqlConnection(connection.ConnectionString);
+        await database.OpenAsync(ct);
+        await using var command = new SqlCommand("""
+            DELETE FROM core.Setting WHERE Scope = 'Installation' AND [Key] IN ('Smtp.Settings', 'Smtp.Password');
+            INSERT INTO core.Setting (Scope, ScopeId, [Key], Value, CreatedBy)
+            VALUES ('Installation', NULL, 'Smtp.Settings', @Value, (SELECT MIN(Id) FROM core.[User]));
+            """, database);
+        command.Parameters.AddWithValue("@Value", json);
+        await command.ExecuteNonQueryAsync(ct);
+        log.Information("SMTP-ul de dezvoltare: {Host}:{Port}, fără autentificare.", host, port);
     }
 
     if (exitCode != 0)
@@ -149,7 +171,7 @@ static async Task ResetE2EUserAsync(SqlConnection database, string userName, str
 }
 
 internal sealed record DevOptions(string Server, string Database, string Repo, string Instance, bool CreateAdmin, string? E2EUser, string? PasswordFile,
-    string E2ERole, string? SampleData)
+    string E2ERole, string? SampleData, string? DevSmtp = null)
 {
     public static DevOptions? Parse(string[] args)
     {
@@ -165,6 +187,12 @@ internal sealed record DevOptions(string Server, string Database, string Repo, s
         var e2eUser = Value("--e2e-user");
         var passwordFile = Value("--password-file");
         var e2eRole = Value("--e2e-role") ?? "STANDARD";
+        var devSmtp = Value("--dev-smtp");
+        if (devSmtp is not null && !System.Text.RegularExpressions.Regex.IsMatch(devSmtp, "^[A-Za-z0-9.-]+:[0-9]{1,5}$"))
+        {
+            return null;
+        }
+
         if (e2eUser is not null && (passwordFile is null || !System.Text.RegularExpressions.Regex.IsMatch(e2eUser, "^e2e\\.[a-z0-9.]+$")
             || e2eRole is not ("STANDARD" or "ADMIN")))
         {
@@ -173,6 +201,7 @@ internal sealed record DevOptions(string Server, string Database, string Repo, s
 
         return server is null || database is null || repo is null
             ? null
-            : new DevOptions(server, database, repo, Value("--instance") ?? "DEV", args.Contains("--create-admin"), e2eUser, passwordFile, e2eRole, Value("--sample-data"));
+            : new DevOptions(server, database, repo, Value("--instance") ?? "DEV", args.Contains("--create-admin"), e2eUser, passwordFile, e2eRole, Value("--sample-data"),
+                devSmtp);
     }
 }
