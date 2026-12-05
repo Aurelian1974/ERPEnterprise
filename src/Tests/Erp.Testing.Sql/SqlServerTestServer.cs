@@ -76,6 +76,58 @@ public class SqlServerTestServer
         var builder = new SqlConnectionStringBuilder(container.GetConnectionString());
         Server = builder.DataSource;
         SaPassword = builder.Password;
+        if (Environment.GetEnvironmentVariable(CollationVariable) is { Length: > 0 } requested)
+        {
+            await WaitForCollationRestartAsync(builder, requested);
+        }
+    }
+
+    /// <summary>
+    /// Cu MSSQL_COLLATION, serverul raspunde o data, apoi se reporneste pentru schimbarea colatiei; testele pornite in acel interval pierd sesiunea
+    /// („session is in the kill state”, CI 05.12.2026). Gata = colatia ceruta, cu aceeasi ora de pornire a serverului la verificari timp de 10 secunde.
+    /// </summary>
+    private static async Task WaitForCollationRestartAsync(SqlConnectionStringBuilder builder, string collation)
+    {
+        var probe = new SqlConnectionStringBuilder(builder.ConnectionString) { InitialCatalog = "master", Pooling = false, ConnectTimeout = 5 };
+        var deadline = DateTime.UtcNow.AddMinutes(4);
+        (DateTime Started, DateTime Since)? stable = null;
+        while (DateTime.UtcNow < deadline)
+        {
+            try
+            {
+                await using var connection = new SqlConnection(probe.ConnectionString);
+                await connection.OpenAsync();
+                await using var command = new SqlCommand(
+                    "SELECT CAST(SERVERPROPERTY('Collation') AS nvarchar(128)), (SELECT sqlserver_start_time FROM sys.dm_os_sys_info);", connection);
+                await using var reader = await command.ExecuteReaderAsync();
+                await reader.ReadAsync();
+                var (current, started) = (reader.GetString(0), reader.GetDateTime(1));
+                if (current != collation)
+                {
+                    stable = null;
+                }
+                else if (stable is { } s && s.Started == started)
+                {
+                    if (DateTime.UtcNow - s.Since >= TimeSpan.FromSeconds(10))
+                    {
+                        SqlConnection.ClearAllPools();
+                        return;
+                    }
+                }
+                else
+                {
+                    stable = (started, DateTime.UtcNow);
+                }
+            }
+            catch (SqlException)
+            {
+                stable = null;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1));
+        }
+
+        throw new InvalidOperationException($"Serverul din container nu a ajuns la colatia {collation} in 4 minute.");
     }
 
     public async ValueTask StopAsync()
