@@ -107,3 +107,23 @@ public sealed class SalesDeliverySettingsStore(IDbSession session) : ISalesDeliv
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
 }
+
+/// <summary>Setarile facturarii prin sales.usp_SalesInvoicingSettings_* (V5 3.10).</summary>
+public sealed class SalesInvoicingSettingsStore(IDbSession session) : Application.Settings.ISalesInvoicingSettingsStore
+{
+    public Task<Application.Settings.SalesInvoicingSettingsDto> GetAsync(int companyId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<Application.Settings.SalesInvoicingSettingsDto>(new CommandDefinition("sales.usp_SalesInvoicingSettings_Get",
+            new { CompanyId = companyId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
+    public Task<SalesSaved> SaveAsync(int companyId, Application.Settings.SaveSalesInvoicingSettings s, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return session.Connection.QuerySingleAsync<SalesSaved>(new CommandDefinition("sales.usp_SalesInvoicingSettings_Save", new
+        {
+            CompanyId = companyId, s.MassInvoicingMode, MassInvoicingTime = TimeOnly.ParseExact(s.MassInvoicingTime, "HH:mm").ToTimeSpan(),
+            s.MassInvoicingAutoValidate, s.EmailOnValidation, s.EInvoiceSendMode, s.EInvoiceSendTimes, s.EInvoiceForeignPartners, s.EInvoiceAttachPdf,
+            s.EInvoiceSendDeadlineDays, s.UninvoicedVatAtMonthEnd, s.PublicAuthorityMaxTermDays, s.CashPaymentLimitCheck, s.CashPaymentLimitAmount, s.RowVersion,
+            UserId = userId,
+        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+}

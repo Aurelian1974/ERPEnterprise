@@ -136,6 +136,7 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<Application.EInvoices.IEInvoiceStore, EInvoices.EInvoiceStore>();
         services.TryAddSingleton<IEInvoiceGateway, EInvoices.ManualEInvoiceGateway>();
         services.AddTransient<EInvoices.EInvoiceLateJob>();
+        services.AddScoped<Application.Settings.ISalesInvoicingSettingsStore, Settings.SalesInvoicingSettingsStore>();
         return services;
     }
 }

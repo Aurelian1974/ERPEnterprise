@@ -52,7 +52,7 @@ public sealed class SalesBehaviorTests
     [InlineData("Proforma.FromOrder", "PROFORMA", "Sales.Order")]
     [InlineData("Proforma.FromQuote", "PROFORMA", "Sales.Quote")]
     [InlineData("DeliveryOrder.FromOrders", "PREPARE", "Sales.Order")]
-    [InlineData("DeliveryNote.FromOrder", "DELIVER", "Sales.Order")]
+    [InlineData("SalesDeliveryNote.FromOrder", "DELIVER", "Sales.Order")]
     [InlineData("DeliveryNote.FromDeliveryOrder", "DELIVER", "Sales.DeliveryOrder")]
     [InlineData("DeliveryNote.Reversal", "REVERSE", "Sales.DeliveryNote")]
     [InlineData("Invoice.FromDeliveryNotes", "INVOICE", "Sales.DeliveryNote")]
@@ -60,8 +60,8 @@ public sealed class SalesBehaviorTests
     [InlineData("Invoice.FromBillingPlan", "BILLING", "Sales.BillingPlan")]
     [InlineData("Invoice.FromConsignment", "INVOICE", "Sales.DeliveryNote")]
     [InlineData("Return.FromDeliveryNote", "RETURN", "Sales.DeliveryNote")]
-    [InlineData("CreditNote.FromInvoice", "CREDIT", "Sales.Invoice")]
-    [InlineData("CreditNote.FromReturn", "CREDIT", "Sales.CustomerReturn")]
+    [InlineData("SalesCreditNote.FromInvoice", "CREDIT", "Sales.Invoice")]
+    [InlineData("SalesCreditNote.FromReturn", "CREDIT", "Sales.CustomerReturn")]
     public void Each_generated_behavior_has_the_primary_source_and_consumption_group_of_the_specification(string behavior, string group, string primary)
     {
         var b = Behavior(behavior);
@@ -76,12 +76,12 @@ public sealed class SalesBehaviorTests
         // V1 3.2: „permisă” pe AV-CV, FV-CV, FV-LIV; informativ (decizia 4) pe comanda din ofertă și pe proforme, fără toleranță de consum.
         var allowed = SalesBehaviors.All.Where(b => !b.ForbidsTolerance && b.Mode == TransactionMode.FromSource && b.LimitsConsumption)
             .Select(b => b.Behavior).Order(StringComparer.Ordinal);
-        Assert.Equal(["DeliveryNote.FromOrder", "Invoice.FromOrder", "Invoice.WithDelivery"], allowed);
+        Assert.Equal(["Invoice.FromOrder", "Invoice.WithDelivery", "SalesDeliveryNote.FromOrder"], allowed);
         Assert.Equal(["SalesOrder.FromQuote", "Proforma.FromOrder", "Proforma.FromQuote"],
             SalesBehaviors.All.Where(b => !b.LimitsConsumption).Select(b => b.Behavior));
         Assert.True(Behavior("DeliveryNote.Reversal").ForbidsTolerance);
         Assert.True(Behavior("Return.FromDeliveryNote").ForbidsTolerance);
-        Assert.True(Behavior("CreditNote.FromInvoice").ForbidsTolerance);
+        Assert.True(Behavior("SalesCreditNote.FromInvoice").ForbidsTolerance);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class SalesBehaviorTests
         Assert.All(new[] { "Invoice.WithDelivery", "Invoice.Advance", "DeliveryNote.Consignment" }, b =>
             Assert.DoesNotContain(Behavior(b).Sources, s => s.IsPrimary));
         // Livrarea si dispozitia nu primesc comenzi cu CreditHold (V1 3.2, 52005).
-        Assert.All(new[] { "DeliveryOrder.FromOrders", "DeliveryNote.FromOrder", "Invoice.WithDelivery" }, b =>
+        Assert.All(new[] { "DeliveryOrder.FromOrders", "SalesDeliveryNote.FromOrder", "Invoice.WithDelivery" }, b =>
             Assert.Contains("NO_CREDIT_HOLD", Behavior(b).Sources.First(s => s.SourceDocumentType == SalesDocumentTypes.Order).AllowedFilters));
     }
 

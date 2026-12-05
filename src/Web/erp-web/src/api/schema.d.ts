@@ -10549,6 +10549,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/invoicing-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesInvoicingSettings"];
+        put: operations["SaveSalesInvoicingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/nomenclatures/{kind}": {
         parameters: {
             query?: never;
@@ -16091,6 +16107,7 @@ export interface components {
             effectiveOverdueBlockDays: number;
             /** Format: int16 */
             maxPaymentTermDays: number;
+            invoiceSplitDays?: null | string;
         };
         CustomerTermsListItem: {
             /** Format: int32 */
@@ -26019,6 +26036,29 @@ export interface components {
             exemptionReasonCode: null | string;
             exemptionReasonText: null | string;
         };
+        SalesInvoicingSettingsDto: {
+            /** Format: uint8 */
+            massInvoicingMode: number;
+            massInvoicingTime: string;
+            massInvoicingAutoValidate: boolean;
+            emailOnValidation: boolean;
+            /** Format: uint8 */
+            eInvoiceSendMode: number;
+            eInvoiceSendTimes: null | string;
+            eInvoiceForeignPartners: boolean;
+            eInvoiceAttachPdf: boolean;
+            /** Format: uint8 */
+            eInvoiceSendDeadlineDays: number;
+            /** Format: uint8 */
+            uninvoicedVatAtMonthEnd: number;
+            /** Format: int16 */
+            publicAuthorityMaxTermDays: number;
+            cashPaymentLimitCheck: boolean;
+            /** Format: double */
+            cashPaymentLimitAmount: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SalesLineSaved: {
             /** Format: int64 */
             id: number;
@@ -26975,6 +27015,7 @@ export interface components {
             notes: null | string;
             /** Format: byte */
             rowVersion: null | string;
+            invoiceSplitDays?: null | string;
         };
         SaveCustomsCountryGroup: {
             /** Format: int32 */
@@ -28671,6 +28712,29 @@ export interface components {
             importAutoConfirm: boolean;
             /** Format: double */
             importPriceTolerancePct: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SaveSalesInvoicingSettings: {
+            /** Format: uint8 */
+            massInvoicingMode: number;
+            massInvoicingTime: string;
+            massInvoicingAutoValidate: boolean;
+            emailOnValidation: boolean;
+            /** Format: uint8 */
+            eInvoiceSendMode: number;
+            eInvoiceSendTimes: null | string;
+            eInvoiceForeignPartners: boolean;
+            eInvoiceAttachPdf: boolean;
+            /** Format: uint8 */
+            eInvoiceSendDeadlineDays: number;
+            /** Format: uint8 */
+            uninvoicedVatAtMonthEnd: number;
+            /** Format: int16 */
+            publicAuthorityMaxTermDays: number;
+            cashPaymentLimitCheck: boolean;
+            /** Format: double */
+            cashPaymentLimitAmount: number;
             /** Format: byte */
             rowVersion: string;
         };
@@ -73117,6 +73181,95 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaveSalesDeliverySettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesInvoicingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoicingSettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveSalesInvoicingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSalesInvoicingSettings"];
             };
         };
         responses: {

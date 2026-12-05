@@ -15,6 +15,7 @@ import {
   releaseState, salesApi, salesKeys, useCreditReleases, useCustomerTerms, useExposure, usePaymentMethods, useSalesAgents, useSalesNomenclature, useSalesZones,
   type CreditRelease, type CustomerTermsDetail, type SaveCustomerTerms,
 } from './salesApi';
+import { splitDays } from './invoicesApi';
 import { pricingApi, pricingKeys, usePriceLists } from './pricingApi';
 
 const has = (user: CurrentUser, permission: string) => user.permissions.includes(permission);
@@ -79,7 +80,7 @@ function Kpi({ label, value, note, bad = false }: { readonly label: TextKey; rea
 interface TermsDraft {
   customerGroupId: number | null; salesChannelId: number | null; currencyCode: string; paymentTermDays: string; paymentMethodId: number | null;
   creditLimitAmount: string; creditCheckMode: number | null; overdueBlockDays: string; cashOnly: boolean; payerPartnerId: number | null; payerName: string;
-  salesAgentId: number | null; salesZoneId: number | null; shippingMethodId: number | null; defaultWarehouseId: number | null; invoiceGrouping: number;
+  salesAgentId: number | null; salesZoneId: number | null; shippingMethodId: number | null; defaultWarehouseId: number | null; invoiceGrouping: number; invoiceSplitDays: string;
   requiresCustomerOrderRef: boolean; requiresCustomerItemCodes: boolean; printCustomerNames: boolean; printValuesOnDeliveryNote: boolean;
   allowPartialDelivery: boolean; reservationPriority: string; requiredAdvancePct: string; emailOnValidation: boolean; invoiceEmail: string;
   isBlocked: boolean; blockReason: string; notes: string;
@@ -91,7 +92,7 @@ export function draftOfTerms(d: CustomerTermsDetail): TermsDraft {
     paymentMethodId: d.paymentMethodId ?? null, creditLimitAmount: numberText(d.creditLimitAmount), creditCheckMode: d.creditCheckMode ?? null,
     overdueBlockDays: numberText(d.overdueBlockDays), cashOnly: d.cashOnly, payerPartnerId: d.payerPartnerId ?? null, payerName: '',
     salesAgentId: d.salesAgentId ?? null, salesZoneId: d.salesZoneId ?? null, shippingMethodId: d.shippingMethodId ?? null,
-    defaultWarehouseId: d.defaultWarehouseId ?? null, invoiceGrouping: d.invoiceGrouping, requiresCustomerOrderRef: d.requiresCustomerOrderRef,
+    defaultWarehouseId: d.defaultWarehouseId ?? null, invoiceGrouping: d.invoiceGrouping, invoiceSplitDays: d.invoiceSplitDays ?? '', requiresCustomerOrderRef: d.requiresCustomerOrderRef,
     requiresCustomerItemCodes: d.requiresCustomerItemCodes, printCustomerNames: d.printCustomerNames, printValuesOnDeliveryNote: d.printValuesOnDeliveryNote,
     allowPartialDelivery: d.allowPartialDelivery, reservationPriority: numberText(d.reservationPriority), requiredAdvancePct: numberText(d.requiredAdvancePct),
     emailOnValidation: d.emailOnValidation ?? false, invoiceEmail: d.invoiceEmail ?? '', isBlocked: d.isBlocked, blockReason: d.blockReason ?? '', notes: d.notes ?? '',
@@ -100,8 +101,8 @@ export function draftOfTerms(d: CustomerTermsDetail): TermsDraft {
 
 type NumberField = 'paymentTermDays' | 'creditLimitAmount' | 'overdueBlockDays' | 'reservationPriority' | 'requiredAdvancePct';
 
-export function termsErrors(d: TermsDraft): Partial<Record<NumberField | 'customerGroupId' | 'blockReason', TextKey>> {
-  const errors: Partial<Record<NumberField | 'customerGroupId' | 'blockReason', TextKey>> = {};
+export function termsErrors(d: TermsDraft): Partial<Record<NumberField | 'customerGroupId' | 'blockReason' | 'invoiceSplitDays', TextKey>> {
+  const errors: Partial<Record<NumberField | 'customerGroupId' | 'blockReason' | 'invoiceSplitDays', TextKey>> = {};
   if (d.customerGroupId === null) errors.customerGroupId = 'common.required';
   for (const key of ['paymentTermDays', 'creditLimitAmount', 'overdueBlockDays', 'reservationPriority', 'requiredAdvancePct'] as const) {
     const value = optionalNumber(d[key]);
@@ -109,6 +110,7 @@ export function termsErrors(d: TermsDraft): Partial<Record<NumberField | 'custom
   }
   if (optionalNumber(d.reservationPriority) === null) errors.reservationPriority = 'common.required';
   if (d.isBlocked && d.blockReason.trim() === '') errors.blockReason = 'sales.terms.blockReasonRequired';
+  if (splitDays(d.invoiceSplitDays) === false) errors.invoiceSplitDays = 'sales.terms.splitDaysInvalid';
   return errors;
 }
 
@@ -128,7 +130,7 @@ export function toSaveTerms(source: CustomerTermsDetail, d: TermsDraft): SaveCus
     defaultQuoteTransactionTypeId: source.defaultQuoteTransactionTypeId ?? null, defaultOrderTransactionTypeId: source.defaultOrderTransactionTypeId ?? null,
     defaultDeliveryTransactionTypeId: source.defaultDeliveryTransactionTypeId ?? null, defaultInvoiceTransactionTypeId: source.defaultInvoiceTransactionTypeId ?? null,
     emailOnValidation: d.emailOnValidation, invoiceEmail: text(d.invoiceEmail), isBlocked: d.isBlocked, blockReason: d.isBlocked ? text(d.blockReason) : null,
-    notes: text(d.notes), rowVersion: source.rowVersion ?? null,
+    notes: text(d.notes), rowVersion: source.rowVersion ?? null, invoiceSplitDays: splitDays(d.invoiceSplitDays) || null,
   };
 }
 
@@ -227,6 +229,12 @@ function TermsForm({ terms, canManage, canBlock }: { readonly terms: CustomerTer
           <select className="cell-input" value={d.invoiceGrouping} disabled={ro} onChange={(e) => set({ invoiceGrouping: Number(e.target.value) })}>
             {INVOICE_GROUPINGS.map((g) => <option key={g} value={g}>{t(`sales.grouping.${g}` as TextKey)}</option>)}
           </select>
+        </label>
+        <label className="stacked">{t('sales.terms.splitDays')}
+          <input className="cell-input" value={d.invoiceSplitDays} disabled={ro} maxLength={50} placeholder="10,20" aria-invalid={'invoiceSplitDays' in errors}
+            onChange={(e) => set({ invoiceSplitDays: e.target.value })} />
+          <span className="muted small">{t('sales.terms.splitDaysHelp')}</span>
+          {errors.invoiceSplitDays !== undefined && <span className="field-error" role="alert">{t(errors.invoiceSplitDays)}</span>}
         </label>
         <label className="stacked">{t('sales.terms.payer')}
           {ro ? <input className="cell-input" disabled value={d.payerPartnerId === null ? '—' : payerName} /> : (

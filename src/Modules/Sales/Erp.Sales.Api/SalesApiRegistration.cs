@@ -69,6 +69,10 @@ public static class SalesApiRegistration
             .WithName("GetSalesDeliverySettings").Produces<SalesDeliverySettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPut("/delivery-settings", (SaveSalesDeliverySettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveSalesDeliverySettings").Saves();
+        sales.MapGet("/invoicing-settings", (ISender sender, CancellationToken ct) => sender.Send(new GetSalesInvoicingSettings(), ct))
+            .WithName("GetSalesInvoicingSettings").Produces<SalesInvoicingSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPut("/invoicing-settings", (SaveSalesInvoicingSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveSalesInvoicingSettings").Saves();
     }
 
     // Configurare › Nomenclatoare › Vânzări (V1 3.8; macheta v1-08).

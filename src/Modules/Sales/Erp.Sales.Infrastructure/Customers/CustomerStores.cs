@@ -106,7 +106,7 @@ public sealed class CustomerTermsStore(IDbSession session) : ICustomerTermsStore
             r.ReservationPriority, r.RequiredAdvancePct, r.ConsignmentReportFrequency, r.Incoterm, r.IncotermPlace, r.TransportModeCode, r.TransactionNatureCode,
             r.DefaultQuoteTransactionTypeId, r.DefaultOrderTransactionTypeId, r.DefaultDeliveryTransactionTypeId, r.DefaultInvoiceTransactionTypeId,
             r.ReturnPolicyId, r.EmailOnValidation, r.InvoiceEmail, r.IsBlocked, r.BlockReason, r.Notes, r.RowVersion, r.GroupPriceListId,
-            r.EffectivePaymentTermDays, r.EffectivePaymentMethodId, (CreditCheckMode)r.EffectiveCreditCheckMode, r.EffectiveOverdueBlockDays, r.MaxPaymentTermDays);
+            r.EffectivePaymentTermDays, r.EffectivePaymentMethodId, (CreditCheckMode)r.EffectiveCreditCheckMode, r.EffectiveOverdueBlockDays, r.MaxPaymentTermDays, r.InvoiceSplitDays);
     }
 
     public async Task<IReadOnlyList<CustomerTermsListItem>> ListAsync(int companyId, bool onlyBlocked, int? agentId, int userId, DateOnly onDate, CancellationToken ct)
@@ -128,7 +128,7 @@ public sealed class CustomerTermsStore(IDbSession session) : ICustomerTermsStore
             t.PrintValuesOnDeliveryNote, t.AllowPartialDelivery, t.ReservationPriority, t.RequiredAdvancePct, t.ConsignmentReportFrequency, t.Incoterm,
             t.IncotermPlace, t.TransportModeCode, t.TransactionNatureCode, t.DefaultQuoteTransactionTypeId, t.DefaultOrderTransactionTypeId,
             t.DefaultDeliveryTransactionTypeId, t.DefaultInvoiceTransactionTypeId, t.EmailOnValidation, t.InvoiceEmail, t.IsBlocked, t.BlockReason, t.Notes,
-            t.RowVersion, Today = today.ToDateTime(TimeOnly.MinValue), ActorId = userId,
+            t.RowVersion, t.InvoiceSplitDays, Today = today.ToDateTime(TimeOnly.MinValue), ActorId = userId,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private sealed record TermsRow(int PartnerId, string PartnerName, string? FiscalCode, bool IsCustomer, byte PartnerType, int? CustomerGroupId,
@@ -139,7 +139,7 @@ public sealed class CustomerTermsStore(IDbSession session) : ICustomerTermsStore
         string? TransportModeCode, string? TransactionNatureCode, int? DefaultQuoteTransactionTypeId, int? DefaultOrderTransactionTypeId,
         int? DefaultDeliveryTransactionTypeId, int? DefaultInvoiceTransactionTypeId, int? ReturnPolicyId, bool? EmailOnValidation, string? InvoiceEmail,
         bool IsBlocked, string? BlockReason, string? Notes, byte[]? RowVersion, int? GroupPriceListId, short EffectivePaymentTermDays,
-        int? EffectivePaymentMethodId, byte EffectiveCreditCheckMode, short EffectiveOverdueBlockDays, short MaxPaymentTermDays);
+        int? EffectivePaymentMethodId, byte EffectiveCreditCheckMode, short EffectiveOverdueBlockDays, short MaxPaymentTermDays, string? InvoiceSplitDays);
 
     private sealed record ListRow(int PartnerId, string PartnerCode, string PartnerName, string? FiscalCode, int CustomerGroupId, string CustomerGroupName,
         int? SalesChannelId, int? SalesAgentId, string? SalesAgentName, int? SalesZoneId, string CurrencyCode, short? PaymentTermDays, decimal? CreditLimitAmount,

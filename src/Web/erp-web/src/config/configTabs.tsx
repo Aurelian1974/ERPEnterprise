@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   ArrowLeftRight, ArrowRightLeft, BarChart3, BookOpen, Boxes, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
-  ListTree, Scale, ScanBarcode, ShoppingCart, Settings, Shapes, ShieldCheck, SlidersHorizontal, Store, Truck, Upload, UserRound, Users, type LucideIcon,
+  ListTree, Receipt, Scale, ScanBarcode, ShoppingCart, Settings, Shapes, ShieldCheck, SlidersHorizontal, Store, Truck, Upload, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 import type { CurrentUser } from '../api/session';
 import { AuditTab } from '../audit/AuditTab';
@@ -17,6 +17,7 @@ import { ExchangeRatesTab } from '../rates/ExchangeRatesTab';
 import { PurchaseSettingsTab } from '../purchasing/PurchaseSettingsTab';
 import { DeliverySettingsTab } from '../sales/DeliverySettingsTab';
 import { DocumentSettingsTab } from '../sales/DocumentSettingsTab';
+import { InvoicingSettingsTab } from '../sales/InvoicingSettingsTab';
 import { SalesNomenclaturesTab } from '../sales/SalesNomenclaturesTab';
 import { SalesSettingsTab } from '../sales/SalesSettingsTab';
 import { RolesTab } from '../roles/RolesTab';
@@ -88,6 +89,8 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
     allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Settings.Manage'), render: (u) => <DocumentSettingsTab user={u} /> },
   { slug: 'vanzari-livrare', family: 'sales', icon: Truck, label: 'config.tab.salesDelivery',
     allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Settings.Manage'), render: (u) => <DeliverySettingsTab user={u} /> },
+  { slug: 'vanzari-facturare', family: 'sales', icon: Receipt, label: 'config.tab.salesInvoicing',
+    allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Settings.Manage'), render: (u) => <InvoicingSettingsTab user={u} /> },
   { slug: 'vanzari-nomenclatoare', family: 'sales', icon: ListTree, label: 'config.tab.salesNomenclatures',
     allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Nomenclature.Manage', 'Core.Nomenclature.Manage'), render: (u) => <SalesNomenclaturesTab user={u} /> },
 

@@ -88,13 +88,18 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
   - Corecția nefiscală după respingere (`52550` pentru valori), întârzierea și problemele.
   - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v53-05122026--e-factura-emisă-serverul).
   - Teste: `UblInvoiceWriterTests`, `EInvoiceIntegrationTests`.
+- **V5.4 (05.12.2026)**: implementat. Ecranele v5-01…v5-09: facturile, fișa facturii cu e-Factura, facturarea în masă, avansurile, facturarea recurentă, e-Factura emise, Configurare › Facturare și decadele clientului.
+  - Serverul: API-ul setărilor facturării și `InvoiceSplitDays` în termenii clientului.
+  - Corecție: cinci coduri de comportament ale Vânzărilor coincideau cu cele ale Achizițiilor și opreau catalogul în gazdă; au acum prefixul `Sales`, iar un test de arhitectură verifică unicitatea.
+  - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v54-05122026--ecranele-v5-01v5-09).
+  - Teste: `invoicing.test.ts`, `e2e/sales-invoicing.spec.ts`, `ModuleBoundaryTests`.
 
 ## 5. Progres
 
 - [x] V5.1 Factura (`FV-AV`, `FV-CV`, `FV-MAN`, `FV-LIV` cu avizul intern), TVA, scadențe, validarea și `FacturaEmisa` cu blocul de contare
 - [x] V5.2 Avansul și regularizarea, facturarea în masă, facturarea recurentă, factura de consignație
 - [x] V5.3 e-Factura emisă: XML-ul UBL CIUS-RO, stările, corecția după respingere
-- [ ] V5.4 Ecranele v5-01…v5-09
+- [x] V5.4 Ecranele v5-01…v5-09
 
 ## 6. Decizii luate autonom
 
@@ -123,7 +128,7 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V5.2 | Facturile planurilor cu validare automată se validează în tranzacția lor, după crearea ciornei; o eroare lasă ciorna | O eroare de validare nu trebuie să piardă perioada facturată |
 | V5.2 | Indexarea după curs, prorata liniilor, `PlanFacturareModificat` și prognoza planurilor sunt amânate | Nu sunt cerute de criteriile V5 |
 | V5.2 | `FV-CSG` nu scrie legături de document spre raportul de consum; unicitatea e pe `ConsignmentReportId` | Raportul de consum nu e sursă de legături în V4 |
-| V5.2 | `CustomerTerms.InvoiceSplitDays` (decadele) nu are încă interfață; se completează în V5.4 | Ecranele sunt pasul V5.4 |
+| V5.2 | `CustomerTerms.InvoiceSplitDays` (decadele) nu are încă interfață; se completează în V5.4 (făcut) | Ecranele sunt pasul V5.4 |
 | V5.2 | Jobul de facturare în masă rulează orar și pornește firmele în ora `MassInvoicingTime` (minutele se ignoră) | Hangfire are o programare fixă; ora e granularitatea setării în machetă |
 | V5.3 | Transmiterea în SPV nu se face din Vânzări. Portul `IEInvoiceGateway` are implementarea fără transmitere, iar indexul și răspunsul se înregistrează pe factură (încărcare manuală) | Decizia 2 din plan: transmiterea vine cu Integrări 02.14, pe același punct de intrare |
 | V5.3 | Tipul facturii este 380 și pentru factura de avans | Varianta acceptată de CIUS-RO în practică; 386 nu e cerut de criteriile V5 |
@@ -132,3 +137,9 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V5.3 | Se corectează doar referința cumpărătorului și codul articolului la client; adresa, județul și codul fiscal se corectează pe partener (Nucleu), iar XML-ul se regenerează la retrimitere | Datele partenerului au un singur loc de adevăr |
 | V5.3 | Starea Întârziată înlocuiește De trimis, Respinsă și Eroare după termen; mesajele rămân pe încercare | Starea e una singură pe factură (V5 3.7) |
 | V5.3 | `EInvoiceScopeRule`, `core.UneceUnit`, `core.CpvCode`, calendarul sărbătorilor, atașamentele, codul NC pe linie și traducerea regulilor ANAF sunt amânate | Nu sunt cerute de criteriile V5-A8 și V5-A11; codul NC are lista de clasificare de confirmat |
+| V5.4 | Codurile de comportament duplicate cu Achizițiile se redenumesc în Vânzări (prefix `Sales`), nu se schimbă catalogul Nucleului să le deosebească după tipul documentului | Contractul Nucleului cere cod unic în instalare; redenumirea atinge doar modulul nou, iar seed-ul MERGE actualizează tranzacțiile existente |
+| V5.4 | Setările facturării primesc API separat (`/api/sales/invoicing-settings`), pe același rând cu setările generale | Ecranul v5-09 e un tab separat; setările generale rămân neschimbate |
+| V5.4 | Avansul fără comandă cere cota de TVA explicit în ecran; nu se preselectează cota standard | Serverul o cere (cota comenzii lipsește); alegerea cotei e o decizie fiscală |
+| V5.4 | „Răspunsul ANAF” apare doar după „Trimite” sau pe factura încărcată | Serverul înregistrează răspunsul doar pe o încercare pregătită |
+| V5.4 | Regulile e-Factura, șabloanele de scadență (v5-09), încasarea numerar și tipărirea (v5-07) nu au ecran în V5.4 | Tabelul regulilor e amânat din V5.3; șabloanele de scadență nu au încă API de administrare; încasarea e la Trezorerie, iar PDF-ul nu are încă șablon |
+| V5.4 | Testele e2e Achiziții și Organizare care pică pe baza de dezvoltare (gestiunea fixă `2` inactivă, câmpul localitate devenit listă) rămân neschimbate | Nu țin de Vânzări; datele și ecranele lor sunt ale altor module |

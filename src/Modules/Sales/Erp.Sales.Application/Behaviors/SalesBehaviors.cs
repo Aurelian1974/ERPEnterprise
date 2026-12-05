@@ -69,8 +69,8 @@ public static class SalesBehaviors
         From("Proforma.FromOrder", D.Proforma, G.Proforma, [Line(D.Order, true, OrderConfirmed, "SAME_CUSTOMER")], Series, false, limits: false),
         From("Proforma.FromQuote", D.Proforma, G.Proforma, [Line(D.Quote, true, QuoteSent, "SAME_CUSTOMER")], Series, false, limits: false),
         From("DeliveryOrder.FromOrders", D.DeliveryOrder, G.Prepare, [Line(D.Order, true, OrderConfirmed, "SAME_WAREHOUSE", "NO_CREDIT_HOLD")], Logistic, true),
-        Manual("DeliveryNote.Manual", D.DeliveryNote, Logistic),
-        From("DeliveryNote.FromOrder", D.DeliveryNote, G.Deliver, [Line(D.Order, true, OrderConfirmed, "SAME_CUSTOMER", "SAME_WAREHOUSE", "NO_CREDIT_HOLD")],
+        Manual("SalesDeliveryNote.Manual", D.DeliveryNote, Logistic),
+        From("SalesDeliveryNote.FromOrder", D.DeliveryNote, G.Deliver, [Line(D.Order, true, OrderConfirmed, "SAME_CUSTOMER", "SAME_WAREHOUSE", "NO_CREDIT_HOLD")],
             Logistic, false),
         // Comanda din spatele dispozitiei se consuma prin acelasi aviz (V1 3.2, nota „comanda, prin legatura dispozitiei”).
         From("DeliveryNote.FromDeliveryOrder", D.DeliveryNote, G.Deliver, [Line(D.DeliveryOrder, true, Prepared, "SAME_CUSTOMER"), Line(D.Order, false, OrderConfirmed)],
@@ -93,9 +93,9 @@ public static class SalesBehaviors
         From("Return.FromDeliveryNote", D.CustomerReturn, G.Return, [Line(D.DeliveryNote, true, DeliveryAny, "SAME_CUSTOMER")], Logistic, true),
         Manual("Return.Manual", D.CustomerReturn, Logistic),
         Manual("Return.Deposit", D.CustomerReturn, Logistic),
-        From("CreditNote.FromInvoice", D.CreditNote, G.Credit, [Line(D.Invoice, true, Validated, "SAME_CUSTOMER")], Series, true),
-        From("CreditNote.FromReturn", D.CreditNote, G.Credit, [Line(D.CustomerReturn, true, Validated, "SAME_CUSTOMER")], Series, true),
-        Manual("CreditNote.Discount", D.CreditNote, Invoicing),
+        From("SalesCreditNote.FromInvoice", D.CreditNote, G.Credit, [Line(D.Invoice, true, Validated, "SAME_CUSTOMER")], Series, true),
+        From("SalesCreditNote.FromReturn", D.CreditNote, G.Credit, [Line(D.CustomerReturn, true, Validated, "SAME_CUSTOMER")], Series, true),
+        Manual("SalesCreditNote.Discount", D.CreditNote, Invoicing),
     ];
 
     /// <summary>Tranzactiile livrate, cu denumirile din V1 3.2; seed-ul (Seed/04_TransactionTypes.sql) trebuie sa le contina pe toate.</summary>
@@ -109,8 +109,8 @@ public static class SalesBehaviors
         new("PF-CV", "Proformă din comandă", "Proforma.FromOrder"),
         new("PF-OV", "Proformă din ofertă", "Proforma.FromQuote"),
         new("DL-CV", "Dispoziție de livrare din comenzi", "DeliveryOrder.FromOrders"),
-        new("AV-MAN", "Aviz fără comandă", "DeliveryNote.Manual"),
-        new("AV-CV", "Aviz din comanda clientului", "DeliveryNote.FromOrder"),
+        new("AV-MAN", "Aviz fără comandă", "SalesDeliveryNote.Manual"),
+        new("AV-CV", "Aviz din comanda clientului", "SalesDeliveryNote.FromOrder"),
         new("AV-DL", "Aviz din dispoziția de livrare", "DeliveryNote.FromDeliveryOrder"),
         new("AV-CSG", "Aviz de consignație", "DeliveryNote.Consignment"),
         new("AV-STO", "Stornare aviz nefacturat", "DeliveryNote.Reversal"),
@@ -124,8 +124,8 @@ public static class SalesBehaviors
         new("RC-AV", "Retur de la client din aviz", "Return.FromDeliveryNote"),
         new("RC-MAN", "Retur de la client fără document sursă", "Return.Manual"),
         new("RC-SGR", "Retur de ambalaje SGR goale", "Return.Deposit"),
-        new("FS-FV", "Storno din factura de vânzare", "CreditNote.FromInvoice"),
-        new("FS-RC", "Factură de stornare pentru un retur", "CreditNote.FromReturn"),
-        new("FS-RED", "Reducere comercială ulterioară (rabat, bonus de volum)", "CreditNote.Discount"),
+        new("FS-FV", "Storno din factura de vânzare", "SalesCreditNote.FromInvoice"),
+        new("FS-RC", "Factură de stornare pentru un retur", "SalesCreditNote.FromReturn"),
+        new("FS-RED", "Reducere comercială ulterioară (rabat, bonus de volum)", "SalesCreditNote.Discount"),
     ];
 }

@@ -37,6 +37,7 @@ CREATE OR ALTER PROCEDURE sales.usp_CustomerTerms_Save
     @IsBlocked                        bit,
     @BlockReason                      nvarchar(300) = NULL,
     @Notes                            nvarchar(1000) = NULL,
+    @InvoiceSplitDays                 varchar(20) = NULL,
     @RowVersion                       binary(8) = NULL,
     @Today                            date,
     @ActorId                          int
@@ -106,13 +107,13 @@ BEGIN
             RequiresCustomerOrderRef, RequiresCustomerItemCodes, PrintCustomerNames, PrintValuesOnDeliveryNote, AllowPartialDelivery, ReservationPriority,
             RequiredAdvancePct, ConsignmentReportFrequency, Incoterm, IncotermPlace, TransportModeCode, TransactionNatureCode, DefaultQuoteTransactionTypeId,
             DefaultOrderTransactionTypeId, DefaultDeliveryTransactionTypeId, DefaultInvoiceTransactionTypeId, EmailOnValidation, InvoiceEmail, IsBlocked,
-            BlockReason, Notes, CreatedBy)
+            BlockReason, Notes, InvoiceSplitDays, CreatedBy)
         VALUES (@CompanyId, @PartnerId, @CustomerGroupId, @SalesChannelId, @CurrencyCode, @PaymentTermDays, @PaymentMethodId, @CreditLimitAmount,
             @CreditCheckMode, @OverdueBlockDays, @CashOnly, @PayerPartnerId, @SalesZoneId, @ShippingMethodId, @DefaultWarehouseId, @InvoiceGrouping,
             @RequiresCustomerOrderRef, @RequiresCustomerItemCodes, @PrintCustomerNames, @PrintValuesOnDeliveryNote, @AllowPartialDelivery, @ReservationPriority,
             @RequiredAdvancePct, @ConsignmentReportFrequency, @Incoterm, @IncotermPlace, @TransportModeCode, @TransactionNatureCode, @DefaultQuoteTransactionTypeId,
             @DefaultOrderTransactionTypeId, @DefaultDeliveryTransactionTypeId, @DefaultInvoiceTransactionTypeId, @EmailOnValidation, @InvoiceEmail, @IsBlocked,
-            @BlockReason, @Notes, @ActorId);
+            @BlockReason, @Notes, NULLIF(LTRIM(RTRIM(@InvoiceSplitDays)), ''), @ActorId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -128,7 +129,8 @@ BEGIN
             TransactionNatureCode = @TransactionNatureCode, DefaultQuoteTransactionTypeId = @DefaultQuoteTransactionTypeId,
             DefaultOrderTransactionTypeId = @DefaultOrderTransactionTypeId, DefaultDeliveryTransactionTypeId = @DefaultDeliveryTransactionTypeId,
             DefaultInvoiceTransactionTypeId = @DefaultInvoiceTransactionTypeId, EmailOnValidation = @EmailOnValidation, InvoiceEmail = @InvoiceEmail,
-            IsBlocked = @IsBlocked, BlockReason = @BlockReason, Notes = @Notes, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
+            IsBlocked = @IsBlocked, BlockReason = @BlockReason, Notes = @Notes,
+            InvoiceSplitDays = NULLIF(LTRIM(RTRIM(@InvoiceSplitDays)), ''), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
         WHERE Id = @Id AND RowVersion = @RowVersion;
 
         IF @@ROWCOUNT = 0

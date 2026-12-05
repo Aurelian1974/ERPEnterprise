@@ -16,8 +16,8 @@ namespace Erp.Sales.Application.DeliveryNotes;
 public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore quotes, ICustomerTermsProvider terms, IPriceEngine prices,
     IPrecisionService precision, IExchangeRateProvider rates, IWarehouseLookup warehouses, ICurrentContext context)
 {
-    public const string ManualBehavior = "DeliveryNote.Manual";
-    public const string FromOrderBehavior = "DeliveryNote.FromOrder";
+    public const string ManualBehavior = "SalesDeliveryNote.Manual";
+    public const string FromOrderBehavior = "SalesDeliveryNote.FromOrder";
     public const string FromDeliveryOrderBehavior = "DeliveryNote.FromDeliveryOrder";
     public const string ConsignmentBehavior = "DeliveryNote.Consignment";
     public const string ReversalBehavior = "DeliveryNote.Reversal";

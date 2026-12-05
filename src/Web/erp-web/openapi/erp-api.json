@@ -53662,6 +53662,104 @@
         }
       }
     },
+    "/api/sales/invoicing-settings": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesInvoicingSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesInvoicingSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SaveSalesInvoicingSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSalesInvoicingSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/nomenclatures/{kind}": {
       "get": {
         "tags": [
@@ -77433,6 +77531,12 @@
           "maxPaymentTermDays": {
             "type": "integer",
             "format": "int16"
+          },
+          "invoiceSplitDays": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -113500,6 +113604,79 @@
           }
         }
       },
+      "SalesInvoicingSettingsDto": {
+        "required": [
+          "massInvoicingMode",
+          "massInvoicingTime",
+          "massInvoicingAutoValidate",
+          "emailOnValidation",
+          "eInvoiceSendMode",
+          "eInvoiceSendTimes",
+          "eInvoiceForeignPartners",
+          "eInvoiceAttachPdf",
+          "eInvoiceSendDeadlineDays",
+          "uninvoicedVatAtMonthEnd",
+          "publicAuthorityMaxTermDays",
+          "cashPaymentLimitCheck",
+          "cashPaymentLimitAmount",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "massInvoicingMode": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "massInvoicingTime": {
+            "type": "string"
+          },
+          "massInvoicingAutoValidate": {
+            "type": "boolean"
+          },
+          "emailOnValidation": {
+            "type": "boolean"
+          },
+          "eInvoiceSendMode": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "eInvoiceSendTimes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eInvoiceForeignPartners": {
+            "type": "boolean"
+          },
+          "eInvoiceAttachPdf": {
+            "type": "boolean"
+          },
+          "eInvoiceSendDeadlineDays": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "uninvoicedVatAtMonthEnd": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "publicAuthorityMaxTermDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "cashPaymentLimitCheck": {
+            "type": "boolean"
+          },
+          "cashPaymentLimitAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "SalesLineSaved": {
         "required": [
           "id",
@@ -117097,6 +117274,12 @@
               "string"
             ],
             "format": "byte"
+          },
+          "invoiceSplitDays": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -123615,6 +123798,79 @@
             "type": "boolean"
           },
           "importPriceTolerancePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "SaveSalesInvoicingSettings": {
+        "required": [
+          "massInvoicingMode",
+          "massInvoicingTime",
+          "massInvoicingAutoValidate",
+          "emailOnValidation",
+          "eInvoiceSendMode",
+          "eInvoiceSendTimes",
+          "eInvoiceForeignPartners",
+          "eInvoiceAttachPdf",
+          "eInvoiceSendDeadlineDays",
+          "uninvoicedVatAtMonthEnd",
+          "publicAuthorityMaxTermDays",
+          "cashPaymentLimitCheck",
+          "cashPaymentLimitAmount",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "massInvoicingMode": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "massInvoicingTime": {
+            "type": "string"
+          },
+          "massInvoicingAutoValidate": {
+            "type": "boolean"
+          },
+          "emailOnValidation": {
+            "type": "boolean"
+          },
+          "eInvoiceSendMode": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "eInvoiceSendTimes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eInvoiceForeignPartners": {
+            "type": "boolean"
+          },
+          "eInvoiceAttachPdf": {
+            "type": "boolean"
+          },
+          "eInvoiceSendDeadlineDays": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "uninvoicedVatAtMonthEnd": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "publicAuthorityMaxTermDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "cashPaymentLimitCheck": {
+            "type": "boolean"
+          },
+          "cashPaymentLimitAmount": {
             "type": "number",
             "format": "double"
           },

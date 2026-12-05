@@ -139,6 +139,27 @@ public sealed class ModuleBoundaryTests
         Assert.Empty(failures);
     }
 
+    /// <summary>
+    /// Codul comportamentului e unic in instalare (02.01, 3.6 regula 2): catalogul din gazda refuza un cod declarat de doua module,
+    /// iar generarea, validarea si drumul documentului ar pica la rulare. Testele unui singur modul nu prind coliziunea.
+    /// </summary>
+    [Fact]
+    public void Transaction_behavior_codes_are_unique_across_modules()
+    {
+        var declared = ModuleAssemblies("Application")
+            .SelectMany(a => a.GetTypes())
+            .Where(t => t is { IsAbstract: true, IsSealed: true })
+            .SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Static))
+            .Where(p => typeof(IEnumerable<ITransactionBehavior>).IsAssignableFrom(p.PropertyType))
+            .SelectMany(p => (IEnumerable<ITransactionBehavior>)p.GetValue(null)!)
+            .ToList();
+        Assert.Contains(declared, b => b.DocumentType.StartsWith("Sales.", StringComparison.Ordinal));
+        Assert.Contains(declared, b => b.DocumentType.StartsWith("Purchasing.", StringComparison.Ordinal));
+        var duplicates = declared.GroupBy(b => b.Behavior, StringComparer.Ordinal).Where(g => g.Count() > 1)
+            .Select(g => $"{g.Key}: {string.Join(", ", g.Select(b => b.DocumentType))}").ToList();
+        Assert.True(duplicates.Count == 0, "Coduri de comportament declarate de mai multe ori: " + string.Join("; ", duplicates));
+    }
+
     private static bool Implements(Type type, Type openGeneric) =>
         type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == openGeneric);
 }

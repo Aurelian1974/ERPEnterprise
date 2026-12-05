@@ -110,6 +110,8 @@ import { SalesApprovalsPage } from '../sales/ApprovalsPage';
 import { ConsignmentPage, ConsignmentReportPage } from '../sales/ConsignmentPage';
 import { DeliveryNotePage as SalesDeliveryNotePage, DeliveryNotesPage as SalesDeliveryNotesPage, NewDeliveryNotePage as NewSalesDeliveryNotePage, UninvoicedNotesPage } from '../sales/DeliveryNotesPages';
 import { DeliveryOrderPage, DeliveryOrdersPage } from '../sales/DeliveryOrdersPages';
+import { InvoicePage as SalesInvoicePage, InvoicesPage as SalesInvoicesPage, NewInvoicePage as NewSalesInvoicePage } from '../sales/InvoicesPages';
+import { AdvanceInvoicesPage, BillingPlanFormPage, BillingPlanPage, BillingPlansPage, EInvoicesPage, MassInvoicingPage } from '../sales/InvoicingPages';
 import { DeliveryPlanPage, DeliveryPlansPage, EditDeliveryPlanPage, NewDeliveryPlanPage } from '../sales/DeliveryPlansPages';
 import { OrderImportPage, OrderImportsPage } from '../sales/OrderImportPages';
 import { ConfirmSalesOrderPage, EditSalesOrderPage, NewSalesOrderPage, ReviseSalesOrderPage, SalesOrderPage, SalesOrdersPage } from '../sales/OrdersPages';
@@ -329,6 +331,17 @@ export const routes = [
       { path: 'vanzari/livrari/:id/editeaza', element: <EditDeliveryPlanPage /> },
       { path: 'vanzari/consignatie', element: <ConsignmentPage /> },
       { path: 'vanzari/consignatie/rapoarte/:id', element: <ConsignmentReportPage /> },
+      { path: 'admin/config/vanzari-facturare', element: <ConfigPage /> },
+      { path: 'vanzari/facturi', element: <SalesInvoicesPage /> },
+      { path: 'vanzari/facturi/nou', element: <NewSalesInvoicePage /> },
+      { path: 'vanzari/facturi/:id', element: <SalesInvoicePage /> },
+      { path: 'vanzari/facturare-masa', element: <MassInvoicingPage /> },
+      { path: 'vanzari/facturi-avans', element: <AdvanceInvoicesPage /> },
+      { path: 'vanzari/e-factura', element: <EInvoicesPage /> },
+      { path: 'vanzari/facturare-recurenta', element: <BillingPlansPage /> },
+      { path: 'vanzari/facturare-recurenta/nou', element: <BillingPlanFormPage /> },
+      { path: 'vanzari/facturare-recurenta/:id', element: <BillingPlanPage /> },
+      { path: 'vanzari/facturare-recurenta/:id/editeaza', element: <BillingPlanFormPage /> },
       { path: 'admin/config', element: <ConfigPage /> },
       { path: 'cont/2fa', element: <TwoFactorPage /> },
       { path: '*', element: <NotFoundPage /> },

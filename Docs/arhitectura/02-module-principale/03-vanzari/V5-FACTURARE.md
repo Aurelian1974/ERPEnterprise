@@ -868,3 +868,49 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
     - corecția și retrimiterea cu același număr;
     - validarea și `52551`;
     - întârzierea.
+
+### V5.4 (05.12.2026) — ecranele v5-01…v5-09
+
+- **Serverul, completări pentru ecrane**:
+  - `CustomerTerms.InvoiceSplitDays` (decadele) se citește și se salvează prin termenii clientului (`usp_CustomerTerms_Get`, `usp_CustomerTerms_Save`); validarea: numere 1–27, separate prin virgulă.
+  - Setările facturării (V5 3.10) au API-ul lor: `GET/PUT /api/sales/invoicing-settings` (`usp_SalesInvoicingSettings_Get`, `_Save`), pe același rând și cu aceeași versiune ca setările generale.
+- **Corecție (02.01, 3.6 regula 2)**: cinci coduri de comportament ale Vânzărilor coincideau cu cele ale Achizițiilor.
+  - Codurile: `DeliveryNote.Manual`, `DeliveryNote.FromOrder`, `CreditNote.FromInvoice`, `CreditNote.FromReturn`, `CreditNote.Discount`.
+  - Efectul: în gazdă, catalogul comportamentelor refuza pornirea. Validarea facturii, generarea din surse și drumul documentului dădeau eroare neprevăzută.
+  - Testele unui singur modul nu prindeau coliziunea.
+  - Corecția: codurile Vânzărilor primesc prefixul `Sales` (`SalesDeliveryNote.Manual`, `SalesCreditNote.Discount` și celelalte).
+  - Seed-ul `04_TransactionTypes.sql` actualizează prin MERGE și tranzacțiile existente.
+  - Testul de arhitectură `Transaction_behavior_codes_are_unique_across_modules` verifică unicitatea pe toate modulele.
+- **Ecranele** (`src/sales/InvoicesPages.tsx`, `InvoicingPages.tsx`, `InvoicingSettingsTab.tsx`, API-ul în `invoicesApi.ts`):
+  - v5-01 `/vanzari/facturi`:
+    - lista cu felul, starea, e-Factura, scadența și restul de încasat;
+    - filtrele;
+    - factura nouă din asistentul de generare (din avize sau comenzi), fără aviz (`FV-MAN`) sau cu livrare (`FV-LIV`, cu gestiunea).
+  - v5-02, v5-04, v5-07 `/vanzari/facturi/:id`:
+    - antetul și liniile cu sursa (avizul, comanda, regularizarea avansului);
+    - rezumatul TVA, scadențele, avizul intern al facturii cu livrare;
+    - validarea, ștergerea ciornei, regularizarea avansurilor (alegerea avansurilor deschise sau toate), drumul documentului.
+  - v5-06 pe fișa facturii, plus `/vanzari/e-factura` cu problemele și termenul:
+    - starea, XML-ul UBL (descărcare, cu erorile locale), trimiterea;
+    - răspunsul ANAF înregistrat manual (după trimitere sau pe factura încărcată);
+    - corecția referinței cumpărătorului și istoricul încercărilor.
+  - v5-03 `/vanzari/facturare-masa`:
+    - previzualizarea până la o dată, cu propunerile, problemele și avizele care așteaptă;
+    - rularea doar pentru gruparea bifată (cele cu probleme nu se bifează implicit), cu validarea automată opțională;
+    - istoricul rulărilor, cu rezultatul pe fiecare grupare.
+  - v5-05 `/vanzari/facturi-avans`: avansurile emise, cele deschise ale clientului și emiterea unui avans (clientul sau comanda, suma cu TVA, data încasării, cota).
+  - v5-08 `/vanzari/facturare-recurenta`:
+    - lista planurilor, cu facturarea planurilor scadente;
+    - formularul planului, cu liniile pe articol sau text cu UM, valabilitate și `{perioada}`;
+    - fișa planului: calendarul, facturile, indexările; activarea, suspendarea cu motiv, indexarea, închiderea, ștergerea ciornei.
+  - v5-09 Configurare › Vânzări · Facturare (`/admin/config/vanzari-facturare`): setările V5 3.10, iar în termenii clientului câmpul „Facturare intermediară”.
+  - Meniul Vânzări: Facturi, Facturare în masă, Facturi de avans, Facturare recurentă, e-Factura emise.
+- **Amânate**: regulile e-Factura și șabloanele de scadență din v5-09 (tabelul `EInvoiceScopeRule` e amânat din V5.3; șabloanele de scadență nu au încă API de administrare); încasarea numerar și tipărirea din v5-07 (Trezorerie, șablonul PDF); corecția liniilor în XML din ecran.
+- **Teste**:
+  - `invoicing.test.ts` (vitest): acțiunile facturii pe stări, rezumatul TVA, decadele, orele, formularul setărilor, propunerile rulabile, termenul, factura manuală, planul.
+  - `e2e/sales-invoicing.spec.ts` (Playwright):
+    - setările facturării și decadele clientului;
+    - avansul emis, validat, trimis, respins de ANAF cu mesajul, apoi deschis la client și filtrat în listă;
+    - planul recurent activat și facturat, cu linia „Mentenanță” pe perioadă;
+    - previzualizarea facturării în masă și lista e-Factura.
+  - `SalesBehaviorTests` (codurile noi), `ModuleBoundaryTests` (unicitatea codurilor).

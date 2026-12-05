@@ -102,8 +102,8 @@ Comportamentele sunt scrise în cod (`ITransactionBehavior`, Nucleu §3.6.5) și
 | `PF-CV` | Proformă din comandă | `SalesProforma` | `Proforma.FromOrder` | Generată | **`SalesOrder`** (confirmată) | `PROFORMA` (informativ) | — | — (informativ) |
 | `PF-OV` | Proformă din ofertă | `SalesProforma` | `Proforma.FromQuote` | Generată | **`SalesQuote`** (trimisă sau acceptată) | `PROFORMA` (informativ) | — | — (informativ) |
 | `DL-CV` | Dispoziție de livrare din comenzi | `DeliveryOrder` | `DeliveryOrder.FromOrders` | Generată | **`SalesOrder`** (confirmată, fără `CreditHold`) | `PREPARE` | Rezervarea devine specifică pe lot (S5) | 0 |
-| `AV-MAN` | Aviz fără comandă | `SalesDeliveryNote` | `DeliveryNote.Manual` | Manuală | — | — | Ieșire | — |
-| `AV-CV` | Aviz din comanda clientului | `SalesDeliveryNote` | `DeliveryNote.FromOrder` | Generată | **`SalesOrder`** (confirmată, fără `CreditHold`) | `DELIVER` | Ieșire, consumă rezervarea | permisă (setare 3.9) |
+| `AV-MAN` | Aviz fără comandă | `SalesDeliveryNote` | `SalesDeliveryNote.Manual` | Manuală | — | — | Ieșire | — |
+| `AV-CV` | Aviz din comanda clientului | `SalesDeliveryNote` | `SalesDeliveryNote.FromOrder` | Generată | **`SalesOrder`** (confirmată, fără `CreditHold`) | `DELIVER` | Ieșire, consumă rezervarea | permisă (setare 3.9) |
 | `AV-DL` | Aviz din dispoziția de livrare | `SalesDeliveryNote` | `DeliveryNote.FromDeliveryOrder` | Generată | **`DeliveryOrder`** (pregătită); comanda, prin legătura dispoziției | `DELIVER` | Ieșire, pe loturile pregătite | 0 |
 | `AV-CSG` | Aviz de consignație (marfa rămâne a noastră la client) | `SalesDeliveryNote` | `DeliveryNote.Consignment` | Manuală sau din comandă | `SalesOrder` (opțional) | `DELIVER` | Transfer în gestiunea „la client” (Stocuri S1, tip „La terți”) | 0 |
 | `AV-STO` | Stornare aviz nefacturat | `SalesDeliveryNote` | `DeliveryNote.Reversal` | Generată | **`SalesDeliveryNote`** (validat) | `REVERSE` | Intrare, la costul ieșirii inițiale | interzisă |
@@ -117,9 +117,9 @@ Comportamentele sunt scrise în cod (`ITransactionBehavior`, Nucleu §3.6.5) și
 | `RC-AV` | Retur de la client din aviz | `CustomerReturn` | `Return.FromDeliveryNote` | Generată | **`SalesDeliveryNote`** (validat, inclusiv avizul intern al unei facturi cu livrare) | `RETURN` | Intrare, la costul ieșirii inițiale | interzisă |
 | `RC-MAN` | Retur de la client fără document sursă | `CustomerReturn` | `Return.Manual` | Manuală (drept `Sales.Return.WithoutSource`) | — | — | Intrare, la costul curent (S3) | — |
 | `RC-SGR` | Retur de ambalaje SGR goale | `CustomerReturn` | `Return.Deposit` | Manuală | — (verificat față de ambalajele SGR livrate clientului, V6 §3.7) | — | Intrare în gestiunea de ambalaje SGR | — |
-| `FS-FV` | Storno din factura de vânzare | `SalesCreditNote` | `CreditNote.FromInvoice` | Generată | **`SalesInvoice`** (validată) | `CREDIT` | — | interzisă |
-| `FS-RC` | Factură de stornare pentru un retur | `SalesCreditNote` | `CreditNote.FromReturn` | Generată | **`CustomerReturn`** (validat); factura inițială, prin legături | `CREDIT` | — | interzisă |
-| `FS-RED` | Reducere comercială ulterioară (rabat, bonus de volum, fără retur) | `SalesCreditNote` | `CreditNote.Discount` | Manuală | `SalesInvoice` (opțional, pe antet); decontul de rabat (V6, opțional) | — | — | — |
+| `FS-FV` | Storno din factura de vânzare | `SalesCreditNote` | `SalesCreditNote.FromInvoice` | Generată | **`SalesInvoice`** (validată) | `CREDIT` | — | interzisă |
+| `FS-RC` | Factură de stornare pentru un retur | `SalesCreditNote` | `SalesCreditNote.FromReturn` | Generată | **`CustomerReturn`** (validat); factura inițială, prin legături | `CREDIT` | — | interzisă |
+| `FS-RED` | Reducere comercială ulterioară (rabat, bonus de volum, fără retur) | `SalesCreditNote` | `SalesCreditNote.Discount` | Manuală | `SalesInvoice` (opțional, pe antet); decontul de rabat (V6, opțional) | — | — | — |
 
 Note la tabel:
 

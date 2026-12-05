@@ -19,8 +19,8 @@ INSERT INTO @Types (Code, Name, DocumentType, Behavior, Mode, ConsumptionGroup, 
     (N'PF-CV',  N'Proformă din comandă',                                     'Sales.Proforma',       'Proforma.FromOrder',               2, 'PROFORMA', 0, 0, 0, 10),
     (N'PF-OV',  N'Proformă din ofertă',                                      'Sales.Proforma',       'Proforma.FromQuote',               2, 'PROFORMA', 0, 0, 0, 20),
     (N'DL-CV',  N'Dispoziție de livrare din comenzi',                        'Sales.DeliveryOrder',  'DeliveryOrder.FromOrders',         2, 'PREPARE',  1, 0, 0, 10),
-    (N'AV-MAN', N'Aviz fără comandă',                                        'Sales.DeliveryNote',   'DeliveryNote.Manual',              1, NULL,       1, 1, 0, 40),
-    (N'AV-CV',  N'Aviz din comanda clientului',                              'Sales.DeliveryNote',   'DeliveryNote.FromOrder',           2, 'DELIVER',  1, 0, 0, 10),
+    (N'AV-MAN', N'Aviz fără comandă',                                        'Sales.DeliveryNote',   'SalesDeliveryNote.Manual',              1, NULL,       1, 1, 0, 40),
+    (N'AV-CV',  N'Aviz din comanda clientului',                              'Sales.DeliveryNote',   'SalesDeliveryNote.FromOrder',           2, 'DELIVER',  1, 0, 0, 10),
     (N'AV-DL',  N'Aviz din dispoziția de livrare',                           'Sales.DeliveryNote',   'DeliveryNote.FromDeliveryOrder',   2, 'DELIVER',  1, 0, 0, 20),
     (N'AV-CSG', N'Aviz de consignație',                                      'Sales.DeliveryNote',   'DeliveryNote.Consignment',         2, 'DELIVER',  1, 1, 0, 30),
     (N'AV-STO', N'Stornare aviz nefacturat',                                 'Sales.DeliveryNote',   'DeliveryNote.Reversal',            2, 'REVERSE',  1, 0, 0, 50),
@@ -34,9 +34,9 @@ INSERT INTO @Types (Code, Name, DocumentType, Behavior, Mode, ConsumptionGroup, 
     (N'RC-AV',  N'Retur de la client din aviz',                              'Sales.CustomerReturn', 'Return.FromDeliveryNote',          2, 'RETURN',   1, 0, 0, 10),
     (N'RC-MAN', N'Retur de la client fără document sursă',                   'Sales.CustomerReturn', 'Return.Manual',                    1, NULL,       1, 1, 0, 20),
     (N'RC-SGR', N'Retur de ambalaje SGR goale',                              'Sales.CustomerReturn', 'Return.Deposit',                   1, NULL,       1, 1, 0, 30),
-    (N'FS-FV',  N'Storno din factura de vânzare',                            'Sales.CreditNote',     'CreditNote.FromInvoice',           2, 'CREDIT',   1, 0, 1, 10),
-    (N'FS-RC',  N'Factură de stornare pentru un retur',                      'Sales.CreditNote',     'CreditNote.FromReturn',            2, 'CREDIT',   1, 0, 1, 20),
-    (N'FS-RED', N'Reducere comercială ulterioară (rabat, bonus de volum)',   'Sales.CreditNote',     'CreditNote.Discount',              1, NULL,       1, 1, 1, 30);
+    (N'FS-FV',  N'Storno din factura de vânzare',                            'Sales.CreditNote',     'SalesCreditNote.FromInvoice',           2, 'CREDIT',   1, 0, 1, 10),
+    (N'FS-RC',  N'Factură de stornare pentru un retur',                      'Sales.CreditNote',     'SalesCreditNote.FromReturn',            2, 'CREDIT',   1, 0, 1, 20),
+    (N'FS-RED', N'Reducere comercială ulterioară (rabat, bonus de volum)',   'Sales.CreditNote',     'SalesCreditNote.Discount',              1, NULL,       1, 1, 1, 30);
 
 MERGE core.TransactionType AS target
 USING @Types AS source

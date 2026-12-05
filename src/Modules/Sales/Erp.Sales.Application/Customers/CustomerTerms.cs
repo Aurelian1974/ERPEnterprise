@@ -18,7 +18,7 @@ public sealed record CustomerTermsDetail(int PartnerId, string PartnerName, stri
     int? DefaultOrderTransactionTypeId, int? DefaultDeliveryTransactionTypeId, int? DefaultInvoiceTransactionTypeId, int? ReturnPolicyId,
     bool? EmailOnValidation, string? InvoiceEmail, bool IsBlocked, string? BlockReason, string? Notes, byte[]? RowVersion, int? GroupPriceListId,
     short EffectivePaymentTermDays, int? EffectivePaymentMethodId, CreditCheckMode EffectiveCreditCheckMode, short EffectiveOverdueBlockDays,
-    short MaxPaymentTermDays);
+    short MaxPaymentTermDays, string? InvoiceSplitDays = null);
 
 /// <summary>Un client din lista conditiilor salvate in firma.</summary>
 public sealed record CustomerTermsListItem(int PartnerId, string PartnerCode, string PartnerName, string? FiscalCode, int CustomerGroupId, string CustomerGroupName,
@@ -57,7 +57,8 @@ public sealed record SaveCustomerTerms(int PartnerId, int CustomerGroupId, int? 
     bool PrintCustomerNames, bool PrintValuesOnDeliveryNote, bool AllowPartialDelivery, byte ReservationPriority, decimal? RequiredAdvancePct,
     byte? ConsignmentReportFrequency, string? Incoterm, string? IncotermPlace, string? TransportModeCode, string? TransactionNatureCode,
     int? DefaultQuoteTransactionTypeId, int? DefaultOrderTransactionTypeId, int? DefaultDeliveryTransactionTypeId, int? DefaultInvoiceTransactionTypeId,
-    bool? EmailOnValidation, string? InvoiceEmail, bool IsBlocked, string? BlockReason, string? Notes, byte[]? RowVersion) : ICommand<SalesSavedWithWarnings>;
+    bool? EmailOnValidation, string? InvoiceEmail, bool IsBlocked, string? BlockReason, string? Notes, byte[]? RowVersion, string? InvoiceSplitDays = null)
+    : ICommand<SalesSavedWithWarnings>;
 
 internal sealed class SaveCustomerTermsValidator : AbstractValidator<SaveCustomerTerms>
 {
@@ -73,6 +74,10 @@ internal sealed class SaveCustomerTermsValidator : AbstractValidator<SaveCustome
         RuleFor(x => x.OverdueBlockDays).GreaterThanOrEqualTo((short)0).When(x => x.OverdueBlockDays is not null).WithMessage("Pragul restanțelor nu poate fi negativ.");
         RuleFor(x => x.PayerPartnerId).NotEqual(x => x.PartnerId).When(x => x.PayerPartnerId is not null).WithMessage("Plătitorul este alt client.");
         RuleFor(x => x.InvoiceGrouping).IsInEnum().WithMessage("Alegeți gruparea facturilor.");
+        RuleFor(x => x.InvoiceSplitDays).MaximumLength(20)
+            .Must(v => string.IsNullOrWhiteSpace(v) || v.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries)
+                .All(d => int.TryParse(d, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= 27))
+            .WithMessage("Zilele de împărțire a lunii sunt numere între 1 și 27, separate prin virgulă (de exemplu 10,20).");
         RuleFor(x => x.ReservationPriority).InclusiveBetween((byte)1, (byte)9).WithMessage("Prioritatea rezervărilor este între 1 și 9.");
         RuleFor(x => x.RequiredAdvancePct).InclusiveBetween(0m, 100m).When(x => x.RequiredAdvancePct is not null).WithMessage("Avansul cerut este între 0 și 100%.");
         RuleFor(x => x.ConsignmentReportFrequency).InclusiveBetween((byte)1, (byte)2).When(x => x.ConsignmentReportFrequency is not null)
