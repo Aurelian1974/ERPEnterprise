@@ -14,6 +14,11 @@
     In Docker fiecare parte are containerul ei, deci partile ruleaza in paralel, cate incap in memoria Docker (~2,5 GB pe container,
     cel mult -Parallel). Pe Valeria ruleaza pe rand: bazele ERP_IT_* si joburile sunt pe aceeasi instanta.
     Solutia se compileaza o data, apoi testele ruleaza cu --no-build. Jurnalul fiecarei parti: artifacts/test-sql/<server>/<parte>.log.
+    Partile pornesc de la cea mai lunga la ultima rulare (artifacts/test-sql/<server>/durate.json; o parte noua, prima), ca o parte lunga sa nu
+    ramana la coada; imaginea Docker se descarca o data, inainte de pornirea in paralel.
+
+    Actualizarea din kitul publicat (ReleasedKitUpgradeIntegrationTests): kitul ultimei etichete dinaintea commit-ului curent, din
+    artifacts/ERP-<eticheta>-kit, cu datele demonstrative ale acelei etichete (git show). -PreviousKit da alt kit; fara kit, testul se sare.
 
 .EXAMPLE
     ./build/test-sql.ps1
@@ -35,7 +40,10 @@ param(
     [ValidateSet('Debug', 'Release')]
     [string] $Configuration = 'Debug',
 
-    [switch] $NoBuild
+    [switch] $NoBuild,
+
+    # Folderul kitului publicat anterior (implicit: kitul ultimei etichete dinaintea HEAD, daca exista in artifacts/).
+    [string] $PreviousKit
 )
 
 $ErrorActionPreference = 'Stop'
@@ -73,6 +81,26 @@ $environment = switch ($Server) {
     'valeria' { @{ ERP_TEST_SQL_SERVER = 'Valeria'; ERP_TEST_SQL_IMAGE = $null; ERP_TEST_SQL_COLLATION = $null } }
 }
 
+# Kitul publicat anterior si datele demonstrative ale versiunii lui, pentru testul de actualizare din Setup.
+if (-not $PreviousKit) {
+    $tag = git -C $root describe --tags --abbrev=0 HEAD 2>$null
+    if ($tag -and (git -C $root rev-list -n 1 $tag) -eq (git -C $root rev-parse HEAD)) { $tag = git -C $root describe --tags --abbrev=0 'HEAD^' 2>$null }
+    if ($tag -and (Test-Path (Join-Path $root "artifacts/ERP-$tag-kit/database"))) { $PreviousKit = Join-Path $root "artifacts/ERP-$tag-kit" }
+}
+if ($PreviousKit) {
+    $environment.ERP_TEST_PREVIOUS_KIT = (Resolve-Path $PreviousKit).Path
+    $version = (Get-Content (Join-Path $PreviousKit 'manifest.json') -Raw | ConvertFrom-Json).version
+    $sampleData = Join-Path $root "artifacts/test-sql/sample-data-$version.sql"
+    New-Item -ItemType Directory -Force (Split-Path $sampleData) | Out-Null
+    git -C $root show "${version}:build/dev-sample-data.sql" 2>$null | Set-Content $sampleData -Encoding utf8NoBOM
+    $environment.ERP_TEST_PREVIOUS_SAMPLE_DATA = if ($LASTEXITCODE -eq 0) { $sampleData } else { $null }
+    Write-Host "Actualizarea din kitul $version$(if ($environment.ERP_TEST_PREVIOUS_SAMPLE_DATA) { ', cu datele lui demonstrative' })." -ForegroundColor Cyan
+}
+else {
+    $environment.ERP_TEST_PREVIOUS_KIT = $null
+    $environment.ERP_TEST_PREVIOUS_SAMPLE_DATA = $null
+}
+
 if ($Server -eq 'valeria') {
     $throttle = 1
 }
@@ -94,6 +122,24 @@ if (-not $NoBuild) {
 
 $logs = Join-Path $root "artifacts/test-sql/$Server"
 New-Item -ItemType Directory -Force $logs | Out-Null
+
+# Cea mai lunga parte intai (durata ultimei rulari pe acest server); ordinea din rezumat ramane cea din $projects.
+$order = @($parts.Name)
+$durationsFile = Join-Path $logs 'durate.json'
+$durations = @{}
+if (Test-Path $durationsFile) { (Get-Content $durationsFile -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $durations[$_.Name] = [double]$_.Value } }
+$parts = @($parts | Sort-Object { $durations.ContainsKey($_.Name) ? $durations[$_.Name] : [double]::MaxValue } -Descending)
+
+# Imaginea se descarca o data, nu de fiecare container pornit in paralel.
+if ($environment.ERP_TEST_SQL_IMAGE -or $Server -eq 'ci') {
+    $image = $environment.ERP_TEST_SQL_IMAGE ?? 'mcr.microsoft.com/mssql/server:2022-latest'
+    docker image inspect $image *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Descarc imaginea $image..." -ForegroundColor Cyan
+        docker pull -q $image | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Imaginea $image nu s-a descarcat." }
+    }
+}
 Write-Host "Server $Server, $($parts.Count) parti, $throttle deodata; jurnale in $logs" -ForegroundColor Cyan
 $started = Get-Date
 
@@ -128,7 +174,9 @@ $results = $parts | ForEach-Object -ThrottleLimit $throttle -Parallel {
 
 Write-Host ''
 Write-Host ("Server {0}, {1:N1} min" -f $Server, ((Get-Date) - $started).TotalMinutes) -ForegroundColor Cyan
-foreach ($r in $results | Sort-Object { [array]::IndexOf(@($parts.Name), $_.Name) }) {
+foreach ($r in $results) { $durations[$r.Name] = $r.Minutes }
+$durations | ConvertTo-Json | Set-Content $durationsFile -Encoding utf8NoBOM
+foreach ($r in $results | Sort-Object { [array]::IndexOf($order, $_.Name) }) {
     $ok = $r.Code -eq 0
     Write-Host ("{0,-10} {1,-7} {2,4} teste, {3} picate ({4} min)" -f $r.Name, ($ok ? 'trecut' : 'PICAT'), $r.Total, $r.Failed, $r.Minutes) -ForegroundColor ($ok ? 'Green' : 'Red')
     foreach ($f in $r.Failures) { Write-Host "    $f" -ForegroundColor Red }
