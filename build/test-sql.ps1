@@ -4,8 +4,9 @@
     Testele de integrare SQL (Category=Integration) pe serverul ales, cu rezumat pe proiecte.
 
 .DESCRIPTION
-    -Server dev     (implicit) copia serverului de dezvoltare in Docker: SQL Server 2025 RTM Developer (imaginea cea mai apropiata
-                    de 17.0.1155.3 RTM-GDR de pe Valeria; nu exista imagine RTM-GDR), colatia SQL_Latin1_General_CP1_CS_AS, SQL Agent.
+    -Server dev     (implicit) copia serverului de dezvoltare in Docker: SQL Server 2025 Developer, colatia SQL_Latin1_General_CP1_CS_AS,
+                    SQL Agent. Imaginea e CU11 fixata, nu RTM ca pe Valeria (17.0.1155.3 RTM-GDR): in imaginea RTM schimbarea colatiei
+                    la pornire se blocheaza uneori (dump, login refuzat), iar o imagine RTM-GDR nu exista.
     -Server ci      containerul din CI: SQL Server 2022, SQL_Latin1_General_CP1_CI_AS.
     -Server valeria serverul real al masinii (ERP_TEST_SQL_SERVER=Valeria): la sfarsitul zilei, si din eod.ps1 -SqlTests.
 
@@ -67,7 +68,7 @@ $parts = foreach ($name in $projects.Keys | Where-Object { $_ -in $Project }) {
 }
 
 $environment = switch ($Server) {
-    'dev' { @{ ERP_TEST_SQL_SERVER = $null; ERP_TEST_SQL_IMAGE = 'mcr.microsoft.com/mssql/server:2025-RTM-ubuntu-22.04'; ERP_TEST_SQL_COLLATION = 'SQL_Latin1_General_CP1_CS_AS' } }
+    'dev' { @{ ERP_TEST_SQL_SERVER = $null; ERP_TEST_SQL_IMAGE = 'mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-22.04'; ERP_TEST_SQL_COLLATION = 'SQL_Latin1_General_CP1_CS_AS' } }
     'ci' { @{ ERP_TEST_SQL_SERVER = $null; ERP_TEST_SQL_IMAGE = $null; ERP_TEST_SQL_COLLATION = $null } }
     'valeria' { @{ ERP_TEST_SQL_SERVER = 'Valeria'; ERP_TEST_SQL_IMAGE = $null; ERP_TEST_SQL_COLLATION = $null } }
 }
@@ -107,7 +108,7 @@ $results = $parts | ForEach-Object -ThrottleLimit $throttle -Parallel {
     $log = Join-Path $using:logs "$($part.Name).log"
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $arguments = @('test', '--project', (Join-Path $using:root $part.Project), '-c', $using:Configuration, '--no-build',
-        '--filter-trait', 'Category=Integration') + $part.Filter
+        '--filter-trait', 'Category=Integration', '--timeout', '45m') + $part.Filter
     & dotnet @arguments *> $log
     $code = $LASTEXITCODE
     $text = Get-Content $log -Raw
