@@ -9,6 +9,7 @@ namespace Erp.Sales.Application.BillingPlans;
 
 // Vanzari V5.2 (02.03, V5 3.6, 4.1): planurile de facturare recurenta (seria PR) cu liniile nestocabile, frecventa, ziua si modul facturarii (in avans sau la
 // sfarsitul perioadei), indexarea si validarea automata; facturile FV-REC create zilnic (BillingPlansDue, 06:00), o singura factura pe perioada (52540).
+// V5.7: indexarea dupa IPC (introdus anual) si dupa cursul unei valute, prorata liniilor, PlanFacturareModificat si prognoza facturilor viitoare.
 
 public enum BillingPlanStatus : byte
 {
@@ -27,18 +28,20 @@ public enum BillingFrequency : byte
 }
 
 public sealed record BillingPlanRow(long Id, string? Number, int PartnerId, string PartnerName, string? ContractRef, string CurrencyCode, BillingFrequency Frequency,
-    byte IntervalCount, DateOnly StartDate, DateOnly? EndDate, DateOnly? NextBillingDate, BillingPlanStatus Status, decimal PeriodAmount, bool AutoValidate);
+    byte IntervalCount, DateOnly StartDate, DateOnly? EndDate, DateOnly? NextBillingDate, BillingPlanStatus Status, decimal PeriodAmount, bool AutoValidate, byte Indexation = 0, DateOnly? NextIndexationDate = null, bool IndexationDue = false);
 
 public sealed record BillingPlanHeaderDto(long Id, string? Number, int PartnerId, string PartnerName, string? ContractRef, string CurrencyCode,
     BillingFrequency Frequency, byte IntervalCount, byte BillingDay, byte BillingMode, DateOnly StartDate, DateOnly? EndDate, DateOnly? NextPeriodStart,
     DateOnly? NextBillingDate, DateOnly? LastBilledPeriodEnd, byte Indexation, decimal? IndexationPct, DateOnly? NextIndexationDate, bool AutoValidate,
     short? PaymentTermDays, int? PaymentMethodId, int? CostCenterId, int? ProjectId, string? Notes, string? SuspendReason, BillingPlanStatus Status,
-    DateTime CreatedAt, byte[] RowVersion);
+    DateTime CreatedAt, byte[] RowVersion, string? IndexationCurrency = null, decimal? IndexationBaseRate = null);
 
 public sealed record BillingPlanLineDto(long Id, short LineNo, int? ItemVariantId, string? VariantCode, string? VariantName, string? LineText, int UomId,
     string UomCode, decimal Qty, decimal UnitPrice, int VatRateId, DateOnly? ValidFrom, DateOnly? ValidTo, int? CostCenterId, int? ProjectId);
 
-public sealed record BillingPlanIndexationDto(DateOnly EffectiveFrom, decimal Pct, byte Source, decimal AmountBefore, decimal AmountAfter, DateTime CreatedAt);
+/// <summary>O indexare aplicata. Source: 1 procent fix · 2 IPC · 3 manual · 4 curs. Reference: de unde vine procentul („IPC 2026”, cursurile).</summary>
+public sealed record BillingPlanIndexationDto(DateOnly EffectiveFrom, decimal Pct, byte Source, decimal AmountBefore, decimal AmountAfter, DateTime CreatedAt,
+    string? Reference = null);
 
 public sealed record BillingPlanInvoiceDto(long InvoiceId, string? Number, DateOnly DocDate, DateOnly PeriodFrom, DateOnly PeriodTo, decimal TotalAmount,
     SalesInvoiceStatus Status);
@@ -52,12 +55,12 @@ public sealed record BillingPlanLineInput(long? Id, int? ItemVariantId, string? 
 
 /// <summary>Programarea planului dupa o factura sau o schimbare de stare (ce scrie aplicatia).</summary>
 public sealed record BillingPlanSchedule(BillingPlanStatus Status, DateOnly? NextPeriodStart, DateOnly? NextBillingDate, DateOnly? LastBilledPeriodEnd,
-    DateOnly? NextIndexationDate, string? SuspendReason, DocumentNumber? Number);
+    DateOnly? NextIndexationDate, string? SuspendReason, DocumentNumber? Number, decimal? IndexationBaseRate = null);
 
 /// <summary>Accesul la date al planurilor (sales.usp_BillingPlan_*).</summary>
 public interface IBillingPlanStore
 {
-    Task<IReadOnlyList<BillingPlanRow>> ListAsync(int companyId, BillingPlanStatus? status, int? partnerId, string? search, CancellationToken ct);
+    Task<IReadOnlyList<BillingPlanRow>> ListAsync(int companyId, BillingPlanStatus? status, int? partnerId, string? search, DateOnly onDate, CancellationToken ct);
 
     Task<BillingPlanDetail?> GetAsync(int companyId, long id, CancellationToken ct);
 
@@ -66,14 +69,39 @@ public interface IBillingPlanStore
 
     Task<byte[]> SetScheduleAsync(int companyId, long id, BillingPlanSchedule schedule, byte[]? rowVersion, int userId, CancellationToken ct);
 
-    /// <summary>Indexarea: preturile liniilor × (1 + procent), rotunjite la 4 zecimale, cu randul de istoric.</summary>
-    Task<byte[]> IndexAsync(int companyId, long id, DateOnly effectiveFrom, decimal pct, byte source, int userId, CancellationToken ct);
+    /// <summary>
+    /// Indexarea: preturile liniilor × (1 + procent), rotunjite la 4 zecimale, cu randul de istoric (sursa si referinta procentului). baseRate: cursul de
+    /// referinta nou al planului indexat dupa curs.
+    /// </summary>
+    Task<byte[]> IndexAsync(int companyId, long id, DateOnly effectiveFrom, decimal pct, byte source, string? reference, decimal? baseRate, int userId,
+        CancellationToken ct);
 
     Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct);
 
     /// <summary>Planurile active cu data urmatoare pana la ziua data.</summary>
     Task<IReadOnlyList<long>> DueAsync(int companyId, DateOnly onDate, CancellationToken ct);
+
+    /// <summary>Planurile active cu perioade de facturat, cu liniile si cotele lor (prognoza).</summary>
+    Task<IReadOnlyList<BillingForecastPlan>> ForecastAsync(int companyId, CancellationToken ct);
 }
+
+/// <summary>Indicele preturilor de consum al unui an (INS), in procente: 4,9 = preturile au crescut cu 4,9 %.</summary>
+public sealed record ConsumerPriceIndexDto(short Year, decimal Pct, DateTime ChangedAt);
+
+/// <summary>Indicii preturilor de consum introdusi anual (sales.usp_ConsumerPriceIndex_*); ai instalarii, nu ai firmei.</summary>
+public interface IConsumerPriceIndexStore
+{
+    Task<IReadOnlyList<ConsumerPriceIndexDto>> ListAsync(CancellationToken ct);
+
+    Task<ConsumerPriceIndexDto> SaveAsync(short year, decimal pct, int userId, CancellationToken ct);
+}
+
+/// <summary>Planul activ, cat ii trebuie prognozei: programarea, indexarea cu procent fix, termenul de plata si liniile cu cota de TVA.</summary>
+public sealed record BillingForecastPlan(long Id, string? Number, int PartnerId, string CurrencyCode, BillingFrequency Frequency, byte IntervalCount,
+    byte BillingDay, byte BillingMode, DateOnly? EndDate, DateOnly NextPeriodStart, byte Indexation, decimal? IndexationPct, DateOnly? NextIndexationDate,
+    short PaymentTermDays, IReadOnlyList<BillingForecastLine> Lines);
+
+public sealed record BillingForecastLine(decimal Qty, decimal UnitPrice, decimal VatPercent, DateOnly? ValidFrom, DateOnly? ValidTo);
 
 /// <summary>Calendarul planului (V5 3.6): perioadele consecutive de la data de start, data facturarii fiecareia si textul perioadei.</summary>
 public static class BillingCalendar
@@ -126,6 +154,126 @@ public static class BillingCalendar
     }
 }
 
+/// <summary>
+/// Prorata liniei (V5 3.6): linia valabila doar o parte din perioada (ValidFrom, ValidTo, sfarsitul planului) se factureaza cu pretul × zilele valabile /
+/// zilele perioadei intregi, rotunjit la 4 zecimale; cantitatea ramane. Perioada intreaga are lunile planului, chiar daca planul se incheie in ea.
+/// </summary>
+public static class BillingProrata
+{
+    /// <summary>Partea din perioada in care linia e valabila si fractia ei din perioada intreaga; null cand linia nu atinge perioada.</summary>
+    public static (DateOnly From, DateOnly To, decimal Fraction)? Overlap(DateOnly periodStart, DateOnly periodEnd, int months, DateOnly? validFrom,
+        DateOnly? validTo)
+    {
+        var from = validFrom is { } f && f > periodStart ? f : periodStart;
+        var to = validTo is { } t && t < periodEnd ? t : periodEnd;
+        if (to < from)
+        {
+            return null;
+        }
+
+        var full = periodStart.AddMonths(months).DayNumber - periodStart.DayNumber;
+        var days = to.DayNumber - from.DayNumber + 1;
+        return (from, to, days >= full ? 1m : (decimal)days / full);
+    }
+
+    public static decimal Price(decimal unitPrice, decimal fraction) =>
+        fraction == 1m ? unitPrice : Math.Round(unitPrice * fraction, 4, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>Procentele indexarii (V5 3.6): dupa curs, cat s-a schimbat cursul fata de cel de referinta; dupa IPC, indicele anului dinaintea aniversarii.</summary>
+public static class BillingIndexation
+{
+    public const byte SourceFixed = 1;
+    public const byte SourceCpi = 2;
+    public const byte SourceManual = 3;
+    public const byte SourceRate = 4;
+
+    public static decimal RatePct(decimal baseRate, decimal newRate) =>
+        baseRate <= 0m ? 0m : Math.Round(((newRate / baseRate) - 1m) * 100m, 4, MidpointRounding.AwayFromZero);
+
+    /// <summary>Anul indicelui aplicat la aniversare: anul calendaristic incheiat inaintea ei (INS il publica in ianuarie).</summary>
+    public static short CpiYear(DateOnly anniversary) => (short)(anniversary.Year - 1);
+
+    public static string RateReference(string currency, decimal baseRate, decimal newRate) =>
+        string.Create(CultureInfo.InvariantCulture, $"{currency} {baseRate:0.000000} → {newRate:0.000000}");
+
+    /// <summary>Valoarea fara TVA a unei luni: liniile valabile la inceputul perioadei urmatoare, impartite la lunile perioadei.</summary>
+    public static decimal MonthlyAmount(BillingPlanDetail plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var h = plan.Header;
+        var at = h.NextPeriodStart ?? h.StartDate;
+        var period = plan.Lines.Where(l => (l.ValidFrom is null || l.ValidFrom <= at) && (l.ValidTo is null || l.ValidTo >= at))
+            .Sum(l => InvoiceCalculator.Money(l.Qty * l.UnitPrice));
+        return InvoiceCalculator.Money(period / BillingCalendar.Months(h.Frequency, h.IntervalCount));
+    }
+}
+
+/// <summary>
+/// Prognoza unui plan activ (V5 6): facturile cu data emiterii in interval, de la perioada urmatoare a planului, cu prorata liniilor si indexarea cu procent
+/// fix aplicata la aniversari. Indexarile dupa IPC si dupa curs nu se anticipeaza.
+/// </summary>
+public static class BillingForecast
+{
+    private const int MaxPeriods = 600;
+
+    public static IReadOnlyList<BillingPlanForecastRow> Project(BillingForecastPlan plan, DateOnly from, DateOnly to)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var rows = new List<BillingPlanForecastRow>();
+        var months = BillingCalendar.Months(plan.Frequency, plan.IntervalCount);
+        var prices = plan.Lines.Select(l => l.UnitPrice).ToArray();
+        var (start, anniversary) = (plan.NextPeriodStart, plan.NextIndexationDate);
+        for (var i = 0; i < MaxPeriods && (plan.EndDate is not { } planEnd || start <= planEnd); i++)
+        {
+            var end = BillingCalendar.PeriodEnd(start, months, plan.EndDate);
+            var billing = BillingCalendar.BillingDate(start, end, plan.BillingMode, plan.BillingDay);
+            if (billing > to)
+            {
+                break;
+            }
+
+            if (plan.Indexation == 1 && plan.IndexationPct is { } pct && pct != 0m && anniversary is { } a && a <= start)
+            {
+                for (var n = 0; n < prices.Length; n++)
+                {
+                    prices[n] = Math.Round(prices[n] * (1m + (pct / 100m)), 4, MidpointRounding.AwayFromZero);
+                }
+
+                anniversary = a.AddMonths(12);
+            }
+
+            if (billing >= from)
+            {
+                var (net, vat, any) = (0m, 0m, false);
+                for (var n = 0; n < prices.Length; n++)
+                {
+                    var l = plan.Lines[n];
+                    if (BillingProrata.Overlap(start, end, months, l.ValidFrom, l.ValidTo) is not { } part)
+                    {
+                        continue;
+                    }
+
+                    var lineNet = InvoiceCalculator.Money(l.Qty * BillingProrata.Price(prices[n], part.Fraction));
+                    net += lineNet;
+                    vat += InvoiceCalculator.Money(lineNet * l.VatPercent / 100m);
+                    any = true;
+                }
+
+                if (any)
+                {
+                    rows.Add(new BillingPlanForecastRow(plan.Id, plan.Number, plan.PartnerId, plan.CurrencyCode, start, end, billing, net, net + vat, null,
+                        billing.AddDays(plan.PaymentTermDays)));
+                }
+            }
+
+            start = end.AddDays(1);
+        }
+
+        return rows;
+    }
+}
+
 // ---------- Cereri ----------
 
 [Module(SalesModule.Code)]
@@ -136,13 +284,29 @@ public sealed record GetBillingPlans(BillingPlanStatus? Status = null, int? Part
 [RequiresPermission(SalesPermissions.InvoiceView)]
 public sealed record GetBillingPlan(long Id) : IQuery<BillingPlanDetail>;
 
+/// <summary>Facturile viitoare ale planurilor active, cu data emiterii in interval (prognoza; aceleasi randuri ca IBillingPlanForecast).</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.InvoiceView)]
+public sealed record GetBillingPlanForecast(DateOnly From, DateOnly To) : IQuery<IReadOnlyList<BillingPlanForecastRow>>;
+
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.InvoiceView)]
+public sealed record GetConsumerPriceIndexes : IQuery<IReadOnlyList<ConsumerPriceIndexDto>>;
+
+/// <summary>Indicele preturilor de consum al unui an (INS): se adauga sau se corecteaza; il aplica planurile indexate dupa IPC, la aniversare.</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.BillingPlanManage)]
+[Audited("Sales.ConsumerPriceIndex.Save")]
+public sealed record SaveConsumerPriceIndex(short Year, decimal Pct) : ICommand<ConsumerPriceIndexDto>;
+
 /// <summary>Salveaza planul (ciorna, activ sau suspendat): clientul, contractul, moneda, frecventa, ziua, modul, perioada, indexarea, validarea automata, liniile.</summary>
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.BillingPlanManage)]
 [Audited("Sales.BillingPlan.Save")]
 public sealed record SaveBillingPlan(long? Id, int PartnerId, string? ContractRef, string CurrencyCode, BillingFrequency Frequency, byte IntervalCount,
     byte BillingDay, byte BillingMode, DateOnly StartDate, DateOnly? EndDate, byte Indexation, decimal? IndexationPct, bool AutoValidate, short? PaymentTermDays,
-    int? PaymentMethodId, int? CostCenterId, int? ProjectId, string? Notes, IReadOnlyList<BillingPlanLineInput> Lines, byte[]? RowVersion)
+    int? PaymentMethodId, int? CostCenterId, int? ProjectId, string? Notes, IReadOnlyList<BillingPlanLineInput> Lines, byte[]? RowVersion,
+    string? IndexationCurrency = null)
     : ICommand<SalesDocumentSaved>;
 
 /// <summary>Activeaza ciorna (numarul PR si prima perioada) sau reia planul suspendat (de la prima perioada cu data facturarii de azi incolo).</summary>
@@ -182,7 +346,8 @@ public sealed record BillingPlanInvoiceCreated(long InvoiceId, byte[] RowVersion
 
 /// <summary>
 /// Facturile planului pentru perioadele cu data facturarii pana la ziua data (V5 3.6): cate o ciorna FV-REC pe perioada (52540 la a doua), cu liniile valabile
-/// in perioada si {perioada} inlocuit, datata cu ziua rularii; indexarea cu procent fix la aniversare; planul trece la perioada urmatoare.
+/// in perioada (prorata pentru cele valabile doar o parte din ea) si {perioada} inlocuit, datata cu ziua rularii; indexarea la aniversare (procent fix, IPC
+/// sau curs; fara indice ori curs factura pleaca la pretul vechi si planul ramane de indexat); planul trece la perioada urmatoare.
 /// </summary>
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.BillingPlanManage)]
@@ -199,7 +364,11 @@ public sealed class SaveBillingPlanValidator : AbstractValidator<SaveBillingPlan
         RuleFor(x => x.IntervalCount).InclusiveBetween((byte)1, (byte)60);
         RuleFor(x => x.BillingDay).InclusiveBetween((byte)0, (byte)28).WithMessage("Ziua facturării este între 1 și 28, sau 0 pentru ultima zi a lunii.");
         RuleFor(x => x.BillingMode).InclusiveBetween((byte)1, (byte)2);
-        RuleFor(x => x.Indexation).InclusiveBetween((byte)0, (byte)2).WithMessage("Indexarea este fără, cu procent fix anual sau după IPC.");
+        RuleFor(x => x.Indexation).InclusiveBetween((byte)0, (byte)3).WithMessage("Indexarea este fără, cu procent fix anual, după IPC sau după curs.");
+        RuleFor(x => x.IndexationCurrency).NotEmpty().Length(3).When(x => x.Indexation == 3).WithMessage("Indexarea după curs cere valuta.");
+        RuleFor(x => x).Must(x => !string.Equals(x.IndexationCurrency?.Trim(), x.CurrencyCode?.Trim(), StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(x.IndexationCurrency?.Trim(), "RON", StringComparison.OrdinalIgnoreCase))
+            .When(x => x.Indexation == 3).WithMessage("Valuta indexării e alta decât moneda planului și decât leul.");
         RuleFor(x => x.IndexationPct).NotNull().GreaterThan(-100m).When(x => x.Indexation == 1).WithMessage("Indexarea fixă cere procentul anual.");
         RuleFor(x => x).Must(x => x.EndDate is null || x.EndDate >= x.StartDate).WithMessage("Sfârșitul planului nu poate fi înaintea începutului.");
         RuleFor(x => x.ContractRef).MaximumLength(50);
@@ -229,18 +398,111 @@ public sealed class IndexBillingPlanValidator : AbstractValidator<IndexBillingPl
     public IndexBillingPlanValidator() => RuleFor(x => x.Pct).GreaterThan(-100m).NotEqual(0m).WithMessage("Procentul indexării e nenul și peste -100 %.");
 }
 
+public sealed class SaveConsumerPriceIndexValidator : AbstractValidator<SaveConsumerPriceIndex>
+{
+    public SaveConsumerPriceIndexValidator()
+    {
+        RuleFor(x => x.Year).InclusiveBetween((short)2000, (short)2100).WithMessage("Anul indicelui este între 2000 și 2100.");
+        RuleFor(x => x.Pct).GreaterThan(-100m).LessThan(1000m).WithMessage("Indicele e un procent anual peste -100 %.");
+    }
+}
+
+public sealed class GetBillingPlanForecastValidator : AbstractValidator<GetBillingPlanForecast>
+{
+    public GetBillingPlanForecastValidator() =>
+        RuleFor(x => x).Must(x => x.To >= x.From && x.To.DayNumber - x.From.DayNumber <= 3660).WithMessage("Intervalul prognozei are cel mult 10 ani.");
+}
+
 internal static class BillingPlanErrors
 {
     public static ErpException NotFound() => new(ErpErrorKind.NotFound, "SALES_NOT_FOUND", "Planul de facturare nu există în firmă.");
 
     public static ErpException State(string message) => new(ErpErrorKind.Conflict, "SALES_BILLING_PLAN_STATE", message);
+
+    /// <summary>Codul Nucleului pentru cursul lipsa (IExchangeRateProvider).</summary>
+    public const string RateNotFound = "CORE_EXCHANGE_RATE_NOT_FOUND";
 }
 
-internal sealed class GetBillingPlansHandler(IBillingPlanStore store, ICurrentContext context) : IQueryHandler<GetBillingPlans, IReadOnlyList<BillingPlanRow>>
+/// <summary>PlanFacturareModificat (V5 5.1) in outbox, in tranzactia comenzii: starea si valoarea lunara de dupa schimbare.</summary>
+internal static class BillingPlanEvents
+{
+    public static Task PublishAsync(IOutbox outbox, ICurrentContext context, BillingPlanDetail plan, BillingPlanStatus status, string change, string? number,
+        CancellationToken ct)
+    {
+        var h = plan.Header;
+        return outbox.EnqueueAsync(new PlanFacturareModificat(h.Id, number ?? h.Number, h.PartnerId, (byte)status, h.CurrencyCode,
+            BillingIndexation.MonthlyAmount(plan), change) { CompanyId = context.CompanyId, CorrelationId = context.CorrelationId }, ct);
+    }
+}
+
+internal sealed class GetBillingPlansHandler(IBillingPlanStore store, ICurrentContext context, TimeProvider time) : IQueryHandler<GetBillingPlans, IReadOnlyList<BillingPlanRow>>
 {
     public Task<IReadOnlyList<BillingPlanRow>> Handle(GetBillingPlans request, CancellationToken cancellationToken) =>
         store.ListAsync(context.CompanyId, request.Status, request.PartnerId, string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim(),
-            cancellationToken);
+            SalesDays.Today(time), cancellationToken);
+}
+
+internal sealed class GetBillingPlanForecastHandler(IBillingPlanForecast forecast, ICurrentContext context)
+    : IQueryHandler<GetBillingPlanForecast, IReadOnlyList<BillingPlanForecastRow>>
+{
+    public Task<IReadOnlyList<BillingPlanForecastRow>> Handle(GetBillingPlanForecast request, CancellationToken cancellationToken) =>
+        forecast.GetAsync(context.CompanyId, request.From, request.To, cancellationToken);
+}
+
+internal sealed class GetConsumerPriceIndexesHandler(IConsumerPriceIndexStore store) : IQueryHandler<GetConsumerPriceIndexes, IReadOnlyList<ConsumerPriceIndexDto>>
+{
+    public Task<IReadOnlyList<ConsumerPriceIndexDto>> Handle(GetConsumerPriceIndexes request, CancellationToken cancellationToken) =>
+        store.ListAsync(cancellationToken);
+}
+
+internal sealed class SaveConsumerPriceIndexHandler(IConsumerPriceIndexStore store, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<SaveConsumerPriceIndex, ConsumerPriceIndexDto>
+{
+    public async Task<ConsumerPriceIndexDto> Handle(SaveConsumerPriceIndex request, CancellationToken cancellationToken)
+    {
+        var saved = await store.SaveAsync(request.Year, request.Pct, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Sales.ConsumerPriceIndex", request.Year, new { request.Pct });
+        return saved;
+    }
+}
+
+/// <summary>
+/// Prognoza planurilor active (IBillingPlanForecast, V5 6): proiectia fiecarui plan (BillingForecast) si valoarea in lei la ultimul curs cunoscut al monedei.
+/// </summary>
+public sealed class BillingPlanForecastService(IBillingPlanStore store, IExchangeRateProvider rates, TimeProvider time) : IBillingPlanForecast
+{
+    public async Task<IReadOnlyList<BillingPlanForecastRow>> GetAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var plans = await store.ForecastAsync(companyId, ct).ConfigureAwait(false);
+        var today = SalesDays.Today(time);
+        var perUnit = new Dictionary<string, decimal?>(StringComparer.Ordinal);
+        var rows = new List<BillingPlanForecastRow>();
+        foreach (var plan in plans)
+        {
+            if (!perUnit.TryGetValue(plan.CurrencyCode, out var rate))
+            {
+                rate = await RateAsync(plan.CurrencyCode, today, ct).ConfigureAwait(false);
+                perUnit[plan.CurrencyCode] = rate;
+            }
+
+            rows.AddRange(BillingForecast.Project(plan, from, to)
+                .Select(r => r with { AmountWithVatRon = rate is { } v ? InvoiceCalculator.Money(r.AmountWithVat * v) : null }));
+        }
+
+        return [.. rows.OrderBy(r => r.BillingDate).ThenBy(r => r.BillingPlanId)];
+    }
+
+    private async Task<decimal?> RateAsync(string currency, DateOnly today, CancellationToken ct)
+    {
+        try
+        {
+            return (await rates.GetClosingRateAsync(currency, today, ct).ConfigureAwait(false)).PerUnit;
+        }
+        catch (ErpException ex) when (ex.Code == BillingPlanErrors.RateNotFound)
+        {
+            return null;
+        }
+    }
 }
 
 internal sealed class GetBillingPlanHandler(IBillingPlanStore store, ICurrentContext context) : IQueryHandler<GetBillingPlan, BillingPlanDetail>
@@ -276,6 +538,7 @@ internal sealed class SaveBillingPlanHandler(IBillingPlanStore store, ICurrentCo
         var clean = request with
         {
             CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(), ContractRef = Trim(request.ContractRef), Notes = Trim(request.Notes),
+            IndexationCurrency = request.Indexation == 3 ? request.IndexationCurrency!.Trim().ToUpperInvariant() : null,
             Lines = [.. request.Lines.Select(l => l with { LineText = Trim(l.LineText) })],
         };
         var (planId, rowVersion) = await store.SaveAsync(context.CompanyId, clean, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -286,8 +549,8 @@ internal sealed class SaveBillingPlanHandler(IBillingPlanStore store, ICurrentCo
     private static string? Trim(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
-internal sealed class ActivateBillingPlanHandler(IBillingPlanStore store, INumberSeriesService numbers, ICurrentContext context, IAuditScope audit,
-    TimeProvider time) : ICommandHandler<ActivateBillingPlan, SalesDocumentSaved>
+internal sealed class ActivateBillingPlanHandler(IBillingPlanStore store, INumberSeriesService numbers, IExchangeRateProvider rates, IOutbox outbox,
+    ICurrentContext context, IAuditScope audit, TimeProvider time) : ICommandHandler<ActivateBillingPlan, SalesDocumentSaved>
 {
     public async Task<SalesDocumentSaved> Handle(ActivateBillingPlan request, CancellationToken cancellationToken)
     {
@@ -298,8 +561,16 @@ internal sealed class ActivateBillingPlanHandler(IBillingPlanStore store, INumbe
         {
             var number = await numbers.NextAsync(context.CompanyId, SalesDocumentTypes.BillingPlan, h.StartDate, cancellationToken,
                 choice: new NumberSeriesChoice(UserId: context.UserId)).ConfigureAwait(false);
+            // Indexarea dupa curs porneste de la cursul zilei de inceput a planului (al zilei activarii, cand planul incepe in viitor).
+            decimal? baseRate = null;
+            if (h.Indexation == 3 && h.IndexationCurrency is { } currency)
+            {
+                var today = SalesDays.Today(time);
+                baseRate = (await rates.GetRateAsync(currency, h.StartDate <= today ? h.StartDate : today, cancellationToken).ConfigureAwait(false)).PerUnit;
+            }
+
             schedule = new BillingPlanSchedule(BillingPlanStatus.Active, h.StartDate, BillingCalendar.NextBilling(h, h.StartDate), null,
-                h.Indexation == 0 ? null : h.StartDate.AddMonths(12), null, number);
+                h.Indexation == 0 ? null : h.StartDate.AddMonths(12), null, number, baseRate);
         }
         else if (h.Status == BillingPlanStatus.Suspended)
         {
@@ -321,12 +592,16 @@ internal sealed class ActivateBillingPlanHandler(IBillingPlanStore store, INumbe
         }
 
         var rowVersion = await store.SetScheduleAsync(context.CompanyId, h.Id, schedule, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
+        var active = plan with { Header = h with { NextPeriodStart = schedule.NextPeriodStart } };
+        await BillingPlanEvents.PublishAsync(outbox, context, active, BillingPlanStatus.Active, PlanFacturareModificat.Activated, schedule.Number?.Formatted,
+            cancellationToken).ConfigureAwait(false);
         audit.Describe("Sales.BillingPlan", h.Id, new { Activated = true, schedule.Number?.Formatted, schedule.NextBillingDate });
         return new SalesDocumentSaved(h.Id, rowVersion, []);
     }
 }
 
-internal sealed class SuspendBillingPlanHandler(IBillingPlanStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<SuspendBillingPlan, SalesDocumentSaved>
+internal sealed class SuspendBillingPlanHandler(IBillingPlanStore store, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<SuspendBillingPlan, SalesDocumentSaved>
 {
     public async Task<SalesDocumentSaved> Handle(SuspendBillingPlan request, CancellationToken cancellationToken)
     {
@@ -340,12 +615,15 @@ internal sealed class SuspendBillingPlanHandler(IBillingPlanStore store, ICurren
         var rowVersion = await store.SetScheduleAsync(context.CompanyId, h.Id, new BillingPlanSchedule(BillingPlanStatus.Suspended, h.NextPeriodStart,
             h.NextBillingDate, h.LastBilledPeriodEnd, h.NextIndexationDate, request.Reason.Trim(), null), request.RowVersion, context.UserId, cancellationToken)
             .ConfigureAwait(false);
+        await BillingPlanEvents.PublishAsync(outbox, context, plan, BillingPlanStatus.Suspended, PlanFacturareModificat.Suspended, null, cancellationToken)
+            .ConfigureAwait(false);
         audit.Describe("Sales.BillingPlan", h.Id, new { Suspended = request.Reason });
         return new SalesDocumentSaved(h.Id, rowVersion, []);
     }
 }
 
-internal sealed class CloseBillingPlanHandler(IBillingPlanStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<CloseBillingPlan, SalesDocumentSaved>
+internal sealed class CloseBillingPlanHandler(IBillingPlanStore store, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<CloseBillingPlan, SalesDocumentSaved>
 {
     public async Task<SalesDocumentSaved> Handle(CloseBillingPlan request, CancellationToken cancellationToken)
     {
@@ -358,12 +636,15 @@ internal sealed class CloseBillingPlanHandler(IBillingPlanStore store, ICurrentC
 
         var rowVersion = await store.SetScheduleAsync(context.CompanyId, h.Id, new BillingPlanSchedule(BillingPlanStatus.Closed, h.NextPeriodStart, null,
             h.LastBilledPeriodEnd, null, h.SuspendReason, null), request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
+        await BillingPlanEvents.PublishAsync(outbox, context, plan, BillingPlanStatus.Closed, PlanFacturareModificat.Closed, null, cancellationToken)
+            .ConfigureAwait(false);
         audit.Describe("Sales.BillingPlan", h.Id, new { Closed = true });
         return new SalesDocumentSaved(h.Id, rowVersion, []);
     }
 }
 
-internal sealed class IndexBillingPlanHandler(IBillingPlanStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<IndexBillingPlan, SalesDocumentSaved>
+internal sealed class IndexBillingPlanHandler(IBillingPlanStore store, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<IndexBillingPlan, SalesDocumentSaved>
 {
     public async Task<SalesDocumentSaved> Handle(IndexBillingPlan request, CancellationToken cancellationToken)
     {
@@ -378,9 +659,16 @@ internal sealed class IndexBillingPlanHandler(IBillingPlanStore store, ICurrentC
             throw new ErpException(ErpErrorKind.Conflict, "SALES_CONCURRENCY_CONFLICT", "Planul a fost schimbat de alt utilizator; reîncărcați datele.");
         }
 
-        var source = plan.Header.Indexation == 2 ? (byte)2 : (byte)3;
-        var rowVersion = await store.IndexAsync(context.CompanyId, request.Id, request.EffectiveFrom, request.Pct, source, context.UserId, cancellationToken)
-            .ConfigureAwait(false);
+        // Procentul introdus de operator e o indexare manuala, orice fel de indexare ar avea planul; cursul de referinta ramane neschimbat.
+        var rowVersion = await store.IndexAsync(context.CompanyId, request.Id, request.EffectiveFrom, request.Pct, BillingIndexation.SourceManual, null, null,
+            context.UserId, cancellationToken).ConfigureAwait(false);
+        if (plan.Header.Status != BillingPlanStatus.Draft)
+        {
+            var indexed = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw BillingPlanErrors.NotFound();
+            await BillingPlanEvents.PublishAsync(outbox, context, indexed, indexed.Header.Status, PlanFacturareModificat.Indexed, null, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         audit.Describe("Sales.BillingPlan", request.Id, new { Indexed = request.Pct, request.EffectiveFrom });
         return new SalesDocumentSaved(request.Id, rowVersion, []);
     }
@@ -403,7 +691,8 @@ internal sealed class DeleteBillingPlanHandler(IBillingPlanStore store, ICurrent
 }
 
 internal sealed class RunBillingPlanHandler(IBillingPlanStore store, IInvoiceStore invoices, InvoiceBuilder builder, ITransactionTypeService transactions,
-    ICurrentContext context, IAuditScope audit) : ICommandHandler<RunBillingPlan, IReadOnlyList<BillingPlanInvoiceCreated>>
+    IConsumerPriceIndexStore indexes, IExchangeRateProvider rates, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<RunBillingPlan, IReadOnlyList<BillingPlanInvoiceCreated>>
 {
     private const int MaxPeriodsPerRun = 36;
 
@@ -428,18 +717,31 @@ internal sealed class RunBillingPlanHandler(IBillingPlanStore store, IInvoiceSto
                 break;
             }
 
-            var months = BillingCalendar.Months(h.Frequency, h.IntervalCount);
-            var end = BillingCalendar.PeriodEnd(start, months, h.EndDate);
-            if (h.Indexation == 1 && h.NextIndexationDate is { } anniversary && anniversary <= start && h.IndexationPct is { } pct && pct != 0m)
+            var end = BillingCalendar.PeriodEnd(start, BillingCalendar.Months(h.Frequency, h.IntervalCount), h.EndDate);
+            if (h.NextIndexationDate is { } anniversary && anniversary <= start
+                && await IndexationStepAsync(h, anniversary, cancellationToken).ConfigureAwait(false) is { } step)
             {
-                rowVersion = await store.IndexAsync(companyId, h.Id, anniversary, pct, 1, context.UserId, cancellationToken).ConfigureAwait(false);
+                if (step.Pct != 0m)
+                {
+                    rowVersion = await store.IndexAsync(companyId, h.Id, anniversary, step.Pct, step.Source, step.Reference, step.BaseRate, context.UserId,
+                        cancellationToken).ConfigureAwait(false);
+                }
+
                 rowVersion = await store.SetScheduleAsync(companyId, h.Id, new BillingPlanSchedule(h.Status, h.NextPeriodStart, h.NextBillingDate,
-                    h.LastBilledPeriodEnd, anniversary.AddMonths(12), h.SuspendReason, null), rowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
+                    h.LastBilledPeriodEnd, anniversary.AddMonths(12), h.SuspendReason, null, step.BaseRate), rowVersion, context.UserId, cancellationToken)
+                    .ConfigureAwait(false);
                 plan = await store.GetAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false) ?? throw BillingPlanErrors.NotFound();
                 h = plan.Header;
+                if (step.Pct != 0m)
+                {
+                    await BillingPlanEvents.PublishAsync(outbox, context, plan, h.Status, PlanFacturareModificat.Indexed, null, cancellationToken)
+                        .ConfigureAwait(false);
+                }
             }
 
-            var lines = plan.Lines.Where(l => (l.ValidFrom is null || l.ValidFrom <= end) && (l.ValidTo is null || l.ValidTo >= start)).ToList();
+            var months = BillingCalendar.Months(h.Frequency, h.IntervalCount);
+            var lines = plan.Lines.Select(l => (Line: l, Part: BillingProrata.Overlap(start, end, months, l.ValidFrom, l.ValidTo)))
+                .Where(x => x.Part is not null).Select(x => new PlanLinePart(x.Line, x.Part!.Value.From, x.Part.Value.To, x.Part.Value.Fraction)).ToList();
             if (lines.Count > 0)
             {
                 created.Add(await InvoiceAsync(plan, lines, transaction, start, end, request.OnDate, cancellationToken).ConfigureAwait(false));
@@ -455,25 +757,64 @@ internal sealed class RunBillingPlanHandler(IBillingPlanStore store, IInvoiceSto
         return created;
     }
 
-    private async Task<BillingPlanInvoiceCreated> InvoiceAsync(BillingPlanDetail plan, IReadOnlyList<BillingPlanLineDto> lines, TransactionTypeDto transaction,
+    /// <summary>Linia planului cu partea din perioada in care e valabila si fractia ei (prorata).</summary>
+    private sealed record PlanLinePart(BillingPlanLineDto Line, DateOnly From, DateOnly To, decimal Fraction);
+
+    /// <summary>Indexarea de aplicat la aniversare; null cand procentul nu e inca cunoscut (indicele anului nu e introdus, cursul lipseste).</summary>
+    private sealed record IndexationStep(decimal Pct, byte Source, string? Reference, decimal? BaseRate);
+
+    private async Task<IndexationStep?> IndexationStepAsync(BillingPlanHeaderDto h, DateOnly anniversary, CancellationToken ct)
+    {
+        switch (h.Indexation)
+        {
+            case 1 when h.IndexationPct is { } pct && pct != 0m:
+                return new IndexationStep(pct, BillingIndexation.SourceFixed, null, null);
+            case 2:
+                var year = BillingIndexation.CpiYear(anniversary);
+                var index = (await indexes.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(i => i.Year == year);
+                return index is null ? null : new IndexationStep(index.Pct, BillingIndexation.SourceCpi, $"IPC {year}", null);
+            case 3 when h.IndexationCurrency is { } currency:
+                decimal rate;
+                try
+                {
+                    rate = (await rates.GetRateAsync(currency, anniversary, ct).ConfigureAwait(false)).PerUnit;
+                }
+                catch (ErpException ex) when (ex.Code == BillingPlanErrors.RateNotFound)
+                {
+                    return null;
+                }
+
+                // Fara curs de referinta (plan activat inainte de indexarea dupa curs, valuta schimbata): cursul aniversarii devine referinta, fara indexare.
+                return h.IndexationBaseRate is { } reference
+                    ? new IndexationStep(BillingIndexation.RatePct(reference, rate), BillingIndexation.SourceRate,
+                        BillingIndexation.RateReference(currency, reference, rate), rate)
+                    : new IndexationStep(0m, BillingIndexation.SourceRate, null, rate);
+            default:
+                return null;
+        }
+    }
+
+    private async Task<BillingPlanInvoiceCreated> InvoiceAsync(BillingPlanDetail plan, IReadOnlyList<PlanLinePart> parts, TransactionTypeDto transaction,
         DateOnly start, DateOnly end, DateOnly docDate, CancellationToken ct)
     {
         var h = plan.Header;
-        var ctx = await invoices.GetContextAsync(context.CompanyId, h.PartnerId, docDate, [.. lines.Where(l => l.ItemVariantId is not null).Select(l => l.ItemVariantId!.Value)],
-            null, ct).ConfigureAwait(false);
+        var ctx = await invoices.GetContextAsync(context.CompanyId, h.PartnerId, docDate,
+            [.. parts.Where(p => p.Line.ItemVariantId is not null).Select(p => p.Line.ItemVariantId!.Value)], null, ct).ConfigureAwait(false);
         if (ctx.Items.FirstOrDefault(i => i.IsStockable) is { } stock)
         {
             throw new ErpException(ErpErrorKind.Validation, "SALES_BILLING_PLAN_STOCK_ITEM", $"Planul {h.Number} are articolul stocabil {stock.ItemVariantId}.");
         }
 
         var invoiceLines = new List<InvoiceLineSave>();
-        foreach (var l in lines)
+        foreach (var part in parts)
         {
+            var l = part.Line;
             var rate = ctx.VatRates.FirstOrDefault(r => r.Id == l.VatRateId) ?? throw SalesErrors.InvalidReference($"Linia {l.LineNo} a planului are o cotă necunoscută.");
-            var net = InvoiceCalculator.Money(l.Qty * l.UnitPrice);
-            invoiceLines.Add(new InvoiceLineSave(0, SalesInvoiceLineSource.BillingPlan, null, null, l.ItemVariantId, BillingCalendar.LineText(l.LineText, start, end),
-                l.UomId, l.Qty, l.Qty, null, l.UnitPrice, 0m, rate.Id, rate.Percent, "S", null, net, InvoiceCalculator.Money(net * rate.Percent / 100m), 0m, 0m,
-                null, null, null, null, null, null, BillingPlanLineId: l.Id));
+            var price = BillingProrata.Price(l.UnitPrice, part.Fraction);
+            var net = InvoiceCalculator.Money(l.Qty * price);
+            invoiceLines.Add(new InvoiceLineSave(0, SalesInvoiceLineSource.BillingPlan, null, null, l.ItemVariantId,
+                BillingCalendar.LineText(l.LineText, part.From, part.To), l.UomId, l.Qty, l.Qty, null, price, 0m, rate.Id, rate.Percent, "S", null, net,
+                InvoiceCalculator.Money(net * rate.Percent / 100m), 0m, 0m, null, null, null, null, null, null, BillingPlanLineId: l.Id));
         }
 
         var draft = new InvoiceDraft(null, transaction, SalesInvoiceKind.Recurring, docDate, h.PartnerId, h.CurrencyCode, h.PaymentTermDays, h.PaymentMethodId, null,

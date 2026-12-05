@@ -10,12 +10,13 @@ CREATE OR ALTER PROCEDURE sales.usp_BillingPlan_SetSchedule
     @Number              nvarchar(30) = NULL,
     @Prefix              nvarchar(20) = NULL,
     @Year                smallint = NULL,
+    @IndexationBaseRate  decimal(19,6) = NULL,
     @RowVersion          binary(8) = NULL,
     @UserId              int
 AS
 BEGIN
     -- Starea si programarea planului (02.03, V5 3.6): activarea (cu numarul din seria PR), suspendarea cu motiv, reluarea, incheierea, trecerea la perioada
-    -- urmatoare dupa o factura. Fara @RowVersion (rularea planului, in tranzactia ei) nu se verifica versiunea. Lipsa (52020); versiune diferita (52017).
+    -- urmatoare dupa o factura; @IndexationBaseRate (cursul de referinta al indexarii dupa curs) se schimba doar cand e dat. Fara @RowVersion (rularea planului, in tranzactia ei) nu se verifica versiunea. Lipsa (52020); versiune diferita (52017).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
@@ -39,7 +40,7 @@ BEGIN
     UPDATE sales.BillingPlan
     SET [Status] = @Status, NextPeriodStart = @NextPeriodStart, NextBillingDate = @NextBillingDate, LastBilledPeriodEnd = @LastBilledPeriodEnd,
         NextIndexationDate = @NextIndexationDate, SuspendReason = @SuspendReason, Number = ISNULL(@Number, Number),
-        NumberSeriesId = ISNULL(@SeriesId, NumberSeriesId), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        NumberSeriesId = ISNULL(@SeriesId, NumberSeriesId), IndexationBaseRate = ISNULL(@IndexationBaseRate, IndexationBaseRate), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @Id;
     COMMIT;
     SELECT RowVersion FROM sales.BillingPlan WHERE Id = @Id;

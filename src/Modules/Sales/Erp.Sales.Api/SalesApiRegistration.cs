@@ -473,6 +473,14 @@ public static class SalesApiRegistration
         sales.MapGet("/billing-plans", (BillingPlanStatus? status, int? partnerId, string? search, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetBillingPlans(status, partnerId, search), ct))
             .WithName("GetBillingPlans").Produces<IReadOnlyList<BillingPlanRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/billing-plans/forecast", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetBillingPlanForecast(from, to), ct))
+            .WithName("GetBillingPlanForecast").Produces<IReadOnlyList<BillingPlanForecastRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/consumer-price-indexes", (ISender sender, CancellationToken ct) => sender.Send(new GetConsumerPriceIndexes(), ct))
+            .WithName("GetConsumerPriceIndexes").Produces<IReadOnlyList<ConsumerPriceIndexDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPut("/consumer-price-indexes/{year:int}", (short year, SaveConsumerPriceIndex body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Year = year }, ct))
+            .WithName("SaveConsumerPriceIndex").Saves<ConsumerPriceIndexDto>();
         sales.MapGet("/billing-plans/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetBillingPlan(id), ct))
             .WithName("GetBillingPlan").Produces<BillingPlanDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapPost("/billing-plans", (SaveBillingPlan body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))

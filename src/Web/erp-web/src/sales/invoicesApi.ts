@@ -94,6 +94,8 @@ export const invoiceKeys = {
   run: (id: number) => ['sales', 'docs', 'mass-run', id] as const,
   plans: (filter: PlanFilter) => ['sales', 'docs', 'billing-plans', filter] as const,
   plan: (id: number) => ['sales', 'docs', 'billing-plan', id] as const,
+  planForecast: (from: string, to: string) => ['sales', 'docs', 'billing-plan-forecast', from, to] as const,
+  priceIndexes: ['sales', 'docs', 'consumer-price-indexes'] as const,
   issues: ['sales', 'docs', 'e-invoice-issues'] as const,
   settings: ['sales', 'docs', 'invoicing-settings'] as const,
   scopeRules: ['sales', 'docs', 'e-invoice-scope-rules'] as const,
@@ -174,6 +176,23 @@ export function useBillingPlan(id: number | undefined) {
   });
 }
 
+/** Facturile viitoare ale planurilor active, cu data emiterii in interval (prorata si indexarea fixa aplicate). */
+export function useBillingPlanForecast(from: string, to: string) {
+  return useQuery({
+    queryKey: invoiceKeys.planForecast(from, to),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/billing-plans/forecast', { params: { query: { from, to } }, signal })),
+  });
+}
+
+/** Indicii preturilor de consum (INS) introdusi anual; ii aplica planurile indexate dupa IPC. */
+export function useConsumerPriceIndexes() {
+  return useQuery({
+    queryKey: invoiceKeys.priceIndexes,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/consumer-price-indexes', { signal })),
+  });
+}
+
 export function useEInvoiceIssues() {
   return useQuery({ queryKey: invoiceKeys.issues, queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/e-invoice/issues', { signal })) });
 }
@@ -242,6 +261,9 @@ export const invoicesApi = {
   },
   async indexPlan(id: number, pct: number, effectiveFrom: string, rowVersion: string) {
     return unwrap(await api.POST('/api/sales/billing-plans/{id}/index', { ...byId(id), body: { id, pct, effectiveFrom, rowVersion } }));
+  },
+  async savePriceIndex(year: number, pct: number) {
+    return unwrap(await api.PUT('/api/sales/consumer-price-indexes/{year}', { params: { path: { year } }, body: { year, pct } }));
   },
   async runDue(onDate: string | null) {
     return unwrap(await api.POST('/api/sales/billing-plans/run-due', { body: { onDate } }));

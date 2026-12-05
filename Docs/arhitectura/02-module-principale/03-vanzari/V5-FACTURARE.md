@@ -987,3 +987,31 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
     - clientul care a oprit emailul, lipsa adresei și setarea firmei oprită;
     - PDF-ul în XML-ul trimis.
   - Frontend: `invoiceSending.test.ts` și scenariul nou din `e2e/sales-invoicing.spec.ts`.
+
+### V5.7 (05.12.2026) — Planurile recurente: indexarea după curs și IPC, prorata, `PlanFacturareModificat`, prognoza
+
+- **Schema** (migrarea `2026.12.151`):
+  - `sales.BillingPlan` primește `IndexationCurrency` și `IndexationBaseRate` (cursul de referință al ultimei indexări); `Indexation` acceptă `3` (curs), care cere valuta.
+  - `sales.BillingPlanIndexation` primește `Reference` (de unde vine procentul) și sursa `4` (curs). Sursele: 1 procent fix, 2 IPC, 3 manual, 4 curs.
+  - `sales.ConsumerPriceIndex` (`Year` unic, `Pct`): indicele anual al prețurilor de consum, al instalării, nu al firmei.
+- **Indexarea automată**, la aniversarea planului, în rularea care facturează perioada (`RunBillingPlanHandler`):
+  - Procent fix: ca până acum.
+  - IPC: se aplică indicele anului dinaintea aniversării (`IPC 2026` la aniversarea din 2027). Fără indice introdus, factura pleacă la prețul vechi și planul rămâne „De indexat”.
+  - Curs: procentul este variația cursului valutei față de cursul de referință, în ambele sensuri; după indexare, cursul zilei devine referința. Referința inițială este cursul zilei de început a planului (cursul de azi pentru planul care începe în viitor), stabilit la activare. Fără curs la aniversare, planul rămâne „De indexat”.
+  - Valuta de indexare diferă de moneda planului și de leu (`sales.bp.err.indexationCurrency` în ecran, validator pe server).
+  - Indexarea din fișă (`IndexBillingPlan`) are mereu sursa manuală.
+- **Indicii**: `GET /api/sales/consumer-price-indexes`, `PUT /api/sales/consumer-price-indexes/{year}` (`usp_ConsumerPriceIndex_List`, `_Save`, adăugare sau corecție pe an).
+- **Prorata** (`BillingProrata`):
+  - Linia valabilă doar o parte din perioadă și perioada tăiată de sfârșitul planului se facturează cu zilele lor calendaristice raportate la perioada întreagă.
+  - Fracția se aplică prețului, rotunjit la 4 zecimale; cantitatea rămâne. Textul `{perioada}` al liniei arată sub-perioada facturată.
+  - Linia din afara perioadei nu se facturează.
+- **`PlanFacturareModificat`** (`Erp.Sales.Contracts`): publicat prin outbox, în tranzacția comenzii, la activare, suspendare, indexare și închidere (`Change` = `Activated`, `Suspended`, `Indexed`, `Closed`), cu numărul, clientul, starea, moneda și valoarea lunară a planului.
+- **Prognoza** (`IBillingPlanForecast`, `GET /api/sales/billing-plans/forecast?from&to`, `usp_BillingPlan_Forecast`):
+  - Facturile viitoare ale planurilor active în interval: perioada, data facturării, valoarea fără și cu TVA, valoarea în lei la cursul de azi (lipsă fără curs) și data așteptată a încasării (termenul de plată al planului).
+  - Aplică prorata și indexarea cu procent fix; nu anticipează IPC-ul și cursul.
+  - Rândul se numește `BillingPlanForecastRow`.
+- **Ecranul** (v5-08): filtrul și pastila „De indexat” în listă, secțiunile „Facturi următoare” și „Indicele prețurilor de consum”, opțiunea „după curs” cu valuta în formular, valuta, cursul de referință, sursa și referința indexărilor în fișă.
+- **Teste**:
+  - Unitare: `BillingPlanV57Tests` (prorata, procentele, anul IPC, prognoza, valoarea lunară).
+  - SQL: `BillingPlanV57IntegrationTests` (IPC cu și fără indice, cursul, prorata liniilor și a ultimei perioade, evenimentele și prognoza).
+  - Frontend: `invoicing.test.ts`.

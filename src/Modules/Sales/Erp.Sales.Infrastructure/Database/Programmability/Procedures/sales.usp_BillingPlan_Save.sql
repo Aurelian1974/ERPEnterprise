@@ -8,7 +8,7 @@ AS
 BEGIN
     -- Planul de facturare (02.03, V5 3.6): antetul si liniile (dupa Id: cele noi se adauga, cele date se actualizeaza, cele scoase se sterg sau, daca au
     -- fost deja facturate, se incheie la ultima perioada facturata). Doar articole nestocabile sau servicii (52541); UM-ul liniei de articol, implicit cel de
-    -- baza. Planul incheiat nu se modifica. Lipsa (52020); versiune diferita (52017). Intoarce Id-ul si versiunea.
+    -- baza. Indexarea dupa curs (3) tine valuta; schimbarea ei sterge cursul de referinta. Planul incheiat nu se modifica. Lipsa (52020); versiune diferita (52017). Intoarce Id-ul si versiunea.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     DECLARE @Id bigint = JSON_VALUE(@Header, '$.Id');
@@ -44,11 +44,12 @@ BEGIN
     IF @Id IS NULL
     BEGIN
         INSERT INTO sales.BillingPlan (CompanyId, PartnerId, ContractRef, CurrencyCode, Frequency, IntervalCount, BillingDay, BillingMode, StartDate, EndDate,
-            Indexation, IndexationPct, AutoValidate, PaymentTermDays, PaymentMethodId, CostCenterId, ProjectId, Notes, CreatedBy)
+            Indexation, IndexationPct, IndexationCurrency, AutoValidate, PaymentTermDays, PaymentMethodId, CostCenterId, ProjectId, Notes, CreatedBy)
         SELECT @CompanyId, h.PartnerId, h.ContractRef, h.CurrencyCode, h.Frequency, h.IntervalCount, h.BillingDay, h.BillingMode, h.StartDate, h.EndDate,
-            h.Indexation, h.IndexationPct, h.AutoValidate, h.PaymentTermDays, h.PaymentMethodId, h.CostCenterId, h.ProjectId, h.Notes, @UserId
+            h.Indexation, h.IndexationPct, CASE WHEN h.Indexation = 3 THEN h.IndexationCurrency END, h.AutoValidate, h.PaymentTermDays, h.PaymentMethodId,
+            h.CostCenterId, h.ProjectId, h.Notes, @UserId
         FROM OPENJSON(@Header) WITH (PartnerId int, ContractRef nvarchar(50), CurrencyCode char(3), Frequency tinyint, IntervalCount tinyint, BillingDay tinyint,
-            BillingMode tinyint, StartDate date, EndDate date, Indexation tinyint, IndexationPct decimal(9,4), AutoValidate bit, PaymentTermDays smallint,
+            BillingMode tinyint, StartDate date, EndDate date, Indexation tinyint, IndexationPct decimal(9,4), IndexationCurrency char(3), AutoValidate bit, PaymentTermDays smallint,
             PaymentMethodId int, CostCenterId int, ProjectId int, Notes nvarchar(500)) AS h;
         SET @Id = SCOPE_IDENTITY();
     END
@@ -56,12 +57,14 @@ BEGIN
     BEGIN
         UPDATE b SET PartnerId = h.PartnerId, ContractRef = h.ContractRef, CurrencyCode = h.CurrencyCode, Frequency = h.Frequency,
             IntervalCount = h.IntervalCount, BillingDay = h.BillingDay, BillingMode = h.BillingMode, StartDate = h.StartDate, EndDate = h.EndDate,
-            Indexation = h.Indexation, IndexationPct = h.IndexationPct, AutoValidate = h.AutoValidate, PaymentTermDays = h.PaymentTermDays,
+            Indexation = h.Indexation, IndexationPct = h.IndexationPct, IndexationCurrency = CASE WHEN h.Indexation = 3 THEN h.IndexationCurrency END,
+            IndexationBaseRate = CASE WHEN h.Indexation = 3 AND b.IndexationCurrency = h.IndexationCurrency THEN b.IndexationBaseRate END,
+            AutoValidate = h.AutoValidate, PaymentTermDays = h.PaymentTermDays,
             PaymentMethodId = h.PaymentMethodId, CostCenterId = h.CostCenterId, ProjectId = h.ProjectId, Notes = h.Notes,
             ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         FROM sales.BillingPlan AS b
         CROSS JOIN OPENJSON(@Header) WITH (PartnerId int, ContractRef nvarchar(50), CurrencyCode char(3), Frequency tinyint, IntervalCount tinyint,
-            BillingDay tinyint, BillingMode tinyint, StartDate date, EndDate date, Indexation tinyint, IndexationPct decimal(9,4), AutoValidate bit,
+            BillingDay tinyint, BillingMode tinyint, StartDate date, EndDate date, Indexation tinyint, IndexationPct decimal(9,4), IndexationCurrency char(3), AutoValidate bit,
             PaymentTermDays smallint, PaymentMethodId int, CostCenterId int, ProjectId int, Notes nvarchar(500)) AS h
         WHERE b.Id = @Id;
     END;

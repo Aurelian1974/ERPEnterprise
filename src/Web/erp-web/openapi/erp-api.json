@@ -63048,6 +63048,173 @@
         }
       }
     },
+    "/api/sales/billing-plans/forecast": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetBillingPlanForecast",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BillingPlanForecastRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/consumer-price-indexes": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetConsumerPriceIndexes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConsumerPriceIndexDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/consumer-price-indexes/{year}": {
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SaveConsumerPriceIndex",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveConsumerPriceIndex"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerPriceIndexDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/billing-plans/{id}": {
       "get": {
         "tags": [
@@ -70333,6 +70500,72 @@
           }
         }
       },
+      "BillingPlanForecastRow": {
+        "required": [
+          "billingPlanId",
+          "number",
+          "partnerId",
+          "currencyCode",
+          "periodFrom",
+          "periodTo",
+          "billingDate",
+          "netAmount",
+          "amountWithVat",
+          "amountWithVatRon",
+          "expectedReceiptDate"
+        ],
+        "type": "object",
+        "properties": {
+          "billingPlanId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "periodFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "billingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "netAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "amountWithVat": {
+            "type": "number",
+            "format": "double"
+          },
+          "amountWithVatRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "expectedReceiptDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
       "BillingPlanHeaderDto": {
         "required": [
           "id",
@@ -70510,6 +70743,19 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "indexationCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "indexationBaseRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -70547,6 +70793,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -70859,6 +71111,22 @@
           },
           "autoValidate": {
             "type": "boolean"
+          },
+          "indexation": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 0
+          },
+          "nextIndexationDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "indexationDue": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -76290,6 +76558,28 @@
           "availableQtyBase": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "ConsumerPriceIndexDto": {
+        "required": [
+          "year",
+          "pct",
+          "changedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "pct": {
+            "type": "number",
+            "format": "double"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -116823,6 +117113,12 @@
               "string"
             ],
             "format": "byte"
+          },
+          "indexationCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -117939,6 +118235,23 @@
               "string"
             ],
             "format": "byte"
+          }
+        }
+      },
+      "SaveConsumerPriceIndex": {
+        "required": [
+          "year",
+          "pct"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "pct": {
+            "type": "number",
+            "format": "double"
           }
         }
       },

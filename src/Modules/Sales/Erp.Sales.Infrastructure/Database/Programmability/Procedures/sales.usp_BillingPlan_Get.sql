@@ -10,7 +10,8 @@ BEGIN
 
     SELECT b.Id, b.Number, b.PartnerId, p.Name AS PartnerName, b.ContractRef, b.CurrencyCode, b.Frequency, b.IntervalCount, b.BillingDay, b.BillingMode,
            b.StartDate, b.EndDate, b.NextPeriodStart, b.NextBillingDate, b.LastBilledPeriodEnd, b.Indexation, b.IndexationPct, b.NextIndexationDate,
-           b.AutoValidate, b.PaymentTermDays, b.PaymentMethodId, b.CostCenterId, b.ProjectId, b.Notes, b.SuspendReason, b.[Status], b.CreatedAt, b.RowVersion
+           b.AutoValidate, b.PaymentTermDays, b.PaymentMethodId, b.CostCenterId, b.ProjectId, b.Notes, b.SuspendReason, b.[Status], b.CreatedAt, b.RowVersion,
+           b.IndexationCurrency, b.IndexationBaseRate
     FROM sales.BillingPlan AS b
     JOIN core.Partner AS p ON p.Id = b.PartnerId
     WHERE b.Id = @Id;
@@ -23,7 +24,7 @@ BEGIN
     WHERE l.PlanId = @Id
     ORDER BY l.[LineNo];
 
-    SELECT EffectiveFrom, Pct, Source, AmountBefore, AmountAfter, CreatedAt FROM sales.BillingPlanIndexation WHERE PlanId = @Id ORDER BY EffectiveFrom, Id;
+    SELECT EffectiveFrom, Pct, Source, AmountBefore, AmountAfter, CreatedAt, Reference FROM sales.BillingPlanIndexation WHERE PlanId = @Id ORDER BY EffectiveFrom, Id;
 
     SELECT i.Id AS InvoiceId, i.Number, i.DocDate, i.BillingPeriodFrom AS PeriodFrom, i.BillingPeriodTo AS PeriodTo, i.TotalAmount, i.[Status]
     FROM sales.SalesInvoice AS i WHERE i.BillingPlanId = @Id ORDER BY i.BillingPeriodFrom DESC;

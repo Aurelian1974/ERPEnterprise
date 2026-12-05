@@ -12,7 +12,7 @@ import { useItemLookups } from '../items/itemApi';
 import { TextForm, useRunner } from './DocumentParts';
 import {
   EINV_PILL, FREQUENCIES, Frequency, INVOICE_PILL, InvoiceKind, MASS_PILL, PLAN_PILL, PLAN_STATUSES, PlanStatus, daysLeft, eInvStatusKey, frequencyKey,
-  invoiceLabel, invoiceStatusKey, invoicesApi, massStatusKey, planPeriodAmount, planStatusKey, runnable, useBillingPlan, useBillingPlans, useEInvoiceIssues,
+  invoiceLabel, invoiceStatusKey, invoicesApi, massStatusKey, planPeriodAmount, planStatusKey, runnable, useBillingPlan, useBillingPlanForecast, useBillingPlans, useConsumerPriceIndexes, useEInvoiceIssues,
   useInvoices, useMassRuns, useOpenAdvances, type MassFilter, type MassPreview, type PlanDetail, type SavePlan,
 } from './invoicesApi';
 import { dateText, errorText, moneyText, numberText, optionalNumber, parseNumber } from './salesApi';
@@ -296,9 +296,10 @@ export function BillingPlansPage() {
   const canManage = user.data?.permissions.includes('Sales.BillingPlan.Manage') ?? false;
   const [status, setStatus] = useState<number | undefined>();
   const [search, setSearch] = useState('');
+  const [dueOnly, setDueOnly] = useState(false);
   const list = useBillingPlans({ ...(status === undefined ? {} : { status }), ...(search.trim() === '' ? {} : { search: search.trim() }) });
   const { busy, error, run } = useRunner();
-  const rows = list.data ?? [];
+  const rows = (list.data ?? []).filter((p) => !dueOnly || p.indexationDue);
   return (
     <Page title={t('sales.bp.title')} sub={t('sales.bp.subtitle')} crumbs={[t('menu.salesBillingPlans')]}
       actions={canManage ? <>
@@ -312,10 +313,14 @@ export function BillingPlansPage() {
         <div className="toolbar-row">
           <input className="cell-input search" type="search" value={search} placeholder={t('sales.bp.search')} aria-label={t('sales.bp.search')} onChange={(e) => setSearch(e.target.value)} />
           <div className="chips-row" role="group" aria-label={t('sales.doc.views')}>
-            <button type="button" className={status === undefined ? 'chip on' : 'chip'} aria-pressed={status === undefined} onClick={() => setStatus(undefined)}>{t('sales.pf.all')}</button>
+            <button type="button" className={status === undefined && !dueOnly ? 'chip on' : 'chip'} aria-pressed={status === undefined && !dueOnly}
+              onClick={() => { setStatus(undefined); setDueOnly(false); }}>{t('sales.pf.all')}</button>
             {PLAN_STATUSES.map((s) => (
-              <button key={s} type="button" className={status === s ? 'chip on' : 'chip'} aria-pressed={status === s} onClick={() => setStatus(s)}>{t(planStatusKey(s))}</button>
+              <button key={s} type="button" className={status === s && !dueOnly ? 'chip on' : 'chip'} aria-pressed={status === s && !dueOnly}
+                onClick={() => { setStatus(s); setDueOnly(false); }}>{t(planStatusKey(s))}</button>
             ))}
+            <button type="button" className={dueOnly ? 'chip on' : 'chip'} aria-pressed={dueOnly} title={t('sales.bp.indexDueHint')}
+              onClick={() => { setStatus(undefined); setDueOnly(true); }}>{t('sales.bp.indexDue')}</button>
           </div>
         </div>
         {list.data === undefined && <Loading query={list} />}
@@ -330,7 +335,8 @@ export function BillingPlansPage() {
                   {p.contractRef != null && <div className="muted small">{p.contractRef}</div>}</td>
                 <td>{p.partnerName}</td>
                 <td>{t(frequencyKey(p.frequency))}{p.frequency === Frequency.everyN && ` (${p.intervalCount})`}</td>
-                <td><span className={PLAN_PILL[p.status] ?? 'pill'}>{t(planStatusKey(p.status))}</span></td>
+                <td><span className={PLAN_PILL[p.status] ?? 'pill'}>{t(planStatusKey(p.status))}</span>
+                  {p.indexationDue && <> <span className="pill warn" title={t('sales.bp.indexDueHint')}>{t('sales.bp.indexDue')}</span></>}</td>
                 <td>{dateText(p.nextBillingDate) || '—'}</td>
                 <td className="num">{moneyText(p.periodAmount)} <span className="muted small">{p.currencyCode}</span></td>
               </tr>
@@ -338,7 +344,99 @@ export function BillingPlansPage() {
           </table>
         )}
       </section>
+      <div className="cols2">
+        <UpcomingPlanInvoices />
+        <ConsumerPriceIndexes canManage={canManage} />
+      </div>
     </Page>
+  );
+}
+
+/** Ziua ISO mutata cu un numar de zile (calendar, fara fus orar). */
+export function plusDays(iso: string, days: number) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+const FORECAST_DAYS = 90;
+
+/** Urmatoarele facturi ale planurilor active (prognoza pe 90 de zile): planul, perioada, data emiterii, incasarea asteptata si valoarea cu TVA. */
+function UpcomingPlanInvoices() {
+  const [from] = useState(todayIso);
+  const forecast = useBillingPlanForecast(from, plusDays(from, FORECAST_DAYS));
+  const rows = forecast.data ?? [];
+  return (
+    <section className="card">
+      <h2>{t('sales.bp.upcoming')}</h2>
+      <p className="muted small">{t('sales.bp.upcomingHint')}</p>
+      {forecast.data === undefined && <Loading query={forecast} />}
+      {forecast.data !== undefined && rows.length === 0 && <p className="muted">{t('sales.bp.noUpcoming')}</p>}
+      {rows.length > 0 && (
+        <table className="simple">
+          <thead><tr><th scope="col">{t('sales.bp.col.plan')}</th><th scope="col">{t('sales.bp.period')}</th><th scope="col">{t('sales.bp.col.billingDate')}</th>
+            <th scope="col">{t('sales.bp.col.expectedReceipt')}</th><th scope="col" className="num">{t('sales.doc.total')}</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={`${r.billingPlanId}|${r.periodFrom}`}>
+              <td><Link to={`/vanzari/facturare-recurenta/${r.billingPlanId}`}>{r.number ?? `#${r.billingPlanId}`}</Link></td>
+              <td>{dateText(r.periodFrom)} – {dateText(r.periodTo)}</td>
+              <td>{dateText(r.billingDate)}</td>
+              <td>{dateText(r.expectedReceiptDate)}</td>
+              <td className="num">{moneyText(r.amountWithVat)} <span className="muted small">{r.currencyCode}</span></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+/** Erorile indicelui introdus: anul 2000–2100 si procentul peste -100. */
+export function priceIndexErrors(year: string, pct: string) {
+  const y = Number(year);
+  const p = parseNumber(pct);
+  return { year: !Number.isInteger(y) || y < 2000 || y > 2100, pct: pct.trim() === '' || Number.isNaN(p) || p <= -100 };
+}
+
+/** Indicii preturilor de consum (INS), introdusi o data pe an; un an existent se corecteaza prin aceeasi salvare. */
+function ConsumerPriceIndexes({ canManage }: { readonly canManage: boolean }) {
+  const indexes = useConsumerPriceIndexes();
+  const { busy, error, run } = useRunner();
+  const [year, setYear] = useState(() => String(Number(todayIso().slice(0, 4)) - 1));
+  const [pct, setPct] = useState('');
+  const [show, setShow] = useState(false);
+  const errors = priceIndexErrors(year, pct);
+  const rows = indexes.data ?? [];
+  const save = () => {
+    setShow(true);
+    if (errors.year || errors.pct) return;
+    void run(() => invoicesApi.savePriceIndex(Number(year), parseNumber(pct)), t('sales.bp.cpiSaved'), () => { setPct(''); setShow(false); });
+  };
+  return (
+    <section className="card">
+      <h2>{t('sales.bp.cpi')}</h2>
+      <p className="muted small">{t('sales.bp.cpiHint')}</p>
+      {indexes.data === undefined && <Loading query={indexes} />}
+      {indexes.data !== undefined && rows.length === 0 && <p className="muted">{t('sales.bp.cpiNone')}</p>}
+      {rows.length > 0 && (
+        <table className="simple">
+          <thead><tr><th scope="col">{t('sales.bp.cpiYear')}</th><th scope="col" className="num">{t('sales.bp.cpiPct')}</th></tr></thead>
+          <tbody>{rows.map((x) => <tr key={x.year}><td>{x.year}</td><td className="num">{numberText(x.pct)}%</td></tr>)}</tbody>
+        </table>
+      )}
+      {canManage && (
+        <>
+          <div className="form-grid">
+            <label>{t('sales.bp.cpiYear')} *<input className="cell-input num" inputMode="numeric" value={year} onChange={(e) => setYear(e.target.value)} />
+              {show && errors.year && <span className="field-error" role="alert">{t('sales.cfg.invalidNumber')}</span>}</label>
+            <label>{t('sales.bp.cpiPct')} *<input className="cell-input num" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} />
+              {show && errors.pct && <span className="field-error" role="alert">{t('sales.cfg.invalidNumber')}</span>}</label>
+          </div>
+          <ErrorBanner message={error} />
+          <div className="actions"><button type="button" className="btn primary" disabled={busy} onClick={save}>{t('common.save')}</button></div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -349,7 +447,7 @@ interface PlanLineDraft {
 interface PlanDraft {
   readonly partner: { id: number; name: string } | undefined; readonly contractRef: string; readonly currencyCode: string; readonly frequency: number;
   readonly intervalCount: string; readonly billingDay: string; readonly billingMode: number; readonly startDate: string; readonly endDate: string;
-  readonly indexation: number; readonly indexationPct: string; readonly autoValidate: boolean; readonly paymentTermDays: string; readonly notes: string;
+  readonly indexation: number; readonly indexationPct: string; readonly indexationCurrency: string; readonly autoValidate: boolean; readonly paymentTermDays: string; readonly notes: string;
   readonly lines: readonly PlanLineDraft[];
 }
 
@@ -359,13 +457,14 @@ const emptyPlanLine = (): PlanLineDraft => ({ key: planLineKey++, id: null, vari
 function planDraft(detail: PlanDetail | undefined): PlanDraft {
   if (detail === undefined) {
     return { partner: undefined, contractRef: '', currencyCode: 'RON', frequency: Frequency.monthly, intervalCount: '1', billingDay: '1', billingMode: 1,
-      startDate: todayIso(), endDate: '', indexation: 0, indexationPct: '', autoValidate: false, paymentTermDays: '', notes: '', lines: [emptyPlanLine()] };
+      startDate: todayIso(), endDate: '', indexation: 0, indexationPct: '', indexationCurrency: 'EUR', autoValidate: false, paymentTermDays: '', notes: '', lines: [emptyPlanLine()] };
   }
   const h = detail.header;
   return {
     partner: { id: h.partnerId, name: h.partnerName }, contractRef: h.contractRef ?? '', currencyCode: h.currencyCode, frequency: h.frequency,
     intervalCount: String(h.intervalCount), billingDay: String(h.billingDay), billingMode: h.billingMode, startDate: h.startDate.slice(0, 10),
     endDate: h.endDate?.slice(0, 10) ?? '', indexation: h.indexation, indexationPct: h.indexationPct == null ? '' : numberText(h.indexationPct),
+    indexationCurrency: h.indexationCurrency ?? 'EUR',
     autoValidate: h.autoValidate, paymentTermDays: h.paymentTermDays == null ? '' : String(h.paymentTermDays), notes: h.notes ?? '',
     lines: detail.lines.map((l) => ({
       key: planLineKey++, id: l.id, variant: l.itemVariantId == null ? undefined : { id: l.itemVariantId, label: `${l.variantCode ?? ''} · ${l.variantName ?? ''}` },
@@ -381,17 +480,19 @@ const badPlanLine = (l: PlanLineDraft) => {
     || (l.validFrom !== '' && l.validTo !== '' && l.validTo < l.validFrom);
 };
 
-/** Erorile planului: clientul, ziua de facturare 0–28 (0 = ultima zi), intervalul la „la N luni”, perioada in ordine, liniile complete. */
+/** Erorile planului: clientul, ziua de facturare 0–28 (0 = ultima zi), intervalul la „la N luni”, perioada in ordine, valuta indexarii dupa curs, liniile complete. */
 export function planErrors(d: PlanDraft) {
   const day = Number(d.billingDay);
   const interval = Number(d.intervalCount);
   const pct = optionalNumber(d.indexationPct);
+  const indexCurrency = d.indexationCurrency.trim().toUpperCase();
   return {
     partner: d.partner === undefined,
     billingDay: !Number.isInteger(day) || day < 0 || day > 28,
     interval: d.frequency === Frequency.everyN && (!Number.isInteger(interval) || interval < 1 || interval > 60),
     period: d.endDate !== '' && d.endDate < d.startDate,
     indexation: d.indexation === 1 && (pct === null || Number.isNaN(pct) || pct <= -100),
+    indexationCurrency: d.indexation === 3 && (!/^[A-Z]{3}$/.test(indexCurrency) || indexCurrency === 'RON' || indexCurrency === d.currencyCode.trim().toUpperCase()),
     lines: d.lines.length === 0 || d.lines.some(badPlanLine),
   };
 }
@@ -407,7 +508,7 @@ function toSavePlan(d: PlanDraft, id: number | null, rowVersion: string | null):
       id: l.id, itemVariantId: l.variant?.id ?? null, lineText: text(l.text), uomId: l.variant === undefined ? l.uomId ?? null : null, qty: parseNumber(l.qty), unitPrice: parseNumber(l.price), vatRateId: l.vatRateId ?? 0,
       validFrom: l.validFrom === '' ? null : l.validFrom, validTo: l.validTo === '' ? null : l.validTo, costCenterId: null, projectId: null,
     })),
-    rowVersion,
+    rowVersion, indexationCurrency: d.indexation === 3 ? d.indexationCurrency.trim().toUpperCase() : null,
   };
 }
 
@@ -477,12 +578,16 @@ function PlanForm({ detail }: { readonly detail: PlanDetail | undefined }) {
             {show && errors.period && <span className="field-error" role="alert">{t('sales.bp.err.period')}</span>}</label>
           <label>{t('sales.bp.indexation')}
             <select className="cell-input" value={d.indexation} onChange={(e) => set({ indexation: Number(e.target.value) })}>
-              {[0, 1, 2].map((m) => <option key={m} value={m}>{t(`sales.bp.index.${m}` as 'sales.bp.index.0')}</option>)}
+              {[0, 1, 2, 3].map((m) => <option key={m} value={m}>{t(`sales.bp.index.${m}` as 'sales.bp.index.0')}</option>)}
             </select>
           </label>
           {d.indexation === 1 && (
             <label>{t('sales.bp.indexationPct')} *<input className="cell-input num" inputMode="decimal" value={d.indexationPct} onChange={(e) => set({ indexationPct: e.target.value })} />
               {show && errors.indexation && <span className="field-error" role="alert">{t('sales.cfg.invalidNumber')}</span>}</label>
+          )}
+          {d.indexation === 3 && (
+            <label>{t('sales.bp.indexationCurrency')} *<input className="cell-input" value={d.indexationCurrency} maxLength={3} onChange={(e) => set({ indexationCurrency: e.target.value })} />
+              {show && errors.indexationCurrency && <span className="field-error" role="alert">{t('sales.bp.err.indexationCurrency')}</span>}</label>
           )}
           <label>{t('sales.terms.paymentTerm')}<input className="cell-input num" inputMode="numeric" value={d.paymentTermDays} onChange={(e) => set({ paymentTermDays: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={d.autoValidate} onChange={(e) => set({ autoValidate: e.target.checked })} />{t('sales.bp.autoValidate')}</label>
@@ -560,6 +665,7 @@ export function BillingPlanPage() {
           <dt>{t('sales.bp.nextBilling')}</dt><dd>{dateText(h.nextBillingDate) || '—'}{h.nextPeriodStart != null && ` (${t('sales.bp.from')} ${dateText(h.nextPeriodStart)})`}</dd>
           <dt>{t('sales.bp.lastBilled')}</dt><dd>{dateText(h.lastBilledPeriodEnd) || '—'}</dd>
           <dt>{t('sales.bp.indexation')}</dt><dd>{t(`sales.bp.index.${h.indexation}` as 'sales.bp.index.0')}{h.indexationPct != null && ` · ${numberText(h.indexationPct)}%`}
+            {h.indexationCurrency != null && ` · ${h.indexationCurrency}`}{h.indexationBaseRate != null && ` (${t('sales.bp.baseRate', { rate: numberText(h.indexationBaseRate) })})`}
             {h.nextIndexationDate != null && ` · ${dateText(h.nextIndexationDate)}`}</dd>
           <dt>{t('sales.bp.autoValidate')}</dt><dd>{h.autoValidate ? t('common.yes') : t('common.no')}</dd>
           {h.suspendReason != null && <><dt>{t('sales.bp.suspendReason')}</dt><dd>{h.suspendReason}</dd></>}
@@ -636,10 +742,11 @@ export function BillingPlanPage() {
           <h2>{t('sales.bp.indexations')}</h2>
           {indexations.length === 0 ? <p className="muted">{t('sales.bp.noIndexations')}</p> : (
             <table className="simple">
-              <thead><tr><th scope="col">{t('sales.bp.effectiveFrom')}</th><th scope="col" className="num">%</th><th scope="col" className="num">{t('sales.bp.before')}</th>
+              <thead><tr><th scope="col">{t('sales.bp.effectiveFrom')}</th><th scope="col">{t('sales.bp.source')}</th><th scope="col" className="num">%</th><th scope="col" className="num">{t('sales.bp.before')}</th>
                 <th scope="col" className="num">{t('sales.bp.after')}</th></tr></thead>
               <tbody>{indexations.map((x) => (
-                <tr key={`${x.effectiveFrom}|${x.createdAt}`}><td>{dateText(x.effectiveFrom)}</td><td className="num">{numberText(x.pct)}</td>
+                <tr key={`${x.effectiveFrom}|${x.createdAt}`}><td>{dateText(x.effectiveFrom)}</td>
+                  <td>{t(`sales.bp.source.${x.source}` as 'sales.bp.source.1')}{x.reference != null && <div className="muted small">{x.reference}</div>}</td><td className="num">{numberText(x.pct)}</td>
                   <td className="num">{moneyText(x.amountBefore)}</td><td className="num">{moneyText(x.amountAfter)}</td></tr>
               ))}</tbody>
             </table>

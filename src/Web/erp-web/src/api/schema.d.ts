@@ -12421,6 +12421,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/billing-plans/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBillingPlanForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/consumer-price-indexes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConsumerPriceIndexes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/consumer-price-indexes/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveConsumerPriceIndex"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/billing-plans/{id}": {
         parameters: {
             query?: never;
@@ -14119,6 +14167,28 @@ export interface components {
             indexations: components["schemas"]["BillingPlanIndexationDto"][];
             invoices: components["schemas"]["BillingPlanInvoiceDto"][];
         };
+        BillingPlanForecastRow: {
+            /** Format: int64 */
+            billingPlanId: number;
+            number: null | string;
+            /** Format: int32 */
+            partnerId: number;
+            currencyCode: string;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: date */
+            billingDate: string;
+            /** Format: double */
+            netAmount: number;
+            /** Format: double */
+            amountWithVat: number;
+            /** Format: double */
+            amountWithVatRon: null | number;
+            /** Format: date */
+            expectedReceiptDate: string;
+        };
         BillingPlanHeaderDto: {
             /** Format: int64 */
             id: number;
@@ -14167,6 +14237,9 @@ export interface components {
             createdAt: string;
             /** Format: byte */
             rowVersion: string;
+            indexationCurrency?: null | string;
+            /** Format: double */
+            indexationBaseRate?: null | number;
         };
         BillingPlanIndexationDto: {
             /** Format: date */
@@ -14181,6 +14254,7 @@ export interface components {
             amountAfter: number;
             /** Format: date-time */
             createdAt: string;
+            reference?: null | string;
         };
         BillingPlanInvoiceDto: {
             /** Format: int64 */
@@ -14269,6 +14343,15 @@ export interface components {
             /** Format: double */
             periodAmount: number;
             autoValidate: boolean;
+            /**
+             * Format: uint8
+             * @default 0
+             */
+            indexation: number;
+            /** Format: date */
+            nextIndexationDate?: null | string;
+            /** @default false */
+            indexationDue: boolean;
         };
         BillingPlanStatus: number;
         BillingRunRequest: {
@@ -15740,6 +15823,14 @@ export interface components {
             reportedQtyBase: number;
             /** Format: double */
             availableQtyBase: number;
+        };
+        ConsumerPriceIndexDto: {
+            /** Format: int16 */
+            year: number;
+            /** Format: double */
+            pct: number;
+            /** Format: date-time */
+            changedAt: string;
         };
         ContextNodeDto: {
             /** Format: int32 */
@@ -26891,6 +26982,7 @@ export interface components {
             lines: components["schemas"]["BillingPlanLineInput"][];
             /** Format: byte */
             rowVersion: null | string;
+            indexationCurrency?: null | string;
         };
         SaveBranch: {
             /** Format: int32 */
@@ -27180,6 +27272,12 @@ export interface components {
             lines: components["schemas"]["ConsignmentReportLineInput"][];
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SaveConsumerPriceIndex: {
+            /** Format: int16 */
+            year: number;
+            /** Format: double */
+            pct: number;
         };
         SaveCustomerItem: {
             /** Format: int32 */
@@ -80618,6 +80716,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBillingPlanForecast: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlanForecastRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConsumerPriceIndexes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsumerPriceIndexDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveConsumerPriceIndex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveConsumerPriceIndex"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsumerPriceIndexDto"];
                 };
             };
             /** @description Bad Request */

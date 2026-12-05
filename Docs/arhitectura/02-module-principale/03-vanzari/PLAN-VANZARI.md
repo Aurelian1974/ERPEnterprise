@@ -102,6 +102,9 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - **V5.6 (05.12.2026)**: implementat. PDF-ul facturii (descărcare, atașat facturii), `SendInvoiceEmail` și emailul la validare după setarea firmei și a clientului, `EmailedAt`/`EmailTo`, `FacturaTrimisaEmail`, PDF-ul în UBL cu `EInvoiceAttachPdf`, chitanța din factură (v5-07) precompletată în Trezorerie.
   - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v56-05122026--pdf-ul-facturii-emailul-la-validare-pdf-ul-în-ubl-încasarea-numerar).
   - Teste: `InvoiceCalculatorTests`, `UblInvoiceWriterTests`, `InvoicingNomenclatureIntegrationTests`, `EInvoiceNomenclatureIntegrationTests`, `invoicing.test.ts`, `e2e/sales-invoicing.spec.ts`.
+- **V5.7 (05.12.2026)**: implementat. Indexarea planurilor după curs și după IPC (`sales.ConsumerPriceIndex`), prorata liniilor și a ultimei perioade, `PlanFacturareModificat`, prognoza facturilor (`IBillingPlanForecast`), ecranul v5-08 completat.
+  - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v57-05122026--planurile-recurente-indexarea-după-curs-și-ipc-prorata-planfacturaremodificat-prognoza).
+  - Teste: `BillingPlanV57Tests`, `BillingPlanV57IntegrationTests`, `invoicing.test.ts`.
 
 ## 5. Progres
 
@@ -111,7 +114,7 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - [x] V5.4 Ecranele v5-01…v5-09
 - [x] V5.5 Nomenclatoarele e-Factura, regulile de aplicare și șabloanele de scadențe
 - [x] V5.6 PDF-ul facturii, e-mailul la validare, încasarea numerar
-- [ ] V5.7 Planurile recurente: indexarea, prorata, modificarea, prognoza
+- [x] V5.7 Planurile recurente: indexarea, prorata, modificarea, prognoza
 
 ## 6. Decizii luate autonom
 
@@ -168,3 +171,11 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V5.6 | Încasarea numerar se face în Trezorerie, cu chitanța precompletată din factură; Vânzările nu scriu documente de casă | Granița modulelor (Vânzări → doar `Finance.Contracts`); plafonul și numerotarea rămân în F1 |
 | V5.6 | „Încasează numerar” apare doar pentru facturile în lei | Casa lucrează în lei; încasarea în valută are cursul și diferențele ei, din Trezorerie |
 | V5.5 | Codul CPV se salvează separat de restul fișei articolului (acțiune imediată) | Folosește API-ul dedicat cu verificarea proprietarului; nu schimbă contractul `SaveItem` |
+| V5.7 | IPC-ul se introduce manual, o dată pe an, într-un tabel al instalării; la aniversare se aplică indicele anului precedent | Indicele e național și publicat de INS; nu există o sursă automată în proiect |
+| V5.7 | Fără indice sau fără curs la aniversare, factura pleacă la prețul vechi, iar planul apare „De indexat”; nu se corectează retroactiv | Facturarea nu se blochează pentru o dată lipsă; corecția unei facturi emise e decizia operatorului |
+| V5.7 | Indexarea după curs e simetrică (prețul și scade); referința inițială e cursul zilei de început a planului | Clauza de curs urmează variația; un prag sau doar creșterea ar fi o regulă comercială nespecificată |
+| V5.7 | Prorata se calculează pe zile calendaristice și se aplică prețului (4 zecimale), nu cantității | Cantitatea rămâne cea din contract; zilele calendaristice sunt varianta uzuală în lipsa altei reguli |
+| V5.7 | Indexarea din fișă are mereu sursa „manual” | Operatorul decide procentul; sursele automate rămân ale rulării |
+| V5.7 | Prognoza nu anticipează IPC-ul și cursul, exclude planurile suspendate și folosește termenul de plată al planului (0 zile dacă lipsește) | Valorile necunoscute nu se ghicesc; planul suspendat nu facturează |
+| V5.7 | Rândul prognozei se numește `BillingPlanForecastRow`, nu `ForecastRowDto` | Numele generic s-ar ciocni cu prognozele altor părți în `Erp.Sales.Contracts` |
+| V5.7 | Planul care începe într-un an fără serie `PR` nu se poate activa (comportament existent, păstrat) | Numerotarea cere seria anului; seria se adaugă din Nucleu |

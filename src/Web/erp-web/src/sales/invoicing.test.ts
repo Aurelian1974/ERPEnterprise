@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { manualInvoiceErrors } from './InvoicesPages';
-import { planErrors } from './InvoicingPages';
+import { planErrors, plusDays, priceIndexErrors } from './InvoicingPages';
 import { scopeRuleErrors, settingsErrors } from './InvoicingSettingsTab';
 import {
   EInvStatus, InvoiceKind, InvoiceStatus, daysLeft, ruleInForce, templateLinesError, type EInvoiceRule, invoiceActions, planPeriodAmount, runnable, splitDays, validSendTimes, validTime, vatSummary, type MassProposal,
@@ -91,13 +91,33 @@ describe('factura manuala si planul recurent (v5-07, v5-08)', () => {
     const planLine = (patch: object = {}) => ({ key: 1, id: null, variant: undefined, text: 'Mentenanță {perioada}', qty: '1', price: '1000', vatRateId: 1, uomId: 3,
       validFrom: '', validTo: '', ...patch });
     const d = { partner: { id: 1, name: 'C' }, contractRef: '', currencyCode: 'RON', frequency: 1, intervalCount: '1', billingDay: '1', billingMode: 1,
-      startDate: '2026-12-01', endDate: '', indexation: 0, indexationPct: '', autoValidate: false, paymentTermDays: '', notes: '', lines: [planLine()] };
+      startDate: '2026-12-01', endDate: '', indexation: 0, indexationPct: '', indexationCurrency: 'EUR', autoValidate: false, paymentTermDays: '', notes: '', lines: [planLine()] };
     expect(Object.values(planErrors(d)).some(Boolean)).toBe(false);
     expect(planErrors({ ...d, billingDay: '29' }).billingDay).toBe(true);
     expect(planErrors({ ...d, frequency: 4, intervalCount: '0' }).interval).toBe(true);
     expect(planErrors({ ...d, lines: [planLine({ uomId: undefined })] }).lines).toBe(true);
     expect(planErrors({ ...d, endDate: '2026-11-30' }).period).toBe(true);
     expect(planErrors({ ...d, indexation: 1 }).indexation).toBe(true);
+  });
+
+  it('indexarea dupa curs cere o valuta de trei litere, alta decat moneda planului si decat leul (V5.7)', () => {
+    const d = { partner: { id: 1, name: 'C' }, contractRef: '', currencyCode: 'RON', frequency: 1, intervalCount: '1', billingDay: '1', billingMode: 1,
+      startDate: '2026-12-01', endDate: '', indexation: 3, indexationPct: '', indexationCurrency: 'eur', autoValidate: false, paymentTermDays: '', notes: '',
+      lines: [{ key: 1, id: null, variant: undefined, text: 'Chirie {perioada}', qty: '1', price: '1000', vatRateId: 1, uomId: 3, validFrom: '', validTo: '' }] };
+    expect(planErrors(d).indexationCurrency).toBe(false);
+    expect(planErrors({ ...d, indexationCurrency: 'RON' }).indexationCurrency).toBe(true);
+    expect(planErrors({ ...d, indexationCurrency: 'EU' }).indexationCurrency).toBe(true);
+    expect(planErrors({ ...d, currencyCode: 'EUR' }).indexationCurrency).toBe(true);
+    expect(planErrors({ ...d, indexation: 2, indexationCurrency: '' }).indexationCurrency).toBe(false);
+  });
+
+  it('indicele preturilor de consum: anul 2000–2100 si procentul peste -100; prognoza acopera zilele urmatoare', () => {
+    expect(priceIndexErrors('2026', '4,9')).toEqual({ year: false, pct: false });
+    expect(priceIndexErrors('1999', '4,9').year).toBe(true);
+    expect(priceIndexErrors('2026', '').pct).toBe(true);
+    expect(priceIndexErrors('2026', '-100').pct).toBe(true);
+    expect(plusDays('2026-12-05', 90)).toBe('2027-03-05');
+    expect(plusDays('2027-02-28', 1)).toBe('2027-03-01');
   });
 
   it('valoarea pe perioada ia liniile valabile la data data', () => {
