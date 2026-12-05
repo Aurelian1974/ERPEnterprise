@@ -1,6 +1,6 @@
 {
   "chat.useAgentsMdFile": true,
-  "chat.useClaudeMdFile": true,
+  "chat.useClaudeMdFile": false,
   "github.copilot.chat.codeGeneration.useInstructionFiles": true,
   "chat.includeApplyingInstructions": true,
   "chat.includeReferencedInstructions": false,

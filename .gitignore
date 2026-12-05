@@ -494,3 +494,6 @@ src/Host/Erp.Host/wwwroot/
 
 # Aplicatia Windows veche, nu se versioneaza
 Docs/arhitectura/Windows Client/
+
+# Claude Code: setarile personale
+.claude/settings.local.json

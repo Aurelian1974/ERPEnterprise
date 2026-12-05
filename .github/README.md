@@ -4,10 +4,11 @@ Configurari locale bazate pe documentatia din [Docs](../Docs/arhitectura/README.
 
 ## Incarcare si utilizare
 
-- [AGENTS.md](../AGENTS.md) este unica sursa a regulilor globale. [Copilot](copilot-instructions.md) si [Claude](../CLAUDE.md) trimit la el, fara copii ale regulilor.
+- [AGENTS.md](../AGENTS.md) este unica sursa a regulilor globale. [Copilot](copilot-instructions.md) trimite la el; [CLAUDE.md](../CLAUDE.md) il importa cu `@AGENTS.md` (un link Markdown simplu nu il incarca in Claude Code) si adauga numai harta depozitului, comenzile si mecanismele Claude Code, fara copii ale regulilor.
+- Claude Code nu descopera `.github/instructions`, `.github/skills` si `.github/agents`. Puntile sunt in `.claude`: `rules/<domeniu>.md` (frontmatter `paths`, aceleasi globuri ca `applyTo`) si `skills/<nume>/SKILL.md` trimit la fisierele din `.github`, care raman sursa unica. La schimbarea unui `applyTo` sau a descrierii unui skill, actualizeaza si puntea. `.claude/settings.json` contine hook-ul ESLint; setarile personale stau in `.claude/settings.local.json` (ignorat de Git).
 - In VS Code/Copilot, instructiunile `applyTo` se aplica fisierelor potrivite, iar skill-urile sunt incarcate la cereri relevante sau prin `/nume-skill`. Descrierile raman scurte.
 - In medii care nu descopera aceste directoare, agentul citeste manual numai instructiunea/skill-ul relevant; nu presupune ca o trimitere Markdown garanteaza incarcarea automata.
-- [Setarile VS Code](../.vscode/settings.json) activeaza explicit `AGENTS.md`, fisierele de compatibilitate, instructiunile `applyTo` si skill-urile. Linkurile Markdown nu sunt incluse automat (`chat.includeReferencedInstructions: false`), iar output-ul mare din terminal este comprimat. Setarile se aplica numai intr-un workspace de incredere; agentii din `.github/agents` sunt descoperiti implicit.
+- [Setarile VS Code](../.vscode/settings.json) activeaza explicit `AGENTS.md`, instructiunile Copilot (fara `CLAUDE.md`, care este specific Claude Code: `chat.useClaudeMdFile: false`), instructiunile `applyTo` si skill-urile. Linkurile Markdown nu sunt incluse automat (`chat.includeReferencedInstructions: false`), iar output-ul mare din terminal este comprimat. Setarile se aplica numai intr-un workspace de incredere; agentii din `.github/agents` sunt descoperiti implicit.
 - Deschide radacina depozitului. In VS Code: **Chat: Open Customizations** pentru verificarea listelor de Instructions, Agents si Skills. Verifica aplicarea intr-o conversatie noua; disponibilitatea nu garanteaza respectarea regulilor.
 
 ## Instructiuni pe domenii
@@ -38,7 +39,7 @@ Selecteaza un singur rol potrivit. Nu exista handoff sau echipa automata de agen
 | --- | --- | --- |
 | [/erp-module-spec](skills/erp-module-spec/SKILL.md) | Specificatie noua/completata conform celor 12 sectiuni | „Completeaza contractele si criteriile modulului Vanzari; marcheaza deciziile lipsa.” |
 | [/erp-vertical-slice](skills/erp-vertical-slice/SKILL.md) | Un caz de utilizare de business, cu teste | „Implementeaza cazul aprobat de modificare a partenerului.” |
-| [/erp-installer](skills/erp-installer/SKILL.md) | O sarcina T1-T16, cu verificarile IA aferente | „Implementeaza T1; nu instala nimic pe acest calculator.” |
+| [/erp-installer](skills/erp-installer/SKILL.md) | O sarcina T1-T13, cu verificarile IA aferente | „Implementeaza T1; nu instala nimic pe acest calculator.” |
 
 Pentru o editare triviala nu este necesar un skill. Imbunatateste skill-ul existent pentru un caz repetat in loc de a crea unul care dubleaza acelasi flux.
 
@@ -59,8 +60,9 @@ Schita este context istoric, nu inlocuitorul specificatiilor detaliate. Paginile
 
 Obiectiv: **consum cat mai mic de tokeni fara pierderea corectitudinii**. Limite de mentenanta, nu estimari de tokeni:
 
-- Nucleu global + cele doua fisiere de compatibilitate: maximum 650 de cuvinte.
-- Fiecare instructiune pe domeniu: maximum 350 de cuvinte.
+- Nucleu global (`AGENTS.md`) + `copilot-instructions.md`: maximum 650 de cuvinte. `CLAUDE.md`: maximum 650 de cuvinte, fara reguli copiate.
+- Fiecare punte din `.claude/rules` si `.claude/skills`: o singura trimitere, fara continut propriu.
+- Fiecare instructiune pe domeniu: maximum 400 de cuvinte.
 - Fiecare agent: maximum 200 de cuvinte; fiecare skill: maximum 500.
 - Ghidul de fata si documentele-sursa nu se incarca integral la fiecare cerere. Exceptia de citire integrala pentru implementarea installer-ului este obligatorie.
 

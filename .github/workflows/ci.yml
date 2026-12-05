@@ -17,6 +17,12 @@ on:
 permissions:
   contents: read
 
+# La un pull request, un push nou anuleaza rularea in curs a aceluiasi PR (de exemplu rebazarile Dependabot).
+# Pe main fiecare rulare are grupul ei (run_id): nimic nu se anuleaza si nimic nu asteapta, fiecare commit cu tag isi primeste verdictul (GIT-06).
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   installer:
     runs-on: windows-latest

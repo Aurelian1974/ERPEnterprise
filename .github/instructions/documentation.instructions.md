@@ -1,6 +1,6 @@
 ---
 description: 'Reguli pentru specificatii, decizii si mentinerea instructiunilor ERP.'
-applyTo: 'Docs/**/*.md,AGENTS.md,CLAUDE.md,.github/**/*.md'
+applyTo: 'Docs/**/*.md,AGENTS.md,CLAUDE.md,.github/**/*.md,.claude/**/*.md'
 ---
 # Documentatie si personalizari
 
