@@ -2,6 +2,7 @@ using System.Data;
 using Dapper;
 using Erp.Core.Application.Settings;
 using Erp.Core.Contracts;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.AspNetCore.DataProtection;
@@ -110,7 +111,8 @@ public sealed class MailKitTransport : IEmailTransport
             await client.AuthenticateAsync(o.UserName, connection.Password ?? "", ct).ConfigureAwait(false);
         }
 
-        await client.SendAsync(message, ct).ConfigureAwait(false);
+        // MailKit 5: mesajul se trimite printr-un SendRequest; un destinatar refuzat ridica in continuare exceptie.
+        await client.SendAsync(new SendRequest(message), ct).ConfigureAwait(false);
         await client.DisconnectAsync(true, ct).ConfigureAwait(false);
     }
 }
