@@ -104,6 +104,36 @@ public sealed class InvoiceIntegrationTests(SalesDatabase database) : SalesTestB
             new { L = orderLineId, S = state });
 
     [Fact]
+    [Trait("Criteriu", "02.03-V2-A12")]
+    public async Task The_note_and_the_invoice_keep_the_price_and_the_discount_of_the_order_after_the_rule_and_the_list_change()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Hotel Pret Convenit SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(10m);
+        FakeStockLedger.Costs[c.Variant] = 6m;
+        var rule = await Send(new SaveDiscountRule(null, Unique("PC-"), "Promotie pret convenit", DiscountKind.Automatic, DiscountLevel.Line, DiscountCalc.Percent, 12m,
+            false, null, null, null, true, null, 100, null, 31, null, null, null, null, null, null, null, Today, null, null,
+            [new DiscountTargetDto(9, c.Variant, false)], null, null, null));
+        await Send(new SetDiscountRuleStatus(rule.Id, DiscountRuleStatus.Active, rule.RowVersion));
+
+        // Comanda: 10,00 cu 12 % = 8,80 pe 300 buc.
+        var order = await ConfirmedOrder(partner, c.ListId, warehouse, c.Variant, 300m);
+        Assert.Equal((8.80m, 2640.00m), (order.Lines[0].UnitPrice, order.Header.NetAmount));
+
+        // Intre timp promotia se suspenda si lista se scumpeste de maine: livrarea si factura raman la pretul comenzii.
+        var active = await Send(new GetDiscountRule(rule.Id));
+        await Send(new SetDiscountRuleStatus(rule.Id, DiscountRuleStatus.Suspended, active.RowVersion));
+        await Send(new SavePriceListLine(null, c.ListId, c.Variant, null, 0m, 12m, null, Today.AddDays(1), null, false, null, null));
+
+        var note = await Delivered(order, 120m);
+        Assert.Equal((8.80m, 1056.00m), (note.Lines[0].UnitPrice, note.Lines[0].NetAmount));
+        var invoice = await Send(new GetInvoice((await InvoiceFrom(note, 50m)).Id));
+        Assert.Equal((8.80m, 440.00m), (invoice.Lines[0].UnitPrice, invoice.Lines[0].NetAmount));
+        Assert.Equal((note.Lines[0].ListPrice, note.Lines[0].DiscountPct), (invoice.Lines[0].ListPrice, invoice.Lines[0].DiscountPct));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.03-V1-A5")]
     [Trait("Criteriu", "02.03-V5-A1")]
     [Trait("Criteriu", "02.03-V5-A12")]

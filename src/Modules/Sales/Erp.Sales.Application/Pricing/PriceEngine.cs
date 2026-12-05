@@ -58,9 +58,11 @@ public interface IPriceStore
 /// ajustarea fiecarei liste coborand din lista unde s-a gasit linia spre lista documentului, rotunjita cu regula fiecarei liste copil (sau la precizia ei),
 /// apoi TVA-ul (lista cu TVA pe document fara TVA sau invers, cu cota variantei la data pretului), factorul UM-ului liniei si cursul BNR al datei pretului
 /// cand moneda listei difera de a documentului. Fiecare pas se rotunjeste la precizia listei. Linia fara pret ramane fara pret de lista si apare ca
-/// exceptie „pret lipsa”, daca nu are pret scris manual (V2 3.4 pasul 8). Discounturile, costul si marja vin in V2.2.
+/// exceptie „pret lipsa”, daca nu are pret scris manual (V2 3.4 pasul 8). Cu regulile de discount (V2.2, IDiscountStore) urmeaza calculul din 3.7:
+/// discounturile, bonusul in marfa, discounturile pe document si verificarile (DiscountCalculator), cu costul din Stocuri (IStockValuationQuery).
 /// </summary>
-public sealed class PriceEngine(IPriceStore store, ISalesSettingsStore settings, IPrecisionService precision, IExchangeRateProvider rates) : IPriceEngine
+public sealed class PriceEngine(IPriceStore store, ISalesSettingsStore settings, IPrecisionService precision, IExchangeRateProvider rates,
+    IDiscountStore? discounts = null, IStockValuationQuery? costs = null) : IPriceEngine
 {
     public async Task<PricingResult> PriceAsync(PriceRequest request, CancellationToken ct) =>
         (await PriceDetailedAsync(request, ct).ConfigureAwait(false)).Result;
@@ -85,6 +87,9 @@ public sealed class PriceEngine(IPriceStore store, ISalesSettingsStore settings,
         var lines = new List<PricedLineDto>(request.Lines.Count);
         var exceptions = new List<PriceExceptionDto>();
         decimal listAmount = 0m, netAmount = 0m, discountAmount = 0m;
+        var calc = new List<CalcLine>(request.Lines.Count);
+        var sources = new Dictionary<int, (PriceSourceDto? Source, decimal Factor, int? WarehouseId)>();
+        PrecisionInfo? amounts = null;
 
         foreach (var (line, lookup) in request.Lines.Zip(lookups))
         {
@@ -135,6 +140,15 @@ public sealed class PriceEngine(IPriceStore store, ISalesSettingsStore settings,
                     decimal.Round((cumulative - 1m) * 100m, 4), rate is not null, rate, lookup.PriceDate, r.BaseQty ?? line.Qty, factor, r.VatPercent);
             }
 
+            if (discounts is not null)
+            {
+                calc.Add(new CalcLine(line.LineKey, line.ItemVariantId, line.Qty, r.BaseQty ?? line.Qty, listPrice, line.ManualDiscountPct, line.OverrideUnitPrice,
+                    line.OptionalRuleIds, null, r.MinPrice, prec.PriceDecimals));
+                sources[line.LineKey] = (source, factor, line.WarehouseId);
+                amounts ??= prec;
+                continue;
+            }
+
             var unitPrice = line.OverrideUnitPrice ?? listPrice;
             var net = unitPrice is { } u ? precision.RoundAmount(u * line.Qty, prec) : 0m;
             if (listPrice is { } lp)
@@ -153,7 +167,29 @@ public sealed class PriceEngine(IPriceStore store, ISalesSettingsStore settings,
                 line.OverrideUnitPrice is not null, r.MinPrice));
         }
 
-        var result = new PricingResult(lines, [], listAmount, discountAmount, netAmount, exceptions, 0, []);
+        if (discounts is null)
+        {
+            return (new PricingResult(lines, [], listAmount, discountAmount, netAmount, exceptions, 0, []), chain);
+        }
+
+        // V2.2: regulile candidate si politica (un apel), costul din Stocuri (un apel), apoi calculul din 3.7 in C#.
+        var candidates = await discounts.CandidatesAsync(request, ct).ConfigureAwait(false);
+        var keys = calc.Where(c => sources[c.LineKey].WarehouseId is not null).Select(c => (sources[c.LineKey].WarehouseId!.Value, c.ItemVariantId)).Distinct().ToList();
+        var unitCosts = costs is null || keys.Count == 0 ? []
+            : (await costs.GetUnitCostsAsync(request.CompanyId, keys, request.DocumentDate, ct).ConfigureAwait(false))
+                .ToDictionary(c => (c.WarehouseId, c.ItemVariantId), c => c.UnitCost);
+        var withCosts = calc.Select(c => sources[c.LineKey].WarehouseId is { } wh && unitCosts.TryGetValue((wh, c.ItemVariantId), out var cost)
+            ? c with { UnitCostRon = decimal.Round(cost * sources[c.LineKey].Factor, 6) } : c).ToList();
+        // Cursul serveste numai comparatiei cu costul (in lei): fara cost, un document in valuta nu cere curs.
+        var toRon = withCosts.Exists(c => c.UnitCostRon is not null) ? await RateAsync(documentCurrency, request.DocumentDate, rateCache, ct).ConfigureAwait(false) : 1m;
+        var money = amounts ?? new PrecisionInfo(2, 3, 2, MidpointRounding.AwayFromZero);
+        var calculated = DiscountCalculator.Calculate(new CalcRequest(withCosts, request.HeaderManualDiscountPct, request.HeaderOptionalRuleIds, toRon,
+            money.AmountDecimals, money.Rounding),
+            request.LineDiscountsOnly ? [.. candidates.Rules.Where(r => r.Level == DiscountLevel.Line)] : candidates.Rules, candidates.Policy);
+        var result = calculated with
+        {
+            Lines = [.. calculated.Lines.Select(l => l.ParentLineKey is null && sources.TryGetValue(l.LineKey, out var src) ? l with { Source = src.Source } : l)],
+        };
         return (result, chain);
     }
 

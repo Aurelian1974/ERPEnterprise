@@ -16,18 +16,19 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Plan TABLE (RequiredLevel tinyint NULL, OrderValueApproval bit, ReapprovalTolerancePct decimal(9,4), ApproverLevel tinyint NULL);
+    DECLARE @Plan TABLE (RequiredLevel tinyint NULL, OrderValueApproval bit, ReapprovalTolerancePct decimal(9,4), ApproverLevel tinyint NULL, PriceApproverLevel tinyint NULL);
     INSERT INTO @Plan EXEC sales.usp_SalesApproval_Plan @CompanyId = @CompanyId, @UserId = @UserId, @DocumentType = @DocumentType, @NetAmountRon = 0, @ExtraDays = 0;
-    DECLARE @ApproverLevel tinyint = (SELECT ApproverLevel FROM @Plan);
+    DECLARE @ApproverLevel tinyint = (SELECT ApproverLevel FROM @Plan), @PriceApproverLevel tinyint = (SELECT PriceApproverLevel FROM @Plan);
 
     BEGIN TRANSACTION;
 
-    DECLARE @Status tinyint, @Current binary(8), @Required tinyint, @Revision smallint, @Net decimal(19,4), @Hold bit = 0;
+    DECLARE @Status tinyint, @Current binary(8), @Required tinyint, @Revision smallint, @Net decimal(19,4), @Hold bit = 0, @PriceLevel tinyint = NULL;
     IF @DocumentType = 1
         SELECT @Status = [Status], @Current = RowVersion, @Required = RequiredApprovalLevel, @Revision = Revision, @Net = MaxNetAmountRon
         FROM sales.SalesQuote WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     ELSE
-        SELECT @Status = [Status], @Current = RowVersion, @Required = RequiredApprovalLevel, @Revision = Revision, @Net = NetAmountRon, @Hold = ApprovalHold
+        SELECT @Status = [Status], @Current = RowVersion, @Required = RequiredApprovalLevel, @Revision = Revision, @Net = NetAmountRon, @Hold = ApprovalHold,
+               @PriceLevel = PriceApprovalLevel
         FROM sales.SalesOrder WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 52020, N'Documentul nu există în firmă.', 1;
@@ -39,7 +40,11 @@ BEGIN
     DECLARE @Requester int = (SELECT TOP (1) ActorId FROM sales.SalesApproval WHERE DocumentType = @DocumentType AND DocumentId = @Id AND [Action] = 1 ORDER BY Id DESC);
     IF @Requester = @UserId
         THROW 52116, N'Nu puteți aproba sau respinge propriul document.', 1;
-    IF @ApproverLevel IS NULL OR @ApproverLevel < ISNULL(@Required, 1)
+    -- Exceptiile de pret (V2 3.9): aprobatorul are o regula de tip 1 de nivel cel putin egal cu cel cerut de pret; nivelul valorii se verifica atunci
+    -- cand documentul nu are exceptii de pret sau cand valoarea cere un nivel mai mare decat pretul.
+    IF @PriceLevel IS NOT NULL AND ISNULL(@PriceApproverLevel, 0) < @PriceLevel
+        THROW 52227, N'Nivelul dumneavoastră de aprobare nu acoperă excepțiile de preț ale documentului.', 1;
+    IF (@PriceLevel IS NULL OR ISNULL(@Required, 1) > @PriceLevel) AND (@ApproverLevel IS NULL OR @ApproverLevel < ISNULL(@Required, 1))
         THROW 52227, N'Nivelul dumneavoastră de aprobare nu acoperă valoarea documentului.', 1;
 
     INSERT INTO sales.SalesApproval (CompanyId, DocumentType, DocumentId, Revision, RequiredLevel, [Action], NetAmountRon, Comment, ActorId)
@@ -54,7 +59,11 @@ BEGIN
         WHERE Id = @Id;
     ELSE IF @Approve = 1
         UPDATE sales.SalesOrder
-        SET ApprovedAt = SYSUTCDATETIME(), ApprovedBy = @UserId, ApprovalHold = 0,
+        SET ApprovedAt = SYSUTCDATETIME(), ApprovedBy = @UserId, ApprovalHold = 0, PriceApprovalLevel = NULL,
+            ApprovedManualPct = CASE WHEN @PriceLevel IS NULL THEN ApprovedManualPct ELSE ISNULL(PxManualPct, ApprovedManualPct) END,
+            ApprovedTotalPct = CASE WHEN @PriceLevel IS NULL THEN ApprovedTotalPct ELSE ISNULL(PxTotalPct, ApprovedTotalPct) END,
+            ApprovedMarginPct = CASE WHEN @PriceLevel IS NULL THEN ApprovedMarginPct ELSE ISNULL(PxMinMarginPct, ApprovedMarginPct) END,
+            ApprovedBelowCost = CASE WHEN @PriceLevel IS NULL THEN ApprovedBelowCost WHEN PxBelowCost = 1 THEN 1 ELSE ApprovedBelowCost END,
             ApprovedNetAmountRon = CASE WHEN @Status = 3 THEN NetAmountRon ELSE ApprovedNetAmountRon END, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
     ELSE IF @Status = 2

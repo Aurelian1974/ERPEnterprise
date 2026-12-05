@@ -34,6 +34,10 @@ BEGIN
     END;
 
     SELECT @Required AS RequiredLevel, s.OrderValueApproval, s.ReapprovalTolerancePct,
-           CASE WHEN @IsAdmin = 1 THEN CAST(3 AS tinyint) ELSE (SELECT MAX(r.[Level]) FROM @Rules AS r JOIN @Mine AS m ON m.RoleId = r.RoleId) END AS ApproverLevel
+           CASE WHEN @IsAdmin = 1 THEN CAST(3 AS tinyint) ELSE (SELECT MAX(r.[Level]) FROM @Rules AS r JOIN @Mine AS m ON m.RoleId = r.RoleId) END AS ApproverLevel,
+           -- Nivelul de aprobator al exceptiilor de pret (reguli de tip 1, V2 3.9).
+           CASE WHEN @IsAdmin = 1 THEN CAST(3 AS tinyint)
+                ELSE (SELECT MAX(p.[Level]) FROM sales.SalesApprovalRule AS p JOIN @Mine AS m ON m.RoleId = p.RoleId
+                      WHERE p.CompanyId = @CompanyId AND p.Kind = 1 AND p.IsActive = 1 AND p.AppliesTo IN (@DocumentType, 3)) END AS PriceApproverLevel
     FROM sales.SalesSettings AS s WHERE s.CompanyId = @CompanyId;
 END;

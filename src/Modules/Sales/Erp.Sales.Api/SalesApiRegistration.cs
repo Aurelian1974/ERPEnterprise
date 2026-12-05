@@ -196,6 +196,53 @@ public static class SalesApiRegistration
         sales.MapPost("/price-lists/assign", (AssignPriceList body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("AssignPriceList").Saves();
 
+        // Regulile de discount si setarile de pret (V2 3.6, 3.10).
+        sales.MapGet("/discount-rules", (string? search, ISender sender, CancellationToken ct) => sender.Send(new GetDiscountRules(search), ct))
+            .WithName("GetDiscountRules").Produces<IReadOnlyList<DiscountRuleListItem>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/discount-rules/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetDiscountRule(id), ct))
+            .WithName("GetDiscountRule").Produces<DiscountRuleDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/discount-rules", (SaveDiscountRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateDiscountRule").Saves();
+        sales.MapPut("/discount-rules/{id:int}", (int id, SaveDiscountRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateDiscountRule").Saves();
+        sales.MapPost("/discount-rules/{id:int}/status", (int id, SetDiscountRuleStatus body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SetDiscountRuleStatus").Saves();
+        sales.MapGet("/discount-roles", (ISender sender, CancellationToken ct) => sender.Send(new GetDiscountRoles(), ct))
+            .WithName("GetDiscountRoles").Produces<IReadOnlyList<DiscountRoleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/price-settings", (ISender sender, CancellationToken ct) => sender.Send(new GetPriceSettings(), ct))
+            .WithName("GetPriceSettings").Produces<PriceSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPut("/price-settings", (SavePriceSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SavePriceSettings").Saves();
+
+        // Acordurile de rabat pe rulaj si deconturile lor (V2 3.11, V6 3.5).
+        sales.MapGet("/rebate-agreements", (int? partnerId, RebateAgreementStatus? status, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetRebateAgreements(partnerId, status), ct))
+            .WithName("GetRebateAgreements").Produces<IReadOnlyList<RebateAgreementListItem>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/rebate-agreements/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetRebateAgreement(id), ct))
+            .WithName("GetRebateAgreement").Produces<RebateAgreementDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/rebate-agreements", (SaveRebateAgreement body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateRebateAgreement").Saves();
+        sales.MapPut("/rebate-agreements/{id:int}", (int id, SaveRebateAgreement body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateRebateAgreement").Saves();
+        sales.MapPost("/rebate-agreements/{id:int}/status", (int id, SetRebateAgreementStatus body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SetRebateAgreementStatus").Saves();
+        sales.MapGet("/rebate-settlements", (RebateSettlementStatus? status, int? agreementId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetRebateSettlements(status, agreementId), ct))
+            .WithName("GetRebateSettlements").Produces<IReadOnlyList<RebateSettlementDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/rebate-settlements/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetRebateSettlement(id), ct))
+            .WithName("GetRebateSettlement").Produces<RebateSettlementDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/rebate-settlements", (CalculateRebateSettlement body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CalculateRebateSettlement").Saves<SalesDocumentSaved>();
+        sales.MapPost("/rebate-settlements/{id:long}/approve", (long id, ApproveRebateSettlement body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ApproveRebateSettlement").Saves<SalesDocumentSaved>();
+        sales.MapPost("/rebate-settlements/{id:long}/credit-note", (long id, CreateRebateCredit body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { SettlementId = id }, ct))
+            .WithName("CreateRebateCredit").Saves<SalesDocumentSaved>();
+
         sales.MapGet("/price-list-lines", (int? priceListId, int? itemVariantId, int? itemId, string? search, PriceLineView? view, ISender sender,
                 CancellationToken ct) => sender.Send(new GetPriceListLines(priceListId, itemVariantId, itemId, search, view ?? PriceLineView.CurrentAndFuture), ct))
             .WithName("GetPriceListLines").Produces<IReadOnlyList<SalesPriceListLineDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
@@ -284,6 +331,11 @@ public static class SalesApiRegistration
         sales.MapGet("/orders/{id:long}/lines/{lineId:long}/promise", (long id, long lineId, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetSalesOrderLinePromise(id, lineId), ct))
             .WithName("GetSalesOrderLinePromise").Produces<SalesOrderLinePromiseDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/orders/{id:long}/pricing", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetOrderPricing(id), ct))
+            .WithName("GetOrderPricing").Produces<OrderPricingDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/orders/{id:long}/price-justify", (long id, JustifyOrderPrice body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("JustifyOrderPrice").Saves<SalesDocumentSaved>();
         sales.MapGet("/orders/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSalesOrder(id), ct))
             .WithName("GetSalesOrder").Produces<SalesOrderDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapPost("/orders", (SaveSalesOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))

@@ -16,7 +16,7 @@ public sealed class SalesApprovalStore(IDbSession session) : ISalesApprovalStore
         {
             CompanyId = companyId, UserId = userId, DocumentType = (byte)documentType, NetAmountRon = netAmountRon, ExtraDays = extraDays,
         }, ct)).ConfigureAwait(false) ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_SETTINGS_INVALID", "Vânzările nu sunt inițializate pentru firmă.");
-        return new ApprovalPlan(r.RequiredLevel, r.ApproverLevel, r.OrderValueApproval, r.ReapprovalTolerancePct);
+        return new ApprovalPlan(r.RequiredLevel, r.ApproverLevel, r.OrderValueApproval, r.ReapprovalTolerancePct, r.PriceApproverLevel);
     }
 
     public Task RequestAsync(int companyId, SalesDocumentType documentType, long id, ApprovalNeed need, int userId, CancellationToken ct) =>
@@ -61,7 +61,7 @@ public sealed class SalesApprovalStore(IDbSession session) : ISalesApprovalStore
     private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
         new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
-    private sealed record PlanRow(byte? RequiredLevel, bool OrderValueApproval, decimal ReapprovalTolerancePct, byte? ApproverLevel);
+    private sealed record PlanRow(byte? RequiredLevel, bool OrderValueApproval, decimal ReapprovalTolerancePct, byte? ApproverLevel, byte? PriceApproverLevel);
 
     private sealed record StateRow(long Id, string? Number, byte Status, short Revision, byte[] RowVersion);
 

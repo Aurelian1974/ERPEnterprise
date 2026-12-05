@@ -71,6 +71,7 @@ public static class InventoryInfrastructureRegistration
         services.AddScoped<Application.Reports.IStockReconciliationStore, Reports.StockReconciliationStore>();
         services.AddScoped<Application.Reports.StockReconciliationService>();
         services.Replace(ServiceDescriptor.Scoped<IStockReportQuery, Reports.StockReportQuery>());
+        services.Replace(ServiceDescriptor.Scoped<IStockValuationQuery, Reports.StockValuationQuery>());
         services.AddTransient<Reports.StockReconciliationJob>();
         services.AddScoped<Application.Reports.IStockAnalysisStore, Reports.StockAnalysisStore>();
         return services;

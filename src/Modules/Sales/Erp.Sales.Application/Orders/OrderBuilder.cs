@@ -88,7 +88,7 @@ public static class PromiseCalculator
 }
 
 /// <summary>Comanda calculata de server si avertizarile care nu blocheaza.</summary>
-public sealed record OrderBuild(OrderSave Order, IReadOnlyList<string> Warnings);
+public sealed record OrderBuild(OrderSave Order, IReadOnlyList<string> Warnings, DocumentPricingWrite? Pricing = null);
 
 /// <summary>
 /// Construieste comanda de salvat (V3 3.4, 3.6), comuna ciornei si reviziei: propunerile din conditiile clientului si din portofoliu, lista si pretul de lista,
@@ -96,8 +96,14 @@ public sealed record OrderBuild(OrderSave Order, IReadOnlyList<string> Warnings)
 /// ofertei (V2 regula 8); la revizie, liniile pastrate isi tin pretul.
 /// </summary>
 public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store, ICustomerTermsProvider terms, ISalesAgentStore agents, IPriceEngine prices,
-    IPrecisionService precision, IExchangeRateProvider rates, IWarehouseLookup warehouses, ICurrentContext context)
+    IPrecisionService precision, IExchangeRateProvider rates, IWarehouseLookup warehouses, ICurrentContext context, IDocumentPricingStore? pricingStore = null)
 {
+    /// <summary>Dupa salvarea comenzii: discounturile aplicate si exceptiile de pret (V2 3.7–3.9), in tranzactia ei. Intoarce versiunea noua a comenzii.</summary>
+    public async Task<byte[]?> WritePricingAsync(OrderBuild build, long orderId, CancellationToken ct) =>
+        build?.Pricing is { } pricing && pricingStore is not null
+            ? await pricingStore.WriteAsync(context.CompanyId, SalesDocumentType.SalesOrder, orderId, pricing, ct).ConfigureAwait(false)
+            : null;
+
     public async Task<OrderBuild> BuildAsync(SaveSalesOrder request, int transactionTypeId, QuoteDetail? sourceQuote, SalesOrderDetail? previous, CancellationToken ct)
     {
         var companyId = context.CompanyId;
@@ -292,17 +298,40 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
             }
         }
 
-        if (toPrice.Count > 0 && priceListId is { } listId)
+        // Un singur apel al motorului pentru toate liniile de articol (V2.2): pretul de lista al liniilor noi, discounturile regulilor si verificarile
+        // de pret. Liniile cu pretul ofertei si cele pastrate la revizie isi tin pretul (V2 regula 8); motorul doar le verifica.
+        PricingResult? pricing = null;
+        var frozen = new Dictionary<short, (decimal? UnitPrice, decimal ManualDiscountPct, bool Overridden)>();
+        foreach (var p in prepared.Where(p => p.Item is not null))
         {
-            var priced = await prices.PriceAsync(new PriceRequest(companyId, request.PartnerId, deliveryPointId, SalesDocumentType.SalesOrder, transactionTypeId,
+            if (p.QuoteLine is { } ql && ql.UomId == p.Item!.UomId && (p.Input.UnitPrice is null || p.Input.UnitPrice == ql.UnitPrice))
+            {
+                frozen[p.LineNo] = (ql.UnitPrice, ql.ManualDiscountPct, ql.IsPriceOverridden);
+            }
+            else if (kept.TryGetValue(p.LineNo, out var old) && old.ItemVariantId == p.Item!.ItemVariantId && old.UomId == p.Item.UomId && old.UnitPrice is not null
+                     && (p.Input.UnitPrice is null || p.Input.UnitPrice == old.UnitPrice) && p.Input.ManualDiscountPct == old.ManualDiscountPct)
+            {
+                frozen[p.LineNo] = (old.UnitPrice, old.ManualDiscountPct, old.IsPriceOverridden);
+            }
+        }
+
+        var itemLines = prepared.Where(p => p.Item is not null).ToList();
+        if (itemLines.Count > 0 && priceListId is { } listId)
+        {
+            pricing = await prices.PriceAsync(new PriceRequest(companyId, request.PartnerId, deliveryPointId, SalesDocumentType.SalesOrder, transactionTypeId,
                 listId, priceDate, currency, request.PaymentMethodId ?? effective.PaymentMethodId, agentId, context.UserId, null, [],
-                [.. toPrice.Select(p => new PriceRequestLine(p.LineNo, p.Item!.ItemVariantId, p.Item.UomId, p.Input.Qty!.Value, p.Input.WarehouseId ?? warehouseId,
-                    p.Schedules[0].RequestedDate, null, null, []))]), ct).ConfigureAwait(false);
-            foreach (var l in priced.Lines)
+                [.. itemLines.Select(p => new PriceRequestLine(p.LineNo, p.Item!.ItemVariantId, p.Item.UomId, p.Input.Qty!.Value, p.Input.WarehouseId ?? warehouseId,
+                    p.Schedules[0].RequestedDate, frozen.ContainsKey(p.LineNo) ? null : p.Input.ManualDiscountPct,
+                    frozen.TryGetValue(p.LineNo, out var f) ? f.UnitPrice : p.Input.UnitPrice, []))])
+            { LineDiscountsOnly = true }, ct).ConfigureAwait(false);
+            var unpriced = toPrice.Select(p => p.LineNo).ToHashSet();
+            foreach (var l in pricing.Lines.Where(l => l.ParentLineKey is null && unpriced.Contains((short)l.LineKey)))
             {
                 listPrices[(short)l.LineKey] = (l.ListPrice, l.Source?.PriceListId, l.Source?.PriceListLineId);
             }
         }
+
+        var engine = pricing?.Lines.Where(l => l.ParentLineKey is null).ToDictionary(l => (short)l.LineKey) ?? [];
 
         var calc = new List<QuoteCalcLine>(prepared.Count);
         var overriddenFlags = new List<bool>(prepared.Count);
@@ -319,12 +348,26 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
             decimal? overridePrice;
             decimal discount;
             bool overridden;
-            if (p.QuoteLine is { } ql && ql.UomId == p.Item.UomId && (p.Input.UnitPrice is null || p.Input.UnitPrice == ql.UnitPrice))
+            if (frozen.TryGetValue(p.LineNo, out var kf))
             {
-                // Pretul ofertei (V2 regula 8): pretul unitar si discountul trimise clientului, fara drept de suprascriere.
-                overridePrice = ql.UnitPrice;
-                discount = ql.ManualDiscountPct;
-                overridden = ql.IsPriceOverridden;
+                // Pretul ofertei sau al comenzii confirmate (V2 regula 8): pretul unitar si discountul convenite, fara drept de suprascriere.
+                overridePrice = kf.UnitPrice;
+                discount = kf.ManualDiscountPct;
+                overridden = kf.Overridden;
+            }
+            else if (engine.TryGetValue(p.LineNo, out var e) && e.ListPrice is not null && e.Discounts.Any(d => !d.IsManual))
+            {
+                // Discounturile regulilor (V2 3.7): pretul unitar calculat de motor; pretul scris de mana ramane al utilizatorului.
+                overridden = e.IsPriceOverridden;
+                if (overridden && !context.HasPermission(SalesPermissions.PriceOverride))
+                {
+                    throw new ErpException(ErpErrorKind.Forbidden, "SALES_PRICE_OVERRIDE_NOT_ALLOWED", "Scrierea prețului pe linie cere dreptul Sales.Price.Override.");
+                }
+
+                list = e.ListPrice;
+                listPrices[p.LineNo] = (e.ListPrice, e.Source?.PriceListId, e.Source?.PriceListLineId);
+                overridePrice = e.UnitPrice;
+                discount = overridden ? 0m : p.Input.ManualDiscountPct;
             }
             else
             {
@@ -383,7 +426,20 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
             request.ReservationPriority ?? previous?.Header.ReservationPriority ?? settings.CustomerReservationPriority,
             request.AdvancePct ?? previous?.Header.AdvancePct ?? settings.CustomerRequiredAdvancePct ?? 0m, Clean(request.NoteToCustomer),
             Clean(request.NoteToWarehouse), Clean(request.InternalNote), totals, saved, request.RowVersion);
-        return new OrderBuild(order, warnings);
+        if (pricing is not null)
+        {
+            warnings.AddRange(pricing.Hints);
+            warnings.AddRange(pricing.Lines.Where(l => l.ParentLineKey is not null).Select(l =>
+                $"Linia {l.ParentLineKey}: bonus în marfă {l.Discounts[0].Code}, {l.Qty:0.######} în UM de bază; adăugați linia de bonus cu prețul 0."));
+            if (pricing.Exceptions.Any(x => x.Kind != PriceExceptionKind.MissingPrice))
+            {
+                warnings.Add(pricing.RequiredApprovalLevel > 0
+                    ? $"Comanda are excepții de preț: confirmarea cere aprobarea de nivel {pricing.RequiredApprovalLevel}."
+                    : "Comanda are excepții de preț.");
+            }
+        }
+
+        return new OrderBuild(order, warnings, pricing is null ? null : DocumentPricingWrite.From(pricing));
     }
 
     private async Task EnsureWarehouseAsync(int warehouseId, int companyId, CancellationToken ct)

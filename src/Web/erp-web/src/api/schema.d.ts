@@ -11141,6 +11141,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/discount-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDiscountRules"];
+        put?: never;
+        post: operations["CreateDiscountRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/discount-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDiscountRule"];
+        put: operations["UpdateDiscountRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/discount-rules/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetDiscountRuleStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/discount-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDiscountRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPriceSettings"];
+        put: operations["SavePriceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/rebate-agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRebateAgreements"];
+        put?: never;
+        post: operations["CreateRebateAgreement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/rebate-agreements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRebateAgreement"];
+        put: operations["UpdateRebateAgreement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/rebate-agreements/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetRebateAgreementStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/rebate-settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRebateSettlements"];
+        put?: never;
+        post: operations["CalculateRebateSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/rebate-settlements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRebateSettlement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/rebate-settlements/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApproveRebateSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/rebate-settlements/{id}/credit-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateRebateCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/price-list-lines": {
         parameters: {
             query?: never;
@@ -11551,6 +11743,38 @@ export interface paths {
         get: operations["GetSalesOrderLinePromise"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOrderPricing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/{id}/price-justify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["JustifyOrderPrice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13989,6 +14213,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ApproveRebateSettlement: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ApproveReturn: {
             /** Format: int64 */
             id: number;
@@ -14792,6 +15022,14 @@ export interface components {
             includeMinimum: boolean;
             /** @default true */
             includeMrp: boolean;
+        };
+        CalculateRebateSettlement: {
+            /** Format: int32 */
+            agreementId: number;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
         };
         CalculateTaxReturn: {
             formCode: string;
@@ -16437,6 +16675,17 @@ export interface components {
             /** Format: date */
             docDate?: null | string;
         };
+        CreateRebateCredit: {
+            /** Format: int64 */
+            settlementId: number;
+            /** Format: int32 */
+            reasonId: number;
+            reasonNote: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: date */
+            docDate?: null | string;
+        };
         CreateReceiptFromShipment: {
             /** Format: int32 */
             shipmentId: number;
@@ -17977,8 +18226,105 @@ export interface components {
             password: string;
         };
         DiscountCalc: number;
+        DiscountKind: number;
         DiscountLevel: number;
         DiscountPresentation: number;
+        DiscountRoleDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
+        DiscountRuleDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            kind: components["schemas"]["DiscountKind"];
+            level: components["schemas"]["DiscountLevel"];
+            calc: components["schemas"]["DiscountCalc"];
+            /** Format: double */
+            value: null | number;
+            isEditable: boolean;
+            /** Format: double */
+            maxValue: null | number;
+            /** Format: uint8 */
+            tierBasis: null | number;
+            currencyCode: null | string;
+            isPromotion: boolean;
+            exclusiveGroup: null | string;
+            /** Format: int16 */
+            priority: number;
+            presentation: null | components["schemas"]["DiscountPresentation"];
+            /** Format: uint8 */
+            documentTypes: number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: double */
+            minDocumentAmount: null | number;
+            /** Format: double */
+            buyQty: null | number;
+            /** Format: int32 */
+            freeItemVariantId: null | number;
+            freeItemVariantCode: null | string;
+            /** Format: double */
+            freeQty: null | number;
+            /** Format: double */
+            maxFreeQty: null | number;
+            /** Format: uint8 */
+            freeGoodsVatTreatment: null | number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            status: components["schemas"]["DiscountRuleStatus"];
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            targets: components["schemas"]["DiscountTargetDto"][];
+            tiers: components["schemas"]["DiscountTier"][];
+            roleIds: number[];
+        };
+        DiscountRuleListItem: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            kind: components["schemas"]["DiscountKind"];
+            level: components["schemas"]["DiscountLevel"];
+            calc: components["schemas"]["DiscountCalc"];
+            /** Format: double */
+            value: null | number;
+            /** Format: double */
+            maxValue: null | number;
+            isPromotion: boolean;
+            /** Format: int16 */
+            priority: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            status: components["schemas"]["DiscountRuleStatus"];
+            /** Format: int32 */
+            tierCount: number;
+            /** Format: int32 */
+            targetCount: number;
+        };
+        DiscountRuleStatus: number;
+        DiscountTargetDto: {
+            /** Format: uint8 */
+            targetKind: number;
+            /** Format: int32 */
+            targetId: number;
+            isExcluded: boolean;
+            targetName?: null | string;
+        };
+        DiscountTier: {
+            /** Format: double */
+            threshold: number;
+            /** Format: double */
+            value: number;
+        };
         DiscrepanciesBody: {
             items: components["schemas"]["DiscrepancyDecisionInput"][];
         };
@@ -18008,6 +18354,80 @@ export interface components {
             rowVersion: string;
             /** Format: date-time */
             dispatchAt?: null | string;
+        };
+        DocumentDiscountDto: {
+            /** Format: int16 */
+            lineNo: null | number;
+            /** Format: int32 */
+            discountRuleId: null | number;
+            code: string;
+            ruleName: null | string;
+            isManual: boolean;
+            level: components["schemas"]["DiscountLevel"];
+            calc: components["schemas"]["DiscountCalc"];
+            /** Format: int16 */
+            sequence: number;
+            /** Format: double */
+            pct: number;
+            /** Format: double */
+            amountPerUnit: number;
+            /** Format: double */
+            amount: number;
+            isPromotion: boolean;
+            /** Format: double */
+            bonusQtyBase: null | number;
+            /** Format: int32 */
+            bonusVariantId: null | number;
+            bonusVariantCode: null | string;
+        };
+        DocumentPricedLineDto: {
+            /** Format: int16 */
+            lineNo: number;
+            /** Format: double */
+            ruleDiscountPct: number;
+            /** Format: double */
+            unitCostRon: null | number;
+            /** Format: double */
+            marginPct: null | number;
+        };
+        DocumentPriceExceptionDto: {
+            /** Format: int16 */
+            lineNo: null | number;
+            kind: components["schemas"]["PriceExceptionKind"];
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            limit: number;
+            /** Format: uint8 */
+            requiredLevel: number;
+        };
+        DocumentPricingState: {
+            /** Format: uint8 */
+            priceApprovalLevel: null | number;
+            /** Format: uint8 */
+            priceBlockKind: null | number;
+            /** Format: double */
+            pxManualPct: null | number;
+            /** Format: double */
+            pxTotalPct: null | number;
+            /** Format: double */
+            pxMinMarginPct: null | number;
+            pxBelowCost: boolean;
+            /** Format: double */
+            approvedManualPct: null | number;
+            /** Format: double */
+            approvedTotalPct: null | number;
+            /** Format: double */
+            approvedMarginPct: null | number;
+            approvedBelowCost: boolean;
+            /** Format: int32 */
+            priceReasonId: null | number;
+            priceReasonName: null | string;
+            priceNote: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         DocumentRef: {
             module: string;
@@ -20718,6 +21138,15 @@ export interface components {
             description?: null | string;
         };
         JustificationKind: number;
+        JustifyOrderPrice: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            reasonId: null | number;
+            note: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         KeeperEmployeeDto: {
             /** Format: int32 */
             id: number;
@@ -22102,6 +22531,13 @@ export interface components {
         };
         OrderListView: number;
         OrderPriceSource: number;
+        OrderPricingDto: {
+            state: components["schemas"]["DocumentPricingState"];
+            lines: components["schemas"]["DocumentPricedLineDto"][];
+            discounts: components["schemas"]["DocumentDiscountDto"][];
+            exceptions: components["schemas"]["DocumentPriceExceptionDto"][];
+            canViewCost: boolean;
+        };
         OrderScheduleInput: {
             /** Format: int16 */
             seq: number;
@@ -23275,7 +23711,17 @@ export interface components {
             isPriceOverridden: boolean;
             /** Format: double */
             minPrice?: null | number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            headerDiscountAmount: number;
+            /** Format: double */
+            qty?: null | number;
+            /** Format: int32 */
+            itemVariantId?: null | number;
         };
+        PriceExceptionKind: number;
         PriceHistoryDto: {
             /** Format: int32 */
             itemVariantId: number;
@@ -23465,6 +23911,27 @@ export interface components {
             isSystem: boolean;
             isActive: boolean;
             isUsed: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        PriceSettingsDto: {
+            /** Format: uint8 */
+            priceDateBasis: number;
+            /** Format: uint8 */
+            lineDiscountCombination: number;
+            promotionsExclusive: boolean;
+            /** Format: uint8 */
+            defaultDiscountPresentation: number;
+            /** Format: double */
+            maxTotalDiscountPct: number;
+            /** Format: double */
+            minMarginPct: number;
+            /** Format: uint8 */
+            belowMarginAction: number;
+            /** Format: uint8 */
+            belowCostAction: number;
+            requireOverrideReason: boolean;
+            rebateAccrualEnabled: boolean;
             /** Format: byte */
             rowVersion: string;
         };
@@ -25069,6 +25536,116 @@ export interface components {
             toAgentId: number;
             /** Format: date */
             onDate: string;
+        };
+        RebateAccrualDto: {
+            /** Format: date */
+            periodStart: string;
+            /** Format: date */
+            periodEnd: string;
+            /** Format: date */
+            accrualDate: string;
+            /** Format: double */
+            turnover: number;
+            /** Format: double */
+            tierPct: number;
+            /** Format: double */
+            rebateAmount: number;
+            /** Format: double */
+            nextThreshold: null | number;
+        };
+        RebateAgreementDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            periodKind: components["schemas"]["RebatePeriodKind"];
+            basis: components["schemas"]["RebateBasis"];
+            isRetroactive: boolean;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: string;
+            status: components["schemas"]["RebateAgreementStatus"];
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            targets: components["schemas"]["DiscountTargetDto"][];
+            tiers: components["schemas"]["DiscountTier"][];
+            accrual: null | components["schemas"]["RebateAccrualDto"];
+        };
+        RebateAgreementListItem: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            periodKind: components["schemas"]["RebatePeriodKind"];
+            basis: components["schemas"]["RebateBasis"];
+            isRetroactive: boolean;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: string;
+            status: components["schemas"]["RebateAgreementStatus"];
+            accrual: null | components["schemas"]["RebateAccrualDto"];
+        };
+        RebateAgreementStatus: number;
+        RebateBasis: number;
+        RebatePeriodKind: number;
+        RebateSettlementDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            agreementId: number;
+            agreementCode: string;
+            agreementName: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            basis: components["schemas"]["RebateBasis"];
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo: string;
+            /** Format: double */
+            turnoverNet: number;
+            /** Format: double */
+            tierPct: number;
+            /** Format: double */
+            rebateAmount: number;
+            /** Format: double */
+            alreadyGranted: number;
+            /** Format: double */
+            toGrant: number;
+            status: components["schemas"]["RebateSettlementStatus"];
+            /** Format: date-time */
+            approvedAt: null | string;
+            approvedByName: null | string;
+            /** Format: int64 */
+            creditNoteId: null | number;
+            creditNoteNumber: null | string;
+            /** Format: byte */
+            rowVersion: string;
+            vat: components["schemas"]["RebateVatDto"][];
+        };
+        RebateSettlementStatus: number;
+        RebateVatDto: {
+            /** Format: int32 */
+            vatRateId: number;
+            /** Format: double */
+            vatPercent: number;
+            vatCategoryCode: string;
+            /** Format: int32 */
+            vatExemptionReasonId: null | number;
+            /** Format: double */
+            baseAmount: number;
+            /** Format: double */
+            rebateAmount: number;
         };
         RecalculateAltMapping: {
             /** Format: int32 */
@@ -28292,6 +28869,54 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveDiscountRule: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            kind: components["schemas"]["DiscountKind"];
+            level: components["schemas"]["DiscountLevel"];
+            calc: components["schemas"]["DiscountCalc"];
+            /** Format: double */
+            value: null | number;
+            isEditable: boolean;
+            /** Format: double */
+            maxValue: null | number;
+            /** Format: uint8 */
+            tierBasis: null | number;
+            currencyCode: null | string;
+            isPromotion: boolean;
+            exclusiveGroup: null | string;
+            /** Format: int16 */
+            priority: number;
+            presentation: null | components["schemas"]["DiscountPresentation"];
+            /** Format: uint8 */
+            documentTypes: number;
+            /** Format: int32 */
+            paymentMethodId: null | number;
+            /** Format: double */
+            minDocumentAmount: null | number;
+            /** Format: double */
+            buyQty: null | number;
+            /** Format: int32 */
+            freeItemVariantId: null | number;
+            /** Format: double */
+            freeQty: null | number;
+            /** Format: double */
+            maxFreeQty: null | number;
+            /** Format: uint8 */
+            freeGoodsVatTreatment: null | number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            notes: null | string;
+            targets: null | components["schemas"]["DiscountTargetDto"][];
+            tiers: null | components["schemas"]["DiscountTier"][];
+            roleIds: null | number[];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveEInvoiceScopeRule: {
             /** Format: int32 */
             id: null | number;
@@ -29292,6 +29917,27 @@ export interface components {
             /** Format: byte */
             rowVersion?: null | string;
         };
+        SavePriceSettings: {
+            /** Format: uint8 */
+            priceDateBasis: number;
+            /** Format: uint8 */
+            lineDiscountCombination: number;
+            promotionsExclusive: boolean;
+            /** Format: uint8 */
+            defaultDiscountPresentation: number;
+            /** Format: double */
+            maxTotalDiscountPct: number;
+            /** Format: double */
+            minMarginPct: number;
+            /** Format: uint8 */
+            belowMarginAction: number;
+            /** Format: uint8 */
+            belowCostAction: number;
+            requireOverrideReason: boolean;
+            rebateAccrualEnabled: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveProforma: {
             /** Format: int64 */
             id: null | number;
@@ -29568,6 +30214,26 @@ export interface components {
             noteToCustomer: null | string;
             internalNote: null | string;
             lines: components["schemas"]["QuoteLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveRebateAgreement: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            partnerId: number;
+            periodKind: components["schemas"]["RebatePeriodKind"];
+            basis: components["schemas"]["RebateBasis"];
+            isRetroactive: boolean;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: string;
+            notes: null | string;
+            targets: null | components["schemas"]["DiscountTargetDto"][];
+            tiers: components["schemas"]["DiscountTier"][];
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -30675,6 +31341,13 @@ export interface components {
             percent: null | string;
             reason: null | string;
         };
+        SetDiscountRuleStatus: {
+            /** Format: int32 */
+            id: number;
+            status: components["schemas"]["DiscountRuleStatus"];
+            /** Format: byte */
+            rowVersion: string;
+        };
         SetGlAccountActive: {
             /** Format: int32 */
             id: number;
@@ -30742,6 +31415,13 @@ export interface components {
             rowCode: string;
             amount: string;
             reason: string;
+        };
+        SetRebateAgreementStatus: {
+            /** Format: int32 */
+            id: number;
+            status: components["schemas"]["RebateAgreementStatus"];
+            /** Format: byte */
+            rowVersion: string;
         };
         SetRecallOutcome: {
             /** Format: int64 */
@@ -76685,6 +77365,864 @@ export interface operations {
             };
         };
     };
+    GetDiscountRules: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountRuleListItem"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateDiscountRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDiscountRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDiscountRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountRuleDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateDiscountRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDiscountRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetDiscountRuleStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDiscountRuleStatus"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDiscountRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountRoleDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPriceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceSettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SavePriceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePriceSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRebateAgreements: {
+        parameters: {
+            query?: {
+                partnerId?: number;
+                status?: components["schemas"]["RebateAgreementStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RebateAgreementListItem"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateRebateAgreement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRebateAgreement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRebateAgreement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RebateAgreementDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateRebateAgreement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRebateAgreement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetRebateAgreementStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetRebateAgreementStatus"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRebateSettlements: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["RebateSettlementStatus"];
+                agreementId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RebateSettlementDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CalculateRebateSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalculateRebateSettlement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRebateSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RebateSettlementDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApproveRebateSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveRebateSettlement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateRebateCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRebateCredit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetPriceListLines: {
         parameters: {
             query?: {
@@ -78261,6 +79799,99 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOrderPricing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPricingDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    JustifyOrderPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JustifyOrderPrice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

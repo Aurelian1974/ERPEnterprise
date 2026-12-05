@@ -18,7 +18,7 @@ namespace Erp.Sales.Application.Orders;
 public sealed class OrderConfirmer(ISalesOrderStore store, IQuoteStore quotes, QuoteReservations quoteReservations, ICustomerTermsProvider terms,
     ICreditCheck credit, INumberSeriesService numbers, OrderPromises promises, OrderReservations reservations, IDocumentLinkService links, IOutbox outbox,
     ApprovalPlanner approvals, ISalesApprovalStore approvalStore, ProformaService proformas, OrderConfirmationSender sender, ICurrentContext context,
-    IAuditScope audit, TimeProvider time)
+    IAuditScope audit, TimeProvider time, IDocumentPricingStore? pricing = null)
 {
     public async Task<SalesOrderConfirmation> ConfirmAsync(long id, byte[] rowVersion, bool approved, CancellationToken ct)
     {
@@ -92,15 +92,52 @@ public sealed class OrderConfirmer(ISalesOrderStore store, IQuoteStore quotes, Q
             }
         }
 
-        if (!approved && approvalQuote is null)
+        // Exceptiile de pret (V2 3.9): blocarile opresc confirmarea; restul cer aprobarea de nivelul regulilor de pret, chiar si sub o oferta aprobata.
+        byte? priceLevel = null;
+        if (!approved && pricing is not null
+            && await pricing.GetAsync(companyId, SalesDocumentType.SalesOrder, h.Id, ct).ConfigureAwait(false) is { } px)
         {
-            var (need, plan) = await approvals.PlanAsync(SalesDocumentType.SalesOrder, h.PartnerId, h.PaymentTermDays, h.NetAmountRon, ct).ConfigureAwait(false);
-            if (plan.OrderValueApproval && need is not null)
+            switch (px.State.PriceBlockKind)
+            {
+                case 3:
+                    throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_BELOW_MARGIN", "Marja unei linii este sub minimul firmei, iar politica de preț o blochează.");
+                case 4:
+                    throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_BELOW_COST", "Prețul unei linii este sub cost, iar politica de preț îl blochează.");
+                case 5:
+                    throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_MISSING", "Prețul unei linii este sub prețul minim al listei.");
+                default:
+                    break;
+            }
+
+            priceLevel = px.State.PriceApprovalLevel;
+            if (priceLevel is not null && px.State.PxBelowCost && !px.State.ApprovedBelowCost && px.State.PriceReasonId is null)
+            {
+                throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_BELOW_COST", "Prețul sub cost se trimite la aprobare doar cu un motiv al excepției.");
+            }
+        }
+
+        if (!approved)
+        {
+            ApprovalNeed? need = null;
+            if (approvalQuote is null)
+            {
+                var (valueNeed, plan) = await approvals.PlanAsync(SalesDocumentType.SalesOrder, h.PartnerId, h.PaymentTermDays, h.NetAmountRon, ct).ConfigureAwait(false);
+                need = plan.OrderValueApproval ? valueNeed : null;
+            }
+
+            if (priceLevel is { } level && level > (need?.Level ?? 0))
+            {
+                need = new ApprovalNeed(level, need?.ExtraDays ?? 0);
+            }
+
+            if (need is not null)
             {
                 await approvalStore.RequestAsync(companyId, SalesDocumentType.SalesOrder, h.Id, need, context.UserId, ct).ConfigureAwait(false);
                 var pending = await store.GetAsync(companyId, h.Id, context.UserId, today, ct).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
-                warnings.Add($"Valoarea comenzii cere aprobarea de nivel {need.Level}; comanda așteaptă aprobarea.");
-                audit.Describe("Sales.Order", h.Id, new { ApprovalRequested = need.Level, h.NetAmountRon, need.ExtraDays });
+                warnings.Add(priceLevel is not null
+                    ? $"Excepțiile de preț sau valoarea comenzii cer aprobarea de nivel {need.Level}; comanda așteaptă aprobarea."
+                    : $"Valoarea comenzii cere aprobarea de nivel {need.Level}; comanda așteaptă aprobarea.");
+                audit.Describe("Sales.Order", h.Id, new { ApprovalRequested = need.Level, PriceLevel = priceLevel, h.NetAmountRon, need.ExtraDays });
                 return new SalesOrderConfirmation(h.Id, h.Number, SalesOrderStatus.PendingApproval, pending.Header.Revision, pending.Header.RowVersion, false, false,
                     warnings);
             }

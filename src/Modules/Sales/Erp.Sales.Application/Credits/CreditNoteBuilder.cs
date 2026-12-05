@@ -226,6 +226,23 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
             .ConfigureAwait(false);
     }
 
+    /// <summary>Nota de reducere a unui decont de rabat aprobat (V6 3.5): o linie pe cota de TVA, in lei, cu perioada decontului ca referinta.</summary>
+    public async Task<InvoiceWritten> RebateAsync(Pricing.RebateSettlementDto settlement, int reasonId, string? reasonNote, DateOnly? docDate, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(settlement);
+        var date = docDate ?? SalesDays.Today(time);
+        var ctx = await invoices.GetContextAsync(context.CompanyId, settlement.PartnerId, date, [], null, ct).ConfigureAwait(false);
+        var unit = ctx.UnitUomId ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_UOM_MISSING", "Nucleul nu are unitatea generică (C62).");
+        var text = $"Rabat {settlement.AgreementCode} {settlement.PeriodFrom:dd.MM.yyyy} – {settlement.PeriodTo:dd.MM.yyyy}";
+        var lines = settlement.Vat.Where(v => v.RebateAmount > 0m)
+            .Select(v => new CreditLineDraft(SalesInvoiceLineSource.ValueCredit, null, null, null, null, text, unit, -1m, -1m, null, v.RebateAmount, 0m, v.VatRateId,
+                v.VatPercent, v.VatCategoryCode.Trim(), v.VatExemptionReasonId, -v.RebateAmount, 1m, null, null, null, null)).ToList();
+        var transaction = await TransactionAsync(CreditErrors.DiscountBehavior, ct).ConfigureAwait(false);
+        var header = new CreditHeader(settlement.PartnerId, null, null, "RON", 1m, null, false, ctx.DefaultPaymentMethodId, null, null, null);
+        return await ComposeAsync(transaction.Id, SalesCreditKind.Rebate, header, lines, reasonId, reasonNote, date, null, null, settlement.PeriodFrom,
+            settlement.PeriodTo, ctx, ct).ConfigureAwait(false);
+    }
+
     private async Task<IReadOnlyList<CreditSourceLine>> SourcesAsync(long invoiceId, CancellationToken ct)
     {
         var companyId = context.CompanyId;

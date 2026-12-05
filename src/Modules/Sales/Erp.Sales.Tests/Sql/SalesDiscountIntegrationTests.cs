@@ -1,0 +1,266 @@
+using Erp.Core.Contracts;
+using Erp.Sales.Application;
+using Erp.Sales.Application.Approvals;
+using Erp.Sales.Application.Orders;
+using Erp.Sales.Application.Pricing;
+using Erp.Sales.Application.Quotes;
+using Erp.Sales.Application.Settings;
+using Erp.Sales.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.Sales.Tests.Sql;
+
+/// <summary>Costurile Stocurilor in testele de pret: pe varianta, in orice gestiune. Static: fiecare cerere isi face containerul ei.</summary>
+public sealed class FakeStockValuation : IStockValuationQuery
+{
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<int, decimal> Costs = new();
+
+    public static int Calls { get; set; }
+
+    public Task<IReadOnlyList<StockUnitCostDto>> GetUnitCostsAsync(int companyId, IReadOnlyCollection<(int WarehouseId, int ItemVariantId)> keys, DateOnly onDate,
+        CancellationToken ct)
+    {
+        Calls++;
+        return Task.FromResult<IReadOnlyList<StockUnitCostDto>>([.. keys.Where(k => Costs.ContainsKey(k.ItemVariantId))
+            .Select(k => new StockUnitCostDto(k.WarehouseId, k.ItemVariantId, Costs[k.ItemVariantId]))]);
+    }
+}
+
+/// <summary>
+/// Discounturile si exceptiile de pret pe baza reala (02.03, V2.2): regulile de discount cu conditii, discountul regulii pe linia comenzii, plafonul
+/// discountului manual cu aprobarea si reaprobarea, pretul sub cost cu motiv sau blocat si setarile de pret.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
+{
+    private static readonly DateOnly Today = SalesDays.Today(TimeProvider.System);
+
+    private static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+
+    private static async Task<string> Error(Func<Task> action) => (await Assert.ThrowsAsync<ErpException>(action)).Code;
+
+    protected override void Configure(IServiceCollection services)
+    {
+        services.AddSingleton<IStockLedger, FakeStockLedger>();
+        services.AddSingleton<IStockValuationQuery, FakeStockValuation>();
+    }
+
+    private async Task Ensure()
+    {
+        await InTransaction(services => services.GetRequiredService<ISalesSettingsStore>().EnsureAsync(Database.CompanyId, 1, Ct));
+        await Query<int>("""
+            UPDATE sales.SalesSettings SET ReserveOnConfirm = 0, PromiseMode = 1, BelowCostAction = 2, BelowMarginAction = 2, MinMarginPct = 8, MaxTotalDiscountPct = 30
+            WHERE CompanyId = @C; SELECT 1;
+            """, new { C = Database.CompanyId });
+    }
+
+    private async Task<(int ListId, int[] Variants, int ItemId)> Catalog(params decimal[] prices)
+    {
+        var code = Unique("D");
+        var itemId = await Query<int>("""
+            DECLARE @Base int, @Set int;
+            SELECT TOP (1) @Set = l.UomSetId, @Base = l.UomId FROM core.UomSetLine AS l WHERE l.IsBase = 1 ORDER BY l.UomSetId;
+            INSERT INTO core.Item (Code, Name, ItemType, UomSetId, BaseUomId, DefaultVatRateId, IsStockable, CreatedBy)
+            VALUES (@Code, N'Articol ' + @Code, 1, @Set, @Base, (SELECT TOP (1) Id FROM core.VatRate WHERE [Percent] > 0 ORDER BY Id), 1, 1);
+            DECLARE @ItemId int = SCOPE_IDENTITY();
+            INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@ItemId, @Base, 1);
+            SELECT @ItemId;
+            """, new { Code = code });
+        var list = await Send(new SavePriceList(null, Unique("DL"), "Lista discounturilor", PriceListKind.Sales, "RON", false, null, 0m, null, null, false, Today,
+            null, null, false, true, null));
+        var variants = new int[prices.Length];
+        for (var i = 0; i < prices.Length; i++)
+        {
+            variants[i] = await Query<int>("INSERT INTO core.ItemVariant (ItemId, Code, Name, CreatedBy) VALUES (@ItemId, @Code, @Name, 1); SELECT CAST(SCOPE_IDENTITY() AS int);",
+                new { ItemId = itemId, Code = $"{code}-{i}", Name = $"Ceai {code}-{i}" });
+            await Send(new SavePriceListLine(null, list.Id, variants[i], null, 0m, prices[i], null, Today, null, false, null, null));
+        }
+
+        return (list.Id, variants, itemId);
+    }
+
+    private static SalesOrderLineInput Line(int variantId, decimal qty, decimal manual = 0m, decimal? unitPrice = null) =>
+        new(null, QuoteLineKind.Item, variantId, null, qty, null, unitPrice, manual, null, null, null, null);
+
+    private static SaveSalesOrder Order(int partnerId, int listId, int warehouseId, params SalesOrderLineInput[] lines) =>
+        new(Id: null, TransactionTypeId: null, DocDate: Today, PartnerId: partnerId, DeliveryPointId: null, SalesAgentId: null, SalesChannelId: null,
+            CustomerOrderRef: Unique("PO-"), CustomerOrderDate: Today, CurrencyCode: "RON", PriceListId: listId, PaymentTermDays: null, PaymentMethodId: null,
+            ShippingMethodId: null, Incoterm: null, IncotermPlace: null, WarehouseId: warehouseId, RequestedDate: null, AllowPartialDelivery: null,
+            ReservationPriority: 3, AdvancePct: null, NoteToCustomer: null, NoteToWarehouse: null, InternalNote: null, Lines: lines, RowVersion: null);
+
+    private static SaveDiscountRule Rule(string code, DiscountCalc calc, decimal? value, params DiscountTargetDto[] targets) =>
+        new(null, code, "Regula " + code, DiscountKind.Automatic, DiscountLevel.Line, calc, value, false, null, null, calc == DiscountCalc.Percent ? null : "RON", false,
+            null, 100, null, 31, null, null, null, null, null, null, null, Today, null, null, targets, null, null, null);
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A18")]
+    public async Task A_discount_rule_is_unique_without_case_and_goes_from_draft_to_active_and_suspended()
+    {
+        await Ensure();
+        var code = Unique("DR-");
+        var saved = await Send(Rule(code, DiscountCalc.Percent, 4m));
+        Assert.Equal("SALES_CODE_DUPLICATE", await Error(() => Send(Rule(code.ToLowerInvariant(), DiscountCalc.Percent, 5m))));
+
+        // Cautarea gaseste codul fara diferenta de majuscule; regula noua e ciorna.
+        var found = Assert.Single(await Send(new GetDiscountRules(code.ToLowerInvariant())));
+        Assert.Equal((code, DiscountRuleStatus.Draft), (found.Code, found.Status));
+
+        // Date invalide (52109): procent peste 100 trece de validator doar prin procedura; bonus fara cantitati.
+        Assert.Equal("SALES_DISCOUNT_RULE_INVALID", await Error(() => Send(Rule(Unique("DR-"), DiscountCalc.FreeGoods, null))));
+
+        var active = await Send(new SetDiscountRuleStatus(saved.Id, DiscountRuleStatus.Active, saved.RowVersion));
+        Assert.Equal("SALES_CONCURRENCY_CONFLICT", await Error(() => Send(new SetDiscountRuleStatus(saved.Id, DiscountRuleStatus.Suspended, saved.RowVersion))));
+        await Send(new SetDiscountRuleStatus(saved.Id, DiscountRuleStatus.Suspended, active.RowVersion));
+        var rule = await Send(new GetDiscountRule(saved.Id));
+        Assert.Equal((DiscountRuleStatus.Suspended, 4m, (byte)31), (rule.Status, rule.Value, rule.DocumentTypes));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A7")]
+    public async Task An_active_rule_on_the_item_sets_the_order_line_price_and_is_kept_on_the_order()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Hotel Discount SRL");
+        var other = await Database.CreatePartner("Hotel Fara Discount SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(3.30m, 1.85m);
+
+        // 12 % pe varianta 0, doar pentru primul client; 5 % in trepte de la 100 buc pe tot modelul, cu varianta 0 exclusa.
+        var promo = await Send(Rule(Unique("PR-"), DiscountCalc.Percent, 12m, new DiscountTargetDto(9, c.Variants[0], false), new DiscountTargetDto(1, partner, false))
+            with { IsPromotion = true });
+        await Send(new SetDiscountRuleStatus(promo.Id, DiscountRuleStatus.Active, promo.RowVersion));
+        var volume = await Send(Rule(Unique("VOL-"), DiscountCalc.Percent, null, new DiscountTargetDto(10, c.ItemId, false),
+            new DiscountTargetDto(9, c.Variants[0], true)) with { TierBasis = 1, Tiers = [new DiscountTier(100m, 5m)] });
+        await Send(new SetDiscountRuleStatus(volume.Id, DiscountRuleStatus.Active, volume.RowVersion));
+
+        var saved = await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 288m), Line(c.Variants[1], 100m), Line(c.Variants[1], 99m)));
+        var order = await Send(new GetSalesOrder(saved.Id));
+
+        // 3,30 × 0,88 = 2,904; 1,85 × 0,95 = 1,7575 (precizia de pret a firmei de test are 4 zecimale); sub prag ramane 1,85.
+        Assert.Equal([2.904m, 1.7575m, 1.85m], order.Lines.Select(l => l.UnitPrice!.Value));
+        Assert.Equal(836.35m + 175.75m + 183.15m, order.Header.NetAmount);
+        var pricing = await Send(new GetOrderPricing(saved.Id));
+        Assert.Equal([((short?)1, promo.Id, 12m, true), (2, volume.Id, 5m, false)], pricing.Discounts.Select(d => (d.LineNo, d.DiscountRuleId!.Value, d.Pct, d.IsPromotion)));
+        Assert.Equal([12m, 5m, 0m], pricing.Lines.Select(l => l.RuleDiscountPct));
+        Assert.Empty(pricing.Exceptions);
+        Assert.Null(pricing.State.PriceApprovalLevel);
+
+        // Alt client nu primeste promotia; regula suspendata nu se mai aplica la o comanda noua, iar comanda veche isi tine pretul.
+        var plain = await Send(new GetSalesOrder((await Send(Order(other, c.ListId, warehouse, Line(c.Variants[0], 288m)))).Id));
+        Assert.Equal(3.30m, plain.Lines[0].UnitPrice);
+        var active = await Send(new GetDiscountRule(promo.Id));
+        await Send(new SetDiscountRuleStatus(promo.Id, DiscountRuleStatus.Suspended, active.RowVersion));
+        var later = await Send(new GetSalesOrder((await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 288m)))).Id));
+        Assert.Equal(3.30m, later.Lines[0].UnitPrice);
+        Assert.Equal(2.904m, (await Send(new GetSalesOrder(saved.Id))).Lines[0].UnitPrice);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A10")]
+    public async Task A_manual_discount_over_the_cap_waits_for_approval_and_only_a_bigger_one_asks_again()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Hotel Plafon SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(100m);
+        var keyAccount = await Database.CreateUser("Key account", "KEY_ACCOUNT", "OPERATOR_COMENZI");
+
+        // In plafonul de 7 % al key account-ului, comanda se confirma direct.
+        var within = await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 10m, manual: 7m)), keyAccount);
+        Assert.Equal(SalesOrderStatus.Confirmed, (await Send(new ConfirmSalesOrder(within.Id, within.RowVersion), keyAccount)).Status);
+
+        // 9 % depaseste plafonul: exceptia 1 cere nivelul 1 (seful de vanzari, pana la 15 %), iar confirmarea trimite comanda la aprobare.
+        var saved = await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 10m, manual: 9m)), keyAccount);
+        var pricing = await Send(new GetOrderPricing(saved.Id));
+        var exception = Assert.Single(pricing.Exceptions);
+        Assert.Equal((PriceExceptionKind.ManualDiscountCap, 9m, 7m, (byte)1), (exception.Kind, exception.Value, exception.Limit, exception.RequiredLevel));
+        Assert.Equal((byte?)1, pricing.State.PriceApprovalLevel);
+        var pending = await Send(new ConfirmSalesOrder(saved.Id, pricing.State.RowVersion), keyAccount);
+        Assert.Equal((SalesOrderStatus.PendingApproval, (string?)null), (pending.Status, pending.Number));
+
+        // Autorul nu-si aproba exceptia (52116); seful de vanzari aproba si comanda se confirma.
+        Assert.Equal("SALES_APPROVAL_SELF",
+            await Error(() => Send(new DecideSalesApproval(SalesDocumentType.SalesOrder, saved.Id, true, null, pending.RowVersion), keyAccount)));
+        var decided = await Send(new DecideSalesApproval(SalesDocumentType.SalesOrder, saved.Id, true, "Client nou", pending.RowVersion), Database.ChiefUserId);
+        Assert.Equal((byte)SalesOrderStatus.Confirmed, decided.Status);
+        var approved = await Send(new GetOrderPricing(saved.Id));
+        Assert.Equal(((byte?)null, (decimal?)9m), (approved.State.PriceApprovalLevel, approved.State.ApprovedManualPct));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ExceptiePretAprobata%' AND Payload LIKE @P",
+            new { P = $"%\"documentId\":{saved.Id}%" }));
+
+        // Revizia cu 12 % cere din nou aprobare (comanda ramane confirmata, oprita); dupa aprobare, scaderea la 10 % nu mai cere.
+        async Task<SalesOrderConfirmation> Revise(decimal manual)
+        {
+            var current = await Send(new GetSalesOrder(saved.Id));
+            return await Send(new ReviseSalesOrder(saved.Id, "Negociere", Order(partner, c.ListId, warehouse, Line(c.Variants[0], 10m, manual) with { LineNo = 1 })
+                with { RowVersion = current.Header.RowVersion, CustomerOrderRef = current.Header.CustomerOrderRef }), keyAccount);
+        }
+
+        await Revise(12m);
+        var held = await Send(new GetSalesOrder(saved.Id));
+        Assert.Equal((SalesOrderStatus.Confirmed, true, 88m), (held.Header.Status, held.Header.ApprovalHold, held.Lines[0].UnitPrice!.Value));
+        await Send(new DecideSalesApproval(SalesDocumentType.SalesOrder, saved.Id, true, null, held.Header.RowVersion), Database.ChiefUserId);
+        Assert.False((await Send(new GetSalesOrder(saved.Id))).Header.ApprovalHold);
+
+        await Revise(10m);
+        var lower = await Send(new GetSalesOrder(saved.Id));
+        Assert.Equal((false, 90m), (lower.Header.ApprovalHold, lower.Lines[0].UnitPrice!.Value));
+        Assert.Equal((decimal?)12m, (await Send(new GetOrderPricing(saved.Id))).State.ApprovedManualPct);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A11")]
+    public async Task A_price_below_cost_needs_a_reason_and_an_approval_or_is_refused()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Hotel Sub Cost SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(1.85m);
+        FakeStockValuation.Costs[c.Variants[0]] = 1.21m;
+        var keyAccount = await Database.CreateUser("Key account", "KEY_ACCOUNT", "OPERATOR_COMENZI");
+        var director = await Database.CreateUser("Director", "DIRECTOR_COMERCIAL");
+        var reason = await Query<int>("""
+            IF NOT EXISTS (SELECT 1 FROM sales.ReasonCode WHERE Kind = 6)
+                INSERT INTO sales.ReasonCode (Kind, Code, Name, CreatedBy) VALUES (6, N'LICHIDARE', N'Lichidare de stoc', 1);
+            SELECT TOP (1) Id FROM sales.ReasonCode WHERE Kind = 6 AND IsActive = 1 ORDER BY Id;
+            """);
+
+        // Pretul 1,00 sub costul 1,21 (din IStockValuationQuery): exceptia 4; fara motiv nu pleaca la aprobare (52114).
+        FakeStockValuation.Calls = 0;
+        var saved = await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 100m, unitPrice: 1.00m)), keyAccount);
+        Assert.True(FakeStockValuation.Calls > 0);
+        var pricing = await Send(new GetOrderPricing(saved.Id));
+        Assert.Contains(pricing.Exceptions, e => e.Kind == PriceExceptionKind.BelowCost && e.Value == 1.00m && e.Limit == 1.21m);
+        Assert.Equal((1.21m, true), (pricing.Lines[0].UnitCostRon!.Value, pricing.State.PxBelowCost));
+        Assert.Equal("SALES_PRICE_BELOW_COST", await Error(() => Send(new ConfirmSalesOrder(saved.Id, pricing.State.RowVersion), keyAccount)));
+        Assert.Equal("SALES_REASON_REQUIRED", await Error(() => Send(new JustifyOrderPrice(saved.Id, -1, null, pricing.State.RowVersion), keyAccount)));
+
+        // Cu motiv de tip 6, comanda asteapta aprobarea nivelului care permite vanzarea sub cost.
+        var justified = await Send(new JustifyOrderPrice(saved.Id, reason, "Lot aproape de expirare", pricing.State.RowVersion), keyAccount);
+        var pending = await Send(new ConfirmSalesOrder(saved.Id, justified.RowVersion), keyAccount);
+        Assert.Equal(SalesOrderStatus.PendingApproval, pending.Status);
+        var decided = await Send(new DecideSalesApproval(SalesDocumentType.SalesOrder, saved.Id, true, null, pending.RowVersion), director);
+        Assert.Equal((byte)SalesOrderStatus.Confirmed, decided.Status);
+        Assert.True((await Send(new GetOrderPricing(saved.Id))).State.ApprovedBelowCost);
+
+        // Fara dreptul Sales.Price.ViewCost, costul si marja nu se vad.
+        Permissions.Remove(SalesPermissions.PriceViewCost);
+        var hidden = await Send(new GetOrderPricing(saved.Id), keyAccount);
+        Assert.Equal((false, (decimal?)null, (decimal?)null), (hidden.CanViewCost, hidden.Lines[0].UnitCostRon, hidden.Lines[0].MarginPct));
+        Permissions.Add(SalesPermissions.PriceViewCost);
+
+        // Cu blocare (BelowCostAction = 3) confirmarea e refuzata, cu sau fara motiv.
+        var settings = await Send(new GetPriceSettings());
+        await Send(new SavePriceSettings(settings.PriceDateBasis, settings.LineDiscountCombination, settings.PromotionsExclusive, settings.DefaultDiscountPresentation,
+            settings.MaxTotalDiscountPct, settings.MinMarginPct, settings.BelowMarginAction, 3, settings.RequireOverrideReason, settings.RebateAccrualEnabled,
+            settings.RowVersion));
+        var blocked = await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 100m, unitPrice: 1.00m)), keyAccount);
+        var state = await Send(new GetOrderPricing(blocked.Id));
+        Assert.Equal((byte?)4, state.State.PriceBlockKind);
+        var withReason = await Send(new JustifyOrderPrice(blocked.Id, reason, null, state.State.RowVersion), keyAccount);
+        Assert.Equal("SALES_PRICE_BELOW_COST", await Error(() => Send(new ConfirmSalesOrder(blocked.Id, withReason.RowVersion), keyAccount)));
+        Assert.Equal("SALES_CONCURRENCY_CONFLICT", await Error(() => Send(new SavePriceSettings(1, 1, true, 2, 30m, 8m, 2, 2, false, true, settings.RowVersion))));
+        FakeStockValuation.Costs.Clear();
+    }
+}

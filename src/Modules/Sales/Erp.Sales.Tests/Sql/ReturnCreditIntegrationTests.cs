@@ -341,4 +341,74 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         Assert.Equal(SalesInvoiceStatus.Validated, state.Status);
         Assert.Equal(SalesInvoiceStatus.Reversed, (await Send(new GetInvoice(invoice.Header.Id))).Header.Status);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V6-A7")]
+    public async Task A_rebate_settlement_is_calculated_once_for_an_ended_period_and_becomes_a_reduction_note()
+    {
+        await Ensure();
+        var (note, partner, _, variant) = await Delivered(1000m, 20m, 12m);
+        var invoice = await Invoiced(note, 1000m);
+        var month = new DateOnly(Today.Year, Today.Month, 1);
+        var (from, to) = (month.AddMonths(-1), month.AddDays(-1));
+
+        // Acordul lunar: 2 % de la 10.000 lei, 3 % de la 15.000 lei, retroactiv, doar pe varianta facturata; codul e unic fara diferenta de majuscule.
+        var code = Unique("RB-");
+        SaveRebateAgreement Agreement(string c) => new(null, c, "Rabat lunar", partner, RebatePeriodKind.Month, RebateBasis.NetAmount, true, from, month.AddMonths(6),
+            null, [new DiscountTargetDto(9, variant, false)], [new DiscountTier(10000m, 2m), new DiscountTier(15000m, 3m)], null);
+        var saved = await Send(Agreement(code));
+        Assert.Equal("SALES_CODE_DUPLICATE", await Error(() => Send(Agreement(code.ToLowerInvariant()))));
+        Assert.Equal("SALES_REBATE_INVALID", await Error(() => Send(Agreement(Unique("RB-")) with { Targets = [new DiscountTargetDto(1, partner, false)] })));
+        Assert.Equal("SALES_REBATE_INVALID", await Error(() => Send(new CalculateRebateSettlement(saved.Id, from, to))));
+        await Send(new SetRebateAgreementStatus(saved.Id, RebateAgreementStatus.Active, saved.RowVersion));
+
+        // Estimarea zilnica a perioadei curente: 20.000 lei facturati → 3 % = 600,00; rulata de doua ori ramane un rand.
+        Assert.Equal(1, await Send(new AccrueRebates(Today)));
+        await Send(new AccrueRebates(Today));
+        var listed = Assert.Single(await Send(new GetRebateAgreements(partner)));
+        Assert.Equal((20000m, 3m, 600.00m, (decimal?)null), (listed.Accrual!.Turnover, listed.Accrual.TierPct, listed.Accrual.RebateAmount, listed.Accrual.NextThreshold));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM sales.RebateAccrual WHERE AgreementId = @Id", new { saved.Id }));
+
+        // Perioada curenta nu e incheiata (52730); o perioada care nu e a acordului e refuzata.
+        var monthEnd = month.AddMonths(1).AddDays(-1);
+        Assert.Equal("SALES_REBATE_PERIOD_OPEN", await Error(() => Send(new CalculateRebateSettlement(saved.Id, month, monthEnd))));
+        Assert.Equal("SALES_REBATE_INVALID", await Error(() => Send(new CalculateRebateSettlement(saved.Id, from, to.AddDays(-1)))));
+
+        // Factura mutata in luna incheiata, cu o nota de diferenta de pret de 2.000 lei: rulaj 18.000 → 3 % = 540,00 pe cota facturii.
+        var difference = await Send(new CreatePriceDifferenceCredit(invoice.Header.Id, await Reason("PRETGRESIT"), null,
+            [new PriceDifferenceInput(invoice.Lines[0].Id, 2.00m)]));
+        await Send(new ValidateInvoice(difference.Id, difference.RowVersion));
+        await Query<int>("UPDATE sales.SalesInvoice SET DocDate = @D WHERE Id IN (@A, @B); SELECT 1;", new { D = from.AddDays(10).ToDateTime(TimeOnly.MinValue), A = invoice.Header.Id, B = difference.Id });
+        var settlement = await Send(new CalculateRebateSettlement(saved.Id, from, to));
+        var s = await Send(new GetRebateSettlement(settlement.Id));
+        Assert.Equal((18000m, 3m, 540.00m, 0m, 540.00m, RebateSettlementStatus.Calculated), (s.TurnoverNet, s.TierPct, s.RebateAmount, s.AlreadyGranted, s.ToGrant, s.Status));
+        var vat = Assert.Single(s.Vat);
+        Assert.Equal((21m, 18000.00m, 540.00m), (vat.VatPercent, vat.BaseAmount, vat.RebateAmount));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%DecontRabatCalculat%' AND Payload LIKE @P",
+            new { P = $"%\"settlementId\":{settlement.Id}%" }));
+
+        // Al doilea decont pentru aceeasi perioada e refuzat (52731); jobul nu-l mai calculeaza.
+        Assert.Equal("SALES_REBATE_ALREADY_SETTLED", await Error(() => Send(new CalculateRebateSettlement(saved.Id, from, to))));
+        Assert.Equal(0, await Send(new CalculateRebateSettlements(month.AddDays(27))));
+
+        // Nota se emite doar din decontul aprobat, o singura data: FS-RED de tip rabat, cu perioada decontului ca referinta.
+        var reason = await Reason("PRETGRESIT");
+        Assert.Equal("SALES_REBATE_ALREADY_SETTLED", await Error(() => Send(new CreateRebateCredit(settlement.Id, reason, null, s.RowVersion))));
+        var approved = await Send(new ApproveRebateSettlement(settlement.Id, s.RowVersion));
+        Assert.Equal("SALES_REBATE_ALREADY_SETTLED", await Error(() => Send(new ApproveRebateSettlement(settlement.Id, approved.RowVersion))));
+        var written = await Send(new CreateRebateCredit(settlement.Id, reason, "Rabat de volum", approved.RowVersion));
+        var credit = await Send(new GetInvoice(written.Id));
+        Assert.Equal((SalesCreditKind.Rebate, -540.00m, -113.40m, (DateOnly?)from, (DateOnly?)to),
+            (credit.Header.CreditKind, credit.Header.NetAmount, credit.Header.VatAmount, credit.Header.CreditPeriodFrom, credit.Header.CreditPeriodTo));
+        var credited = await Send(new GetRebateSettlement(settlement.Id));
+        Assert.Equal((RebateSettlementStatus.Credited, (long?)written.Id), (credited.Status, credited.CreditNoteId));
+        Assert.Equal("SALES_REBATE_ALREADY_SETTLED", await Error(() => Send(new CreateRebateCredit(settlement.Id, reason, null, credited.RowVersion))));
+
+        // Nota validata se conteaza ca reducere (709) si intra in rabaturile deja acordate ale perioadei.
+        var state = await Send(new ValidateInvoice(written.Id, written.RowVersion));
+        Assert.Contains("\"Discount\"", await Issued(state.Number!));
+        RebateTurnover? turnover = null;
+        await InTransaction(async services => turnover = await services.GetRequiredService<IRebateStore>().TurnoverAsync(Database.CompanyId, saved.Id, from, to, Ct));
+        Assert.Equal((18000m, 540.00m), (turnover!.NetAmountRon, turnover.AlreadyGranted));
+    }
 }

@@ -48,6 +48,11 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<IPriceListStore, PriceListStore>();
         services.AddScoped<IPriceStore, PriceStore>();
         services.AddScoped<IPriceChangeStore, PriceChangeStore>();
+        services.AddScoped<IDiscountStore, DiscountStore>();
+        services.AddScoped<IRebateStore, RebateStore>();
+        services.AddScoped<RebateSettler>();
+        services.AddTransient<RebateJob>();
+        services.AddScoped<Application.Orders.IDocumentPricingStore, DocumentPricingStore>();
         services.AddScoped<PriceEngine>();
         services.AddScoped<IPriceEngine>(sp => sp.GetRequiredService<PriceEngine>());
         services.AddScoped<IPriceListQueries, PriceListQueries>();
@@ -196,7 +201,15 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52106] = (ErpErrorKind.Conflict, "SALES_PRICE_MISSING"),
         [52107] = (ErpErrorKind.Validation, "SALES_RETAIL_LIST_INVALID"),
         [52108] = (ErpErrorKind.Conflict, "SALES_PRICE_CHANGE_INVALID"),
+        [52109] = (ErpErrorKind.Validation, "SALES_DISCOUNT_RULE_INVALID"),
+        [52110] = (ErpErrorKind.Forbidden, "SALES_DISCOUNT_NOT_ALLOWED"),
+        [52111] = (ErpErrorKind.Conflict, "SALES_DISCOUNT_MANDATORY"),
+        [52112] = (ErpErrorKind.Conflict, "SALES_DISCOUNT_OVER_LIMIT"),
+        [52113] = (ErpErrorKind.Conflict, "SALES_PRICE_BELOW_MARGIN"),
+        [52114] = (ErpErrorKind.Conflict, "SALES_PRICE_BELOW_COST"),
+        [52115] = (ErpErrorKind.Conflict, "SALES_PRICE_APPROVAL_PENDING"),
         [52116] = (ErpErrorKind.Forbidden, "SALES_APPROVAL_SELF"),
+        [52117] = (ErpErrorKind.Validation, "SALES_REBATE_INVALID"),
         [52118] = (ErpErrorKind.Conflict, "SALES_PRICELIST_IN_USE"),
         [52119] = (ErpErrorKind.Conflict, "SALES_PRICE_TEMP_OVERLAP"),
         [52120] = (ErpErrorKind.Conflict, "SALES_PARTNER_PRICELIST_INVALID"),
@@ -293,5 +306,7 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52723] = (ErpErrorKind.Conflict, "SALES_CREDIT_APPROVAL_REQUIRED"),
         [52724] = (ErpErrorKind.Conflict, "SALES_CREDIT_SELF_APPROVAL"),
         [52725] = (ErpErrorKind.Validation, "SALES_CREDIT_REFERENCE_MISSING"),
+        [52730] = (ErpErrorKind.Conflict, "SALES_REBATE_PERIOD_OPEN"),
+        [52731] = (ErpErrorKind.Conflict, "SALES_REBATE_ALREADY_SETTLED"),
     };
 }

@@ -25,6 +25,9 @@ BEGIN
     DELETE FROM sales.SalesInvoiceDueDate WHERE InvoiceId = @Id;
     UPDATE sales.SalesDeliveryNote SET InvoiceId = NULL WHERE InvoiceId = @Id;
     UPDATE sales.CustomerReturn SET CreditNoteId = NULL WHERE CreditNoteId = @Id;
+    -- Nota de rabat stearsa: decontul redevine aprobat, fara nota (V6 3.5).
+    UPDATE sales.SalesInvoice SET RebateSettlementId = NULL WHERE Id = @Id AND RebateSettlementId IS NOT NULL;
+    UPDATE sales.RebateSettlement SET CreditNoteId = NULL, [Status] = 2 WHERE CreditNoteId = @Id;
     DELETE lot FROM sales.SalesDeliveryNoteLot AS lot JOIN sales.SalesDeliveryNoteLine AS l ON l.Id = lot.LineId WHERE l.DeliveryNoteId IN (SELECT Id FROM @Notes);
     DELETE FROM sales.SalesDeliveryNoteLine WHERE DeliveryNoteId IN (SELECT Id FROM @Notes);
     DELETE FROM sales.SalesDeliveryNote WHERE Id IN (SELECT Id FROM @Notes);

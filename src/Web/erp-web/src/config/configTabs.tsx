@@ -18,6 +18,7 @@ import { PurchaseSettingsTab } from '../purchasing/PurchaseSettingsTab';
 import { DeliverySettingsTab } from '../sales/DeliverySettingsTab';
 import { DocumentSettingsTab } from '../sales/DocumentSettingsTab';
 import { InvoicingSettingsTab } from '../sales/InvoicingSettingsTab';
+import { PriceSettingsTab } from '../sales/PriceSettingsTab';
 import { ReturnSettingsTab } from '../sales/ReturnSettingsTab';
 import { SalesNomenclaturesTab } from '../sales/SalesNomenclaturesTab';
 import { SalesSettingsTab } from '../sales/SalesSettingsTab';
@@ -95,6 +96,8 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
     allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Settings.Manage'), render: (u) => <DeliverySettingsTab user={u} /> },
   { slug: 'vanzari-facturare', family: 'sales', icon: Receipt, label: 'config.tab.salesInvoicing',
     allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Settings.Manage'), render: (u) => <InvoicingSettingsTab user={u} /> },
+  { slug: 'vanzari-preturi', family: 'sales', icon: Percent, label: 'config.tab.salesPrices',
+    allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Settings.Manage'), render: (u) => <PriceSettingsTab user={u} /> },
   { slug: 'vanzari-retururi', family: 'sales', icon: Undo2, label: 'config.tab.salesReturns',
     allowed: (u) => u.modules.includes('Sales') && has(u, 'Sales.Settings.Manage'), render: (u) => <ReturnSettingsTab user={u} /> },
   { slug: 'vanzari-nomenclatoare', family: 'sales', icon: ListTree, label: 'config.tab.salesNomenclatures',

@@ -114,6 +114,10 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
   - Rămas: v6-06 (decontul de rabat) trece la V2.2, odată cu rabatul pe rulaj.
   - Corecție: validarea facturii într-o firmă fără setări de vânzări inițializate cădea cu 500; `InvoiceSender` le asigură acum înainte de citire.
   - Teste: `returns.test.ts`, `e2e/sales-returns.spec.ts`.
+- **V2.2 (05.12.2026)**: implementat. Regulile de discount și bonusul în marfă, discountul manual cu plafoanele pe roluri, verificările de marjă și de cost, aprobarea excepțiilor prin circuitul V3.3, rabatul pe rulaj cu estimarea zilnică, decontul și nota de reducere (V6-A7), ecranele v2-03…v2-05, v2-07…v2-09 și v6-06.
+  - Detaliile sunt în [V2 › Note de implementare](V2-PRETURI-DISCOUNTURI.md#v22-05122026--discounturile-excepțiile-de-preț-și-rabatul-pe-rulaj) și în [V6](V6-RETURURI-STORNO.md#v22-05122026--decontul-de-rabat-v6-a7).
+  - Rămas: discounturile și excepțiile pe ofertă, proformă și factura fără sursă; discounturile de nivel document pe documente și prezentarea 3 (V2-A13); documentul MP (V2-A14); timpul din V2-A16.
+  - Teste: `DiscountCalculatorTests`, `PricingTests`, `SalesDiscountIntegrationTests`, `InvoiceIntegrationTests` (V2-A12), `ReturnCreditIntegrationTests` (V6-A7), `discounts.test.ts`, `e2e/sales-discounts.spec.ts`.
 
 ## 5. Progres
 
@@ -126,6 +130,7 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - [x] V5.7 Planurile recurente: indexarea, prorata, modificarea, prognoza
 - [x] V6.1 Returul de la client, notele de credit, storno și refacturarea
 - [x] V6.2 Ecranele v6-01…v6-08 (fără v6-06, la V2.2)
+- [x] V2.2 Regulile de discount, excepțiile de preț și aprobarea lor, rabatul pe rulaj cu decontul (v6-06)
 
 ## 6. Decizii luate autonom
 
@@ -213,3 +218,18 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V6.2 | Fluxul complet de retur (recepție, decizii, notă) e acoperit de testele SQL, nu de e2e; e2e acoperă notele din factură, listele și configurarea | Scenariul cere un aviz livrat și stoc pregătit; e deja verificat în `ReturnCreditIntegrationTests` |
 | V6.2 | Factura inițială a notei se afișează din antet sau, în lipsa lui, de pe linii | Diferența de preț și returul țin referința pe linie (V6.1), nu în `ReversedInvoiceId` |
 | V6.2 | La validare, setările de vânzări ale firmei se creează dacă lipsesc (`EnsureAsync`) | Eroare 500 pe o firmă al cărei eveniment `FirmaModificata` nu fusese consumat; varianta fără efecte asupra firmelor existente |
+| V2.2 | Regulile de discount și excepțiile de preț se aplică doar pe comanda de vânzare; oferta, proforma și factura fără sursă rămân cu prețul de listă și discountul manual | Comanda e documentul care fixează prețul (V2-A12); celelalte cer câte o schemă de păstrare proprie |
+| V2.2 | Discounturile de nivel document sunt calculate de motor, dar nu se aplică pe documente; la fel prezentarea 3 (V2-A13) | Documentele nu au încă linii de reducere pe cote; o aplicare parțială ar strica totalurile de TVA |
+| V2.2 | Linia de bonus în marfă nu se adaugă automat pe comandă; cantitatea gratuită e doar propusă și păstrată | Adăugarea automată schimbă rezervarea și livrarea; cere o decizie pe tratamentul fiscal al fiecărei reguli |
+| V2.2 | Comanda cu excepții neaprobate trece în „De aprobat” prin circuitul V3.3, la confirmare, și sub o ofertă aprobată | Un singur circuit de aprobare; aprobarea ofertei nu acoperă excepții apărute după ea |
+| V2.2 | Aprobarea excepțiilor folosește `Sales.Approval.Value` și nivelurile regulilor de tip 1; rolurile fără regulă de nivel 0 au plafonul 0 | Fără permisiune nouă; fără regulă nu există drept de discount manual |
+| V2.2 | Reaprobarea se cere doar când discountul manual sau cel total depășește ce s-a aprobat | V2-A10: o scădere nu cere aprobare |
+| V2.2 | Costul de comparat e costul mediu din Stocuri; sumele regulilor sunt în moneda documentului | Singurul cost disponibil prin contract; fără conversii ascunse |
+| V2.2 | Citirea regulilor și a rabaturilor cere `Sales.Discount.View`; rolurile regulilor opționale sunt toate rolurile, fără `ADMIN` | Fără permisiune de citire separată pentru rabaturi |
+| V2.2 | Rulajul rabatului e în lei, fără notele de rabat, micșorat de celelalte note de credit; baza „cantitate” atinge pragul pe cantitate și aplică procentul valorii nete | Rabatul nu se calculează din el însuși; acordul are un singur procent pe prag |
+| V2.2 | `RebateAccrualEnabled` nu oprește estimarea afișată și nici decontul; provizionul de rabat nu se contează | Contarea provizionului nu e specificată; estimarea e doar informativă |
+| V2.2 | Decontul se calculează automat din ziua `RebateSettlementDay` a lunii de după perioadă sau la cerere, oricând după încheierea ei | Notele de credit întârziate ale perioadei apucă să intre în rulaj |
+| V2.2 | Nota de rabat e în lei, cu o linie pe cotă, și rămâne ciornă; ștergerea ei readuce decontul la „aprobat” | Validarea rămâne decizia omului; decontul nu se pierde |
+| V2.2 | Aprobarea de preț (v2-08) se face în panoul de aprobare al comenzii și în lista existentă „De aprobat”; nivelurile sunt doar afișate în tabul de configurare | O singură listă de aprobări și o singură sursă pentru reguli |
+| V2.2 | Motorul cere cursul doar când are cost de comparat | Un document în valută fără cost nu trebuie să cadă din lipsa cursului (regresie găsită de `SalesPricingIntegrationTests`) |
+| V2.2 | V2-A16 e verificat ca număr de apeluri (prețuri, reguli, cost), nu ca timp | Timpul depinde de mașină; pragul de 300 ms cere un mediu de măsurare stabil |

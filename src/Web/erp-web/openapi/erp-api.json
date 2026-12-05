@@ -56615,6 +56615,1088 @@
         }
       }
     },
+    "/api/sales/discount-rules": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetDiscountRules",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DiscountRuleListItem"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "CreateDiscountRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDiscountRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/discount-rules/{id}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetDiscountRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscountRuleDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "UpdateDiscountRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDiscountRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/discount-rules/{id}/status": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SetDiscountRuleStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDiscountRuleStatus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/discount-roles": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetDiscountRoles",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DiscountRoleDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/price-settings": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetPriceSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SavePriceSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePriceSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/rebate-agreements": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetRebateAgreements",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RebateAgreementStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RebateAgreementListItem"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "CreateRebateAgreement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRebateAgreement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/rebate-agreements/{id}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetRebateAgreement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RebateAgreementDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "UpdateRebateAgreement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRebateAgreement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/rebate-agreements/{id}/status": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SetRebateAgreementStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRebateAgreementStatus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/rebate-settlements": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetRebateSettlements",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RebateSettlementStatus"
+            }
+          },
+          {
+            "name": "agreementId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RebateSettlementDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "CalculateRebateSettlement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculateRebateSettlement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/rebate-settlements/{id}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetRebateSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RebateSettlementDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/rebate-settlements/{id}/approve": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ApproveRebateSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRebateSettlement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/rebate-settlements/{id}/credit-note": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "CreateRebateCredit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRebateCredit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/price-list-lines": {
       "get": {
         "tags": [
@@ -58803,6 +59885,128 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/pricing": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetOrderPricing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPricingDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/{id}/price-justify": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "JustifyOrderPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JustifyOrderPrice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -70230,6 +71434,23 @@
           }
         }
       },
+      "ApproveRebateSettlement": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "ApproveReturn": {
         "required": [
           "id",
@@ -73228,6 +74449,28 @@
           "includeMrp": {
             "type": "boolean",
             "default": true
+          }
+        }
+      },
+      "CalculateRebateSettlement": {
+        "required": [
+          "agreementId",
+          "periodFrom",
+          "periodTo"
+        ],
+        "type": "object",
+        "properties": {
+          "agreementId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "periodFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodTo": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -79264,6 +80507,42 @@
           }
         }
       },
+      "CreateRebateCredit": {
+        "required": [
+          "settlementId",
+          "reasonId",
+          "reasonNote",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "settlementId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reasonId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reasonNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "docDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "CreateReceiptFromShipment": {
         "required": [
           "shipmentId",
@@ -84862,11 +86141,378 @@
       "DiscountCalc": {
         "type": "integer"
       },
+      "DiscountKind": {
+        "type": "integer"
+      },
       "DiscountLevel": {
         "type": "integer"
       },
       "DiscountPresentation": {
         "type": "integer"
+      },
+      "DiscountRoleDto": {
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "DiscountRuleDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "kind",
+          "level",
+          "calc",
+          "value",
+          "isEditable",
+          "maxValue",
+          "tierBasis",
+          "currencyCode",
+          "isPromotion",
+          "exclusiveGroup",
+          "priority",
+          "presentation",
+          "documentTypes",
+          "paymentMethodId",
+          "minDocumentAmount",
+          "buyQty",
+          "freeItemVariantId",
+          "freeItemVariantCode",
+          "freeQty",
+          "maxFreeQty",
+          "freeGoodsVatTreatment",
+          "validFrom",
+          "validTo",
+          "status",
+          "notes",
+          "rowVersion",
+          "targets",
+          "tiers",
+          "roleIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DiscountKind"
+          },
+          "level": {
+            "$ref": "#/components/schemas/DiscountLevel"
+          },
+          "calc": {
+            "$ref": "#/components/schemas/DiscountCalc"
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "isEditable": {
+            "type": "boolean"
+          },
+          "maxValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "tierBasis": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "currencyCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isPromotion": {
+            "type": "boolean"
+          },
+          "exclusiveGroup": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "presentation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscountPresentation"
+              }
+            ]
+          },
+          "documentTypes": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "paymentMethodId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "minDocumentAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "buyQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "freeItemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "freeItemVariantCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "freeQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "maxFreeQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "freeGoodsVatTreatment": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DiscountRuleStatus"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscountTargetDto"
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscountTier"
+            }
+          },
+          "roleIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "DiscountRuleListItem": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "kind",
+          "level",
+          "calc",
+          "value",
+          "maxValue",
+          "isPromotion",
+          "priority",
+          "validFrom",
+          "validTo",
+          "status",
+          "tierCount",
+          "targetCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DiscountKind"
+          },
+          "level": {
+            "$ref": "#/components/schemas/DiscountLevel"
+          },
+          "calc": {
+            "$ref": "#/components/schemas/DiscountCalc"
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "maxValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "isPromotion": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DiscountRuleStatus"
+          },
+          "tierCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DiscountRuleStatus": {
+        "type": "integer"
+      },
+      "DiscountTargetDto": {
+        "required": [
+          "targetKind",
+          "targetId",
+          "isExcluded"
+        ],
+        "type": "object",
+        "properties": {
+          "targetKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "targetId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isExcluded": {
+            "type": "boolean"
+          },
+          "targetName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DiscountTier": {
+        "required": [
+          "threshold",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        }
       },
       "DiscrepanciesBody": {
         "required": [
@@ -84971,6 +86617,277 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "DocumentDiscountDto": {
+        "required": [
+          "lineNo",
+          "discountRuleId",
+          "code",
+          "ruleName",
+          "isManual",
+          "level",
+          "calc",
+          "sequence",
+          "pct",
+          "amountPerUnit",
+          "amount",
+          "isPromotion",
+          "bonusQtyBase",
+          "bonusVariantId",
+          "bonusVariantCode"
+        ],
+        "type": "object",
+        "properties": {
+          "lineNo": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
+          "discountRuleId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "ruleName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isManual": {
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/DiscountLevel"
+          },
+          "calc": {
+            "$ref": "#/components/schemas/DiscountCalc"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "pct": {
+            "type": "number",
+            "format": "double"
+          },
+          "amountPerUnit": {
+            "type": "number",
+            "format": "double"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "isPromotion": {
+            "type": "boolean"
+          },
+          "bonusQtyBase": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "bonusVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "bonusVariantCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DocumentPricedLineDto": {
+        "required": [
+          "lineNo",
+          "ruleDiscountPct",
+          "unitCostRon",
+          "marginPct"
+        ],
+        "type": "object",
+        "properties": {
+          "lineNo": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "ruleDiscountPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "unitCostRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "marginPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "DocumentPriceExceptionDto": {
+        "required": [
+          "lineNo",
+          "kind",
+          "value",
+          "limit",
+          "requiredLevel"
+        ],
+        "type": "object",
+        "properties": {
+          "lineNo": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PriceExceptionKind"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          },
+          "limit": {
+            "type": "number",
+            "format": "double"
+          },
+          "requiredLevel": {
+            "type": "integer",
+            "format": "uint8"
+          }
+        }
+      },
+      "DocumentPricingState": {
+        "required": [
+          "priceApprovalLevel",
+          "priceBlockKind",
+          "pxManualPct",
+          "pxTotalPct",
+          "pxMinMarginPct",
+          "pxBelowCost",
+          "approvedManualPct",
+          "approvedTotalPct",
+          "approvedMarginPct",
+          "approvedBelowCost",
+          "priceReasonId",
+          "priceReasonName",
+          "priceNote",
+          "status",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "priceApprovalLevel": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "priceBlockKind": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "pxManualPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pxTotalPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pxMinMarginPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pxBelowCost": {
+            "type": "boolean"
+          },
+          "approvedManualPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "approvedTotalPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "approvedMarginPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "approvedBelowCost": {
+            "type": "boolean"
+          },
+          "priceReasonId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "priceReasonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -95236,6 +97153,38 @@
       "JustificationKind": {
         "type": "integer"
       },
+      "JustifyOrderPrice": {
+        "required": [
+          "id",
+          "reasonId",
+          "note",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reasonId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "KeeperEmployeeDto": {
         "required": [
           "id",
@@ -100383,6 +102332,42 @@
       "OrderPriceSource": {
         "type": "integer"
       },
+      "OrderPricingDto": {
+        "required": [
+          "state",
+          "lines",
+          "discounts",
+          "exceptions",
+          "canViewCost"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/DocumentPricingState"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentPricedLineDto"
+            }
+          },
+          "discounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentDiscountDto"
+            }
+          },
+          "exceptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentPriceExceptionDto"
+            }
+          },
+          "canViewCost": {
+            "type": "boolean"
+          }
+        }
+      },
       "OrderScheduleInput": {
         "required": [
           "seq",
@@ -104749,8 +106734,30 @@
               "number"
             ],
             "format": "double"
+          },
+          "headerDiscountAmount": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "qty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "itemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
+      },
+      "PriceExceptionKind": {
+        "type": "integer"
       },
       "PriceHistoryDto": {
         "required": [
@@ -105388,6 +107395,65 @@
             "type": "boolean"
           },
           "isUsed": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "PriceSettingsDto": {
+        "required": [
+          "priceDateBasis",
+          "lineDiscountCombination",
+          "promotionsExclusive",
+          "defaultDiscountPresentation",
+          "maxTotalDiscountPct",
+          "minMarginPct",
+          "belowMarginAction",
+          "belowCostAction",
+          "requireOverrideReason",
+          "rebateAccrualEnabled",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "priceDateBasis": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "lineDiscountCombination": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "promotionsExclusive": {
+            "type": "boolean"
+          },
+          "defaultDiscountPresentation": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "maxTotalDiscountPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "minMarginPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "belowMarginAction": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "belowCostAction": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "requireOverrideReason": {
+            "type": "boolean"
+          },
+          "rebateAccrualEnabled": {
             "type": "boolean"
           },
           "rowVersion": {
@@ -110721,6 +112787,379 @@
           "onDate": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "RebateAccrualDto": {
+        "required": [
+          "periodStart",
+          "periodEnd",
+          "accrualDate",
+          "turnover",
+          "tierPct",
+          "rebateAmount",
+          "nextThreshold"
+        ],
+        "type": "object",
+        "properties": {
+          "periodStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date"
+          },
+          "accrualDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "turnover": {
+            "type": "number",
+            "format": "double"
+          },
+          "tierPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "rebateAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "nextThreshold": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "RebateAgreementDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "partnerId",
+          "partnerName",
+          "periodKind",
+          "basis",
+          "isRetroactive",
+          "validFrom",
+          "validTo",
+          "status",
+          "notes",
+          "rowVersion",
+          "targets",
+          "tiers",
+          "accrual"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "periodKind": {
+            "$ref": "#/components/schemas/RebatePeriodKind"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/RebateBasis"
+          },
+          "isRetroactive": {
+            "type": "boolean"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RebateAgreementStatus"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscountTargetDto"
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscountTier"
+            }
+          },
+          "accrual": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RebateAccrualDto"
+              }
+            ]
+          }
+        }
+      },
+      "RebateAgreementListItem": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "partnerId",
+          "partnerName",
+          "periodKind",
+          "basis",
+          "isRetroactive",
+          "validFrom",
+          "validTo",
+          "status",
+          "accrual"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "periodKind": {
+            "$ref": "#/components/schemas/RebatePeriodKind"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/RebateBasis"
+          },
+          "isRetroactive": {
+            "type": "boolean"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RebateAgreementStatus"
+          },
+          "accrual": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RebateAccrualDto"
+              }
+            ]
+          }
+        }
+      },
+      "RebateAgreementStatus": {
+        "type": "integer"
+      },
+      "RebateBasis": {
+        "type": "integer"
+      },
+      "RebatePeriodKind": {
+        "type": "integer"
+      },
+      "RebateSettlementDto": {
+        "required": [
+          "id",
+          "agreementId",
+          "agreementCode",
+          "agreementName",
+          "partnerId",
+          "partnerName",
+          "basis",
+          "periodFrom",
+          "periodTo",
+          "turnoverNet",
+          "tierPct",
+          "rebateAmount",
+          "alreadyGranted",
+          "toGrant",
+          "status",
+          "approvedAt",
+          "approvedByName",
+          "creditNoteId",
+          "creditNoteNumber",
+          "rowVersion",
+          "vat"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "agreementId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agreementCode": {
+            "type": "string"
+          },
+          "agreementName": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/RebateBasis"
+          },
+          "periodFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "turnoverNet": {
+            "type": "number",
+            "format": "double"
+          },
+          "tierPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "rebateAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "alreadyGranted": {
+            "type": "number",
+            "format": "double"
+          },
+          "toGrant": {
+            "type": "number",
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RebateSettlementStatus"
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "approvedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditNoteId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "creditNoteNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RebateVatDto"
+            }
+          }
+        }
+      },
+      "RebateSettlementStatus": {
+        "type": "integer"
+      },
+      "RebateVatDto": {
+        "required": [
+          "vatRateId",
+          "vatPercent",
+          "vatCategoryCode",
+          "vatExemptionReasonId",
+          "baseAmount",
+          "rebateAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "vatRateId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vatPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatCategoryCode": {
+            "type": "string"
+          },
+          "vatExemptionReasonId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "baseAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "rebateAmount": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -122604,6 +125043,223 @@
           }
         }
       },
+      "SaveDiscountRule": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "kind",
+          "level",
+          "calc",
+          "value",
+          "isEditable",
+          "maxValue",
+          "tierBasis",
+          "currencyCode",
+          "isPromotion",
+          "exclusiveGroup",
+          "priority",
+          "presentation",
+          "documentTypes",
+          "paymentMethodId",
+          "minDocumentAmount",
+          "buyQty",
+          "freeItemVariantId",
+          "freeQty",
+          "maxFreeQty",
+          "freeGoodsVatTreatment",
+          "validFrom",
+          "validTo",
+          "notes",
+          "targets",
+          "tiers",
+          "roleIds",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DiscountKind"
+          },
+          "level": {
+            "$ref": "#/components/schemas/DiscountLevel"
+          },
+          "calc": {
+            "$ref": "#/components/schemas/DiscountCalc"
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "isEditable": {
+            "type": "boolean"
+          },
+          "maxValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "tierBasis": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "currencyCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isPromotion": {
+            "type": "boolean"
+          },
+          "exclusiveGroup": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "presentation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscountPresentation"
+              }
+            ]
+          },
+          "documentTypes": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "paymentMethodId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "minDocumentAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "buyQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "freeItemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "freeQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "maxFreeQty": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "freeGoodsVatTreatment": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DiscountTargetDto"
+            }
+          },
+          "tiers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DiscountTier"
+            }
+          },
+          "roleIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "SaveEInvoiceScopeRule": {
         "required": [
           "id",
@@ -126571,6 +129227,65 @@
           }
         }
       },
+      "SavePriceSettings": {
+        "required": [
+          "priceDateBasis",
+          "lineDiscountCombination",
+          "promotionsExclusive",
+          "defaultDiscountPresentation",
+          "maxTotalDiscountPct",
+          "minMarginPct",
+          "belowMarginAction",
+          "belowCostAction",
+          "requireOverrideReason",
+          "rebateAccrualEnabled",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "priceDateBasis": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "lineDiscountCombination": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "promotionsExclusive": {
+            "type": "boolean"
+          },
+          "defaultDiscountPresentation": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "maxTotalDiscountPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "minMarginPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "belowMarginAction": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "belowCostAction": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "requireOverrideReason": {
+            "type": "boolean"
+          },
+          "rebateAccrualEnabled": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "SaveProforma": {
         "required": [
           "id",
@@ -127487,6 +130202,88 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/QuoteLineInput"
+            }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
+      "SaveRebateAgreement": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "partnerId",
+          "periodKind",
+          "basis",
+          "isRetroactive",
+          "validFrom",
+          "validTo",
+          "notes",
+          "targets",
+          "tiers",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "periodKind": {
+            "$ref": "#/components/schemas/RebatePeriodKind"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/RebateBasis"
+          },
+          "isRetroactive": {
+            "type": "boolean"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DiscountTargetDto"
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscountTier"
             }
           },
           "rowVersion": {
@@ -131830,6 +134627,27 @@
           }
         }
       },
+      "SetDiscountRuleStatus": {
+        "required": [
+          "id",
+          "status",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DiscountRuleStatus"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "SetGlAccountActive": {
         "required": [
           "id",
@@ -132060,6 +134878,27 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "SetRebateAgreementStatus": {
+        "required": [
+          "id",
+          "status",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RebateAgreementStatus"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },

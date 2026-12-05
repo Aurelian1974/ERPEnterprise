@@ -543,3 +543,12 @@ Stare: implementat, fără v6-06 (decontul de rabat, la V2.2).
 - **v6-07** (`/vanzari/note-credit`): lista notelor de credit, cu filtre după fel și după starea aprobării.
 - **v6-08** (Configurare › Vânzări › Retururi): setările de retur (`sales.usp_ReturnSettings_Get`/`_Save`, `GET/PUT /api/sales/return-settings`) și politicile de retur; plafoanele de aprobare sunt doar afișate.
 - **Teste**: `returns.test.ts` (regulile ecranelor), `e2e/sales-returns.spec.ts` (diferența de preț, storno cu refacturare, retururi și configurare).
+
+### V2.2 (05.12.2026) — decontul de rabat (V6-A7)
+
+Stare: implementat odată cu rabatul pe rulaj.
+
+- **Decontul** (3.5): `CalculateRebateSettlement` pe o perioadă încheiată a unui acord activ (`52730` dacă perioada nu s-a încheiat, `52731` dacă are deja decont); jobul `sales-rebates` îl calculează singur din ziua `RebateSettlementDay`. Rulajul e în lei: facturile validate minus notele de credit ale perioadei, fără notele de rabat. Rabatul se repartizează pe cotele de TVA după rulajul fiecăreia, cu restul pe cota cea mai mare.
+- **Aprobarea și nota**: `ApproveRebateSettlement` (`Sales.Rebate.Settle`), apoi `CreateRebateCredit` creează nota `FS-RED` în ciornă, în lei, cu o linie pe cotă și perioada decontului; ștergerea ciornei readuce decontul la „aprobat”. Validarea notei urmează regulile din V6.1.
+- **v6-06** (`/vanzari/rabaturi/deconturi/{id}`): rulajul net, pragul, rabatul, repartizarea pe cote, aprobarea și emiterea notei.
+- **Teste**: `DiscountCalculatorTests` (repartizarea, perioadele), `ReturnCreditIntegrationTests` (V6-A7), e2e `sales-discounts.spec.ts` (calculul o singură dată și aprobarea).

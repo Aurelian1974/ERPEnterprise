@@ -112,6 +112,8 @@ import { DeliveryNotePage as SalesDeliveryNotePage, DeliveryNotesPage as SalesDe
 import { DeliveryOrderPage, DeliveryOrdersPage } from '../sales/DeliveryOrdersPages';
 import { InvoicePage as SalesInvoicePage, InvoicesPage as SalesInvoicesPage, NewInvoicePage as NewSalesInvoicePage } from '../sales/InvoicesPages';
 import { CreditNotesPage, PriceDifferencePage, ValueCreditPage } from '../sales/CreditNotesPages';
+import { DiscountRulesPage } from '../sales/DiscountRulesPage';
+import { RebatesPage, RebateSettlementPage } from '../sales/RebatesPages';
 import { NewReturnPage as NewSalesReturnPage, ReturnPage as SalesReturnPage, ReturnsPage as SalesReturnsPage } from '../sales/ReturnsPages';
 import { AdvanceInvoicesPage, BillingPlanFormPage, BillingPlanPage, BillingPlansPage, EInvoicesPage, MassInvoicingPage } from '../sales/InvoicingPages';
 import { DeliveryPlanPage, DeliveryPlansPage, EditDeliveryPlanPage, NewDeliveryPlanPage } from '../sales/DeliveryPlansPages';
@@ -345,6 +347,10 @@ export const routes = [
       { path: 'vanzari/note-credit', element: <CreditNotesPage /> },
       { path: 'vanzari/note-credit/reducere', element: <ValueCreditPage /> },
       { path: 'admin/config/vanzari-retururi', element: <ConfigPage /> },
+      { path: 'admin/config/vanzari-preturi', element: <ConfigPage /> },
+      { path: 'vanzari/discounturi', element: <DiscountRulesPage /> },
+      { path: 'vanzari/rabaturi', element: <RebatesPage /> },
+      { path: 'vanzari/rabaturi/deconturi/:id', element: <RebateSettlementPage /> },
       { path: 'vanzari/facturare-masa', element: <MassInvoicingPage /> },
       { path: 'vanzari/facturi-avans', element: <AdvanceInvoicesPage /> },
       { path: 'vanzari/e-factura', element: <EInvoicesPage /> },

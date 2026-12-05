@@ -58,6 +58,8 @@ BEGIN
 
         -- Regulile implicite de aprobare pe valoare (V3 3.8), o singura data pe firma.
         EXEC sales.usp_SalesApproval_DefaultRules @CompanyId = @CompanyId, @UserId = @UserId;
+        -- Regulile implicite de aprobare a exceptiilor de pret (V2 3.9), o singura data pe firma.
+        EXEC sales.usp_PriceApproval_DefaultRules @CompanyId = @CompanyId, @UserId = @UserId;
 
         -- Politica de retur implicita si regulile de aprobare a notelor de credit (V6 3.6, 3.8), o singura data pe firma.
         EXEC sales.usp_ReturnPolicy_EnsureDefault @CompanyId = @CompanyId, @UserId = @UserId;

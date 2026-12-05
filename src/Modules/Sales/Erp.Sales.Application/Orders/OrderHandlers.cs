@@ -336,6 +336,7 @@ internal sealed class SaveSalesOrderHandler(ISalesOrderStore store, OrderBuilder
 
         var build = await builder.BuildAsync(request, transactionTypeId, quote, null, cancellationToken).ConfigureAwait(false);
         var (orderId, rowVersion) = await store.SaveAsync(companyId, build.Order, context.UserId, today, cancellationToken).ConfigureAwait(false);
+        rowVersion = await builder.WritePricingAsync(build, orderId, cancellationToken).ConfigureAwait(false) ?? rowVersion;
         if (quote is not null)
         {
             var saved = await store.GetAsync(companyId, orderId, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
@@ -409,6 +410,7 @@ internal sealed class CreateSalesOrderFromQuoteHandler(ISalesOrderStore store, I
             h.PaymentMethodId, h.ShippingMethodId, h.Incoterm, h.IncotermPlace, h.WarehouseId, requested, null, null, null, h.NoteToCustomer, null, null, lines, null);
         var build = await builder.BuildAsync(save, transaction.Id, quote, null, cancellationToken).ConfigureAwait(false);
         var (orderId, rowVersion) = await store.SaveAsync(companyId, build.Order, context.UserId, today, cancellationToken).ConfigureAwait(false);
+        rowVersion = await builder.WritePricingAsync(build, orderId, cancellationToken).ConfigureAwait(false) ?? rowVersion;
         var order = await store.GetAsync(companyId, orderId, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
         await links.SyncDraftAsync(order, cancellationToken).ConfigureAwait(false);
         audit.Describe("Sales.Order", orderId, new { FromQuote = request.QuoteId, h.Number, build.Order.Totals.NetAmount, Lines = build.Order.Lines.Count });
@@ -444,7 +446,7 @@ internal sealed class ConfirmSalesOrderHandler(OrderConfirmer confirmer) : IComm
 /// <summary>Revizia comenzii confirmate (V3 3.7, 4.7).</summary>
 internal sealed class ReviseSalesOrderHandler(ISalesOrderStore store, OrderBuilder builder, OrderPromises promises, OrderReservations reservations,
     IDocumentLinkService links, ICreditCheck credit, Approvals.ApprovalPlanner approvals, Approvals.ISalesApprovalStore approvalStore, IOutbox outbox,
-    ICurrentContext context, IAuditScope audit, TimeProvider time)
+    ICurrentContext context, IAuditScope audit, TimeProvider time, IDocumentPricingStore? pricing = null)
     : ICommandHandler<ReviseSalesOrder, SalesOrderConfirmation>
 {
     public async Task<SalesOrderConfirmation> Handle(ReviseSalesOrder request, CancellationToken cancellationToken)
@@ -472,6 +474,7 @@ internal sealed class ReviseSalesOrderHandler(ISalesOrderStore store, OrderBuild
 
         var build = await builder.BuildAsync(o with { Id = request.Id }, p.TransactionTypeId, null, previous, cancellationToken).ConfigureAwait(false);
         var state = await store.ReviseAsync(companyId, request.Id, request.Reason.Trim(), build.Order, context.UserId, today, cancellationToken).ConfigureAwait(false);
+        await builder.WritePricingAsync(build, request.Id, cancellationToken).ConfigureAwait(false);
         var revised = await store.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
 
         // Partea proprie a liniilor pastrate e deja in proiectat (rezervata sau cerere); cele scoase se elibereaza si li se dezactiveaza legaturile.
@@ -509,13 +512,50 @@ internal sealed class ReviseSalesOrderHandler(ISalesOrderStore store, OrderBuild
 
         // Aprobarea pe valoare (V3 3.8): peste valoarea aprobata plus toleranta, daca autorul nu si-o acopera, comanda ramane confirmata dar oprita
         // (ApprovalHold) pana la aprobare; rezervarile raman.
-        var (need, plan) = await approvals.PlanAsync(SalesDocumentType.SalesOrder, p.PartnerId, revised.Header.PaymentTermDays, revised.Header.NetAmountRon,
+        var (valueNeed, plan) = await approvals.PlanAsync(SalesDocumentType.SalesOrder, p.PartnerId, revised.Header.PaymentTermDays, revised.Header.NetAmountRon,
             cancellationToken).ConfigureAwait(false);
-        if (plan.OrderValueApproval && need is not null
-            && Approvals.ApprovalPlanner.OverTolerance(revised.Header.NetAmountRon, p.ApprovedNetAmountRon, plan.ReapprovalTolerancePct))
+        var need = plan.OrderValueApproval && valueNeed is not null
+            && Approvals.ApprovalPlanner.OverTolerance(revised.Header.NetAmountRon, p.ApprovedNetAmountRon, plan.ReapprovalTolerancePct)
+            ? valueNeed
+            : null;
+
+        // Exceptiile de pret ale reviziei (V2 3.9): blocarile resping revizia; cele peste ce s-a aprobat deja cer din nou aprobare.
+        var priceApproval = false;
+        if (pricing is not null && await pricing.GetAsync(companyId, SalesDocumentType.SalesOrder, request.Id, cancellationToken).ConfigureAwait(false) is { } px)
+        {
+            switch (px.State.PriceBlockKind)
+            {
+                case 3:
+                    throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_BELOW_MARGIN", "Marja unei linii este sub minimul firmei, iar politica de preț o blochează.");
+                case 4:
+                    throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_BELOW_COST", "Prețul unei linii este sub cost, iar politica de preț îl blochează.");
+                case 5:
+                    throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_MISSING", "Prețul unei linii este sub prețul minim al listei.");
+                default:
+                    break;
+            }
+
+            if (px.State.PriceApprovalLevel is { } level)
+            {
+                if (px.State.PxBelowCost && !px.State.ApprovedBelowCost && px.State.PriceReasonId is null)
+                {
+                    throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_BELOW_COST", "Prețul sub cost se trimite la aprobare doar cu un motiv al excepției.");
+                }
+
+                priceApproval = true;
+                if (level > (need?.Level ?? 0))
+                {
+                    need = new Approvals.ApprovalNeed(level, need?.ExtraDays ?? 0);
+                }
+            }
+        }
+
+        if (need is not null)
         {
             await approvalStore.RequestAsync(companyId, SalesDocumentType.SalesOrder, request.Id, need, context.UserId, cancellationToken).ConfigureAwait(false);
-            warnings.Add($"Valoarea revizuită depășește valoarea aprobată; comanda așteaptă aprobarea de nivel {need.Level} înainte de livrare.");
+            warnings.Add(priceApproval
+                ? $"Excepțiile de preț ale reviziei cer aprobarea de nivel {need.Level} înainte de livrare."
+                : $"Valoarea revizuită depășește valoarea aprobată; comanda așteaptă aprobarea de nivel {need.Level} înainte de livrare.");
         }
 
         var final = await store.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();

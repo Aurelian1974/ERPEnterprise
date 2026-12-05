@@ -84,6 +84,7 @@ public static class CoreInfrastructureRegistration
         services.TryAddScoped<IStockLedger, NoStockLedger>();
         services.TryAddScoped<IInventoryCountQuery, NoInventoryCountQuery>();
         services.TryAddScoped<IStockReportQuery, NoStockReportQuery>();
+        services.TryAddScoped<IStockValuationQuery, NoStockValuationQuery>();
         services.AddScoped<IPrecisionService, Precision.PrecisionService>();
         services.AddScoped<Application.Employees.IEmployeeStore, Employees.EmployeeStore>();
         services.AddSingleton(sp => new Anaf.AnafHttp(sp.GetRequiredService<TimeProvider>()));

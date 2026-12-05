@@ -80,6 +80,68 @@ public sealed class PricingTests
         Assert.Equal((2.10m, 10.50m, true), (written.Lines[0].UnitPrice, written.NetAmount, written.Lines[0].IsPriceOverridden));
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A16")]
+    public async Task A_document_of_200_lines_is_priced_with_one_call_for_prices_one_for_rules_and_one_for_costs()
+    {
+        var store = new CountingStore();
+        var engine = new PriceEngine(store, new FakeSettings(), new FakePrecision(), new FakeRates(5m), store, store);
+        var lines = Enumerable.Range(1, 200).Select(i => new PriceRequestLine(i, 500 + i, null, 10m, 7, null, null, null, [])).ToList();
+        var result = await engine.PriceAsync(new PriceRequest(1, 2, null, SalesDocumentType.SalesOrder, 0, 20, new DateOnly(2026, 11, 27), "RON", null, null, 1, null, [], lines),
+            CancellationToken.None);
+
+        Assert.Equal(200, result.Lines.Count);
+        Assert.Equal(200 * 18.00m, result.NetAmount);
+        Assert.Equal((1, 1, 1), (store.PriceCalls, store.RuleCalls, store.CostCalls));
+    }
+
+    /// <summary>Numara apelurile la baza ale motorului: preturile, regulile cu politica si costurile.</summary>
+    private sealed class CountingStore : IPriceStore, IDiscountStore, IStockValuationQuery
+    {
+        public int PriceCalls { get; private set; }
+
+        public int RuleCalls { get; private set; }
+
+        public int CostCalls { get; private set; }
+
+        public Task<PriceResolution> ResolveAsync(int companyId, int priceListId, IReadOnlyList<PriceLookup> lines, CancellationToken ct)
+        {
+            PriceCalls++;
+            return Task.FromResult(new PriceResolution([.. lines.Select(l => new ResolvedPriceLine(l.LineKey, 10, 1m, l.Qty, 11m, 100 + l.LineKey, 0,
+                (byte)PriceTargetKind.Variant, 1.80m, null))], [Baza with { Depth = 0 }]));
+        }
+
+        public Task<int?> ResolvePriceListAsync(int companyId, int partnerId, string currencyCode, CancellationToken ct) => Task.FromResult<int?>(20);
+
+        public Task<DiscountCandidates> CandidatesAsync(PriceRequest request, CancellationToken ct)
+        {
+            RuleCalls++;
+            return Task.FromResult(new DiscountCandidates([], PricingPolicy.Default));
+        }
+
+        public Task<IReadOnlyList<StockUnitCostDto>> GetUnitCostsAsync(int companyId, IReadOnlyCollection<(int WarehouseId, int ItemVariantId)> keys, DateOnly onDate,
+            CancellationToken ct)
+        {
+            CostCalls++;
+            return Task.FromResult<IReadOnlyList<StockUnitCostDto>>([.. keys.Select(k => new StockUnitCostDto(k.WarehouseId, k.ItemVariantId, 1.20m))]);
+        }
+
+        public Task<IReadOnlyList<DiscountRuleListItem>> ListAsync(int companyId, string? search, DateOnly today, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<DiscountRuleDto?> GetAsync(int companyId, int id, DateOnly today, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<DiscountRuleSaved> SaveAsync(int companyId, SaveDiscountRule rule, int userId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<DiscountRuleSaved> SetStatusAsync(int companyId, int id, DiscountRuleStatus status, byte[] rowVersion, int userId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<DiscountRoleDto>> RolesAsync(CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<PriceSettingsDto> GetSettingsAsync(int companyId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<Application.SalesSaved> SaveSettingsAsync(int companyId, SavePriceSettings settings, int userId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     private static readonly PriceChainLevel Horeca = new(0, 20, "HORECA", "RON", false, 3m, null, 0.05m, null, 1);
 
     private static readonly PriceChainLevel Baza = new(1, 10, "BAZA", "RON", false, 0m, null, null, null, null);

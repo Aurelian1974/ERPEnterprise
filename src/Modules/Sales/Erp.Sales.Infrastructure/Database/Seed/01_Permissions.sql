@@ -74,7 +74,10 @@ USING (VALUES
     (N'Sales.Credit.Edit',           N'Notele de credit: storno, retur, diferență de preț, reducere pe valoare'),
     (N'Sales.Credit.Validate',       N'Validarea notelor de credit'),
     (N'Sales.Credit.Approve',        N'Aprobarea notelor de credit, în limita nivelului'),
-    (N'Sales.Rebate.Settle',         N'Aprobarea deconturilor de rabat')
+    (N'Sales.Rebate.Settle',         N'Aprobarea deconturilor de rabat'),
+    (N'Sales.Discount.View',         N'Consultarea regulilor de discount și a promoțiilor'),
+    (N'Sales.Discount.Manage',       N'Regulile de discount și promoțiile'),
+    (N'Sales.Rebate.Manage',         N'Acordurile de rabat pe rulaj')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

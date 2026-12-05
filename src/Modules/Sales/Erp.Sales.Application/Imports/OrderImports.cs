@@ -176,6 +176,7 @@ public sealed class ImportOrderWriter(ISalesOrderStore orders, OrderBuilder buil
         var today = SalesDays.Today(time);
         var build = await builder.BuildAsync(order, transactionTypeId, null, null, ct).ConfigureAwait(false);
         var (orderId, rowVersion) = await orders.SaveAsync(companyId, build.Order, context.UserId, today, ct).ConfigureAwait(false);
+        rowVersion = await builder.WritePricingAsync(build, orderId, ct).ConfigureAwait(false) ?? rowVersion;
         var saved = await orders.GetAsync(companyId, orderId, context.UserId, today, ct).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
         var attach = new List<ImportLineAttach>();
         for (var i = 0; i < tags.Count && i < saved.Lines.Count; i++)

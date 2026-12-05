@@ -12,7 +12,8 @@ namespace Erp.Sales.Application.Approvals;
 public sealed record ApprovalNeed(byte Level, short ExtraDays);
 
 /// <summary>Planul aprobarii pentru utilizatorul curent: nivelul cerut (null = fara aprobare), nivelul lui de aprobator si setarile firmei.</summary>
-public sealed record ApprovalPlan(byte? RequiredLevel, byte? ApproverLevel, bool OrderValueApproval, decimal ReapprovalTolerancePct);
+public sealed record ApprovalPlan(byte? RequiredLevel, byte? ApproverLevel, bool OrderValueApproval, decimal ReapprovalTolerancePct,
+    byte? PriceApproverLevel = null);
 
 public enum ApprovalAction : byte
 {

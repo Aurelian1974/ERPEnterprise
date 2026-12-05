@@ -27,6 +27,22 @@ public enum PriceTargetKind : byte
     Item = 3,
 }
 
+/// <summary>Felul regulii de discount (V2 3.6): 1 automata (se aplica singura) · 2 optionala (o adauga utilizatorul, daca rolul lui e in lista regulii).</summary>
+public enum DiscountKind : byte
+{
+    Automatic = 1,
+    Optional = 2,
+}
+
+/// <summary>Starea regulii de discount: 1 ciorna · 2 activa · 3 suspendata · 4 expirata (dupa ValidTo).</summary>
+public enum DiscountRuleStatus : byte
+{
+    Draft = 1,
+    Active = 2,
+    Suspended = 3,
+    Expired = 4,
+}
+
 public enum DiscountLevel : byte
 {
     Line = 1,
@@ -63,7 +79,11 @@ public enum PriceExceptionKind : byte
 /// </summary>
 public sealed record PriceRequest(int CompanyId, int PartnerId, int? DeliveryPointId, SalesDocumentType DocumentType, int TransactionTypeId, int PriceListId,
     DateOnly DocumentDate, string CurrencyCode, int? PaymentMethodId, int? SalesAgentId, int UserId, decimal? HeaderManualDiscountPct,
-    IReadOnlyList<int> HeaderOptionalRuleIds, IReadOnlyList<PriceRequestLine> Lines, bool DocumentPricesIncludeVat = false);
+    IReadOnlyList<int> HeaderOptionalRuleIds, IReadOnlyList<PriceRequestLine> Lines, bool DocumentPricesIncludeVat = false)
+{
+    /// <summary>Doar discounturile pe linie: documentele care nu pastreaza inca discounturile pe document (regulile de nivel document nu se aplica).</summary>
+    public bool LineDiscountsOnly { get; init; }
+}
 
 /// <summary>O linie de pret: UomId e UM-ul liniei (gol = UM de baza); RequestedDate conteaza cu setarea PriceDateBasis = 2.</summary>
 public sealed record PriceRequestLine(int LineKey, int ItemVariantId, int? UomId, decimal Qty, int? WarehouseId, DateOnly? RequestedDate,
@@ -81,10 +101,14 @@ public sealed record AppliedDiscountDto(int? DiscountRuleId, string Code, Discou
 
 public sealed record PriceExceptionDto(int LineKey, PriceExceptionKind Kind, decimal Value, decimal Limit, byte RequiredLevel);
 
-/// <summary>Linia calculata: pretul de lista pe UM-ul liniei, in moneda documentului; pretul unitar final; valoarea neta; MinPrice al liniei gasite.</summary>
+/// <summary>
+/// Linia calculata: pretul de lista pe UM-ul liniei, in moneda documentului; pretul unitar final; valoarea neta dupa partea repartizata din discounturile
+/// pe document (HeaderDiscountAmount); MinPrice al liniei gasite. Linia de bonus in marfa (V2 3.6.1) are cheia negativa, ParentLineKey = linia sursa,
+/// Qty in UM de baza, ItemVariantId = articolul gratuit si pretul unitar 0. RequiredLevel 255 pe o exceptie = blocata (52113, 52114), nu se aproba.
+/// </summary>
 public sealed record PricedLineDto(int LineKey, int? ParentLineKey, decimal? ListPrice, PriceSourceDto? Source, IReadOnlyList<AppliedDiscountDto> Discounts,
     decimal? UnitPrice, decimal NetAmount, decimal? UnitCostRon, decimal? MarginPct, DiscountPresentation Presentation, bool IsPriceOverridden = false,
-    decimal? MinPrice = null);
+    decimal? MinPrice = null, decimal HeaderDiscountAmount = 0m, decimal? Qty = null, int? ItemVariantId = null);
 
 public sealed record PricingResult(IReadOnlyList<PricedLineDto> Lines, IReadOnlyList<AppliedDiscountDto> HeaderDiscounts, decimal ListAmount,
     decimal DiscountAmount, decimal NetAmount, IReadOnlyList<PriceExceptionDto> Exceptions, byte RequiredApprovalLevel, IReadOnlyList<string> Hints);
@@ -127,4 +151,46 @@ public sealed record PriceChangedItem(int? ItemVariantId, int? ItemId, decimal M
 /// Consumatori: POS, e-commerce, Stocuri (MP pentru listele cu amanuntul), CRM.
 /// </summary>
 public sealed record PreturiVanzareModificate(int PriceListId, PriceListKind Kind, DateOnly EffectiveFrom, IReadOnlyList<PriceChangedItem> Prices)
+    : Erp.Core.Contracts.IntegrationEvent;
+
+/// <summary>Activarea, suspendarea, expirarea sau schimbarea unei reguli de discount (V2 5.1). Consumatori: POS (promotiile), e-commerce.</summary>
+public sealed record RegulaDiscountModificata(int DiscountRuleId, string Code, DiscountRuleStatus Status, DateOnly ValidFrom, DateOnly? ValidTo)
+    : Erp.Core.Contracts.IntegrationEvent;
+
+/// <summary>Aprobarea sau respingerea exceptiilor de pret ale unui document (V2 5.1). Consumator: raportarea (jurnalul de exceptii, V7).</summary>
+public sealed record ExceptiePretAprobata(SalesDocumentType DocumentType, long DocumentId, string? Number, bool Approved, byte Level, int DecidedBy,
+    IReadOnlyList<PriceExceptionDto> Exceptions) : Erp.Core.Contracts.IntegrationEvent;
+
+/// <summary>Perioada acordului de rabat (V2 3.11): 1 luna · 2 trimestru · 3 an.</summary>
+public enum RebatePeriodKind : byte
+{
+    Month = 1,
+    Quarter = 2,
+    Year = 3,
+}
+
+/// <summary>Baza rabatului: 1 valoarea neta facturata (dupa storno si retururi) · 2 cantitatea in UM de baza.</summary>
+public enum RebateBasis : byte
+{
+    NetAmount = 1,
+    Quantity = 2,
+}
+
+public enum RebateAgreementStatus : byte
+{
+    Draft = 1,
+    Active = 2,
+    Closed = 3,
+}
+
+/// <summary>Starea decontului de rabat (V6 3.5): 1 calculat · 2 aprobat · 3 nota emisa.</summary>
+public enum RebateSettlementStatus : byte
+{
+    Calculated = 1,
+    Approved = 2,
+    Credited = 3,
+}
+
+/// <summary>Decontul de rabat calculat pentru o perioada incheiata (V6 5.1). Consumatori: notificari (seful de vanzari), F5.</summary>
+public sealed record DecontRabatCalculat(long SettlementId, int AgreementId, int PartnerId, DateOnly PeriodFrom, DateOnly PeriodTo, decimal Amount)
     : Erp.Core.Contracts.IntegrationEvent;

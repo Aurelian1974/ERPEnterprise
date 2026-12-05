@@ -11,6 +11,7 @@ import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
 import { ApprovalPanel, ReasonForm, RevisionsPanel, SendForm, TextForm, TotalsRow, useRunner } from './DocumentParts';
 import { deliveryApi, orderPicks, transactionFor } from './deliveryApi';
 import { DocumentForm } from './DocumentForm';
+import { OrderPricingPanel } from './OrderPricingPanel';
 import {
   DocType, LineKind, ORDER_PILL, ORDER_VIEWS, OrderStatus, PROFORMA_PILL, ReasonKind, docLabel, docsApi, draftOfOrder, newDraft, orderSigns, orderStatusKey,
   orderViewFilter, proformaStatusKey, snapshotOfOrder, toSaveOrder, totalsByCurrency, useLinePromise, useOrderSends, useProformas, useSalesOrder, useSalesOrders, withSplit,
@@ -180,7 +181,7 @@ export function ReviseSalesOrderPage() {
   );
 }
 
-type Tab = 'lines' | 'promise' | 'proformas' | 'sends' | 'revisions' | 'trail';
+type Tab = 'lines' | 'pricing' | 'promise' | 'proformas' | 'sends' | 'revisions' | 'trail';
 type Action = 'send' | 'close' | 'cancel' | 'release';
 
 /** Fisa comenzii (v3-05): valorile, liniile cu restul deschis, livrarile cu data promisa, semnele, aprobarea, proformele, trimiterile, reviziile. */
@@ -288,7 +289,7 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
 
       <section className="card">
         <div className="tabs" role="tablist">
-          {(['lines', 'promise', 'proformas', 'sends', 'revisions', 'trail'] as const).map((id) => (
+          {(['lines', 'pricing', 'promise', 'proformas', 'sends', 'revisions', 'trail'] as const).map((id) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'tab on' : 'tab'} onClick={() => setTab(id)}>
               {t(`sales.doc.tab.${id}` as TextKey)}{id === 'lines' && ` (${order.lines.length})`}
               {id === 'proformas' && proformas.data !== undefined && ` (${proformas.data.length})`}
@@ -301,6 +302,7 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
               onClose={(lineId) => { setCloseLine(lineId); setAction('close'); }}
               onReopen={(lineId) => void run(() => docsApi.reopenLine(h.id, lineId, h.rowVersion), t('sales.order.reopened'))} />
           )}
+          {tab === 'pricing' && <OrderPricingPanel orderId={h.id} rowVersion={h.rowVersion} canJustify={(h.status === 1 || h.status === 3) && can('Sales.Order.Edit')} />}
           {tab === 'promise' && <PromisePanel order={order} canEdit={can('Sales.Order.Edit')} />}
           {tab === 'proformas' && (proformas.data === undefined ? <p className="muted">{t('app.loading')}</p> : proformas.data.length === 0 ? <p className="muted">{t('sales.pf.none')}</p> : (
             <table className="simple">

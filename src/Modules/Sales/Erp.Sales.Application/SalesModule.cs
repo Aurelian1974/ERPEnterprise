@@ -31,6 +31,9 @@ public static class SalesPermissions
     public const string CreditNoteValidate = "Sales.Credit.Validate";
     public const string CreditNoteApprove = "Sales.Credit.Approve";
     public const string RebateSettle = "Sales.Rebate.Settle";
+    public const string RebateManage = "Sales.Rebate.Manage";
+    public const string DiscountView = "Sales.Discount.View";
+    public const string DiscountManage = "Sales.Discount.Manage";
     public const string NomenclatureManage = "Sales.Nomenclature.Manage";
     public const string SettingsManage = "Sales.Settings.Manage";
 

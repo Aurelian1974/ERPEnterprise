@@ -713,3 +713,24 @@ Criteriile V2-A1, V2-A6, V2-A10 și V2-A12 sunt critice: ele decid prețul factu
 - **Fișa clientului › Vânzări**: secțiunea „Lista de prețuri” atribuie lista din condiții (`AssignPriceList`, drept `Sales.PriceList.Manage`) și arată listele proprii ale clientului. **Configurare › Vânzări › Generale**: setarea „Data prețului pe comandă” (`PriceDateBasis`).
 - **OpenAPI**: DTO-ul liniei de listă se numește `SalesPriceListLineDto`, pentru că `PriceListLineDto` exista deja în Achiziții și cele două scheme se suprapuneau.
 - **Teste**: `pricing.test.ts` (funcțiile ajutătoare), e2e `sales-pricing.spec.ts` (lista nouă din ecran, linia cu istoricul, prețul de listă găsit).
+
+### V2.2 (05.12.2026) — discounturile, excepțiile de preț și rabatul pe rulaj
+
+Stare: implementat (server, API și ecrane), cu amânările de mai jos.
+
+- **Schema**: migrația `2026.12.153_Create_DiscountRules_Rebates.sql` — `DiscountRule` cu `DiscountRuleTarget`, `DiscountRuleTier`, `DiscountRuleRole`; `DocumentLineDiscount` și `DocumentPriceException`; setările de preț din 3.10 pe `SalesSettings`; `RebateAgreement` cu ținte și praguri, `RebateAccrual`, `RebateSettlement` și `RebateSettlementVat`; regulile de aprobare de tip 1 (seed `12_PriceApprovalRules.sql`).
+- **Motorul** (`PriceEngine` + `DiscountCalculator`): după prețul de listă, un apel pentru regulile candidate și politică (`usp_DiscountRule_Candidates`) și unul pentru cost (`IStockValuationQuery`, implementat în Stocuri de `inv.usp_StockValuation_UnitCosts`: costul mediu al gestiunii, altfel media firmei, altfel costul standard); calculul din 3.7 e în C#. Cursul se cere doar când există cost de comparat.
+- **Bonusul în marfă** (3.6.1): motorul calculează cantitatea gratuită (multipli întregi, plafon) și o păstrează în `DocumentLineDiscount`; linia de bonus nu se adaugă automat pe comandă.
+- **Excepțiile** (3.9, 3.10): la salvarea comenzii se scriu excepțiile și nivelul cerut; la confirmare și la revizie, blocările dau `52113`, `52114` sau prețul lipsă, iar excepțiile neaprobate trec comanda în „De aprobat” prin circuitul V3.3, la maximul dintre nivelul de valoare și cel de preț. Reaprobarea se cere doar când discountul manual sau cel total crește peste ce s-a aprobat. Decizia publică `ExceptiePretAprobata`. Justificarea (motiv de tip 6 și notă) se scrie cu `usp_SalesOrder_PriceJustify`.
+- **Rabatul pe rulaj** (3.11): acordul pe client, cu perioadă lunară, trimestrială sau anuală, bază valorică sau cantitativă, retroactiv sau în trepte. Jobul `sales-rebates` (00:20) estimează zilnic rulajul și rabatul și calculează deconturile perioadelor încheiate, din ziua `RebateSettlementDay` a lunii următoare. Decontul și nota de reducere sunt descrise în [V6 › Note de implementare](V6-RETURURI-STORNO.md#v22-05122026--decontul-de-rabat-v6-a7).
+- **Evenimente**: `RegulaDiscountModificata`, `ExceptiePretAprobata`, `DecontRabatCalculat`.
+- **Permisiuni**: `Sales.Discount.View`, `Sales.Discount.Manage`, `Sales.Rebate.Manage`, `Sales.Rebate.Settle`; `Sales.Discount.View` la agent, telesales, operatorul de comenzi, key account, contabil clienți și auditor; `Sales.Rebate.Manage` la key account.
+- **API**: `/api/sales/discount-rules` (cu `/{id}/status`), `/discount-roles`, `/price-settings`, `/orders/{id}/pricing`, `/orders/{id}/price-justify`, `/rebate-agreements` (cu `/{id}/status`), `/rebate-settlements` (cu `/{id}/approve` și `/{id}/credit-note`).
+- **Ecrane**: `v2-03` și `v2-04` (`/vanzari/discounturi`: lista pe vederi, fișa regulii cu condițiile, pragurile, rolurile și simularea bonusului), `v2-05` și `v2-08` (tabul „Prețuri” al comenzii: discounturile aplicate, marja pentru cei cu drept de cost, excepțiile și justificarea; aprobarea se face în panoul de aprobare existent al comenzii și în lista „De aprobat”), `v2-07` (`/vanzari/rabaturi`), `v2-09` (Configurare › Vânzări › Prețuri și discounturi: setările și nivelurile de aprobare, afișate).
+- **Amânate**:
+  - regulile de discount și excepțiile pe ofertă, proformă și factura fără sursă (se aplică doar pe comanda de vânzare);
+  - discounturile de nivel document pe documente și prezentarea 3 în UBL (V2-A13): motorul le calculează (V2-A9), dar comanda aplică doar discounturile pe linie;
+  - documentul MP pentru listele cu amănuntul (V2-A14, rămas din V2.1);
+  - țintele 6 (punct de livrare) și 8 (tip de tranzacție) nu se pot alege din ecran; țintele 11 și 12 (grupa de valori) lipsesc, ca în V2.1;
+  - partea de timp din V2-A16 (sub 300 ms pe baza de test) nu e măsurată; numărul de apeluri este.
+- **Teste**: `DiscountCalculatorTests` (V2-A6, A7, A8, A9, A10, A11, A15), `PricingTests` (V2-A16, apelurile), `SalesDiscountIntegrationTests` (V2-A7, A10, A11, A18), `InvoiceIntegrationTests` (V2-A12), `discounts.test.ts`, e2e `sales-discounts.spec.ts`.

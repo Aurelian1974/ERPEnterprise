@@ -10,7 +10,7 @@ namespace Erp.Sales.Application.Approvals;
 /// email; comanda De aprobat aprobata se confirma (OrderConfirmer, fara un nou plan), cea confirmata si revizuita isi pierde ApprovalHold.
 /// </summary>
 internal sealed class DecideSalesApprovalHandler(ISalesApprovalStore store, IQuoteStore quotes, QuoteSender sender, ISalesOrderStore orders,
-    OrderConfirmer confirmer, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    OrderConfirmer confirmer, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IDocumentPricingStore? pricing = null)
     : ICommandHandler<DecideSalesApproval, ApprovalDecisionState>
 {
     public async Task<ApprovalDecisionState> Handle(DecideSalesApproval request, CancellationToken cancellationToken)
@@ -36,8 +36,20 @@ internal sealed class DecideSalesApprovalHandler(ISalesApprovalStore store, IQuo
         }
 
         var order = await orders.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
+        // Exceptiile de pret asteptate la aprobare (V2 3.9), citite inaintea deciziei care le goleste.
+        var px = pricing is null ? null
+            : await pricing.GetAsync(companyId, SalesDocumentType.SalesOrder, request.Id, cancellationToken).ConfigureAwait(false);
         var decided = await store.DecideAsync(companyId, request, context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Sales.Order", request.Id, new { request.Approve, request.Comment, order.Header.NetAmountRon });
+        audit.Describe("Sales.Order", request.Id, new { request.Approve, request.Comment, order.Header.NetAmountRon, PriceLevel = px?.State.PriceApprovalLevel });
+        if (px?.State.PriceApprovalLevel is { } priceLevel)
+        {
+            await outbox.EnqueueAsync(new ExceptiePretAprobata(SalesDocumentType.SalesOrder, request.Id, order.Header.Number, request.Approve, priceLevel,
+                context.UserId, [.. px.Exceptions.Select(e => new PriceExceptionDto(e.LineNo ?? 0, e.Kind, e.Value, e.Limit, e.RequiredLevel))])
+            {
+                CompanyId = companyId, CorrelationId = context.CorrelationId,
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
         if (!request.Approve)
         {
             return decided;

@@ -61,6 +61,13 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'GESTIONAR',          N'Sales.PriceChange.Prepare'),
         (N'CONTABIL_CLIENTI',   N'Sales.PriceList.View'),
         (N'CONTABIL_CLIENTI',   N'Sales.Price.ViewCost'),
+        -- Discounturile si rabaturile (V2 8): consultarea regulilor pentru cei care vand; acordurile de rabat la key account.
+        (N'KEY_ACCOUNT',        N'Sales.Discount.View'),
+        (N'KEY_ACCOUNT',        N'Sales.Rebate.Manage'),
+        (N'AGENT_VANZARI',      N'Sales.Discount.View'),
+        (N'TELESALES',          N'Sales.Discount.View'),
+        (N'OPERATOR_COMENZI',   N'Sales.Discount.View'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Discount.View'),
         -- Ofertele (V3 8): agentii, key account si telesales pe portofoliu; rezervarea provizorie doar key account si agentii de teren.
         (N'KEY_ACCOUNT',        N'Sales.Quote.View'),
         (N'KEY_ACCOUNT',        N'Sales.Quote.Edit'),
