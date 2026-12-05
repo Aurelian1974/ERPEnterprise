@@ -1,0 +1,3 @@
+
+# Hook-urile git (sh): LF obligatoriu, altfel sh pica la „set -e”.
+.githooks/* text eol=lf

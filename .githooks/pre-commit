@@ -1,0 +1,19 @@
+#!/bin/sh
+# Verificarile rapide inainte de commit (cateva secunde), pe fisierele puse in commit; restul ramane in CI si build/eod.ps1.
+# Activare o data pe clona: git config core.hooksPath .githooks
+#  - interfata: ESLint pe fisierele .ts/.tsx schimbate din src/Web/erp-web (aceleasi reguli ca `npm run lint` din ci-web.yml);
+#  - SQL: verificarile kitului (MIG-01, MIG-02 fata de ultima versiune livrata, CREATE OR ALTER, UTF-8 fara BOM), build/check-sql-scripts.ps1.
+set -e
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+
+web=$(printf '%s\n' "$staged" | grep -E '^src/Web/erp-web/.+\.(ts|tsx)$' | sed 's#^src/Web/erp-web/##' || true)
+if [ -n "$web" ]; then
+  echo "pre-commit: ESLint pe $(printf '%s\n' "$web" | wc -l | tr -d ' ') fișier(e)"
+  (cd src/Web/erp-web && printf '%s\n' "$web" | xargs npx --no-install eslint) || {
+    echo "pre-commit: ESLint a găsit probleme (corectați-le sau rulați npx eslint --fix în src/Web/erp-web)."; exit 1; }
+fi
+
+if printf '%s\n' "$staged" | grep -qiE '\.sql$'; then
+  echo "pre-commit: verificările scripturilor SQL"
+  pwsh -NoProfile -File build/check-sql-scripts.ps1
+fi

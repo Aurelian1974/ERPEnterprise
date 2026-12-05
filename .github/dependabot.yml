@@ -1,0 +1,53 @@
+# Actualizarile dependentelor (PR-uri saptamanale, grupate, validate de ci.yml si ci-web.yml). Excepții deliberate:
+# - MediatR ramane la 12.x: 13+ are licenta comerciala (07, decizie 15.11.2026).
+# - Hangfire se actualizeaza manual, odata cu scriptul din src/Worker/Erp.Worker/Database/Migrations (HangfireMigrationMatchesPinnedPackage).
+# Imaginile SQL Server din ci.yml si build/*.ps1 (2025-CU11) nu sunt in Dockerfile-uri: se urmaresc manual (TESTE.md, TST-03).
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Bucharest
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: MediatR
+        versions: [">= 13"]
+      - dependency-name: "Hangfire*"
+    groups:
+      opentelemetry:
+        patterns: ["OpenTelemetry*"]
+      microsoft:
+        patterns: ["Microsoft.*", "System.*"]
+      teste:
+        patterns: ["xunit*", "Microsoft.NET.Test.Sdk", "Testcontainers*", "coverlet*", "NSubstitute*", "*ArchTest*"]
+      restul-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /src/Web/erp-web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Bucharest
+    open-pull-requests-limit: 5
+    groups:
+      react:
+        patterns: ["react", "react-dom", "@types/react*"]
+      vite-vitest:
+        patterns: ["vite", "vitest", "@vitejs/*", "@vitest/*"]
+      lint:
+        patterns: ["eslint*", "@eslint/*", "typescript-eslint", "typescript"]
+      restul-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
