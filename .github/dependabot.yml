@@ -26,6 +26,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "System.Security.Cryptography.ProtectedData"
         update-types: ["version-update:semver-major"]
+      # Versiunile majore ale accesului la SQL Server si ale liniei de comanda a installer-ului se trec manual, cu teste dedicate.
+      - dependency-name: "Microsoft.Data.SqlClient"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.CommandLine"
+        update-types: ["version-update:semver-major"]
     groups:
       opentelemetry:
         patterns: ["OpenTelemetry*"]
