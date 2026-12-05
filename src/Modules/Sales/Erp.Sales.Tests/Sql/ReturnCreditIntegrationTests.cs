@@ -1,0 +1,344 @@
+using Erp.Core.Contracts;
+using Erp.Sales.Application;
+using Erp.Sales.Application.Credits;
+using Erp.Sales.Application.DeliveryNotes;
+using Erp.Sales.Application.Invoices;
+using Erp.Sales.Application.Orders;
+using Erp.Sales.Application.Pricing;
+using Erp.Sales.Application.Quotes;
+using Erp.Sales.Application.Returns;
+using Erp.Sales.Application.Settings;
+using Erp.Sales.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.Sales.Tests.Sql;
+
+/// <summary>
+/// Returul de la client si notele de credit pe baza reala (02.03, V6.1): receptia in gestiunea de retur la costul livrarii, deciziile de calitate, nota de
+/// credit din retur cu cota facturii initiale, storno integral cu refacturarea, limita creditarii, diferenta de pret pe 709, aprobarea notelor si returul
+/// marfii nefacturate.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
+{
+    private static readonly DateOnly Today = SalesDays.Today(TimeProvider.System);
+
+    private static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+
+    private static async Task<string> Error(Func<Task> action) => (await Assert.ThrowsAsync<ErpException>(action)).Code;
+
+    protected override void Configure(IServiceCollection services)
+    {
+        services.AddSingleton<IStockLedger, FakeStockLedger>();
+        services.AddSingleton<IViesClient, FakeVies>();
+    }
+
+    private async Task Ensure(bool qualityCheck = true)
+    {
+        FakeVies.Valid = true;
+        await InTransaction(services => services.GetRequiredService<ISalesSettingsStore>().EnsureAsync(Database.CompanyId, 1, Ct));
+        await Query<int>("""
+            UPDATE sales.SalesSettings SET ReservationHorizonDays = 14, ReserveOnConfirm = 1, PromiseMode = 1, ReturnQualityCheck = @Q, AutoCreditOnReturn = 1
+            WHERE CompanyId = @C; SELECT 1;
+            """, new { C = Database.CompanyId, Q = qualityCheck });
+    }
+
+    private Task<int> Transaction(string code) =>
+        Query<int>("SELECT TOP (1) Id FROM core.TransactionType WHERE Module = 'sales' AND Code = @Code AND (CompanyId = @C OR CompanyId IS NULL) ORDER BY CompanyId DESC",
+            new { Code = code, C = Database.CompanyId });
+
+    private Task<int> Reason(string code) => Query<int>("SELECT Id FROM sales.ReasonCode WHERE CodeKey = @Code", new { Code = code });
+
+    private async Task<(int ListId, int Variant)> Catalog(decimal price)
+    {
+        var code = Unique("R");
+        var itemId = await Query<int>("""
+            DECLARE @Base int, @Set int;
+            SELECT TOP (1) @Set = l.UomSetId, @Base = l.UomId FROM core.UomSetLine AS l WHERE l.IsBase = 1 ORDER BY l.UomSetId;
+            INSERT INTO core.Item (Code, Name, ItemType, UomSetId, BaseUomId, DefaultVatRateId, IsStockable, CreatedBy)
+            VALUES (@Code, N'Articol ' + @Code, 1, @Set, @Base, (SELECT TOP (1) Id FROM core.VatRate WHERE Code = N'S21' ORDER BY ValidFrom DESC), 1, 1);
+            DECLARE @ItemId int = SCOPE_IDENTITY();
+            INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@ItemId, @Base, 1);
+            SELECT @ItemId;
+            """, new { Code = code });
+        var list = await Send(new SavePriceList(null, Unique("RC"), "Lista retururilor", PriceListKind.Sales, "RON", false, null, 0m, null, null, false, Today,
+            null, null, false, true, null));
+        var variant = await Query<int>("INSERT INTO core.ItemVariant (ItemId, Code, Name, CreatedBy) VALUES (@ItemId, @Code, @Name, 1); SELECT CAST(SCOPE_IDENTITY() AS int);",
+            new { ItemId = itemId, Code = code, Name = $"Ceai verde {code}" });
+        await Send(new SavePriceListLine(null, list.Id, variant, null, 0m, price, null, Today, null, false, null, null));
+        return (list.Id, variant);
+    }
+
+    /// <summary>Un aviz validat de qty bucati la pretul dat, din gestiunea cu gestiune de retur; costul iesirii = cost.</summary>
+    private async Task<(SalesDeliveryNoteDetail Note, int Partner, int ReturnWarehouse, int Variant)> Delivered(decimal qty, decimal price, decimal cost)
+    {
+        var partner = await Database.CreatePartner("Market Retur SRL");
+        var (warehouse, returns) = FakeWarehouseLookup.AddWithReturn(Database.CompanyId);
+        var c = await Catalog(price);
+        FakeStockLedger.Costs[c.Variant] = cost;
+        var saved = await Send(new SaveSalesOrder(Id: null, TransactionTypeId: null, DocDate: Today, PartnerId: partner, DeliveryPointId: null, SalesAgentId: null,
+            SalesChannelId: null, CustomerOrderRef: Unique("PO-"), CustomerOrderDate: Today, CurrencyCode: "RON", PriceListId: c.ListId, PaymentTermDays: null,
+            PaymentMethodId: null, ShippingMethodId: null, Incoterm: null, IncotermPlace: null, WarehouseId: warehouse, RequestedDate: null,
+            AllowPartialDelivery: null, ReservationPriority: 3, AdvancePct: null, NoteToCustomer: null, NoteToWarehouse: null, InternalNote: null,
+            Lines: [new SalesOrderLineInput(null, QuoteLineKind.Item, c.Variant, null, qty, null, null, 0m, null, null, null, null)], RowVersion: null));
+        await Send(new ConfirmSalesOrder(saved.Id, saved.RowVersion));
+        await Query<int>("UPDATE sales.SalesOrder SET CreditHold = 0, CreditHoldReason = NULL WHERE Id = @Id; SELECT 1;", new { saved.Id });
+        var order = await Send(new GetSalesOrder(saved.Id));
+        var note = await Send(new GenerateDeliveryNote(await Transaction("AV-CV"),
+            [new GenerationPick(SalesDocumentTypes.Order, order.Header.Id, order.Lines[0].Id, qty, null, null)]));
+        await Send(new ValidateDeliveryNote(note.Id, note.RowVersion));
+        return (await Send(new GetDeliveryNote(note.Id)), partner, returns, c.Variant);
+    }
+
+    private async Task<SalesInvoiceDetail> Invoiced(SalesDeliveryNoteDetail note, decimal qty, int? userId = null)
+    {
+        var draft = await Send(new GenerateInvoice(await Transaction("FV-AV"),
+            [new GenerationPick(SalesDocumentTypes.DeliveryNote, note.Header.Id, note.Lines[0].Id, qty, null, null)], null), userId);
+        await Send(new ValidateInvoice(draft.Id, draft.RowVersion), userId);
+        return await Send(new GetInvoice(draft.Id));
+    }
+
+    private async Task<SalesDocumentSaved> Return(SalesDeliveryNoteDetail note, int partner, decimal qty, string reason = "DETERIORAT",
+        IReadOnlyList<ReturnLotInput>? lots = null) =>
+        await Send(new SaveReturn(null, Today, partner, note.Header.Id, await Reason(reason), null, null, null, null, false, null, null,
+            [new ReturnLineInput(note.Lines[0].Id, null, qty, Lots: lots)], null));
+
+    /// <summary>Continutul evenimentului FacturaEmisa al unui document, dupa numar.</summary>
+    private Task<string> Issued(string number) =>
+        Query<string>("SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%FacturaEmisa%' AND Payload LIKE '%' + @N + '%' ORDER BY Id DESC",
+            new { N = number });
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V6-A1")]
+    [Trait("Criteriu", "02.03-V6-A2")]
+    [Trait("Criteriu", "02.03-V6-A3")]
+    [Trait("Criteriu", "02.03-V6-A12")]
+    [Trait("Criteriu", "02.03-V1-A7")]
+    public async Task A_return_enters_the_return_warehouse_at_the_delivery_cost_and_is_credited_at_the_vat_rate_of_the_invoice()
+    {
+        await Ensure();
+        FakeStockLedger.Log.Clear();
+        var (note, partner, returns, variant) = await Delivered(100m, 2.90m, 1.94m);
+        var invoice = await Invoiced(note, 100m);
+
+        // Lotul care nu e pe aviz e refuzat; peste cantitatea livrata la fel.
+        Assert.Equal("SALES_RET_LOT_NOT_DELIVERED", await Error(() => Return(note, partner, 12m, lots: [new ReturnLotInput(987654321, null, 12m)])));
+        Assert.Equal("SALES_RET_OVER_DELIVERED", await Error(() => Return(note, partner, 101m)));
+
+        var saved = await Return(note, partner, 12m);
+        var draft = await Send(new GetReturn(saved.Id));
+        Assert.Equal((CustomerReturnStatus.Draft, returns, "RC-AV"), (draft.Header.Status, draft.Header.WarehouseId, draft.Header.TransactionCode));
+        Assert.StartsWith("RC", draft.Header.Number);
+
+        // Returul neprimit tine deja cantitatea anuntata: pe acelasi aviz mai incap 88, nu 89 (V1-A7).
+        Assert.Equal("SALES_RET_OVER_DELIVERED", await Error(() => Return(note, partner, 89m)));
+
+        var received = await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
+        Assert.Equal(CustomerReturnStatus.Received, received.Status);
+        var entry = FakeStockLedger.Log.Single(p => p.SourceDocumentType == SalesDocumentTypes.CustomerReturn && p.SourceDocumentId == saved.Id);
+        var movement = Assert.Single(entry.Lines);
+        Assert.Equal((ReturnProcessing.ReturnMovement, returns, variant, 12m, 1.94m),
+            (movement.MovementTypeCode, movement.WarehouseId, movement.ItemVariantId, movement.QtyBase, movement.InboundUnitCost));
+        var detail = await Send(new GetReturn(saved.Id));
+        Assert.Equal((12m, 12m, 23.28m), (detail.Lines[0].QtyReceived, detail.Lines[0].CreditQty, detail.Header.CostAmountRon));
+        Assert.NotNull(detail.Lots[0].StockMovementId);
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ReturClientReceptionat%' AND Payload LIKE '%' + @N + '%'",
+            new { N = detail.Header.Number }));
+
+        // Nota de credit nu se face inainte de decizii; returul primit nu se mai modifica.
+        Assert.Equal("SALES_RET_DISPOSITION_PENDING", await Error(() => Send(new CreateCreditFromReturn(saved.Id))));
+        Assert.Equal("SALES_RET_LOCKED", await Error(() => Send(new ReceiveReturn(saved.Id, null, received.RowVersion))));
+
+        // Casarea descarca gestiunea de retur; cu decizia luata, nota de credit se face singura (setarea firmei).
+        var decided = await Send(new RecordReturnDisposition(saved.Id, [new ReturnDispositionInput(detail.Lines[0].Id, ReturnDisposition.Scrap, "Ambalaj rupt")],
+            received.RowVersion));
+        Assert.Equal(CustomerReturnStatus.Verified, decided.Status);
+        var scrap = FakeStockLedger.Log.Last(p => p.SourceDocumentType == SalesDocumentTypes.CustomerReturn && p.SourceDocumentId == saved.Id).Lines.Single();
+        Assert.Equal((ReturnProcessing.ScrapMovement, returns, -12m), (scrap.MovementTypeCode, scrap.WarehouseId, scrap.QtyBase));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ReturClientDecizie%' AND Payload LIKE '%' + @N + '%'",
+            new { N = detail.Header.Number }));
+
+        // FS-RC: 12 × 2,90 = −34,80 + TVA −7,31 = −42,11, la cota de 21 % a facturii initiale; fara aprobare.
+        var credit = await Send(new GetInvoice(decided.CreditNoteId!.Value));
+        Assert.Equal((true, SalesCreditKind.Return, -34.80m, -7.31m, -42.11m), (credit.Header.IsReversal, credit.Header.CreditKind, credit.Header.NetAmount,
+            credit.Header.VatAmount, credit.Header.TotalAmount));
+        Assert.Equal((invoice.Lines[0].Id, invoice.Header.Id, 21m, -12m), (credit.Lines[0].OriginalInvoiceLineId, credit.Lines[0].OriginalInvoiceId,
+            credit.Lines[0].VatPercent, credit.Lines[0].QtyBase));
+        Assert.Null(credit.Header.ApprovalStatus);
+
+        // O cota schimbata fata de factura initiala e refuzata la validare.
+        await Query<int>("UPDATE sales.SalesInvoiceLine SET VatPercent = 11 WHERE InvoiceId = @Id; SELECT 1;", new { credit.Header.Id });
+        Assert.Equal("SALES_CREDIT_VAT_CHANGED", await Error(() => Send(new ValidateInvoice(credit.Header.Id, credit.Header.RowVersion))));
+        await Query<int>("UPDATE sales.SalesInvoiceLine SET VatPercent = 21 WHERE InvoiceId = @Id; SELECT 1;", new { credit.Header.Id });
+        credit = await Send(new GetInvoice(credit.Header.Id));
+
+        var state = await Send(new ValidateInvoice(credit.Header.Id, credit.Header.RowVersion));
+        Assert.Equal(SalesInvoiceStatus.Validated, state.Status);
+        Assert.Equal(CustomerReturnStatus.Closed, (await Send(new GetReturn(saved.Id))).Header.Status);
+        var original = await Send(new GetInvoice(invoice.Header.Id));
+        Assert.Equal((SalesInvoiceStatus.Validated, 42.11m), (original.Header.Status, -original.Header.CreditedAmount));
+        Assert.Contains("\"isReversal\":true", await Issued(state.Number!));
+
+        // Ce s-a creditat nu se mai crediteaza: storno integral al facturii e refuzat de limita liniei.
+        Assert.Equal("SALES_CREDIT_OVER_INVOICED", await Error(() => Send(new CreateInvoiceReversal(invoice.Header.Id, 0, null,
+            [new CreditLineInput(invoice.Lines[0].Id, 100m)]) with { ReasonId = credit.Header.ReasonId ?? 0 })));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V6-A9")]
+    public async Task A_return_on_an_uninvoiced_note_lowers_what_is_left_to_invoice_and_makes_no_credit_note()
+    {
+        await Ensure(qualityCheck: false);
+        FakeStockLedger.Log.Clear();
+        var (note, partner, returns, _) = await Delivered(100m, 10m, 6m);
+        var saved = await Return(note, partner, 10m, "GRESIT");
+
+        // Fara verificare de calitate marfa se repune direct in gestiunea de livrare, iar returul se inchide fara nota de credit.
+        var state = await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
+        Assert.Equal((CustomerReturnStatus.Closed, (long?)null), (state.Status, state.CreditNoteId));
+        var moves = FakeStockLedger.Log.Where(p => p.SourceDocumentType == SalesDocumentTypes.CustomerReturn && p.SourceDocumentId == saved.Id)
+            .SelectMany(p => p.Lines).Select(l => (l.MovementTypeCode, l.WarehouseId, l.QtyBase)).ToList();
+        Assert.Equal([(ReturnProcessing.ReturnMovement, returns, 10m), ("TRANSFER_OUT", returns, -10m), ("TRANSFER_IN", note.Header.WarehouseId, 10m)], moves);
+        var detail = await Send(new GetReturn(saved.Id));
+        Assert.Equal((0m, 10m, (long?)null), (detail.Lines[0].CreditQty, detail.Lines[0].UninvoicedQty, detail.Header.CreditNoteId));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM sales.SalesInvoice WHERE CustomerReturnId = @Id", new { saved.Id }));
+
+        // Partea nefacturata se storneaza din 418: evenimentul poarta blocul de contare.
+        Assert.Equal(1, await Query<int>("""
+            SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ReturClientReceptionat%' AND Payload LIKE '%' + @N + '%' AND Payload LIKE '%components%'
+            """, new { N = detail.Header.Number }));
+
+        // Din aviz au ramas 90 de facturat: 91 e refuzat, 90 inchide avizul.
+        await Assert.ThrowsAsync<ErpException>(() => Invoiced(note, 91m));
+        await Query<int>("DELETE FROM sales.SalesInvoice WHERE Status = 1 AND PartnerId = @P; SELECT 1;", new { P = partner });
+        var invoice = await Invoiced(note, 90m);
+        Assert.Equal(900m, invoice.Header.NetAmount);
+        Assert.Equal(SalesDeliveryNoteStatus.Closed, (await Send(new GetDeliveryNote(note.Header.Id))).Header.Status);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V6-A4")]
+    public async Task A_full_reversal_reopens_the_delivery_note_and_the_new_invoice_has_the_same_values_and_the_reference()
+    {
+        await Ensure();
+        var (note, _, _, _) = await Delivered(50m, 10m, 6m);
+        var invoice = await Invoiced(note, 50m);
+        Assert.Equal(SalesDeliveryNoteStatus.Closed, (await Send(new GetDeliveryNote(note.Header.Id))).Header.Status);
+
+        var result = await Send(new ReverseAndReinvoice(invoice.Header.Id, await Reason("EROARE"), "Referința comenzii greșită"));
+        var credit = await Send(new GetInvoice(result.CreditNoteId));
+        Assert.Equal((SalesInvoiceStatus.Validated, SalesCreditKind.FullReversal, invoice.Header.Id, -500m, -105m),
+            (credit.Header.Status, credit.Header.CreditKind, credit.Header.ReversedInvoiceId, credit.Header.NetAmount, credit.Header.VatAmount));
+        Assert.Equal(SalesInvoiceStatus.Reversed, (await Send(new GetInvoice(invoice.Header.Id))).Header.Status);
+        Assert.Equal(SalesDeliveryNoteStatus.Validated, (await Send(new GetDeliveryNote(note.Header.Id))).Header.Status);
+        Assert.Contains($"\"reversedDocumentId\":{invoice.Header.Id}", await Issued(result.CreditNoteNumber!));
+
+        // Factura noua: aceleasi valori, din acelasi aviz, cu referinta la cea inlocuita; validarea inchide din nou avizul.
+        var fresh = await Send(new GetInvoice(result.NewInvoiceId));
+        Assert.Equal((SalesInvoiceStatus.Draft, false, invoice.Header.Id, 500m, 105m, 605m), (fresh.Header.Status, fresh.Header.IsReversal,
+            fresh.Header.ReplacesInvoiceId, fresh.Header.NetAmount, fresh.Header.VatAmount, fresh.Header.TotalAmount));
+        Assert.Equal(note.Lines[0].Id, fresh.Lines[0].DeliveryNoteLineId);
+        await Send(new ValidateInvoice(fresh.Header.Id, result.NewInvoiceRowVersion));
+        Assert.Equal(SalesDeliveryNoteStatus.Closed, (await Send(new GetDeliveryNote(note.Header.Id))).Header.Status);
+
+        // Factura stornata nu se mai storneaza si nu se mai refactureaza a doua oara din acelasi aviz.
+        await Assert.ThrowsAsync<ErpException>(() => Send(new CreateInvoiceReversal(invoice.Header.Id, credit.Header.ReasonId!.Value, null)));
+        await Assert.ThrowsAsync<ErpException>(() => Send(new ReinvoiceReversed(invoice.Header.Id)));
+        // Nota de credit nu se editeaza ca o factura.
+        var partial = await Send(new CreateInvoiceReversal(fresh.Header.Id, credit.Header.ReasonId!.Value, null, [new CreditLineInput(fresh.Lines[0].Id, 5m)]));
+        var note2 = await Send(new GetInvoice(partial.Id));
+        Assert.Equal((SalesCreditKind.PartialReversal, -50m), (note2.Header.CreditKind, note2.Header.NetAmount));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V6-A5")]
+    public async Task Two_partial_credit_notes_cannot_exceed_the_invoice_line_even_when_raised_at_the_same_time()
+    {
+        await Ensure();
+        var (note, _, _, _) = await Delivered(100m, 10m, 6m);
+        var invoice = await Invoiced(note, 100m);
+        var reason = await Reason("CANTGRESITA");
+        CreateInvoiceReversal Partial(decimal qty) => new(invoice.Header.Id, reason, null, [new CreditLineInput(invoice.Lines[0].Id, qty)]);
+
+        var first = await Send(Partial(60m));
+        Assert.Equal(-600m, (await Send(new GetInvoice(first.Id))).Header.NetAmount);
+        Assert.Equal("SALES_CREDIT_OVER_INVOICED", await Error(() => Send(Partial(60m))));
+
+        // Concurenta: din doua note de cate 25 cerute odata pe restul de 40, trece una singura.
+        var attempts = await Task.WhenAll(Enumerable.Range(0, 2).Select(async _ =>
+        {
+            try
+            {
+                await Send(Partial(25m));
+                return true;
+            }
+            catch (ErpException)
+            {
+                return false;
+            }
+            catch (Microsoft.Data.SqlClient.SqlException)
+            {
+                return false;
+            }
+        }));
+        Assert.Equal(1, attempts.Count(ok => ok));
+        Assert.Equal(-85m, await Query<decimal>("""
+            SELECT SUM(l.QtyBase) FROM sales.SalesInvoiceLine AS l JOIN sales.SalesInvoice AS i ON i.Id = l.InvoiceId
+            WHERE l.OriginalInvoiceLineId = @L AND i.Status IN (1, 3, 4)
+            """, new { L = invoice.Lines[0].Id }));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V6-A6")]
+    public async Task A_price_difference_credits_the_value_without_quantity_and_is_posted_as_a_discount()
+    {
+        await Ensure();
+        var (note, _, _, _) = await Delivered(600m, 1.50m, 1m);
+        var invoice = await Invoiced(note, 600m);
+
+        var saved = await Send(new CreatePriceDifferenceCredit(invoice.Header.Id, await Reason("PRETGRESIT"), null,
+            [new PriceDifferenceInput(invoice.Lines[0].Id, 0.10m)]));
+        var credit = await Send(new GetInvoice(saved.Id));
+        Assert.Equal((SalesCreditKind.PriceDifference, -60.00m, -12.60m), (credit.Header.CreditKind, credit.Header.NetAmount, credit.Header.VatAmount));
+        Assert.Equal(invoice.Lines[0].Id, credit.Lines[0].OriginalInvoiceLineId);
+        var state = await Send(new ValidateInvoice(saved.Id, saved.RowVersion));
+        Assert.Contains("\"Discount\"", await Issued(state.Number!));
+
+        // Cantitatea ramane de returnat sau de stornat: diferenta de pret consuma doar valoarea liniei.
+        Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new GetInvoice(invoice.Header.Id))).Header.Status);
+        var partial = await Send(new CreateInvoiceReversal(invoice.Header.Id, await Reason("CANTGRESITA"), null, [new CreditLineInput(invoice.Lines[0].Id, 600m)]));
+        Assert.Equal(-840m, (await Send(new GetInvoice(partial.Id))).Header.NetAmount);
+
+        // O reducere pe valoare (FS-RED) pe aceeasi factura nu depaseste ce a ramas din ea.
+        Assert.Equal("SALES_CREDIT_OVER_INVOICED", await Error(() => Send(new CreateValueCredit(invoice.Header.PartnerId, 100m, credit.Header.ReasonId!.Value,
+            "Reducere comercială", [invoice.Header.Id]))));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V6-A8")]
+    public async Task A_credit_note_over_the_limit_of_its_author_needs_the_approval_of_someone_else()
+    {
+        await Ensure();
+        var clerk = await Database.CreateUser("Operator facturare", "OPERATOR_FACTURARE");
+        var (note, _, _, _) = await Delivered(1235m, 10m, 6m);
+        var invoice = await Invoiced(note, 1235m);
+
+        // 12.350,00 lei net (14.943,50 cu TVA) peste limita de 1.000 a operatorului: cere nivelul 1.
+        var saved = await Send(new CreateInvoiceReversal(invoice.Header.Id, await Reason("EROARE"), null), clerk);
+        var credit = await Send(new GetInvoice(saved.Id));
+        Assert.Equal((-12350m, (SalesCreditApprovalStatus?)null), (credit.Header.NetAmount, credit.Header.ApprovalStatus));
+        Assert.Equal("SALES_CREDIT_APPROVAL_REQUIRED", await Error(() => Send(new ValidateInvoice(saved.Id, saved.RowVersion), clerk)));
+
+        var pending = await Send(new SubmitCreditForApproval(saved.Id, "Factură emisă pe clientul greșit", saved.RowVersion), clerk);
+        Assert.Equal((SalesCreditApprovalStatus.Pending, (byte?)1), (pending.ApprovalStatus, pending.RequiredApprovalLevel));
+        Assert.Contains((await Send(new GetInvoices(Approval: SalesCreditApprovalStatus.Pending))), r => r.Id == saved.Id);
+        Assert.Equal("SALES_CREDIT_SELF_APPROVAL", await Error(() => Send(new DecideCreditApproval(saved.Id, true, null, pending.RowVersion), clerk)));
+        var approved = await Send(new DecideCreditApproval(saved.Id, true, "De acord", pending.RowVersion), Database.ChiefUserId);
+        Assert.Equal(SalesCreditApprovalStatus.Approved, approved.ApprovalStatus);
+
+        var state = await Send(new ValidateInvoice(saved.Id, approved.RowVersion), clerk);
+        Assert.Equal(SalesInvoiceStatus.Validated, state.Status);
+        Assert.Equal(SalesInvoiceStatus.Reversed, (await Send(new GetInvoice(invoice.Header.Id))).Header.Status);
+    }
+}

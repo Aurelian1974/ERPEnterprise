@@ -21,7 +21,8 @@ BEGIN
                l.QtyBase - ISNULL((SELECT SUM(x.QtyBase) FROM sales.SalesDeliveryNoteLine AS x JOIN sales.SalesDeliveryNote AS xd ON xd.Id = x.DeliveryNoteId
                                    WHERE x.ReversalOfLineId = l.Id AND xd.[Status] = 3), 0)
                          - ISNULL((SELECT SUM(k.Qty) FROM core.DocumentLink AS k WHERE k.SourceDocumentType = N'Sales.DeliveryNote' AND k.SourceLineId = l.Id
-                                   AND k.ConsumptionGroup = 'INVOICE' AND k.State = 2), 0) AS OpenQty,
+                                   AND k.ConsumptionGroup = 'INVOICE' AND k.State = 2), 0)
+                         - ISNULL((SELECT SUM(rl.UninvoicedQty) FROM sales.CustomerReturnLine AS rl WHERE rl.DeliveryNoteLineId = l.Id), 0) AS OpenQty,
                l.QtyBase, l.NetAmountRon, l.VatAmountRon
         FROM sales.SalesDeliveryNoteLine AS l
     ),

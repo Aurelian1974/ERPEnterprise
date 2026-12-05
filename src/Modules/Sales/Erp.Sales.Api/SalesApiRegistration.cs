@@ -9,10 +9,12 @@ using Erp.Sales.Application.Customers;
 using Erp.Sales.Application.DeliveryNotes;
 using Erp.Sales.Application.DeliveryOrders;
 using Erp.Sales.Application.DeliveryPlans;
+using Erp.Sales.Application.Credits;
 using Erp.Sales.Application.EInvoices;
 using Erp.Sales.Application.ETransport;
 using Erp.Sales.Application.Imports;
 using Erp.Sales.Application.Invoices;
+using Erp.Sales.Application.Returns;
 using Erp.Sales.Application.Nomenclatures;
 using Erp.Sales.Application.Pricing;
 using Erp.Sales.Application.Orders;
@@ -45,6 +47,7 @@ public static class SalesApiRegistration
         MapDeliveryNotes(sales);
         MapInvoices(sales);
         MapInvoicingV52(sales);
+        MapReturnsAndCredits(sales);
         MapEInvoices(sales);
         MapDeliveryOrders(sales);
         MapDeliveryPlans(sales);
@@ -416,10 +419,64 @@ public static class SalesApiRegistration
     }
 
     // Facturile (V5 3.1, 3.2; machetele v5-01, v5-02): din avize sau din comanda (generarea), fara sursa si cu livrare (ciorna), validarea, stergerea ciornei.
+    /// <summary>V6.1: returul de la client (3.1, 3.2), politica de retur (3.6) si notele de credit (3.3–3.5, 3.8).</summary>
+    private static void MapReturnsAndCredits(RouteGroupBuilder sales)
+    {
+        sales.MapGet("/returns", (CustomerReturnStatus? status, int? partnerId, string? search, DateOnly? from, DateOnly? to, bool? pending,
+                ISender sender, CancellationToken ct) => sender.Send(new GetReturns(status, partnerId, search, from, to, pending ?? false), ct))
+            .WithName("GetReturns").Produces<IReadOnlyList<CustomerReturnRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/returns/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetReturn(id), ct))
+            .WithName("GetReturn").Produces<CustomerReturnDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/returns", (SaveReturn body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateReturn").Saves<SalesDocumentSaved>();
+        sales.MapPut("/returns/{id:long}", (long id, SaveReturn body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateReturn").Saves<SalesDocumentSaved>();
+        sales.MapPost("/returns/{id:long}/approve", (long id, ApproveReturn body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("ApproveReturn").Saves<ReturnState>();
+        sales.MapPost("/returns/{id:long}/cancel", (long id, CancelReturn body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("CancelReturn").Saves<ReturnState>();
+        sales.MapPost("/returns/{id:long}/receive", (long id, ReceiveReturn body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("ReceiveReturn").Saves<ReturnState>();
+        sales.MapPost("/returns/{id:long}/disposition", (long id, RecordReturnDisposition body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("RecordReturnDisposition").Saves<ReturnState>();
+        sales.MapPost("/returns/{id:long}/credit-note", (long id, CreateCreditFromReturn body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { ReturnId = id }, ct))
+            .WithName("CreateCreditFromReturn").Saves<SalesDocumentSaved>();
+
+        sales.MapGet("/return-policies", (int? partnerId, ISender sender, CancellationToken ct) => sender.Send(new GetReturnPolicies(partnerId), ct))
+            .WithName("GetReturnPolicies").Produces<IReadOnlyList<ReturnPolicyDto>>();
+        sales.MapPost("/return-policies", (SaveReturnPolicy body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateReturnPolicy").Saves<int>();
+        sales.MapPut("/return-policies/{id:int}", (int id, SaveReturnPolicy body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateReturnPolicy").Saves<int>();
+
+        sales.MapPost("/invoices/{id:long}/reversal", (long id, CreateInvoiceReversal body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InvoiceId = id }, ct))
+            .WithName("CreateInvoiceReversal").Saves<SalesDocumentSaved>();
+        sales.MapPost("/invoices/{id:long}/price-difference", (long id, CreatePriceDifferenceCredit body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InvoiceId = id }, ct))
+            .WithName("CreatePriceDifferenceCredit").Saves<SalesDocumentSaved>();
+        sales.MapPost("/invoices/{id:long}/reverse-and-reinvoice", (long id, ReverseAndReinvoice body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InvoiceId = id }, ct))
+            .WithName("ReverseAndReinvoice").Saves<ReinvoiceResult>();
+        sales.MapPost("/invoices/{id:long}/reinvoice", (long id, ISender sender, CancellationToken ct) => sender.Send(new ReinvoiceReversed(id), ct))
+            .WithName("ReinvoiceReversed").Saves<SalesDocumentSaved>();
+        sales.MapPost("/credit-notes/value", (CreateValueCredit body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateValueCredit").Saves<SalesDocumentSaved>();
+        sales.MapPost("/credit-notes/{id:long}/submit", (long id, SubmitCreditForApproval body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SubmitCreditForApproval").Saves<CreditApprovalState>();
+        sales.MapPost("/credit-notes/{id:long}/decide", (long id, DecideCreditApproval body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("DecideCreditApproval").Saves<CreditApprovalState>();
+    }
+
     private static void MapInvoices(RouteGroupBuilder sales)
     {
         sales.MapGet("/invoices", (SalesInvoiceStatus? status, int? partnerId, string? search, DateOnly? from, DateOnly? to, SalesInvoiceKind? kind,
-                ISender sender, CancellationToken ct) => sender.Send(new GetInvoices(status, partnerId, search, from, to, kind), ct))
+                bool? credit, SalesCreditApprovalStatus? approval, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetInvoices(status, partnerId, search, from, to, kind) { Credit = credit, Approval = approval }, ct))
             .WithName("GetInvoices").Produces<IReadOnlyList<SalesInvoiceRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/invoices/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetInvoice(id), ct))
             .WithName("GetInvoice").Produces<SalesInvoiceDetail>().ProducesProblem(StatusCodes.Status404NotFound);

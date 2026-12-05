@@ -5,15 +5,18 @@ AS
 BEGIN
     -- Datele e-Factura ale facturii (02.03, V5 3.7, 6): antetul cu modalitatea de plata (UNCL 4461) si contul implicit al firmei in moneda facturii (altfel in
     -- lei), vanzatorul (firma), cumparatorul (adresa de facturare a facturii sau adresa partenerului), liniile cu codul UN/ECE, rezumatul TVA cu motivele de
-    -- scutire si facturile de avans regularizate (BG-3).
+    -- scutire si facturile de avans regularizate (BG-3). V6: nota de credit vine cu tipul documentului din setari (381 sau 380) si cu facturile
+    -- initiale pe care le crediteaza, ca referinte (BT-25); perioada de referinta a notei pe valoare tine loc de perioada de facturare.
     SET NOCOUNT ON;
     SELECT i.Id, i.InvoiceKind, i.Number, i.DocDate, i.TaxPointDate, i.DueDate, i.CurrencyCode, i.ExchangeRate, i.VatAmountRon, i.BuyerReference,
            i.CustomerOrderRef, i.ContractRef, i.BillingPeriodFrom, i.BillingPeriodTo, i.Notes, i.LegalMentions, ISNULL(pm.PaymentMeansCode, '1') AS PaymentMeansCode,
            (SELECT TOP (1) b.Iban FROM core.CompanyBankAccount AS b WHERE b.CompanyId = i.CompanyId AND b.IsActive = 1
             ORDER BY CASE WHEN b.Currency = i.CurrencyCode THEN 0 ELSE 1 END, b.IsDefault DESC, CASE WHEN b.Currency = 'RON' THEN 0 ELSE 1 END, b.Id) AS PayeeIban,
-           i.[Status], i.EInvoiceStatus, i.PartnerId, i.RowVersion
+           i.[Status], i.EInvoiceStatus, i.PartnerId, i.RowVersion, i.IsReversal, ISNULL(st.EInvoiceCreditNoteFormat, 381) AS CreditNoteFormat,
+           i.CreditPeriodFrom, i.CreditPeriodTo
     FROM sales.SalesInvoice AS i
     LEFT JOIN core.PaymentMethod AS pm ON pm.Id = i.PaymentMethodId
+    LEFT JOIN sales.SalesSettings AS st ON st.CompanyId = i.CompanyId
     WHERE i.Id = @InvoiceId AND i.CompanyId = @CompanyId;
 
     SELECT c.Name, c.FiscalCode, c.VatPayer, c.TradeRegisterNo, c.Address, c.City, c.PostalCode, c.CountyCode, c.CountryCode
@@ -48,6 +51,8 @@ BEGIN
     SELECT a.Number, a.DocDate
     FROM sales.SalesInvoice AS a
     WHERE a.CompanyId = @CompanyId AND a.Number IS NOT NULL
-      AND a.Id IN (SELECT l.AdvanceInvoiceId FROM sales.SalesInvoiceLine AS l WHERE l.InvoiceId = @InvoiceId AND l.AdvanceInvoiceId IS NOT NULL)
+      AND (a.Id IN (SELECT l.AdvanceInvoiceId FROM sales.SalesInvoiceLine AS l WHERE l.InvoiceId = @InvoiceId AND l.AdvanceInvoiceId IS NOT NULL)
+           OR a.Id IN (SELECT l.OriginalInvoiceId FROM sales.SalesInvoiceLine AS l WHERE l.InvoiceId = @InvoiceId AND l.OriginalInvoiceId IS NOT NULL)
+           OR a.Id = (SELECT c.ReversedInvoiceId FROM sales.SalesInvoice AS c WHERE c.Id = @InvoiceId))
     ORDER BY a.DocDate, a.Id;
 END;

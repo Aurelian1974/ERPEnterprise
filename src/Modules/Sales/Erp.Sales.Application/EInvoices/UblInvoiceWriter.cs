@@ -14,7 +14,8 @@ namespace Erp.Sales.Application.EInvoices;
 public sealed record EInvoiceHeaderRow(long Id, SalesInvoiceKind InvoiceKind, string? Number, DateOnly DocDate, DateOnly? TaxPointDate, DateOnly DueDate,
     string CurrencyCode, decimal ExchangeRate, decimal VatAmountRon, string? BuyerReference, string? CustomerOrderRef, string? ContractRef,
     DateOnly? BillingPeriodFrom, DateOnly? BillingPeriodTo, string? Notes, string? LegalMentions, string PaymentMeansCode, string? PayeeIban,
-    SalesInvoiceStatus Status, SalesEInvoiceStatus EInvoiceStatus, int PartnerId, byte[] RowVersion);
+    SalesInvoiceStatus Status, SalesEInvoiceStatus EInvoiceStatus, int PartnerId, byte[] RowVersion, bool IsReversal = false, short CreditNoteFormat = 381,
+    DateOnly? CreditPeriodFrom = null, DateOnly? CreditPeriodTo = null);
 
 public sealed record EInvoiceSellerRow(string Name, string FiscalCode, bool VatPayer, string? TradeRegisterNo, string Address, string City, string? PostalCode,
     string? CountyCode, string CountryCode);
@@ -46,6 +47,15 @@ public static partial class EInvoiceDocuments
         ArgumentNullException.ThrowIfNull(source);
         var h = source.Header;
         var errors = new List<string>();
+        // Nota de credit (V6 3.3): tipul 381 are valorile pozitive (documentul insusi inseamna creditare); cu setarea 380 ramane factura cu valori negative.
+        var typeCode = h.IsReversal ? (h.CreditNoteFormat == 380 ? UblInvoiceWriter.InvoiceTypeCode : UblInvoiceWriter.CreditNoteTypeCode)
+            : UblInvoiceWriter.InvoiceTypeCode;
+        var sign = typeCode == UblInvoiceWriter.CreditNoteTypeCode ? -1m : 1m;
+        if (h.IsReversal && source.Prepaid.Count == 0 && h.CreditPeriodFrom is null)
+        {
+            errors.Add("Nota de credit nu are factura sau perioada de referință.");
+        }
+
         var seller = Seller(source.Seller, errors);
         var buyer = Buyer(source.Buyer, errors);
         var lines = source.Lines.Select(l =>
@@ -61,13 +71,15 @@ public static partial class EInvoiceDocuments
                 errors.Add($"Linia {l.LineNo}: codul UM „{l.UneceCode}” nu este în lista UN/ECE acceptată de e-Factura.");
             }
 
-            var gross = Money(l.Qty * l.UnitPrice);
-            var allowance = l.Qty > 0m && gross > l.NetAmount ? gross - Money(l.NetAmount) : 0m;
-            return new EInvoiceLineDto(l.LineNo, Cut(name, 100), l.SellerItemCode, l.CustomerItemCode, l.UneceCode, l.Qty, l.UnitPrice, allowance,
-                Money(l.NetAmount), l.VatCategoryCode, l.VatPercent, string.IsNullOrWhiteSpace(l.CnCode) ? null : l.CnCode.Replace(" ", "", StringComparison.Ordinal),
+            var (qty, net) = (sign * l.Qty, sign * l.NetAmount);
+            var gross = Money(qty * l.UnitPrice);
+            var allowance = qty > 0m && gross > net ? gross - Money(net) : 0m;
+            return new EInvoiceLineDto(l.LineNo, Cut(name, 100), l.SellerItemCode, l.CustomerItemCode, l.UneceCode, qty, l.UnitPrice, allowance,
+                Money(net), l.VatCategoryCode, l.VatPercent, string.IsNullOrWhiteSpace(l.CnCode) ? null : l.CnCode.Replace(" ", "", StringComparison.Ordinal),
                 string.IsNullOrWhiteSpace(l.CpvCode) ? null : l.CpvCode);
         }).ToList();
-        var vat = source.Vat.Select(v => new EInvoiceVatBreakdownDto(v.VatCategoryCode, v.VatRate, Money(v.TaxableAmount), Money(v.VatAmount),
+        var vat = source.Vat.Select(v => new EInvoiceVatBreakdownDto(v.VatCategoryCode, v.VatRate, Money(sign * v.TaxableAmount),
+            Money(sign * v.VatAmount),
             v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
         if (lines.Sum(l => l.NetAmount) != vat.Sum(v => v.TaxableAmount))
         {
@@ -80,9 +92,10 @@ public static partial class EInvoiceDocuments
         }
 
         var notes = new[] { h.Notes, h.LegalMentions }.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => Cut(n!.Trim(), 300)).ToList();
-        var document = new EInvoiceDocumentDto(companyId, SalesModule.Code, h.Id, "380", h.Number ?? string.Empty, h.DocDate,
+        var document = new EInvoiceDocumentDto(companyId, SalesModule.Code, h.Id, typeCode, h.Number ?? string.Empty, h.DocDate,
             h.TaxPointDate is { } tp && tp != h.DocDate ? tp : null, h.DueDate, h.CurrencyCode.Trim(), h.CurrencyCode.Trim() == "RON" ? null : h.ExchangeRate,
-            Money(h.VatAmountRon), seller, buyer, h.BuyerReference, h.CustomerOrderRef, h.ContractRef, h.BillingPeriodFrom, h.BillingPeriodTo, lines, vat,
+            Money(sign * h.VatAmountRon), seller, buyer, h.BuyerReference, h.CustomerOrderRef, h.ContractRef, h.BillingPeriodFrom ?? h.CreditPeriodFrom,
+            h.BillingPeriodTo ?? h.CreditPeriodTo, lines, vat,
             [.. source.Prepaid.Select(p => new EInvoicePrepaidDto(p.Number, p.DocDate))], h.PaymentMeansCode.Trim(), h.PayeeIban, notes);
         return (document, errors);
     }
@@ -187,25 +200,35 @@ public static class UblInvoiceWriter
 {
     public const string CustomizationId = "urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:CIUS-RO:1.0.1";
 
+    public const string InvoiceTypeCode = "380";
+    public const string CreditNoteTypeCode = "381";
+
     private static readonly XNamespace Inv = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
+    private static readonly XNamespace Credit = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
     private static readonly XNamespace Cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
     private static readonly XNamespace Cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
 
+    /// <summary>
+    /// Tipul 381 se scrie ca document UBL CreditNote (CreditNoteTypeCode, CreditNoteLine, CreditedQuantity; fara DueDate, cu TaxPointDate inaintea
+    /// tipului, cum cere schema); restul, ca Invoice. Facturile initiale ale notei sunt in BillingReference (BT-25).
+    /// </summary>
     public static string Write(EInvoiceDocumentDto d)
     {
         ArgumentNullException.ThrowIfNull(d);
         var currency = d.CurrencyCode;
         var lineTotal = d.Lines.Sum(l => l.NetAmount);
         var tax = d.VatBreakdown.Sum(v => v.VatAmount);
-        var root = new XElement(Inv + "Invoice",
+        var credit = d.InvoiceTypeCode == CreditNoteTypeCode;
+        var root = new XElement(credit ? Credit + "CreditNote" : Inv + "Invoice",
             new XAttribute(XNamespace.Xmlns + "cac", Cac), new XAttribute(XNamespace.Xmlns + "cbc", Cbc),
             B("CustomizationID", CustomizationId),
             B("ID", d.Number),
             B("IssueDate", Day(d.IssueDate)),
-            d.DueDate is { } due ? B("DueDate", Day(due)) : null,
-            B("InvoiceTypeCode", d.InvoiceTypeCode),
+            !credit && d.DueDate is { } due ? B("DueDate", Day(due)) : null,
+            credit && d.TaxPointDate is { } creditTaxPoint ? B("TaxPointDate", Day(creditTaxPoint)) : null,
+            B(credit ? "CreditNoteTypeCode" : "InvoiceTypeCode", d.InvoiceTypeCode),
             d.Notes.Select(n => B("Note", n)),
-            d.TaxPointDate is { } tp ? B("TaxPointDate", Day(tp)) : null,
+            !credit && d.TaxPointDate is { } tp ? B("TaxPointDate", Day(tp)) : null,
             B("DocumentCurrencyCode", currency),
             currency == "RON" ? null : B("TaxCurrencyCode", "RON"),
             Optional("BuyerReference", d.BuyerReference),
@@ -226,7 +249,7 @@ public static class UblInvoiceWriter
             currency == "RON" ? null : A("TaxTotal", Amount("TaxAmount", d.VatAmountRon, "RON")),
             A("LegalMonetaryTotal", Amount("LineExtensionAmount", lineTotal, currency), Amount("TaxExclusiveAmount", lineTotal, currency),
                 Amount("TaxInclusiveAmount", lineTotal + tax, currency), Amount("PayableAmount", lineTotal + tax, currency)),
-            d.Lines.Select(l => Line(l, currency)));
+            d.Lines.Select(l => Line(l, currency, credit)));
         var settings = new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true, OmitXmlDeclaration = false };
         var builder = new StringBuilder();
         using (var writer = XmlWriter.Create(new Utf8StringWriter(builder), settings))
@@ -245,9 +268,9 @@ public static class UblInvoiceWriter
         string.IsNullOrWhiteSpace(p.Email) && string.IsNullOrWhiteSpace(p.Phone) ? null
             : A("Contact", Optional("Telephone", p.Phone), Optional("ElectronicMail", p.Email)));
 
-    private static XElement Line(EInvoiceLineDto l, string currency) => A("InvoiceLine",
+    private static XElement Line(EInvoiceLineDto l, string currency, bool credit) => A(credit ? "CreditNoteLine" : "InvoiceLine",
         B("ID", l.LineNo.ToString(CultureInfo.InvariantCulture)),
-        new XElement(Cbc + "InvoicedQuantity", new XAttribute("unitCode", l.UneceCode), Number(l.Qty)),
+        new XElement(Cbc + (credit ? "CreditedQuantity" : "InvoicedQuantity"), new XAttribute("unitCode", l.UneceCode), Number(l.Qty)),
         Amount("LineExtensionAmount", l.NetAmount, currency),
         l.AllowanceAmount == 0m ? null : A("AllowanceCharge", B("ChargeIndicator", "false"), B("AllowanceChargeReasonCode", "95"),
             B("AllowanceChargeReason", "Discount"), Amount("Amount", l.AllowanceAmount, currency)),

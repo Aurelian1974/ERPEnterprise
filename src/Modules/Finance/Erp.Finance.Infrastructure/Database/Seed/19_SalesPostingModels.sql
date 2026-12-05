@@ -76,3 +76,20 @@ LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = l.DefaultCode
 WHERE pm.EventType = 'FacturaEmisa' AND pv.Priority IN (10, 90)
   AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS x WHERE x.VariantId = pv.Id AND x.Component = l.Component)
   AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS x WHERE x.VariantId = pv.Id AND x.LineNumber = l.LineNumber);
+
+-- Nota de credit de pret (Vanzari V6 3.5, 3.9): „Discount” = diferenta de pret, rabatul si bonusul acordate dupa facturare, cu minus pe 709 („709 = 4111”
+-- in rosu, ca restul notei). Cheia SalesDiscount (709) e noua. Linia se adauga variantelor FacturaEmisa doar daca lipseste.
+MERGE fin.AccountKey AS target
+USING (VALUES ('SalesDiscount', N'Reduceri comerciale acordate (709)', N'Override → implicit')) AS source (Code, Name, Chain)
+ON target.Code = source.Code
+WHEN MATCHED AND (target.Name <> source.Name OR target.Chain <> source.Chain) THEN UPDATE SET Name = source.Name, Chain = source.Chain
+WHEN NOT MATCHED BY TARGET THEN INSERT (Code, Name, Chain) VALUES (source.Code, source.Name, source.Chain);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) + 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id), 'Discount', NULL, 2, 'SalesDiscount', a.Id, 60,
+       N'{DocumentNumber}'
+FROM fin.PostingModel AS pm
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = N'709'
+WHERE pm.EventType = 'FacturaEmisa' AND pv.Priority IN (10, 90)
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS x WHERE x.VariantId = pv.Id AND x.Component = 'Discount');

@@ -217,8 +217,14 @@ public sealed class DeliveryNoteLinkSource(IDbSession session) : SalesLinkSource
 
 /// <summary>Contarea avizului si a stornarii lui (V4 3.3 pasul 8, 3.8): blocul „418 = 707 + 4428” (sau inversul) prin modelele LivrareEfectuata si AvizStornat din C2.</summary>
 public sealed class PostDeliveryEvents(Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting)
-    : IIntegrationEventHandler<LivrareEfectuata>, IIntegrationEventHandler<AvizStornat>
+    : IIntegrationEventHandler<LivrareEfectuata>, IIntegrationEventHandler<AvizStornat>, IIntegrationEventHandler<ReturClientReceptionat>
 {
+    /// <summary>Returul marfii livrate si inca nefacturate (V6 5.2): aceeasi nota ca la stornarea avizului, pe partea nefacturata.</summary>
+    public Task HandleAsync(ReturClientReceptionat evt, CancellationToken ct) =>
+        evt.Accounting is null || evt.Accounting.Components.Count == 0
+            ? Task.CompletedTask
+            : accounting.PostAsync(evt.EventId, nameof(AvizStornat), evt.CompanyId, evt.Accounting, ct);
+
     public Task HandleAsync(LivrareEfectuata evt, CancellationToken ct) =>
         evt.Accounting is null || evt.Accounting.Components.Count == 0
             ? Task.CompletedTask

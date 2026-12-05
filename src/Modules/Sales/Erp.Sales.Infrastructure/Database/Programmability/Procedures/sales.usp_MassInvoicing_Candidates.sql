@@ -25,6 +25,7 @@ BEGIN
                          WHERE x.ReversalOfLineId = l.Id AND xd.[Status] IN (1, 3)), 0)
                - ISNULL((SELECT SUM(k.Qty) FROM core.DocumentLink AS k
                          WHERE k.SourceDocumentType = N'Sales.DeliveryNote' AND k.SourceLineId = l.Id AND k.ConsumptionGroup = 'INVOICE' AND k.State IN (1, 2)), 0)
+               - ISNULL((SELECT SUM(rl.UninvoicedQty) FROM sales.CustomerReturnLine AS rl WHERE rl.DeliveryNoteLineId = l.Id), 0)
                  AS OpenQtyBase
         FROM sales.SalesDeliveryNoteLine AS l
         JOIN sales.SalesDeliveryNote AS d ON d.Id = l.DeliveryNoteId

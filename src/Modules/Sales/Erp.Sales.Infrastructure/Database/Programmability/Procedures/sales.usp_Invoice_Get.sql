@@ -21,11 +21,19 @@ BEGIN
            i.CustomerOrderRef, i.ContractRef, i.BuyerReference, i.SalesAgentId, i.CostCenterId, i.ProjectId, i.NetAmount, i.VatAmount, i.TotalAmount,
            i.AdvanceSettledAmount, i.AmountDue, i.NetAmountRon, i.VatAmountRon, i.TotalAmountRon, i.CostAmountRon, i.EInvoiceStatus, i.EInvoiceDeadline,
            i.[Status], i.Notes, i.LegalMentions, i.CreatedAt, u.DisplayName AS CreatedByName, i.ValidatedAt, i.RowVersion, i.BillingPlanId,
-           i.BillingPeriodFrom, i.BillingPeriodTo, i.AdvanceOrderId, i.ConsignmentReportId, i.EmailedAt, i.EmailTo
+           i.BillingPeriodFrom, i.BillingPeriodTo, i.AdvanceOrderId, i.ConsignmentReportId, i.EmailedAt, i.EmailTo, i.IsReversal, i.CreditKind, i.ReversedInvoiceId,
+           rv.Number AS ReversedInvoiceNumber, i.ReasonId, rc.Name AS ReasonName, i.ReasonNote, i.CustomerReturnId, cr.Number AS CustomerReturnNumber,
+           i.CreditPeriodFrom, i.CreditPeriodTo, i.ReplacesInvoiceId, rp.Number AS ReplacesInvoiceNumber, i.ApprovalStatus, i.RequiredApprovalLevel,
+           ISNULL((SELECT SUM(cl.NetAmount + cl.VatAmount) FROM sales.SalesInvoiceLine AS cl JOIN sales.SalesInvoice AS c ON c.Id = cl.InvoiceId
+                   WHERE cl.OriginalInvoiceId = i.Id AND c.[Status] IN (3, 4)), 0) AS CreditedAmount
     FROM sales.SalesInvoice AS i
     JOIN core.TransactionType AS tt ON tt.Id = i.TransactionTypeId
     JOIN core.Partner AS pa ON pa.Id = i.PartnerId
     JOIN core.[User] AS u ON u.Id = i.CreatedBy
+    LEFT JOIN sales.SalesInvoice AS rv ON rv.Id = i.ReversedInvoiceId
+    LEFT JOIN sales.SalesInvoice AS rp ON rp.Id = i.ReplacesInvoiceId
+    LEFT JOIN sales.ReasonCode AS rc ON rc.Id = i.ReasonId
+    LEFT JOIN sales.CustomerReturn AS cr ON cr.Id = i.CustomerReturnId
     WHERE i.Id = @Id;
 
     SELECT l.Id, l.[LineNo], l.SourceKind, l.DeliveryNoteLineId, dl.DeliveryNoteId, d.Number AS DeliveryNoteNumber, l.SalesOrderLineId, ol.SalesOrderId,
@@ -33,7 +41,8 @@ BEGIN
            CAST(ISNULL(it.IsStockable, 0) AS bit) AS IsStockable, l.UomId, uom.Code AS UomCode, l.Qty, l.QtyBase, l.ListPrice, l.UnitPrice, l.DiscountPct,
            l.VatRateId, l.VatPercent, l.VatCategoryCode, l.VatExemptionReasonId, er.Code AS VatExemptionReasonCode, l.NetAmount, l.VatAmount, l.NetAmountRon,
            l.VatAmountRon, l.CustomerItemCode, l.CnCode, l.DeliveryDate, l.UnitCostRon, l.CostAmountRon, l.ServiceText, l.DeliveryPointId,
-           l.BillingPlanLineId, l.ConsignmentReportLineId, l.AdvanceInvoiceId, adv.Number AS AdvanceInvoiceNumber
+           l.BillingPlanLineId, l.ConsignmentReportLineId, l.AdvanceInvoiceId, adv.Number AS AdvanceInvoiceNumber, l.OriginalInvoiceLineId,
+           l.OriginalInvoiceId, oi.Number AS OriginalInvoiceNumber, l.ReturnLineId
     FROM sales.SalesInvoiceLine AS l
     JOIN core.UnitOfMeasure AS uom ON uom.Id = l.UomId
     LEFT JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
@@ -44,6 +53,7 @@ BEGIN
     LEFT JOIN sales.SalesOrder AS o ON o.Id = ol.SalesOrderId
     LEFT JOIN core.VatExemptionReason AS er ON er.Id = l.VatExemptionReasonId
     LEFT JOIN sales.SalesInvoice AS adv ON adv.Id = l.AdvanceInvoiceId
+    LEFT JOIN sales.SalesInvoice AS oi ON oi.Id = l.OriginalInvoiceId
     WHERE l.InvoiceId = @Id
     ORDER BY l.[LineNo];
 

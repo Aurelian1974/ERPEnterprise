@@ -516,3 +516,19 @@ Modulul 02.12 CRM ([README](../12-crm/README.md), părțile CR1–CR5) a fost do
 | 9 | Politica de retur | Pe grupă sau client: termen, aprobare prealabilă, motive acceptate, taxă de repunere în stoc, notă pe retur sau cumulată | 3.6 | ✓ DA (27.11.2026) |
 | 10 | Ambalajele SGR | Linia de garanție automată pe documente, fără TVA; returul ambalajelor goale cu verificare față de cele livrate și credit pe garanție | 3.7 | ✓ DA (27.11.2026) |
 | 11 | Precizări în alte documente | Cele din 9: V1, V2, V3–V5 (SGR), Stocuri S1 și S4, Achiziții A4, Contabilitate C2 | 9 | ✓ DA (27.11.2026) |
+
+## Note de implementare
+
+### V6.1 (05.12.2026) — returul de la client, notele de credit, storno și refacturarea
+
+Stare: implementat (backend și API); ecranele sunt pasul V6.2.
+
+- **Schema**: migrația `2026.12.152_Create_CustomerReturn_CreditNote.sql` — `ReturnPolicy`, `ReturnPolicyReason`, `CustomerReturn`, `CustomerReturnLine`, `CustomerReturnLot`, coloanele notei pe `SalesInvoice` (`IsReversal`, `CreditKind`, `ReversedInvoiceId`, motivul, `CustomerReturnId`, perioada, `ReplacesInvoiceId`, aprobarea) și pe `SalesInvoiceLine` (`OriginalInvoiceLineId`, `OriginalInvoiceId`, `ReturnLineId`), setările din 3.8.
+- **Returul** (3.1, 3.2): `SaveReturn` (`RC-AV` din aviz, `RC-MAN` fără sursă), `ApproveReturn`, `CancelReturn`, `ReceiveReturn`, `RecordReturnDisposition`. Marfa intră cu `RETURN_FROM_CUSTOMER` în gestiunea de retur a gestiunii de livrare (`WarehouseDto.ReturnWarehouseId`), pe lotul și la costul ieșirii inițiale; repunerea e un transfer în gestiunea de livrare, casarea o descărcare `UNLOAD`. Returul publică `ReturClientReceptionat` (cu blocul de contare al părții nefacturate, contat ca stornarea avizului) și `ReturClientDecizie`.
+- **Nota de credit** (3.3–3.5): `SalesInvoice` cu `IsReversal` = 1, valori negative, tranzacțiile `FS-FV`, `FS-RC`, `FS-RED`. Comenzi: `CreateInvoiceReversal` (integral sau pe linii), `CreateCreditFromReturn`, `CreatePriceDifferenceCredit`, `CreateValueCredit` (pe facturi sau pe perioadă), `ReverseAndReinvoice`, `ReinvoiceReversed`. Limita creditării e în `sales.usp_Credit_Check`, sub blocarea facturilor inițiale: cantitatea se numără la storno și retur, valoarea la toate felurile. Validarea trece prin `ValidateInvoice` și cere `Sales.Credit.Validate`.
+- **Aprobarea** (3.8): regulile implicite de tip 3 din `SalesApprovalRule` (1.000 / 25.000 / fără limită); nivelul cerut se calculează la validare și la trimiterea spre aprobare, după cel care o face; `SubmitCreditForApproval`, `DecideCreditApproval`.
+- **Contarea**: `FacturaEmisa` cu `IsReversal`; la storno integral `ReversedDocumentId` stornează nota facturii inițiale; reducerile fără retur (diferență de preț, rabat, bonus) merg pe componenta `Discount` (709), inclusă în baza jurnalului de TVA.
+- **e-Factura**: nota e document UBL `CreditNote` (tip 381, valori pozitive) sau, cu setarea 380, `Invoice` cu valori negative; facturile inițiale sunt în `BillingReference`. Structura nu a fost încă verificată cu validatorul oficial ANAF.
+- **Erori**: `52700`–`52712` (retur) și `52720`–`52725` (notă de credit), mapate în `SalesSqlErrors`.
+- **Rămas**: decontul de rabat pe rulaj (V6-A7, `52730`/`52731`) se face la V2.2, odată cu rabatul; ambalajele SGR (3.7, V6-A11, `52740`) nu sunt implementate.
+- **Teste**: `CreditNoteTests` (repartizarea pe cote, restul liniei, politica, UBL 381/380 — V6-A10), `ReturnCreditIntegrationTests` (V6-A1…A6, A8, A9, A12, V1-A7).

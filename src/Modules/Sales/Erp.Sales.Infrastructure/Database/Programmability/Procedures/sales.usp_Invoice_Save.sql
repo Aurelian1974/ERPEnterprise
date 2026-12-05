@@ -11,7 +11,8 @@ BEGIN
     -- Ciorna facturii (02.03, V5 3.1): antetul, liniile, rezumatul TVA si scadentele calculate de aplicatie (SP-13), rescrise integral. Factura validata nu se
     -- mai modifica (52504). Avizul intern al facturii cu livrare se leaga de factura (InvoiceId). V5.2: perioada planului (o factura pe perioada, 52540),
     -- raportul de consum validat al clientului (o factura pe raport, 52502), avansurile regularizate (facturi de avans validate ale clientului, 52520).
-    -- Lipsa (52020); versiune diferita (52017).
+    -- Lipsa (52020); versiune diferita (52017). V6: nota de credit (IsReversal) isi salveaza felul, motivul, factura stornata, returul si perioada, iar
+    -- liniile ei, linia de factura sau de retur creditata; verificarile notei (52720, 52721, 52722, 52725) le face sales.usp_Credit_Check.
     -- Intoarce antetul (Id, RowVersion) si liniile (LineNo, Id).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -62,19 +63,21 @@ BEGIN
             CurrencyCode, ExchangeRate, ExchangeRateDate, VatOnCollection, PaymentMethodId, PaymentTermDays, PaymentScheduleTemplateId, DueDate, CustomerOrderRef,
             ContractRef, BuyerReference, SalesAgentId, CostCenterId, ProjectId, NetAmount, VatAmount, TotalAmount, AmountDue, NetAmountRon, VatAmountRon,
             TotalAmountRon, CostAmountRon, Notes, LegalMentions, BillingPlanId, BillingPeriodFrom, BillingPeriodTo, AdvanceOrderId, ConsignmentReportId,
-            CreatedBy)
+            IsReversal, CreditKind, ReversedInvoiceId, ReasonId, ReasonNote, CustomerReturnId, CreditPeriodFrom, CreditPeriodTo, ReplacesInvoiceId, CreatedBy)
         SELECT @CompanyId, h.TransactionTypeId, h.InvoiceKind, h.DocDate, h.TaxPointDate, h.PartnerId, h.PayerPartnerId, h.DeliveryPointId, h.WarehouseId,
             h.CurrencyCode, h.ExchangeRate, h.ExchangeRateDate, h.VatOnCollection, h.PaymentMethodId, h.PaymentTermDays, h.PaymentScheduleTemplateId, h.DueDate,
             h.CustomerOrderRef, h.ContractRef, h.BuyerReference, h.SalesAgentId, h.CostCenterId, h.ProjectId, h.NetAmount, h.VatAmount, h.TotalAmount,
             h.AmountDue, h.NetAmountRon, h.VatAmountRon, h.TotalAmountRon, h.CostAmountRon, h.Notes, h.LegalMentions, h.BillingPlanId, h.BillingPeriodFrom,
-            h.BillingPeriodTo, h.AdvanceOrderId, h.ConsignmentReportId, @UserId
+            h.BillingPeriodTo, h.AdvanceOrderId, h.ConsignmentReportId, ISNULL(h.IsReversal, 0), h.CreditKind, h.ReversedInvoiceId, h.ReasonId, h.ReasonNote,
+            h.CustomerReturnId, h.CreditPeriodFrom, h.CreditPeriodTo, h.ReplacesInvoiceId, @UserId
         FROM OPENJSON(@Header) WITH (TransactionTypeId int, InvoiceKind tinyint, DocDate date, TaxPointDate date, PartnerId int, PayerPartnerId int,
             DeliveryPointId int, WarehouseId int, CurrencyCode char(3), ExchangeRate decimal(19,6), ExchangeRateDate date, VatOnCollection bit,
             PaymentMethodId int, PaymentTermDays smallint, PaymentScheduleTemplateId int, DueDate date, CustomerOrderRef nvarchar(50), ContractRef nvarchar(50),
             BuyerReference nvarchar(100), SalesAgentId int, CostCenterId int, ProjectId int, NetAmount decimal(19,4), VatAmount decimal(19,4),
             TotalAmount decimal(19,4), AmountDue decimal(19,4), NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), TotalAmountRon decimal(19,4),
             CostAmountRon decimal(19,4), Notes nvarchar(1000), LegalMentions nvarchar(1000), BillingPlanId bigint, BillingPeriodFrom date,
-            BillingPeriodTo date, AdvanceOrderId bigint, ConsignmentReportId bigint) AS h;
+            BillingPeriodTo date, AdvanceOrderId bigint, ConsignmentReportId bigint, IsReversal bit, CreditKind tinyint, ReversedInvoiceId bigint,
+            ReasonId int, ReasonNote nvarchar(500), CustomerReturnId bigint, CreditPeriodFrom date, CreditPeriodTo date, ReplacesInvoiceId bigint) AS h;
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -86,14 +89,16 @@ BEGIN
             BuyerReference = h.BuyerReference, SalesAgentId = h.SalesAgentId, CostCenterId = h.CostCenterId, ProjectId = h.ProjectId, NetAmount = h.NetAmount,
             VatAmount = h.VatAmount, TotalAmount = h.TotalAmount, AmountDue = h.AmountDue, NetAmountRon = h.NetAmountRon, VatAmountRon = h.VatAmountRon,
             TotalAmountRon = h.TotalAmountRon, CostAmountRon = h.CostAmountRon, Notes = h.Notes, LegalMentions = h.LegalMentions,
-            BillingPeriodTo = h.BillingPeriodTo, AdvanceOrderId = h.AdvanceOrderId, ConsignmentReportId = h.ConsignmentReportId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+            BillingPeriodTo = h.BillingPeriodTo, AdvanceOrderId = h.AdvanceOrderId, ConsignmentReportId = h.ConsignmentReportId,
+            ReasonId = h.ReasonId, ReasonNote = h.ReasonNote, CreditPeriodFrom = h.CreditPeriodFrom, CreditPeriodTo = h.CreditPeriodTo, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         FROM sales.SalesInvoice AS i
         CROSS JOIN OPENJSON(@Header) WITH (DocDate date, TaxPointDate date, PayerPartnerId int, DeliveryPointId int, WarehouseId int, CurrencyCode char(3),
             ExchangeRate decimal(19,6), ExchangeRateDate date, VatOnCollection bit, PaymentMethodId int, PaymentTermDays smallint,
             PaymentScheduleTemplateId int, DueDate date, CustomerOrderRef nvarchar(50), ContractRef nvarchar(50), BuyerReference nvarchar(100),
             SalesAgentId int, CostCenterId int, ProjectId int, NetAmount decimal(19,4), VatAmount decimal(19,4), TotalAmount decimal(19,4),
             AmountDue decimal(19,4), NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), TotalAmountRon decimal(19,4), CostAmountRon decimal(19,4),
-            Notes nvarchar(1000), LegalMentions nvarchar(1000), BillingPeriodTo date, AdvanceOrderId bigint, ConsignmentReportId bigint) AS h
+            Notes nvarchar(1000), LegalMentions nvarchar(1000), BillingPeriodTo date, AdvanceOrderId bigint, ConsignmentReportId bigint, ReasonId int, ReasonNote nvarchar(500),
+            CreditPeriodFrom date, CreditPeriodTo date) AS h
         WHERE i.Id = @Id;
         DELETE FROM sales.SalesInvoiceLine WHERE InvoiceId = @Id;
         DELETE FROM sales.SalesInvoiceVatSummary WHERE InvoiceId = @Id;
@@ -102,17 +107,18 @@ BEGIN
 
     INSERT INTO sales.SalesInvoiceLine (InvoiceId, [LineNo], SourceKind, DeliveryNoteLineId, SalesOrderLineId, ItemVariantId, ServiceText, UomId, Qty, QtyBase,
         ListPrice, UnitPrice, DiscountPct, VatRateId, VatPercent, VatCategoryCode, VatExemptionReasonId, NetAmount, VatAmount, NetAmountRon, VatAmountRon,
-        CustomerItemCode, CnCode, DeliveryPointId, DeliveryDate, UnitCostRon, CostAmountRon, BillingPlanLineId, ConsignmentReportLineId, AdvanceInvoiceId)
+        CustomerItemCode, CnCode, DeliveryPointId, DeliveryDate, UnitCostRon, CostAmountRon, BillingPlanLineId, ConsignmentReportLineId, AdvanceInvoiceId,
+        OriginalInvoiceLineId, OriginalInvoiceId, ReturnLineId)
     SELECT @Id, j.[LineNo], j.SourceKind, j.DeliveryNoteLineId, j.SalesOrderLineId, j.ItemVariantId, j.ServiceText, j.UomId, j.Qty, j.QtyBase, j.ListPrice,
         j.UnitPrice, ISNULL(j.DiscountPct, 0), j.VatRateId, j.VatPercent, j.VatCategoryCode, j.VatExemptionReasonId, j.NetAmount, j.VatAmount, j.NetAmountRon,
         j.VatAmountRon, j.CustomerItemCode, j.CnCode, j.DeliveryPointId, j.DeliveryDate, j.UnitCostRon, j.CostAmountRon, j.BillingPlanLineId,
-        j.ConsignmentReportLineId, j.AdvanceInvoiceId
+        j.ConsignmentReportLineId, j.AdvanceInvoiceId, j.OriginalInvoiceLineId, j.OriginalInvoiceId, j.ReturnLineId
     FROM OPENJSON(@Lines) WITH ([LineNo] smallint, SourceKind tinyint, DeliveryNoteLineId bigint, SalesOrderLineId bigint, ItemVariantId int,
         ServiceText nvarchar(300), UomId int, Qty decimal(19,6), QtyBase decimal(19,6), ListPrice decimal(19,6), UnitPrice decimal(19,6),
         DiscountPct decimal(9,4), VatRateId int, VatPercent decimal(9,4), VatCategoryCode varchar(2), VatExemptionReasonId int, NetAmount decimal(19,4),
         VatAmount decimal(19,4), NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), CustomerItemCode nvarchar(50), CnCode nvarchar(10),
         DeliveryPointId int, DeliveryDate date, UnitCostRon decimal(19,6), CostAmountRon decimal(19,4), BillingPlanLineId bigint,
-        ConsignmentReportLineId bigint, AdvanceInvoiceId bigint) AS j;
+        ConsignmentReportLineId bigint, AdvanceInvoiceId bigint, OriginalInvoiceLineId bigint, OriginalInvoiceId bigint, ReturnLineId bigint) AS j;
 
     INSERT INTO sales.SalesInvoiceVatSummary (InvoiceId, VatCategoryCode, VatRate, TaxableAmount, VatAmount, TaxableAmountRon, VatAmountRon, ExemptionReasonCode,
         ExemptionReasonText)
@@ -151,6 +157,11 @@ BEGIN
                JOIN sales.SalesInvoice AS i ON i.Id = l.InvoiceId
                WHERE l.InvoiceId = @Id AND a.CurrencyCode <> i.CurrencyCode)
         THROW 52521, N'Avansul se regularizează doar pe o factură în aceeași monedă.', 1;
+
+    IF EXISTS (SELECT 1 FROM sales.SalesInvoice WHERE Id = @Id AND IsReversal = 1)
+        EXEC sales.usp_Credit_Check @CompanyId = @CompanyId, @Id = @Id;
+    ELSE IF EXISTS (SELECT 1 FROM sales.SalesInvoiceLine WHERE InvoiceId = @Id AND SourceKind IN (7, 8, 9))
+        THROW 52725, N'Liniile de creditare stau doar pe o notă de credit.', 1;
 
     UPDATE sales.SalesDeliveryNote SET InvoiceId = NULL WHERE InvoiceId = @Id AND IsInvoiceDelivery = 1 AND (@NoteId IS NULL OR Id <> @NoteId);
     IF @NoteId IS NOT NULL

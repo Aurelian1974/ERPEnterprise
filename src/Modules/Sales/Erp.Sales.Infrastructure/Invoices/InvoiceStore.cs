@@ -93,13 +93,17 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
             h.ProjectId, h.NetAmount, h.VatAmount, h.TotalAmount, h.AdvanceSettledAmount, h.AmountDue, h.NetAmountRon, h.VatAmountRon, h.TotalAmountRon,
             h.CostAmountRon, (SalesEInvoiceStatus)h.EInvoiceStatus, h.EInvoiceDeadline is { } ed ? Of(ed) : null, (SalesInvoiceStatus)h.Status, h.Notes,
             h.LegalMentions, h.CreatedAt, h.CreatedByName, h.ValidatedAt, h.RowVersion, h.BillingPlanId, h.BillingPeriodFrom is { } bf ? Of(bf) : null,
-            h.BillingPeriodTo is { } bt ? Of(bt) : null, h.AdvanceOrderId, h.ConsignmentReportId, h.EmailedAt, h.EmailTo);
+            h.BillingPeriodTo is { } bt ? Of(bt) : null, h.AdvanceOrderId, h.ConsignmentReportId, h.EmailedAt, h.EmailTo, h.IsReversal,
+            (SalesCreditKind?)h.CreditKind, h.ReversedInvoiceId, h.ReversedInvoiceNumber, h.ReasonId, h.ReasonName, h.ReasonNote, h.CustomerReturnId,
+            h.CustomerReturnNumber, h.CreditPeriodFrom is { } cf ? Of(cf) : null, h.CreditPeriodTo is { } ct2 ? Of(ct2) : null, h.ReplacesInvoiceId,
+            h.ReplacesInvoiceNumber, (SalesCreditApprovalStatus?)h.ApprovalStatus, h.RequiredApprovalLevel, h.CreditedAmount);
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new SalesInvoiceLineDto(l.Id, l.LineNo,
             (SalesInvoiceLineSource)l.SourceKind, l.DeliveryNoteLineId, l.DeliveryNoteId, l.DeliveryNoteNumber, l.SalesOrderLineId, l.SalesOrderId,
             l.SalesOrderNumber, l.ItemVariantId, l.VariantCode, l.Description, l.IsStockable, l.UomId, l.UomCode, l.Qty, l.QtyBase, l.ListPrice, l.UnitPrice,
             l.DiscountPct, l.VatRateId, l.VatPercent, l.VatCategoryCode.Trim(), l.VatExemptionReasonId, l.VatExemptionReasonCode, l.NetAmount, l.VatAmount,
             l.NetAmountRon, l.VatAmountRon, l.CustomerItemCode, l.CnCode, l.DeliveryDate is { } dd ? Of(dd) : null, l.UnitCostRon, l.CostAmountRon,
-            l.ServiceText, l.DeliveryPointId, l.BillingPlanLineId, l.ConsignmentReportLineId, l.AdvanceInvoiceId, l.AdvanceInvoiceNumber)).ToList();
+            l.ServiceText, l.DeliveryPointId, l.BillingPlanLineId, l.ConsignmentReportLineId, l.AdvanceInvoiceId, l.AdvanceInvoiceNumber,
+            l.OriginalInvoiceLineId, l.OriginalInvoiceId, l.OriginalInvoiceNumber, l.ReturnLineId)).ToList();
         var vat = (await grid.ReadAsync<VatRow>().ConfigureAwait(false)).Select(v => new SalesInvoiceVatDto(v.VatCategoryCode.Trim(), v.VatRate,
             v.TaxableAmount, v.VatAmount, v.TaxableAmountRon, v.VatAmountRon, v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
         var dues = (await grid.ReadAsync<DueRow>().ConfigureAwait(false)).Select(d => new SalesInvoiceDueDto(d.Seq, Of(d.DueDate), d.Amount)).ToList();
@@ -113,10 +117,11 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         {
             CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId,
             Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(), From = query.From is { } f ? Day(f) : (DateTime?)null,
-            To = query.To is { } t ? Day(t) : (DateTime?)null, Kind = (byte?)query.Kind,
+            To = query.To is { } t ? Day(t) : (DateTime?)null, Kind = (byte?)query.Kind, query.Credit, Approval = (byte?)query.Approval,
         }, ct)).ConfigureAwait(false)).Select(r => new SalesInvoiceRow(r.Id, r.Number, Of(r.DocDate), r.TransactionCode, (SalesInvoiceKind)r.InvoiceKind,
             r.PartnerId, r.PartnerName, r.CurrencyCode.Trim(), r.NetAmount, r.VatAmount, r.TotalAmount, r.AmountDue, r.TotalAmountRon, Of(r.DueDate),
-            (SalesInvoiceStatus)r.Status, (SalesEInvoiceStatus)r.EInvoiceStatus, r.EInvoiceDeadline is { } d ? Of(d) : null))];
+            (SalesInvoiceStatus)r.Status, (SalesEInvoiceStatus)r.EInvoiceStatus, r.EInvoiceDeadline is { } d ? Of(d) : null, r.IsReversal,
+            (SalesCreditKind?)r.CreditKind, (SalesCreditApprovalStatus?)r.ApprovalStatus, r.ReversedInvoiceNumber, r.ReasonName))];
     }
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
@@ -231,14 +236,18 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         decimal AdvanceSettledAmount, decimal AmountDue, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, decimal CostAmountRon,
         byte EInvoiceStatus, DateTime? EInvoiceDeadline, byte Status, string? Notes, string? LegalMentions, DateTime CreatedAt, string CreatedByName,
         DateTime? ValidatedAt, byte[] RowVersion, long? BillingPlanId, DateTime? BillingPeriodFrom, DateTime? BillingPeriodTo, long? AdvanceOrderId,
-        long? ConsignmentReportId, DateTime? EmailedAt, string? EmailTo);
+        long? ConsignmentReportId, DateTime? EmailedAt, string? EmailTo, bool IsReversal, byte? CreditKind, long? ReversedInvoiceId,
+        string? ReversedInvoiceNumber, int? ReasonId, string? ReasonName, string? ReasonNote, long? CustomerReturnId, string? CustomerReturnNumber,
+        DateTime? CreditPeriodFrom, DateTime? CreditPeriodTo, long? ReplacesInvoiceId, string? ReplacesInvoiceNumber, byte? ApprovalStatus,
+        byte? RequiredApprovalLevel, decimal CreditedAmount);
 
     private sealed record LineRow(long Id, short LineNo, byte SourceKind, long? DeliveryNoteLineId, long? DeliveryNoteId, string? DeliveryNoteNumber,
         long? SalesOrderLineId, long? SalesOrderId, string? SalesOrderNumber, int? ItemVariantId, string? VariantCode, string? Description, bool IsStockable,
         int UomId, string UomCode, decimal Qty, decimal QtyBase, decimal? ListPrice, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent,
         string VatCategoryCode, int? VatExemptionReasonId, string? VatExemptionReasonCode, decimal NetAmount, decimal VatAmount, decimal NetAmountRon,
         decimal VatAmountRon, string? CustomerItemCode, string? CnCode, DateTime? DeliveryDate, decimal? UnitCostRon, decimal? CostAmountRon,
-        string? ServiceText, int? DeliveryPointId, long? BillingPlanLineId, long? ConsignmentReportLineId, long? AdvanceInvoiceId, string? AdvanceInvoiceNumber);
+        string? ServiceText, int? DeliveryPointId, long? BillingPlanLineId, long? ConsignmentReportLineId, long? AdvanceInvoiceId, string? AdvanceInvoiceNumber,
+        long? OriginalInvoiceLineId, long? OriginalInvoiceId, string? OriginalInvoiceNumber, long? ReturnLineId);
 
     private sealed record VatRow(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, decimal TaxableAmountRon,
         decimal VatAmountRon, string? ExemptionReasonCode, string? ExemptionReasonText);
@@ -247,7 +256,8 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
 
     private sealed record ListRow(long Id, string? Number, DateTime DocDate, string TransactionCode, byte InvoiceKind, int PartnerId, string PartnerName,
         string CurrencyCode, decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal AmountDue, decimal TotalAmountRon, DateTime DueDate, byte Status,
-        byte EInvoiceStatus, DateTime? EInvoiceDeadline);
+        byte EInvoiceStatus, DateTime? EInvoiceDeadline, bool IsReversal, byte? CreditKind, byte? ApprovalStatus, string? ReversedInvoiceNumber,
+        string? ReasonName);
 
     private sealed record SummaryRow(long Id, int CompanyId, string? Number, DateTime DocDate, byte Kind, int PartnerId, string CurrencyCode,
         decimal TotalAmount, decimal AmountDue, decimal TotalAmountRon, DateTime DueDate, byte Status, byte EInvoiceStatus);

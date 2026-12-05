@@ -43,7 +43,8 @@ BEGIN
     IF EXISTS (SELECT 1 FROM @Req AS r JOIN sales.SalesDeliveryNoteLine AS l ON l.Id = r.ReversalOfLineId
                WHERE r.QtyBase + ISNULL((SELECT SUM(x.QtyBase) FROM sales.SalesDeliveryNoteLine AS x WHERE x.ReversalOfLineId = l.Id), 0)
                      + ISNULL((SELECT SUM(k.Qty) FROM core.DocumentLink AS k WHERE k.SourceDocumentType = N'Sales.DeliveryNote' AND k.SourceLineId = l.Id
-                                 AND k.ConsumptionGroup = 'INVOICE' AND k.State IN (1, 2)), 0) > l.QtyBase)
+                                 AND k.ConsumptionGroup = 'INVOICE' AND k.State IN (1, 2)), 0)
+                     + ISNULL((SELECT SUM(rl.UninvoicedQty) FROM sales.CustomerReturnLine AS rl WHERE rl.DeliveryNoteLineId = l.Id), 0) > l.QtyBase)
         THROW 52016, N'Cantitatea stornată depășește ce a rămas nefacturat și nestornat pe linia avizului; partea facturată se face retur (V6).', 1;
 
     DECLARE @LotReq TABLE (ReversalOfLineId bigint, ReversalOfLotId bigint PRIMARY KEY, QtyBase decimal(19,6));

@@ -29,6 +29,15 @@ public enum SalesInvoiceLineSource : byte
     ConsignmentReport = 4,
     Manual = 5,
     AdvanceSettlement = 6,
+
+    /// <summary>Nota de credit (V6 3.3): linia de factura stornata sau diferenta de pret pe ea.</summary>
+    CreditedInvoiceLine = 7,
+
+    /// <summary>Nota de credit a unui retur: linia de retur.</summary>
+    ReturnLine = 8,
+
+    /// <summary>Nota de credit pe valoare: reducerea pe o factura sau pe o perioada.</summary>
+    ValueCredit = 9,
 }
 
 /// <summary>Starea e-Factura a facturii (V5 3.7).</summary>

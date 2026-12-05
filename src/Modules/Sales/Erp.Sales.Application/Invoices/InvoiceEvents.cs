@@ -30,6 +30,17 @@ public static class InvoiceEvents
             var code = rateCodes.GetValueOrDefault(line.VatRateId);
             var net = line.NetAmount;
             var netRon = line.NetAmountRon;
+            if (h.CreditKind is SalesCreditKind.PriceDifference or SalesCreditKind.Rebate or SalesCreditKind.ValueDiscount)
+            {
+                // Reducerea acordata dupa facturare (V6 3.5, 3.9): pe 709, cu minus; intra in baza registrului de TVA pe cota ei.
+                components.Add(new AccountingComponent("Discount", net, netRon)
+                {
+                    PartnerId = h.PartnerId, CostCenterId = h.CostCenterId, ProjectId = h.ProjectId, SourceLineRef = reference, VatRateCode = code,
+                    VatCategory = line.VatCategoryCode,
+                });
+                continue;
+            }
+
             if (h.InvoiceKind == SalesInvoiceKind.Advance || line.SourceKind == SalesInvoiceLineSource.AdvanceSettlement)
             {
                 // Avansul (V5 3.9): 4111 = 419 pe factura de avans; regularizarea pe factura finala are baza negativa (419 = 4111).
@@ -91,6 +102,8 @@ public static class InvoiceEvents
         return new AccountingPayload(FacturaEmisa.DocumentType, h.Number, h.DocDate, h.DocDate, h.CurrencyCode, h.ExchangeRate, flags, components)
         {
             SourceModule = "Sales", DocumentId = h.Id, PartnerId = h.PartnerId,
+            // Storno integral (V6 3.4): Finantele storneaza nota contabila a facturii initiale; restul notelor se conteaza din componentele lor negative.
+            IsReversal = h.CreditKind == SalesCreditKind.FullReversal, ReversedDocumentId = h.CreditKind == SalesCreditKind.FullReversal ? h.ReversedInvoiceId : null,
         };
     }
 
@@ -99,8 +112,11 @@ public static class InvoiceEvents
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var h = invoice.Header;
+        // Nota de credit (V6 5.1): IsReversal, cu factura stinsa cand nota crediteaza o singura factura (F3 o aloca pe partida ei).
+        var originals = invoice.Lines.Where(l => l.OriginalInvoiceId is not null).Select(l => l.OriginalInvoiceId!.Value).Distinct().ToList();
+        var reversed = h.ReversedInvoiceId ?? (originals.Count == 1 ? originals[0] : (long?)null);
         return new FacturaEmisa(h.Id, h.PartnerId, h.Number!, h.DocDate, h.DocDate, h.CurrencyCode, h.ExchangeRate, h.TotalAmount, h.TotalAmountRon,
-            h.VatAmount, h.VatAmountRon, h.VatOnCollection, false, null, h.InvoiceKind == SalesInvoiceKind.Advance,
+            h.VatAmount, h.VatAmountRon, h.VatOnCollection, h.IsReversal, h.IsReversal ? reversed : null, h.InvoiceKind == SalesInvoiceKind.Advance,
             [.. invoice.DueDates.Select(d => new InvoiceDueDate(d.DueDate, d.Amount))], h.CostCenterId, h.ProjectId, EInvoiceStatus.NotApplicable, null)
         {
             Accounting = Accounting(invoice, notes, rateCodes), CompanyId = companyId, CorrelationId = correlationId,

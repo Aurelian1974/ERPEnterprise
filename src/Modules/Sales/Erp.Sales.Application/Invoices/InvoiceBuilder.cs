@@ -211,7 +211,8 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
         [.. detail.Lines.OrderBy(l => l.LineNo).Select(l => new InvoiceLineSave(l.LineNo, l.SourceKind, l.DeliveryNoteLineId, l.SalesOrderLineId, l.ItemVariantId,
             l.ServiceText, l.UomId, l.Qty, l.QtyBase, l.ListPrice, l.UnitPrice, l.DiscountPct, l.VatRateId, l.VatPercent, l.VatCategoryCode,
             l.VatExemptionReasonId, l.NetAmount, l.VatAmount, l.NetAmountRon, l.VatAmountRon, l.CustomerItemCode, l.CnCode, l.DeliveryPointId, l.DeliveryDate,
-            l.UnitCostRon, l.CostAmountRon, l.SalesOrderId, l.BillingPlanLineId, l.ConsignmentReportLineId, l.AdvanceInvoiceId))];
+            l.UnitCostRon, l.CostAmountRon, l.SalesOrderId, l.BillingPlanLineId, l.ConsignmentReportLineId, l.AdvanceInvoiceId, l.OriginalInvoiceLineId,
+            l.OriginalInvoiceId, l.ReturnLineId))];
 
     /// <summary>
     /// Compune factura de salvat: antetul din cerere, surse si conditiile clientului; categoria de TVA, cota si motivul pe linii (3.4; linia sursei cu cota

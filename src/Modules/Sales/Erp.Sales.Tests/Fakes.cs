@@ -72,6 +72,16 @@ public sealed class FakeWarehouseLookup : IWarehouseLookup
         return id;
     }
 
+    /// <summary>O gestiune de marfa cu gestiunea ei de retur (V6 3.1): intoarce (gestiunea, gestiunea de retur).</summary>
+    public static (int WarehouseId, int ReturnWarehouseId) AddWithReturn(int companyId)
+    {
+        var returns = Add(companyId);
+        var id = Interlocked.Increment(ref next);
+        Warehouses[id] = new WarehouseDto(id, companyId, "G" + id, "Gestiune " + id, WarehouseKind.Depot, ValuationBasis.Cost, null, null, id,
+            NegativeStockPolicy.Blocked, false, true, ReturnWarehouseId: returns);
+        return (id, returns);
+    }
+
     /// <summary>O gestiune cu tipul, tertul (gestiunea la client) si modul dispozitiei de livrare date.</summary>
     public static int Add(int companyId, WarehouseKind kind, int? thirdPartyId = null, byte deliveryOrderMode = 1)
     {

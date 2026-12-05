@@ -26,6 +26,9 @@ public sealed class FakeStockLedger : IStockLedger
     /// <summary>Miscarile scrise, pe documentul sursa.</summary>
     public static readonly ConcurrentDictionary<long, StockPostingRequest> Postings = new();
 
+    /// <summary>Toate miscarile scrise, in ordine (returul scrie de mai multe ori pe acelasi document).</summary>
+    public static readonly ConcurrentQueue<StockPostingRequest> Log = new();
+
     /// <summary>Loturile propuse FEFO pe varianta si costul unitar pe varianta (implicit 2,5).</summary>
     public static readonly ConcurrentDictionary<int, LotAllocationDto[]> Lots = new();
 
@@ -46,6 +49,7 @@ public sealed class FakeStockLedger : IStockLedger
         Projections.Clear();
         Consumed.Clear();
         Postings.Clear();
+        Log.Clear();
         Lots.Clear();
         Costs.Clear();
         OnHand.Clear();
@@ -85,6 +89,7 @@ public sealed class FakeStockLedger : IStockLedger
         }
 
         Postings[request.SourceDocumentId] = request;
+        Log.Enqueue(request);
         foreach (var line in request.Lines.Where(l => l.ConsumesReservationOfSourceLineId is not null && l.QtyBase < 0))
         {
             Consumed.AddOrUpdate(line.ConsumesReservationOfSourceLineId!.Value, -line.QtyBase, (_, q) => q - line.QtyBase);

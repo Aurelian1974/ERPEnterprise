@@ -142,6 +142,15 @@ public static class SalesInfrastructureRegistration
         services.TryAddSingleton<IEInvoiceGateway, EInvoices.ManualEInvoiceGateway>();
         services.AddTransient<EInvoices.EInvoiceLateJob>();
         services.AddScoped<Application.Settings.ISalesInvoicingSettingsStore, Settings.SalesInvoicingSettingsStore>();
+        // V6.1: returul de la client (receptia, deciziile de calitate, politica de retur) si notele de credit (storno, retur, reduceri, aprobare).
+        services.AddScoped<Returns.CustomerReturnStore>();
+        services.AddScoped<Application.Returns.ICustomerReturnStore>(sp => sp.GetRequiredService<Returns.CustomerReturnStore>());
+        services.AddScoped<ICustomerReturnQueries>(sp => sp.GetRequiredService<Returns.CustomerReturnStore>());
+        services.AddScoped<Application.Returns.ReturnProcessing>();
+        services.AddScoped<Application.Credits.ICreditNoteStore, Returns.CreditNoteStore>();
+        services.AddScoped<Application.Credits.CreditNoteBuilder>();
+        services.AddScoped<Application.Credits.CreditNoteValidation>();
+        services.AddScoped<Application.Credits.Reinvoicing>();
         return services;
     }
 }
@@ -268,5 +277,21 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52572] = (ErpErrorKind.Conflict, "SALES_PAYMENT_TEMPLATE_DUPLICATE"),
         [52573] = (ErpErrorKind.Conflict, "SALES_PAYMENT_TEMPLATE_SYSTEM"),
         [52574] = (ErpErrorKind.Conflict, "SALES_CONCURRENCY_CONFLICT"),
+        [52700] = (ErpErrorKind.Conflict, "SALES_RET_SOURCE_INVALID"),
+        [52701] = (ErpErrorKind.Conflict, "SALES_RET_OVER_DELIVERED"),
+        [52702] = (ErpErrorKind.Forbidden, "SALES_RET_MANUAL_RIGHT"),
+        [52703] = (ErpErrorKind.Conflict, "SALES_RET_POLICY_DAYS"),
+        [52704] = (ErpErrorKind.Conflict, "SALES_RET_REASON_NOT_ALLOWED"),
+        [52705] = (ErpErrorKind.Conflict, "SALES_RET_LOT_NOT_DELIVERED"),
+        [52706] = (ErpErrorKind.Conflict, "SALES_RET_APPROVAL_EXPIRED"),
+        [52710] = (ErpErrorKind.Conflict, "SALES_RET_LOCKED"),
+        [52711] = (ErpErrorKind.Conflict, "SALES_RET_DISPOSITION_PENDING"),
+        [52712] = (ErpErrorKind.Validation, "SALES_RET_DISPOSITION_QTY"),
+        [52720] = (ErpErrorKind.Conflict, "SALES_CREDIT_OVER_INVOICED"),
+        [52721] = (ErpErrorKind.Validation, "SALES_CREDIT_MIXED_CUSTOMERS"),
+        [52722] = (ErpErrorKind.Validation, "SALES_CREDIT_VAT_CHANGED"),
+        [52723] = (ErpErrorKind.Conflict, "SALES_CREDIT_APPROVAL_REQUIRED"),
+        [52724] = (ErpErrorKind.Conflict, "SALES_CREDIT_SELF_APPROVAL"),
+        [52725] = (ErpErrorKind.Validation, "SALES_CREDIT_REFERENCE_MISSING"),
     };
 }

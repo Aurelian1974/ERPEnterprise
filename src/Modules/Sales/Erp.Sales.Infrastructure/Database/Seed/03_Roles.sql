@@ -171,7 +171,23 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'CONTABIL_CLIENTI',   N'Sales.EInvoice.View'),
         (N'CONTABIL_CLIENTI',   N'Sales.EInvoice.Correct'),
         (N'OPERATOR_COMENZI',   N'Sales.Invoice.View'),
-        (N'SEF_DEPOZIT',        N'Sales.Invoice.View')
+        (N'SEF_DEPOZIT',        N'Sales.Invoice.View'),
+        -- Retururile si notele de credit (V6 8).
+        (N'AGENT_VANZARI',      N'Sales.Return.View'),
+        (N'AGENT_VANZARI',      N'Sales.Return.Edit'),
+        (N'KEY_ACCOUNT',        N'Sales.Return.View'),
+        (N'KEY_ACCOUNT',        N'Sales.Return.Edit'),
+        (N'OPERATOR_COMENZI',   N'Sales.Return.View'),
+        (N'OPERATOR_COMENZI',   N'Sales.Return.Edit'),
+        (N'SEF_DEPOZIT',        N'Sales.Return.View'),
+        (N'SEF_DEPOZIT',        N'Sales.Return.Receive'),
+        (N'SEF_DEPOZIT',        N'Sales.Return.Disposition'),
+        (N'GESTIONAR',          N'Sales.Return.View'),
+        (N'GESTIONAR',          N'Sales.Return.Receive'),
+        (N'OPERATOR_FACTURARE', N'Sales.Return.View'),
+        (N'OPERATOR_FACTURARE', N'Sales.Credit.Edit'),
+        (N'OPERATOR_FACTURARE', N'Sales.Credit.Validate'),
+        (N'CONTABIL_CLIENTI',   N'Sales.Return.View')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

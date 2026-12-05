@@ -167,6 +167,12 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
             throw InvoiceErrors.Locked();
         }
 
+        if (existing is not null && existing.Header.IsReversal)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "SALES_INV_LOCKED",
+                "Nota de credit nu se editează: liniile ei vin din factura inițială. Ștergeți ciorna și emiteți alta.");
+        }
+
         if (existing is not null && existing.Header.PartnerId != request.PartnerId)
         {
             throw InvoiceErrors.MixedSources("Clientul facturii nu se schimbă; ștergeți ciorna și emiteți alta.");
@@ -372,7 +378,7 @@ internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IBillingPlanStor
 internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteStore noteStore, DeliveryNoteValidation noteValidation,
     ConsignmentIssue consignment, IBillingPlanStore plans, ICustomerTermsProvider terms, IPeriodLock periods, INumberSeriesService numbers,
     IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IWorkingCalendar calendar,
-    InvoiceSender sender) : ICommandHandler<ValidateInvoice, InvoiceState>
+    InvoiceSender sender, Credits.CreditNoteValidation credits) : ICommandHandler<ValidateInvoice, InvoiceState>
 {
     public async Task<InvoiceState> Handle(ValidateInvoice request, CancellationToken cancellationToken)
     {
@@ -384,6 +390,12 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         if (h.Status != SalesInvoiceStatus.Draft)
         {
             throw InvoiceErrors.Locked();
+        }
+
+        if (h.IsReversal)
+        {
+            // Nota de credit (V6): validarea ei are alte verificari (limitele creditarii, aprobarea) si efecte (factura stornata, returul inchis).
+            return await credits.ValidateAsync(invoice, request.RowVersion, cancellationToken).ConfigureAwait(false);
         }
 
         if (await periods.IsClosedAsync(companyId, h.DocDate, cancellationToken).ConfigureAwait(false))

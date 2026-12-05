@@ -64,7 +64,17 @@ USING (VALUES
     (N'Sales.BillingPlan.Manage',    N'Planurile de facturare recurentă'),
     (N'Sales.EInvoice.View',         N'Starea e-Factura a facturilor'),
     (N'Sales.EInvoice.Resubmit',     N'Retrimiterea facturii în e-Factura'),
-    (N'Sales.EInvoice.Correct',      N'Corecția datelor nefiscale după respingerea ANAF')
+    (N'Sales.EInvoice.Correct',      N'Corecția datelor nefiscale după respingerea ANAF'),
+    (N'Sales.Return.View',           N'Retururile de la clienți (agenții doar pe portofoliul lor)'),
+    (N'Sales.Return.Edit',           N'Retururile: întocmirea și anularea'),
+    (N'Sales.Return.Approve',        N'Autorizarea retururilor'),
+    (N'Sales.Return.Receive',        N'Recepția returului în gestiunea de retur'),
+    (N'Sales.Return.PolicyOverride', N'Retur peste termenul sau motivele politicii de retur'),
+    (N'Sales.Return.Disposition',    N'Decizia de calitate pe liniile returului'),
+    (N'Sales.Credit.Edit',           N'Notele de credit: storno, retur, diferență de preț, reducere pe valoare'),
+    (N'Sales.Credit.Validate',       N'Validarea notelor de credit'),
+    (N'Sales.Credit.Approve',        N'Aprobarea notelor de credit, în limita nivelului'),
+    (N'Sales.Rebate.Settle',         N'Aprobarea deconturilor de rabat')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

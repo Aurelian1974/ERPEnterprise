@@ -21,6 +21,16 @@ public static class SalesPermissions
     public const string AgentManage = "Sales.Agent.Manage";
     public const string DocumentChangeAgent = "Sales.Document.ChangeAgent";
     public const string ReturnWithoutSource = "Sales.Return.WithoutSource";
+    public const string ReturnView = "Sales.Return.View";
+    public const string ReturnEdit = "Sales.Return.Edit";
+    public const string ReturnApprove = "Sales.Return.Approve";
+    public const string ReturnReceive = "Sales.Return.Receive";
+    public const string ReturnPolicyOverride = "Sales.Return.PolicyOverride";
+    public const string ReturnDisposition = "Sales.Return.Disposition";
+    public const string CreditNoteEdit = "Sales.Credit.Edit";
+    public const string CreditNoteValidate = "Sales.Credit.Validate";
+    public const string CreditNoteApprove = "Sales.Credit.Approve";
+    public const string RebateSettle = "Sales.Rebate.Settle";
     public const string NomenclatureManage = "Sales.Nomenclature.Manage";
     public const string SettingsManage = "Sales.Settings.Manage";
 

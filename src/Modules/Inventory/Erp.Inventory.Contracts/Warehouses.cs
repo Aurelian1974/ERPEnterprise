@@ -70,7 +70,8 @@ public enum WarehousePurpose : byte
 
 /// <summary>Gestiunea, pentru celelalte module (S1 6).</summary>
 public sealed record WarehouseDto(int Id, int CompanyId, string Code, string Name, WarehouseKind Kind, ValuationBasis ValuationBasis, int? LocationId,
-    int? ThirdPartyId, int DimensionValueId, NegativeStockPolicy NegativeStockPolicy, bool IsBlocked, bool IsActive, byte DeliveryOrderMode = 1);
+    int? ThirdPartyId, int DimensionValueId, NegativeStockPolicy NegativeStockPolicy, bool IsBlocked, bool IsActive, byte DeliveryOrderMode = 1,
+    int? ReturnWarehouseId = null, byte Purpose = 1);
 
 /// <summary>
 /// Creare, modificare, blocare, deblocare, dezactivare a unei gestiuni (S1 5.1). Consumatori: POS, WMS, Vanzari, Achizitii, Raportare.

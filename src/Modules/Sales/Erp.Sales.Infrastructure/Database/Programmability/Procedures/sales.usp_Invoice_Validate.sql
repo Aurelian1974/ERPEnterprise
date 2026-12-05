@@ -88,7 +88,8 @@ BEGIN
                                       WHERE x.ReversalOfLineId = l.Id AND xd.[Status] = 3), 0)
                             - ISNULL((SELECT SUM(k.Qty) FROM core.DocumentLink AS k
                                       WHERE k.SourceDocumentType = N'Sales.DeliveryNote' AND k.SourceLineId = l.Id AND k.ConsumptionGroup = 'INVOICE'
-                                        AND k.State = 2), 0) > 0);
+                                        AND k.State = 2), 0)
+                            - ISNULL((SELECT SUM(rl.UninvoicedQty) FROM sales.CustomerReturnLine AS rl WHERE rl.DeliveryNoteLineId = l.Id), 0) > 0);
 
     UPDATE r SET [Status] = 4, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM sales.ConsignmentReport AS r JOIN sales.SalesInvoice AS i ON i.ConsignmentReportId = r.Id

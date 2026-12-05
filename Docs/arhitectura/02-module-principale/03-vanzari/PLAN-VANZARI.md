@@ -105,6 +105,10 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - **V5.7 (05.12.2026)**: implementat. Indexarea planurilor după curs și după IPC (`sales.ConsumerPriceIndex`), prorata liniilor și a ultimei perioade, `PlanFacturareModificat`, prognoza facturilor (`IBillingPlanForecast`), ecranul v5-08 completat.
   - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v57-05122026--planurile-recurente-indexarea-după-curs-și-ipc-prorata-planfacturaremodificat-prognoza).
   - Teste: `BillingPlanV57Tests`, `BillingPlanV57IntegrationTests`, `invoicing.test.ts`.
+- **V6.1 (05.12.2026)**: implementat. Returul de la client (`RC-AV`, `RC-MAN`) cu recepția în gestiunea de retur și deciziile de calitate, notele de credit (`FS-FV`, `FS-RC`, `FS-RED`), storno integral cu refacturarea, aprobarea notelor, nota în UBL (381/380), contarea reducerilor pe `709`.
+  - Detaliile sunt în [V6 › Note de implementare](V6-RETURURI-STORNO.md#v61-05122026--returul-de-la-client-notele-de-credit-storno-și-refacturarea).
+  - Rămas: decontul de rabat (V6-A7) trece la V2.2; SGR (V6-A11) nu e implementat.
+  - Teste: `CreditNoteTests`, `ReturnCreditIntegrationTests`.
 
 ## 5. Progres
 
@@ -115,6 +119,7 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - [x] V5.5 Nomenclatoarele e-Factura, regulile de aplicare și șabloanele de scadențe
 - [x] V5.6 PDF-ul facturii, e-mailul la validare, încasarea numerar
 - [x] V5.7 Planurile recurente: indexarea, prorata, modificarea, prognoza
+- [x] V6.1 Returul de la client, notele de credit, storno și refacturarea
 
 ## 6. Decizii luate autonom
 
@@ -179,3 +184,19 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V5.7 | Prognoza nu anticipează IPC-ul și cursul, exclude planurile suspendate și folosește termenul de plată al planului (0 zile dacă lipsește) | Valorile necunoscute nu se ghicesc; planul suspendat nu facturează |
 | V5.7 | Rândul prognozei se numește `BillingPlanForecastRow`, nu `ForecastRowDto` | Numele generic s-ar ciocni cu prognozele altor părți în `Erp.Sales.Contracts` |
 | V5.7 | Planul care începe într-un an fără serie `PR` nu se poate activa (comportament existent, păstrat) | Numerotarea cere seria anului; seria se adaugă din Nucleu |
+| V6.1 | Decontul de rabat pe rulaj (V6-A7, `52730`/`52731`) se face la V2.2 | Rabatul pe rulaj nu există până la V2.2; un decont fără regulile lui ar fi inventat |
+| V6.1 | Ambalajele SGR (`RC-SGR`, V6-A11, `52740`) nu se implementează în acest pas | Linia de garanție de pe documentele de livrare și facturare (V3–V5) nu există încă; rămâne nerezolvat |
+| V6.1 | Limita creditării se ține în SQL-ul modulului, pe `OriginalInvoiceLineId`, nu prin legături `CREDIT` în Nucleu | O singură verificare, sub blocarea facturii; legăturile nu acoperă creditarea pe valoare |
+| V6.1 | Nota de credit e `Sales.Invoice` cu `IsReversal`; ciorna ei nu se editează, se șterge și se reface | Liniile vin din factura inițială; editarea liberă ar ocoli limita și cota |
+| V6.1 | La storno integral factura inițială devine „Stornată”, avizele se redeschid; avizul intern al facturii cu livrare rămâne închis | Marfa a plecat; restul se rezolvă prin retur |
+| V6.1 | Facturile din plan, de consignație, de avans și cu livrare nu se refacturează automat (`SALES_REINVOICE_UNSUPPORTED`) | Se refac din sursa lor, cu regulile ei |
+| V6.1 | Returul e doar pentru articole stocabile; serviciile se creditează cu notă de storno | Returul mișcă stoc |
+| V6.1 | O singură decizie pe linie, pentru toată cantitatea primită | Împărțirea unei linii pe mai multe decizii nu e specificată |
+| V6.1 | Casarea se scrie ca descărcare `UNLOAD` din gestiunea de retur | Tipul `SCRAP` din specificație nu există în Stocuri |
+| V6.1 | `RC-MAN` intră la costul introdus și nu se creditează pe retur | Fără aviz nu există factură de referință; nota se face pe valoare |
+| V6.1 | Taxa de repunere în stoc, nota cumulată (`CreditMode` 2), ridicarea de la client și reclamația sunt doar câmpuri | Fără efect automat până la o regulă explicită |
+| V6.1 | Politica cu aprobare prealabilă blochează recepția ciornei neautorizate | Varianta strictă a regulii din 3.6 |
+| V6.1 | Aprobarea notelor se judecă după valoarea netă absolută în lei; `FS-RC` e scutită | Decizia de validare 7 |
+| V6.1 | Nivelul de aprobare se calculează la validare și la trimiterea spre aprobare, după utilizatorul care o face | Ciorna poate fi validată direct de cineva cu plafon suficient |
+| V6.1 | Reducerea pe perioadă în valută se acordă doar pe facturi | Baza pe cote a perioadei se calculează în lei |
+| V6.1 | Structura UBL `CreditNote` (381) nu a fost verificată cu validatorul oficial ANAF | Verificarea cere validatorul extern; de făcut înainte de producție |

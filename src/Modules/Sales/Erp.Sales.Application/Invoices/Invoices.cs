@@ -10,7 +10,8 @@ namespace Erp.Sales.Application.Invoices;
 
 public sealed record SalesInvoiceRow(long Id, string? Number, DateOnly DocDate, string TransactionCode, SalesInvoiceKind InvoiceKind, int PartnerId,
     string PartnerName, string CurrencyCode, decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal AmountDue, decimal TotalAmountRon,
-    DateOnly DueDate, SalesInvoiceStatus Status, SalesEInvoiceStatus EInvoiceStatus, DateOnly? EInvoiceDeadline);
+    DateOnly DueDate, SalesInvoiceStatus Status, SalesEInvoiceStatus EInvoiceStatus, DateOnly? EInvoiceDeadline, bool IsReversal = false,
+    SalesCreditKind? CreditKind = null, SalesCreditApprovalStatus? ApprovalStatus = null, string? ReversedInvoiceNumber = null, string? ReasonName = null);
 
 public sealed record SalesInvoiceHeaderDto(long Id, string? Number, DateOnly DocDate, DateOnly? TaxPointDate, int TransactionTypeId, string TransactionCode,
     string Behavior, SalesInvoiceKind InvoiceKind, int PartnerId, string PartnerName, string? PartnerFiscalCode, int? PayerPartnerId, int? DeliveryPointId,
@@ -20,7 +21,11 @@ public sealed record SalesInvoiceHeaderDto(long Id, string? Number, DateOnly Doc
     decimal AdvanceSettledAmount, decimal AmountDue, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, decimal CostAmountRon,
     SalesEInvoiceStatus EInvoiceStatus, DateOnly? EInvoiceDeadline, SalesInvoiceStatus Status, string? Notes, string? LegalMentions, DateTime CreatedAt,
     string CreatedByName, DateTime? ValidatedAt, byte[] RowVersion, long? BillingPlanId = null, DateOnly? BillingPeriodFrom = null,
-    DateOnly? BillingPeriodTo = null, long? AdvanceOrderId = null, long? ConsignmentReportId = null, DateTime? EmailedAt = null, string? EmailTo = null);
+    DateOnly? BillingPeriodTo = null, long? AdvanceOrderId = null, long? ConsignmentReportId = null, DateTime? EmailedAt = null, string? EmailTo = null,
+    bool IsReversal = false, SalesCreditKind? CreditKind = null, long? ReversedInvoiceId = null, string? ReversedInvoiceNumber = null, int? ReasonId = null,
+    string? ReasonName = null, string? ReasonNote = null, long? CustomerReturnId = null, string? CustomerReturnNumber = null,
+    DateOnly? CreditPeriodFrom = null, DateOnly? CreditPeriodTo = null, long? ReplacesInvoiceId = null, string? ReplacesInvoiceNumber = null,
+    SalesCreditApprovalStatus? ApprovalStatus = null, byte? RequiredApprovalLevel = null, decimal CreditedAmount = 0m);
 
 /// <summary>Linia facturii cu sursa (avizul si numarul lui, comanda), valorile, categoria si motivul de TVA, costul.</summary>
 public sealed record SalesInvoiceLineDto(long Id, short LineNo, SalesInvoiceLineSource SourceKind, long? DeliveryNoteLineId, long? DeliveryNoteId,
@@ -29,7 +34,8 @@ public sealed record SalesInvoiceLineDto(long Id, short LineNo, SalesInvoiceLine
     decimal VatPercent, string VatCategoryCode, int? VatExemptionReasonId, string? VatExemptionReasonCode, decimal NetAmount, decimal VatAmount,
     decimal NetAmountRon, decimal VatAmountRon, string? CustomerItemCode, string? CnCode, DateOnly? DeliveryDate, decimal? UnitCostRon, decimal? CostAmountRon,
     string? ServiceText, int? DeliveryPointId, long? BillingPlanLineId = null, long? ConsignmentReportLineId = null, long? AdvanceInvoiceId = null,
-    string? AdvanceInvoiceNumber = null);
+    string? AdvanceInvoiceNumber = null, long? OriginalInvoiceLineId = null, long? OriginalInvoiceId = null, string? OriginalInvoiceNumber = null,
+    long? ReturnLineId = null);
 
 public sealed record SalesInvoiceVatDto(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, decimal TaxableAmountRon,
     decimal VatAmountRon, string? ExemptionReasonCode, string? ExemptionReasonText);
@@ -106,7 +112,8 @@ public sealed record InvoiceLineSave(short LineNo, SalesInvoiceLineSource Source
     string? ServiceText, int UomId, decimal Qty, decimal QtyBase, decimal? ListPrice, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent,
     string VatCategoryCode, int? VatExemptionReasonId, decimal NetAmount, decimal VatAmount, decimal NetAmountRon, decimal VatAmountRon,
     string? CustomerItemCode, string? CnCode, int? DeliveryPointId, DateOnly? DeliveryDate, decimal? UnitCostRon, decimal? CostAmountRon,
-    long? SalesOrderId = null, long? BillingPlanLineId = null, long? ConsignmentReportLineId = null, long? AdvanceInvoiceId = null);
+    long? SalesOrderId = null, long? BillingPlanLineId = null, long? ConsignmentReportLineId = null, long? AdvanceInvoiceId = null,
+    long? OriginalInvoiceLineId = null, long? OriginalInvoiceId = null, long? ReturnLineId = null);
 
 public sealed record InvoiceSave(long? Id, int TransactionTypeId, SalesInvoiceKind InvoiceKind, DateOnly DocDate, DateOnly? TaxPointDate, int PartnerId,
     int? PayerPartnerId, int? DeliveryPointId, int? WarehouseId, long? InternalDeliveryNoteId, string CurrencyCode, decimal ExchangeRate,
@@ -115,7 +122,9 @@ public sealed record InvoiceSave(long? Id, int TransactionTypeId, SalesInvoiceKi
     decimal VatAmount, decimal TotalAmount, decimal AmountDue, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, decimal CostAmountRon,
     string? Notes, string? LegalMentions, IReadOnlyList<InvoiceLineSave> Lines, IReadOnlyList<InvoiceVatRow> Vat, IReadOnlyList<InvoiceDue> DueDates,
     byte[]? RowVersion, long? BillingPlanId = null, DateOnly? BillingPeriodFrom = null, DateOnly? BillingPeriodTo = null, long? AdvanceOrderId = null,
-    long? ConsignmentReportId = null);
+    long? ConsignmentReportId = null, bool IsReversal = false, SalesCreditKind? CreditKind = null, long? ReversedInvoiceId = null, int? ReasonId = null,
+    string? ReasonNote = null, long? CustomerReturnId = null, DateOnly? CreditPeriodFrom = null, DateOnly? CreditPeriodTo = null,
+    long? ReplacesInvoiceId = null);
 
 public sealed record InvoiceWritten(long Id, byte[] RowVersion, IReadOnlyDictionary<short, long> LineIds);
 
@@ -171,7 +180,7 @@ public interface IInvoiceStore
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.InvoiceView)]
 public sealed record GetInvoices(SalesInvoiceStatus? Status = null, int? PartnerId = null, string? Search = null, DateOnly? From = null, DateOnly? To = null,
-    SalesInvoiceKind? Kind = null) : IQuery<IReadOnlyList<SalesInvoiceRow>>;
+    SalesInvoiceKind? Kind = null, bool? Credit = null, SalesCreditApprovalStatus? Approval = null) : IQuery<IReadOnlyList<SalesInvoiceRow>>;
 
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.InvoiceView)]

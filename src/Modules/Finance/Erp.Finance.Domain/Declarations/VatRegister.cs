@@ -28,7 +28,7 @@ public static class VatRegister
         ArgumentNullException.ThrowIfNull(flags);
         ArgumentNullException.ThrowIfNull(components);
         ArgumentNullException.ThrowIfNull(rates);
-        var relevant = components.Where(c => c.Component is "Net" or "DeliveredNet" or "Advance" or "Vat").ToList();
+        var relevant = components.Where(c => c.Component is "Net" or "DeliveredNet" or "Advance" or "Discount" or "Vat").ToList();
         if (relevant.Count == 0)
         {
             return [];
@@ -41,7 +41,7 @@ public static class VatRegister
             .GroupBy(c => c.VatRateCode)
             .Select(g =>
             {
-                var net = g.Where(c => c.Component is "Net" or "DeliveredNet" or "Advance").Sum(c => c.AmountRon);
+                var net = g.Where(c => c.Component is "Net" or "DeliveredNet" or "Advance" or "Discount").Sum(c => c.AmountRon);
                 var vat = g.Where(c => c.Component == "Vat").Sum(c => c.AmountRon);
                 var rate = g.Key is { } code ? Find(rates, code, date) : Derive(direction, partnerKind, reverse, net, vat, date, rates);
                 return new VatRow(OperationType(direction, rate, partnerKind, reverse, services), rate.Code, rate.Percent, net, vat);
