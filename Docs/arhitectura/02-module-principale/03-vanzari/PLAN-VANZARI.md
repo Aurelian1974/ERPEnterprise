@@ -99,6 +99,8 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - **V5.5 (05.12.2026)**: implementat. Nomenclatoarele e-Factura ale Nucleului (sărbătorile legale cu `IWorkingCalendar`, UN/ECE, CPV), regulile `EInvoiceScopeRule` folosite la validare, șabloanele de scadențe administrabile și alese pe condițiile clientului, codurile NC/CPV în UBL, XML-urile atașate facturii.
   - Corecție găsită de teste: `usp_CustomerTerms_Save` nu verifica șablonul (al altei firme se putea alege).
   - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v55-05122026--nomenclatoarele-e-factura-regulile-și-șabloanele-de-scadențe).
+- **V5.6 (05.12.2026)**: implementat. PDF-ul facturii (descărcare, atașat facturii), `SendInvoiceEmail` și emailul la validare după setarea firmei și a clientului, `EmailedAt`/`EmailTo`, `FacturaTrimisaEmail`, PDF-ul în UBL cu `EInvoiceAttachPdf`, chitanța din factură (v5-07) precompletată în Trezorerie.
+  - Detaliile sunt în [V5 › Note de implementare](V5-FACTURARE.md#v56-05122026--pdf-ul-facturii-emailul-la-validare-pdf-ul-în-ubl-încasarea-numerar).
   - Teste: `InvoiceCalculatorTests`, `UblInvoiceWriterTests`, `InvoicingNomenclatureIntegrationTests`, `EInvoiceNomenclatureIntegrationTests`, `invoicing.test.ts`, `e2e/sales-invoicing.spec.ts`.
 
 ## 5. Progres
@@ -108,7 +110,7 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
 - [x] V5.3 e-Factura emisă: XML-ul UBL CIUS-RO, stările, corecția după respingere
 - [x] V5.4 Ecranele v5-01…v5-09
 - [x] V5.5 Nomenclatoarele e-Factura, regulile de aplicare și șabloanele de scadențe
-- [ ] V5.6 PDF-ul facturii, e-mailul la validare, încasarea numerar
+- [x] V5.6 PDF-ul facturii, e-mailul la validare, încasarea numerar
 - [ ] V5.7 Planurile recurente: indexarea, prorata, modificarea, prognoza
 
 ## 6. Decizii luate autonom
@@ -159,4 +161,10 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V5.5 | XML-urile e-Factura se atașează idempotent după nume | O retrimitere a aceleiași încercări nu dublează atașamentul |
 | V5.5 | Șablonul de scadențe e parametru opțional, la final, pe `SaveCustomerTerms` (ca `InvoiceSplitDays`) | Apelurile existente rămân valide |
 | V5.5 | Sărbătorile legale se livrează pentru 2026–2030; anii următori se completează din ecran | Zilele libere noi se stabilesc prin lege; seed-ul nu poate ghici |
+| V5.6 | Trimiterea facturii cere `Sales.Invoice.Validate`; nu se adaugă o permisiune nouă | Cine emite factura o poate trimite; o permisiune nouă ar cere seed și atribuiri |
+| V5.6 | Emailul la validare se pune în coadă în tranzacția validării; o eroare la PDF sau la atașament oprește validarea | Ca la proformă: emailul pleacă după commit din outbox, iar factura validată are mereu PDF-ul trimis atașat |
+| V5.6 | Fără adresă de email, validarea trece fără trimitere (nu se blochează) | Emailul e o comoditate, nu o condiție fiscală; factura se trimite apoi din fișă |
+| V5.6 | Șablonul PDF pe client (`PrintTemplateId`) nu se folosește; PDF-ul are un singur model | Nucleul nu are încă șabloanele PDF configurabile (V1 `DocumentPdfTemplates`) |
+| V5.6 | Încasarea numerar se face în Trezorerie, cu chitanța precompletată din factură; Vânzările nu scriu documente de casă | Granița modulelor (Vânzări → doar `Finance.Contracts`); plafonul și numerotarea rămân în F1 |
+| V5.6 | „Încasează numerar” apare doar pentru facturile în lei | Casa lucrează în lei; încasarea în valută are cursul și diferențele ei, din Trezorerie |
 | V5.5 | Codul CPV se salvează separat de restul fișei articolului (acțiune imediată) | Folosește API-ul dedicat cu verificarea proprietarului; nu schimbă contractul `SaveItem` |

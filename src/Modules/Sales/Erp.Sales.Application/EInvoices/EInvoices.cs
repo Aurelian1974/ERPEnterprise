@@ -152,12 +152,17 @@ public sealed class CorrectEInvoiceValidator : AbstractValidator<CorrectEInvoice
 
 // ---------- Handlere ----------
 
-internal sealed class GetEInvoiceXmlHandler(IEInvoiceStore store, ICurrentContext context) : IQueryHandler<GetEInvoiceXml, EInvoiceXml>
+internal sealed class GetEInvoiceXmlHandler(IEInvoiceStore store, InvoiceSender sender, ICurrentContext context) : IQueryHandler<GetEInvoiceXml, EInvoiceXml>
 {
     public async Task<EInvoiceXml> Handle(GetEInvoiceXml request, CancellationToken cancellationToken)
     {
         var source = await store.GetSourceAsync(context.CompanyId, request.InvoiceId, cancellationToken).ConfigureAwait(false) ?? throw EInvoiceErrors.NotFound();
         var (document, errors) = EInvoiceDocuments.Build(context.CompanyId, source);
+        if (errors.Count == 0 && source.Header.Number is not null)
+        {
+            document = await sender.WithPdfAsync(document, source, cancellationToken).ConfigureAwait(false);
+        }
+
         return new EInvoiceXml(EInvoiceErrors.FileName(document.Number), UblInvoiceWriter.Write(document), errors);
     }
 }
@@ -184,7 +189,7 @@ internal sealed class GetEInvoiceIssuesHandler(ISalesInvoiceQueries queries, ICu
 }
 
 internal sealed class SubmitEInvoiceHandler(IEInvoiceStore store, IEInvoiceGateway gateway, IOutbox outbox, ICurrentContext context, IAuditScope audit,
-    IAttachmentStore attachments) : ICommandHandler<SubmitEInvoice, EInvoiceState>
+    IAttachmentStore attachments, InvoiceSender sender) : ICommandHandler<SubmitEInvoice, EInvoiceState>
 {
     public async Task<EInvoiceState> Handle(SubmitEInvoice request, CancellationToken cancellationToken)
     {
@@ -213,6 +218,7 @@ internal sealed class SubmitEInvoiceHandler(IEInvoiceStore store, IEInvoiceGatew
             throw EInvoiceErrors.LocalInvalid(errors);
         }
 
+        document = await sender.WithPdfAsync(document, source, cancellationToken).ConfigureAwait(false);
         var xml = UblInvoiceWriter.Write(document);
         var attempt = await store.EnqueueAsync(companyId, h.Id, xml, context.UserId, cancellationToken).ConfigureAwait(false);
         // XML-ul trimis se pastreaza si ca atasament al facturii (V5 3.7 „Fisierele”, V5.5), cu retentia documentelor contabile.

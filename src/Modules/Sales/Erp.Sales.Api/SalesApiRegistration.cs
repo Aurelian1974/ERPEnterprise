@@ -434,6 +434,16 @@ public static class SalesApiRegistration
         sales.MapPost("/invoices/{id:long}/validate", (long id, ValidateInvoice body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("ValidateInvoice").Saves<InvoiceState>();
+        sales.MapPost("/invoices/{id:long}/send", (long id, SendInvoiceEmail body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("SendInvoiceEmail").Saves<InvoiceState>();
+        sales.MapGet("/invoices/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var pdf = await sender.Send(new GetInvoicePdf(id), ct).ConfigureAwait(false);
+                return Results.File(pdf.Content, "application/pdf", pdf.FileName);
+            })
+            .WithName("GetInvoicePdf").Produces(StatusCodes.Status200OK, contentType: "application/pdf").ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/invoices/{id:long}/sends", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetInvoiceSends(id), ct))
+            .WithName("GetInvoiceSends").Produces<IReadOnlyList<SalesDocumentSendDto>>().ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     // V5.2 (V5 3.3–3.6; machetele v5-03, v5-04, v5-05): avansul si regularizarea, factura de consignatie, facturarea in masa, planurile recurente.

@@ -21,7 +21,7 @@ BEGIN
            i.CustomerOrderRef, i.ContractRef, i.BuyerReference, i.SalesAgentId, i.CostCenterId, i.ProjectId, i.NetAmount, i.VatAmount, i.TotalAmount,
            i.AdvanceSettledAmount, i.AmountDue, i.NetAmountRon, i.VatAmountRon, i.TotalAmountRon, i.CostAmountRon, i.EInvoiceStatus, i.EInvoiceDeadline,
            i.[Status], i.Notes, i.LegalMentions, i.CreatedAt, u.DisplayName AS CreatedByName, i.ValidatedAt, i.RowVersion, i.BillingPlanId,
-           i.BillingPeriodFrom, i.BillingPeriodTo, i.AdvanceOrderId, i.ConsignmentReportId
+           i.BillingPeriodFrom, i.BillingPeriodTo, i.AdvanceOrderId, i.ConsignmentReportId, i.EmailedAt, i.EmailTo
     FROM sales.SalesInvoice AS i
     JOIN core.TransactionType AS tt ON tt.Id = i.TransactionTypeId
     JOIN core.Partner AS pa ON pa.Id = i.PartnerId

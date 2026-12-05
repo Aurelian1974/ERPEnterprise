@@ -17,6 +17,7 @@ import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { documentPath } from './CashDeskPage';
 import { InvoicePicker } from './InvoicePicker';
+import { Role, useOpenItems } from './settlementApi';
 import {
   CashKind, cashApi, cashKeys, cashKindLabel, cashKinds, CashStatus, formatAmount, operationsFor, statusLabel, useCashDesk, useCashDocument,
   type CashDeskLookups, type CashDocumentDetail,
@@ -79,11 +80,43 @@ const fields = ['kind', 'documentDate', 'partnerId', 'employeeId', 'personName',
 const emptyLine = { operationTypeId: null, amount: '', counterTreasuryAccountId: null, settlementRef: '', note: '', glAccountCode: '', costCenterId: null,
   projectId: null };
 
-function defaultsFor(document: CashDocumentDetail | undefined, kind: number, accountId: number, day: string): DocumentInput {
+/**
+ * Chitanța pornită din factura de vânzare (V5 v5-07, „Încasează numerar”): clientul, suma de plată și factura (SalesInvoice.Id), din parametrii
+ * partener, nume, suma, factura, numar. Fără partener sau cu o sumă greșită nu se precompletează nimic.
+ */
+export interface CashPrefill {
+  readonly partnerId: number;
+  readonly partnerName: string;
+  readonly amount: string;
+  readonly invoiceId: number | null;
+  readonly invoiceNo: string | null;
+}
+
+export function cashPrefill(params: URLSearchParams): CashPrefill | undefined {
+  const partnerId = Number(params.get('partener'));
+  const amount = (params.get('suma') ?? '').trim().replace('.', ',');
+  if (!Number.isInteger(partnerId) || partnerId <= 0 || !/^\d{1,15}(,\d{1,2})?$/.test(amount)) return undefined;
+  const invoiceId = Number(params.get('factura'));
+  return {
+    partnerId, partnerName: params.get('nume') ?? '', amount,
+    invoiceId: Number.isInteger(invoiceId) && invoiceId > 0 ? invoiceId : null, invoiceNo: params.get('numar'),
+  };
+}
+
+function defaultsFor(document: CashDocumentDetail | undefined, kind: number, accountId: number, day: string, operationTypes: CashDeskLookups['operationTypes'],
+  prefill?: CashPrefill): DocumentInput {
   if (document === undefined) {
-    return { kind, treasuryAccountId: accountId, documentDate: isoToRo(day), payer: kind === CashKind.Receipt ? 'partner' : 'none', partnerId: null,
-      employeeId: null, personName: '', personIdDocument: '', description: '', openingAmount: '',
+    const base: DocumentInput = { kind, treasuryAccountId: accountId, documentDate: isoToRo(day), payer: kind === CashKind.Receipt ? 'partner' : 'none',
+      partnerId: null, employeeId: null, personName: '', personIdDocument: '', description: '', openingAmount: '',
       lines: kind === CashKind.OpeningBalance ? [] : [emptyLine] };
+    if (prefill === undefined || kind !== CashKind.Receipt) return base;
+    // Tipul de încasare de la client (decontare pe factură, rolul 1), primul din listă.
+    const receipt = operationsFor(operationTypes, kind).find((o) => o.settlementKind === Role.Customer);
+    return {
+      ...base, partnerId: prefill.partnerId,
+      description: prefill.invoiceNo == null ? '' : t('cash.fromInvoice', { number: prefill.invoiceNo }),
+      lines: [{ ...emptyLine, operationTypeId: receipt?.id ?? null, amount: prefill.amount }],
+    };
   }
   const payer: PayerMode = document.partnerId != null ? 'partner' : document.employeeId != null ? 'employee' : document.personName != null ? 'person' : 'none';
   return {
@@ -132,6 +165,7 @@ export function CashDocumentPage() {
   const day = document.data?.documentDate ?? params.get('zi') ?? undefined;
   const desk = useCashDesk(accountId, day);
   const kindParam = Number(params.get('fel'));
+  const prefill = useMemo(() => cashPrefill(params), [params]);
 
   if (desk.data === undefined || (id !== undefined && document.data === undefined)) {
     const error = desk.error ?? document.error;
@@ -144,11 +178,12 @@ export function CashDocumentPage() {
   return (
     <CashDocumentForm key={`${id ?? 'nou'}-${document.data?.rowVersion ?? ''}`} document={document.data} lookups={desk.data.lookups}
       kind={cashKinds.includes(kindParam as never) ? kindParam : CashKind.Receipt} accountId={deskDay.treasuryAccountId} day={deskDay.day}
-      accountLabel={`${deskDay.code} · ${deskDay.currencyCode}`} />
+      accountLabel={`${deskDay.code} · ${deskDay.currencyCode}`} prefill={id === undefined ? prefill : undefined} />
   );
 }
 
-function CashDocumentForm({ document, lookups, kind: initialKind, accountId, day, accountLabel }: {
+function CashDocumentForm({ document, lookups, kind: initialKind, accountId, day, accountLabel, prefill }: {
+  readonly prefill: CashPrefill | undefined;
   readonly document: CashDocumentDetail | undefined;
   readonly lookups: CashDeskLookups;
   readonly kind: number;
@@ -161,7 +196,8 @@ function CashDocumentForm({ document, lookups, kind: initialKind, accountId, day
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults = useMemo(() => defaultsFor(document, initialKind, accountId, day), [document, initialKind, accountId, day]);
+  const defaults = useMemo(() => defaultsFor(document, initialKind, accountId, day, lookups.operationTypes, prefill),
+    [document, initialKind, accountId, day, lookups.operationTypes, prefill]);
   const form = useForm<DocumentInput, unknown, DocumentValues>({
     resolver: zodResolver(documentSchema) as Resolver<DocumentInput, unknown, DocumentValues>,
     defaultValues: defaults,
@@ -183,8 +219,17 @@ function CashDocumentForm({ document, lookups, kind: initialKind, accountId, day
     .map((a) => ({ value: String(a.id), text: `${a.code} · ${a.name}` })), [lookups.counterAccounts, accountId]);
   const employees = useMemo<Option[]>(() => lookups.employees.map((e) => ({ value: String(e.id), text: `${e.name} · ${e.employeeNo}` })),
     [lookups.employees]);
-  const partnerCurrent = useMemo<Option | undefined>(() => document?.partnerId == null ? undefined
-    : { value: String(document.partnerId), text: document.partnerName ?? '' }, [document]);
+  // Factura din care s-a pornit chitanța: partida ei deschisă (OI:id) pe prima linie, când lista partidelor clientului sosește.
+  const prefillItems = useOpenItems(document === undefined && prefill?.invoiceId != null ? prefill.partnerId : undefined, true, Role.Customer);
+  useEffect(() => {
+    const item = prefillItems.data?.find((i) => i.sourceDocumentType === 'Sales.Invoice' && i.sourceDocumentId === prefill?.invoiceId);
+    if (item !== undefined && form.getValues('lines.0.settlementRef') === '') {
+      form.setValue('lines.0.settlementRef', `OI:${item.openItemId}`);
+    }
+  }, [prefillItems.data, prefill, form]);
+  const partnerCurrent = useMemo<Option | undefined>(() => prefill !== undefined && document === undefined
+    ? { value: String(prefill.partnerId), text: prefill.partnerName } : document?.partnerId == null ? undefined
+    : { value: String(document.partnerId), text: document.partnerName ?? '' }, [document, prefill]);
   // Facturile deschise ale partenerului, la tipurile cu decontare pe facturi (1 client, 2 furnizor; F3 4.2).
   const invoiceRole = (index: number) => {
     const kindOf = lookups.operationTypes.find((o) => o.id === watchedLines[index]?.operationTypeId)?.settlementKind;

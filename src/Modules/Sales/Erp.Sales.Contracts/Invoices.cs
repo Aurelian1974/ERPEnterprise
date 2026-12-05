@@ -65,3 +65,9 @@ public interface ISalesInvoiceQueries
     /// <summary>Facturile cu probleme e-Factura: respinse, cu eroare, intarziate sau cu termenul in urmatoarea zi lucratoare (V5 3.7).</summary>
     Task<IReadOnlyList<EInvoiceIssueDto>> GetEInvoiceIssuesAsync(int companyId, DateOnly today, CancellationToken ct);
 }
+
+/// <summary>
+/// Factura a plecat pe email catre client (V5 5.1, V5.6): adresa si ora trimiterii (emailul iese din outbox dupa commit). Consumatori: CRM (istoricul
+/// clientului), Raportare.
+/// </summary>
+public sealed record FacturaTrimisaEmail(long InvoiceId, string Number, int PartnerId, string Recipient, DateTime SentAt) : Erp.Core.Contracts.IntegrationEvent;

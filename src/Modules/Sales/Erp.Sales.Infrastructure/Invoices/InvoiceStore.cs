@@ -93,7 +93,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
             h.ProjectId, h.NetAmount, h.VatAmount, h.TotalAmount, h.AdvanceSettledAmount, h.AmountDue, h.NetAmountRon, h.VatAmountRon, h.TotalAmountRon,
             h.CostAmountRon, (SalesEInvoiceStatus)h.EInvoiceStatus, h.EInvoiceDeadline is { } ed ? Of(ed) : null, (SalesInvoiceStatus)h.Status, h.Notes,
             h.LegalMentions, h.CreatedAt, h.CreatedByName, h.ValidatedAt, h.RowVersion, h.BillingPlanId, h.BillingPeriodFrom is { } bf ? Of(bf) : null,
-            h.BillingPeriodTo is { } bt ? Of(bt) : null, h.AdvanceOrderId, h.ConsignmentReportId);
+            h.BillingPeriodTo is { } bt ? Of(bt) : null, h.AdvanceOrderId, h.ConsignmentReportId, h.EmailedAt, h.EmailTo);
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new SalesInvoiceLineDto(l.Id, l.LineNo,
             (SalesInvoiceLineSource)l.SourceKind, l.DeliveryNoteLineId, l.DeliveryNoteId, l.DeliveryNoteNumber, l.SalesOrderLineId, l.SalesOrderId,
             l.SalesOrderNumber, l.ItemVariantId, l.VariantCode, l.Description, l.IsStockable, l.UomId, l.UomCode, l.Qty, l.QtyBase, l.ListPrice, l.UnitPrice,
@@ -231,7 +231,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         decimal AdvanceSettledAmount, decimal AmountDue, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, decimal CostAmountRon,
         byte EInvoiceStatus, DateTime? EInvoiceDeadline, byte Status, string? Notes, string? LegalMentions, DateTime CreatedAt, string CreatedByName,
         DateTime? ValidatedAt, byte[] RowVersion, long? BillingPlanId, DateTime? BillingPeriodFrom, DateTime? BillingPeriodTo, long? AdvanceOrderId,
-        long? ConsignmentReportId);
+        long? ConsignmentReportId, DateTime? EmailedAt, string? EmailTo);
 
     private sealed record LineRow(long Id, short LineNo, byte SourceKind, long? DeliveryNoteLineId, long? DeliveryNoteId, string? DeliveryNoteNumber,
         long? SalesOrderLineId, long? SalesOrderId, string? SalesOrderNumber, int? ItemVariantId, string? VariantCode, string? Description, bool IsStockable,

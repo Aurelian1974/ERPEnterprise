@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { downloadFile } from '../api/download';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -11,9 +12,9 @@ import { useWarehouses } from '../inventory/inventoryApi';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
 import { GenerationWizard } from '../transactions/GenerationWizard';
-import { TotalsRow, useRunner } from './DocumentParts';
+import { SendForm, TotalsRow, useRunner } from './DocumentParts';
 import {
-  EINV_PILL, EInvStatus, INVOICE_KINDS, INVOICE_PILL, INVOICE_STATUSES, LineSource, eInvStatusKey, invoiceActions, invoiceKindKey, invoiceLabel,
+  EINV_PILL, EInvStatus, INVOICE_KINDS, INVOICE_PILL, INVOICE_STATUSES, LineSource, cashReceiptPath, eInvStatusKey, invoiceActions, invoiceKindKey, invoiceLabel,
   invoiceStatusKey, invoicesApi, useInvoice, useInvoices, useOpenAdvances, useSubmissions, vatSummary, type InvoiceDetail, type SaveInvoice,
 } from './invoicesApi';
 import { dateText, errorText, moneyText, numberText, optionalNumber, parseNumber } from './salesApi';
@@ -250,6 +251,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
   const can = (p: string) => user.data?.permissions.includes(p) ?? false;
   const { busy, error, run } = useRunner();
   const [settle, setSettle] = useState(false);
+  const [sending, setSending] = useState(false);
   const actions = invoiceActions(h);
   const vat = invoice.vat.length > 0
     ? invoice.vat.map((v) => ({ category: v.vatCategoryCode, percent: v.vatRate, base: v.taxableAmount, vat: v.vatAmount, reason: v.exemptionReasonCode }))
@@ -278,6 +280,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
           <dt>{t('sales.inv.dueDate')}</dt><dd>{dateText(h.dueDate) || '—'}{h.paymentTermDays != null && ` (${t('sales.doc.days', { count: h.paymentTermDays })})`}</dd>
           <dt>{t('sales.inv.customerOrderRef')}</dt><dd>{h.customerOrderRef ?? '—'}</dd>
           <dt>{t('sales.inv.buyerReference')}</dt><dd>{h.buyerReference ?? '—'}</dd>
+          {h.emailedAt != null && <><dt>{t('sales.inv.emailed')}</dt><dd>{h.emailTo} · {dateText(h.emailedAt, true)}</dd></>}
           {h.currencyCode !== 'RON' && <><dt>{t('sales.inv.rate')}</dt><dd>{numberText(h.exchangeRate)} ({dateText(h.exchangeRateDate)})</dd></>}
           {can('Sales.Invoice.ViewCost') && <><dt>{t('sales.dn.cost')}</dt><dd>{moneyText(h.costAmountRon)} RON</dd></>}
         </dl>
@@ -297,7 +300,18 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
             <button type="button" className="btn" disabled={busy}
               onClick={() => void run(() => invoicesApi.remove(h.id, h.rowVersion), t('sales.doc.deleted'), () => void navigate('/vanzari/facturi'))}>{t('sales.doc.delete')}</button>
           )}
+          <button type="button" className="btn ghost" disabled={busy}
+            onClick={() => void run(() => downloadFile(`/api/sales/invoices/${h.id}/pdf`, {}, `Factura ${(h.number ?? 'ciorna').replaceAll('/', '-')}.pdf`), t('sales.doc.pdfDone'))}>
+            {t('sales.doc.pdf')}</button>
+          {actions.send && can('Sales.Invoice.Validate') && (
+            <button type="button" className="btn" disabled={busy} onClick={() => setSending(true)}>{t('sales.inv.sendEmail')}</button>
+          )}
+          {actions.cash && can('Fin.Cash.Create') && (
+            <Link className="btn" to={cashReceiptPath(h)}>{t('sales.inv.cashReceipt')}</Link>
+          )}
         </div>
+        {sending && <SendForm defaultRecipient={h.emailTo ?? ''} busy={busy} onCancel={() => setSending(false)}
+          onSend={(channel, recipient) => void run(() => invoicesApi.send(h.id, channel, recipient), t('sales.doc.sent'), () => setSending(false))} />}
         {settle && <SettleForm invoice={invoice} busy={busy} onCancel={() => setSettle(false)}
           onSettle={(ids) => void run(() => invoicesApi.settleAdvances(h.id, ids, h.rowVersion), t('sales.inv.settled'), () => setSettle(false))} />}
       </section>

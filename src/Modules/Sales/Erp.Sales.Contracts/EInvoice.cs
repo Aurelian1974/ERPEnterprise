@@ -31,7 +31,10 @@ public sealed record EInvoiceDocumentDto(int CompanyId, string SourceModule, lon
     DateOnly? TaxPointDate, DateOnly? DueDate, string CurrencyCode, decimal? ExchangeRate, decimal VatAmountRon, EInvoicePartyDto Seller, EInvoicePartyDto Buyer,
     string? BuyerReference, string? OrderReference, string? ContractReference, DateOnly? PeriodFrom, DateOnly? PeriodTo, IReadOnlyList<EInvoiceLineDto> Lines,
     IReadOnlyList<EInvoiceVatBreakdownDto> VatBreakdown, IReadOnlyList<EInvoicePrepaidDto> Prepaid, string PaymentMeansCode, string? PayeeIban,
-    IReadOnlyList<string> Notes);
+    IReadOnlyList<string> Notes, EInvoiceAttachmentDto? Pdf = null);
+
+/// <summary>Documentul atasat in UBL (BG-24, AdditionalDocumentReference): PDF-ul facturii cand EInvoiceAttachPdf e pornit (V5 3.10, V5.6).</summary>
+public sealed record EInvoiceAttachmentDto(string FileName, string MimeCode, byte[] Content);
 
 /// <summary>Rezultatul incarcarii prin port: indexul de incarcare SPV (raspunsul final vine prin RecordEInvoiceResponse sau evenimentele Integrarilor).</summary>
 public sealed record EInvoiceUploadResult(long UploadIndex);

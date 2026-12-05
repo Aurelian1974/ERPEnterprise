@@ -20,7 +20,7 @@ public sealed record SalesInvoiceHeaderDto(long Id, string? Number, DateOnly Doc
     decimal AdvanceSettledAmount, decimal AmountDue, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, decimal CostAmountRon,
     SalesEInvoiceStatus EInvoiceStatus, DateOnly? EInvoiceDeadline, SalesInvoiceStatus Status, string? Notes, string? LegalMentions, DateTime CreatedAt,
     string CreatedByName, DateTime? ValidatedAt, byte[] RowVersion, long? BillingPlanId = null, DateOnly? BillingPeriodFrom = null,
-    DateOnly? BillingPeriodTo = null, long? AdvanceOrderId = null, long? ConsignmentReportId = null);
+    DateOnly? BillingPeriodTo = null, long? AdvanceOrderId = null, long? ConsignmentReportId = null, DateTime? EmailedAt = null, string? EmailTo = null);
 
 /// <summary>Linia facturii cu sursa (avizul si numarul lui, comanda), valorile, categoria si motivul de TVA, costul.</summary>
 public sealed record SalesInvoiceLineDto(long Id, short LineNo, SalesInvoiceLineSource SourceKind, long? DeliveryNoteLineId, long? DeliveryNoteId,

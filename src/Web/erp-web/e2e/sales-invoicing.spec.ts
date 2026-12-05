@@ -177,6 +177,35 @@ test('Facturi de avans: avansul se emite, se validează și apare deschis la cli
   await expect(page.getByRole('row', { name: new RegExp(customer.code) })).toContainText('Avans');
 });
 
+test('Factura validată: PDF-ul se descarcă, pleacă pe email, iar „Încasează numerar” deschide chitanța cu clientul și suma', async ({ page }) => {
+  const customer = await newCustomer(page);
+  await page.goto('/vanzari/facturi-avans');
+  await page.getByRole('button', { name: 'Avans nou' }).click();
+  const form = page.locator('section.card', { has: page.getByRole('heading', { name: 'Avans nou' }) });
+  await pickPartner(page, form, customer.code, customer.name);
+  await form.getByLabel('Suma cu TVA').fill('605');
+  const rate = form.getByLabel('Cota TVA');
+  await rate.selectOption(await rate.locator('option').filter({ hasText: /^S21/ }).first().getAttribute('value') ?? { index: 1 });
+  await form.getByRole('button', { name: 'Emite avansul' }).click();
+  await expect(page).toHaveURL(/\/vanzari\/facturi\/\d+$/);
+  await expect(page.getByRole('button', { name: 'Trimite pe email' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Validează' }).click();
+  await expect(toast(page, 'Factura a fost validată.')).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  expect((await download).suggestedFilename()).toMatch(/^Factura .+\.pdf$/);
+
+  await page.getByRole('button', { name: 'Trimite pe email' }).click();
+  await page.getByLabel('Destinatar *').fill('facturi.e2e@example.com');
+  await page.locator('.reason-form').getByRole('button', { name: 'Trimite', exact: true }).click();
+  await expect(toast(page, 'Documentul a fost trimis.')).toBeVisible();
+  await expect(page.locator('dl.facts')).toContainText('facturi.e2e@example.com');
+
+  await page.getByRole('link', { name: 'Încasează numerar' }).click();
+  await expect(page).toHaveURL(/\/finante\/trezorerie\/casa\/document\?.*partener=\d+.*suma=605\.00/);
+});
+
 test('Facturare recurentă: planul cu text și UM se activează, iar facturarea scadentă emite factura perioadei', async ({ page }) => {
   const customer = await newCustomer(page);
   await page.goto('/vanzari/facturare-recurenta/nou');

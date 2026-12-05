@@ -35,6 +35,7 @@ export type SaveEInvoiceRule = S['SaveEInvoiceScopeRule'];
 export type ScheduleTemplate = S['PaymentScheduleTemplateDto'];
 export type SaveScheduleTemplate = S['SavePaymentScheduleTemplate'];
 export type GenPick = S['GenerationPick'];
+export type InvoiceSend = S['SalesDocumentSendDto'];
 
 /** Valorile enumerarilor de pe server (aceleasi numere). */
 export const InvoiceStatus = { draft: 1, validated: 3, paid: 4, reversed: 8, cancelled: 9 } as const;
@@ -87,6 +88,7 @@ export const invoiceKeys = {
   list: (filter: InvoiceFilter) => ['sales', 'docs', 'invoices', filter] as const,
   one: (id: number) => ['sales', 'docs', 'invoice', id] as const,
   submissions: (id: number) => ['sales', 'docs', 'invoice', id, 'e-invoice'] as const,
+  sends: (id: number) => ['sales', 'docs', 'invoice', id, 'sends'] as const,
   advances: (partnerId: number) => ['sales', 'docs', 'open-advances', partnerId] as const,
   runs: ['sales', 'docs', 'mass-runs'] as const,
   run: (id: number) => ['sales', 'docs', 'mass-run', id] as const,
@@ -117,6 +119,14 @@ export function useInvoice(id: number | undefined) {
     queryKey: invoiceKeys.one(id ?? 0),
     enabled: id !== undefined,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/invoices/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+  });
+}
+
+export function useInvoiceSends(id: number, enabled = true) {
+  return useQuery({
+    queryKey: invoiceKeys.sends(id),
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/invoices/{id}/sends', { params: { path: { id } }, signal })),
   });
 }
 
@@ -194,6 +204,9 @@ export const invoicesApi = {
   async remove(id: number, rowVersion: string) {
     return unwrap(await api.POST('/api/sales/invoices/{id}/delete', { ...byId(id), body: { id, rowVersion } }));
   },
+  async send(id: number, channel: number, recipient: string | null) {
+    return unwrap(await api.POST('/api/sales/invoices/{id}/send', { ...byId(id), body: { id, channel, recipient } }));
+  },
   async validate(id: number, rowVersion: string) {
     return unwrap(await api.POST('/api/sales/invoices/{id}/validate', { ...byId(id), body: { id, rowVersion } }));
   },
@@ -268,11 +281,15 @@ export const invoicesApi = {
  * Ce se poate face cu factura in starea ei (permisiunile se verifica separat). Raspunsul ANAF se inregistreaza pe o incercare pregatita:
  * dupa „Trimite” (incercarea ramane de trimis cand transmiterea automata nu e activa) sau pe factura incarcata.
  */
-export function invoiceActions(h: Pick<InvoiceHeader, 'status' | 'invoiceKind' | 'eInvoiceStatus' | 'advanceSettledAmount'>, pendingAttempt = false) {
+export function invoiceActions(h: Pick<InvoiceHeader, 'status' | 'invoiceKind' | 'eInvoiceStatus' | 'advanceSettledAmount'> & Partial<Pick<InvoiceHeader,
+  'currencyCode' | 'amountDue'>>, pendingAttempt = false) {
   const draft = h.status === InvoiceStatus.draft;
   const issued = h.status === InvoiceStatus.validated || h.status === InvoiceStatus.paid;
   const e = h.eInvoiceStatus;
   return {
+    send: issued,
+    // Chitanța din factură (v5-07): factura în lei, validată și neîncasată integral, cu rest de plată.
+    cash: h.status === InvoiceStatus.validated && h.currencyCode === 'RON' && Number(h.amountDue ?? 0) > 0,
     validate: draft,
     remove: draft,
     settle: draft && h.invoiceKind !== InvoiceKind.advance && h.invoiceKind !== InvoiceKind.recurring,
@@ -280,6 +297,13 @@ export function invoiceActions(h: Pick<InvoiceHeader, 'status' | 'invoiceKind' |
     response: issued && (e === EInvStatus.sent || (pendingAttempt && (e === EInvStatus.toSend || e === EInvStatus.late))),
     correct: issued && (e === EInvStatus.rejected || e === EInvStatus.error),
   };
+}
+
+/** Chitanța nouă în casă pornită din factură (v5-07): clientul, restul de plată și factura, citite de documentul de casă. */
+export function cashReceiptPath(h: Pick<InvoiceHeader, 'id' | 'number' | 'partnerId' | 'partnerName' | 'amountDue'>): string {
+  const query = new URLSearchParams({ nou: '1', fel: '1', partener: String(h.partnerId), nume: h.partnerName, suma: Number(h.amountDue).toFixed(2), factura: String(h.id) });
+  if (h.number != null) query.set('numar', h.number);
+  return `/finante/trezorerie/casa/document?${query.toString()}`;
 }
 
 /** Rezumatul TVA al liniilor (pe categorie si cota), cu regularizarile avansului scazute din baza. */

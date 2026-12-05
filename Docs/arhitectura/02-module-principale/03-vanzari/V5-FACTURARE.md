@@ -948,3 +948,42 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
   - `InvoiceCalculatorTests` (regula în vigoare, zilele lucrătoare cu sărbători), `UblInvoiceWriterTests` (clasificările, UM necunoscută).
   - `InvoicingNomenclatureIntegrationTests` (Vânzări), `EInvoiceNomenclatureIntegrationTests` (Nucleu).
   - `invoicing.test.ts`, `e2e/sales-invoicing.spec.ts` (regulile, șablonul propriu ales pe condițiile clientului).
+
+### V5.6 (05.12.2026) — PDF-ul facturii, emailul la validare, PDF-ul în UBL, încasarea numerar
+
+- **PDF-ul facturii** (`IInvoicePrinter`, `InvoicePrinter` cu QuestPDF):
+  - Conținutul cerut de Codul fiscal, art. 319: numărul și datele, cu data livrării când diferă; furnizorul (CUI, Registrul Comerțului, adresa, IBAN-ul); cumpărătorul (codul fiscal, fără CNP pentru persoana fizică, adresa).
+  - Restul: liniile, rezumatul TVA cu motivele de scutire, totalurile (în lei la moneda străină), avansul regularizat, de plată, tranșele, „TVA la încasare”, mențiunile legale și nota.
+  - Ciorna poartă „nu este document fiscal”.
+  - Datele părților vin din același document ca e-Factura (`usp_EInvoice_Document`).
+  - Endpoint-ul este `GET /api/sales/invoices/{id}/pdf` (`GetInvoicePdf`), cu `Sales.Invoice.View`.
+  - Nu există încă șablon PDF pe client, deci `PrintTemplateId` rămâne nefolosit.
+- **Trimiterea** (`InvoiceSender`, `POST /api/sales/invoices/{id}/send`, `SendInvoiceEmail`):
+  - Se trimite doar factura validată, cu `Sales.Invoice.Validate` (`52201`).
+  - Adresa se alege în ordinea: cea dată, apoi `InvoiceEmail` din condițiile clientului, apoi emailul partenerului (al adresei de facturare). Pe email fără adresă: `SALES_CONTACT_INVALID`.
+  - Canalul manual înregistrează doar predarea.
+  - PDF-ul trimis se atașează facturii (`Factura {număr}.pdf`). Emailul pleacă din outbox-ul Nucleului după commit; atașează PDF-ul și, dacă a sosit, XML-ul semnat de ANAF.
+  - `usp_SalesDocument_MarkSent` acceptă factura (tipul 6). Trimiterea pe email reține `EmailedAt` și `EmailTo`, care apar pe fișă.
+  - Fiecare trimitere pe email publică `FacturaTrimisaEmail` (`InvoiceId`, `Number`, `PartnerId`, `Recipient`, `SentAt`). Jurnalul trimiterilor: `GET /api/sales/invoices/{id}/sends`.
+- **Emailul la validare**: `ValidateInvoice` trimite PDF-ul în aceeași tranzacție când sunt îndeplinite toate condițiile:
+  - `EmailOnValidation` al firmei e pornit;
+  - clientul nu l-a oprit (`CustomerTerms.EmailOnValidation = 0`);
+  - există o adresă.
+
+  Fără adresă, validarea trece, iar factura se trimite din fișă. Facturarea în masă și cea recurentă validează prin același handler, deci trimit la fel.
+- **PDF-ul în UBL**: cu `EInvoiceAttachPdf`, XML-ul trimis și previzualizarea conțin `AdditionalDocumentReference` cu PDF-ul în base64 (`mimeCode="application/pdf"`).
+  - Elementul stă după `ContractDocumentReference` și înaintea furnizorului, în ordinea schemei UBL.
+  - `EInvoiceDocumentDto` primește `Pdf` (`EInvoiceAttachmentDto`) ca parametru opțional la final.
+- **Încasarea numerar** (v5-07):
+  - Butonul „Încasează numerar” apare pe factura în lei validată și neîncasată, pentru utilizatorul cu `Fin.Cash.Create`.
+  - Deschide chitanța nouă din Trezorerie cu clientul, restul de plată, descrierea și factura (parametrii `partener`, `nume`, `suma`, `factura`, `numar`).
+  - Documentul de casă alege tipul de încasare de la client și leagă linia de partida deschisă a facturii (`OI:{id}`).
+  - Plafonul de numerar și validarea rămân ale Trezoreriei.
+- **Ecranul**: pe fișa facturii, butoanele „PDF”, „Trimite pe email” (formularul comun de trimitere) și „Încasează numerar”, plus rândul „Trimisă pe email”.
+- **Teste**:
+  - Unitare: `InvoiceSendingTests` (PDF-ul pentru validată, ciornă și valută; `AdditionalDocumentReference` și ordinea lui).
+  - SQL: `InvoiceSendingIntegrationTests`, cu trei scenarii:
+    - emailul la validare cu `InvoiceEmail`, atașamentul, jurnalul, evenimentul, predarea manuală și PDF-ul;
+    - clientul care a oprit emailul, lipsa adresei și setarea firmei oprită;
+    - PDF-ul în XML-ul trimis.
+  - Frontend: `invoiceSending.test.ts` și scenariul nou din `e2e/sales-invoicing.spec.ts`.

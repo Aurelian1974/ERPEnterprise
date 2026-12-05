@@ -371,8 +371,8 @@ internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IBillingPlanStor
 /// <summary>Validarea facturii (V5 3.2): verificarile, avizul intern, numarul, legaturile, costurile, e-Factura si FacturaEmisa, intr-o singura tranzactie.</summary>
 internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteStore noteStore, DeliveryNoteValidation noteValidation,
     ConsignmentIssue consignment, IBillingPlanStore plans, ICustomerTermsProvider terms, IPeriodLock periods, INumberSeriesService numbers,
-    IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IWorkingCalendar calendar)
-    : ICommandHandler<ValidateInvoice, InvoiceState>
+    IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IWorkingCalendar calendar,
+    InvoiceSender sender) : ICommandHandler<ValidateInvoice, InvoiceState>
 {
     public async Task<InvoiceState> Handle(ValidateInvoice request, CancellationToken cancellationToken)
     {
@@ -460,8 +460,13 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         var issued = await store.GetAsync(companyId, h.Id, 0, today, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         var rateCodes = ctx.VatRates.ToDictionary(r => r.Id, r => r.Code);
         await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, notes, rateCodes, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
-        audit.Describe("Sales.Invoice", h.Id, new { Number = number, h.TotalAmountRon, issued.Header.CostAmountRon, ClosedNotes = closed, EInvoice = eStatus });
-        return new InvoiceState(h.Id, number, SalesInvoiceStatus.Validated, rowVersion, warnings);
+        // Emailul la validare (V5 3.2 pasul 6, V5.6): PDF-ul atasat facturii, mesajul in outbox-ul de email, trimis dupa commit.
+        var emailed = await sender.SendOnValidationAsync(h.Id, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Sales.Invoice", h.Id, new
+        {
+            Number = number, h.TotalAmountRon, issued.Header.CostAmountRon, ClosedNotes = closed, EInvoice = eStatus, Emailed = emailed is not null,
+        });
+        return new InvoiceState(h.Id, number, SalesInvoiceStatus.Validated, emailed?.RowVersion ?? rowVersion, warnings);
     }
 
     /// <summary>
