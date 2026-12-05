@@ -8,12 +8,17 @@ BEGIN
     -- Instantaneul lunar al performantei (02.04 A7 3.2, 4.1), pe seturi: numaratorii si numitorii pe furnizor, din livrarile programate (A3), NIR-uri si diferente (A4),
     -- facturi si potrivire (A5), cereri de oferta (A2) si confirmari (A3). Luna inghetata nu se recalculeaza (53801 la o recalculare ceruta explicit). O livrare
     -- scadenta intr-o luna inghetata si primita in luna data intra aici, ca livrare tarzie. Scorul si clasa le calculeaza aplicatia (SetScores).
+    -- Datele documentelor (scadenta, NIR, factura) sunt zile ale Romaniei; momentele trimiterii si confirmarii (SentAt, ConfirmedAt) sunt UTC. Luna se
+    -- compara cu momentele UTC prin capetele ei convertite din ora Romaniei (GTB Standard Time = Europe/Bucharest, cu ora de vara), iar termenul de livrare
+    -- numara zilele de la ziua Romaniei a trimiterii.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     DECLARE @From date = DATEFROMPARTS(YEAR(@Month), MONTH(@Month), 1);
     DECLARE @To date = EOMONTH(@From);
     DECLARE @Through date = CASE WHEN @Today < @To THEN @Today ELSE @To END;
+    DECLARE @FromUtc datetime2(3) = CAST(CAST(@From AS datetime2(3)) AT TIME ZONE N'GTB Standard Time' AT TIME ZONE N'UTC' AS datetime2(3));
+    DECLARE @EndUtc datetime2(3) = CAST(CAST(DATEADD(day, 1, @Through) AS datetime2(3)) AT TIME ZONE N'GTB Standard Time' AT TIME ZONE N'UTC' AS datetime2(3));
     IF EXISTS (SELECT 1 FROM purch.SupplierPerformanceMonth WHERE CompanyId = @CompanyId AND [Month] = @From AND IsFrozen = 1)
     BEGIN
         IF @Force = 1
@@ -94,16 +99,16 @@ BEGIN
     SELECT s.PartnerId, COUNT(*) AS RfqSent, SUM(CASE WHEN s.[Status] = 3 THEN 1 ELSE 0 END) AS RfqAnswered
     INTO #F
     FROM purch.RfqSupplier AS s JOIN purch.Rfq AS r ON r.Id = s.RfqId AND r.CompanyId = @CompanyId
-    WHERE s.SentAt >= @From AND s.SentAt < DATEADD(day, 1, CAST(@Through AS datetime2(3)))
+    WHERE s.SentAt >= @FromUtc AND s.SentAt < @EndUtc
     GROUP BY s.PartnerId;
 
     SELECT o.PartnerId, SUM(DATEDIFF(minute, o.SentAt, o.ConfirmedAt) / 1440.0) AS ConfirmDaysSum, COUNT(*) AS Confirmations
     INTO #C
     FROM purch.PurchaseOrder AS o
-    WHERE o.CompanyId = @CompanyId AND o.SentAt IS NOT NULL AND o.ConfirmedAt >= @From AND o.ConfirmedAt < DATEADD(day, 1, CAST(@Through AS datetime2(3)))
+    WHERE o.CompanyId = @CompanyId AND o.SentAt IS NOT NULL AND o.ConfirmedAt >= @FromUtc AND o.ConfirmedAt < @EndUtc
     GROUP BY o.PartnerId;
 
-    SELECT g.PartnerId, SUM(DATEDIFF(day, CAST(o.SentAt AS date), g.ReceiptDate) * gl.NetAmountRon) AS LeadTimeDaysWeighted, SUM(gl.NetAmountRon) AS LeadTimeValueRon
+    SELECT g.PartnerId, SUM(DATEDIFF(day, CAST(o.SentAt AT TIME ZONE N'UTC' AT TIME ZONE N'GTB Standard Time' AS date), g.ReceiptDate) * gl.NetAmountRon) AS LeadTimeDaysWeighted, SUM(gl.NetAmountRon) AS LeadTimeValueRon
     INTO #L
     FROM purch.GoodsReceipt AS g JOIN purch.GoodsReceiptLine AS gl ON gl.ReceiptId = g.Id
     CROSS APPLY (SELECT TOP (1) po.SentAt FROM core.DocumentLink AS k JOIN purch.PurchaseOrderLine AS pl ON pl.Id = k.SourceLineId JOIN purch.PurchaseOrder AS po ON po.Id = pl.OrderId

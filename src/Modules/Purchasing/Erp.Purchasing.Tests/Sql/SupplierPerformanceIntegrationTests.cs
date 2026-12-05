@@ -114,4 +114,36 @@ public sealed class SupplierPerformanceIntegrationTests : ReceiptTestBase, IClas
                    (SELECT LeadTimeDays FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @rejected)
             """, new { Database.CompanyId, accepted, rejected }));
     }
+    [Fact]
+    public async Task Sending_and_confirmation_moments_are_counted_in_the_romanian_month_and_the_lead_time_starts_on_the_romanian_day()
+    {
+        var warehouse = await NewWarehouse();
+        var supplier = await NewSupplier();
+        var (variant, uom) = await NewStockItem();
+        var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 10m, 10m));
+        var receipt = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, 10m)], null, null));
+        var draft = await Send(new GetGoodsReceipt(receipt.Single().Id));
+        var h = draft.Header;
+        await Send(new SaveGoodsReceipt(h.Id, null, h.PartnerId, h.DepotId, h.WarehouseId, h.ReceiptDate, null, SupplierDocKind.DeliveryNote, Unique("AV "), Today, null,
+            [CountedLine(draft.Lines[0], 10m)], h.RowVersion));
+        await Send(new ValidateGoodsReceipt(h.Id));
+
+        // Trimisa la 00:30 ora Romaniei pe 1 octombrie 2025 (30.09, 21:30 UTC, ora de vara), confirmata la 00:30 pe 1 noiembrie (31.10, 22:30 UTC, ora de iarna),
+        // receptionata pe 6 octombrie. In ziua UTC, confirmarea ar cadea in octombrie, iar termenul ar fi de 6 zile.
+        await Execute("""
+            UPDATE purch.PurchaseOrder SET SentAt = '2025-09-30T21:30:00', ConfirmedAt = '2025-10-31T22:30:00' WHERE Id = @order;
+            UPDATE purch.GoodsReceipt SET ReceiptDate = '2025-10-06' WHERE Id = @receipt;
+            """, new { order = order.Header.Id, receipt = h.Id });
+        foreach (var month in new[] { "2025-10-01", "2025-11-01" })
+        {
+            await Execute("EXEC purch.usp_SupplierPerformance_Build @CompanyId, @month, @today", new { Database.CompanyId, month, today = Today.ToDateTime(TimeOnly.MinValue) });
+        }
+
+        Assert.Equal((0, 5m), await Query<(int, decimal)>("""
+            SELECT Confirmations, LeadTimeDaysWeighted / NULLIF(LeadTimeValueRon, 0) FROM purch.SupplierPerformanceMonth
+            WHERE CompanyId = @CompanyId AND PartnerId = @supplier AND [Month] = '2025-10-01'
+            """, new { Database.CompanyId, supplier }));
+        Assert.Equal(1, await Query<int>("SELECT Confirmations FROM purch.SupplierPerformanceMonth WHERE CompanyId = @CompanyId AND PartnerId = @supplier AND [Month] = '2025-11-01'",
+            new { Database.CompanyId, supplier }));
+    }
 }
