@@ -73,18 +73,28 @@ jobs:
           path: artifacts/ERP-*-kit.zip
           retention-days: 7
 
-  # Integrare SQL (14.2): SQL Server 2022 in Testcontainers, collation server SQL_Latin1_General_CP1_CI_AS (TST-09).
-  # Un job pe proiect, in paralel (fiecare cu runner-ul si containerul lui): durata e a celui mai lent proiect, nu suma lor.
+  # Integrare SQL (14.2), pe doua servere (TST-09, TST-03):
+  #   - SQL Server 2022 (versiunea minima suportata) cu collation server SQL_Latin1_General_CP1_CI_AS, cum il are de obicei clientul;
+  #   - SQL Server 2025 CU11 cu SQL_Latin1_General_CP1_CS_AS si SQL Agent, ca serverul de dezvoltare (Valeria), ca greselile care apar doar acolo sa se vada in CI.
+  # Un job pe proiect si server, in paralel (fiecare cu runner-ul si containerul lui): durata e a celui mai lent job, nu suma lor.
   # In fiecare proiect baza ERP se construieste o singura data si se restaureaza pentru fiecare clasa (SqlServerTestServer).
   sql-integration:
-    name: sql-integration (${{ matrix.name }})
+    name: sql-integration (${{ matrix.part.name }}, ${{ matrix.server.name }})
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
+        server:
+          - name: SQL 2022 CI_AS
+            image: mcr.microsoft.com/mssql/server:2022-latest
+            collation: ''
+          - name: SQL 2025 CS_AS
+            image: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-22.04
+            collation: SQL_Latin1_General_CP1_CS_AS
         # Setup instaleaza baza de la zero in aproape fiecare test (asta testeaza), deci e cel mai lent: impartit pe clase in 3 joburi.
         # Ultimul ia tot ce nu e in primele doua (--filter-not-class), ca o clasa noua sa nu ramana netestata.
-        include:
+        part:
           - name: Setup 1 (actualizare, reluare)
             project: src/Setup/Erp.Setup.Tests/Erp.Setup.Tests.csproj
             filter: >-
@@ -121,6 +131,9 @@ jobs:
             project: src/Modules/Purchasing/Erp.Purchasing.Tests/Erp.Purchasing.Tests.csproj
           - name: Sales
             project: src/Modules/Sales/Erp.Sales.Tests/Erp.Sales.Tests.csproj
+    env:
+      ERP_TEST_SQL_IMAGE: ${{ matrix.server.image }}
+      ERP_TEST_SQL_COLLATION: ${{ matrix.server.collation }}
     steps:
       - uses: actions/checkout@v4
 
@@ -130,10 +143,10 @@ jobs:
 
       # Imaginea SQL Server se descarca in paralel cu compilarea.
       - name: Imaginea SQL Server
-        run: docker pull mcr.microsoft.com/mssql/server:2022-latest > /dev/null &
+        run: docker pull ${{ matrix.server.image }} > /dev/null &
 
       - name: Compilare
-        run: dotnet build ${{ matrix.project }} -c Release
+        run: dotnet build ${{ matrix.part.project }} -c Release
 
       - name: Teste de integrare SQL
-        run: dotnet test --project ${{ matrix.project }} -c Release --no-build --filter-trait "Category=Integration" ${{ matrix.filter }}
+        run: dotnet test --project ${{ matrix.part.project }} -c Release --no-build --filter-trait "Category=Integration" --timeout 45m ${{ matrix.part.filter }}
