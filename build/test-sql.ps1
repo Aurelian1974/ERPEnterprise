@@ -35,7 +35,7 @@ param(
     [string[]] $Project = @('Setup', 'Core', 'Auth', 'Finance', 'Inventory', 'Purchasing', 'Sales'),
 
     [ValidateRange(1, 16)]
-    [int] $Parallel = 4,
+    [int] $Parallel = 8,
 
     [ValidateSet('Debug', 'Release')]
     [string] $Configuration = 'Debug',

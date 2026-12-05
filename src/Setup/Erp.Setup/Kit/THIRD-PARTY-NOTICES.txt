@@ -13,6 +13,8 @@ Dapper                                                   Apache-2.0          htt
 dbup-sqlserver                                           MIT                 https://github.com/DbUp/DbUp
 Serilog, Serilog.Sinks.File, Serilog.Sinks.Console,
 Serilog.Formatting.Compact                               Apache-2.0          https://github.com/serilog/serilog
+OpenTelemetry (Extensions.Hosting, Exporter.OpenTelemetryProtocol,
+Instrumentation.AspNetCore, Instrumentation.Http)        Apache-2.0          https://github.com/open-telemetry/opentelemetry-dotnet
 Hangfire.Core, Hangfire.SqlServer                        LGPL-3.0            https://github.com/HangfireIO/Hangfire
 Newtonsoft.Json                                          MIT                 https://github.com/JamesNK/Newtonsoft.Json
 MediatR 12.5.0                                           Apache-2.0          https://github.com/jbogard/MediatR

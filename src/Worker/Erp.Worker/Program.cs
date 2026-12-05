@@ -34,6 +34,7 @@ var instance = builder.Configuration["Erp:Instance"] ?? throw new InvalidOperati
 builder.Services.AddWindowsService(options => options.ServiceName = $"ErpWorker-{instance}");
 
 var build = ErpBuildInfo.From(typeof(Program).Assembly);
+builder.AddErpTelemetry("Erp.Worker", build);
 var connectionString = InstallationConfiguration.ConnectionString(builder.Configuration, "Worker");
 
 builder.Services.AddSingleton(TimeProvider.System);

@@ -45,6 +45,7 @@ if (development && instanceDirectory is null && Erp.DevDatabase.Sync.DevDatabase
 #endif
 
 var build = ErpBuildInfo.From(typeof(Program).Assembly);
+builder.AddErpTelemetry("Erp.Host", build);
 var connectionString = InstallationConfiguration.ConnectionString(builder.Configuration, "Host");
 SqlConnection Connect() => new(connectionString);
 var schemaReader = new SchemaVersionReader(Connect);
