@@ -44,6 +44,10 @@ updates:
       time: "06:00"
       timezone: Europe/Bucharest
     open-pull-requests-limit: 5
+    ignore:
+      # typescript ramane pe 5.x cat timp openapi-typescript cere ^5.x si typescript-eslint <6.1.0; se scoate cand uneltele accepta versiunea noua.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       react:
         patterns: ["react", "react-dom", "@types/react*"]
