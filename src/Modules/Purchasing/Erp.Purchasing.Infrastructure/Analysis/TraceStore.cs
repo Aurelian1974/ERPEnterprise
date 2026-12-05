@@ -37,9 +37,18 @@ public sealed class PurchaseTraceStore(IDbSession session) : IPurchaseTraceStore
         int take, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<ExceptionLogRow>(Command("purch.usp_ExceptionLog_List", new
         {
-            CompanyId = companyId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue), ExceptionCode = code, ApprovedBy = approvedBy,
+            CompanyId = companyId, FromUtc = RomaniaMidnightUtc(from), ToUtc = RomaniaMidnightUtc(to.AddDays(1)), ExceptionCode = code, ApprovedBy = approvedBy,
             PartnerId = partnerId, Skip = skip, Take = take,
         }, ct)).ConfigureAwait(false)];
+
+    /// <summary>
+    /// Inceputul zilei Romaniei (Europe/Bucharest) ca moment UTC: OccurredAt e UTC, iar perioada ceruta e in zile locale
+    /// (altfel exceptiile dintre 00:00 si 02:00/03:00 ar cadea pe ziua anterioara).
+    /// </summary>
+    private static DateTime RomaniaMidnightUtc(DateOnly day) =>
+        TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), Romania);
+
+    private static readonly TimeZoneInfo Romania = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
 
     public Task WriteAsync(PurchaseExceptionDto exception, CancellationToken ct)
     {

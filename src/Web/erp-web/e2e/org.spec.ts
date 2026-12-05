@@ -23,11 +23,31 @@ async function choose(page: Page, fieldId: string, text: string, typed = text.sl
   await page.keyboard.type(typed, { delay: 30 });
   const focused = page.locator(`#${fieldId}_popup li.e-item-focus`);
   await expect(focused).toHaveCount(1);
-  await expect(focused).toContainText(text);
-  await page.keyboard.press('Enter');
+  await expect(focused).toContainText(typed);
+  if (((await focused.textContent()) ?? '').includes(text)) {
+    await page.keyboard.press('Enter');
+  } else {
+    // Mai multe elemente incep la fel (de exemplu „Factură …”): clic pe cel cautat din lista filtrata.
+    await page.locator(`#${fieldId}_popup li[role="option"]`).filter({ hasText: new RegExp(`^${text}$`) }).click();
+  }
   await expect(page.locator(`#${fieldId}`)).toHaveValue(text);
   // Lista inchisa complet inainte de urmatoarea: altfel inchiderea ei intarziata fura focusul listei deschise dupa ea.
   await expect(page.locator(`#${fieldId}_popup`)).toBeHidden();
+}
+
+/** Alege localitatea din nomenclatorul SIRUTA (lista cu cautare pe server): eticheta incepe cu numele, urmat de comuna si codul postal. */
+async function chooseCity(page: Page, name: string) {
+  await page.waitForLoadState('networkidle');
+  await page.locator('#f-city').locator('xpath=ancestor::span[contains(@class,"e-ddl")]').click();
+  const popup = page.locator('#f-city_popup');
+  await expect(popup).toBeVisible();
+  await expect(popup.locator('input.e-input-filter')).toBeFocused();
+  await page.keyboard.type(name, { delay: 30 });
+  const option = popup.locator('li[role="option"]', { hasText: new RegExp(`^${name}( ·|$)`) }).first();
+  await expect(option).toBeVisible();
+  await option.click();
+  await expect(popup).toBeHidden();
+  await expect(page.locator('#f-city')).toHaveValue(new RegExp(`^${name}( ·|$)`));
 }
 
 /** Un IBAN romanesc valid (mod 97), diferit la fiecare rulare. */
@@ -42,6 +62,8 @@ function newIban(): string {
 }
 
 test('administratorul creează un grup, o firmă cu cont bancar și o serie de facturi', async ({ page }) => {
+  // Fluxul cel mai lung al suitei (grup, firma, cont, serie, schimbarea firmei): ~30 s pe baza de dezvoltare.
+  test.setTimeout(90_000);
   const suffix = Date.now().toString(36).toUpperCase().slice(-5);
   await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
 
@@ -79,7 +101,7 @@ test('administratorul creează un grup, o firmă cu cont bancar și o serie de f
   await page.getByRole('button', { name: 'Salvează' }).click();
   await expect(page.locator('#f-countyCode-error')).toHaveText('Alegeți județul.');
   await choose(page, 'f-countyCode', 'București');
-  await page.locator('#f-city').fill('Sector 1');
+  await chooseCity(page, 'Sectorul 1');
   await page.getByRole('button', { name: 'Salvează' }).click();
   await expect(page.locator('#f-fiscalCode-error')).toContainText('CUI');
   await expect(page.locator('.e-toast.e-toast-danger').last()).toBeVisible();
@@ -92,14 +114,14 @@ test('administratorul creează un grup, o firmă cu cont bancar și o serie de f
   await expect(page.locator('#f-shareCapital')).toHaveValue('200,00');
 
   // UI-18: editarea din Date generale supravietuieste schimbarii tab-ului.
-  await page.locator('#f-city').fill('Sector 2');
+  await chooseCity(page, 'Sectorul 2');
   await page.getByRole('tab', { name: 'Conturi bancare' }).click();
   await page.getByRole('tab', { name: 'Date generale' }).click();
-  await expect(page.locator('#f-city')).toHaveValue('Sector 2');
+  await expect(page.locator('#f-city')).toHaveValue(/^Sectorul 2( ·|$)/);
   // Tastatura tab-urilor (WAI-ARIA): sageata dreapta trece la tab-ul urmator si il activeaza.
   await page.getByRole('tab', { name: 'Date generale' }).press('ArrowRight');
-  await expect(page.getByRole('tab', { name: 'Conturi bancare' })).toBeFocused();
-  await expect(page.getByRole('tab', { name: 'Conturi bancare' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Structură juridică' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Structură juridică' })).toHaveAttribute('aria-selected', 'true');
   // Plecarea cu modificari nesalvate cere confirmare; „Rămân” pastreaza fisa si editarea.
   await page.getByRole('button', { name: '+ Grup' }).click();
   const unsaved = page.getByRole('dialog', { name: 'Aveți modificări nesalvate' });
@@ -108,10 +130,10 @@ test('administratorul creează un grup, o firmă cu cont bancar și o serie de f
   await expect(unsaved).toBeHidden();
   await expect(page).toHaveURL(/nod=c-\d+/);
   await page.getByRole('tab', { name: 'Date generale' }).click();
-  await expect(page.locator('#f-city')).toHaveValue('Sector 2');
+  await expect(page.locator('#f-city')).toHaveValue(/^Sectorul 2( ·|$)/);
   // „Anulează” readuce valorile salvate, deci fisa nu mai are modificari.
   await page.getByRole('button', { name: 'Anulează' }).click();
-  await expect(page.locator('#f-city')).toHaveValue('Sector 1');
+  await expect(page.locator('#f-city')).toHaveValue(/^Sectorul 1( ·|$)/);
 
   // Cont bancar implicit
   await page.getByRole('tab', { name: 'Conturi bancare' }).click();
@@ -127,7 +149,7 @@ test('administratorul creează un grup, o firmă cu cont bancar și o serie de f
   await page.getByRole('link', { name: /Configurare › Serii/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Configurare' })).toBeVisible();
   await page.getByRole('button', { name: '+ Serie nouă' }).click();
-  await choose(page, 'f-documentTypeCode', 'Factură fiscală');
+  await choose(page, 'f-documentTypeCode', 'Factură fiscală', 'Factur');
   await page.locator('#f-prefix').fill(`E${suffix}`);
   await expect(page.locator('.example')).toContainText(`E${suffix}-${new Date().getFullYear()}-000001`);
   await page.getByRole('button', { name: 'Salvează' }).click();

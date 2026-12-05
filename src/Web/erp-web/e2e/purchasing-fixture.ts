@@ -1,0 +1,114 @@
+import { expect, type Page } from '@playwright/test';
+import { newFiscalCode } from './helpers';
+
+/** Firma pe care lucreaza testele Achizitiilor (prima firma a bazei de dezvoltare). */
+export const company = 1;
+
+/** Datele unui test de Achizitii, create prin API cu sesiunea paginii: nu depind de datele demonstrative ale bazei de dezvoltare. */
+export interface PurchasingData {
+  readonly supplier: { readonly id: number; readonly fiscalCode: string };
+  readonly warehouse: number;
+  readonly variant: number;
+  readonly itemCode: string;
+}
+
+/** Antetele cererilor API: tokenul antiforgery si firma. */
+export async function apiHeaders(page: Page): Promise<Record<string, string>> {
+  await page.request.get('/api/antiforgery');
+  const token = (await page.context().cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value ?? '';
+  return { 'X-XSRF-TOKEN': decodeURIComponent(token), 'X-Company-Id': String(company) };
+}
+
+/** Gestiunea depozit „E2E-ACH” a firmei (activa, evaluata la cost, in prima locatie activa), creata la prima rulare. */
+async function warehouse(page: Page, headers: Record<string, string>): Promise<number> {
+  const code = 'E2E-ACH';
+  const found = await page.request.get(`/api/inventory/warehouses?Search=${code}`, { headers });
+  expect(found.ok(), await found.text()).toBeTruthy();
+  const page1 = (await found.json()) as { warehouses: { id: number; code: string }[]; lookups: { locations: { id: number }[] } };
+  const existing = page1.warehouses.find((w) => w.code === code);
+  if (existing !== undefined) {
+    return existing.id;
+  }
+  const location = page1.lookups.locations[0]?.id ?? null;
+  const created = await page.request.post('/api/inventory/warehouses', {
+    headers,
+    data: { id: null, code, name: 'Depozit E2E Achiziții', locationId: location, kind: 1, valuationBasis: 1, retailPriceListId: null, thirdPartyId: null,
+      negativeStockPolicy: null, defaultCostCenterId: null, deliveryOrderMode: 0, returnWarehouseId: null, purpose: 1, rowVersion: null },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  return ((await created.json()) as { id: number }).id;
+}
+
+/** Seriile implicite ale documentelor de Achizitii pe anul curent (NIR, factura de furnizor, retur), create daca lipsesc. */
+async function series(page: Page, headers: Record<string, string>) {
+  const year = Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' }).slice(0, 4));
+  const listed = await page.request.get(`/api/core/companies/${company}/number-series?year=${year}`, { headers });
+  expect(listed.ok(), await listed.text()).toBeTruthy();
+  const existing = (await listed.json()) as { documentTypeCode: string; branchId: number | null; isDefault: boolean; closedAt: string | null }[];
+  const needed = [['Purchasing.GoodsReceipt', 'E2ENIR', false], ['Purchasing.SupplierInvoice', 'E2EFF', false], ['Purchasing.SupplierReturn', 'E2ERT', true]] as const;
+  for (const [documentTypeCode, prefix, isFiscal] of needed) {
+    if (existing.some((s) => s.documentTypeCode === documentTypeCode && s.branchId === null && s.isDefault && s.closedAt === null)) {
+      continue;
+    }
+    const created = await page.request.post(`/api/core/companies/${company}/number-series`, {
+      headers,
+      data: { id: null, companyId: company, branchId: null, documentTypeCode, prefix, year, nextNumber: 1, padding: 6, isFiscal, isDefault: true, autoRollover: true,
+        rowVersion: null },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+  }
+}
+
+/** Un furnizor nou (persoana juridica platitoare de TVA) si un articol stocabil nou (setul de UM 1, cota 1), plus gestiunea si seriile E2E. */
+export async function purchasingData(page: Page): Promise<PurchasingData> {
+  const headers = await apiHeaders(page);
+  await series(page, headers);
+  const stamp = Date.now().toString(36).toUpperCase();
+  const fiscalCode = newFiscalCode();
+  const partner = await page.request.post('/api/core/partners', {
+    headers,
+    data: { id: null, code: null, name: `Furnizor E2E ${stamp} SRL`, partnerType: 1, fiscalCode, isCustomer: false, isSupplier: true, partnerGroupId: null,
+      vatPayer: true, vatOnCollection: false, anafInactive: false, tradeRegisterNo: null, address: 'Str. Fabricii 2', city: 'Cluj-Napoca', countyCode: 'CJ',
+      countryCode: 'RO', postalCode: null, phone: null, email: null, intraGroupCompanyId: null, isActive: true, rowVersion: null },
+  });
+  expect(partner.ok(), await partner.text()).toBeTruthy();
+  const supplierId = ((await partner.json()) as { id: number }).id;
+
+  const item = await page.request.post('/api/core/items', {
+    headers,
+    data: { id: null, code: null, name: `Lanternă E2E ${stamp}`, itemType: 1, uomSetId: 1, defaultVatRateId: 1, itemGroupId: null, pricePrecision: null,
+      quantityPrecision: null, isStockable: true, cnCode: null, depositItemId: null, netWeightKg: null, grossWeightKg: null, volumeM3: null, isActive: true, rowVersion: null },
+  });
+  expect(item.ok(), await item.text()).toBeTruthy();
+  const itemId = ((await item.json()) as { id: number }).id;
+  const detail = await page.request.get(`/api/core/items/${itemId}`, { headers });
+  expect(detail.ok(), await detail.text()).toBeTruthy();
+  const itemCode = ((await detail.json()) as { code: string }).code;
+  const variants = await page.request.get(`/api/core/items/${itemId}/variants`, { headers });
+  expect(variants.ok(), await variants.text()).toBeTruthy();
+  const variant = ((await variants.json()) as { variants: { id: number }[] }).variants[0]?.id ?? 0;
+
+  return { supplier: { id: supplierId, fiscalCode }, warehouse: await warehouse(page, headers), variant, itemCode };
+}
+
+/** Un NIR manual validat, prin API; intoarce Id-ul si liniile (UM-ul, valoarea si TVA-ul in lei). */
+export async function validatedReceipt(page: Page, data: PurchasingData, qty: number, price: number) {
+  const headers = await apiHeaders(page);
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
+  const created = await page.request.post('/api/purchasing/receipts', {
+    headers,
+    data: {
+      id: null, transactionTypeId: null, partnerId: data.supplier.id, depotId: null, warehouseId: data.warehouse, receiptDate: today, currencyCode: 'RON', docKind: 1,
+      supplierDocNo: `E2E ${Date.now()}`, supplierDocDate: today, notes: null, rowVersion: null,
+      lines: [{ id: null, itemVariantId: data.variant, uomId: null, countedQty: qty, refusedQty: null, unitPrice: price, discountPct: null, vatRateId: null, costCenterId: null,
+        projectId: null, closeSourceRemainder: false, overToleranceReason: null, notes: null, tracking: null }],
+    },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id } = (await created.json()) as { id: number };
+  const validated = await page.request.post(`/api/purchasing/receipts/${id}/validate`, { headers });
+  expect(validated.ok(), await validated.text()).toBeTruthy();
+  const detail = await page.request.get(`/api/purchasing/receipts/${id}`, { headers });
+  const lines = ((await detail.json()) as { lines: { uomId: number; netAmountRon: number; vatAmountRon: number }[] }).lines;
+  return { id, lines };
+}

@@ -29,6 +29,27 @@ public sealed class InvoiceMatchingIntegrationTests : ReceiptTestBase, IClassFix
 
     private static InvoiceHeaderInput Header(string number, int? costCenter = null) => new(number, Today, null, null, 4, null, null, null, costCenter, null, null);
 
+    /// <summary>
+    /// Perioada jurnalului e in zile ale Romaniei, iar OccurredAt e UTC: o exceptie de la 00:30 ora Romaniei (ziua anterioara in UTC) apartine zilei locale,
+    /// nu celei dinainte; inainte de corectie testul FA 9921 pica intre 00:00 si 02:00/03:00.
+    /// </summary>
+    [Fact]
+    public async Task The_exception_log_period_is_in_Romanian_days_not_UTC_days()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+        var day = new DateOnly(2026, 7, 15);
+        var occurredUtc = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(0, 30)), zone);
+        Assert.Equal(day.AddDays(-1), DateOnly.FromDateTime(occurredUtc));
+        var reason = Unique("TZ ");
+        await Execute("""
+            INSERT INTO purch.ExceptionLog (CompanyId, OccurredAt, ExceptionCode, DocType, DocId, RequestedBy, ApprovedBy, Reason)
+            VALUES (@CompanyId, @OccurredUtc, 'TZ_TEST', 'Purchasing.GoodsReceipt', 0, @AdminId, @AdminId, @Reason);
+            """, new { Database.CompanyId, OccurredUtc = occurredUtc, Database.AdminId, Reason = reason });
+
+        Assert.Contains(await Send(new ListExceptionLog(day, day, "TZ_TEST")), e => e.Reason == reason);
+        Assert.DoesNotContain(await Send(new ListExceptionLog(day.AddDays(-1), day.AddDays(-1), "TZ_TEST")), e => e.Reason == reason);
+    }
+
     private async Task<GoodsReceiptDetail> ValidatedReceipt(int supplier, int warehouse, int variant, int uom, decimal qty, decimal price)
     {
         var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, qty, price));

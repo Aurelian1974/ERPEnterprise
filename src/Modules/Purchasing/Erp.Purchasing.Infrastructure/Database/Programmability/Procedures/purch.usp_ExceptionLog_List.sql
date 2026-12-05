@@ -1,7 +1,7 @@
 CREATE OR ALTER PROCEDURE purch.usp_ExceptionLog_List
     @CompanyId     int,
-    @From          date,
-    @To            date,
+    @FromUtc       datetime2(3),
+    @ToUtc         datetime2(3),
     @ExceptionCode varchar(40) = NULL,
     @ApprovedBy    int = NULL,
     @PartnerId     int = NULL,
@@ -10,6 +10,7 @@ CREATE OR ALTER PROCEDURE purch.usp_ExceptionLog_List
 AS
 BEGIN
     -- Jurnalul de exceptii pe perioada (02.04 A7 4.4), filtrat pe tip, aprobator si furnizor, cu numarul documentului; paginat (SP-11).
+    -- Perioada vine ca interval UTC [@FromUtc, @ToUtc): zilele Romaniei convertite de aplicatie (OccurredAt e UTC).
     SET NOCOUNT ON;
 
     SELECT e.Id, e.OccurredAt, e.ExceptionCode, e.DocType, e.DocId, e.DocLineId,
@@ -24,7 +25,7 @@ BEGIN
     LEFT JOIN purch.GoodsReceipt AS gr ON e.DocType = 'Purchasing.GoodsReceipt' AND gr.Id = e.DocId
     LEFT JOIN purch.SupplierInvoice AS si ON e.DocType IN ('Purchasing.SupplierInvoice', 'Purchasing.SupplierCreditNote') AND si.Id = e.DocId
     LEFT JOIN purch.SupplierReturn AS st ON e.DocType = 'Purchasing.SupplierReturn' AND st.Id = e.DocId
-    WHERE e.CompanyId = @CompanyId AND e.OccurredAt >= @From AND e.OccurredAt < DATEADD(day, 1, CAST(@To AS datetime2(3)))
+    WHERE e.CompanyId = @CompanyId AND e.OccurredAt >= @FromUtc AND e.OccurredAt < @ToUtc
       AND (@ExceptionCode IS NULL OR e.ExceptionCode = @ExceptionCode) AND (@ApprovedBy IS NULL OR e.ApprovedBy = @ApprovedBy)
       AND (@PartnerId IS NULL OR e.PartnerId = @PartnerId)
     ORDER BY e.OccurredAt DESC, e.Id DESC
