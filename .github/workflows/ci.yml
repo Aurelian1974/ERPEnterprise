@@ -27,16 +27,16 @@ jobs:
   installer:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # tagurile pentru MIG-02 si minUpgradeFrom
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
       # Interfata React se construieste in kit (07, ST2/ST3); licenta Syncfusion din secretul depozitului (ST4).
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -73,7 +73,7 @@ jobs:
           $env:ERP_TEST_KIT_PUBLIC_KEY = Resolve-Path 'artifacts/kit-signing-test/kit-test-public.pem'
           dotnet test --solution Erp.slnx -c Release --no-build --filter-not-trait "Category=Integration"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: kit-de-test
           path: artifacts/ERP-*-kit.zip
@@ -141,9 +141,9 @@ jobs:
       ERP_TEST_SQL_IMAGE: ${{ matrix.server.image }}
       ERP_TEST_SQL_COLLATION: ${{ matrix.server.collation }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
