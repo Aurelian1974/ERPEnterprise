@@ -214,7 +214,7 @@ Planificare (F5.3)
 - [x] `Fin` 1.4 Prognoză vs realizat: abaterile până la client, furnizor și document (06.12.2026: vederea „Prognoză vs realizat” în ecranul Prognoză cash-flow, cu lista instantaneelor; clic pe o abatere deschide documentele reale ale celulei, grupate pe parteneri, cu link la documentul de casă sau la contul bancar al liniei de extras; `GetCashFlowActualDocuments`, `fin.usp_CashFlow_ActualDocuments`)
 
 Decontări
-- [ ] `Fin` 1.5 Scadențar: calendar, export Excel, „Trimite în propunere de plată”
+- [x] `Fin` 1.5 Scadențar: calendar, export Excel, „Trimite în propunere de plată” (06.12.2026: vederea Calendar (luni–duminică, net și număr pe zi); `ExportDueSchedule` → `GET /due-schedule/export` cu partidele scadente și restantele; `BuildPaymentProposal.OpenItemIds` pentru propunerea din partidele alese, cu navigare la propunere)
 - [ ] `Fin` 1.6 Alocare: propuneri pe combinații de facturi (cel mult 5)
 - [ ] `Fin` 1.7 Potrivirea liniilor de extras pe facturi și validarea automată (`AutoValidateLevel = 2`; F2-A21)
 - [ ] `Fin` 1.8 Potrivirea încasării unui efect comercial din extras; borderoul de depunere
@@ -275,6 +275,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - P1.2: categoriile de cash-flow rămân doar citire (fără endpoint de salvare, deci fără subcategorii noi); `schema.d.ts` s-a completat manual, fiindcă `npm run api` cere Host pornit pe baza de dezvoltare.
 - P1.3: categoria de cash-flow se poate schimba și la tipurile livrate (seed-ul o setează doar când e goală); un tip cu sensul „ambele” acceptă numai categoria „ambele”; `SaveOperationType` păstrează compatibilitatea cu parametrul `CashFlowCategoryId` opțional, dar ecranul îl trimite întotdeauna.
 - P1.4: prognoza nu se păstrează pe partener în instantaneu (`CashFlowSnapshotLine` are categorie, nu partener), deci detalierea pe client/furnizor arată realizatul din celulă, grupat pe parteneri, nu prognoza pe partener; linia de extras duce la ecranul contului bancar (nu există pagină per linie).
+- P1.5: „Trimite în propunere de plată” cere dreptul `Fin.PaymentProposal.Create` și creează o ciornă cu data plății azi și scadența până la cea mai îndepărtată partidă aleasă; partidele deja cuprinse în altă propunere sunt refuzate cu mesaj, nu ignorate în tăcere. Exportul parcurge zilele cu partide (cel mult 93 de zile × 2 roluri).
 - Testele SQL de integrare nu rulează (Docker oprit pe această mașină); se raportează ca neverificate, nu ca trecute.
 
 ### 12.4 Nivel B · Vânzări

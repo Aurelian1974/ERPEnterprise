@@ -387,6 +387,10 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         var payables = await Send(new GetDueItems(PartnerRole.Supplier, from.AddDays(2)));
         Assert.Equal(("300.00", false), (Assert.Single(payables, i => i.OpenItemId == supplierInvoice).OpenAmount, payables[0].IsBlockedForPayment));
 
+        var export = await Send(new ExportDueSchedule(from, from.AddDays(6)));
+        Assert.EndsWith(".xlsx", export.FileName);
+        Assert.NotEmpty(export.Content);
+
         var tooLong = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new GetDueSchedule(from, from.AddDays(200))));
         Assert.Contains("to", tooLong.Errors.Keys);
     }

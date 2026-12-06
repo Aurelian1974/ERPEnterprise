@@ -122,6 +122,66 @@ internal sealed class GetDueScheduleHandler(ISettlementStore store, ICurrentCont
     }
 }
 
+/// <summary>Coloanele exportului scadentarului (f3-04): o partida scadenta pe rand, incasari si plati, cu restantele.</summary>
+internal static class DueScheduleSheet
+{
+    public const string SheetName = "Scadențar";
+
+    public static readonly IReadOnlyList<SpreadsheetColumn> Columns =
+    [
+        new("due", "Scadență", true, "16.11.2026"), new("role", "Tip", true, "Plată"), new("partner", "Partener", true, "Furnizor SRL"),
+        new("document", "Document", true, "FF-1001"), new("documentDate", "Data documentului", true, "01.11.2026"), new("currency", "Monedă", true, "RON"),
+        new("open", "Rest de plată", true, "1190.00"), new("openRon", "Rest în lei", true, "1190.00"), new("notes", "Observații", false, "litigiu"),
+    ];
+}
+
+/// <summary>
+/// Exportul in Excel al scadentarului (F3 10; macheta f3-04): partidele scadente din interval, incasari si plati, plus restantele (cele dinaintea
+/// primei zile). Intervalul are cel mult 92 de zile, ca scadentarul.
+/// </summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.PartnerBalanceView)]
+public sealed record ExportDueSchedule(DateOnly? From = null, DateOnly? To = null) : IQuery<DownloadedFile>;
+
+internal sealed class ExportDueScheduleHandler(ISettlementStore store, ISpreadsheetFiles files, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<ExportDueSchedule, DownloadedFile>
+{
+    public async Task<DownloadedFile> Handle(ExportDueSchedule request, CancellationToken cancellationToken)
+    {
+        var from = request.From ?? BusinessDay.Today(time);
+        var to = request.To ?? from.AddDays(13);
+        if (to < from || to.DayNumber - from.DayNumber > 92)
+        {
+            throw SettlementErrors.Invalid("to", "Intervalul scadențarului are cel mult 92 de zile.");
+        }
+
+        var days = await store.DueScheduleAsync(context.CompanyId, from, to, cancellationToken).ConfigureAwait(false);
+        var rows = new List<IReadOnlyList<string?>>();
+        foreach (var day in days)
+        {
+            foreach (var role in new[] { PartnerRole.Customer, PartnerRole.Supplier })
+            {
+                if ((role == PartnerRole.Customer ? day.ReceivableCount : day.PayableCount) == 0)
+                {
+                    continue;
+                }
+
+                var items = await store.DueItemsAsync(context.CompanyId, role, day.Day ?? from, day.Day is null ? from : null, cancellationToken).ConfigureAwait(false);
+                rows.AddRange(items.Select(i => (IReadOnlyList<string?>)
+                [
+                    i.DueDate.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), role == PartnerRole.Customer ? "Încasare" : "Plată", i.PartnerName,
+                    i.DocumentNo, i.DocumentDate.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), i.CurrencyCode, i.OpenAmount, i.OpenRon,
+                    string.Join(", ", new[] { i.IsDisputed ? "litigiu" : null, i.IsBlockedForPayment ? "blocată la plată" : null, i.PartnerBlocked ? "partener blocat" : null,
+                        i.AnafInactive ? "inactiv ANAF" : null }.Where(n => n is not null)),
+                ]));
+            }
+        }
+
+        return new DownloadedFile($"Scadențar {from:yyyy-MM-dd} - {to:yyyy-MM-dd}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            files.Write(DueScheduleSheet.SheetName, DueScheduleSheet.Columns, rows, []));
+    }
+}
+
 /// <summary>Partidele scadente intr-o zi sau restante (Overdue, inainte de Day), pe rol (detaliul zilei din f3-04).</summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.PartnerBalanceView)]

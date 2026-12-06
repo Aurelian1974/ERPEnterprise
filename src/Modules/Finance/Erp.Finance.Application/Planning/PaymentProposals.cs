@@ -188,7 +188,7 @@ internal sealed class GetPaymentProposalHandler(IPaymentProposalStore store, ICu
 [Audited("Fin.PaymentProposal.Build")]
 public sealed record BuildPaymentProposal(string? Name, DateOnly PlannedPaymentDate, DateOnly DueDateUntil, int DefaultTreasuryAccountId,
     IReadOnlyList<int>? PartnerIds = null, IReadOnlyList<string>? Currencies = null, byte? MaxPriority = null, string? MinAmountRon = null,
-    bool LimitToAvailableFunds = false) : ICommand<FinanceSaved>;
+    bool LimitToAvailableFunds = false, IReadOnlyList<long>? OpenItemIds = null) : ICommand<FinanceSaved>;
 
 internal sealed class BuildPaymentProposalValidator : AbstractValidator<BuildPaymentProposal>
 {
@@ -215,6 +215,17 @@ internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, I
 
         var candidates = await store.CandidatesAsync(context.CompanyId, request.DueDateUntil, request.PartnerIds is { Count: > 0 } ? request.PartnerIds : null,
             request.Currencies is { Count: > 0 } ? request.Currencies : null, request.MaxPriority, null, cancellationToken).ConfigureAwait(false);
+        if (request.OpenItemIds is { Count: > 0 })
+        {
+            // „Trimite in propunere de plata” din Scadentar: numai partidele alese; cele deja cuprinse in alta propunere nu mai sunt candidate.
+            var chosen = request.OpenItemIds.ToHashSet();
+            candidates = candidates.Where(c => chosen.Contains(c.OpenItemId)).ToList();
+            if (candidates.Count == 0)
+            {
+                throw SettlementErrors.Invalid("openItemIds", "Partidele alese nu mai pot intra într-o propunere: sunt deja în altă propunere sau nu mai sunt de plată.");
+            }
+        }
+
         var minRon = Money.ParseOptional(request.MinAmountRon) ?? 0;
         var perUnit = new Dictionary<string, decimal>(StringComparer.Ordinal) { ["RON"] = 1m };
         async Task<decimal> Rate(string currency)

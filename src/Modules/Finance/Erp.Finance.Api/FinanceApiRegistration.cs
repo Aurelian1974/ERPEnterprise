@@ -691,6 +691,8 @@ public static class FinanceApiRegistration
             .WithName("ChangeCommercialPaperStatus").Saves();
         finance.MapGet("/due-schedule", (DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) => sender.Send(new GetDueSchedule(from, to), ct))
             .WithName("GetDueSchedule").Produces<DueScheduleDto>().Problems();
+        finance.MapGet("/due-schedule/export", (DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) => sender.Send(new ExportDueSchedule(from, to), ct))
+            .WithName("ExportDueSchedule").Produces<DownloadedFile>().Problems();
         finance.MapGet("/due-schedule/items", (PartnerRole role, DateOnly day, bool? overdue, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetDueItems(role, day, overdue ?? false), ct))
             .WithName("GetDueItems").Produces<IReadOnlyList<DueItemDto>>().Problems();

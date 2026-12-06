@@ -63,6 +63,11 @@ public sealed class PaymentProposalIntegrationTests : BankTestBase, IClassFixtur
         Assert.Equal("Fonduri insuficiente", limitedDetail.Lines[1].RejectReason);
         await As(author, new DeletePaymentProposal(limited.Id, limited.RowVersion));
 
+        // Din Scadentar se trimit numai partidele alese („Trimite in propunere de plata”).
+        var chosen = await As(author, new BuildPaymentProposal("Alese", today, today, account, [supplier], OpenItemIds: [second]));
+        Assert.Equal([second], (await As(author, new GetPaymentProposal(chosen.Id))).Lines.Select(l => l.OpenItemId));
+        await As(author, new DeletePaymentProposal(chosen.Id, chosen.RowVersion));
+
         // A1: litigiul si blocarea se exclud; A2: o factura nu intra in doua propuneri active.
         var proposal = await As(author, new BuildPaymentProposal("Plati luna", today, today, account, [supplier]));
         var detail = await As(author, new GetPaymentProposal(proposal.Id));

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useOutletContext } from 'react-router';
+import { Link, useNavigate, useOutletContext } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
@@ -12,8 +12,11 @@ import { useBankAccounts } from './bankApi';
 import { formatAmount } from './cashApi';
 import { eInvoiceLabel, Role, type DueItem } from './settlementApi';
 import { LoadError } from '../components/LoadError';
+import { downloadFile } from '../api/download';
+import { useNotifier } from '../components/Notifier';
 
 type Range = 14 | 28;
+type View = 'list' | 'calendar';
 /** Ziua selectata: data ISO sau „overdue” (restantele). */
 type Selected = string | 'overdue';
 
@@ -32,6 +35,23 @@ export function addDays(iso: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
+/** Saptamanile (luni–duminica) care acopera zilele scadentarului: fiecare zi are datele ei din program sau null; zilele din afara intervalului raman goale. */
+export function calendarWeeks<T extends { readonly day: string | null }>(from: string, to: string, days: readonly T[]): { readonly date: string; readonly inRange: boolean; readonly data: T | null }[][] {
+  const byDay = new Map(days.filter((d) => d.day !== null).map((d) => [d.day as string, d]));
+  const [y = 0, m = 1, d = 1] = from.split('-').map(Number);
+  const weekday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  const start = addDays(from, -weekday);
+  const weeks: { date: string; inRange: boolean; data: T | null }[][] = [];
+  for (let cursor = start; cursor <= to; cursor = addDays(cursor, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(cursor, i);
+      return { date, inRange: date >= from && date <= to, data: byDay.get(date) ?? null };
+    }));
+  }
+
+  return weeks;
+}
+
 /**
  * Decontări › Scadențar (02.02, F3 10; macheta f3-04): încasările și plățile scadente pe zile, cu restantele și netul; detaliul zilei pe
  * încasări sau plăți, cu observațiile (litigiu, blocare, e-Factura, ANAF); din plățile alese se creează ordine de plată ciornă (F2 „Din
@@ -39,6 +59,9 @@ export function addDays(iso: string, days: number): string {
  */
 export function DueSchedulePage() {
   const user = useOutletContext<CurrentUser>();
+  const { notify } = useNotifier();
+  const [view, setView] = useState<View>('list');
+  const [exportError, setExportError] = useState<string | undefined>();
   const [range, setRange] = useState<Range>(14);
   const from = isoToday();
   const to = addDays(from, range - 1);
@@ -49,6 +72,15 @@ export function DueSchedulePage() {
   });
   const [selected, setSelected] = useState<Selected | undefined>();
   const days = schedule.data?.days ?? [];
+  const exportExcel = async () => {
+    setExportError(undefined);
+    try {
+      await downloadFile('/api/finance/due-schedule/export', { from, to }, 'Scadențar.xlsx');
+      notify(t('due.exported'));
+    } catch (e) {
+      setExportError(e instanceof ApiError ? e.message : t('common.notSaved'));
+    }
+  };
 
   return (
     <div className="page wide">
@@ -58,7 +90,9 @@ export function DueSchedulePage() {
           <h1>{t('due.title')}</h1>
           <div className="sub2">{t('due.subtitle')}</div>
         </div>
+        <div className="actions"><button type="button" className="btn ghost" onClick={() => void exportExcel()}>{t('due.export')}</button></div>
       </div>
+      <ErrorBanner message={exportError} />
       <div className="split cash-document">
         <section className="card" aria-label={t('due.title')}>
           <div className="chips-row" role="group" aria-label={t('due.range')}>
@@ -67,8 +101,36 @@ export function DueSchedulePage() {
                 {t(r === 14 ? 'due.range2' : 'due.range4')}</button>
             ))}
           </div>
+          <div className="chips-row" role="group" aria-label={t('due.view')}>
+            {(['list', 'calendar'] as const).map((v) => (
+              <button key={v} type="button" className={view === v ? 'chip on' : 'chip'} aria-pressed={view === v} onClick={() => setView(v)}>{t(v === 'list' ? 'due.view.list' : 'due.view.calendar')}</button>
+            ))}
+          </div>
           {schedule.isError && <LoadError message={schedule.error.message} onRetry={() => void schedule.refetch()} />}
-          {schedule.data !== undefined && days.length === 0 ? <p className="muted">{t('due.empty')}</p> : (
+          {schedule.data !== undefined && days.length === 0 ? <p className="muted">{t('due.empty')}</p> : view === 'calendar' ? (
+            <table className="partner-list due-calendar" aria-busy={schedule.isFetching}>
+              <thead><tr>{(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((d) => <th key={d} scope="col">{t(`due.wd.${d}` as TextKey)}</th>)}</tr></thead>
+              <tbody>
+                {calendarWeeks(from, to, days).map((week) => (
+                  <tr key={week[0]?.date}>
+                    {week.map((cell) => {
+                      const net = cell.data === null ? 0 : Number(cell.data.receivableRon) - Number(cell.data.payableRon);
+                      return (
+                        <td key={cell.date} className={cell.inRange ? (selected === cell.date ? 'clickable picked' : 'clickable') : 'muted'}>
+                          <button type="button" className="row-link" disabled={!cell.inRange || cell.data === null} onClick={() => setSelected(cell.date)}
+                            aria-label={dayLabel(cell.date)}>
+                            <div className="strong">{cell.date.slice(8, 10)}.{cell.date.slice(5, 7)}</div>
+                            {cell.data !== null && <div className={net < 0 ? 'small neg' : 'small pos'}>{net > 0 ? '+' : ''}{formatAmount(net.toFixed(2))}</div>}
+                            {cell.data !== null && <div className="muted small">{cell.data.receivableCount} / {cell.data.payableCount}</div>}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
             <table className="partner-list cash-list" aria-busy={schedule.isFetching}>
               <thead>
                 <tr>
@@ -99,14 +161,16 @@ export function DueSchedulePage() {
         </section>
         <aside className="card cash-side">
           {selected === undefined ? <p className="muted">{t('due.pick')}</p>
-            : <DayDetail key={selected} selected={selected} from={from} canCreate={user.permissions.includes('Fin.PaymentOrder.Create')} />}
+            : <DayDetail key={selected} selected={selected} from={from} canCreate={user.permissions.includes('Fin.PaymentOrder.Create')}
+              canPropose={user.permissions.includes('Fin.PaymentProposal.Create')} />}
         </aside>
       </div>
     </div>
   );
 }
 
-function DayDetail({ selected, from, canCreate }: { readonly selected: Selected; readonly from: string; readonly canCreate: boolean }) {
+function DayDetail({ selected, from, canCreate, canPropose }: { readonly selected: Selected; readonly from: string; readonly canCreate: boolean; readonly canPropose: boolean }) {
+  const navigate = useNavigate();
   const [role, setRole] = useState<number>(Role.Supplier);
   const overdue = selected === 'overdue';
   const day = overdue ? from : selected;
@@ -137,6 +201,19 @@ function DayDetail({ selected, from, canCreate }: { readonly selected: Selected;
       const ids = unwrap(await api.POST('/api/finance/payment-orders/from-invoices', { body: { treasuryAccountId: target, openItemIds: chosen.map((i) => i.openItemId) } }));
       setCreated(ids.length);
       setPicked(new Set());
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+    }
+  };
+
+  const propose = async () => {
+    setError(undefined);
+    const target = account ?? accounts.data?.[0]?.id;
+    if (target === undefined) return;
+    try {
+      const built = unwrap(await api.POST('/api/finance/payment-proposals', { body: { name: null, plannedPaymentDate: isoToday(), dueDateUntil: chosen.reduce((max, i) => (i.dueDate > max ? i.dueDate : max), from),
+        defaultTreasuryAccountId: target, limitToAvailableFunds: false, openItemIds: chosen.map((i) => i.openItemId) } }));
+      void navigate(`/finante/planificare/propuneri/${String(built.id)}`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -190,6 +267,7 @@ function DayDetail({ selected, from, canCreate }: { readonly selected: Selected;
           {chosen.some((i) => i.anafInactive || (i.eInvoiceStatus === 5 && !i.spvExempt)) && <div className="banner warn">{t('due.warnings')}</div>}
           <ErrorBanner message={error} />
           <button type="button" className="btn primary" onClick={() => void create()}>{t('due.createOrders', { count: chosen.length })}</button>
+          {canPropose && <button type="button" className="btn ghost" onClick={() => void propose()}>{t('due.propose', { count: chosen.length })}</button>}
         </div>
       )}
     </div>

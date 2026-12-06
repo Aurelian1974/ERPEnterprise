@@ -15739,6 +15739,7 @@ export interface components {
             minAmountRon?: null | string;
             /** @default false */
             limitToAvailableFunds: boolean;
+            openItemIds?: null | number[];
         };
         BuildPerformanceResult: {
             months: string[];
