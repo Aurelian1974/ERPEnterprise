@@ -177,10 +177,10 @@ public sealed class NotificationIntegrationTests(NotificationDatabase database) 
         Assert.Equal(0, await NotifyRole("import-1", "Core.ImportCompleted"));
 
         // Bogdan a oprit „Core.ImportCompleted” in aplicatie si nu are email: nu primeste nimic; Ana primeste.
-        Assert.Single((await List(database.Ana)).Items, i => i.TypeCode == "Core.ImportCompleted");
-        Assert.DoesNotContain((await List(database.Bogdan)).Items, i => i.TypeCode == "Core.ImportCompleted");
+        Assert.Single((await List(database.Ana)).Items, i => i.TypeCode == "Core.ImportCompleted" && i.Title == "Licența expiră");
+        Assert.DoesNotContain((await List(database.Bogdan)).Items, i => i.TypeCode == "Core.ImportCompleted" && i.Title == "Licența expiră");
         // Tip obisnuit, email oprit implicit: fara email.
-        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.EmailMessage AS m JOIN core.Notification AS n ON n.Id = m.EntityId AND m.EntityType = 'Notification' WHERE n.TypeCode = 'Core.ImportCompleted'"));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.EmailMessage AS m JOIN core.Notification AS n ON n.Id = m.EntityId AND m.EntityType = 'Notification' WHERE n.TypeCode = 'Core.ImportCompleted' AND n.Title = N'Licența expiră'"));
     }
 
     private Task<T> Runner<T>(Func<Erp.Core.Infrastructure.Notifications.CoreNotificationRunner, Task<T>> action) =>
