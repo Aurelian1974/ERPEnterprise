@@ -10,6 +10,7 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
+import { cashFlowKeys } from './cashFlowApi';
 import { BankProfiles, CardAcquirers } from './BankConfigSections';
 import { DateInput } from '../components/DateInput';
 import { useExclusive } from '../components/useExclusive';
@@ -100,6 +101,7 @@ interface OperationDraft {
   readonly settlementKind: number;
   readonly counterGlAccountCode: string;
   readonly cashLimitCategory: string;
+  readonly cashFlowCategoryId: number | null;
   readonly appliesToCash: boolean;
   readonly appliesToBank: boolean;
   readonly isActive: boolean;
@@ -108,25 +110,27 @@ interface OperationDraft {
 }
 
 const newOperation: OperationDraft = { id: null, code: '', name: '', direction: 1, requires: 'none', settlementKind: 0, counterGlAccountCode: '',
-  cashLimitCategory: '', appliesToCash: true, appliesToBank: false, isActive: true, isSystem: false, rowVersion: null };
+  cashLimitCategory: '', cashFlowCategoryId: null, appliesToCash: true, appliesToBank: false, isActive: true, isSystem: false, rowVersion: null };
 
 function toDraft(o: OperationType): OperationDraft {
   return { id: o.id, code: o.code, name: o.name, direction: o.direction,
     requires: o.requiresPartner ? 'partner' : o.requiresEmployee ? 'employee' : o.requiresCounterAccount ? 'counter' : 'none',
-    settlementKind: o.settlementKind, counterGlAccountCode: o.counterGlAccountCode ?? '', cashLimitCategory: o.cashLimitCategory ?? '',
+    settlementKind: o.settlementKind, counterGlAccountCode: o.counterGlAccountCode ?? '', cashLimitCategory: o.cashLimitCategory ?? '', cashFlowCategoryId: o.cashFlowCategoryId ?? null,
     appliesToCash: o.appliesToCash, appliesToBank: o.appliesToBank, isActive: o.isActive, isSystem: o.isSystem, rowVersion: o.rowVersion };
 }
 
 function OperationTypes() {
   const exclusive = useExclusive();
   const list = useQuery({ queryKey: keys.operations, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/operation-types', { signal })) });
+  const categories = useQuery({ queryKey: [...cashFlowKeys.all, 'categories'], queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/cash-flow/categories', { signal })) });
+  const categoryName = (id: number | null | undefined) => (categories.data ?? []).find((c) => c.id === id)?.name;
   const [draft, setDraft] = useState<OperationDraft | undefined>();
   const save = useSave();
   const submit = exclusive(async (d: OperationDraft) => {
     const body = { id: d.id, code: d.code, name: d.name, direction: d.direction, requiresPartner: d.requires === 'partner',
       requiresEmployee: d.requires === 'employee', requiresCounterAccount: d.requires === 'counter', settlementKind: d.settlementKind,
       counterGlAccountCode: d.counterGlAccountCode === '' ? null : d.counterGlAccountCode, cashLimitCategory: d.cashLimitCategory === '' ? null : d.cashLimitCategory,
-      appliesToCash: d.appliesToCash, appliesToBank: d.appliesToBank, isActive: d.isActive, rowVersion: d.rowVersion };
+      cashFlowCategoryId: d.cashFlowCategoryId, appliesToCash: d.appliesToCash, appliesToBank: d.appliesToBank, isActive: d.isActive, rowVersion: d.rowVersion };
     const ok = await save(async () => d.id === null
       ? unwrap(await api.POST('/api/finance/operation-types', { body }))
       : unwrap(await api.PUT('/api/finance/operation-types/{id}', { params: { path: { id: d.id } }, body })), keys.operations);
@@ -147,6 +151,7 @@ function OperationTypes() {
             <th scope="col">{t('settings.where')}</th>
             <th scope="col">{t('settings.limit')}</th>
             <th scope="col">{t('settings.account')}</th>
+            <th scope="col">{t('settings.cashFlowCategory')}</th>
             <th scope="col">{t('cash.col.status')}</th>
           </tr>
         </thead>
@@ -159,6 +164,7 @@ function OperationTypes() {
               <td className="small">{[o.appliesToCash ? t('settings.cash') : '', o.appliesToBank ? t('settings.bank') : ''].filter(Boolean).join(' · ')}</td>
               <td className="small">{o.cashLimitCategory ?? t('common.none')}</td>
               <td className="small">{o.counterGlAccountCode ?? t('common.none')}</td>
+              <td className="small">{categoryName(o.cashFlowCategoryId) ?? t('settings.cashFlowCategory.uncategorized')}</td>
               <td className="small">{o.isSystem ? t('settings.shipped') : t('settings.client')}{o.isActive ? '' : ` · ${t('common.inactive')}`}</td>
             </tr>
           ))}
@@ -182,6 +188,10 @@ function OperationTypes() {
             onChange={(e) => setDraft({ ...draft, cashLimitCategory: e.target.value })}>
             <option value="">{t('common.none')}</option>
             {(draft.direction === 1 ? ['Incasare'] : ['Plata', 'AvansPersoanaZi']).map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+          <label>{t('settings.cashFlowCategory')}<select className="cell-input" value={draft.cashFlowCategoryId ?? ''}
+            onChange={(e) => setDraft({ ...draft, cashFlowCategoryId: e.target.value === '' ? null : Number(e.target.value) })}>
+            <option value="">{t('settings.cashFlowCategory.uncategorized')}</option>
+            {(categories.data ?? []).filter((c) => c.isActive && (c.direction === 3 || c.direction === draft.direction)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label>{t('settings.account')}<input className="cell-input" value={draft.counterGlAccountCode}
             onChange={(e) => setDraft({ ...draft, counterGlAccountCode: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={draft.appliesToCash} onChange={(e) => setDraft({ ...draft, appliesToCash: e.target.checked })} />

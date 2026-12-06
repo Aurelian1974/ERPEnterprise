@@ -23516,6 +23516,8 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: string;
+            /** Format: int32 */
+            cashFlowCategoryId?: null | number;
         };
         OrderConfirmed: {
             /** Format: int64 */
@@ -31101,6 +31103,8 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: null | string;
+            /** Format: int32 */
+            cashFlowCategoryId?: null | number;
         };
         SaveOrderImportProfile: {
             /** Format: int32 */

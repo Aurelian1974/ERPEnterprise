@@ -2138,6 +2138,8 @@ export const ro = {
   'cfg.alerts.active': 'Activă',
   'cfg.alerts.empty': 'Nu există reguli de alertă.',
   'cfg.alerts.saved': 'Regulile de alertă au fost salvate.',
+  'settings.cashFlowCategory': 'Categorie de cash-flow',
+  'settings.cashFlowCategory.uncategorized': 'Necategorizat',
   'pp.thresholdsHint': 'Nivelurile de aprobare și pragurile lor se configurează în Configurare › Finanțe › Reguli de aprobare a plăților.',
   'pp.col.proposal': 'Propunere',
   'pp.col.total': 'Total lei',

@@ -14,7 +14,7 @@ public sealed class TreasurySettingsStore(IDbSession session) : ITreasurySetting
     public async Task<IReadOnlyList<OperationTypeDto>> ListOperationTypesAsync(CancellationToken ct) =>
         (await session.Connection.QueryAsync<OperationRow>(Proc("fin.usp_TreasuryOperationType_List", new { }, ct)).ConfigureAwait(false))
         .Select(r => new OperationTypeDto(r.Id, r.Code, r.Name, (CashDirection)r.Direction, r.RequiresPartner, r.RequiresEmployee, r.RequiresCounterAccount,
-            r.SettlementKind, r.CounterGlAccountCode, r.CashLimitCategory, r.AppliesToCash, r.AppliesToBank, r.IsSystem, r.IsActive, r.RowVersion)).ToList();
+            r.SettlementKind, r.CounterGlAccountCode, r.CashLimitCategory, r.AppliesToCash, r.AppliesToBank, r.IsSystem, r.IsActive, r.RowVersion, r.CashFlowCategoryId)).ToList();
 
     public Task<FinanceSaved> SaveOperationTypeAsync(SaveOperationType type, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<FinanceSaved>(Proc("fin.usp_TreasuryOperationType_Save", new
@@ -22,7 +22,7 @@ public sealed class TreasurySettingsStore(IDbSession session) : ITreasurySetting
             type.Id, type.Code, type.Name, Direction = (byte)type.Direction, type.RequiresPartner, type.RequiresEmployee, type.RequiresCounterAccount,
             type.SettlementKind, type.CounterGlAccountCode,
             type.CashLimitCategory,
-            type.AppliesToCash, type.AppliesToBank, type.IsActive, type.RowVersion, UserId = userId,
+            type.AppliesToCash, type.AppliesToBank, type.IsActive, type.RowVersion, type.CashFlowCategoryId, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<ExpenseTypeDto>> ListExpenseTypesAsync(CancellationToken ct) =>
@@ -57,7 +57,7 @@ public sealed class TreasurySettingsStore(IDbSession session) : ITreasurySetting
 
     private sealed record OperationRow(int Id, string Code, string Name, byte Direction, bool RequiresPartner, bool RequiresEmployee,
         bool RequiresCounterAccount, byte SettlementKind, string? CounterGlAccountCode, string? CashLimitCategory, bool AppliesToCash, bool AppliesToBank,
-        bool IsSystem, bool IsActive, byte[] RowVersion);
+        bool IsSystem, bool IsActive, byte[] RowVersion, int? CashFlowCategoryId);
 
     private sealed record ExpenseRow(int Id, string Code, string Name, bool IsPerDiem, decimal? DailyAmount, decimal? NonTaxableDailyLimit, string? CurrencyCode,
         string? CountryCode, bool VatDeductibleOnReceipt, DateTime ValidFrom, DateTime? ValidTo, string? CounterGlAccountCode, bool IsSystem, bool IsActive,

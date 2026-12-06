@@ -5,7 +5,7 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT Id, Code, Name, Direction, RequiresPartner, RequiresEmployee, RequiresCounterAccount, SettlementKind, CounterGlAccountCode,
-           CashLimitCategory, AppliesToCash, AppliesToBank, IsSystem, IsActive, RowVersion
+           CashLimitCategory, AppliesToCash, AppliesToBank, IsSystem, IsActive, RowVersion, CashFlowCategoryId
     FROM fin.TreasuryOperationType
     ORDER BY IsActive DESC, Direction, CodeKey;
 END;

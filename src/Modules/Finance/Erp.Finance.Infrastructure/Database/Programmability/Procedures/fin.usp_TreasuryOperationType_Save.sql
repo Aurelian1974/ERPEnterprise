@@ -13,12 +13,14 @@ CREATE OR ALTER PROCEDURE fin.usp_TreasuryOperationType_Save
     @AppliesToBank          bit,
     @IsActive               bit,
     @RowVersion             binary(8) = NULL,
-    @UserId                 int
+    @UserId                 int,
+    @CashFlowCategoryId     int = NULL
 AS
 BEGIN
     -- Un tip de operatiune de trezorerie (02.02, F1 3.2; macheta cf-01). Tipurile livrate (IsSystem) nu se sterg si nu isi schimba
     -- codul, sensul, cerintele sau decontarea: se pot redenumi, dezactiva si li se poate schimba contul de referinta (51021). Cod
-    -- duplicat: 51022. Versiune diferita: 51002.
+    -- duplicat: 51022. Categoria de cash-flow (F5 4.5; se poate schimba si la tipurile livrate): trebuie sa existe, sa fie activa si sa se potriveasca
+    -- sensului (categoria „ambele” merge oricarui sens; un tip cu sensul „ambele” accepta numai categoria „ambele”): 51021. Versiune diferita: 51002.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -26,6 +28,16 @@ BEGIN
         THROW 51021, N'Plafonul de numerar ales nu există.', 1;
     IF @CashLimitCategory = 'Incasare' AND @Direction <> 1 OR @CashLimitCategory IN ('Plata', 'AvansPersoanaZi') AND @Direction <> 2
         THROW 51021, N'Plafonul de numerar nu se potrivește sensului operațiunii.', 1;
+
+    IF @CashFlowCategoryId IS NOT NULL
+    BEGIN
+        DECLARE @CategoryDirection tinyint;
+        SELECT @CategoryDirection = Direction FROM fin.CashFlowCategory WHERE Id = @CashFlowCategoryId AND IsActive = 1;
+        IF @CategoryDirection IS NULL
+            THROW 51021, N'Categoria de cash-flow aleasă nu există sau este inactivă.', 1;
+        IF @CategoryDirection <> 3 AND @CategoryDirection <> @Direction
+            THROW 51021, N'Categoria de cash-flow nu se potrivește sensului operațiunii.', 1;
+    END;
 
     IF @Id IS NOT NULL
     BEGIN
@@ -49,9 +61,9 @@ BEGIN
     IF @Id IS NULL
     BEGIN
         INSERT INTO fin.TreasuryOperationType (Code, Name, Direction, RequiresPartner, RequiresEmployee, RequiresCounterAccount, SettlementKind,
-            CounterGlAccountCode, CashLimitCategory, AppliesToCash, AppliesToBank, IsSystem, IsActive, CreatedBy)
+            CounterGlAccountCode, CashLimitCategory, AppliesToCash, AppliesToBank, IsSystem, IsActive, CashFlowCategoryId, CreatedBy)
         VALUES (@Code, @Name, @Direction, @RequiresPartner, @RequiresEmployee, @RequiresCounterAccount, @SettlementKind, @CounterGlAccountCode,
-            @CashLimitCategory, @AppliesToCash, @AppliesToBank, 0, @IsActive, @UserId);
+            @CashLimitCategory, @AppliesToCash, @AppliesToBank, 0, @IsActive, @CashFlowCategoryId, @UserId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -59,6 +71,7 @@ BEGIN
         SET Code = @Code, Name = @Name, Direction = @Direction, RequiresPartner = @RequiresPartner, RequiresEmployee = @RequiresEmployee,
             RequiresCounterAccount = @RequiresCounterAccount, SettlementKind = @SettlementKind, CounterGlAccountCode = @CounterGlAccountCode,
             CashLimitCategory = @CashLimitCategory, AppliesToCash = @AppliesToCash, AppliesToBank = @AppliesToBank, IsActive = @IsActive,
+            CashFlowCategoryId = @CashFlowCategoryId,
             ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
 

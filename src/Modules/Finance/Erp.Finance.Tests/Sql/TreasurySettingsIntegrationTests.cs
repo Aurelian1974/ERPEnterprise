@@ -1,5 +1,6 @@
 using Erp.Core.Contracts;
 using Erp.Finance.Application;
+using Erp.Finance.Application.Planning;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Domain.Treasury;
 
@@ -31,8 +32,31 @@ public sealed class TreasurySettingsIntegrationTests : FinanceTestBase, IClassFi
 
         var renamed = await Send(new SaveOperationType(shipped.Id, shipped.Code, "Plată furnizor în numerar", shipped.Direction, shipped.RequiresPartner,
             shipped.RequiresEmployee, shipped.RequiresCounterAccount, shipped.SettlementKind, "401", shipped.CashLimitCategory, true, false, true,
-            shipped.RowVersion));
+            shipped.RowVersion, shipped.CashFlowCategoryId));
         Assert.True(renamed.Id == shipped.Id);
+        Assert.Equal(shipped.CashFlowCategoryId, (await Send(new GetOperationTypes())).Single(t => t.Id == shipped.Id).CashFlowCategoryId);
+
+        // Categoria de cash-flow (F5 4.5): o categorie de iesire nu se potriveste unui tip de intrare, iar cea inexistenta e refuzata.
+        var categories = await Send(new GetCashFlowCategories());
+        var outgoing = categories.First(c => c.Direction == 2);
+        var incoming = categories.First(c => c.Direction == 1);
+        var versioned = (await Send(new GetOperationTypes())).Single(t => t.Id == shipped.Id);
+        var mismatch = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveOperationType(versioned.Id, versioned.Code, versioned.Name, versioned.Direction,
+            versioned.RequiresPartner, versioned.RequiresEmployee, versioned.RequiresCounterAccount, versioned.SettlementKind, versioned.CounterGlAccountCode,
+            versioned.CashLimitCategory, true, false, true, versioned.RowVersion, incoming.Id)));
+        Assert.Equal("FIN_INVALID_REFERENCE", mismatch.Code);
+        var missing = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveOperationType(versioned.Id, versioned.Code, versioned.Name, versioned.Direction,
+            versioned.RequiresPartner, versioned.RequiresEmployee, versioned.RequiresCounterAccount, versioned.SettlementKind, versioned.CounterGlAccountCode,
+            versioned.CashLimitCategory, true, false, true, versioned.RowVersion, int.MaxValue)));
+        Assert.Equal("FIN_INVALID_REFERENCE", missing.Code);
+        await Send(new SaveOperationType(versioned.Id, versioned.Code, versioned.Name, versioned.Direction, versioned.RequiresPartner, versioned.RequiresEmployee,
+            versioned.RequiresCounterAccount, versioned.SettlementKind, versioned.CounterGlAccountCode, versioned.CashLimitCategory, true, false, true,
+            versioned.RowVersion, outgoing.Id));
+        Assert.Equal(outgoing.Id, (await Send(new GetOperationTypes())).Single(t => t.Id == shipped.Id).CashFlowCategoryId);
+        var changed = (await Send(new GetOperationTypes())).Single(t => t.Id == shipped.Id);
+        await Send(new SaveOperationType(changed.Id, changed.Code, changed.Name, changed.Direction, changed.RequiresPartner, changed.RequiresEmployee,
+            changed.RequiresCounterAccount, changed.SettlementKind, changed.CounterGlAccountCode, changed.CashLimitCategory, true, false, true, changed.RowVersion,
+            shipped.CashFlowCategoryId));
 
         var code = Unique("INC-SPONS-");
         var created = await Send(new SaveOperationType(null, code, "Sponsorizare primită", CashDirection.In, true, false, false, 0, "7582", "Incasare",

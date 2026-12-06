@@ -210,7 +210,7 @@ Lista Finanțelor datează din 24.11.2026: înainte de a lucra dintr-un punct `F
 Planificare (F5.3)
 - [x] `Fin` 1.1 Ecranele Planificării: f5-01, f5-02, f5-03, f5-04 (06.12.2026: prognoza cu grafic SVG, tabel pe categorii, scenariu prudent, alertă din pragul din `CashFlowAlertRule` și instantaneu manual; sumele planificate cu formular și recurență; rămân exportul Excel, lista instantaneelor și „vs realizat” — vezi 1.4)
 - [x] `Fin` 1.2 Tab-urile Configurare › Finanțe: cf-09, cf-10, cf-11 și setările `Fin.Forecast.*` (06.12.2026: tab-ul Planificare are acum regulile de aprobare, intervalele de întârziere, categoriile (doar citire; nomenclatorul nu are încă endpoint de salvare), alertele de cash-flow și setările `CollectionMode`, `MinSampleInvoices`, `HistoryMonths`, `AutoSnapshot`, prin `GET/PUT /api/finance/cash-flow/settings`)
-- [ ] `Fin` 1.3 Categoria de cash-flow pe tipul de operațiune de casă și bancă
+- [x] `Fin` 1.3 Categoria de cash-flow pe tipul de operațiune de casă și bancă (06.12.2026: `CashFlowCategoryId` în `OperationTypeDto`/`SaveOperationType` și `fin.usp_TreasuryOperationType_Save` — categoria trebuie să existe, să fie activă și să se potrivească sensului; selectorul în Configurare › Trezorerie › Tipuri de operațiuni)
 - [ ] `Fin` 1.4 Prognoză vs realizat: abaterile până la client, furnizor și document
 
 Decontări
@@ -273,6 +273,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 
 - P1.1 și P1.2: commit-urile s-au separat pe fișiere, nu pe linii; `ro.ts` și `schema.d.ts` din P1.1 conțin deja textele și tipurile lui P1.2.
 - P1.2: categoriile de cash-flow rămân doar citire (fără endpoint de salvare, deci fără subcategorii noi); `schema.d.ts` s-a completat manual, fiindcă `npm run api` cere Host pornit pe baza de dezvoltare.
+- P1.3: categoria de cash-flow se poate schimba și la tipurile livrate (seed-ul o setează doar când e goală); un tip cu sensul „ambele” acceptă numai categoria „ambele”; `SaveOperationType` păstrează compatibilitatea cu parametrul `CashFlowCategoryId` opțional, dar ecranul îl trimite întotdeauna.
 - Testele SQL de integrare nu rulează (Docker oprit pe această mașină); se raportează ca neverificate, nu ca trecute.
 
 ### 12.4 Nivel B · Vânzări

@@ -10,7 +10,7 @@ namespace Erp.Finance.Application.Treasury;
 /// <summary>Un tip de operatiune de trezorerie in Configurare (macheta cf-01).</summary>
 public sealed record OperationTypeDto(int Id, string Code, string Name, CashDirection Direction, bool RequiresPartner, bool RequiresEmployee,
     bool RequiresCounterAccount, byte SettlementKind, string? CounterGlAccountCode, string? CashLimitCategory, bool AppliesToCash, bool AppliesToBank,
-    bool IsSystem, bool IsActive, byte[] RowVersion);
+    bool IsSystem, bool IsActive, byte[] RowVersion, int? CashFlowCategoryId = null);
 
 /// <summary>O versiune a unui tip de cheltuiala (macheta cf-02).</summary>
 public sealed record ExpenseTypeDto(int Id, string Code, string Name, bool IsPerDiem, string? DailyAmount, string? NonTaxableDailyLimit,
@@ -54,7 +54,7 @@ public sealed record GetOperationTypes : IQuery<IReadOnlyList<OperationTypeDto>>
 [Audited("Fin.Treasury.OperationType.Save")]
 public sealed record SaveOperationType(int? Id, string Code, string Name, CashDirection Direction, bool RequiresPartner, bool RequiresEmployee,
     bool RequiresCounterAccount, byte SettlementKind, string? CounterGlAccountCode, string? CashLimitCategory, bool AppliesToCash, bool AppliesToBank,
-    bool IsActive, byte[]? RowVersion) : ICommand<FinanceSaved>;
+    bool IsActive, byte[]? RowVersion, int? CashFlowCategoryId = null) : ICommand<FinanceSaved>;
 
 internal sealed class SaveOperationTypeValidator : AbstractValidator<SaveOperationType>
 {
@@ -65,6 +65,7 @@ internal sealed class SaveOperationTypeValidator : AbstractValidator<SaveOperati
         RuleFor(x => x.Name).NotEmpty().WithMessage("Denumirea este obligatorie.").MaximumLength(200);
         RuleFor(x => x.Direction).IsInEnum().WithMessage("Alegeți sensul.");
         RuleFor(x => x.SettlementKind).InclusiveBetween((byte)0, (byte)6);
+        RuleFor(x => x.CashFlowCategoryId).GreaterThan(0).When(x => x.CashFlowCategoryId is not null).WithMessage("Alegeți categoria de cash-flow.");
         RuleFor(x => x.CounterGlAccountCode).Matches(SettingsRules.GlPattern).When(x => !string.IsNullOrWhiteSpace(x.CounterGlAccountCode))
             .WithMessage("Simbolul contului are 3–6 cifre, opțional cu analitic.");
         RuleFor(x => x).Must(x => !(x.AppliesToCash && x.Direction == CashDirection.Both)).WithName("direction")
