@@ -168,6 +168,59 @@ export function proposeFifo(items: readonly OpenItem[]): { debits: Map<number, n
   return result;
 }
 
+/** Propunerea unei plati (credit) stinse exact de o combinatie de facturi (debite). */
+export interface CombinationProposal {
+  readonly creditId: number;
+  readonly debitIds: readonly number[];
+}
+
+/** Cel mult atatea facturi intr-o combinatie (F3 4.3 pasul 3) si atatea candidate se iau in calcul, cele mai vechi, ca numarul de combinatii sa ramana marginit. */
+export const MAX_COMBINATION = 5;
+export const MAX_COMBINATION_CANDIDATES = 40;
+
+const cents = (value: string) => Math.round(Number(value) * 100);
+
+/**
+ * Propuneri pe combinatii (F3 4.3 pasul 3): pentru fiecare credit deschis, cea mai scurta combinatie de cel mult 5 debite din aceeasi moneda a caror suma
+ * este exact restul creditului; la aceeasi lungime se alege cea cu partidele cele mai vechi. O factura intra intr-o singura propunere, iar partidele in
+ * litigiu se exclud. Calculul se face pe subunitati intregi si numai pe cele mai vechi 40 de debite.
+ */
+export function proposeCombinations(items: readonly OpenItem[]): CombinationProposal[] {
+  const usable = items.filter((i) => !i.isDisputed);
+  const debits = usable.filter((i) => cents(i.openAmount) > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.openItemId - b.openItemId)
+    .slice(0, MAX_COMBINATION_CANDIDATES).map((i) => ({ id: i.openItemId, cents: cents(i.openAmount), currency: i.currencyCode }));
+  const credits = usable.filter((i) => cents(i.openAmount) < 0);
+  const taken = new Set<number>();
+  const result: CombinationProposal[] = [];
+  for (const credit of credits) {
+    const target = -cents(credit.openAmount);
+    const pool = debits.filter((d) => d.currency === credit.currencyCode && !taken.has(d.id));
+    let found: number[] | undefined;
+    const search = (start: number, left: number, chosen: number[], size: number): boolean => {
+      if (left === 0 && chosen.length === size) {
+        found = [...chosen];
+        return true;
+      }
+      if (chosen.length === size) return false;
+      for (let i = start; i < pool.length; i += 1) {
+        const item = pool[i];
+        if (item === undefined || item.cents > left) continue;
+        chosen.push(item.id);
+        if (search(i + 1, left - item.cents, chosen, size)) return true;
+        chosen.pop();
+      }
+      return false;
+    };
+    for (let size = 1; size <= MAX_COMBINATION && found === undefined; size += 1) search(0, target, [], size);
+    if (found !== undefined) {
+      for (const id of found) taken.add(id);
+      result.push({ creditId: credit.openItemId, debitIds: found });
+    }
+  }
+
+  return result;
+}
+
 /**
  * Ce ramane pe fiecare partida aleasa dupa perechile de alocare (F3 4.3 pasul 4): restul absolut minus suma alocata pe ea; doar resturile
  * pozitive mai mici sau egale cu pragul ajustarii (diferente mici de ajustat, F3 3.6).

@@ -13,7 +13,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { parseAmount } from './TreasurySettingsTab';
 import { AllocationTable } from './PartnerFinancePage';
-import { kindLabel, pairAllocations, proposeFifo, Role, settlementKeys, smallRemainders, useOpenItems, usePartnerAllocations, type OpenItem } from './settlementApi';
+import { kindLabel, pairAllocations, proposeCombinations, proposeFifo, Role, settlementKeys, smallRemainders, useOpenItems, usePartnerAllocations, type OpenItem } from './settlementApi';
 import { LoadError } from '../components/LoadError';
 
 async function searchPartners(text: string): Promise<Option[]> {
@@ -106,6 +106,7 @@ function Workbench({ partnerId, role, items, canAllocate, canWriteOff }: { reado
     queryFn: async () => unwrap(await api.GET('/api/finance/write-offs/threshold')),
     enabled: canWriteOff,
   });
+  const [suggestions, setSuggestions] = useState<ReturnType<typeof proposeCombinations> | undefined>();
   const [adjust, setAdjust] = useState(false);
   const [reason, setReason] = useState(2);
 
@@ -127,6 +128,16 @@ function Workbench({ partnerId, role, items, canAllocate, canWriteOff }: { reado
     const proposal = proposeFifo(items);
     const next = new Map<number, string>();
     for (const [id, value] of [...proposal.debits, ...proposal.credits]) next.set(id, value.toFixed(2).replace('.', ','));
+    setPicked(next);
+  };
+
+  const suggest = () => setSuggestions(proposeCombinations(items));
+  const apply = (proposal: { readonly creditId: number; readonly debitIds: readonly number[] }) => {
+    const next = new Map<number, string>();
+    for (const id of [proposal.creditId, ...proposal.debitIds]) {
+      const item = items.find((i) => i.openItemId === id);
+      if (item !== undefined) next.set(id, Math.abs(Number(item.openAmount)).toFixed(2).replace('.', ','));
+    }
     setPicked(next);
   };
 
@@ -192,10 +203,25 @@ function Workbench({ partnerId, role, items, canAllocate, canWriteOff }: { reado
           <span className="muted small">{t('settle.alloc.writeOffHint', { limit: formatAmount(threshold.data ?? '0') })}</span>
         </div>
       )}
+      {suggestions !== undefined && (
+        <div className="banner info" role="status">
+          {suggestions.length === 0 ? t('settle.alloc.noCombinations') : (
+            <ul>
+              {suggestions.map((p) => (
+                <li key={p.creditId}>
+                  {t('settle.alloc.combination', { credit: items.find((i) => i.openItemId === p.creditId)?.documentNo ?? '', documents: p.debitIds.map((id) => items.find((i) => i.openItemId === id)?.documentNo ?? '').join(', ') })}{' '}
+                  <button type="button" className="btn ghost small" onClick={() => apply(p)}>{t('settle.alloc.applyCombination')}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <ErrorBanner message={error} />
       {canAllocate && (
         <div className="actions">
           <button type="button" className="btn ghost" onClick={fifo}>{t('settle.alloc.fifo')}</button>
+          <button type="button" className="btn ghost" onClick={suggest}>{t('settle.alloc.suggest')}</button>
           <button type="button" className="btn ghost" disabled={picked.size === 0} onClick={() => setPicked(new Map())}>{t('settle.alloc.clear')}</button>
           <button type="button" className="btn primary" disabled={busy || picked.size === 0} onClick={() => void allocate()}>{t('settle.alloc.allocate')}</button>
         </div>

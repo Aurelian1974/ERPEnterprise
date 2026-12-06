@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agingShares, balanceParams, overdueDays, pairAllocations, Role, smallRemainders } from './settlementApi';
+import { agingShares, balanceParams, overdueDays, pairAllocations, proposeCombinations, Role, smallRemainders } from './settlementApi';
 
 describe('balanceParams', () => {
   it('maps the screen filter to the API query', () => {
@@ -44,5 +44,27 @@ describe('smallRemainders', () => {
     const pairs = [{ debitId: 1, creditId: 2, amount: 2296.5 }];
     expect(smallRemainders(items, [1, 2, 3], pairs, 5)).toEqual([{ id: 1, documentNo: 'D-1', amount: 3.5 }]);
     expect(smallRemainders(items, [1, 2], pairs, 3)).toEqual([]);
+  });
+});
+
+describe('proposeCombinations', () => {
+  const item = (id: number, open: string, due = '2026-01-01', extra: object = {}) => ({ openItemId: id, documentNo: `D-${String(id)}`, openAmount: open, dueDate: due, currencyCode: 'RON', isDisputed: false, ...extra }) as never;
+
+  it('alege cea mai scurta combinatie care da exact suma platii', () => {
+    const items = [item(1, '100.00'), item(2, '250.50'), item(3, '149.50'), item(4, '400.00'), item(9, '-400.00')];
+    expect(proposeCombinations(items)).toEqual([{ creditId: 9, debitIds: [4] }]);
+  });
+
+  it('gaseste o combinatie de mai multe facturi si nu foloseste aceeasi factura de doua ori', () => {
+    const items = [item(1, '100.00'), item(2, '250.50'), item(3, '149.50'), item(8, '-500.00'), item(9, '-100.00')];
+    expect(proposeCombinations(items)).toEqual([{ creditId: 8, debitIds: [1, 2, 3] }]);
+  });
+
+  it('ignora litigiile si monedele diferite si nu depaseste 5 facturi', () => {
+    const six = [1, 2, 3, 4, 5, 6].map((id) => item(id, '10.00'));
+    expect(proposeCombinations([...six, item(9, '-60.00')])).toEqual([]);
+    expect(proposeCombinations([...six.slice(0, 5), item(9, '-50.00')])).toEqual([{ creditId: 9, debitIds: [1, 2, 3, 4, 5] }]);
+    expect(proposeCombinations([item(1, '50.00', '2026-01-01', { isDisputed: true }), item(9, '-50.00')])).toEqual([]);
+    expect(proposeCombinations([item(1, '50.00', '2026-01-01', { currencyCode: 'EUR' }), item(9, '-50.00')])).toEqual([]);
   });
 });

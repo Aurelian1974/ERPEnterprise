@@ -215,7 +215,7 @@ Planificare (F5.3)
 
 Decontări
 - [x] `Fin` 1.5 Scadențar: calendar, export Excel, „Trimite în propunere de plată” (06.12.2026: vederea Calendar (luni–duminică, net și număr pe zi); `ExportDueSchedule` → `GET /due-schedule/export` cu partidele scadente și restantele; `BuildPaymentProposal.OpenItemIds` pentru propunerea din partidele alese, cu navigare la propunere)
-- [ ] `Fin` 1.6 Alocare: propuneri pe combinații de facturi (cel mult 5)
+- [x] `Fin` 1.6 Alocare: propuneri pe combinații de facturi (cel mult 5) (06.12.2026: butonul „Propune combinații” în ecranul Alocare; `proposeCombinations` pe subunități întregi, cea mai scurtă combinație exactă, aceeași monedă, fără litigii, o factură într-o singură propunere)
 - [ ] `Fin` 1.7 Potrivirea liniilor de extras pe facturi și validarea automată (`AutoValidateLevel = 2`; F2-A21)
 - [ ] `Fin` 1.8 Potrivirea încasării unui efect comercial din extras; borderoul de depunere
 - [ ] `Fin` 1.9 Compensări: modificarea liniilor ciornei din ecran
@@ -276,6 +276,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - P1.3: categoria de cash-flow se poate schimba și la tipurile livrate (seed-ul o setează doar când e goală); un tip cu sensul „ambele” acceptă numai categoria „ambele”; `SaveOperationType` păstrează compatibilitatea cu parametrul `CashFlowCategoryId` opțional, dar ecranul îl trimite întotdeauna.
 - P1.4: prognoza nu se păstrează pe partener în instantaneu (`CashFlowSnapshotLine` are categorie, nu partener), deci detalierea pe client/furnizor arată realizatul din celulă, grupat pe parteneri, nu prognoza pe partener; linia de extras duce la ecranul contului bancar (nu există pagină per linie).
 - P1.5: „Trimite în propunere de plată” cere dreptul `Fin.PaymentProposal.Create` și creează o ciornă cu data plății azi și scadența până la cea mai îndepărtată partidă aleasă; partidele deja cuprinse în altă propunere sunt refuzate cu mesaj, nu ignorate în tăcere. Exportul parcurge zilele cu partide (cel mult 93 de zile × 2 roluri).
+- P1.6: propunerile pe combinații se calculează în browser (fără endpoint nou), pe cele mai vechi 40 de debite, ca numărul de combinații să rămână marginit; se propun numai potriviri exacte, restul rămâne pe FIFO sau manual.
 - Testele SQL de integrare nu rulează (Docker oprit pe această mașină); se raportează ca neverificate, nu ca trecute.
 
 ### 12.4 Nivel B · Vânzări
