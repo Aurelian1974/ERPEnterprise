@@ -44,6 +44,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IPurchaseOrderStore, PurchaseOrderStore>();
         services.AddScoped<IApprovalRecipientStore, ApprovalRecipientStore>();
         services.AddScoped<ApprovalNotifier>();
+        services.AddScoped<Application.Quotations.RfqSupplierMails>();
         services.AddSingleton<IPurchaseOrderPrinter, PurchaseOrderPrinter>();
         services.AddScoped<IPurchaseOrderSender, PurchaseOrderSender>();
         services.AddScoped<IPurchaseApprovalService, PurchaseApprovalService>();

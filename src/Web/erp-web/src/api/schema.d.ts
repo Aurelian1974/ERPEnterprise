@@ -15851,6 +15851,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             reason: string;
+            /** @default false */
+            notifySuppliers: boolean;
         };
         CancelSalesOrder: {
             /** Format: int64 */
@@ -31951,6 +31953,8 @@ export interface components {
             /** Format: int64 */
             rfqId: number;
             awards: components["schemas"]["AwardInput"][];
+            /** @default false */
+            thankRejectedSuppliers: boolean;
         };
         SaveRole: {
             /** Format: int32 */

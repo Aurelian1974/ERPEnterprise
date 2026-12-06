@@ -179,7 +179,8 @@ public sealed record GetQuotationComparison(long RfqId, IReadOnlyList<AwardInput
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.QuotationAward)]
 [Audited("Purch.Rfq.Award")]
-public sealed record SaveRfqAward(long RfqId, IReadOnlyList<AwardInput> Awards) : ICommand<QuotationComparison>;
+/// <remarks>Cu <c>ThankRejectedSuppliers</c>, la prima atribuire furnizorii ale caror oferte nu au fost alese primesc emailul de multumire (optional).</remarks>
+public sealed record SaveRfqAward(long RfqId, IReadOnlyList<AwardInput> Awards, bool ThankRejectedSuppliers = false) : ICommand<QuotationComparison>;
 
 /// <summary>CF-OF (4.5 pasul 4, 4.6): cate o comanda in ciorna pe oferta acceptata, cu ORDER pe linia de oferta si, indirect, pe linia de necesar.</summary>
 [Module(PurchasingModule.Code)]
@@ -221,7 +222,7 @@ internal sealed class GetQuotationComparisonHandler(QuotationComparer comparer) 
         (await comparer.CompareAsync(request.RfqId, request.Selection, cancellationToken).ConfigureAwait(false)).Result;
 }
 
-internal sealed class SaveRfqAwardHandler(QuotationComparer comparer, IQuotationAwardStore store, IOutbox outbox, ICurrentContext context, TimeProvider time,
+internal sealed class SaveRfqAwardHandler(QuotationComparer comparer, IQuotationAwardStore store, IOutbox outbox, RfqSupplierMails mails, ICurrentContext context, TimeProvider time,
     IAuditScope audit) : ICommandHandler<SaveRfqAward, QuotationComparison>
 {
     public async Task<QuotationComparison> Handle(SaveRfqAward request, CancellationToken cancellationToken)
@@ -289,7 +290,16 @@ internal sealed class SaveRfqAwardHandler(QuotationComparer comparer, IQuotation
             [.. saves.Select(s => new OfertaAtribuitaLine(s.RfqLineId, quotations[quoteLines[s.QuotationLineId].QuotationId].PartnerId,
                 quoteLines[s.QuotationLineId].ItemVariantId ?? linesById[s.RfqLineId].ItemVariantId, s.AwardedQty, s.ComparablePriceRon, s.BestComparablePriceRon, s.IsBest))])
             { CompanyId = companyId, CorrelationId = context.CorrelationId }, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Purch.Rfq", data.RfqId, new { Awards = saves.Count, result.AwardedValueRon });
+        var thanked = 0;
+        if (request.ThankRejectedSuppliers && data.Status == RfqStatus.Sent)
+        {
+            // Doar la prima atribuire (cererea inca „Trimisa”), ca o reatribuire sa nu multumeasca a doua oara.
+            var awardedQuotes = saves.Select(s => quoteLines[s.QuotationLineId].QuotationId).ToHashSet();
+            var rejected = data.Quotations.Where(q => !awardedQuotes.Contains(q.Id)).Select(q => q.PartnerId).ToHashSet();
+            thanked = await mails.ThankRejectedAsync(data.RfqId, rejected, cancellationToken).ConfigureAwait(false);
+        }
+
+        audit.Describe("Purch.Rfq", data.RfqId, new { Awards = saves.Count, result.AwardedValueRon, ThankedSuppliers = thanked });
         return result;
     }
 }

@@ -5839,6 +5839,8 @@ export const ro = {
   'purch.rfq.act.invite': 'Invită',
   'purch.rfq.sent': 'Cererea a fost trimisă furnizorilor.',
   'purch.rfq.cancelled': 'Cererea a fost anulată.',
+  'purch.rfq.notifySuppliers': 'Trimiteți furnizorilor invitați un email de anulare?',
+  'purch.cmp.thankRejected': 'Mulțumește furnizorilor respinși (email)',
   'purch.rfq.cancelReason': 'Motivul anulării',
   'purch.rfq.declineReason': 'Motivul refuzului furnizorului',
   'purch.rfq.declined': 'Refuzul a fost înregistrat.',

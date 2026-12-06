@@ -156,11 +156,15 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
         Assert.Equal(Pick(vest, 2), comparison.Lines[2].BestQuotationLineId);
         Assert.Equal(QuotationErrorCodes.ReasonRequired, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveRfqAward(rfqId, award)))).Code);
         award[2] = award[2] with { Reason = "960 × 0,79 EUR e sub valoarea minimă de comandă a Ambalaje Vest" };
-        var saved = await Send(new SaveRfqAward(rfqId, award));
+        var saved = await Send(new SaveRfqAward(rfqId, award, ThankRejectedSuppliers: true));
         Assert.Equal((34426.00m, 35520.00m), (saved.AwardedValueRon, saved.IncumbentValueRon!.Value));
         Assert.Equal(new[] { true, true, false }, await QueryList<bool>("SELECT IsBest FROM purch.RfqAward WHERE RfqId = @rfqId ORDER BY RfqLineId", new { rfqId }));
         Assert.Equal(RfqStatus.Awarded, (await Send(new GetRfq(rfqId))).Header.Status);
         Assert.Equal(QuotationStatus.Rejected, (await Send(new GetSupplierQuotation(imported.Header.Id))).Header.Status);
+
+        // Emailul de multumire: doar furnizorul a carui oferta a fost respinsa (Vest, in engleza); cei atribuiti si cel care a refuzat nu primesc nimic.
+        Assert.Equal(["oferte@vest.test"], await QueryList<string>(
+            "SELECT ToAddress FROM core.EmailMessage WHERE EntityType = 'Purchasing.RequestForQuotation' AND EntityId = @rfqId AND Body LIKE N'%Thank you for the quotation%'", new { rfqId }));
 
         // A2-A14: CF-OF, cate o comanda pe oferta acceptata; ORDER pe liniile de oferta si, indirect, pe liniile de necesar, care se inchide.
         var orders = await Send(new GenerateOrdersFromAward(rfqId));
@@ -182,6 +186,34 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
 
         // 53118: atribuirea nu se mai reface dupa ce s-a generat o comanda din ea.
         Assert.Equal(QuotationErrorCodes.AwardLocked, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveRfqAward(rfqId, award)))).Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A2-3.4")]
+    public async Task Cancelling_a_sent_rfq_emails_the_invited_suppliers_only_when_asked_and_only_once_it_was_sent()
+    {
+        var warehouse = await NewWarehouse();
+        var (supplier, declined) = (await NewSupplier(), await NewSupplier());
+        var (_, uom) = await NewStockItem();
+        RfqLineInput[] lines = [new(null, "Raft metalic", uom, 1m, null, null, 900m)];
+        var drafted = await Send(new SaveRfq(null, null, warehouse, null, null, null, null, null, lines, [], null));
+        Assert.Equal(1, await Send(new CancelRfq(drafted, "Nu mai e necesar", NotifySuppliers: true)));
+        Assert.Empty(await QueryList<string>("SELECT ToAddress FROM core.EmailMessage WHERE EntityType = 'Purchasing.RequestForQuotation' AND EntityId = @drafted", new { drafted }));
+
+        var rfqId = await Send(new SaveRfq(null, null, warehouse, null, null, null, null, null, lines, [], null));
+        await Send(new InviteRfqSupplier(rfqId, supplier, "cerere@furnizor.test", "ro"));
+        await Send(new InviteRfqSupplier(rfqId, declined, "refuz@furnizor.test", "en"));
+        await Send(new SendRfq(rfqId));
+        await Send(new DeclineRfq(rfqId, declined, "Nu avem stoc"));
+        await Send(new CancelRfq(rfqId, "Achiziția s-a amânat", NotifySuppliers: true));
+        Assert.Equal(["cerere@furnizor.test"], await QueryList<string>(
+            "SELECT ToAddress FROM core.EmailMessage WHERE EntityType = 'Purchasing.RequestForQuotation' AND EntityId = @rfqId AND Subject LIKE N'%anulată%'", new { rfqId }));
+
+        var silent = await Send(new SaveRfq(null, null, warehouse, null, null, null, null, null, lines, [], null));
+        await Send(new InviteRfqSupplier(silent, supplier, "tacut@furnizor.test", "ro"));
+        await Send(new SendRfq(silent));
+        await Send(new CancelRfq(silent, "Fără email"));
+        Assert.Empty(await QueryList<string>("SELECT ToAddress FROM core.EmailMessage WHERE EntityType = 'Purchasing.RequestForQuotation' AND EntityId = @silent AND Subject LIKE N'%anulată%'", new { silent }));
     }
 
     [Fact]

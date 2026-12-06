@@ -204,7 +204,8 @@ public sealed record DeclineRfq(long RfqId, int PartnerId, string Reason) : ICom
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.RfqManage)]
 [Audited("Purch.Rfq.Cancel")]
-public sealed record CancelRfq(long Id, string Reason) : ICommand<int>;
+/// <remarks>Cu <c>NotifySuppliers</c>, furnizorii invitati care nu au refuzat primesc emailul de anulare (optional); numai pentru o cerere deja trimisa.</remarks>
+public sealed record CancelRfq(long Id, string Reason, bool NotifySuppliers = false) : ICommand<int>;
 
 /// <summary>La termen, furnizorii trimisi fara raspuns trec in „Fara raspuns” (4.4 pasul 5); rulat zilnic de Worker.</summary>
 [Module(PurchasingModule.Code)]
@@ -467,7 +468,7 @@ internal sealed class DeclineRfqHandler(IRfqStore store, ICurrentContext context
     }
 }
 
-internal sealed class CancelRfqHandler(IRfqStore store, IDocumentLinkService links, ICurrentContext context) : ICommandHandler<CancelRfq, int>
+internal sealed class CancelRfqHandler(IRfqStore store, IDocumentLinkService links, RfqSupplierMails mails, ICurrentContext context) : ICommandHandler<CancelRfq, int>
 {
     public async Task<int> Handle(CancelRfq request, CancellationToken cancellationToken)
     {
@@ -476,7 +477,14 @@ internal sealed class CancelRfqHandler(IRfqStore store, IDocumentLinkService lin
             throw new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["reason"] = ["Motivul anulării este obligatoriu."] });
         }
 
+        var wasSent = request.NotifySuppliers
+            && (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false))?.Header.SentAt is not null;
         await store.CancelAsync(context.CompanyId, request.Id, request.Reason.Trim(), context.UserId, cancellationToken).ConfigureAwait(false);
+        if (wasSent)
+        {
+            await mails.NotifyCancelledAsync(request.Id, request.Reason.Trim(), cancellationToken).ConfigureAwait(false);
+        }
+
         await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.RequestForQuotation, request.Id), cancellationToken).ConfigureAwait(false);
         return 1;
     }

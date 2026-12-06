@@ -78111,6 +78111,10 @@
           },
           "reason": {
             "type": "string"
+          },
+          "notifySuppliers": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -137180,6 +137184,10 @@
             "items": {
               "$ref": "#/components/schemas/AwardInput"
             }
+          },
+          "thankRejectedSuppliers": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

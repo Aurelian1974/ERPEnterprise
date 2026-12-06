@@ -183,13 +183,14 @@ export const needsApi = {
   sendRfq: async (id: number) => unwrap(await api.POST('/api/purchasing/rfqs/{id}/send', { params: { path: { id } } })),
   declineRfq: async (rfqId: number, partnerId: number, reason: string) =>
     unwrap(await api.POST('/api/purchasing/rfqs/{id}/decline', { params: { path: { id: rfqId } }, body: { rfqId, partnerId, reason } })),
-  cancelRfq: async (id: number, reason: string) => unwrap(await api.POST('/api/purchasing/rfqs/{id}/cancel', { params: { path: { id } }, body: { id, reason } })),
+  cancelRfq: async (id: number, reason: string, notifySuppliers = false) =>
+    unwrap(await api.POST('/api/purchasing/rfqs/{id}/cancel', { params: { path: { id } }, body: { id, reason, notifySuppliers } })),
   importQuotation: async (content: string, replaceActive: boolean) =>
     unwrap(await api.POST('/api/purchasing/quotations/import', { body: { content, replaceActive } })),
   extendQuotation: async (id: number, validUntil: string, reason: string) =>
     unwrap(await api.POST('/api/purchasing/quotations/{id}/extend', { params: { path: { id } }, body: { id, validUntil, reason } })),
-  saveAward: async (rfqId: number, awards: AwardInput[]) =>
-    unwrap(await api.POST('/api/purchasing/rfqs/{id}/award', { params: { path: { id: rfqId } }, body: { rfqId, awards } })),
+  saveAward: async (rfqId: number, awards: AwardInput[], thankRejectedSuppliers = false) =>
+    unwrap(await api.POST('/api/purchasing/rfqs/{id}/award', { params: { path: { id: rfqId } }, body: { rfqId, awards, thankRejectedSuppliers } })),
   ordersFromAward: async (rfqId: number) => unwrap(await api.POST('/api/purchasing/rfqs/{id}/orders', { params: { path: { id: rfqId } } })),
   saveRules: async (documentType: string, rules: ApprovalRuleInput[]) =>
     unwrap(await api.PUT('/api/purchasing/approval-rules', { body: { documentType, rules } })),

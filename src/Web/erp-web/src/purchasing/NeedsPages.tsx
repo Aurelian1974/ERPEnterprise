@@ -370,7 +370,10 @@ export function RfqPage() {
           {h.status !== RfqStatus.draft && <Link className="btn" to={`/achizitii/cereri-oferta/${String(h.id)}/comparare`}>{t('purch.rfq.act.compare')}</Link>}
           {open && <button type="button" className="btn danger" disabled={busy} onClick={() => {
             const reason = window.prompt(t('purch.rfq.cancelReason'));
-            if (reason !== null && reason.trim() !== '') void run(() => needsApi.cancelRfq(h.id, reason), t('purch.rfq.cancelled'));
+            if (reason !== null && reason.trim() !== '') {
+              const notify = h.status !== RfqStatus.draft && window.confirm(t('purch.rfq.notifySuppliers'));
+              void run(() => needsApi.cancelRfq(h.id, reason, notify), t('purch.rfq.cancelled'));
+            }
           }}>{t('purch.rfq.act.cancel')}</button>}
         </div>
       </div>
@@ -556,6 +559,7 @@ export function QuotationPage() {
 export function QuotationComparisonPage() {
   const rfqId = validId(useParams().id);
   const [selection, setSelection] = useState<AwardInput[] | undefined>();
+  const [thank, setThank] = useState(false);
   const comparison = useComparison(rfqId, selection);
   const rfq = useRfq(rfqId);
   const { error, busy, run } = useAction();
@@ -571,8 +575,9 @@ export function QuotationComparisonPage() {
       <div className="head">
         <h1>{t('purch.cmp.heading', { number: data.number ?? '' })}</h1>
         <div className="actions">
+          {!awarded && <label className="check"><input type="checkbox" checked={thank} onChange={(e) => setThank(e.target.checked)} /> {t('purch.cmp.thankRejected')}</label>}
           <button type="button" className="btn primary" disabled={busy || chosen.length === 0}
-            onClick={() => void run(() => needsApi.saveAward(data.rfqId, chosen), t('purch.cmp.saved'), () => setSelection(undefined))}>{t('purch.cmp.act.save')}</button>
+            onClick={() => void run(() => needsApi.saveAward(data.rfqId, chosen, thank && !awarded), t('purch.cmp.saved'), () => setSelection(undefined))}>{t('purch.cmp.act.save')}</button>
           {awarded && <button type="button" className="btn" disabled={busy} onClick={() => void run(() => needsApi.ordersFromAward(data.rfqId), t('purch.cmp.ordersDone'))}>
             {t('purch.cmp.act.orders')}</button>}
         </div>
