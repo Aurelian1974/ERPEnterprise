@@ -24,6 +24,9 @@ WHEN NOT MATCHED BY TARGET THEN
     INSERT (Code, Name, Description, IsSystem, CreatedBy)
     VALUES (source.Code, source.Name, source.Description, 1, 1);
 
+-- „Deblocare an” e exclusiv (C3 3.6, 8; Fin 1.27): Nucleul refuza atribuirea lui unui utilizator care are si alte roluri (CORE_ROLE_EXCLUSIVE).
+UPDATE core.Role SET IsExclusive = 1 WHERE Code = N'DEBLOCARE_AN' AND IsSystem = 1 AND IsExclusive = 0;
+
 WITH RoleMap (RoleCode, PermissionCode) AS (
     SELECT N'ADMIN', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'Fin' AND p.Code NOT IN (N'Fin.PaymentOrder.FreeIban', N'Fin.FiscalYear.Unlock')
     UNION ALL

@@ -83,7 +83,7 @@ public sealed class ReceiptCountingIntegrationTests(PurchasingDatabase database)
         Assert.Equal((DiscrepancyKind.Shortage, 4m, DiscrepancyDecision.Claimed), (shortage.Kind, shortage.Qty, shortage.Decision));
 
         // O singură renumărare: linia se golește și își ascunde din nou cantitatea așteptată, prima numărare rămâne în istoric.
-        await Send(new RequestRecount(created.Id, [finished.Lines[0].Id]));
+        await Send(new RequestReceiptRecount(created.Id, [finished.Lines[0].Id]));
         var recounting = await Receipt(created.Id);
         Assert.Equal(GoodsReceiptStatus.Counting, recounting.Header.Status);
         Assert.Null(recounting.Lines[0].DocQty);
@@ -91,7 +91,7 @@ public sealed class ReceiptCountingIntegrationTests(PurchasingDatabase database)
         await Save(recounting, CountedLine(recounting.Lines[0], 96m));
         await Send(new FinishReceiptCount(created.Id));
         var second = await Receipt(created.Id);
-        Assert.Equal("PURCH_RECEIPT_NOT_EDITABLE", (await Refused(() => Send(new RequestRecount(created.Id, [second.Lines[0].Id])))).Code);
+        Assert.Equal("PURCH_RECEIPT_NOT_EDITABLE", (await Refused(() => Send(new RequestReceiptRecount(created.Id, [second.Lines[0].Id])))).Code);
     }
 
     [Fact]

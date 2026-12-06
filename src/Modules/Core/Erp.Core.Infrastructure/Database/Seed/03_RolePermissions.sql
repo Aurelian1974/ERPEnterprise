@@ -13,6 +13,7 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'NOMENCLATOARE', N'Core.Partner.Manage'),
         (N'NOMENCLATOARE', N'Core.Item.View'),
         (N'NOMENCLATOARE', N'Core.Item.Manage'),
+        (N'NOMENCLATOARE', N'Core.ItemFamily.Manage'),
         (N'NOMENCLATOARE', N'Core.Nomenclature.Manage'),
         (N'NOMENCLATOARE', N'Core.CnNomenclature.Manage'),
         (N'NOMENCLATOARE', N'Core.Dimension.Manage'),

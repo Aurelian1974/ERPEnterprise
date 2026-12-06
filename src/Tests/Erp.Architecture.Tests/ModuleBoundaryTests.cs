@@ -162,4 +162,23 @@ public sealed class ModuleBoundaryTests
 
     private static bool Implements(Type type, Type openGeneric) =>
         type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == openGeneric);
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A6")]
+    public void Requests_and_dtos_have_unique_names_across_modules_so_the_openapi_schema_ids_do_not_collide()
+    {
+        // Schema OpenAPI se numeste dupa numele simplu al tipului: doua comenzi / interogari sau DTO-uri (nume terminat in „Dto”) cu acelasi nume in module diferite s-ar suprascrie in contractul UI.
+        // Randurile interne de persistenta si tipurile ajutatoare nu intra in contract si nu sunt verificate.
+        var duplicates = ErpAssemblies
+            .Where(a => a.GetName().Name is { } name && (name.EndsWith(".Application", StringComparison.Ordinal) || name.EndsWith(".Contracts", StringComparison.Ordinal)))
+            .SelectMany(a => a.GetExportedTypes().Where(t => !t.IsNested && !t.IsGenericTypeDefinition && !t.Name.StartsWith('<')
+                && (t.Name.EndsWith("Dto", StringComparison.Ordinal) || typeof(MediatR.IBaseRequest).IsAssignableFrom(t))).Select(t => (t.Name, Module: ModuleOf(a), Full: t.FullName!)))
+            .GroupBy(t => t.Name, StringComparer.Ordinal)
+            .Where(g => g.Select(t => t.Module).Distinct(StringComparer.Ordinal).Count() > 1)
+            .Select(g => $"{g.Key}: {string.Join(", ", g.Select(t => t.Full))}")
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(duplicates.Count == 0, "Nume de tip duplicate intre module:" + Environment.NewLine + string.Join(Environment.NewLine, duplicates));
+    }
 }

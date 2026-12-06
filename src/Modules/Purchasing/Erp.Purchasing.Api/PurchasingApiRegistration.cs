@@ -1,3 +1,4 @@
+using Erp.Core.Contracts;
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Catalog;
@@ -371,10 +372,10 @@ public static class PurchasingApiRegistration
             .WithName("GetPurchasingDashboard").Produces<PurchasingDashboard>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/reports", (ISender sender, CancellationToken ct) => sender.Send(new ListPurchaseReports(), ct))
             .WithName("ListPurchaseReports").Produces<IReadOnlyList<PurchaseReportDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
-        purchasing.MapGet("/reports/{code}/export", async (string code, DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) =>
+        purchasing.MapGet("/reports/{code}/export", async (string code, DateOnly? from, DateOnly? to, ReportFormat? format, ISender sender, CancellationToken ct) =>
             {
-                var file = await sender.Send(new ExportPurchaseReport(code, from, to), ct);
-                return Results.File(file.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.FileName);
+                var file = await sender.Send(new ExportPurchaseReport(code, from, to, format ?? ReportFormat.Excel), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
             })
             .WithName("ExportPurchaseReport").Produces(StatusCodes.Status200OK).ProducesValidationProblem();
 
@@ -562,7 +563,7 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/receipts/{id:long}/finish-count", (long id, ISender sender, CancellationToken ct) => sender.Send(new FinishReceiptCount(id), ct))
             .WithName("FinishReceiptCount").Produces<GoodsReceiptSaved>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        purchasing.MapPost("/receipts/{id:long}/recount", (long id, RecountBody body, ISender sender, CancellationToken ct) => sender.Send(new RequestRecount(id, body.LineIds), ct))
+        purchasing.MapPost("/receipts/{id:long}/recount", (long id, RecountBody body, ISender sender, CancellationToken ct) => sender.Send(new RequestReceiptRecount(id, body.LineIds), ct))
             .WithName("RequestReceiptRecount").Produces<GoodsReceiptSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPut("/receipts/{id:long}/discrepancies", (long id, DiscrepanciesBody body, ISender sender, CancellationToken ct) => sender.Send(new DecideReceiptDiscrepancy(id, body.Items), ct))

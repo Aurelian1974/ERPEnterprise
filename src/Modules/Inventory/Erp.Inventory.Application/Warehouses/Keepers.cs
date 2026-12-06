@@ -26,9 +26,23 @@ public sealed record HandoverCompleted(int Id, byte[] RowVersion, int WarehouseI
 public sealed record WarehouseKeeperRecord(int? Id, int WarehouseId, int EmployeeId, byte Role, DateOnly ValidFrom, DateOnly? ValidTo,
     string? GuaranteeNote, byte[]? RowVersion);
 
+/// <summary>Un gestionar a carui plecare din firma se apropie (S1 3.2): gestiunea, rolul (1 titular, 2 inlocuitor), angajatul si data plecarii.</summary>
+public sealed record LeavingKeeperDto(int WarehouseId, string WarehouseCode, byte Role, int EmployeeId, string EmployeeName, DateOnly LeaveDate);
+
+/// <summary>
+/// Jobul zilnic al gestionarilor (S1 3.2; 02.01, 4.7): contabilul de stocuri e notificat cu 10 zile inainte de plecarea gestionarului si in ziua plecarii;
+/// rulat de KeeperLeavingJob in contextul de sistem. Intoarce numarul de notificari create.
+/// </summary>
+[Module(InventoryModule.Code)]
+[RequiresPermission(InventoryPermissions.WarehouseKeeper)]
+public sealed record NotifyLeavingKeepers(DateOnly Today) : ICommand<int>;
+
 /// <summary>Accesul la date pentru gestionari si predari (inv.usp_WarehouseKeeper_*, inv.usp_WarehouseHandover_*).</summary>
 public interface IWarehouseKeeperStore
 {
+    /// <summary>Gestionarii activi azi a caror angajat pleaca din firma in cel mult <paramref name="days"/> zile (notificarea contabilului de stocuri).</summary>
+    Task<IReadOnlyList<LeavingKeeperDto>> ListLeavingAsync(int companyId, DateOnly today, int days, CancellationToken ct);
+
     Task<WarehouseKeepersDto> ListAsync(int companyId, int warehouseId, CancellationToken ct);
 
     Task<InventorySaved> SaveKeeperAsync(int companyId, WarehouseKeeperRecord keeper, int userId, CancellationToken ct);
@@ -151,5 +165,29 @@ internal sealed class HandoverHandler(IWarehouseStore warehouses, IWarehouseKeep
             .ConfigureAwait(false);
         audit.Describe("Inv.WarehouseHandover", saved.Id, new { Cancelled = true });
         return saved;
+    }
+}
+
+internal sealed class NotifyLeavingKeepersHandler(IWarehouseKeeperStore store, INotificationService notifications, ICurrentContext context)
+    : ICommandHandler<NotifyLeavingKeepers, int>
+{
+    public const int WarningDays = 10;
+    public const string AccountantRole = "CONTABIL_STOCURI";
+
+    public async Task<int> Handle(NotifyLeavingKeepers request, CancellationToken cancellationToken)
+    {
+        var created = 0;
+        foreach (var keeper in await store.ListLeavingAsync(context.CompanyId, request.Today, WarningDays, cancellationToken).ConfigureAwait(false))
+        {
+            // Doua praguri: cu 10 zile inainte (sau prima zi in care jobul il vede) si in ziua plecarii.
+            var today = keeper.LeaveDate == request.Today;
+            var title = today ? $"Gestionarul {keeper.EmployeeName} pleacă astăzi" : $"Gestionarul {keeper.EmployeeName} pleacă la {keeper.LeaveDate:dd.MM.yyyy}";
+            var body = $"Gestiunea {keeper.WarehouseCode} rămâne fără {(keeper.Role == 1 ? "gestionar titular" : "înlocuitor")}. Pregătiți predarea gestiunii.";
+            created += await notifications.NotifyRoleAsync(context.CompanyId, AccountantRole, new NotificationDto("Inv.KeeperLeaving", title, body, "/stocuri/gestiuni",
+                "Warehouse", keeper.WarehouseId, $"keeper-leaving:{keeper.WarehouseId}:{keeper.EmployeeId}:{keeper.LeaveDate:yyyyMMdd}:{(today ? 0 : WarningDays)}"),
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        return created;
     }
 }

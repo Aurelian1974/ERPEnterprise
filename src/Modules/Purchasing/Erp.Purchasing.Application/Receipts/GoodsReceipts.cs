@@ -188,7 +188,7 @@ public sealed record FinishReceiptCount(long Id) : ICommand<GoodsReceiptSaved>;
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ReceiptEdit)]
 [Audited("Purch.GoodsReceipt.Recount")]
-public sealed record RequestRecount(long Id, IReadOnlyList<long> LineIds) : ICommand<GoodsReceiptSaved>;
+public sealed record RequestReceiptRecount(long Id, IReadOnlyList<long> LineIds) : ICommand<GoodsReceiptSaved>;
 
 /// <summary>Rezultatul stornarii: NIR-ul de stornare (numarul lui), daca originalul e complet stornat si miscarile de stoc de stornare (goale fara Stocuri licentiat).</summary>
 public sealed record GoodsReceiptReversed(long ReversalId, string Number, bool FullyReversed, IReadOnlyList<long> StockMovementIds, byte[] RowVersion);
@@ -249,9 +249,9 @@ internal sealed class SaveGoodsReceiptValidator : AbstractValidator<SaveGoodsRec
     }
 }
 
-internal sealed class RequestRecountValidator : AbstractValidator<RequestRecount>
+internal sealed class RequestReceiptRecountValidator : AbstractValidator<RequestReceiptRecount>
 {
-    public RequestRecountValidator()
+    public RequestReceiptRecountValidator()
     {
         RuleFor(x => x.LineIds).NotEmpty().WithMessage("Alegeți liniile de renumărat.");
     }

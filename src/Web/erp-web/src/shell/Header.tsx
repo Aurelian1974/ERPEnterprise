@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { Bell } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { DropDownListComponent } from '@syncfusion/ej2-react-dropdowns';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,6 +11,7 @@ import { t } from '../i18n';
 import { browser } from '../app/browser';
 import { menuGroups, moduleAccent, moduleForPath } from './menu';
 import { signOut } from './signOut';
+import { NotificationBell } from '../notifications/NotificationBell';
 
 const companyFields = { text: 'text', value: 'value' };
 const companyAttributes = { 'aria-label': t('header.company') };
@@ -67,7 +67,7 @@ function afterPopupRemoved(popupId: string, action: () => void): void {
   const timer = window.setTimeout(finish, 1500);
 }
 
-/** Antetul (macheta 02): firma curenta, notificari, utilizatorul. Firmele vin in etapa 4, notificarile in etapa 10. */
+/** Antetul (macheta 02): firma curenta, notificarile, utilizatorul. */
 export function Header({ user }: { readonly user: CurrentUser }) {
   const queryClient = useQueryClient();
   // Banda de sub antet poarta accentul modulului ecranului deschis (10, secțiunea 5).
@@ -168,9 +168,7 @@ export function Header({ user }: { readonly user: CurrentUser }) {
             </select>
           )}
         </div>
-        <button type="button" className="icon-btn" aria-label={t('header.notifications')} title={t('header.notificationsPending')} disabled>
-          <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
-        </button>
+        <NotificationBell enabled />
         <DropDownButtonComponent
           cssClass="user e-flat"
           items={userActions}

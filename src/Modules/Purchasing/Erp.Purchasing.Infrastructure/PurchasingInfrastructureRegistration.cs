@@ -42,6 +42,8 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<ISupplierPriceStore, SupplierPriceStore>();
         services.AddScoped<ISupplierPriceProvider, SupplierPriceProvider>();
         services.AddScoped<IPurchaseOrderStore, PurchaseOrderStore>();
+        services.AddScoped<IApprovalRecipientStore, ApprovalRecipientStore>();
+        services.AddScoped<ApprovalNotifier>();
         services.AddSingleton<IPurchaseOrderPrinter, PurchaseOrderPrinter>();
         services.AddScoped<IPurchaseOrderSender, PurchaseOrderSender>();
         services.AddScoped<IPurchaseApprovalService, PurchaseApprovalService>();
@@ -52,6 +54,14 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<ILinkableDocumentSource, PurchaseOrderLinkSource>();
         services.AddScoped<ITransactionUsageProbe, PurchaseOrderUsageProbe>();
         services.AddTransient<PurchaseOrderFollowUpJob>();
+        // Rapoartele A7 programabile pe email (A4.3): codul vizualizarii -> raportul din catalog.
+        void Source(string code, Func<string?, string> catalog) =>
+            services.AddScoped<IReportSource>(sp => new Application.Analysis.PurchaseReportSource(sp.GetRequiredService<MediatR.ISender>(), code, catalog));
+        Source("purch.Spend", Application.Analysis.PurchaseReportSource.SpendCode);
+        Source("purch.Dependency", _ => "dependency");
+        Source("purch.Performance", _ => "performance");
+        Source("purch.Exceptions", _ => "exceptions");
+        Source("purch.Evaluations", _ => "evaluations");
 
         // Recepția (A4.1): avizul furnizorului, NIR-ul, sursele lor de legături, „recepționat și nefacturat” (408) și contarea NIR-ului.
         services.AddScoped<ISupplierDeliveryNoteStore, SupplierDeliveryNoteStore>();

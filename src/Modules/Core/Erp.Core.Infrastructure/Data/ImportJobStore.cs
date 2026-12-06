@@ -10,7 +10,7 @@ namespace Erp.Core.Infrastructure.Data;
 /// Joburile de import si cautarea partenerilor existenti prin core.usp_ImportJob_* si core.usp_Partner_FindForImport (NET-06). Citirea si lista
 /// privesc doar joburile firmei curente: raportul si randurile unui import al altei firme nu se vad si nu se confirma de aici.
 /// </summary>
-public sealed class ImportJobStore(IDbSession session, ICurrentContext context) : IImportJobStore
+public sealed class ImportJobStore(IDbSession session, ICurrentContext context, INotificationService notifications) : IImportJobStore
 {
     public Task<SavedEntity> CreateAsync(NewImportJob job, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<SavedEntity>(Command("core.usp_ImportJob_Create", new
@@ -26,11 +26,23 @@ public sealed class ImportJobStore(IDbSession session, ICurrentContext context) 
         return row is null ? null : new ImportJobRecord(row.ToDto(), row.CompanyId, row.ErrorReport, row.Payload);
     }
 
-    public async Task UpdateAsync(int id, byte status, int importedRows, string? lastError, bool clearPayload, int userId, CancellationToken ct) =>
+    public async Task UpdateAsync(int id, byte status, int importedRows, string? lastError, bool clearPayload, int userId, CancellationToken ct)
+    {
         await session.Connection.ExecuteAsync(Command("core.usp_ImportJob_Update", new
         {
             Id = id, Status = status, ImportedRows = importedRows, LastError = lastError, ClearPayload = clearPayload, UserId = userId,
         }, ct)).ConfigureAwait(false);
+
+        // Importul incheiat (complet sau oprit la jumatate) ajunge la cel care l-a pornit (02.01, 4.7); o singura data pe job si stare.
+        if (status is ImportStatus.Imported or ImportStatus.Partial)
+        {
+            var complete = status == ImportStatus.Imported;
+            await notifications.NotifyUsersAsync([userId], new NotificationDto(Notifications.NotificationTypeCodes.ImportCompleted,
+                complete ? "Importul s-a încheiat" : "Importul s-a oprit înainte de final",
+                complete ? $"{importedRows} rânduri importate." : $"{importedRows} rânduri importate înainte de oprire. Verificați raportul și reluați importul.",
+                DedupKey: $"import:{id}:{status}"), ct).ConfigureAwait(false);
+        }
+    }
 
     public async Task<IReadOnlyList<ImportJobDto>> ListAsync(string? entityType, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<Row>(Command("core.usp_ImportJob_List",

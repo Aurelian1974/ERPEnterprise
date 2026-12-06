@@ -228,7 +228,7 @@ internal sealed class SavePurchaseRequestHandler(IPurchaseRequestStore store, IT
     }
 }
 
-internal sealed class SubmitPurchaseRequestHandler(IPurchaseRequestStore store, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+internal sealed class SubmitPurchaseRequestHandler(IPurchaseRequestStore store, INumberSeriesService numbers, IOutbox outbox, ApprovalNotifier approvals, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SubmitPurchaseRequest, PurchaseRequestDecided>
 {
     public async Task<PurchaseRequestDecided> Handle(SubmitPurchaseRequest request, CancellationToken cancellationToken)
@@ -247,6 +247,10 @@ internal sealed class SubmitPurchaseRequestHandler(IPurchaseRequestStore store, 
         if (result.Status == PurchaseRequestStatus.Approved)
         {
             await RequestEvents.ApprovedAsync(store, outbox, context, request.Id, cancellationToken).ConfigureAwait(false);
+        }
+        else if (result.Status == PurchaseRequestStatus.PendingApproval)
+        {
+            await approvals.NotifyAsync("PurchaseRequest", request.Id, cancellationToken).ConfigureAwait(false);
         }
 
         audit.Describe("Purch.PurchaseRequest", request.Id, new { number, result.RequiredLevel, result.Status });
@@ -288,7 +292,7 @@ internal sealed class DecidePurchaseRequestValidator : AbstractValidator<DecideP
     }
 }
 
-internal sealed class DecidePurchaseRequestHandler(IPurchaseRequestStore store, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+internal sealed class DecidePurchaseRequestHandler(IPurchaseRequestStore store, IOutbox outbox, ApprovalNotifier approvals, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<DecidePurchaseRequest, PurchaseRequestDecided>
 {
     public async Task<PurchaseRequestDecided> Handle(DecidePurchaseRequest request, CancellationToken cancellationToken)
@@ -309,6 +313,10 @@ internal sealed class DecidePurchaseRequestHandler(IPurchaseRequestStore store, 
             {
                 CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
             }, cancellationToken).ConfigureAwait(false);
+        }
+        else if (result.Status == PurchaseRequestStatus.PendingApproval && request.Decision == ApprovalDecision.Approved)
+        {
+            await approvals.NotifyAsync("PurchaseRequest", request.Id, cancellationToken).ConfigureAwait(false);
         }
 
         audit.Describe("Purch.PurchaseRequest", request.Id, new { request.Decision, request.Comment, Lines = request.Lines?.Count ?? 0, result.Status });

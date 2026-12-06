@@ -50,6 +50,7 @@ export const menuGroups: readonly MenuGroup[] = [
     items: [
       { id: 'partners', label: 'menu.partners', path: '/nomenclatoare/parteneri', module: 'Core', permission: 'Core.Partner.View' },
       { id: 'items', label: 'menu.items', path: '/nomenclatoare/articole', module: 'Core', permission: 'Core.Item.View' },
+      { id: 'item-families', label: 'menu.itemFamilies', path: '/nomenclatoare/familii-articole', module: 'Core', permission: 'Core.Item.View' },
       { id: 'cn-codes', label: 'menu.cnCodes', path: '/configurare/nomenclatoare/nc8', module: 'Core', permission: 'Core.Item.View' },
       { id: 'trade-nomenclatures', label: 'menu.tradeNomenclatures', path: '/configurare/nomenclatoare/comert-exterior', module: 'Core', permission: 'Core.Item.View' },
       { id: 'ins-import', label: 'menu.insImport', path: '/configurare/nomenclatoare/import-ins', module: 'Core', permission: 'Core.CnNomenclature.Manage' },

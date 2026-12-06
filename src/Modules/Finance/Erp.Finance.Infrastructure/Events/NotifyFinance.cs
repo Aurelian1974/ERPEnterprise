@@ -1,0 +1,75 @@
+using System.Globalization;
+using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Accounting;
+using Erp.Finance.Contracts.Treasury;
+using Erp.Finance.Contracts.Planning;
+
+namespace Erp.Finance.Infrastructure.Events;
+
+/// <summary>Codurile rolurilor de sistem ale Finantelor la care ajung notificarile (seed 02_Roles).</summary>
+internal static class FinanceNotificationRoles
+{
+    public const string ChiefAccountant = "CONTABIL_SEF";
+    public const string Accountant = "CONTABIL";
+    public const string Cashier = "CASIER";
+    public const string Administrator = "ADMIN";
+}
+
+/// <summary>Un document nu a putut fi contat si a intrat in coada „De contat” (C2 4.4): Contabilul sef, o data pe eveniment (02.01, 4.7).</summary>
+public sealed class NotifyPostingFailed(INotificationService notifications) : IIntegrationEventHandler<ContareEsuata>
+{
+    public async Task HandleAsync(ContareEsuata evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        var document = string.IsNullOrWhiteSpace(evt.SourceDocumentNumber) ? evt.SourceDocumentType ?? evt.EventType : $"{evt.SourceDocumentType} {evt.SourceDocumentNumber}";
+        await notifications.NotifyRoleAsync(evt.CompanyId, FinanceNotificationRoles.ChiefAccountant, new NotificationDto("Fin.PostingFailed",
+            "Un document nu a putut fi contat", $"{document} (data contabilă {evt.AccountingDate:dd.MM.yyyy}) așteaptă în coada „De contat”.",
+            "/finante/contabilitate/de-contat", evt.SourceDocumentType, evt.SourceDocumentId, $"posting-failed:{evt.SourceEventId}"), ct).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
+/// Soldul prognozat a trecut sub pragul unei reguli de alerta (F5 3.7): rolul ales in regula; fara rol ales sau cu un rol fara niciun utilizator
+/// activ, Administratorul (02.01, 4.7), ca alerta sa nu se piarda.
+/// </summary>
+public sealed class NotifyCashFlowAlert(INotificationService notifications) : IIntegrationEventHandler<AlertaCashFlow>
+{
+    private static readonly CultureInfo Romanian = CultureInfo.GetCultureInfo("ro-RO");
+
+    public async Task HandleAsync(AlertaCashFlow evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        var body = string.Create(Romanian, $"Soldul prognozat scade la {evt.ForecastBalanceRon:N2} lei pe {evt.Date:dd.MM.yyyy}, sub pragul de {evt.MinBalanceRon:N2} lei.");
+        if (evt.CauseCategoryCode is { Length: > 0 } cause)
+        {
+            body += $" Cauza principală: {cause}.";
+        }
+
+        var notification = new NotificationDto("Fin.CashFlowAlert", "Alertă de cash-flow", body, DedupKey: $"cashflow-alert:{evt.EventId}");
+        var sent = evt.NotifyRoleId is { } roleId ? await notifications.NotifyRoleIdAsync(evt.CompanyId, roleId, notification, ct).ConfigureAwait(false) : 0;
+        if (sent == 0)
+        {
+            await notifications.NotifyRoleAsync(evt.CompanyId, FinanceNotificationRoles.Administrator, notification, ct).ConfigureAwait(false);
+        }
+    }
+}
+
+/// <summary>Ziua de casa ramasa deschisa la inchiderea automata (F1 4.2): casierii si contabilii firmei, o data pe casa si zi (02.01, 4.7).</summary>
+public sealed class NotifyCashDayLeftOpen(INotificationService notifications) : IIntegrationEventHandler<ZiDeCasaLasataDeschisa>
+{
+    public async Task HandleAsync(ZiDeCasaLasataDeschisa evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        var why = evt.Reason switch
+        {
+            "FIN_CASH_DAY_HAS_DRAFTS" => "are documente în ciornă",
+            "FIN_CASH_PREVIOUS_DAY_OPEN" => "ziua anterioară e încă deschisă",
+            _ => "soldul ar deveni negativ",
+        };
+        var notification = new NotificationDto("Fin.CashDayLeftOpen", $"Ziua de casă {evt.Day:dd.MM.yyyy} a rămas deschisă",
+            $"Casa {evt.AccountCode} nu s-a închis automat: {why}. Rezolvați și închideți ziua.", "/finante/trezorerie/casa", "TreasuryAccount", evt.TreasuryAccountId,
+            $"cash-open:{evt.TreasuryAccountId}:{evt.Day:yyyyMMdd}");
+        await notifications.NotifyRoleAsync(evt.CompanyId, FinanceNotificationRoles.Cashier, notification, ct).ConfigureAwait(false);
+        await notifications.NotifyRoleAsync(evt.CompanyId, FinanceNotificationRoles.Accountant, notification, ct).ConfigureAwait(false);
+    }
+}

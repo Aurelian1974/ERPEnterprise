@@ -22,6 +22,13 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IAuditWriter, AuditWriter>();
         services.AddScoped<IAttachmentStore, Data.AttachmentStore>();
         services.AddScoped<IEmailOutbox, Data.EmailOutbox>();
+        services.AddScoped<Application.Notifications.INotificationStore, Notifications.NotificationStore>();
+        services.AddScoped<INotificationService, Notifications.NotificationService>();
+        services.AddScoped<Application.Reports.IReportViewStore, Reports.ReportViewStore>();
+        services.AddScoped<Application.Organization.IApproverSubstituteStore, Organization.ApproverSubstituteStore>();
+        services.AddScoped<Application.Reports.IReportScheduleStore, Reports.ReportScheduleStore>();
+        services.AddTransient<Reports.ReportScheduleRunner>();
+        services.AddScoped<Notifications.CoreNotificationRunner>();
         services.TryAddSingleton<Application.Settings.IEmailTransport, Data.MailKitTransport>();
         services.TryAddSingleton<Application.Settings.ISecretProtector, Data.SecretProtector>();
         services.TryAddSingleton<IViesClient, Anaf.ViesRestClient>();
@@ -43,7 +50,9 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<Application.Partners.IImportJobStore, ImportJobStore>();
         services.AddScoped<IImportJobs, ImportJobs>();
         services.AddSingleton<ISpreadsheetFiles, SpreadsheetFiles>();
+        services.AddScoped<IReportExporter, Reports.ReportExporter>();
         services.AddScoped<Application.Items.IItemStore, Items.ItemStore>();
+        services.AddScoped<Application.Items.IItemFamilyStore, Items.ItemFamilyStore>();
         services.AddScoped<Application.Partners.IPaymentMethodStore, Partners.PaymentMethodStore>();
         services.AddScoped<Items.TradeNomenclatureStore>();
         services.AddScoped<Application.Items.ITradeNomenclatureStore>(sp => sp.GetRequiredService<Items.TradeNomenclatureStore>());
@@ -77,7 +86,10 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<Application.Organization.ICompanyVersionStore, Organization.CompanyVersionStore>();
         services.AddScoped<ICompanyDirectory, Application.Organization.CompanyDirectory>();
         services.AddScoped<Application.Partners.IDuplicateStore, Partners.DuplicateStore>();
-        services.AddScoped<Application.Items.IItemVariantStore, Items.ItemVariantStore>();
+        services.AddScoped<Items.ItemVariantStore>();
+        services.AddScoped<Application.Items.IItemVariantStore>(sp => sp.GetRequiredService<Items.ItemVariantStore>());
+        services.AddScoped<IItemVariantService>(sp => sp.GetRequiredService<Items.ItemVariantStore>());
+        services.AddScoped<Application.Items.IValueListStore, Items.ValueListStore>();
         // Modulul care tine soldurile clientilor (Finante / Vanzari) isi inregistreaza propriul IPartnerExposureProvider inainte de Nucleu.
         services.TryAddScoped<IPartnerExposureProvider, Application.Partners.NoPartnerExposure>();
         // Portul de stoc (02.05, S2 6): implementarea goala pana cand Stocurile o inlocuiesc.

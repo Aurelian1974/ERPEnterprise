@@ -1,0 +1,383 @@
+# ERP · 02 Module principale · Ce a rămas de făcut, pe dependențe
+
+Document unitar întocmit la cererea lui Aurelian (06.12.2026). Adună într-un singur loc ce a rămas din fiecare modul și îl așază în ordinea în care se poate livra:
+întâi ce deblochează alte puncte, apoi ce depinde de ele. Nu înlocuiește listele detaliate; trimite la ele și nu le copiază.
+
+**Surse** (starea fiecărei liste e cea din documentul ei): [Finanțe, RAMAS-DE-FACUT](02-finante-contabilitate/RAMAS-DE-FACUT.md) (24.11.2026, `Fin`),
+[Achiziții, PLAN §5](04-achizitii/PLAN-ACHIZITII.md) (03.12.2026, `Ach`), [Vânzări, PLAN §7](03-vanzari/PLAN-VANZARI.md) (06.12.2026, `Vz`),
+[Stocuri, PLAN](05-stocuri/PLAN-STOCURI.md) și [README](05-stocuri/README.md) (01.12.2026, `Stc`), [Nucleu](01-nucleu/NUCLEU.md) și notele din celelalte module (`Nuc`).
+
+**Limite ale inventarului.** Lista Finanțelor are 12 zile; ce s-a livrat de atunci (de exemplu C2–C5) trebuie bifat în ea înainte de a planifica din ea.
+La Nucleu nu există listă proprie: punctele lui sunt deduse din notele celorlalte module și din câteva căutări în cod (de exemplu, în `src` există doar
+preferințele de notificare, nu `INotificationService`). Nu am rulat teste și nu am citit codul linie cu linie; o stare din cod trebuie confirmată la începutul fiecărui pas.
+
+## 1. Starea pe module
+
+| Modul | Stare | Ce lipsește, pe scurt |
+| --- | --- | --- |
+| 02.01 Nucleu | Implementat pentru nevoile modulelor de până acum | Serviciul de notificări, înlocuitorii aprobatorilor, familiile de articole, motorul comun de rapoarte (PDF, trimitere programată), restricția rolului „Deblocare an” |
+| 02.02 Finanțe | F1–F5.2b și C1–C5 livrate, cu restanțe | 38 de puncte proprii (ecranele F5.3, concordanțe, declarații, situații financiare), 14 care așteaptă alte module, 10 criterii fără test |
+| 02.03 Vânzări | V1–V7.1 livrate | Lista din §7 a planului: retururi (SGR), discounturi pe alte documente, rapoarte amânate, vederile pentru Raportare și CRM |
+| 02.04 Achiziții | A0–A7 livrate | Import și costuri (A6), editoarele din A2, restul rapoartelor A7, notificările |
+| 02.05 Stocuri | S1–S7.5 livrate | S7.6 (D406 stocuri) și S7.7 (Intrastat), amânate |
+| 02.06 WMS · 02.07 TMS · 02.08 Producție/MRP · 02.09 HR · 02.10 POS · 02.11 Construcții · 02.14 Integrări | Doar schiță în `MODULE_PRINCIPALE.md`; folderul are un README „de făcut” | Specificație detaliată, apoi implementare |
+| 02.12 CRM · 02.13 Raportare și BI · 02.15 Mijloace fixe | Specificație completă (27.11.2026), cod inexistent | Implementare |
+
+## 2. Graful dependențelor dintre punctele rămase
+
+```
+Nivel A  Nucleu: notificări, înlocuitori aprobatori, familii de articole, motor rapoarte, rol „Deblocare an”
+            │
+            ├──► Nivel B  Restanțele fără dependență externă (Finanțe, Vânzări, Achiziții): se pot face oricând, în paralel
+            │
+            ├──► Nivel C  Integrări ANAF/BNR (02.14) ──► transmiterea e-Factura, SPV, e-Transport, validatoare XML, P300
+            │
+            ├──► Nivel D  Mijloace fixe (02.15) ──► D406 active, registrul inventar, amortizarea contată de Finanțe
+            │
+            └──► Nivel E  Stocuri S7.6 / S7.7 ◄── Nivelurile A (familii, ItemTradeInfo), C (nomenclatoare, e-Transport) și Finanțe C4.5 (generatorul D406)
+                              │
+Nivel F  Raportare și BI, CRM (specificate; consumă vederile Vânzărilor, Achizițiilor, Stocurilor)
+                              │
+Nivel G  WMS, POS, TMS, Producție/MRP, HR, Construcții (cer specificație întâi; depind de Stocuri, Vânzări, Achiziții, Integrări)
+```
+
+Regula din `MODULE_PRINCIPALE.md` rămâne: un modul depinde numai de nivelurile de sub el. Aici nivelurile A–G descriu ordinea punctelor rămase, nu o schimbă.
+
+## 3. Nivel A · Nucleu (deblochează cele mai multe puncte)
+
+| # | Ce | Deblochează | Sursă |
+| --- | --- | --- | --- |
+| A1 | `INotificationService` (în aplicație și pe email, din outbox) și consumarea lui în module | `Fin` 2.1 (ziua de casă deschisă, aprobatorii propunerilor, alerta de cash-flow); `Ach` (retrimiterea aprobărilor, emailurile către furnizori, termenul de răspuns la oferte); `Vz` (agentul la preluarea rezervării, alertele); `Stc` (`RezervareNeacoperita`, gestionarul care pleacă) | `Nuc` 4.7; `Fin` 2.1; `Ach` A2 |
+| A2 | Înlocuitorii aprobatorilor | `Ach` A2 (aprobări), `Fin` regulile de aprobare a plăților | `Ach` A2 |
+| A3 | Familii de articole și `ItemTradeInfo` (țara de origine, NC8 moștenit) | `Ach` A6 (NC8, comerț exterior), `Stc` S7.7 (Intrastat) | `Ach` A6 |
+| A4 | Motorul comun de rapoarte: export PDF, vizualizări salvate, trimitere programată (`core.ReportView` există; programarea e de confirmat în cod) | `Ach` A7 (PDF, programat), `Vz` V7-A10, `Fin` 2.7, `Stc` S7 | `Ach` A7; `Vz` V7; `Fin` 2.7 |
+| A5 | Rolul „Deblocare an” refuzat utilizatorilor cu alte roluri | `Fin` 1.27 | `Fin` C3 |
+| A6 | ~~Coliziunile de nume din OpenAPI (`PostingLine`, `RequestRecount`, `RoleOptionDto`)~~ (făcut) | Curățenia contractului UI, la orice ecran nou | `Ach` Transversal |
+
+**Stare (06.12.2026)**: A1 livrat (A1.1 și A1.2, [Nucleu 4.7](01-nucleu/NUCLEU.md)): serviciul, clopoțelul, rezumatul zilnic, notificările Nucleului și ștergerea după 90 de zile. Tipurile de notificare ale modulelor se adaugă în catalog odată cu legarea fiecărui modul (§12.2). A4 livrat (A4.1–A4.3). Urmează A2.
+
+Ordine propusă: A1, apoi A4 (cele mai multe puncte în aval), apoi A2, A3, A5, A6.
+
+## 4. Nivel B · Restanțe fără dependență externă
+
+Pot rula în paralel cu Nivelul A. Fiecare grupă e un pas posibil.
+
+### 4.1 Finanțe (numerele sunt cele din [RAMAS-DE-FACUT](02-finante-contabilitate/RAMAS-DE-FACUT.md))
+
+| Grupă | Puncte | Notă de dependență internă |
+| --- | --- | --- |
+| Planificare (F5.3) | 1.1, 1.2, 1.3, 1.4 | Backend gata; 1.4 vine odată cu ecranul f5-03 |
+| Decontări | 1.5, 1.6, 1.7, 1.8, 1.9 | 1.7 închide criteriul F2-A21 (3.7) |
+| Casierie și valută | 1.10, 1.11, 1.12, 1.13 | Independente |
+| Contare (C2) | 1.15, 1.16, 1.17, 1.18, 1.19, 1.22, 1.23 | 1.15–1.18 completează adaptoarele de contare; 1.19 și 1.23 sunt ecrane și șabloane |
+| Plan de conturi și mapare (C1) | 1.14, 1.20, 1.21 | 1.21 cere și testul de performanță C1-A10 |
+| Închideri (C3) | 1.25 (fără stocuri), 1.26, 1.27 (fără A5), 1.28 | 1.26 înaintea 1.27 (soldurile lunare la redeschidere) |
+| Declarații (C4) | 1.29, 1.30, 1.31, 1.32, 1.33, 1.34, 1.35 | 1.31 (`TaxFormRowMapping`) înaintea 1.32–1.34; 1.31 include și pasul blocant al închiderii |
+| Rapoarte (C5) | 1.24, 1.36, 1.37, 1.38 | 1.36 înaintea 1.37 (rânduri definite) și 1.38 |
+
+### 4.2 Vânzări (lista din [PLAN-VANZARI §7](03-vanzari/PLAN-VANZARI.md))
+
+| Grupă | Puncte | Notă |
+| --- | --- | --- |
+| Retururi | Ecran RC-MAN; test e2e retur | Fără dependențe |
+| Prețuri | Discounturile pe ofertă, proformă și factură fără sursă; nivel document și prezentarea 3 (V2-A13); documentul MP (V2-A14); măsurarea de 300 ms (V2-A16) | MP leagă prețul cu amănuntul din Stocuri (S3.3) |
+| Rapoarte | Rapoartele ABC, clienți inactivi, istoricul prețurilor, promoții, order book, livrat nefacturat; importul țintelor; ajustarea extrasului de comision; comparația cu machetele v7 | Exportul CSV și ecranele nu cer alt modul |
+| Amânate din decizii | Linia de bonus în marfă (cere decizia fiscală); provizionul de rabat (cere specificația contării, cu Finanțe) | Decizii, nu cod |
+
+### 4.3 Achiziții
+
+| Grupă | Puncte |
+| --- | --- |
+| Ecrane de editare | Formularele de creare (referat, `CO-MAN`, `OF-MAN`), editorul regulilor de aprobare, grupul „Necesar și oferte” din a1-06, ecranele DVI, ratele vamale și dosarul de import (A6), graficul istoricului de prețuri |
+| Funcții A2 | `CreatePriceListFromQuotation`, transportul ofertei pe `CF-OF`, toleranța la atribuire, instantaneul atribuirii pe fișa comenzii, `CodePurchaseNeedLine` și `ClosePurchaseRequestLine`, PDF-ul cererii de ofertă |
+| Funcții A6 și A7 | Refacturarea taxelor comisionarului vamal (`446 = 401`); excepțiile A3, A4, A6 în jurnal; editarea criteriilor și setările de performanță în interfață; rapoartele de control pe excepții; propunerea de termen pe variantă; `FurnizorBlocat` în A7; livrările închise fără recepție |
+| Legături | Legăturile DVI în legăturile Nucleului (drumul documentului) |
+
+### 4.4 Stocuri
+
+Fără restanțe independente: S1–S7.5 sunt livrate. Ce rămâne depinde de alte niveluri (§7).
+
+## 5. Nivel C · Integrări ANAF și BNR (02.14, specificație de scris)
+
+Modulul nu are încă specificație detaliată. Din punctele altor module reiese ce trebuie să conțină:
+
+| Cerință | Puncte care o așteaptă |
+| --- | --- |
+| Transmiterea e-Factura în SPV și starea ei (portul `IEInvoiceGateway` există, fără transmitere) | `Vz` V5.3; `Ach` A5 (inbox din SPV, acum încărcare manuală) |
+| Validarea XML-ului cu DUKIntegrator, PDF cu XML atașat | `Fin` 2.12 (51953); `Vz` validarea UBL 381; criteriile C4-A6, C5-A6 |
+| Descărcarea P300 și facturile din e-Factura care explică diferențele | `Fin` 2.12 (C4.3) |
+| e-Transport (UIT) | `Ach` A4.3 (`53322`); `Vz` V4 §3.7 (datele sunt în Vânzări, declararea la ANAF e a Integrărilor) |
+| Nomenclatoare și verificări oficiale (XSD-uri în vigoare, praguri RO e-TVA) | `Fin` 4.3 |
+
+Ordinea în interiorul modulului: specificația (cu verificarea surselor ANAF în vigoare, conform AGENTS.md) → e-Factura emisă și primită → validatoarele → P300 → e-Transport.
+
+## 6. Nivel D · Mijloace fixe (02.15, specificație completă M1–M7)
+
+Depinde de Nucleu și Finanțe, care sunt gata. Deblochează `Fin` 2.13 (D406 active, `ISaftAssetsSource`) și 2.14 (registrul inventar), plus contarea amortizării (C2).
+Ordinea e cea din specificație: M1 configurare → M2 registru și intrări → M3 amortizare → M4 operații → M5 ieșiri → M6 obiecte de inventar → M7 inventariere și rapoarte.
+Recepția din Achiziții (NIR) și inventarele din Stocuri sunt puncte de legătură de verificat la M2 și M7.
+
+## 7. Nivel E · Restanțe care leagă mai multe module
+
+| Punct | Așteaptă | Observație |
+| --- | --- | --- |
+| `Stc` S7.7 Intrastat | A3 (familii, `ItemTradeInfo`), Nivel C (nomenclatoare), valorile facturate din Vânzări și Achiziții | Motivul din plan („Vânzări și Achiziții neimplementate”) nu mai e valabil: ambele sunt livrate. Planul trebuie actualizat |
+| `Stc` S7.6 D406 stocuri | `Fin` 1.33 / C4.5 (generatorul D406 în flux, contractul `ISaftSectionProvider`, secțiunea `PhysicalStock`) | Verificare pe schema ANAF în vigoare |
+| `Fin` 1.25 (concordanța stocurilor), 2.14 (inventar) | Stocuri (`ISubledgerBalanceProvider` există) | Concordanța Stocuri-Finanțe e deja în S7.2; de legat în închiderea lunii |
+| `Vz` marja definitivă automat | Evenimentul de închidere a lunii din Stocuri | Acum comandă manuală; evenimentul trebuie definit în Stocuri |
+| `Ach` A7 loturi respinse și retrageri | Consumarea evenimentelor S4 (`RetragereValidata`, `LotStareSchimbata`) | Ambele părți sunt livrate; lipsește consumatorul |
+| `Ach` A7 noduri Stocuri și Finanțe pe drumul documentului | Legături de document din Stocuri și Finanțe | |
+| `Fin` 2.4, 2.5, 2.6 | Plata prin angajat (facturi furnizor, livrate), factura de penalități, rolul „Agent de vânzări” (Vânzări, livrate) | Dependențele sunt acum îndeplinite; de reluat |
+| `Vz` vederile `vw_*` | Raportare (Nivel F) și CRM | Se fac odată cu consumatorul lor, ca să nu rămână neverificate |
+| `Ach` A2 `NecesarCalculat` | Producție/MRP (Nivel G) | Până atunci rămâne `RecordMrpRun` |
+| `Fin` 2.3 raportul Z, criteriul F1-A14 | POS (Nivel G) | |
+| `Fin` 2.9 sumele planificate de salarii | HR (Nivel G) | |
+| `Fin` 2.10 API-urile băncilor | Integrare ulterioară | Nu are specificație |
+
+## 8. Nivel F · Raportare și BI, CRM
+
+- **Raportare și BI (02.13)**: BI1–BI3 sunt în faza 1, BI4–BI5 cresc cu modulele. Prima dată se consumă vederile existente: `purch.vw_PurchaseFact` (Achiziții) și faptul de vânzare (Vânzări); `Vz` cere vederile `vw_SalesFact`, `vw_OrderBook`, `vw_OrderLineService`, `vw_CommissionStatement`. Se aliniază cu A4 (motorul de rapoarte) ca să nu existe două motoare.
+- **CRM (02.12)**: CR1–CR5. Consumă `vw_*` din Vânzări și publică `OportunitateCastigata` către Vânzări. Depinde de A1 (notificări) pentru activități și termene.
+
+## 9. Nivel G · Module fără specificație (în ordinea dependențelor)
+
+| Ordine | Modul | Depinde de | Puncte deja pregătite în alte module |
+| --- | --- | --- | --- |
+| 1 | 02.10 POS | Vânzări, Stocuri | Consumatorul `BonuriPOSSincronizate` (S2.4), `ICashDocumentWriter` și raportul Z (`Fin` 2.3) |
+| 2 | 02.06 WMS | Stocuri | API-ul de numărare pentru terminale (S6.4), carantina prin zonă (S4) |
+| 3 | 02.07 TMS | Vânzări, Stocuri, Integrări (e-Transport) | Datele și regula „cere UIT” (V4) |
+| 4 | 02.08 Producție/MRP | Stocuri | `ConsumMateriale`, `PredareProduseFinite`, `NecesarCalculat` către Achiziții |
+| 5 | 02.09 HR | Nucleu, Finanțe | Sumele planificate de salarii și taxe (`Fin` 2.9), D112 prin Integrări |
+| 6 | 02.11 Construcții | Finanțe, Stocuri, Achiziții | Dimensiunea „șantier”, bugetul vs realizat |
+
+Fiecare începe cu o specificație în folderul lui (skill-ul `erp-module-spec`), validată de Aurelian înainte de cod. Ordinea de mai sus urmărește ce reduce restanțele: POS închide `Fin` 2.3 / F1-A14; Producția închide `Ach` A2; HR închide `Fin` 2.9.
+
+## 10. Transversal (fără modul)
+
+| Ce | Sursă |
+| --- | --- |
+| Testele de collation (`TST-09`): F3-A15, F4-A13, F5-A14, A2-A15, A7-A10, plus cele din C1–C5; acum rulează pe serverul de dezvoltare | `Fin` 3.5; `Ach` |
+| Testele de performanță: F3-A14, F4-A11, F5-A13, C4-A9, C1-A10, V7-A12, V2-A16 (timp) | `Fin` 3.2–3.4, 3.10; `Vz` |
+| Test de proprietate F3-A1; concurență F5-A2; integrare F4-A3 | `Fin` 3.1, 3.9, 3.6 |
+| Verificări externe: Legea 70/2015 (plafoane de numerar), fișiere reale MT940/CAMT.053, XSD-urile ANAF în vigoare și pragurile RO e-TVA | `Fin` 4.1–4.3 |
+| Validarea XML-ului UBL 381 și a celorlalte cu validatorul ANAF actual | `Vz` V6; `Fin` 4.3 |
+| Kituri semnate cu cheile de livrare (cele de acum sunt de test); kit și tag la zi pentru pașii nelivrați (`GIT-06`) | `Vz` Livrare; `Ach` Transversal |
+| Documentația: bifarea listei Finanțelor după C1–C5; actualizarea S7.7 | §7 |
+
+## 11. Ordinea recomandată
+
+1. **Nucleu A1** (notificări) și **A4** (motorul de rapoarte): deblochează cele mai multe puncte, în patru module.
+2. În paralel, **Nivel B** pe module, începând cu ce închide criterii de acceptare (`Fin` 1.7 → F2-A21; `Fin` 1.31–1.34, declarațiile).
+3. **Specificația Integrărilor** (Nivel C), apoi implementarea: e-Factura emisă și primită ține trei module.
+4. **Mijloace fixe** (Nivel D).
+5. **Stocuri S7.7 și S7.6** (Nivel E), după A3, Nivel C și generatorul D406.
+6. **Raportare și BI**, apoi **CRM** (Nivel F).
+7. **POS, WMS, TMS, Producție, HR, Construcții** (Nivel G), cu specificație întâi.
+8. Testele de collation și de performanță, ca pas comun la sfârșitul fiecărui nivel, nu la sfârșitul proiectului.
+
+## 12. Lista de urmărire, în ordinea de lucru
+
+Un punct se bifează (`[x]`) când e livrat, cu data și pasul în care s-a făcut, în dreapta lui. Ordinea urmează §11: întâi Nucleul, apoi restanțele fără dependențe,
+apoi modulele care așteaptă altele. Codurile `Fin`, `Ach`, `Vz`, `Stc` trimit la listele din modulele lor, unde sunt detaliile. Punctele livrate în module se taie și acolo.
+Lista Finanțelor datează din 24.11.2026: înainte de a lucra dintr-un punct `Fin`, verifică în cod dacă nu s-a livrat între timp.
+
+### 12.1 Nivel A · Nucleu
+
+- [x] A1.1 Notificări: tabela, `INotificationService`, API, clopoțelul din antet (06.12.2026)
+- [x] A1.2 Notificări: rezumatul zilnic pe email (06.12.2026)
+- [x] A1.2 Notificări: notificările proprii Nucleului (licență, outbox eșuat, cont blocat, acces extern, import terminat) (06.12.2026)
+- [x] A1.2 Notificări: ștergerea celor citite după 90 de zile (06.12.2026)
+- [x] A1.3 Notificări: tipurile de notificare ale modulelor se adaugă în catalog la fiecare legare din §12.2 (catalogul rămâne în `NotificationTypes`). Livrat (06.12.2026): Finanțe (contare eșuată, alertă cash-flow, zi de casă lăsată deschisă), Vânzări (preluare rezervare, comandă acoperită, rezervare care expiră/neacoperită), Stocuri (gestionar care pleacă, job zilnic 00:10), Achiziții (răspuns RFQ întârziat către cumpărător). Rămas: notificările aprobatorilor propunerii de plată (reamintire 24 h, rezervă ADMIN), amânate
+- [x] A4 Motorul comun de rapoarte: export PDF (A4.2, 06.12.2026: `ReportTable` + `IReportExporter` în `Core.Contracts`, Excel/CSV/PDF cu antetul firmei; legat în rapoartele Achizițiilor A7; rămâne mutarea exporturilor Excel proprii ale celorlalte module pe motor, o dată cu `Fin` 2.7 și `Vz` V7)
+- [x] A4 Motorul comun de rapoarte: vizualizări salvate (A4.1, 06.12.2026: `core.ReportView`, `/core/report-views`, partajare pe rol, o implicită pe raport; UI: componenta `SavedViews` din `src/reports`, legată deocamdată în Analiza achizițiilor (`purch.Spend`); rămâne legarea ei în celelalte ecrane de rapoarte, pe măsură ce ecranul își definește starea serializabilă)
+- [x] A4 Motorul comun de rapoarte: trimitere programată (A4.3, 06.12.2026: `core.ReportSchedule`, bifa de activare `IsActive`, job în Worker la 15 minute, raportul rulat cu drepturile fiecărui destinatar, fișier atașat prin outbox; UI în `SavedViews` › Programare; surse programabile deocamdată: rapoartele A7 din Achiziții `purch.*`; celelalte module își înregistrează `IReportSource` o dată cu migrarea exporturilor lor)
+- [x] A2 Înlocuitorii aprobatorilor (06.12.2026: `core.ApproverSubstitute`, funcția `core.fn_ActingUsers`, aprobările de referate/comenzi din Achiziții și deciziile propunerilor de plată din Finanțe pe identitatea înlocuită, `OnBehalfOfUserId`; UI: tabul „Înlocuitori” din fișa utilizatorului; notificarea aprobatorilor și a înlocuitorilor la trimitere și la trecerea pe nivelul următor (`Purch.ApprovalPending`); consumatorul `UtilizatorDezactivat` din Achiziții)
+- [x] A3 Familii de articole și `ItemTradeInfo` (06.12.2026): modelul NUCLEU 3.3.1 complet. Migrările `2026.12.154` (familie, NC8 moștenit, țara de origine) și `2026.12.155` (liste de valori cu grupe și închidere tranzitivă, definiții de atribute, axe pe sloturi 1-3, atribute de identitate, valori permise, niveluri de stoc, valori implicite, paleta grupei de articole, variante pe sloturi cu `Uid` și SKU unic, blocare după prima utilizare; conversia variantelor vechi în familii `MIGRATn`). Proceduri `usp_ValueList*`, `usp_ItemAttributeDefinition_*`, `usp_ItemFamily_*`, `usp_ItemModel_*`, `usp_ItemVariant_{List,Generate,Ensure,Save,MarkUsed}`, `usp_ItemGroupPalette_*`; serviciul `IItemVariantService` (`EnsureAsync`, `MarkUsedAsync`) pentru celelalte module. UI: Configurare › Liste de valori și Atribute, ecranul „Familii de articole” (axe, atribute, șabloane, niveluri de stoc, valori implicite), tab-ul „Variante” al articolului (model + variante), componenta `VariantGrid` pentru documente
+- [x] A5 Rolul „Deblocare an” refuzat utilizatorilor cu alte roluri (06.12.2026; `Fin` 1.27): `core.Role.IsExclusive` (migrarea `2026.12.156`), marcat de seed-ul Finanțelor pe `DEBLOCARE_AN`; `usp_UserRoleAssignment_Save` refuză orice combinație cu alt rol (eroarea 50087, `CORE_ROLE_EXCLUSIVE`)
+- [x] A6 Coliziunile de nume din OpenAPI (06.12.2026): `PostingLine` (Stocuri) → `CostedPostingLine`, `RequestRecount` (Achiziții) → `RequestReceiptRecount`, `RoleOptionDto` (Finanțe) → `ApprovalRoleOptionDto`; testul de arhitectură `Requests_and_dtos_have_unique_names_across_modules...` împiedică repetarea (comenzi/interogări și tipuri `*Dto` cu nume unic între module); `schema.d.ts` regenerat
+
+### 12.2 Legarea notificărilor în module (A1 livrat; fiecare punct adaugă și tipul în catalog)
+
+- [ ] `Fin` 2.1 Notificări: ziua de casă deschisă, aprobatorii propunerilor (cu reamintire la 24 de ore), alerta de cash-flow, Administratorul când rolul aprobator e gol
+- [ ] `Ach` Retrimiterea (reamintirea) aprobărilor (`ApprovalReminderHours`); notificarea aprobatorilor și a înlocuitorilor e livrată (A2)
+- [ ] `Ach` Emailurile de mulțumire și de anulare către furnizori; notificarea achizitorului la termenul de răspuns
+- [ ] `Vz` Agentul notificat la preluarea unei rezervări; alerte
+- [ ] `Stc` `RezervareNeacoperita` și gestionarul care pleacă, către notificări
+- [ ] Finanțe: `ContareEsuata` către Contabilul șef și termenele fiscale
+
+### 12.3 Nivel B · Finanțe (fără dependențe externe)
+
+Planificare (F5.3)
+- [ ] `Fin` 1.1 Ecranele Planificării: f5-01, f5-02, f5-03, f5-04
+- [ ] `Fin` 1.2 Tab-urile Configurare › Finanțe: cf-09, cf-10, cf-11 și setările `Fin.Forecast.*`
+- [ ] `Fin` 1.3 Categoria de cash-flow pe tipul de operațiune de casă și bancă
+- [ ] `Fin` 1.4 Prognoză vs realizat: abaterile până la client, furnizor și document
+
+Decontări
+- [ ] `Fin` 1.5 Scadențar: calendar, export Excel, „Trimite în propunere de plată”
+- [ ] `Fin` 1.6 Alocare: propuneri pe combinații de facturi (cel mult 5)
+- [ ] `Fin` 1.7 Potrivirea liniilor de extras pe facturi și validarea automată (`AutoValidateLevel = 2`; F2-A21)
+- [ ] `Fin` 1.8 Potrivirea încasării unui efect comercial din extras; borderoul de depunere
+- [ ] `Fin` 1.9 Compensări: modificarea liniilor ciornei din ecran
+
+Casierie și valută
+- [ ] `Fin` 1.10 `Fin.Fx.RealizeOnTreasuryOutflow`
+- [ ] `Fin` 1.11 `Fin.Advance.SettlementWorkingDays` din ecran
+- [ ] `Fin` 1.12 Separarea sarcinilor la aprobarea decontului, configurabilă
+- [ ] `Fin` 1.13 PDF-ul și tipărirea registrului de casă
+
+Contare (C2) și plan de conturi (C1)
+- [ ] `Fin` 1.14 Importul regulilor de mapare din Excel
+- [ ] `Fin` 1.15 Contarea reevaluării valutare (liniile `FxRevaluationLine`)
+- [ ] `Fin` 1.16 Contarea efectelor comerciale și a stornărilor de trezorerie
+- [ ] `Fin` 1.17 Diferențele de curs fără partener
+- [ ] `Fin` 1.18 Liniile de decont plătite pe o factură de furnizor (401 / 542)
+- [ ] `Fin` 1.19 Notele recurente cu sume calculate dintr-un sold
+- [ ] `Fin` 1.20 Asistentul „Împarte contul” (C1-A4)
+- [ ] `Fin` 1.21 Recalcularea mapării ca job de fundal, vederea indexată, testul C1-A10
+- [ ] `Fin` 1.22 Machetele c2-01, c2-02, c2-04: registrul jurnal, tab-uri, partenerul pe linia notei manuale
+- [ ] `Fin` 1.23 Machetele c2-03, c2-05: variante, versiuni ale modelului, conturi pe grupe și gestiuni, export
+
+Închideri (C3)
+- [ ] `Fin` 1.24 Machetele c5-01, c5-02: exporturile balanței și fișei, cartea mare, balanța în valută
+- [ ] `Fin` 1.25 Concordanțele rămase: bănci, avansuri `542`, TVA neexigibilă `4428`, pașii `BANK_STATEMENTS` și `FX_REVALUATION`, închiderea operativă automată
+- [ ] `Fin` 1.26 Soldurile lunare materializate la închidere și ștergerea la redeschidere
+- [ ] `Fin` 1.27 „Repartizarea profitului” cu hotărârea AGA; impozitul pe profit contat înainte de închiderea lui decembrie
+- [ ] `Fin` 1.28 Machetele c3-02…c3-05: pașii proprii ai clientului, linkuri, raport PDF, importul balanței de deschidere
+
+Declarații (C4), în ordinea dependențelor
+- [ ] `Fin` 1.31 `TaxFormRowMapping` versionat; D300: regularizări, prorata, rambursare; comparația cu nota de regularizare TVA
+- [ ] `Fin` 1.29 Registrul de TVA pentru deconturile de cheltuieli, cota de deducere limitată, statusul e-Factura pe rând
+- [ ] `Fin` 1.30 Evenimentele `ObligatieFiscalaCreata`, `DeclaratieDeVerificat`, `DeclaratieGenerata`; închiderea obligației la plată; declarații rectificative
+- [ ] `Fin` 1.32 D394 (serii, persoane fizice, bonuri, regimuri speciale, anulate) și D390 (corecții)
+- [ ] `Fin` 1.33 D406: `Payments`, articolele facturilor, job Hangfire cu progres, segmente, descărcare în flux
+- [ ] `Fin` 1.34 Impozitul pe profit: XML D100 și D101, setările regimului, limite versionate, pierderea fiscală, microîntreprindere
+- [ ] `Fin` 1.35 Machetele c4-01…c4-05: calendar pe grup, recipisa PDF, facturi P300, detalierea rândurilor, conturi nedeductibile
+
+Rapoarte (C5), în ordinea dependențelor
+- [ ] `Fin` 1.36 Rapoartele definite: coloane configurabile, detalierea celulei, export
+- [ ] `Fin` 1.37 Situațiile financiare: toate rândurile MF, corelații, F30 și F40, XML prin Integrări, consumatorul C3
+- [ ] `Fin` 1.38 Balanța de grup: export în formatul companiei-mamă, documente care explică diferențele, an financiar diferit
+
+Puncte `Fin` ale căror dependențe sunt acum îndeplinite (de reluat)
+- [ ] `Fin` 2.4 Plata prin angajat (partida de tip 10, din decont)
+- [ ] `Fin` 2.5 Penalitățile în „Facturat”
+- [ ] `Fin` 2.6 Rolul „Agent de vânzări”
+- [ ] `Fin` 2.2 PDF-ul semnat al registrului atașat zilei de casă; bonurile atașate la decont
+- [ ] `Fin` 2.7 Export Excel din Reevaluare valutară, Diferențe de curs, Poziția valutară (cu A4)
+- [ ] `Fin` 2.8 Comparația soldurilor inițiale importate cu balanța de pornire
+
+### 12.4 Nivel B · Vânzări
+
+- [ ] `Vz` V6 Ecran pentru RC-MAN
+- [ ] `Vz` V6 Test e2e pentru fluxul de retur
+- [ ] `Vz` V6 SGR (V6-A11): garanția de ambalaj pe retur și pe nota de credit
+- [ ] `Vz` V2 Regulile de discount și excepțiile de preț pe ofertă, proformă și factura fără sursă
+- [ ] `Vz` V2 Discounturile de nivel document și prezentarea 3 (V2-A13)
+- [ ] `Vz` V2 Documentul MP (V2-A14)
+- [ ] `Vz` V2 Măsurarea de 300 ms (V2-A16) pe mediu stabil
+- [ ] `Vz` V2 Linia de bonus în marfă pe comandă (cere decizia fiscală)
+- [ ] `Vz` V2 Contarea provizionului de rabat (cere specificația, cu Finanțe)
+- [ ] `Vz` V7 Rapoartele ABC, clienți inactivi, istoricul prețurilor, promoții, order book, livrat nefacturat
+- [ ] `Vz` V7 Ținte pe alte dimensiuni decât agentul; praguri și grupe excluse ale schemei de comision în ecrane
+- [ ] `Vz` V7 Importul țintelor din Excel; export în alt format decât CSV
+- [ ] `Vz` V7 Drumul documentului: căutare după număr și drum pe lot
+- [ ] `Vz` V7 Compararea ecranelor cu machetele `v7-01…v7-08`
+- [ ] `Vz` V7 Stornarea parțială a avizului în testul V7-A9
+- [ ] `Vz` V7 Ajustarea manuală a extrasului de comision (cere specificația fluxului)
+- [ ] `Vz` V7 Celelalte tipuri de excepții din 3.7 în jurnal
+- [ ] `Vz` V7 Testul de volum V7-A12
+- [ ] `Vz` V7 Trimiterea programată a rapoartelor (cu A4)
+
+### 12.5 Nivel B · Achiziții
+
+- [ ] `Ach` A2 Formularele de creare (referat, `CO-MAN`, `OF-MAN`) în aplicația web
+- [ ] `Ach` A2 Editorul regulilor de aprobare (reguli noi, aprobator)
+- [ ] `Ach` A2 Grupul „Necesar și oferte” în setările a1-06
+- [ ] `Ach` A2 `CodePurchaseNeedLine` și `ClosePurchaseRequestLine`
+- [ ] `Ach` A2 PDF-ul cererii de ofertă pe furnizor
+- [ ] `Ach` A2 `CreatePriceListFromQuotation`
+- [ ] `Ach` A2 Transportul ofertei pe comanda `CF-OF`; toleranța la atribuire; instantaneul atribuirii pe fișa comenzii
+- [ ] `Ach` A2 Evenimentele consumate de A2 (`ComandaFurnizorEmisa`, `ReceptieNIRValidata`, `UtilizatorDezactivat`, `ArticolModificat`)
+- [ ] `Ach` A6 Ecrane de editare: linii DVI, comerț exterior pe factură, rate vamale, dosarul de import
+- [ ] `Ach` A6 Refacturarea taxelor comisionarului vamal (`446 = 401`)
+- [ ] `Ach` A6 Legăturile DVI în legăturile Nucleului
+- [ ] `Ach` A6 Importul XML al celorlalte nomenclatoare INS (cere fișierele XML)
+- [ ] `Ach` A7 Excepțiile A3, A4 și A6 în jurnal
+- [ ] `Ach` A7 Editarea criteriilor de evaluare; setările de performanță în interfață
+- [ ] `Ach` A7 Propunerea de termen pe variantă; livrările închise fără recepție, după vină
+- [ ] `Ach` A7 `FurnizorBlocat` în tabloul de bord și pe evaluare
+- [ ] `Ach` A7 Rapoartele „Comparație cu anul trecut”, „Termenul mediu de plată”, „Excepții pe aprobator”, „Excepții repetate”
+- [ ] `Ach` A7 Graficul istoricului de prețuri; filtrele și exportul rapoartelor A1–A6
+- [ ] `Ach` A4.3 Verificarea UIT (`53322`), când apare marcajul e-Transport pe articol
+- [ ] `Ach` A7 Exportul PDF și trimiterea programată (cu A4); trimiterea evaluării furnizorului ca PDF
+- [ ] `Ach` A2 Costul mediu din stoc ca preț estimat pe referat
+- [x] `Ach` A6 Codul NC8 moștenit de la familia de articole; datele de comerț exterior pe articol (cu A3): codul NC8 și țara de origine din `ItemTradeInfo` se propun pe factura de import (`usp_SupplierInvoiceTrade_Ensure`)
+
+### 12.6 Nivel C · Integrări ANAF și BNR (02.14)
+
+- [ ] Specificația modulului 02.14, cu verificarea surselor ANAF în vigoare
+- [ ] e-Factura: transmiterea în SPV și starea ei (`IEInvoiceGateway`; `Vz` V5.3)
+- [ ] e-Factura primită din SPV (`Ach` A5, acum încărcare manuală)
+- [ ] Validarea XML cu DUKIntegrator, PDF cu XML atașat (`Fin` 2.12; C4-A6, C5-A6)
+- [ ] Validarea XML-ului UBL 381 al notei de credit (`Vz` V6)
+- [ ] Descărcarea P300 și facturile care explică diferențele (`Fin` 2.12)
+- [ ] e-Transport: declararea la ANAF și UIT (`Vz` V4; `Ach` A4.3)
+- [ ] `Fin` 2.10 Conectarea la API-urile băncilor (PSD2), ulterior
+
+### 12.7 Nivel D · Mijloace fixe (02.15)
+
+- [ ] M1 Configurare
+- [ ] M2 Registru și intrări
+- [ ] M3 Amortizare (contarea de către Finanțe)
+- [ ] M4 Operații pe durata vieții
+- [ ] M5 Ieșiri
+- [ ] M6 Obiecte de inventar în folosință
+- [ ] M7 Inventariere și rapoarte
+- [ ] `Fin` 2.13 D406 active (`ISaftAssetsSource`)
+- [ ] `Fin` 2.14 Registrul inventar: valori din Stocuri, Mijloace fixe și confirmările de sold, arhivarea PDF
+
+### 12.8 Nivel E · Puncte care leagă mai multe module
+
+- [ ] Actualizarea planului Stocurilor: motivul amânării S7.7 nu mai e valabil
+- [ ] `Stc` S7.6 D406 stocuri (după `Fin` 1.33 și contractul `ISaftSectionProvider`)
+- [ ] `Stc` S7.7 Intrastat (după A3 și nomenclatoarele din Integrări)
+- [ ] `Fin` 1.25 Concordanța stocurilor în închiderea lunii (`ISubledgerBalanceProvider`)
+- [ ] `Vz` Marja definitivă automat, cu evenimentul de închidere a lunii din Stocuri
+- [ ] `Ach` A7 Consumarea evenimentelor S4 (`RetragereValidata`, `LotStareSchimbata`)
+- [ ] `Ach` A7 Nodurile din Stocuri și Finanțe pe drumul documentului
+
+### 12.9 Nivel F · Raportare și BI, CRM
+
+- [ ] `Vz` Vederile `vw_SalesFact`, `vw_OrderBook`, `vw_OrderLineService`, `vw_CommissionStatement`
+- [ ] BI1 Configurare și catalog
+- [ ] BI2 Depozit de date
+- [ ] BI3 Rapoarte și analize
+- [ ] BI4 Tablouri, KPI, alerte
+- [ ] BI5 Bugetare
+- [ ] CR1 Configurare
+- [ ] CR2 Lead-uri și contacte
+- [ ] CR3 Oportunități și pipeline (`OportunitateCastigata` către Vânzări)
+- [ ] CR4 Activități și campanii
+- [ ] CR5 Fișa 360 și rapoarte
+
+### 12.10 Nivel G · Module fără specificație
+
+- [ ] 02.10 POS: specificație, implementare; `Fin` 2.3 raportul Z (F1-A14)
+- [ ] 02.06 WMS: specificație, implementare
+- [ ] 02.07 TMS: specificație, implementare
+- [ ] 02.08 Producție/MRP: specificație, implementare; `Ach` `NecesarCalculat`
+- [ ] 02.09 HR și salarizare: specificație, implementare; `Fin` 2.9
+- [ ] 02.11 Construcții: specificație, implementare
+
+### 12.11 Transversal
+
+- [ ] Teste de collation (`TST-09`): F3-A15, F4-A13, F5-A14, A2-A15, A7-A10, C1-A12, C2-A12, C3-A13, C4-A12, C5-A10
+- [ ] Teste de performanță: F3-A14, F4-A11, F5-A13, C4-A9, C1-A10, V7-A12, V2-A16
+- [ ] Test de proprietate F3-A1; concurență F5-A2; integrare F4-A3
+- [ ] Verificare: Legea 70/2015 (plafoane de numerar) pe legislatie.just.ro
+- [ ] Verificare: fișiere reale MT940 și CAMT.053 de la bănci
+- [ ] Verificare: XSD-urile ANAF în vigoare pentru D300, D394, D390 și pragurile RO e-TVA
+- [ ] Coliziunile de nume din OpenAPI (același punct ca A6)
+- [ ] Kituri semnate cu cheile de livrare; kit și tag la zi (`GIT-06`)
+- [ ] Bifarea listei Finanțelor după C1–C5

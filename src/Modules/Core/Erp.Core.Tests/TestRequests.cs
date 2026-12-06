@@ -307,6 +307,10 @@ public static class FakePartnerServices
         services.AddSingleton<Erp.Core.Application.Users.IRoleStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Organization.IOwnerAccess>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.ExchangeRates.IExchangeRateStore>(_ => throw new NotSupportedException());
+        services.AddSingleton<Erp.Core.Application.Notifications.INotificationStore>(_ => throw new NotSupportedException());
+        services.AddSingleton<Erp.Core.Application.Reports.IReportViewStore>(_ => throw new NotSupportedException());
+        services.AddSingleton<Erp.Core.Application.Reports.IReportScheduleStore>(_ => throw new NotSupportedException());
+        services.AddSingleton<Erp.Core.Application.Organization.IApproverSubstituteStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Settings.ISecretProtector>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Settings.IEmailTransport>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.ExchangeRates.IBnrRatesSource>(_ => throw new NotSupportedException());
@@ -324,6 +328,8 @@ public static class FakePartnerServices
         services.AddSingleton<Erp.Core.Application.Organization.ICompanyVersionStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Partners.IDuplicateStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Items.IItemVariantStore>(_ => throw new NotSupportedException());
+        services.AddSingleton<Erp.Core.Application.Items.IValueListStore>(_ => throw new NotSupportedException());
+        services.AddSingleton<Erp.Core.Application.Items.IItemFamilyStore>(_ => throw new NotSupportedException());
         services.AddSingleton<IPrecisionService>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Documents.ITransactionTypeAdminStore>(_ => throw new NotSupportedException());
         services.AddSingleton<ITransactionTypeService>(_ => throw new NotSupportedException());

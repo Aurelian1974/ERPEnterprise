@@ -8,6 +8,7 @@ import { ConfigPage } from '../config/ConfigPage';
 import { TwoFactorPage } from '../account/TwoFactorPage';
 import { OrgPage } from '../org/OrgPage';
 import { PartnersPage } from '../partners/PartnersPage';
+import { ItemFamiliesPage } from '../items/ItemFamiliesPage';
 import { ItemsPage } from '../items/ItemsPage';
 import { UsersPage } from '../users/UsersPage';
 import { EmployeesPage } from '../employees/EmployeesPage';
@@ -279,6 +280,7 @@ export const routes = [
       { path: 'achizitii/furnizori/catalog', element: <CatalogPage /> },
       { path: 'achizitii/furnizori/preturi', element: <PricesPage /> },
       { path: 'nomenclatoare/articole', element: <ItemsPage /> },
+      { path: 'nomenclatoare/familii-articole', element: <ItemFamiliesPage /> },
       { path: 'admin/config/nomenclatoare', element: <ConfigPage /> },
       { path: 'admin/config/roluri', element: <ConfigPage /> },
       { path: 'admin/config/cursuri', element: <ConfigPage /> },

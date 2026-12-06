@@ -90,7 +90,7 @@ internal sealed class SavePurchaseApprovalRulesHandler(IPurchaseOrderStore store
     }
 }
 
-internal sealed class SubmitPurchaseOrderHandler(IPurchaseOrderStore store, INumberSeriesService numbers, IPurchaseOrderSender sender, ICurrentContext context, IAuditScope audit)
+internal sealed class SubmitPurchaseOrderHandler(IPurchaseOrderStore store, INumberSeriesService numbers, IPurchaseOrderSender sender, ApprovalNotifier approvals, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SubmitPurchaseOrder, PurchaseOrderSubmitted>
 {
     public async Task<PurchaseOrderSubmitted> Handle(SubmitPurchaseOrder request, CancellationToken cancellationToken)
@@ -109,6 +109,10 @@ internal sealed class SubmitPurchaseOrderHandler(IPurchaseOrderStore store, INum
         if (result.Status == PurchaseOrderStatus.Approved)
         {
             await sender.SendIfAutomaticAsync(result.Id, cancellationToken).ConfigureAwait(false);
+        }
+        else if (result.Status == PurchaseOrderStatus.PendingApproval)
+        {
+            await approvals.NotifyAsync("PurchaseOrder", result.Id, cancellationToken).ConfigureAwait(false);
         }
 
         return result;
@@ -135,7 +139,7 @@ internal sealed class DeletePurchaseOrderHandler(IPurchaseOrderStore store, ICur
     }
 }
 
-internal sealed class DecidePurchaseApprovalHandler(IPurchaseOrderStore store, IPurchaseOrderSender sender, ICurrentContext context, IAuditScope audit)
+internal sealed class DecidePurchaseApprovalHandler(IPurchaseOrderStore store, IPurchaseOrderSender sender, ApprovalNotifier approvals, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<DecidePurchaseApproval, ApprovalDecided>
 {
     public async Task<ApprovalDecided> Handle(DecidePurchaseApproval request, CancellationToken cancellationToken)
@@ -152,6 +156,11 @@ internal sealed class DecidePurchaseApprovalHandler(IPurchaseOrderStore store, I
             // Revizia aprobata dupa reaprobare pleaca acum la furnizor (A3 4.6).
             await sender.SendRevisionAsync(result.DocumentId, cancellationToken).ConfigureAwait(false);
             await store.MarkRevisionSentAsync(context.CompanyId, result.DocumentId, cancellationToken).ConfigureAwait(false);
+        }
+        else if (result.Status == PurchaseOrderStatus.PendingApproval && request.Decision == ApprovalDecision.Approved)
+        {
+            // Nivelul urmator (sau acelasi, cu aprobari lipsa) asteapta decizia: anunta aprobatorii lui si inlocuitorii lor.
+            await approvals.NotifyAsync(request.DocumentType, result.DocumentId, cancellationToken).ConfigureAwait(false);
         }
 
         return result;

@@ -29,7 +29,7 @@ BEGIN
 
     IF @LockedOut = 1
         INSERT INTO core.Outbox (EventId, EventType, EventVersion, CompanyId, CorrelationId, Payload, OccurredAt)
-        VALUES (NEWID(), N'Erp.Auth.UtilizatorBlocat', 1, NULL, @CorrelationId,
+        VALUES (NEWID(), N'Erp.Core.Contracts.UtilizatorBlocat', 1, NULL, @CorrelationId,
                 (SELECT @UserId AS userId, @UserName AS userName, @IpAddress AS ipAddress, @Now AS occurredAtUtc
                  FOR JSON PATH, WITHOUT_ARRAY_WRAPPER),
                 @Now);

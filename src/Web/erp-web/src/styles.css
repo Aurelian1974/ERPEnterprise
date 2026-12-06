@@ -176,6 +176,113 @@ svg.lucide {
   opacity: 0.6;
 }
 
+/* Clopotelul de notificari din antet (02.01, 4.7): insigna cu cele necitite si panoul cu ultimele notificari. */
+.notif {
+  position: relative;
+}
+
+.notif-btn {
+  position: relative;
+  cursor: pointer;
+}
+
+.notif-badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent-core);
+  color: var(--on-dark);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.notif-panel {
+  position: absolute;
+  right: 0;
+  top: 40px;
+  z-index: 50;
+  width: 340px;
+  max-height: 440px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-card);
+  box-shadow: var(--shadow-float);
+}
+
+.notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.notif-mark {
+  border: 0;
+  background: transparent;
+  color: var(--accent-core);
+  cursor: pointer;
+  font: inherit;
+}
+
+.notif-mark:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.notif-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notif-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notif-item:hover,
+.notif-item:focus-visible {
+  background: var(--surface-muted);
+}
+
+.notif-unread .notif-title {
+  font-weight: 600;
+}
+
+.notif-unread {
+  background: var(--surface-input);
+}
+
+.notif-body,
+.notif-time {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.notif-empty {
+  margin: 0;
+  padding: 16px 12px;
+  color: var(--muted);
+}
+
 .e-dropdown-btn.user,
 .e-dropdown-btn.user:hover,
 .e-dropdown-btn.user:focus {
@@ -2763,10 +2870,30 @@ td .pill.warn {
   gap: 12px;
 }
 
-.variant-attributes {
+.variants-tab fieldset,
+.variant-grid fieldset {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.variant-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .variant-attributes fieldset {
@@ -3997,3 +4124,18 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .progress { height: 6px; background: var(--line); border-radius: 3px; margin-top: 4px; overflow: hidden; max-width: 180px; }
 .progress > span { display: block; height: 100%; background: var(--ok); }
 .struck { text-decoration: line-through; }
+
+.saved-views { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.saved-views-form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.report-schedules { flex-basis: 100%; border: 1px solid var(--line-strong); border-radius: 6px; padding: 8px 12px; }
+.report-schedule-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.report-schedule-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-schedule-form { display: grid; gap: 8px; max-width: 640px; }
+.report-schedule-recipients { display: grid; gap: 4px; max-height: 180px; overflow: auto; }
+
+.substitutes { display: grid; gap: 8px; max-width: 720px; }
+.substitute-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.substitute-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.substitute-form { display: grid; gap: 8px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 8px 12px; }
+.substitute-candidates { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 140px; overflow: auto; }

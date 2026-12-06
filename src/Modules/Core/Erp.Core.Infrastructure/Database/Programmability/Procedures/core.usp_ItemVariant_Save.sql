@@ -8,12 +8,15 @@ CREATE OR ALTER PROCEDURE core.usp_ItemVariant_Save
     @UserId     int
 AS
 BEGIN
-    -- Codul, denumirea si starea unei variante (02.01, 3.6 punctul 13); valorile ei nu se schimba (alta combinatie = alta varianta).
+    -- Codul (SKU, unic in instalare), denumirea si starea unei variante (02.01, 3.3.1); valorile axelor nu se schimba (alta combinatie = alta varianta).
+    -- Dupa prima utilizare SKU-ul nu se mai schimba (50085).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    IF EXISTS (SELECT 1 FROM core.ItemVariant WITH (UPDLOCK, HOLDLOCK) WHERE ItemId = @ItemId AND CodeKey = UPPER(@Code) AND Id <> @Id)
-        THROW 50018, N'Există deja o variantă cu acest cod la articol.', 1;
+    IF EXISTS (SELECT 1 FROM core.ItemVariant WITH (UPDLOCK, HOLDLOCK) WHERE CodeKey = UPPER(@Code) AND Id <> @Id)
+        THROW 50018, N'Există deja o variantă cu acest SKU.', 1;
+    IF EXISTS (SELECT 1 FROM core.ItemVariant WHERE Id = @Id AND ItemId = @ItemId AND FirstUsedAt IS NOT NULL AND Code <> @Code)
+        THROW 50085, N'Varianta a fost folosită în documente; SKU-ul nu se mai schimbă.', 1;
 
     UPDATE core.ItemVariant SET Code = @Code, Name = @Name, IsActive = @IsActive, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @Id AND ItemId = @ItemId AND RowVersion = @RowVersion;

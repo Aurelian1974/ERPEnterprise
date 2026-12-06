@@ -29,16 +29,29 @@ BEGIN
         THROW 51703, N'Propunerea nu este în aprobare.', 1;
     IF @Author = @UserId
         THROW 51704, N'Autorul propunerii nu o poate aproba.', 1;
-    IF EXISTS (SELECT 1 FROM fin.PaymentApproval WHERE PaymentProposalId = @Id AND SubmissionNo = @Submission AND UserId = @UserId)
-        THROW 51705, N'Ați aprobat deja un alt nivel al acestei propuneri.', 1;
-    IF NOT EXISTS (SELECT 1 FROM fin.PaymentApprovalRule AS r
-                   JOIN core.UserRoleAssignment AS ura ON ura.RoleId = r.ApproverRoleId AND ura.UserId = @UserId
+    -- Inlocuitorii pe perioada (Nucleu 3.4, A2): utilizatorul decide in propria identitate daca are rolul regulii nivelului, altfel in cea a unui aprobator pe care
+    -- il inlocuieste azi (core.fn_ActingUsers); autorul nu poate fi folosit ca identitate.
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
+    DECLARE @Identity int = (
+        SELECT TOP (1) x.UserId
+        FROM core.fn_ActingUsers(@CompanyId, @UserId, @Today) AS x
+        WHERE x.UserId <> @Author AND EXISTS (SELECT 1 FROM fin.PaymentApprovalRule AS r
+                   JOIN core.UserRoleAssignment AS ura ON ura.RoleId = r.ApproverRoleId AND ura.UserId = x.UserId
                                                        AND (ura.CompanyId = @CompanyId OR ura.CompanyId IS NULL)
                    WHERE r.CompanyId = @CompanyId AND r.IsActive = 1 AND r.Level = @Level)
+        ORDER BY x.IsSubstitute, x.UserId);
+    IF EXISTS (SELECT 1 FROM fin.PaymentApproval WHERE PaymentProposalId = @Id AND SubmissionNo = @Submission AND COALESCE(OnBehalfOfUserId, UserId) = @Identity)
+        THROW 51705, N'Ați aprobat deja un alt nivel al acestei propuneri.', 1;
+    -- Fara rolul nivelului curent: cine a aprobat deja alt nivel (el sau un aprobator pe care il inlocuieste) primeste 51705, nu 51706.
+    IF @Identity IS NULL AND EXISTS (SELECT 1 FROM fin.PaymentApproval AS p
+                                     WHERE p.PaymentProposalId = @Id AND p.SubmissionNo = @Submission
+                                       AND COALESCE(p.OnBehalfOfUserId, p.UserId) IN (SELECT x.UserId FROM core.fn_ActingUsers(@CompanyId, @UserId, @Today) AS x))
+        THROW 51705, N'Ați aprobat deja un alt nivel al acestei propuneri.', 1;
+    IF @Identity IS NULL
         THROW 51706, N'Nu sunteți aprobator pentru nivelul curent al propunerii.', 1;
 
-    INSERT INTO fin.PaymentApproval (PaymentProposalId, SubmissionNo, Level, UserId, Decision, Comment, RejectedLineIds)
-    VALUES (@Id, @Submission, @Level, @UserId, @Decision, @Comment, @RejectedLineIds);
+    INSERT INTO fin.PaymentApproval (PaymentProposalId, SubmissionNo, Level, UserId, OnBehalfOfUserId, Decision, Comment, RejectedLineIds)
+    VALUES (@Id, @Submission, @Level, @UserId, IIF(@Identity <> @UserId, @Identity, NULL), @Decision, @Comment, @RejectedLineIds);
 
     IF @Decision = 1
     BEGIN

@@ -5,7 +5,7 @@ CREATE OR ALTER PROCEDURE core.usp_UserRoleAssignment_Save
 AS
 BEGIN
     -- Rolurile unui utilizator (02.01, 3.4; tab-ul „Roluri și firme”), salvate impreuna in tranzactia comenzii: lista primita
-    -- inlocuieste atribuirile existente; cele pastrate isi pastreaza restrictiile pe dimensiuni. Un rol se atribuie pe un nod
+    -- inlocuieste atribuirile existente; un rol exclusiv (IsExclusive, 50087) nu se combina cu alt rol; cele pastrate isi pastreaza restrictiile pe dimensiuni. Un rol se atribuie pe un nod
     -- (deciziile din 21.11.2026): instalare (toate campurile NULL, doar rolul de sistem ADMIN: 50034), grup de firme
     -- (CompanyGroupId, orice rol), firma, punct de lucru sau locatie (firma se deduce din nod). Ultimul administrator activ al
     -- instalarii nu-si pierde rolul (50015). Intoarce 1 daca utilizatorul are dupa salvare rolul ADMIN (2FA obligatoriu).
@@ -45,6 +45,11 @@ BEGIN
     IF EXISTS (SELECT 1 FROM @Scope AS x JOIN core.Role AS r ON r.Id = x.RoleId
                WHERE x.CompanyId IS NULL AND x.CompanyGroupId IS NULL AND NOT (r.Code = N'ADMIN' AND r.IsSystem = 1))
         THROW 50034, N'Doar rolul Administrator se poate atribui pentru toată instalarea; alegeți grupul, firma, punctul de lucru sau locația.', 1;
+    -- Rolul exclusiv (de exemplu „Deblocare an”) nu se combina cu alt rol: nici pe alt nod, nici alaturi de un rol obisnuit (50087).
+    IF EXISTS (SELECT 1 FROM @Scope AS x JOIN core.Role AS r ON r.Id = x.RoleId WHERE r.IsExclusive = 1)
+       AND EXISTS (SELECT 1 FROM @Scope AS x JOIN core.Role AS r ON r.Id = x.RoleId WHERE r.IsExclusive = 1
+                   AND EXISTS (SELECT 1 FROM @Scope AS y WHERE y.RoleId <> x.RoleId))
+        THROW 50087, N'Rolul ales este exclusiv: se atribuie unui utilizator dedicat, fără alt rol.', 1;
     IF EXISTS (SELECT RoleId FROM @Scope GROUP BY RoleId, CompanyGroupId, CompanyId, BranchId, LocationId HAVING COUNT(*) > 1)
         THROW 50021, N'Același rol apare de două ori pe același nod.', 1;
 

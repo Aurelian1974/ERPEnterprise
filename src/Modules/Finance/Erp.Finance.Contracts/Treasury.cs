@@ -62,6 +62,12 @@ public sealed record DocumentTrezorerieStornat(int OriginalDocumentId, int Rever
 public sealed record RegistruCasaInchis(int TreasuryAccountId, DateOnly Day, decimal OpeningBalance, decimal TotalIn, decimal TotalOut,
     decimal ClosingBalance) : IntegrationEvent;
 
+/// <summary>
+/// Inchiderea automata la miezul noptii nu a putut inchide o zi de casa (F1 4.2): zi anterioara deschisa, ciorne sau sold negativ. Reason = codul
+/// erorii (FIN_CASH_DAY_HAS_DRAFTS, FIN_CASH_PREVIOUS_DAY_OPEN, FIN_CASH_NEGATIVE_BALANCE). Consumator: notificarea casierului si contabilului.
+/// </summary>
+public sealed record ZiDeCasaLasataDeschisa(int TreasuryAccountId, string AccountCode, DateOnly Day, string Reason) : IntegrationEvent;
+
 /// <summary>Plata unui avans spre decontare a fost validata (F1 5.1). Consumatori: HR (evidenta), Raportare.</summary>
 public sealed record AvansDecontareAcordat(int CashAdvanceId, int EmployeeId, decimal Amount, string CurrencyCode, DateOnly SettlementDueDate)
     : IntegrationEvent;

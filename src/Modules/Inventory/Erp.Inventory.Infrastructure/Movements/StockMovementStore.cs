@@ -85,7 +85,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
             "SELECT Code, Mask, CheckKind FROM inv.SerialIdentifierType WHERE IsActive = 1", transaction: session.Transaction, cancellationToken: ct))
             .ConfigureAwait(false)).ToList();
 
-    public Task<IReadOnlyDictionary<int, (int SerialId, int? LotId)>> ResolveSerialsAsync(StockPostingRequest request, IReadOnlyList<PostingLine> lines, int userId,
+    public Task<IReadOnlyDictionary<int, (int SerialId, int? LotId)>> ResolveSerialsAsync(StockPostingRequest request, IReadOnlyList<CostedPostingLine> lines, int userId,
         CancellationToken ct)
     {
         var table = Table(("RowNo", typeof(int)), ("MovementTypeCode", typeof(string)), ("WarehouseId", typeof(int)), ("DepotId", typeof(int)),
@@ -113,7 +113,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
             .ToDictionary(r => r.RowNo, r => (r.SerialId!.Value, r.LotId)));
     }
 
-    public Task<LotResolution> ResolveLotsAsync(StockPostingRequest request, IReadOnlyList<PostingLine> lines, bool allowExpiredReceipt, int userId,
+    public Task<LotResolution> ResolveLotsAsync(StockPostingRequest request, IReadOnlyList<CostedPostingLine> lines, bool allowExpiredReceipt, int userId,
         CancellationToken ct)
     {
         var table = Table(("RowNo", typeof(int)), ("SourceLineId", typeof(long)), ("SourceRole", typeof(byte)), ("MovementTypeCode", typeof(string)),

@@ -11,6 +11,7 @@ import { Pager, useDebounced } from '../partners/PartnersPage';
 import { UserKind, useUser, useUserLookups, useUsers, type UserCriteria, type UserDetail, type UserListItem, type UserLookups } from './userApi';
 import { UserForm, type UserSection } from './UserForm';
 import { accessTypeLabel, initials, isoToday, kindLabel, kindOf, roleLines, userStatus } from './userModel';
+import { SubstitutesPanel } from './SubstitutesPanel';
 import { dateTimeText, UserHistoryTab, UserSecurityTab, UserSessionsTab } from './UserTabs';
 
 type Chip = 'all' | 'employees' | 'externals' | 'inactive' | 'expiring' | 'noTwoFactor';
@@ -272,7 +273,7 @@ function PasswordBanner({ issued, onClose }: { readonly issued: IssuedPassword; 
   );
 }
 
-type UserTab = UserSection | 'security' | 'sessions' | 'history';
+type UserTab = UserSection | 'security' | 'substitutes' | 'sessions' | 'history';
 
 /** Fisa utilizatorului cu tab-urile machetei; un panou se monteaza la prima vizita si apoi doar se ascunde (UI-18). */
 function UserPanel({ userId, lookups, currentUserId, onPassword }: {
@@ -295,6 +296,7 @@ function UserPanel({ userId, lookups, currentUserId, onPassword }: {
     ['roles', t('user.tab.roles')],
     ['preferences', t('user.tab.preferences')],
     ['security', t('user.tab.security')],
+    ['substitutes', t('user.tab.substitutes')],
     ['sessions', t('user.tab.sessions')],
     ['history', t('user.tab.history')],
   ];
@@ -377,6 +379,7 @@ function UserPanel({ userId, lookups, currentUserId, onPassword }: {
         <UserForm user={data} lookups={lookups} section={formSection} currentUserId={currentUserId} onSaved={() => undefined} onCancel={() => undefined} />
       </div>
       {panel('security', <UserSecurityTab user={data} onPassword={(password) => onPassword(data.userName, password)} />)}
+      {panel('substitutes', <SubstitutesPanel userId={userId} active={tab === 'substitutes'} />)}
       {panel('sessions', <UserSessionsTab user={data} active={tab === 'sessions'} />)}
       {panel('history', <UserHistoryTab userId={userId} active={tab === 'history'} />)}
     </div>

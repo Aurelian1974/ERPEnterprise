@@ -106,7 +106,7 @@ public interface IRfqStore
 
     Task CancelAsync(int companyId, long id, string reason, int userId, CancellationToken ct);
 
-    Task<int> ExpireResponsesAsync(int companyId, DateOnly today, CancellationToken ct);
+    Task<IReadOnlyList<ExpiredRfq>> ExpireResponsesAsync(int companyId, DateOnly today, CancellationToken ct);
 
     Task<IReadOnlyList<RfqResponseLine>> GetResponseLinesAsync(int companyId, long id, int partnerId, CancellationToken ct);
 }
@@ -210,6 +210,9 @@ public sealed record CancelRfq(long Id, string Reason) : ICommand<int>;
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.RfqManage)]
 public sealed record ExpireRfqResponses : ICommand<int>;
+
+/// <summary>O cerere de oferta ale carei raspunsuri au expirat: cumparatorul ei e anuntat (A1.3).</summary>
+public sealed record ExpiredRfq(long RfqId, string Number, int BuyerUserId, int Suppliers);
 
 /// <summary>Excelul de raspuns al unui furnizor invitat, pentru descarcare.</summary>
 [Module(PurchasingModule.Code)]
@@ -479,10 +482,21 @@ internal sealed class CancelRfqHandler(IRfqStore store, IDocumentLinkService lin
     }
 }
 
-internal sealed class ExpireRfqResponsesHandler(IRfqStore store, ICurrentContext context, TimeProvider time) : ICommandHandler<ExpireRfqResponses, int>
+internal sealed class ExpireRfqResponsesHandler(IRfqStore store, INotificationService notifications, ICurrentContext context, TimeProvider time)
+    : ICommandHandler<ExpireRfqResponses, int>
 {
-    public Task<int> Handle(ExpireRfqResponses request, CancellationToken cancellationToken) =>
-        store.ExpireResponsesAsync(context.CompanyId, OrderDays.Today(time), cancellationToken);
+    public async Task<int> Handle(ExpireRfqResponses request, CancellationToken cancellationToken)
+    {
+        var expired = await store.ExpireResponsesAsync(context.CompanyId, OrderDays.Today(time), cancellationToken).ConfigureAwait(false);
+        foreach (var rfq in expired)
+        {
+            await notifications.NotifyUsersAsync([rfq.BuyerUserId], new NotificationDto("Purch.RfqResponseOverdue", $"Cererea de ofertă {rfq.Number}: termen depășit",
+                $"{rfq.Suppliers} furnizori nu au răspuns până la termen. Reluați sau închideți cererea.", $"/achizitii/cereri-oferta/{rfq.RfqId}", "Rfq", rfq.RfqId,
+                $"rfq-overdue:{rfq.RfqId}"), cancellationToken).ConfigureAwait(false);
+        }
+
+        return expired.Sum(r => r.Suppliers);
+    }
 }
 
 internal sealed class GetRfqResponseFileHandler(IRfqStore store, IRfqResponseFile files, IPayloadSigner signer, ICompanyDirectory companies, ICurrentContext context,

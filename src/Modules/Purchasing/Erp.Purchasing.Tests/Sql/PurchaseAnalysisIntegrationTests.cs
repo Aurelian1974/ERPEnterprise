@@ -55,6 +55,15 @@ public sealed class PurchaseAnalysisIntegrationTests(PurchasingDatabase database
 
         var file = await Send(new ExportPurchaseReport("spend-suppliers"));
         Assert.Equal((byte)'P', file.Content[0]);
+        Assert.EndsWith(".xlsx", file.FileName, StringComparison.Ordinal);
+
+        // Acelasi raport, in celelalte formaturi ale motorului comun (A4.2): CSV cu BOM si PDF real, cu antetul firmei.
+        var csv = await Send(new ExportPurchaseReport("spend-suppliers", Format: ReportFormat.Csv));
+        Assert.Equal([0xEF, 0xBB, 0xBF], csv.Content[..3]);
+        Assert.EndsWith(".csv", csv.FileName, StringComparison.Ordinal);
+        var pdf = await Send(new ExportPurchaseReport("spend-suppliers", Format: ReportFormat.Pdf));
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf.Content[..4]));
+        Assert.Equal("application/pdf", pdf.ContentType);
         Assert.Contains(await Send(new ListPurchaseReports()), r => r.Code == "exceptions" && r.Exportable);
     }
 }

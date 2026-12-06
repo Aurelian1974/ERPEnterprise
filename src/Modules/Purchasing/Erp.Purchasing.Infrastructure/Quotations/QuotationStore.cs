@@ -76,8 +76,8 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
     public Task CancelAsync(int companyId, long id, string reason, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("purch.usp_Rfq_Cancel", new { CompanyId = companyId, Id = id, Reason = reason, UserId = userId }, ct));
 
-    public Task<int> ExpireResponsesAsync(int companyId, DateOnly today, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<int>(Command("purch.usp_Rfq_ExpireResponses", new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue) }, ct));
+    public async Task<IReadOnlyList<ExpiredRfq>> ExpireResponsesAsync(int companyId, DateOnly today, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<ExpiredRfq>(Command("purch.usp_Rfq_ExpireResponses", new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<RfqResponseLine>> GetResponseLinesAsync(int companyId, long id, int partnerId, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ResponseRow>(Command("purch.usp_Rfq_ResponseLines", new { CompanyId = companyId, Id = id, PartnerId = partnerId }, ct))

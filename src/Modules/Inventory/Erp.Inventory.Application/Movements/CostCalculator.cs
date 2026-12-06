@@ -11,10 +11,10 @@ public sealed record CostLoad(IReadOnlyDictionary<CostKey, CostKeyState> Keys, I
     IReadOnlyDictionary<long, decimal> ReversalAmounts, IReadOnlyList<(long OutboundMovementId, long LayerId, decimal Qty, decimal Value)> ReversalConsumptions);
 
 /// <summary>O linie de inregistrat: cererea, randul din apel si, la stornare, miscarea stornata.</summary>
-public sealed record PostingLine(int Row, StockMovementRequest Request, long? ReversalOfId, int? CounterRow);
+public sealed record CostedPostingLine(int Row, StockMovementRequest Request, long? ReversalOfId, int? CounterRow);
 
 /// <summary>O linie costata, gata de scris (inv.tt_StockMovementCosted).</summary>
-public sealed record CostedLine(PostingLine Line, decimal UnitCost, decimal CostAmount);
+public sealed record CostedLine(CostedPostingLine Line, decimal UnitCost, decimal CostAmount);
 
 public sealed record LayerWrite(int? LayerRef, long? LayerId, int? Row, long? MovementId, CostKey Key, DateOnly LayerDate, long? SeqOverride, decimal QtyIn,
     decimal QtyRemaining, decimal ValueRemaining, decimal UnitCost, bool IsNegative, long? OriginLayerId);
@@ -41,7 +41,7 @@ public static class CostCalculator
     public static decimal? CostFor(StockMovementRequest r) =>
         r.QtyBase > 0 || string.Equals(r.MovementTypeCode, ImposedCostMovementType, StringComparison.Ordinal) ? r.InboundUnitCost : null;
 
-    public static CostedPosting Calculate(IReadOnlyList<PostingLine> lines, DateOnly movementDate, CostLoad load)
+    public static CostedPosting Calculate(IReadOnlyList<CostedPostingLine> lines, DateOnly movementDate, CostLoad load)
     {
         var results = new Dictionary<int, CostLineResult>();
         // Straturile noi au numere unice in tot apelul (o plaja pe cheie), pentru maparea LayerRef → Id din inv.usp_StockMovement_Post.

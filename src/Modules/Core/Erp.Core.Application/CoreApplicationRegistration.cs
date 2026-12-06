@@ -51,9 +51,20 @@ public static class CorePermissions
     public const string PartnerManageCredit = "Core.Partner.ManageCredit";
     public const string ItemView = "Core.Item.View";
     public const string ItemManage = "Core.Item.Manage";
+    public const string ItemFamilyManage = "Core.ItemFamily.Manage";
     public const string NomenclatureManage = "Core.Nomenclature.Manage";
     public const string DimensionManage = "Core.Dimension.Manage";
     public const string ExchangeRateManageManual = "Core.ExchangeRate.ManageManual";
+
+    /// <summary>Notificarile proprii: implicita oricarui utilizator cu un rol pe firma (core.usp_User_GetPermissions), nu se acorda prin roluri.</summary>
+    public const string NotificationManageOwn = "Core.Notification.ManageOwn";
+    /// <summary>Vizualizarile proprii de raport: implicita ca <see cref="NotificationManageOwn"/>.</summary>
+    public const string ReportViewManageOwn = "Core.ReportView.ManageOwn";
+    /// <summary>Programarea trimiterii rapoartelor pe email; rularea foloseste drepturile destinatarului, nu ale celui care programeaza.</summary>
+    public const string ReportScheduleManage = "Core.ReportSchedule.Manage";
+    /// <summary>Propriii inlocuitori ca aprobator: implicita ca <see cref="NotificationManageOwn"/>; pentru ai altora cere <see cref="ApproverSubstituteManage"/>.</summary>
+    public const string ApproverSubstituteManageOwn = "Core.ApproverSubstitute.ManageOwn";
+    public const string ApproverSubstituteManage = "Core.ApproverSubstitute.Manage";
     public const string NumberSeriesManage = "Core.NumberSeries.Manage";
     public const string TransactionTypeManage = "Core.TransactionType.Manage";
     public const string CnNomenclatureManage = "Core.CnNomenclature.Manage";

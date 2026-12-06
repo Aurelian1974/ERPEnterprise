@@ -3594,19 +3594,32 @@
         }
       }
     },
-    "/api/core/item-attributes": {
+    "/api/core/value-lists": {
       "get": {
         "tags": [
           "Core"
         ],
-        "operationId": "GetItemAttributes",
+        "operationId": "ListValueLists",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ItemAttributePageDto"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ValueListDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -3617,12 +3630,585 @@
         "tags": [
           "Core"
         ],
-        "operationId": "CreateItemAttribute",
+        "operationId": "CreateValueList",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveItemAttribute"
+                "$ref": "#/components/schemas/SaveValueList"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/value-lists/{id}": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetValueList",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValueListDetailDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "UpdateValueList",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveValueList"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/value-lists/{id}/groups": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "CreateValueListGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveValueListGroup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/value-lists/{id}/groups/{groupId}": {
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "UpdateValueListGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveValueListGroup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/value-lists/{id}/values": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "CreateValueListValue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveValueListValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/value-lists/{id}/values/{valueId}": {
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "UpdateValueListValue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "valueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveValueListValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/item-attributes": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "ListItemAttributeDefinitions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemAttributeDefinitionDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "CreateItemAttributeDefinition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveItemAttributeDefinition"
               }
             }
           },
@@ -3687,7 +4273,7 @@
         "tags": [
           "Core"
         ],
-        "operationId": "UpdateItemAttribute",
+        "operationId": "UpdateItemAttributeDefinition",
         "parameters": [
           {
             "name": "id",
@@ -3703,7 +4289,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveItemAttribute"
+                "$ref": "#/components/schemas/SaveItemAttributeDefinition"
               }
             }
           },
@@ -3752,6 +4338,240 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/items/{id}/model": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetItemModel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemModelDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SaveItemModel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveItemModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/item-groups/{id}/palette": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetItemGroupPalette",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemGroupPaletteValueDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SaveItemGroupPalette",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveItemGroupPalette"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3821,11 +4641,63 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/items/{id}/variants/ensure": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "EnsureItemVariant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GenerateItemVariants"
+                "$ref": "#/components/schemas/EnsureItemVariant"
               }
             }
           },
@@ -3837,8 +4709,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32"
+                  "$ref": "#/components/schemas/EnsuredVariant"
                 }
               }
             }
@@ -7155,6 +8026,358 @@
         }
       }
     },
+    "/api/core/item-families": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "ListItemFamilies",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemFamilyDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SaveItemFamily",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveItemFamily"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemFamilySaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/item-families/{id}": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetItemFamily",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemFamilyDetailDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/item-families/{id}/cn-preview": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "PreviewItemFamilyCnCode",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cnCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemFamilyCnPreviewDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/items/{id}/family": {
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SetItemFamily",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetItemFamily"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/items/{id}/trade-info": {
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SaveItemTradeInfo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveItemTradeInfo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/core/item-variants/{id}/cn-code": {
       "put": {
         "tags": [
@@ -9402,6 +10625,642 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/notifications": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetMyNotifications",
+        "parameters": [
+          {
+            "name": "UnreadOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "Skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "Take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "MarkNotificationRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/notifications/read-all": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "MarkAllNotificationsRead",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/report-views": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "ListReportViews",
+        "parameters": [
+          {
+            "name": "ReportCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportViewDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SaveReportView",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveReportView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/report-schedules": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "ListReportSchedules",
+        "parameters": [
+          {
+            "name": "ReportViewId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportScheduleDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SaveReportSchedule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveReportSchedule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/report-schedules/{id}/active": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SetReportScheduleActive",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActiveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/report-schedules/{id}": {
+      "delete": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "DeleteReportSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/report-views/{id}": {
+      "delete": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "DeleteReportView",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/approver-substitutes": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "ListApproverSubstitutes",
+        "parameters": [
+          {
+            "name": "UserId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "All",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApproverSubstituteDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SaveApproverSubstitute",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveApproverSubstitute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/approver-substitutes/{id}": {
+      "delete": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "DeleteApproverSubstitute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -49310,6 +51169,13 @@
               "type": "string",
               "format": "date"
             }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReportFormat"
+            }
           }
         ],
         "responses": {
@@ -71563,6 +73429,17 @@
           }
         }
       },
+      "ActiveBody": {
+        "required": [
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
       "AddressTypeDto": {
         "required": [
           "id",
@@ -72648,6 +74525,26 @@
           }
         }
       },
+      "ApprovalRoleOptionDto": {
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "ApprovalRuleDto": {
         "required": [
           "level",
@@ -72724,7 +74621,7 @@
           "roles": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RoleOptionDto"
+              "$ref": "#/components/schemas/ApprovalRoleOptionDto"
             }
           }
         }
@@ -72901,6 +74798,61 @@
       },
       "ApproverKind": {
         "type": "integer"
+      },
+      "ApproverSubstituteDto": {
+        "required": [
+          "id",
+          "userId",
+          "userName",
+          "substituteUserId",
+          "substituteName",
+          "validFrom",
+          "validTo",
+          "reason",
+          "isCurrent",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "substituteUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "substituteName": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isCurrent": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
       },
       "ApproveStockDocument": {
         "required": [
@@ -89749,6 +91701,62 @@
           }
         }
       },
+      "EnsuredVariant": {
+        "required": [
+          "variantId",
+          "isActive",
+          "created"
+        ],
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EnsureItemVariant": {
+        "required": [
+          "itemId",
+          "value1",
+          "value2",
+          "value3"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "value1": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "value2": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "value3": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "EntrySaved": {
         "required": [
           "id",
@@ -91316,6 +93324,61 @@
           }
         }
       },
+      "FamilyAttributeInput": {
+        "required": [
+          "attributeId",
+          "sortOrder",
+          "isRequired",
+          "templateCode"
+        ],
+        "type": "object",
+        "properties": {
+          "attributeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "templateCode": {
+            "type": "string"
+          }
+        }
+      },
+      "FamilyStockLevelInput": {
+        "required": [
+          "level",
+          "slot",
+          "source",
+          "groupDepth"
+        ],
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "slot": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "source": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "groupDepth": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          }
+        }
+      },
       "FinalizeInventoryCount": {
         "required": [
           "id",
@@ -92733,26 +94796,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GenerationPick"
-            }
-          }
-        }
-      },
-      "GenerateItemVariants": {
-        "required": [
-          "itemId",
-          "valueIds"
-        ],
-        "type": "object",
-        "properties": {
-          "itemId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "valueIds": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
             }
           }
         }
@@ -97621,14 +99664,67 @@
           }
         }
       },
-      "ItemAttributeDto": {
+      "ItemAllowedValueDto": {
+        "required": [
+          "slot",
+          "valueId",
+          "code",
+          "name",
+          "colorHex",
+          "groupId",
+          "sortOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "valueId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colorHex": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "groupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ItemAttributeDefinitionDto": {
         "required": [
           "id",
           "code",
           "name",
+          "dataType",
+          "valueListId",
+          "valueListName",
+          "measureSystemListId",
+          "measureSystemListName",
+          "uomId",
+          "uomCode",
           "sortOrder",
           "isActive",
-          "rowVersion"
+          "rowVersion",
+          "axisFamilies"
         ],
         "type": "object",
         "properties": {
@@ -97641,6 +99737,49 @@
           },
           "name": {
             "type": "string"
+          },
+          "dataType": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "valueListId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "valueListName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "measureSystemListId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "measureSystemListName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "uomId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "uomCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "sortOrder": {
             "type": "integer",
@@ -97652,93 +99791,53 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
-          }
-        }
-      },
-      "ItemAttributePageDto": {
-        "required": [
-          "attributes",
-          "values"
-        ],
-        "type": "object",
-        "properties": {
-          "attributes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ItemAttributeDto"
-            }
           },
-          "values": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ItemAttributeValueDto"
-            }
-          }
-        }
-      },
-      "ItemAttributeValueDto": {
-        "required": [
-          "id",
-          "attributeId",
-          "code",
-          "name",
-          "sortOrder",
-          "isActive"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
+          "axisFamilies": {
             "type": "integer",
             "format": "int32"
-          },
-          "attributeId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "sortOrder": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "isActive": {
-            "type": "boolean"
           }
         }
       },
       "ItemAttributeValueInput": {
         "required": [
-          "id",
-          "code",
-          "name",
-          "sortOrder",
-          "isActive"
+          "attributeId",
+          "numberValue",
+          "textValue",
+          "valueId",
+          "measureSystemValueId"
         ],
         "type": "object",
         "properties": {
-          "id": {
+          "attributeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "numberValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "textValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "valueId": {
             "type": [
               "null",
               "integer"
             ],
             "format": "int32"
           },
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "sortOrder": {
-            "type": "integer",
+          "measureSystemValueId": {
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
-          },
-          "isActive": {
-            "type": "boolean"
           }
         }
       },
@@ -98087,6 +100186,264 @@
               "null",
               "string"
             ]
+          },
+          "itemFamilyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "itemFamilyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemFamilyCnCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cnCodeOverridden": {
+            "type": "boolean",
+            "default": false
+          },
+          "countryOfOriginCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tradeInfoRowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
+      "ItemFamilyCnPreviewDto": {
+        "required": [
+          "willChange",
+          "keepOwn"
+        ],
+        "type": "object",
+        "properties": {
+          "willChange": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keepOwn": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ItemFamilyDetailDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "cnCode",
+          "isActive",
+          "rowVersion",
+          "axis1AttributeId",
+          "axis2AttributeId",
+          "axis3AttributeId",
+          "variantCreationMode",
+          "collapseSingleGroup",
+          "nameTemplate",
+          "skuTemplate",
+          "lockedAt",
+          "activeItems",
+          "followingItems",
+          "attributes",
+          "stockLevels",
+          "defaults"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cnCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "axis1AttributeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "axis2AttributeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "axis3AttributeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "variantCreationMode": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "collapseSingleGroup": {
+            "type": "boolean"
+          },
+          "nameTemplate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "skuTemplate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lockedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "activeItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "followingItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FamilyAttributeInput"
+            }
+          },
+          "stockLevels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FamilyStockLevelInput"
+            }
+          },
+          "defaults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotValueInput"
+            }
+          }
+        }
+      },
+      "ItemFamilyDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "cnCode",
+          "isActive",
+          "activeItems",
+          "followingItems",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cnCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "activeItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "followingItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "axes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "variantCreationMode": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          },
+          "isLocked": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ItemFamilySaved": {
+        "required": [
+          "id",
+          "rowVersion",
+          "updatedItems"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "updatedItems": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -98134,6 +100491,42 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "ItemGroupPaletteValueDto": {
+        "required": [
+          "valueId",
+          "valueListId",
+          "valueListName",
+          "code",
+          "name",
+          "colorHex"
+        ],
+        "type": "object",
+        "properties": {
+          "valueId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valueListId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valueListName": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colorHex": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -98267,6 +100660,189 @@
           }
         }
       },
+      "ItemModelAttributeDto": {
+        "required": [
+          "attributeId",
+          "code",
+          "name",
+          "dataType",
+          "valueListId",
+          "measureSystemListId",
+          "uomId",
+          "isRequired",
+          "templateCode",
+          "sortOrder",
+          "numberValue",
+          "textValue",
+          "valueId",
+          "measureSystemValueId"
+        ],
+        "type": "object",
+        "properties": {
+          "attributeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "dataType": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "valueListId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "measureSystemListId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "uomId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "templateCode": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "numberValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "textValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "valueId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "measureSystemValueId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ItemModelDto": {
+        "required": [
+          "header",
+          "slots",
+          "attributes",
+          "allowed",
+          "palette"
+        ],
+        "type": "object",
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/ItemModelHeaderDto"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemSlotDto"
+            }
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemModelAttributeDto"
+            }
+          },
+          "allowed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotValueInput"
+            }
+          },
+          "palette": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotValueInput"
+            }
+          }
+        }
+      },
+      "ItemModelHeaderDto": {
+        "required": [
+          "itemId",
+          "itemFamilyId",
+          "firstUsedAt",
+          "variantCreationMode",
+          "collapseSingleGroup",
+          "lockedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemFamilyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "firstUsedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "variantCreationMode": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "collapseSingleGroup": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "lockedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "ItemPageDto": {
         "required": [
           "items",
@@ -98354,6 +100930,32 @@
           }
         }
       },
+      "ItemSlotDto": {
+        "required": [
+          "slot",
+          "attributeId",
+          "attributeName",
+          "valueListId"
+        ],
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "attributeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attributeName": {
+            "type": "string"
+          },
+          "valueListId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ItemStockTabDto": {
         "required": [
           "company",
@@ -98405,10 +101007,15 @@
         "required": [
           "id",
           "itemId",
+          "uid",
           "code",
           "name",
-          "valueIds",
           "isActive",
+          "axis1ValueId",
+          "axis2ValueId",
+          "axis3ValueId",
+          "axisText",
+          "firstUsedAt",
           "barcodeCount",
           "rowVersion"
         ],
@@ -98422,17 +101029,52 @@
             "type": "integer",
             "format": "int32"
           },
+          "uid": {
+            "type": "string",
+            "format": "uuid"
+          },
           "code": {
             "type": "string"
           },
           "name": {
             "type": "string"
           },
-          "valueIds": {
-            "type": "string"
-          },
           "isActive": {
             "type": "boolean"
+          },
+          "axis1ValueId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "axis2ValueId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "axis3ValueId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "axisText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "firstUsedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "barcodeCount": {
             "type": "integer",
@@ -98447,7 +101089,8 @@
       "ItemVariantPageDto": {
         "required": [
           "variants",
-          "attributeIds"
+          "slots",
+          "allowed"
         ],
         "type": "object",
         "properties": {
@@ -98457,12 +101100,48 @@
               "$ref": "#/components/schemas/ItemVariantItemDto"
             }
           },
-          "attributeIds": {
+          "slots": {
             "type": "array",
             "items": {
-              "type": "integer",
-              "format": "int32"
+              "$ref": "#/components/schemas/ItemVariantSlotDto"
             }
+          },
+          "allowed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemAllowedValueDto"
+            }
+          }
+        }
+      },
+      "ItemVariantSlotDto": {
+        "required": [
+          "slot",
+          "attributeId",
+          "attributeName",
+          "valueListId",
+          "variantCreationMode"
+        ],
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "attributeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attributeName": {
+            "type": "string"
+          },
+          "valueListId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCreationMode": {
+            "type": "integer",
+            "format": "uint8"
           }
         }
       },
@@ -102786,6 +105465,87 @@
             ]
           },
           "usageCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NotificationItemDto": {
+        "required": [
+          "id",
+          "typeCode",
+          "title",
+          "body",
+          "link",
+          "entityType",
+          "entityId",
+          "createdAt",
+          "readAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "typeCode": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "NotificationListDto": {
+        "required": [
+          "items",
+          "unread"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationItemDto"
+            }
+          },
+          "unread": {
             "type": "integer",
             "format": "int32"
           }
@@ -117308,6 +120068,32 @@
           }
         }
       },
+      "ReportFormat": {
+        "type": "integer"
+      },
+      "ReportRecipientDto": {
+        "required": [
+          "userId",
+          "displayName",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ReportResultDto": {
         "required": [
           "definitionId",
@@ -117430,6 +120216,110 @@
           }
         }
       },
+      "ReportScheduleDto": {
+        "required": [
+          "id",
+          "reportViewId",
+          "viewName",
+          "reportCode",
+          "frequency",
+          "runTime",
+          "dayOfWeek",
+          "dayOfMonth",
+          "format",
+          "sendOnlyIfRows",
+          "isActive",
+          "nextRunAt",
+          "lastRunAt",
+          "lastStatus",
+          "lastMessage",
+          "rowVersion",
+          "recipients"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reportViewId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "viewName": {
+            "type": "string"
+          },
+          "reportCode": {
+            "type": "string"
+          },
+          "frequency": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "runTime": {
+            "type": "string"
+          },
+          "dayOfWeek": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "dayOfMonth": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "format": {
+            "$ref": "#/components/schemas/ReportFormat"
+          },
+          "sendOnlyIfRows": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "nextRunAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastRunAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastStatus": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "lastMessage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportRecipientDto"
+            }
+          }
+        }
+      },
       "ReportSettingsDto": {
         "required": [
           "serviceCompleteTolerancePct",
@@ -117474,6 +120364,71 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "ReportViewDto": {
+        "required": [
+          "id",
+          "reportCode",
+          "name",
+          "filtersJson",
+          "columnsJson",
+          "sortJson",
+          "sharedWithRoleId",
+          "isDefault",
+          "isOwner",
+          "ownerName",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reportCode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "filtersJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "columnsJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sharedWithRoleId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "rowVersion": {
+            "type": "string"
           }
         }
       },
@@ -125140,6 +128095,55 @@
           }
         }
       },
+      "SaveApproverSubstitute": {
+        "required": [
+          "id",
+          "userId",
+          "substituteUserId",
+          "validFrom",
+          "validTo",
+          "reason",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "substituteUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SaveBankFormatProfile": {
         "required": [
           "id",
@@ -129335,15 +132339,18 @@
           }
         }
       },
-      "SaveItemAttribute": {
+      "SaveItemAttributeDefinition": {
         "required": [
           "id",
           "code",
           "name",
+          "dataType",
+          "valueListId",
+          "measureSystemListId",
+          "uomId",
           "sortOrder",
           "isActive",
-          "rowVersion",
-          "values"
+          "rowVersion"
         ],
         "type": "object",
         "properties": {
@@ -129360,6 +132367,31 @@
           "name": {
             "type": "string"
           },
+          "dataType": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "valueListId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "measureSystemListId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "uomId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
           "sortOrder": {
             "type": "integer",
             "format": "int32"
@@ -129373,12 +132405,6 @@
               "string"
             ],
             "format": "byte"
-          },
-          "values": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ItemAttributeValueInput"
-            }
           }
         }
       },
@@ -129438,6 +132464,117 @@
           }
         }
       },
+      "SaveItemFamily": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "cnCode",
+          "isActive",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cnCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          },
+          "axis1AttributeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "axis2AttributeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "axis3AttributeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "variantCreationMode": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          },
+          "collapseSingleGroup": {
+            "type": "boolean",
+            "default": false
+          },
+          "nameTemplate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "skuTemplate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attributes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FamilyAttributeInput"
+            }
+          },
+          "stockLevels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FamilyStockLevelInput"
+            }
+          },
+          "defaults": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SlotValueInput"
+            }
+          }
+        }
+      },
       "SaveItemGroup": {
         "required": [
           "id",
@@ -129483,6 +132620,56 @@
               "string"
             ],
             "format": "byte"
+          }
+        }
+      },
+      "SaveItemGroupPalette": {
+        "required": [
+          "itemGroupId",
+          "valueIds"
+        ],
+        "type": "object",
+        "properties": {
+          "itemGroupId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valueIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "SaveItemModel": {
+        "required": [
+          "itemId",
+          "attributes",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemAttributeValueInput"
+            }
+          },
+          "allowed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotValueInput"
+            }
+          },
+          "applyDefaults": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -129602,6 +132789,33 @@
           },
           "isBlockedForIssue": {
             "type": "boolean"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
+      "SaveItemTradeInfo": {
+        "required": [
+          "itemId",
+          "countryOfOriginCode",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "countryOfOriginCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "rowVersion": {
             "type": [
@@ -133414,6 +136628,78 @@
           }
         }
       },
+      "SaveReportSchedule": {
+        "required": [
+          "id",
+          "reportViewId",
+          "frequency",
+          "runTime",
+          "dayOfWeek",
+          "dayOfMonth",
+          "format",
+          "sendOnlyIfRows",
+          "isActive",
+          "recipientIds",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reportViewId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "frequency": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "runTime": {
+            "type": "string"
+          },
+          "dayOfWeek": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "dayOfMonth": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "format": {
+            "$ref": "#/components/schemas/ReportFormat"
+          },
+          "sendOnlyIfRows": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "recipientIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SaveReportSettings": {
         "required": [
           "serviceCompleteTolerancePct",
@@ -133458,6 +136744,69 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "SaveReportView": {
+        "required": [
+          "id",
+          "reportCode",
+          "name",
+          "filtersJson",
+          "columnsJson",
+          "sortJson",
+          "sharedWithRoleId",
+          "isDefault",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reportCode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "filtersJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "columnsJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sharedWithRoleId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -136617,6 +139966,162 @@
           }
         }
       },
+      "SaveValueList": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "producerPartnerId",
+          "isActive",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "producerPartnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
+      "SaveValueListGroup": {
+        "required": [
+          "id",
+          "valueListId",
+          "parentId",
+          "code",
+          "name",
+          "sortOrder",
+          "isActive",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "valueListId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
+      "SaveValueListValue": {
+        "required": [
+          "id",
+          "valueListId",
+          "groupId",
+          "code",
+          "name",
+          "colorHex",
+          "sortOrder",
+          "isActive",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "valueListId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "groupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colorHex": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "SaveVatRates": {
         "required": [
           "rows"
@@ -137758,6 +141263,30 @@
           }
         }
       },
+      "SetItemFamily": {
+        "required": [
+          "itemId",
+          "familyId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "familyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "resetCnCode": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "SetItemVariantCnCode": {
         "required": [
           "variantId",
@@ -138754,6 +142283,23 @@
             "items": {
               "$ref": "#/components/schemas/MappingTargetDto"
             }
+          }
+        }
+      },
+      "SlotValueInput": {
+        "required": [
+          "slot",
+          "valueId"
+        ],
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "valueId": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -147108,6 +150654,191 @@
       },
       "ValuationMethod": {
         "type": "integer"
+      },
+      "ValueListDetailDto": {
+        "required": [
+          "list",
+          "groups",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "list": {
+            "$ref": "#/components/schemas/ValueListDto"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValueListGroupDto"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValueListValueDto"
+            }
+          }
+        }
+      },
+      "ValueListDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "producerPartnerId",
+          "producerName",
+          "isActive",
+          "rowVersion",
+          "groups",
+          "vals"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "producerPartnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "producerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "groups": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vals": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ValueListGroupDto": {
+        "required": [
+          "id",
+          "valueListId",
+          "parentId",
+          "code",
+          "name",
+          "depth",
+          "sortOrder",
+          "isActive",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valueListId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "ValueListValueDto": {
+        "required": [
+          "id",
+          "valueListId",
+          "groupId",
+          "code",
+          "name",
+          "colorHex",
+          "sortOrder",
+          "isActive",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valueListId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "groupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colorHex": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
       },
       "ValueTupleOflongAndNeedLineSource": {
         "type": "object"

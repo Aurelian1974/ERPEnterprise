@@ -66,9 +66,9 @@ public sealed record ProposalItemDto(int Id, string Number, string? Name, DateOn
 
 public sealed record ApprovalRuleDto(int Level, string ThresholdRon, byte Basis, int ApproverRoleId, string ApproverRoleCode, string ApproverRoleName);
 
-public sealed record RoleOptionDto(int Id, string Code, string Name);
+public sealed record ApprovalRoleOptionDto(int Id, string Code, string Name);
 
-public sealed record ApprovalRulesDto(IReadOnlyList<ApprovalRuleDto> Rules, IReadOnlyList<RoleOptionDto> Roles);
+public sealed record ApprovalRulesDto(IReadOnlyList<ApprovalRuleDto> Rules, IReadOnlyList<ApprovalRoleOptionDto> Roles);
 
 /// <summary>Accesul la date pentru propunerile de plata (fin.usp_PaymentProposal_*, fin.usp_PaymentApprovalRule_*, NET-06).</summary>
 public interface IPaymentProposalStore

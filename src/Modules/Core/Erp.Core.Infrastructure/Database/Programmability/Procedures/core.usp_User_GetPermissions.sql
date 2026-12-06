@@ -80,5 +80,8 @@ BEGIN
         SELECT 1
         FROM core.UserPermissionOverride AS o
         WHERE o.UserId = @UserId AND o.PermissionId = g.PermissionId AND o.Effect = 'R'
-          AND (o.CompanyId IS NULL OR o.CompanyId = @EffectiveCompanyId));
+          AND (o.CompanyId IS NULL OR o.CompanyId = @EffectiveCompanyId))
+    -- Notificarile proprii (clopotelul) si vizualizarile proprii de raport sunt ale oricarui utilizator care are un rol pe firma: nu se acorda prin roluri.
+    UNION
+    SELECT p.Code FROM core.Permission AS p WHERE p.Code IN (N'Core.Notification.ManageOwn', N'Core.ReportView.ManageOwn', N'Core.ApproverSubstitute.ManageOwn') AND EXISTS (SELECT 1 FROM @Roles);
 END;

@@ -59,6 +59,12 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM core.Item WHERE Id = @Id AND CnCode = @CnCode)
         THROW 50051, N'Codul NC8 nu există în nomenclatorul în vigoare.', 1;
 
+    -- Dupa prima utilizare intr-un document, UM de baza si factorii exceptiilor de UM nu se mai schimba (50011).
+    IF @Id IS NOT NULL AND EXISTS (SELECT 1 FROM core.Item WHERE Id = @Id AND FirstUsedAt IS NOT NULL)
+       AND (EXISTS (SELECT 1 FROM core.Item WHERE Id = @Id AND (UomSetId <> @UomSetId OR BaseUomId <> @BaseUomId))
+            OR (@SaveUoms = 1 AND EXISTS (SELECT 1 FROM core.ItemUom AS e WHERE e.ItemId = @Id AND NOT EXISTS (SELECT 1 FROM @Uoms AS u WHERE u.UomId = e.UomId AND u.FactorToBase = e.FactorToBase))))
+        THROW 50011, N'Articolul a fost folosit în documente; unitatea de măsură de bază și factorii de conversie nu se mai schimbă.', 1;
+
     IF EXISTS (SELECT 1 FROM core.Item WITH (UPDLOCK, HOLDLOCK) WHERE CodeKey = UPPER(@Code) AND (@Id IS NULL OR Id <> @Id))
         THROW 50004, N'Codul de articol există deja.', 1;
 
@@ -97,7 +103,11 @@ BEGIN
         UPDATE core.Item
         SET Code = @Code, Name = @Name, ItemType = @ItemType, UomSetId = @UomSetId, BaseUomId = @BaseUomId, DefaultVatRateId = @DefaultVatRateId,
             ItemGroupId = @ItemGroupId, PricePrecision = @PricePrecision, QuantityPrecision = @QuantityPrecision, IsStockable = @IsStockable,
-            CnCode = @CnCode, DepositItemId = @DepositItemId, NetWeightKg = @NetWeightKg, GrossWeightKg = @GrossWeightKg, VolumeM3 = @VolumeM3,
+            CnCode = @CnCode,
+            -- Codul pus de mana, diferit de al familiei, devine cod propriu (A3; Achizitii A6 3.6); la egalitate sau fara cod urmeaza familia.
+            CnCodeOverridden = CASE WHEN ItemFamilyId IS NULL OR @CnCode IS NULL THEN 0
+                                    WHEN @CnCode = (SELECT f.CnCode FROM core.ItemFamily AS f WHERE f.Id = ItemFamilyId) THEN 0 ELSE 1 END,
+            DepositItemId = @DepositItemId, NetWeightKg = @NetWeightKg, GrossWeightKg = @GrossWeightKg, VolumeM3 = @VolumeM3,
             IsActive = @IsActive,
             OwnerCompanyId = CASE WHEN @SaveOwner = 1 THEN @OwnerCompanyId ELSE OwnerCompanyId END,
             OwnerBranchId = CASE WHEN @SaveOwner = 1 THEN @OwnerBranchId ELSE OwnerBranchId END,
@@ -133,9 +143,9 @@ BEGIN
     END;
 
     -- Orice articol are cel putin o varianta (Nucleu, regula 2): unul fara variante primeste varianta implicita, cu SKU-ul egal cu codul
-    -- articolului; generarea variantelor din atribute (core.usp_ItemVariant_Generate) o inlocuieste cat timp nu e folosita.
+    -- articolului; variantele din axe (usp_ItemVariant_Generate / Ensure) o inlocuiesc cat timp nu e folosita. SKU-ul e unic in instalare (50018).
     IF NOT EXISTS (SELECT 1 FROM core.ItemVariant WHERE ItemId = @Id)
-        INSERT INTO core.ItemVariant (ItemId, Code, Name, ValueKey, IsActive, CreatedBy) VALUES (@Id, @Code, @Name, '', @IsActive, @UserId);
+        INSERT INTO core.ItemVariant (ItemId, Code, Name, IsActive, CreatedBy) VALUES (@Id, @Code, @Name, @IsActive, @UserId);
 
     SELECT Id, RowVersion FROM core.Item WHERE Id = @Id;
 END;

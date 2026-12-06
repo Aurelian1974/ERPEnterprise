@@ -3,6 +3,12 @@ namespace Erp.Core.Contracts;
 /// <summary>Un utilizator a fost dezactivat (manual, la expirarea accesului sau la incetarea contractului; 02.01, 5).</summary>
 public sealed record UtilizatorDezactivat(int UserId, Guid SubjectId) : IntegrationEvent;
 
+/// <summary>
+/// Un cont a fost blocat dupa prea multe incercari gresite de autentificare (02.01, 4.7). Se scrie in outbox de core.usp_LoginEvent_Insert, in
+/// tranzactia incercarii; administratorii sunt notificati de consumatorul din Nucleu. Adresa IP e cea a incercarii care a blocat contul.
+/// </summary>
+public sealed record UtilizatorBlocat(int UserId, string UserName, string? IpAddress) : IntegrationEvent;
+
 /// <summary>Starea contului de autentificare (ids), fara hash-uri sau chei, pentru tab-ul Securitate al fisei utilizatorului.</summary>
 public sealed record IdentityAccountSession(Guid SessionId, DateTime CreatedAt, DateTime LastSeenAt, string? IpAddress, string? UserAgent);
 

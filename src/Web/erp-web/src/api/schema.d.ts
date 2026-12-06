@@ -741,6 +741,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/value-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListValueLists"];
+        put?: never;
+        post: operations["CreateValueList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/value-lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetValueList"];
+        put: operations["UpdateValueList"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/value-lists/{id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateValueListGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/value-lists/{id}/groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateValueListGroup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/value-lists/{id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateValueListValue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/value-lists/{id}/values/{valueId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateValueListValue"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/item-attributes": {
         parameters: {
             query?: never;
@@ -748,9 +844,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["GetItemAttributes"];
+        get: operations["ListItemAttributeDefinitions"];
         put?: never;
-        post: operations["CreateItemAttribute"];
+        post: operations["CreateItemAttributeDefinition"];
         delete?: never;
         options?: never;
         head?: never;
@@ -765,7 +861,39 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["UpdateItemAttribute"];
+        put: operations["UpdateItemAttributeDefinition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/items/{id}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetItemModel"];
+        put: operations["SaveItemModel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/item-groups/{id}/palette": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetItemGroupPalette"];
+        put: operations["SaveItemGroupPalette"];
         post?: never;
         delete?: never;
         options?: never;
@@ -799,6 +927,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["GenerateItemVariants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/items/{id}/variants/ensure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EnsureItemVariant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1509,6 +1653,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/item-families": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListItemFamilies"];
+        put: operations["SaveItemFamily"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/item-families/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetItemFamily"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/item-families/{id}/cn-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PreviewItemFamilyCnCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/items/{id}/family": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetItemFamily"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/items/{id}/trade-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveItemTradeInfo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/item-variants/{id}/cn-code": {
         parameters: {
             query?: never;
@@ -2048,6 +2272,166 @@ export interface paths {
         put: operations["SetCurrencyActive"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMyNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MarkNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MarkAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/report-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListReportViews"];
+        put: operations["SaveReportView"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/report-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListReportSchedules"];
+        put: operations["SaveReportSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/report-schedules/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetReportScheduleActive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/report-schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteReportSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/report-views/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteReportView"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/approver-substitutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListApproverSubstitutes"];
+        put: operations["SaveApproverSubstitute"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/approver-substitutes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteApproverSubstitute"];
         options?: never;
         head?: never;
         patch?: never;
@@ -14168,6 +14552,9 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ActiveBody: {
+            isActive: boolean;
+        };
         AddressTypeDto: {
             /** Format: int32 */
             id: number;
@@ -14472,6 +14859,12 @@ export interface components {
             basisValueRon: number;
             steps: components["schemas"]["ApprovalStep"][];
         };
+        ApprovalRoleOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
         ApprovalRuleDto: {
             /** Format: int32 */
             level: number;
@@ -14494,7 +14887,7 @@ export interface components {
         };
         ApprovalRulesDto: {
             rules: components["schemas"]["ApprovalRuleDto"][];
-            roles: components["schemas"]["RoleOptionDto"][];
+            roles: components["schemas"]["ApprovalRoleOptionDto"][];
         };
         ApprovalStep: {
             /** Format: uint8 */
@@ -14552,6 +14945,23 @@ export interface components {
             rowVersion: string;
         };
         ApproverKind: number;
+        ApproverSubstituteDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            userId: number;
+            userName: string;
+            /** Format: int32 */
+            substituteUserId: number;
+            substituteName: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: string;
+            reason: null | string;
+            isCurrent: boolean;
+            rowVersion: string;
+        };
         ApproveStockDocument: {
             /** Format: int32 */
             id: number;
@@ -19155,6 +19565,22 @@ export interface components {
             password: string;
             code: string;
         };
+        EnsuredVariant: {
+            /** Format: int32 */
+            variantId: number;
+            isActive: boolean;
+            created: boolean;
+        };
+        EnsureItemVariant: {
+            /** Format: int32 */
+            itemId: number;
+            /** Format: int32 */
+            value1: null | number;
+            /** Format: int32 */
+            value2: null | number;
+            /** Format: int32 */
+            value3: null | number;
+        };
         EntrySaved: {
             /** Format: int64 */
             id: number;
@@ -19573,6 +19999,24 @@ export interface components {
             validUntil: string;
             reason: string;
         };
+        FamilyAttributeInput: {
+            /** Format: int32 */
+            attributeId: number;
+            /** Format: int32 */
+            sortOrder: number;
+            isRequired: boolean;
+            templateCode: string;
+        };
+        FamilyStockLevelInput: {
+            /** Format: uint8 */
+            level: number;
+            /** Format: uint8 */
+            slot: number;
+            /** Format: uint8 */
+            source: number;
+            /** Format: uint8 */
+            groupDepth: null | number;
+        };
         FinalizeInventoryCount: {
             /** Format: int64 */
             id: number;
@@ -19953,11 +20397,6 @@ export interface components {
             /** Format: int32 */
             transactionTypeId: number;
             picks: components["schemas"]["GenerationPick"][];
-        };
-        GenerateItemVariants: {
-            /** Format: int32 */
-            itemId: number;
-            valueIds: number[];
         };
         GenerateRecurringEntries: {
             /** Format: date */
@@ -21254,40 +21693,53 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
-        ItemAttributeDto: {
+        ItemAllowedValueDto: {
+            /** Format: uint8 */
+            slot: number;
+            /** Format: int32 */
+            valueId: number;
+            code: string;
+            name: string;
+            colorHex: null | string;
+            /** Format: int32 */
+            groupId: null | number;
+            /** Format: int32 */
+            sortOrder: number;
+        };
+        ItemAttributeDefinitionDto: {
             /** Format: int32 */
             id: number;
             code: string;
             name: string;
+            /** Format: uint8 */
+            dataType: number;
+            /** Format: int32 */
+            valueListId: null | number;
+            valueListName: null | string;
+            /** Format: int32 */
+            measureSystemListId: null | number;
+            measureSystemListName: null | string;
+            /** Format: int32 */
+            uomId: null | number;
+            uomCode: null | string;
             /** Format: int32 */
             sortOrder: number;
             isActive: boolean;
             /** Format: byte */
             rowVersion: string;
-        };
-        ItemAttributePageDto: {
-            attributes: components["schemas"]["ItemAttributeDto"][];
-            values: components["schemas"]["ItemAttributeValueDto"][];
-        };
-        ItemAttributeValueDto: {
             /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            attributeId: number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
+            axisFamilies: number;
         };
         ItemAttributeValueInput: {
             /** Format: int32 */
-            id: null | number;
-            code: string;
-            name: string;
+            attributeId: number;
+            /** Format: double */
+            numberValue: null | number;
+            textValue: null | string;
             /** Format: int32 */
-            sortOrder: number;
-            isActive: boolean;
+            valueId: null | number;
+            /** Format: int32 */
+            measureSystemValueId: null | number;
         };
         ItemBarcodeDto: {
             /** Format: int32 */
@@ -21375,6 +21827,81 @@ export interface components {
             ownerName: null | string;
             cpvCode?: null | string;
             cpvName?: null | string;
+            /** Format: int32 */
+            itemFamilyId?: null | number;
+            itemFamilyName?: null | string;
+            itemFamilyCnCode?: null | string;
+            /** @default false */
+            cnCodeOverridden: boolean;
+            countryOfOriginCode?: null | string;
+            /** Format: byte */
+            tradeInfoRowVersion?: null | string;
+        };
+        ItemFamilyCnPreviewDto: {
+            /** Format: int32 */
+            willChange: number;
+            /** Format: int32 */
+            keepOwn: number;
+        };
+        ItemFamilyDetailDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            cnCode: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            axis1AttributeId: null | number;
+            /** Format: int32 */
+            axis2AttributeId: null | number;
+            /** Format: int32 */
+            axis3AttributeId: null | number;
+            /** Format: uint8 */
+            variantCreationMode: number;
+            collapseSingleGroup: boolean;
+            nameTemplate: null | string;
+            skuTemplate: null | string;
+            /** Format: date-time */
+            lockedAt: null | string;
+            /** Format: int32 */
+            activeItems: number;
+            /** Format: int32 */
+            followingItems: number;
+            attributes: components["schemas"]["FamilyAttributeInput"][];
+            stockLevels: components["schemas"]["FamilyStockLevelInput"][];
+            defaults: components["schemas"]["SlotValueInput"][];
+        };
+        ItemFamilyDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            cnCode: null | string;
+            isActive: boolean;
+            /** Format: int32 */
+            activeItems: number;
+            /** Format: int32 */
+            followingItems: number;
+            /** Format: byte */
+            rowVersion: string;
+            axes?: null | string;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            variantCreationMode: number;
+            /** @default false */
+            isLocked: boolean;
+        };
+        ItemFamilySaved: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            updatedItems: number;
         };
         ItemGroupDto: {
             /** Format: int32 */
@@ -21390,6 +21917,16 @@ export interface components {
             usageCount: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        ItemGroupPaletteValueDto: {
+            /** Format: int32 */
+            valueId: number;
+            /** Format: int32 */
+            valueListId: number;
+            valueListName: string;
+            code: string;
+            name: string;
+            colorHex: null | string;
         };
         ItemListItemDto: {
             /** Format: int32 */
@@ -21419,6 +21956,51 @@ export interface components {
             users: components["schemas"]["UserOptionDto"][];
             propertyLookups?: components["schemas"]["PartnerLookupsDto"];
         };
+        ItemModelAttributeDto: {
+            /** Format: int32 */
+            attributeId: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            dataType: number;
+            /** Format: int32 */
+            valueListId: null | number;
+            /** Format: int32 */
+            measureSystemListId: null | number;
+            /** Format: int32 */
+            uomId: null | number;
+            isRequired: boolean;
+            templateCode: string;
+            /** Format: int32 */
+            sortOrder: number;
+            /** Format: double */
+            numberValue: null | number;
+            textValue: null | string;
+            /** Format: int32 */
+            valueId: null | number;
+            /** Format: int32 */
+            measureSystemValueId: null | number;
+        };
+        ItemModelDto: {
+            header: components["schemas"]["ItemModelHeaderDto"];
+            slots: components["schemas"]["ItemSlotDto"][];
+            attributes: components["schemas"]["ItemModelAttributeDto"][];
+            allowed: components["schemas"]["SlotValueInput"][];
+            palette: components["schemas"]["SlotValueInput"][];
+        };
+        ItemModelHeaderDto: {
+            /** Format: int32 */
+            itemId: number;
+            /** Format: int32 */
+            itemFamilyId: null | number;
+            /** Format: date-time */
+            firstUsedAt: null | string;
+            /** Format: uint8 */
+            variantCreationMode: null | number;
+            collapseSingleGroup: null | boolean;
+            /** Format: date-time */
+            lockedAt: null | string;
+        };
         ItemPageDto: {
             items: components["schemas"]["ItemListItemDto"][];
             /** Format: int32 */
@@ -21445,6 +22027,15 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ItemSlotDto: {
+            /** Format: uint8 */
+            slot: number;
+            /** Format: int32 */
+            attributeId: number;
+            attributeName: string;
+            /** Format: int32 */
+            valueListId: number;
+        };
         ItemStockTabDto: {
             company: components["schemas"]["ItemCompanyStockDto"];
             warehouses: components["schemas"]["ItemWarehouseStockDto"][];
@@ -21460,10 +22051,20 @@ export interface components {
             id: number;
             /** Format: int32 */
             itemId: number;
+            /** Format: uuid */
+            uid: string;
             code: string;
             name: string;
-            valueIds: string;
             isActive: boolean;
+            /** Format: int32 */
+            axis1ValueId: null | number;
+            /** Format: int32 */
+            axis2ValueId: null | number;
+            /** Format: int32 */
+            axis3ValueId: null | number;
+            axisText: null | string;
+            /** Format: date-time */
+            firstUsedAt: null | string;
             /** Format: int32 */
             barcodeCount: number;
             /** Format: byte */
@@ -21471,7 +22072,19 @@ export interface components {
         };
         ItemVariantPageDto: {
             variants: components["schemas"]["ItemVariantItemDto"][];
-            attributeIds: number[];
+            slots: components["schemas"]["ItemVariantSlotDto"][];
+            allowed: components["schemas"]["ItemAllowedValueDto"][];
+        };
+        ItemVariantSlotDto: {
+            /** Format: uint8 */
+            slot: number;
+            /** Format: int32 */
+            attributeId: number;
+            attributeName: string;
+            /** Format: int32 */
+            valueListId: number;
+            /** Format: uint8 */
+            variantCreationMode: number;
         };
         ItemWarehouseStockDto: {
             /** Format: int32 */
@@ -22621,6 +23234,26 @@ export interface components {
             decisionReason: null | string;
             /** Format: int32 */
             usageCount: number;
+        };
+        NotificationItemDto: {
+            /** Format: int64 */
+            id: number;
+            typeCode: string;
+            title: string;
+            body: null | string;
+            link: null | string;
+            entityType: null | string;
+            /** Format: int64 */
+            entityId: null | number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: null | string;
+        };
+        NotificationListDto: {
+            items: components["schemas"]["NotificationItemDto"][];
+            /** Format: int32 */
+            unread: number;
         };
         NotificationPreferenceDto: {
             code: string;
@@ -26759,6 +27392,13 @@ export interface components {
             /** Format: int32 */
             rows: number;
         };
+        ReportFormat: number;
+        ReportRecipientDto: {
+            /** Format: int32 */
+            userId: number;
+            displayName: string;
+            email: null | string;
+        };
         ReportResultDto: {
             /** Format: int32 */
             definitionId: number;
@@ -26791,6 +27431,33 @@ export interface components {
             /** Format: uint8 */
             indent: number;
         };
+        ReportScheduleDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            reportViewId: number;
+            viewName: string;
+            reportCode: string;
+            /** Format: uint8 */
+            frequency: number;
+            runTime: string;
+            /** Format: uint8 */
+            dayOfWeek: null | number;
+            /** Format: uint8 */
+            dayOfMonth: null | number;
+            format: components["schemas"]["ReportFormat"];
+            sendOnlyIfRows: boolean;
+            isActive: boolean;
+            /** Format: date-time */
+            nextRunAt: null | string;
+            /** Format: date-time */
+            lastRunAt: null | string;
+            /** Format: uint8 */
+            lastStatus: null | number;
+            lastMessage: null | string;
+            rowVersion: string;
+            recipients: components["schemas"]["ReportRecipientDto"][];
+        };
         ReportSettingsDto: {
             /** Format: double */
             serviceCompleteTolerancePct: number;
@@ -26807,6 +27474,21 @@ export interface components {
             /** Format: double */
             classBPct: number;
             /** Format: byte */
+            rowVersion: string;
+        };
+        ReportViewDto: {
+            /** Format: int32 */
+            id: number;
+            reportCode: string;
+            name: string;
+            filtersJson: null | string;
+            columnsJson: null | string;
+            sortJson: null | string;
+            /** Format: int32 */
+            sharedWithRoleId: null | number;
+            isDefault: boolean;
+            isOwner: boolean;
+            ownerName: string;
             rowVersion: string;
         };
         RepostChangeDto: {
@@ -28928,6 +29610,20 @@ export interface components {
             /** Format: byte */
             rowVersion?: null | string;
         };
+        SaveApproverSubstitute: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            userId: number;
+            /** Format: int32 */
+            substituteUserId: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: string;
+            reason: null | string;
+            rowVersion: null | string;
+        };
         SaveBankFormatProfile: {
             /** Format: int32 */
             id: null | number;
@@ -29968,17 +30664,24 @@ export interface components {
             /** Format: int32 */
             ownerNodeId?: null | number;
         };
-        SaveItemAttribute: {
+        SaveItemAttributeDefinition: {
             /** Format: int32 */
             id: null | number;
             code: string;
             name: string;
+            /** Format: uint8 */
+            dataType: number;
+            /** Format: int32 */
+            valueListId: null | number;
+            /** Format: int32 */
+            measureSystemListId: null | number;
+            /** Format: int32 */
+            uomId: null | number;
             /** Format: int32 */
             sortOrder: number;
             isActive: boolean;
             /** Format: byte */
             rowVersion: null | string;
-            values: components["schemas"]["ItemAttributeValueInput"][];
         };
         SaveItemBarcode: {
             /** Format: int32 */
@@ -29996,6 +30699,34 @@ export interface components {
             /** Format: int32 */
             variantId?: null | number;
         };
+        SaveItemFamily: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            cnCode: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+            /** Format: int32 */
+            axis1AttributeId?: null | number;
+            /** Format: int32 */
+            axis2AttributeId?: null | number;
+            /** Format: int32 */
+            axis3AttributeId?: null | number;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            variantCreationMode: number;
+            /** @default false */
+            collapseSingleGroup: boolean;
+            nameTemplate?: null | string;
+            skuTemplate?: null | string;
+            attributes?: null | components["schemas"]["FamilyAttributeInput"][];
+            stockLevels?: null | components["schemas"]["FamilyStockLevelInput"][];
+            defaults?: null | components["schemas"]["SlotValueInput"][];
+        };
         SaveItemGroup: {
             /** Format: int32 */
             id: null | number;
@@ -30008,6 +30739,19 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SaveItemGroupPalette: {
+            /** Format: int32 */
+            itemGroupId: number;
+            valueIds: number[];
+        };
+        SaveItemModel: {
+            /** Format: int32 */
+            itemId: number;
+            attributes: components["schemas"]["ItemAttributeValueInput"][];
+            allowed: components["schemas"]["SlotValueInput"][];
+            /** @default false */
+            applyDefaults: boolean;
         };
         SaveItemReference: {
             /** Format: int32 */
@@ -30037,6 +30781,13 @@ export interface components {
             maxQty: null | string;
             replenishmentMethod: null | components["schemas"]["ReplenishmentMethod"];
             isBlockedForIssue: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveItemTradeInfo: {
+            /** Format: int32 */
+            itemId: number;
+            countryOfOriginCode: null | string;
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -31059,6 +31810,24 @@ export interface components {
             chartId: null | number;
             rows: components["schemas"]["ReportRowDto"][];
         };
+        SaveReportSchedule: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            reportViewId: number;
+            /** Format: uint8 */
+            frequency: number;
+            runTime: string;
+            /** Format: uint8 */
+            dayOfWeek: null | number;
+            /** Format: uint8 */
+            dayOfMonth: null | number;
+            format: components["schemas"]["ReportFormat"];
+            sendOnlyIfRows: boolean;
+            isActive: boolean;
+            recipientIds: number[];
+            rowVersion: null | string;
+        };
         SaveReportSettings: {
             /** Format: double */
             serviceCompleteTolerancePct: number;
@@ -31076,6 +31845,19 @@ export interface components {
             classBPct: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        SaveReportView: {
+            /** Format: int32 */
+            id: null | number;
+            reportCode: string;
+            name: string;
+            filtersJson: null | string;
+            columnsJson: null | string;
+            sortJson: null | string;
+            /** Format: int32 */
+            sharedWithRoleId: null | number;
+            isDefault: boolean;
+            rowVersion: null | string;
         };
         SaveRetailPriceChange: {
             /** Format: int32 */
@@ -31881,6 +32663,48 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveValueList: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            producerPartnerId: null | number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveValueListGroup: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            valueListId: number;
+            /** Format: int32 */
+            parentId: null | number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveValueListValue: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: int32 */
+            valueListId: number;
+            /** Format: int32 */
+            groupId: null | number;
+            code: string;
+            name: string;
+            colorHex: null | string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveVatRates: {
             rows: components["schemas"]["VatRateInput"][];
         };
@@ -32179,6 +33003,14 @@ export interface components {
             itemId: number;
             cpvCode: null | string;
         };
+        SetItemFamily: {
+            /** Format: int32 */
+            itemId: number;
+            /** Format: int32 */
+            familyId: null | number;
+            /** @default false */
+            resetCnCode: boolean;
+        };
         SetItemVariantCnCode: {
             /** Format: int32 */
             variantId: number;
@@ -32450,6 +33282,12 @@ export interface components {
             priority: null | number;
             note: null | string;
             targets: components["schemas"]["MappingTargetDto"][];
+        };
+        SlotValueInput: {
+            /** Format: uint8 */
+            slot: number;
+            /** Format: int32 */
+            valueId: number;
         };
         SmtpSecurity: number;
         SmtpSettingsDto: {
@@ -34655,6 +35493,60 @@ export interface components {
             averageCost: null | string;
         };
         ValuationMethod: number;
+        ValueListDetailDto: {
+            list: components["schemas"]["ValueListDto"];
+            groups: components["schemas"]["ValueListGroupDto"][];
+            values: components["schemas"]["ValueListValueDto"][];
+        };
+        ValueListDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            producerPartnerId: null | number;
+            producerName: null | string;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            groups: number;
+            /** Format: int32 */
+            vals: number;
+        };
+        ValueListGroupDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            valueListId: number;
+            /** Format: int32 */
+            parentId: null | number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            depth: number;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValueListValueDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            valueListId: number;
+            /** Format: int32 */
+            groupId: null | number;
+            code: string;
+            name: string;
+            colorHex: null | string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ValueTupleOflongAndNeedLineSource: Record<string, never>;
         VatJournalDto: {
             /** Format: int32 */
@@ -37548,7 +38440,7 @@ export interface operations {
             };
         };
     };
-    GetItemAttributes: {
+    ListValueLists: {
         parameters: {
             query?: never;
             header?: never;
@@ -37563,12 +38455,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemAttributePageDto"];
+                    "application/json": components["schemas"]["ValueListDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
     };
-    CreateItemAttribute: {
+    CreateValueList: {
         parameters: {
             query?: never;
             header?: never;
@@ -37577,7 +38478,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SaveItemAttribute"];
+                "application/json": components["schemas"]["SaveValueList"];
             };
         };
         responses: {
@@ -37628,7 +38529,47 @@ export interface operations {
             };
         };
     };
-    UpdateItemAttribute: {
+    GetValueList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueListDetailDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateValueList: {
         parameters: {
             query?: never;
             header?: never;
@@ -37639,7 +38580,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SaveItemAttribute"];
+                "application/json": components["schemas"]["SaveValueList"];
             };
         };
         responses: {
@@ -37681,6 +38622,584 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateValueListGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveValueListGroup"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateValueListGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                groupId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveValueListGroup"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateValueListValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveValueListValue"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateValueListValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                valueId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveValueListValue"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListItemAttributeDefinitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemAttributeDefinitionDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateItemAttributeDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveItemAttributeDefinition"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateItemAttributeDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveItemAttributeDefinition"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetItemModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemModelDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveItemModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveItemModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetItemGroupPalette: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemGroupPaletteValueDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveItemGroupPalette: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveItemGroupPalette"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37730,9 +39249,49 @@ export interface operations {
             };
             cookie?: never;
         };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EnsureItemVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GenerateItemVariants"];
+                "application/json": components["schemas"]["EnsureItemVariant"];
             };
         };
         responses: {
@@ -37742,7 +39301,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": number;
+                    "application/json": components["schemas"]["EnsuredVariant"];
                 };
             };
             /** @description Bad Request */
@@ -40190,6 +41749,283 @@ export interface operations {
             };
         };
     };
+    ListItemFamilies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemFamilyDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveItemFamily: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveItemFamily"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemFamilySaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetItemFamily: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemFamilyDetailDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewItemFamilyCnCode: {
+        parameters: {
+            query?: {
+                cnCode?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemFamilyCnPreviewDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetItemFamily: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetItemFamily"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveItemTradeInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveItemTradeInfo"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEntity"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     SetItemVariantCnCode: {
         parameters: {
             query?: never;
@@ -41906,6 +43742,492 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyNotifications: {
+        parameters: {
+            query?: {
+                UnreadOnly?: boolean;
+                Skip?: number;
+                Take?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationListDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    MarkNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+        };
+    };
+    MarkAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+        };
+    };
+    ListReportViews: {
+        parameters: {
+            query?: {
+                ReportCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportViewDto"][];
+                };
+            };
+        };
+    };
+    SaveReportView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReportView"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListReportSchedules: {
+        parameters: {
+            query?: {
+                ReportViewId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportScheduleDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReportSchedule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetReportScheduleActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActiveBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteReportView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListApproverSubstitutes: {
+        parameters: {
+            query?: {
+                UserId?: number;
+                All?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApproverSubstituteDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveApproverSubstitute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveApproverSubstitute"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteApproverSubstitute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -72471,6 +74793,7 @@ export interface operations {
             query?: {
                 from?: string;
                 to?: string;
+                format?: components["schemas"]["ReportFormat"];
             };
             header?: never;
             path: {

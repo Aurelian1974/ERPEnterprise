@@ -60,6 +60,8 @@ var storage = new SqlServerStorage(() => new SqlConnection(connectionString), ne
 builder.Services.AddSingleton<JobStorage>(storage);
 builder.Services.AddSingleton<Func<SqlConnection>>(() => new SqlConnection(connectionString));
 builder.Services.AddTransient<UserAccessExpirationJob>();
+builder.Services.AddTransient<CoreNotificationsJob>();
+builder.Services.AddTransient<ReportSchedulesJob>();
 // Pipeline-ul comenzilor, ca in Erp.Host, pentru joburile care trimit comenzi in numele utilizatorului de sistem (de exemplu importul
 // extraselor din folder): licenta, validare, tranzactie, audit, outbox. Contextul e cel de sistem (AddOutboxDispatcher, mai jos).
 builder.Services.AddErpMediator(Erp.Finance.Application.FinanceApplication.Assembly, Erp.Inventory.Application.InventoryApplication.Assembly,
@@ -84,7 +86,9 @@ builder.Services.AddOutboxDispatcher(connectionString);
 // Finante (02.02, F1 5.2; F3 5.2): atribuirile la case ale utilizatorului dezactivat se inchid; facturile din Vanzari si Achizitii devin partide.
 // Emailul din aplicatie (02.01, 4.7): mesajele puse in outbox pleaca prin serverul SMTP al instalarii.
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.EmailCerut, Erp.Core.Infrastructure.Data.SendEmail>();
+builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorBlocat, Erp.Core.Infrastructure.Notifications.NotifyAccountLocked>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezactivat, Erp.Finance.Infrastructure.Events.CloseCashierAssignments>();
+builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezactivat, Erp.Purchasing.Infrastructure.Events.ApprovalsOnUserDeactivated>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Inventory.Infrastructure.Events.InitializeCompanyStock>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Sales.Infrastructure.Events.InitializeCompanySales>();
@@ -93,6 +97,10 @@ builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.Incas
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareNeacoperita, Erp.Sales.Infrastructure.Orders.RecalculateRiskOnReservation>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareAlocata, Erp.Sales.Infrastructure.Orders.RecalculateRiskOnReservation>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareModificata, Erp.Sales.Infrastructure.Orders.RecalculateRiskOnReservation>();
+builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervarePreluata, Erp.Sales.Infrastructure.Orders.NotifyOrderAgent>();
+builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareAlocata, Erp.Sales.Infrastructure.Orders.NotifyOrderAgent>();
+builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareNeacoperita, Erp.Sales.Infrastructure.Orders.NotifyOrderAgent>();
+builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervariAproapeDeExpirare, Erp.Sales.Infrastructure.Orders.NotifyOrderAgent>();
 // Contarea avizului si a stornarii lui (02.03, V4 3.3, 3.8): 418 = 707 + 4428 prin C2.
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.LivrareEfectuata, Erp.Sales.Infrastructure.DeliveryNotes.PostDeliveryEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.AvizStornat, Erp.Sales.Infrastructure.DeliveryNotes.PostDeliveryEvents>();
@@ -119,6 +127,10 @@ builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.MiscareStocV
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.CostStocAjustat, Erp.Inventory.Infrastructure.Events.PostStockEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.DescarcareAmanuntValidata, Erp.Inventory.Infrastructure.Events.PostStockEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.ModificarePretAmanuntValidata, Erp.Inventory.Infrastructure.Events.PostStockEvents>();
+// Notificarile Finantelor (02.01, 4.7).
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Accounting.ContareEsuata, Erp.Finance.Infrastructure.Events.NotifyPostingFailed>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Planning.AlertaCashFlow, Erp.Finance.Infrastructure.Events.NotifyCashFlowAlert>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.ZiDeCasaLasataDeschisa, Erp.Finance.Infrastructure.Events.NotifyCashDayLeftOpen>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaEmisa, Erp.Finance.Infrastructure.Events.RegisterInvoices>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaFurnizorValidata, Erp.Finance.Infrastructure.Events.RegisterInvoices>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.PlataFacturiiFurnizorBlocata, Erp.Finance.Infrastructure.Events.RegisterInvoices>();
@@ -162,6 +174,13 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         // 02.01, 3.4: zilnic, imediat dupa miezul noptii UTC (ziua folosita si de autentificare, core.v_UserLoginStatus).
         jobs.AddOrUpdate<UserAccessExpirationJob>(UserAccessExpirationJob.Id, job => job.RunAsync(CancellationToken.None), "5 0 * * *",
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        // 02.01, 4.7 si 5: notificarile zilnice si rezumatul pe email la 07:00 ora Romaniei, mesajele outbox esuate din ora in ora.
+        jobs.AddOrUpdate<CoreNotificationsJob>(CoreNotificationsJob.DailyId, job => job.RunDailyAsync(CancellationToken.None), "0 7 * * *",
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.01, 3.5 (A4.3): rapoartele programate pe email, la fiecare 15 minute.
+        jobs.AddOrUpdate<ReportSchedulesJob>(ReportSchedulesJob.JobId, job => job.RunAsync(CancellationToken.None), ReportSchedulesJob.Schedule);
+        jobs.AddOrUpdate<CoreNotificationsJob>(CoreNotificationsJob.HourlyId, job => job.RunHourlyAsync(CancellationToken.None), "15 * * * *",
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         jobs.AddOrUpdate<CompanyVersionJob>(CompanyVersionJob.Id, job => job.RunAsync(CancellationToken.None), "2 0 * * *",
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         // 02.01, 4.3: cursurile BNR, in zilele lucratoare dupa ora publicarii (ora Romaniei).
@@ -204,6 +223,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         // 02.03, V5 3.7: facturile netrimise sau respinse trecute de termenul e-Factura devin Intarziate, zilnic la 07:00.
         jobs.AddOrUpdate<Erp.Sales.Infrastructure.EInvoices.EInvoiceLateJob>(Erp.Sales.Infrastructure.EInvoices.EInvoiceLateJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.EInvoices.EInvoiceLateJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.05, S1 3.2: contabilul de stocuri aflat de plecarea gestionarilor, zilnic la 00:10 ora Romaniei.
+        jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Warehouses.KeeperLeavingJob>(Erp.Inventory.Infrastructure.Warehouses.KeeperLeavingJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Warehouses.KeeperLeavingJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Lots.LotExpiryJob>(Erp.Inventory.Infrastructure.Lots.LotExpiryJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Lots.LotExpiryJob.Schedule,

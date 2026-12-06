@@ -6,7 +6,7 @@ AS
 BEGIN
     -- Propunerea datelor de comert exterior lipsa (02.04 A6 4.1.1 pasul 3), fara sa le schimbe pe cele existente: termenul de livrare si transportul
     -- din comanda din spatele liniilor (direct sau prin NIR), altfel din conditiile furnizorului; natura tranzactiei din conditii; tara de expediere a
-    -- furnizorului; data livrarii = cel mai vechi NIR al facturii, altfel data facturii. Pe liniile de marfa: tara de origine a furnizorului, codul NC8
+    -- furnizorului (tara de origine a liniilor: din articol, ItemTradeInfo, altfel tara furnizorului); data livrarii = cel mai vechi NIR al facturii, altfel data facturii. Pe liniile de marfa: tara de origine din datele de comert exterior ale articolului, altfel a furnizorului, codul NC8
     -- efectiv al variantei (al ei, altfel al articolului, doar daca e in vigoare), masa neta din articol si cantitatea in UM suplimentara „p/st”.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -49,12 +49,13 @@ BEGIN
       AND NOT EXISTS (SELECT 1 FROM purch.SupplierInvoiceLine AS l WHERE l.InvoiceId = lt.InvoiceId AND l.LineNumber = lt.LineNumber AND l.ItemVariantId = lt.ItemVariantId);
 
     INSERT INTO purch.SupplierInvoiceLineTrade (InvoiceId, LineNumber, ItemVariantId, OriginCountryCode, CnCode, NetMassKg, SupplementaryQty)
-    SELECT l.InvoiceId, l.LineNumber, l.ItemVariantId, @Country, cn.Code,
+    SELECT l.InvoiceId, l.LineNumber, l.ItemVariantId, COALESCE(ti.CountryOfOriginCode, @Country), cn.Code,
            CASE WHEN it.NetWeightKg IS NOT NULL THEN CONVERT(decimal(19,6), it.NetWeightKg * l.QtyBase) END,
            CASE WHEN cn.SupplementaryUom = N'p/st' THEN l.QtyBase END
     FROM purch.SupplierInvoiceLine AS l
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
     JOIN core.Item AS it ON it.Id = v.ItemId
+    LEFT JOIN core.ItemTradeInfo AS ti ON ti.ItemId = it.Id
     LEFT JOIN core.CnCode AS cn ON cn.Code = COALESCE(v.CnCode, it.CnCode) AND cn.Kind = 5 AND cn.ValidTo IS NULL
     WHERE l.InvoiceId = @InvoiceId AND l.LineKind = 1
       AND NOT EXISTS (SELECT 1 FROM purch.SupplierInvoiceLineTrade AS lt WHERE lt.InvoiceId = l.InvoiceId AND lt.LineNumber = l.LineNumber);

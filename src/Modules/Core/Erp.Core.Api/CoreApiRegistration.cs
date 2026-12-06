@@ -3,6 +3,8 @@ using Erp.Core.Application.Dimensions;
 using Erp.Core.Application.ExchangeRates;
 using Erp.Core.Application.Licensing;
 using Erp.Core.Application.Me;
+using Erp.Core.Application.Notifications;
+using Erp.Core.Application.Reports;
 using Erp.Core.Application.NumberSeries;
 using Erp.Core.Application.Organization;
 using Erp.Core.Application.Partners;
@@ -62,6 +64,9 @@ public static class CoreApiRegistration
         MapUsers(core);
         MapRoles(core);
         MapExchangeRates(core);
+        MapNotifications(core);
+        MapReportViews(core);
+        MapApproverSubstitutes(core);
         MapDimensions(core);
         MapPrecision(core);
         MapTransactionTypes(core);
@@ -264,17 +269,44 @@ public static class CoreApiRegistration
         core.MapPut("/partners/{id:int}/credit-limit", (int id, SetPartnerCreditLimit body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { PartnerId = id }, ct))
             .WithName("SetPartnerCreditLimit").Saves();
-        core.MapGet("/item-attributes", (ISender sender, CancellationToken ct) => sender.Send(new GetItemAttributes(), ct))
-            .WithName("GetItemAttributes").Produces<ItemAttributePageDto>();
-        core.MapPost("/item-attributes", (SaveItemAttribute body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
-            .WithName("CreateItemAttribute").Saves();
-        core.MapPut("/item-attributes/{id:int}", (int id, SaveItemAttribute body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
-            .WithName("UpdateItemAttribute").Saves();
+        core.MapGet("/value-lists", (ISender sender, CancellationToken ct) => sender.Send(new ListValueLists(), ct))
+            .WithName("ListValueLists").Produces<IReadOnlyList<ValueListDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/value-lists/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetValueList(id), ct))
+            .WithName("GetValueList").Produces<ValueListDetailDto>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapPost("/value-lists", (SaveValueList body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateValueList").Saves();
+        core.MapPut("/value-lists/{id:int}", (int id, SaveValueList body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateValueList").Saves();
+        core.MapPost("/value-lists/{id:int}/groups", (int id, SaveValueListGroup body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, ValueListId = id }, ct))
+            .WithName("CreateValueListGroup").Saves();
+        core.MapPut("/value-lists/{id:int}/groups/{groupId:int}", (int id, int groupId, SaveValueListGroup body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = groupId, ValueListId = id }, ct))
+            .WithName("UpdateValueListGroup").Saves();
+        core.MapPost("/value-lists/{id:int}/values", (int id, SaveValueListValue body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, ValueListId = id }, ct))
+            .WithName("CreateValueListValue").Saves();
+        core.MapPut("/value-lists/{id:int}/values/{valueId:int}", (int id, int valueId, SaveValueListValue body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = valueId, ValueListId = id }, ct))
+            .WithName("UpdateValueListValue").Saves();
+        core.MapGet("/item-attributes", (ISender sender, CancellationToken ct) => sender.Send(new ListItemAttributeDefinitions(), ct))
+            .WithName("ListItemAttributeDefinitions").Produces<IReadOnlyList<ItemAttributeDefinitionDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPost("/item-attributes", (SaveItemAttributeDefinition body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
+            .WithName("CreateItemAttributeDefinition").Saves();
+        core.MapPut("/item-attributes/{id:int}", (int id, SaveItemAttributeDefinition body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateItemAttributeDefinition").Saves();
+        core.MapGet("/items/{id:int}/model", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetItemModel(id), ct))
+            .WithName("GetItemModel").Produces<ItemModelDto>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapPut("/items/{id:int}/model", (int id, SaveItemModel body, ISender sender, CancellationToken ct) => sender.Send(body with { ItemId = id }, ct))
+            .WithName("SaveItemModel").Saves();
+        core.MapGet("/item-groups/{id:int}/palette", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetItemGroupPalette(id), ct))
+            .WithName("GetItemGroupPalette").Produces<IReadOnlyList<ItemGroupPaletteValueDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPut("/item-groups/{id:int}/palette", (int id, SaveItemGroupPalette body, ISender sender, CancellationToken ct) => sender.Send(body with { ItemGroupId = id }, ct))
+            .WithName("SaveItemGroupPalette").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapGet("/items/{id:int}/variants", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetItemVariants(id), ct))
             .WithName("GetItemVariants").Produces<ItemVariantPageDto>().ProducesProblem(StatusCodes.Status403Forbidden);
-        core.MapPost("/items/{id:int}/variants/generate", (int id, GenerateItemVariants body, ISender sender, CancellationToken ct) =>
-                sender.Send(body with { ItemId = id }, ct))
+        core.MapPost("/items/{id:int}/variants/generate", (int id, ISender sender, CancellationToken ct) => sender.Send(new GenerateItemVariants(id), ct))
             .WithName("GenerateItemVariants").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPost("/items/{id:int}/variants/ensure", (int id, EnsureItemVariant body, ISender sender, CancellationToken ct) => sender.Send(body with { ItemId = id }, ct))
+            .WithName("EnsureItemVariant").Produces<EnsuredVariant>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapPut("/items/{id:int}/variants/{variantId:int}", (int id, int variantId, SaveItemVariant body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = variantId, ItemId = id }, ct))
             .WithName("UpdateItemVariant").Saves();
@@ -380,6 +412,21 @@ public static class CoreApiRegistration
         core.MapPost("/trade-nomenclatures/imports/{id:int}/apply", (int id, ISender sender, CancellationToken ct) =>
                 sender.Send(new ApplyNomenclatureImport(id), ct))
             .WithName("ApplyNomenclatureImport").Produces<NomenclatureImportBatchDto>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        core.MapGet("/item-families", (ISender sender, CancellationToken ct) => sender.Send(new ListItemFamilies(), ct))
+            .WithName("ListItemFamilies").Produces<IReadOnlyList<ItemFamilyDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/item-families/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetItemFamily(id), ct))
+            .WithName("GetItemFamily").Produces<ItemFamilyDetailDto>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapPut("/item-families", (SaveItemFamily body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveItemFamily").Produces<ItemFamilySaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        core.MapGet("/item-families/{id:int}/cn-preview", (int id, string? cnCode, ISender sender, CancellationToken ct) => sender.Send(new PreviewItemFamilyCnCode(id, cnCode), ct))
+            .WithName("PreviewItemFamilyCnCode").Produces<ItemFamilyCnPreviewDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPut("/items/{id:int}/family", (int id, SetItemFamily body, ISender sender, CancellationToken ct) => sender.Send(body with { ItemId = id }, ct))
+            .WithName("SetItemFamily").Produces<SavedEntity>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapPut("/items/{id:int}/trade-info", (int id, SaveItemTradeInfo body, ISender sender, CancellationToken ct) => sender.Send(body with { ItemId = id }, ct))
+            .WithName("SaveItemTradeInfo").Produces<SavedEntity>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         core.MapPut("/item-variants/{id:int}/cn-code", (int id, SetItemVariantCnCode body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { VariantId = id }, ct))
@@ -536,6 +583,49 @@ public static class CoreApiRegistration
     }
 
     // Configurare › Cursuri valutare (02.01, 4.3; macheta 07b): valutele, cursurile BNR (doar citire) si cele manuale.
+    private sealed record ActiveBody(bool IsActive);
+
+    private static void MapApproverSubstitutes(RouteGroupBuilder core)
+    {
+        core.MapGet("/approver-substitutes", ([AsParameters] ListApproverSubstitutes query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListApproverSubstitutes").Produces<IReadOnlyList<ApproverSubstituteDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPut("/approver-substitutes", (SaveApproverSubstitute command, ISender sender, CancellationToken ct) => sender.Send(command, ct))
+            .WithName("SaveApproverSubstitute").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        core.MapDelete("/approver-substitutes/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DeleteApproverSubstitute(id), ct))
+            .WithName("DeleteApproverSubstitute").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    private static void MapReportViews(RouteGroupBuilder core)
+    {
+        core.MapGet("/report-views", ([AsParameters] ListReportViews query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListReportViews").Produces<IReadOnlyList<ReportViewDto>>();
+        core.MapPut("/report-views", (SaveReportView command, ISender sender, CancellationToken ct) => sender.Send(command, ct))
+            .WithName("SaveReportView").Produces<int>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        core.MapGet("/report-schedules", ([AsParameters] ListReportSchedules query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("ListReportSchedules").Produces<IReadOnlyList<ReportScheduleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPut("/report-schedules", (SaveReportSchedule command, ISender sender, CancellationToken ct) => sender.Send(command, ct))
+            .WithName("SaveReportSchedule").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        core.MapPost("/report-schedules/{id:int}/active", (int id, ActiveBody body, ISender sender, CancellationToken ct) => sender.Send(new SetReportScheduleActive(id, body.IsActive), ct))
+            .WithName("SetReportScheduleActive").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapDelete("/report-schedules/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DeleteReportSchedule(id), ct))
+            .WithName("DeleteReportSchedule").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapDelete("/report-views/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DeleteReportView(id), ct))
+            .WithName("DeleteReportView").Produces<bool>().ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    private static void MapNotifications(RouteGroupBuilder core)
+    {
+        core.MapGet("/notifications", ([AsParameters] GetMyNotifications query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetMyNotifications").Produces<NotificationListDto>().ProducesValidationProblem();
+        core.MapPost("/notifications/{id:long}/read", (long id, ISender sender, CancellationToken ct) => sender.Send(new MarkNotificationRead(id), ct))
+            .WithName("MarkNotificationRead").Produces<bool>();
+        core.MapPost("/notifications/read-all", (ISender sender, CancellationToken ct) => sender.Send(new MarkAllNotificationsRead(), ct))
+            .WithName("MarkAllNotificationsRead").Produces<bool>();
+    }
+
     private static void MapExchangeRates(RouteGroupBuilder core)
     {
         core.MapGet("/exchange-rates", ([AsParameters] GetExchangeRates query, ISender sender, CancellationToken ct) => sender.Send(query, ct))

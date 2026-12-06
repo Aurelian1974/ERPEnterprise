@@ -227,9 +227,9 @@ internal sealed class FinishReceiptCountHandler(IGoodsReceiptStore store, Receip
 }
 
 internal sealed class RequestRecountHandler(IGoodsReceiptStore store, ReceiptDiscrepancyService discrepancies, ReceiptWarehouseAccess access, ICurrentContext context, IAuditScope audit)
-    : ICommandHandler<RequestRecount, GoodsReceiptSaved>
+    : ICommandHandler<RequestReceiptRecount, GoodsReceiptSaved>
 {
-    public async Task<GoodsReceiptSaved> Handle(RequestRecount request, CancellationToken cancellationToken)
+    public async Task<GoodsReceiptSaved> Handle(RequestReceiptRecount request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
         var detail = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();

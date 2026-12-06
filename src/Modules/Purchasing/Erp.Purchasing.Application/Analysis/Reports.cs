@@ -35,8 +35,6 @@ public sealed record PurchasingDashboard(DashboardKpis Kpis, IReadOnlyList<Dashb
 /// <summary>Un raport din catalogul modulului (A7 10): grupa, partea care il defineste si ruta ecranului; Exportable = are export Excel din A7.</summary>
 public sealed record PurchaseReportDto(string Code, string Group, string Name, string Part, string? Route, bool Exportable);
 
-public sealed record ReportFile(string FileName, byte[] Content);
-
 public interface IPurchaseAnalysisStore
 {
     Task<IReadOnlyList<SpendData>> GetSpendAsync(int companyId, DateOnly from, DateOnly to, byte groupBy, int? buyerId, CancellationToken ct);
@@ -96,10 +94,15 @@ public sealed record GetPurchasingDashboard : IQuery<PurchasingDashboard>;
 [RequiresPermission(PurchasingPermissions.ReportView)]
 public sealed record ListPurchaseReports : IQuery<IReadOnlyList<PurchaseReportDto>>;
 
-/// <summary>Exportul Excel al unui raport A7 din catalog (spend-suppliers, spend-items, dependency, performance, exceptions, evaluations).</summary>
+/// <summary>Tabelul unui raport A7 din catalog, pentru exportul si trimiterea programata (motorul comun, A4); drepturile raportului se verifica la construire.</summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ReportView)]
-public sealed record ExportPurchaseReport(string Code, DateOnly? From = null, DateOnly? To = null) : IQuery<ReportFile>;
+public sealed record GetPurchaseReportTable(string Code, DateOnly? From = null, DateOnly? To = null) : IQuery<ReportTable>;
+
+/// <summary>Exportul unui raport A7 din catalog (spend-suppliers, spend-items, dependency, performance, exceptions, evaluations) in Excel, CSV sau PDF (motorul comun, A4.2).</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.ReportView)]
+public sealed record ExportPurchaseReport(string Code, DateOnly? From = null, DateOnly? To = null, ReportFormat Format = ReportFormat.Excel) : IQuery<ExportedFile>;
 
 internal sealed class GetSpendAnalysisHandler(IPurchaseAnalysisStore store, ISupplierPerformanceReader performance, BuyerVisibility visibility, ICurrentContext context,
     TimeProvider time) : IQueryHandler<GetSpendAnalysis, IReadOnlyList<SpendRow>>
@@ -178,17 +181,18 @@ public static class PurchaseReportCatalog
     ];
 }
 
-internal sealed class ExportPurchaseReportHandler(ISender sender, ISpreadsheetFiles files, ICurrentContext context, TimeProvider time)
-    : IQueryHandler<ExportPurchaseReport, ReportFile>
+internal sealed class GetPurchaseReportTableHandler(ISender sender, ICurrentContext context, TimeProvider time) : IQueryHandler<GetPurchaseReportTable, ReportTable>
 {
-    private static SpreadsheetColumn Col(string key, string header) => new(key, header, false, string.Empty);
+    private static ReportColumn Col(string key, string header) => new(key, header);
+
+    private static ReportColumn Num(string key, string header) => new(key, header, true);
 
     private static string N(decimal? v) => v?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
-    public async Task<ReportFile> Handle(ExportPurchaseReport request, CancellationToken cancellationToken)
+    public async Task<ReportTable> Handle(GetPurchaseReportTable request, CancellationToken cancellationToken)
     {
         var (from, to) = ReportPeriods.Resolve(request.From, request.To, OrderDays.Today(time));
-        (string Sheet, SpreadsheetColumn[] Columns, List<IReadOnlyList<string?>> Rows) report;
+        (string Title, string Sheet, ReportColumn[] Columns, List<IReadOnlyList<string?>> Rows) report;
         switch (request.Code)
         {
             case "spend-suppliers" or "spend-items":
@@ -199,8 +203,8 @@ internal sealed class ExportPurchaseReportHandler(ISender sender, ISpreadsheetFi
                     }
 
                     var rows = await sender.Send(new GetSpendAnalysis(from, to, request.Code == "spend-items" ? (byte)2 : (byte)1), cancellationToken).ConfigureAwait(false);
-                    report = ("Cheltuiala", [Col("label", "Denumire"), Col("spend", "Cheltuiala (lei)"), Col("share", "Pondere %"), Col("cumulative", "Cumulat %"),
-                        Col("abc", "Clasa"), Col("score", "Scor"), Col("otif", "OTIF %"), Col("suppliers", "Furnizori")],
+                    report = (request.Code == "spend-items" ? "Cheltuiala pe articole" : "Cheltuiala pe furnizori", "Cheltuiala", [Col("label", "Denumire"), Num("spend", "Cheltuiala (lei)"), Num("share", "Pondere %"), Num("cumulative", "Cumulat %"),
+                        Col("abc", "Clasa"), Num("score", "Scor"), Num("otif", "OTIF %"), Num("suppliers", "Furnizori")],
                         [.. rows.Select(r => (IReadOnlyList<string?>)[r.Label, N(r.SpendRon), N(r.SharePct), N(r.CumulativePct), r.AbcClass, N(r.Score), N(r.OtifPct),
                             r.Suppliers.ToString(System.Globalization.CultureInfo.InvariantCulture)])]);
                     break;
@@ -209,8 +213,8 @@ internal sealed class ExportPurchaseReportHandler(ISender sender, ISpreadsheetFi
             case "dependency":
                 {
                     var rows = await sender.Send(new GetSupplierDependency(from, to), cancellationToken).ConfigureAwait(false);
-                    report = ("Dependenta", [Col("item", "Articol"), Col("supplier", "Furnizor"), Col("share", "Pondere %"), Col("spend", "Cheltuiala (lei)"),
-                        Col("alternatives", "Alternative în catalog")],
+                    report = ("Dependența de furnizor", "Dependenta", [Col("item", "Articol"), Col("supplier", "Furnizor"), Num("share", "Pondere %"), Num("spend", "Cheltuiala (lei)"),
+                        Num("alternatives", "Alternative în catalog")],
                         [.. rows.Select(r => (IReadOnlyList<string?>)[r.VariantLabel, r.PartnerName, N(r.SharePct), N(r.TotalSpendRon),
                             r.Alternatives.ToString(System.Globalization.CultureInfo.InvariantCulture)])]);
                     break;
@@ -219,8 +223,8 @@ internal sealed class ExportPurchaseReportHandler(ISender sender, ISpreadsheetFi
             case "performance":
                 {
                     var rows = await sender.Send(new ListSupplierPerformance(from, to), cancellationToken).ConfigureAwait(false);
-                    report = ("Performanta", [Col("supplier", "Furnizor"), Col("deliveries", "Livrări"), Col("otif", "OTIF %"), Col("quality", "Probleme calitate %"),
-                        Col("invoices", "Facturi potrivite %"), Col("score", "Scor"), Col("class", "Clasa")],
+                    report = ("Performanța furnizorilor", "Performanta", [Col("supplier", "Furnizor"), Num("deliveries", "Livrări"), Num("otif", "OTIF %"), Num("quality", "Probleme calitate %"),
+                        Num("invoices", "Facturi potrivite %"), Num("score", "Scor"), Col("class", "Clasa")],
                         [.. rows.Select(r => (IReadOnlyList<string?>)[r.PartnerName, r.Score.Deliveries.ToString(System.Globalization.CultureInfo.InvariantCulture),
                             N(r.Score.OtifPct), N(r.Score.QualityIssuePct), N(r.Score.InvoiceMatchPct), N(r.Score.Score), r.Score.Class.ToString()])]);
                     break;
@@ -229,7 +233,7 @@ internal sealed class ExportPurchaseReportHandler(ISender sender, ISpreadsheetFi
             case "exceptions":
                 {
                     var rows = await sender.Send(new ListExceptionLog(from, to, Take: 1000), cancellationToken).ConfigureAwait(false);
-                    report = ("Exceptii", [Col("date", "Data"), Col("code", "Excepția"), Col("doc", "Document"), Col("supplier", "Furnizor"), Col("amount", "Valoare (lei)"),
+                    report = ("Jurnalul de excepții", "Exceptii", [Col("date", "Data"), Col("code", "Excepția"), Col("doc", "Document"), Col("supplier", "Furnizor"), Num("amount", "Valoare (lei)"),
                         Col("requested", "Cerut de"), Col("approved", "Aprobat de"), Col("reason", "Motiv")],
                         [.. rows.Select(r => (IReadOnlyList<string?>)[r.OccurredAt.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                             r.ExceptionCode, r.DocNumber, r.PartnerName, N(r.AmountRon), r.RequestedByName, r.ApprovedByName, r.Reason])]);
@@ -239,8 +243,8 @@ internal sealed class ExportPurchaseReportHandler(ISender sender, ISpreadsheetFi
             case "evaluations":
                 {
                     var rows = await sender.Send(new ListSupplierEvaluations(), cancellationToken).ConfigureAwait(false);
-                    report = ("Evaluari", [Col("number", "Număr"), Col("supplier", "Furnizor"), Col("final", "Scor final"), Col("decision", "Decizie"),
-                        Col("next", "Următoarea evaluare"), Col("actions", "Acțiuni deschise")],
+                    report = ("Evaluările furnizorilor", "Evaluari", [Col("number", "Număr"), Col("supplier", "Furnizor"), Num("final", "Scor final"), Col("decision", "Decizie"),
+                        Col("next", "Următoarea evaluare"), Num("actions", "Acțiuni deschise")],
                         [.. rows.Select(r => (IReadOnlyList<string?>)[r.Number, r.PartnerName, N(r.FinalScore), r.Decision?.ToString(System.Globalization.CultureInfo.InvariantCulture),
                             r.NextEvaluationDate?.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture),
                             r.OpenActions.ToString(System.Globalization.CultureInfo.InvariantCulture)])]);
@@ -251,7 +255,43 @@ internal sealed class ExportPurchaseReportHandler(ISender sender, ISpreadsheetFi
                 throw new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["code"] = ["Raportul nu are export Excel."] });
         }
 
-        var content = files.Write(report.Sheet, report.Columns, report.Rows, []);
-        return new ReportFile($"{request.Code}-{from:yyyyMMdd}-{to:yyyyMMdd}.xlsx", content);
+        return new ReportTable(report.Title, report.Sheet, report.Columns, report.Rows, [$"Perioada: {from:dd.MM.yyyy} – {to:dd.MM.yyyy}"]);
     }
 }
+
+internal sealed class ExportPurchaseReportHandler(ISender sender, IReportExporter exporter, TimeProvider time) : IQueryHandler<ExportPurchaseReport, ExportedFile>
+{
+    public async Task<ExportedFile> Handle(ExportPurchaseReport request, CancellationToken cancellationToken)
+    {
+        var (from, to) = ReportPeriods.Resolve(request.From, request.To, OrderDays.Today(time));
+        var table = await sender.Send(new GetPurchaseReportTable(request.Code, from, to), cancellationToken).ConfigureAwait(false);
+        return await exporter.ExportAsync(table, request.Format, $"{request.Code}-{from:yyyyMMdd}-{to:yyyyMMdd}", OrderDays.Today(time), cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
+/// Rapoartele A7 ca surse ale trimiterii programate (A4.3): codul vizualizarii (purch.Spend …) e dus la raportul din catalog; filtrul de grupare al analizei
+/// (groupBy 1 furnizori, 2 articole) vine din JSON-ul vizualizarii. Rularea trece prin MediatR, deci in contextul destinatarului.
+/// </summary>
+public sealed class PurchaseReportSource(ISender sender, string reportCode, Func<string?, string> catalogCode) : IReportSource
+{
+    public string ReportCode => reportCode;
+
+    public Task<ReportTable> RunAsync(string? filtersJson, DateOnly today, CancellationToken ct) =>
+        sender.Send(new GetPurchaseReportTable(catalogCode(filtersJson), null, today), ct);
+
+    /// <summary>Gruparea salvata a analizei de cheltuieli; fara ea sau cu o valoare necunoscuta, pe furnizori.</summary>
+    public static string SpendCode(string? filtersJson)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(filtersJson ?? "{}");
+            return doc.RootElement.TryGetProperty("groupBy", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.Number && g.GetInt32() == 2 ? "spend-items" : "spend-suppliers";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return "spend-suppliers";
+        }
+    }
+}
+

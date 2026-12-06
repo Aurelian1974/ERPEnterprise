@@ -118,6 +118,8 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
                     await transaction.RollbackAsync(ct).ConfigureAwait(false);
                     var reason = ex.Number switch { 51013 => "FIN_CASH_DAY_HAS_DRAFTS", 51012 => "FIN_CASH_PREVIOUS_DAY_OPEN", _ => "FIN_CASH_NEGATIVE_BALANCE" };
                     leftOpen.Add((candidate.TreasuryAccountId, day, reason));
+                    await NotifyLeftOpenAsync(sql, candidate.CompanyId, new ZiDeCasaLasataDeschisa(candidate.TreasuryAccountId, candidate.Code, day, reason), ct)
+                        .ConfigureAwait(false);
                     log.LogWarning("Ziua {Day} a casei {Code} a rămas deschisă la închiderea automată: {Reason}.", day, candidate.Code, reason);
                     break;
                 }
@@ -129,20 +131,30 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
     }
 
     // Aceeasi anvelopa ca IOutbox din Nucleu: tipul complet, versiunea, JSON web.
-    private async Task EnqueueAsync(SqlConnection sql, SqlTransaction transaction, int companyId, RegistruCasaInchis evt, CancellationToken ct)
+    private Task EnqueueAsync(SqlConnection sql, SqlTransaction transaction, int companyId, RegistruCasaInchis evt, CancellationToken ct) =>
+        WriteOutboxAsync(sql, transaction, companyId, evt with { OccurredAtUtc = clock.GetUtcNow().UtcDateTime, CorrelationId = Guid.NewGuid(), CompanyId = companyId },
+            typeof(RegistruCasaInchis), ct);
+
+    // Ziua ramasa deschisa se anunta prin outbox (notificarea casierului si contabilului), in tranzactia ei proprie; o eroare aici nu opreste jobul.
+    private async Task NotifyLeftOpenAsync(SqlConnection sql, int companyId, ZiDeCasaLasataDeschisa evt, CancellationToken ct)
     {
-        var envelope = evt with { OccurredAtUtc = clock.GetUtcNow().UtcDateTime, CorrelationId = Guid.NewGuid(), CompanyId = companyId };
+        await using var transaction = (SqlTransaction)await sql.BeginTransactionAsync(ct).ConfigureAwait(false);
+        await WriteOutboxAsync(sql, transaction, companyId, evt with { OccurredAtUtc = clock.GetUtcNow().UtcDateTime, CorrelationId = Guid.NewGuid(), CompanyId = companyId },
+            typeof(ZiDeCasaLasataDeschisa), ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task WriteOutboxAsync(SqlConnection sql, SqlTransaction transaction, int companyId, IntegrationEvent envelope, Type type, CancellationToken ct) =>
         await sql.ExecuteAsync(new CommandDefinition("core.usp_Outbox_Enqueue", new
         {
             envelope.EventId,
-            EventType = new DbString { Value = typeof(RegistruCasaInchis).FullName, Length = 200 },
+            EventType = new DbString { Value = type.FullName, Length = 200 },
             EventVersion = envelope.Version,
             CompanyId = (int?)companyId,
             envelope.CorrelationId,
-            Payload = JsonSerializer.Serialize(envelope, Json),
+            Payload = JsonSerializer.Serialize(envelope, type, Json),
             OccurredAt = envelope.OccurredAtUtc,
         }, transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
-    }
 
     private async Task AuditAsync(SqlConnection sql, SqlTransaction transaction, int companyId, CashDayClosing day, CancellationToken ct) =>
         await sql.ExecuteAsync(new CommandDefinition("""

@@ -203,7 +203,7 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
 
         Assert.Equal(4, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.LoginEvent WHERE UserName = N'blocat.it' AND FailureReason = 'InvalidCredentials';"));
         Assert.Equal(2, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.LoginEvent WHERE UserName = N'blocat.it' AND FailureReason = 'LockedOut' AND UserId IS NOT NULL;"));
-        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Auth.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'blocat.it';"));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Core.Contracts.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'blocat.it';"));
         Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserAccount WHERE UserName = N'blocat.it' AND LockoutEndAt > SYSUTCDATETIME();"));
     }
 
@@ -267,7 +267,7 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         Assert.Equal((HttpStatusCode.Unauthorized, "IDS_ACCOUNT_LOCKED"), await EnableAsync("Gresita#5xyz"));
         Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
         Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserAccount WHERE UserName = N'parola2fa.it' AND LockoutEndAt > SYSUTCDATETIME();"));
-        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Auth.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'parola2fa.it';"));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Core.Contracts.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'parola2fa.it';"));
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
         Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserSession s JOIN ids.UserAccount a ON a.Id = s.UserAccountId WHERE a.UserName = N'parolacurenta.it' AND s.RevokedAt IS NULL;"));
         Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserAccount WHERE UserName = N'parolacurenta.it' AND LockoutEndAt > SYSUTCDATETIME();"));
-        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Auth.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'parolacurenta.it';"));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Core.Contracts.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'parolacurenta.it';"));
 
         var message = await (await browser.GetAsync("/account/login?Message=locked")).Content.ReadAsStringAsync(Ct);
         Assert.Contains("sesiunile au fost închise", message, StringComparison.Ordinal);

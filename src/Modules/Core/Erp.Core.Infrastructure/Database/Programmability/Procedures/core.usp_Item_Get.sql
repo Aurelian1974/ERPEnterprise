@@ -12,12 +12,16 @@ BEGIN
            CASE WHEN i.OwnerLocationId IS NOT NULL THEN (SELECT x.Name FROM core.Location AS x WHERE x.Id = i.OwnerLocationId)
                 WHEN i.OwnerBranchId IS NOT NULL THEN (SELECT x.Name FROM core.Branch AS x WHERE x.Id = i.OwnerBranchId)
                 WHEN i.OwnerCompanyId IS NOT NULL THEN (SELECT x.Name FROM core.Company AS x WHERE x.Id = i.OwnerCompanyId) END AS OwnerName,
-           i.CpvCode, cpv.NameRo AS CpvName
+           i.CpvCode, cpv.NameRo AS CpvName,
+           i.ItemFamilyId, fam.Name AS ItemFamilyName, fam.CnCode AS ItemFamilyCnCode, i.CnCodeOverridden,
+           ti.CountryOfOriginCode, ti.RowVersion AS TradeInfoRowVersion
     FROM core.Item AS i
     JOIN core.[User] AS cr ON cr.Id = i.CreatedBy
     LEFT JOIN core.[User] AS m ON m.Id = i.ModifiedBy
     LEFT JOIN core.Item AS d ON d.Id = i.DepositItemId
     LEFT JOIN core.CpvCode AS cpv ON cpv.Code = i.CpvCode
+    LEFT JOIN core.ItemFamily AS fam ON fam.Id = i.ItemFamilyId
+    LEFT JOIN core.ItemTradeInfo AS ti ON ti.ItemId = i.Id
     WHERE i.Id = @Id;
 
     SELECT x.UomId, x.FactorToBase, CAST(0 AS bit) AS IsBase, x.IsDefaultSales, x.IsDefaultPurchase, x.IsDefaultPos, 0 AS SortOrder

@@ -32,8 +32,6 @@ public sealed class SystemEventContext : ICurrentContext, ISystemContextScope
 
     public bool IsAuthenticated => true;
 
-    public int UserId => SystemUserId;
-
     public int CompanyId { get; set; }
 
     public Guid CorrelationId { get; set; } = Guid.NewGuid();
@@ -42,12 +40,33 @@ public sealed class SystemEventContext : ICurrentContext, ISystemContextScope
 
     public string? IpAddress => null;
 
-    public bool HasPermission(string permission, DimensionRef? scope = null) => true;
+    private int userId = SystemUserId;
+
+    private HashSet<string>? permissions;
+
+    public int UserId => userId;
+
+    /// <summary>Utilizatorul de sistem are toate permisiunile; dupa <see cref="EnterAs"/>, doar pe ale utilizatorului respectiv.</summary>
+    public bool HasPermission(string permission, DimensionRef? scope = null) => permissions is null || permissions.Contains(permission);
 
     public void Enter(int companyId, Guid? correlationId = null)
     {
         CompanyId = companyId;
         CorrelationId = correlationId ?? Guid.NewGuid();
+        userId = SystemUserId;
+        permissions = null;
+    }
+
+    /// <summary>
+    /// Ruleaza in continuare ca un utilizator real, cu permisiunile lui (rapoartele programate, A4.3: raportul se vede cu dreptul destinatarului, nu al
+    /// sistemului). Doar pentru joburile Worker-ului, intr-un scope dedicat acelei rulari.
+    /// </summary>
+    public void EnterAs(int companyId, int user, IEnumerable<string> userPermissions, Guid? correlationId = null)
+    {
+        ArgumentNullException.ThrowIfNull(userPermissions);
+        Enter(companyId, correlationId);
+        userId = user;
+        permissions = [.. userPermissions];
     }
 }
 

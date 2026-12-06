@@ -126,7 +126,7 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
         var rules = (await grid.ReadAsync<(int Id, byte Level, decimal ThresholdRon, byte Basis, int ApproverRoleId, string ApproverRoleCode, string ApproverRoleName)>()
             .ConfigureAwait(false))
             .Select(r => new ApprovalRuleDto(r.Level, Money.Format(r.ThresholdRon), r.Basis, r.ApproverRoleId, r.ApproverRoleCode, r.ApproverRoleName)).ToList();
-        var roles = (await grid.ReadAsync<RoleOptionDto>().ConfigureAwait(false)).ToList();
+        var roles = (await grid.ReadAsync<ApprovalRoleOptionDto>().ConfigureAwait(false)).ToList();
         return new ApprovalRulesDto(rules, roles);
     }
 

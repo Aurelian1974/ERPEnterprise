@@ -3,12 +3,22 @@ using Dapper;
 using Erp.Core.Contracts;
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Warehouses;
+using Erp.Inventory.Domain;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Erp.Inventory.Infrastructure.Warehouses;
 
 /// <summary>Gestionarii si predarile prin inv.usp_WarehouseKeeper_* si inv.usp_WarehouseHandover_* (NET-06).</summary>
 public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperStore
 {
+    public async Task<IReadOnlyList<LeavingKeeperDto>> ListLeavingAsync(int companyId, DateOnly today, int days, CancellationToken ct) =>
+        [.. (await session.Connection.QueryAsync<LeavingRow>(Command("inv.usp_WarehouseKeeper_Leaving",
+            new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue), Days = days }, ct)).ConfigureAwait(false))
+            .Select(r => new LeavingKeeperDto(r.WarehouseId, r.WarehouseCode, r.Role, r.EmployeeId, r.EmployeeName, DateOnly.FromDateTime(r.LeaveDate)))];
+
+    private sealed record LeavingRow(int WarehouseId, string WarehouseCode, byte Role, int EmployeeId, string EmployeeName, DateTime LeaveDate);
+
     public async Task<WarehouseKeepersDto> ListAsync(int companyId, int warehouseId, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_WarehouseKeeper_List",
@@ -65,4 +75,37 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
 
     private sealed record CompletedRow(int Id, byte[] RowVersion, int WarehouseId, DateTime HandoverDate, int? FromEmployeeId, int ToEmployeeId,
         int? InventoryCountId);
+}
+
+/// <summary>
+/// Jobul zilnic al gestionarilor (02.05, S1 3.2; 00:10 ora Romaniei): pentru fiecare firma initializata in Stocuri, comanda NotifyLeavingKeepers in
+/// contextul de sistem, in tranzactia proprie.
+/// </summary>
+public sealed class KeeperLeavingJob(IServiceScopeFactory scopes, TimeProvider time, ILogger<KeeperLeavingJob> log)
+{
+    public const string JobId = "inv-keeper-leaving";
+
+    public const string Schedule = "10 0 * * *";
+
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        IReadOnlyList<int> companies;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
+            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition("SELECT CompanyId FROM inv.StockSettings", transaction: session.Transaction,
+                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        }
+
+        var created = 0;
+        foreach (var company in companies)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ISystemContextScope>().Enter(company);
+            created += await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new NotifyLeavingKeepers(BusinessDay.Today(time)), ct).ConfigureAwait(false);
+        }
+
+        log.LogInformation("Gestionari care pleacă: {Count} notificări create.", created);
+        return created;
+    }
 }

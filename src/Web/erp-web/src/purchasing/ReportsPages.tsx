@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useCallback, useMemo, useState, useRef } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile } from '../api/download';
@@ -16,6 +16,8 @@ import {
 } from './reportsApi';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { ExportButtons } from '../reports/ExportButtons';
+import { SavedViews } from '../reports/SavedViews';
 
 function useAction() {
   const queryClient = useQueryClient();
@@ -376,8 +378,13 @@ export function DocumentTracePage() {
 }
 
 /** a7-05: analiza achizițiilor: cheltuiala pe furnizori sau articole cu ABC, dependența de furnizor, exportul Excel. */
+const isAnalysisState = (value: unknown): value is { readonly groupBy: 1 | 2 } =>
+  typeof value === 'object' && value !== null && ((value as { groupBy?: unknown }).groupBy === 1 || (value as { groupBy?: unknown }).groupBy === 2);
+
 export function PurchaseAnalysisPage() {
   const [groupBy, setGroupBy] = useState(1);
+  const viewState = useMemo(() => ({ groupBy: groupBy as 1 | 2 }), [groupBy]);
+  const applyView = useCallback((state: { readonly groupBy: 1 | 2 }) => setGroupBy(state.groupBy), []);
   const spend = useSpend(groupBy);
   const dependency = useDependency();
   const { error, busy, run } = useAction();
@@ -385,10 +392,11 @@ export function PurchaseAnalysisPage() {
     <Page title={t('menu.purchaseAnalysis')} actions={<>
       {[1, 2].map((g) => <button key={g} type="button" className={g === groupBy ? 'btn primary' : 'btn'} onClick={() => setGroupBy(g)}>
         {t(g === 1 ? 'purch.analysis.bySupplier' : 'purch.analysis.byItem')}</button>)}
-      <button type="button" className="btn" disabled={busy} onClick={() => void run(() => downloadFile(`/api/purchasing/reports/${groupBy === 1 ? 'spend-suppliers' : 'spend-items'}/export`),
-        t('purch.rfq.downloaded'))}>{t('purch.analysis.export')}</button>
+      <ExportButtons busy={busy} onExport={(format) => void run(() => downloadFile(`/api/purchasing/reports/${groupBy === 1 ? 'spend-suppliers' : 'spend-items'}/export`,
+        { format }), t('purch.rfq.downloaded'))} />
     </>}>
       {error !== undefined && <ErrorBanner message={error} />}
+      <SavedViews reportCode="purch.Spend" state={viewState} onApply={applyView} isState={isAnalysisState} />
       <section className="card">
         {spend.isError && <LoadError message={problemText(spend.error)} onRetry={() => void spend.refetch()} />}
         <table className="grid">
@@ -437,8 +445,8 @@ export function ExceptionLogPage() {
     <Page title={t('menu.exceptionLog')} actions={<>
       <input type="date" aria-label={t('purch.exc.from')} value={from} onChange={(e) => setFrom(e.target.value)} />
       <input type="date" aria-label={t('purch.exc.to')} value={to} onChange={(e) => setTo(e.target.value)} />
-      <button type="button" className="btn" disabled={busy} onClick={() => void run(() => downloadFile('/api/purchasing/reports/exceptions/export', { from, to }),
-        t('purch.rfq.downloaded'))}>{t('purch.analysis.export')}</button>
+      <ExportButtons busy={busy} onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/exceptions/export', { from, to, format }),
+        t('purch.rfq.downloaded'))} />
     </>}>
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
@@ -478,8 +486,8 @@ export function PurchaseReportsPage() {
           <tbody>
             {(rows.data ?? []).map((r) => (
               <tr key={r.code}><td>{r.group}</td><td>{r.route === null || r.route === undefined ? r.name : <Link to={r.route}>{r.name}</Link>}</td><td>{r.part}</td>
-                <td>{r.exportable && <button type="button" className="btn small" disabled={busy}
-                  onClick={() => void run(() => downloadFile(`/api/purchasing/reports/${r.code}/export`), t('purch.rfq.downloaded'))}>Excel</button>}</td></tr>
+                <td>{r.exportable && <ExportButtons small busy={busy}
+                  onExport={(format) => void run(() => downloadFile(`/api/purchasing/reports/${r.code}/export`, { format }), t('purch.rfq.downloaded'))} />}</td></tr>
             ))}
           </tbody>
         </table>

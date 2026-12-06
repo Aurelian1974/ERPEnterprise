@@ -36,6 +36,18 @@ public static class NotificationTypes
     public const string OutboxFailed = "Core.OutboxFailed";
     public const string ImportCompleted = "Core.ImportCompleted";
 
+    // Tipurile modulelor (A1.3): fiecare modul isi adauga aici tipurile odata cu notificarile lui; codul modulului e primul segment.
+    public const string PostingFailed = "Fin.PostingFailed";
+    public const string CashFlowAlert = "Fin.CashFlowAlert";
+    public const string CashDayLeftOpen = "Fin.CashDayLeftOpen";
+    public const string ReservationTakenOver = "Sales.ReservationTakenOver";
+    public const string OrderCovered = "Sales.OrderCovered";
+    public const string ReservationExpiring = "Sales.ReservationExpiring";
+    public const string ReservationUncovered = "Sales.ReservationUncovered";
+    public const string KeeperLeaving = "Inv.KeeperLeaving";
+    public const string RfqResponseOverdue = "Purch.RfqResponseOverdue";
+    public const string ApprovalPending = "Purch.ApprovalPending";
+
     public static readonly IReadOnlyList<NotificationTypeDto> All =
     [
         Normal(ExternalAccessExpiring),
@@ -43,11 +55,21 @@ public static class NotificationTypes
         Critical(LicenseExpiring),
         Critical(OutboxFailed),
         Normal(ImportCompleted),
+        Normal(PostingFailed, "Finance"),
+        Normal(CashFlowAlert, "Finance"),
+        Normal(CashDayLeftOpen, "Finance"),
+        Normal(ReservationTakenOver, "Sales"),
+        Normal(OrderCovered, "Sales"),
+        Normal(ReservationExpiring, "Sales"),
+        Normal(ReservationUncovered, "Sales"),
+        Normal(KeeperLeaving, "Inventory"),
+        Normal(RfqResponseOverdue, "Purchasing"),
+        Normal(ApprovalPending, "Purchasing"),
     ];
 
     public static NotificationTypeDto? Find(string code) => All.FirstOrDefault(t => string.Equals(t.Code, code, StringComparison.Ordinal));
 
-    private static NotificationTypeDto Normal(string code) => new(code, "Core", false, true, false, EmailModes.DailyDigest);
+    private static NotificationTypeDto Normal(string code, string module = "Core") => new(code, module, false, true, false, EmailModes.DailyDigest);
 
     private static NotificationTypeDto Critical(string code) => new(code, "Core", true, true, true, EmailModes.Immediate);
 }

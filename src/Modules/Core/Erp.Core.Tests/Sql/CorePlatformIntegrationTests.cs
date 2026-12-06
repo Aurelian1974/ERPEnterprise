@@ -198,7 +198,8 @@ public sealed class CorePlatformIntegrationTests(CoreDatabase database) : IClass
         Assert.Equal(5, adminNoCompany.CompanyId);
         Assert.Equal((0, catalog), (adminInstallation!.CompanyId, adminInstallation.Permissions.Count));
         Assert.Equal(0, adminMissingCompany!.CompanyId);
-        Assert.Equal(["Core.Company.View", "Core.Item.View", "Core.Partner.View"], standardOwn!.Permissions.Order(StringComparer.Ordinal));
+        // Plus notificarile proprii, implicite oricarui utilizator cu un rol pe firma.
+        Assert.Equal(["Core.ApproverSubstitute.ManageOwn", "Core.Company.View", "Core.Item.View", "Core.Notification.ManageOwn", "Core.Partner.View", "Core.ReportView.ManageOwn"], standardOwn!.Permissions.Order(StringComparer.Ordinal));
         // Firma la care utilizatorul nu are niciun rol nu devine firma curenta.
         Assert.Equal(0, standardOther!.CompanyId);
         Assert.Empty(standardOther.Permissions);

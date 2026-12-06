@@ -42,6 +42,7 @@ public static class InventoryInfrastructureRegistration
         services.AddTransient<Reservations.AvailabilityPublishJob>();
         services.AddSingleton<Contracts.IGs1BarcodeParser, Domain.Lots.Gs1BarcodeParser>();
         services.AddTransient<Lots.LotExpiryJob>();
+        services.AddTransient<Warehouses.KeeperLeavingJob>();
         // Lista de inchidere si concordanta C3 (S3 3.5–3.7): pasii Stocurilor si evidenta operativa a stocului.
         foreach (var (code, severity, allowOverride, ok, fail) in Costing.StockCloseCheck.Shipped)
         {

@@ -57,10 +57,10 @@ public interface IStockMovementStore
     Task<IReadOnlyList<(string Code, string? Mask, byte CheckKind)>> SerialIdentifierTypesAsync(CancellationToken ct);
 
     /// <summary>Seriile liniilor (inv.usp_Serial_ResolveForMovements): seria si lotul ei, pe randurile urmarite pe serie.</summary>
-    Task<IReadOnlyDictionary<int, (int SerialId, int? LotId)>> ResolveSerialsAsync(StockPostingRequest request, IReadOnlyList<PostingLine> lines, int userId,
+    Task<IReadOnlyDictionary<int, (int SerialId, int? LotId)>> ResolveSerialsAsync(StockPostingRequest request, IReadOnlyList<CostedPostingLine> lines, int userId,
         CancellationToken ct);
 
-    Task<LotResolution> ResolveLotsAsync(StockPostingRequest request, IReadOnlyList<PostingLine> lines, bool allowExpiredReceipt, int userId, CancellationToken ct);
+    Task<LotResolution> ResolveLotsAsync(StockPostingRequest request, IReadOnlyList<CostedPostingLine> lines, bool allowExpiredReceipt, int userId, CancellationToken ct);
 
     Task<CostLoad> LoadCostAsync(int companyId, IReadOnlyCollection<CostKey> keys, IReadOnlyCollection<long> reversalOf, CancellationToken ct);
 
@@ -81,7 +81,7 @@ public interface IStockMovementStore
 /// </summary>
 public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license, IPeriodLock periods, ICurrentContext context, IOutbox outbox,
     TimeProvider time, CostRecalculator recalculator, Costing.LandedCostService landedCosts, Lots.LotService lots, Lots.ILotStore lotStore,
-    Lots.ISerialStore serialStore, Reservations.ReservationService reservations, Reservations.ProjectedAvailabilityService projected) : IStockLedger
+    Lots.ISerialStore serialStore, Reservations.ReservationService reservations, Reservations.ProjectedAvailabilityService projected, IItemVariantService variants) : IStockLedger
 {
     public bool IsEnabled => license.IsModuleActive(InventoryModule.Code);
 
@@ -101,12 +101,18 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
             await EnsureDateAsync(request.CompanyId, request.MovementDate, request.AccountingDate, ct).ConfigureAwait(false);
         }
 
-        var lines = request.Lines.Select((l, i) => new PostingLine(i + 1, l, null, l.SourceRole == 2
+        var lines = request.Lines.Select((l, i) => new CostedPostingLine(i + 1, l, null, l.SourceRole == 2
             ? request.Lines.Select((x, j) => (x, j)).Where(p => p.x.SourceLineId == l.SourceLineId && p.x.SourceRole == 1).Select(p => (int?)(p.j + 1)).FirstOrDefault()
             : null)).ToList();
         var outcome = await PostCostedAsync(request, lines, employeeId, ct).ConfigureAwait(false);
         if (!outcome.Replayed)
         {
+            // Prima miscare a unei variante o blocheaza (Nucleu 3.3.1): modelul articolului, axele familiei, SKU-ul si UM nu se mai schimba.
+            foreach (var variantId in request.Lines.Select(l => l.ItemVariantId).Distinct())
+            {
+                await variants.MarkUsedAsync(variantId, ct).ConfigureAwait(false);
+            }
+
             await PublishAsync(request.CompanyId, request.SourceModule, request.SourceDocumentType, request.SourceDocumentId, request.SourceDocumentNumber,
                 request.MovementDate, request.AccountingDate, false, outcome, ct, request.PartnerId).ConfigureAwait(false);
         }
@@ -128,7 +134,7 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
         var originals = await store.ForReversalAsync(request, ct).ConfigureAwait(false);
         var posting = new StockPostingRequest(request.CompanyId, request.SourceModule, request.ReversalDocumentType, request.ReversalDocumentId,
             request.ReversalDocumentNumber, request.MovementDate, request.MovementDate, null, false, originals.Select(o => o.Request).ToList());
-        var lines = originals.Select((o, i) => new PostingLine(i + 1, o.Request, o.MovementId, null)).ToList();
+        var lines = originals.Select((o, i) => new CostedPostingLine(i + 1, o.Request, o.MovementId, null)).ToList();
         var outcome = await PostCostedAsync(posting, lines, null, ct).ConfigureAwait(false);
         if (!outcome.Replayed)
         {
@@ -209,7 +215,7 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
         lot is null ? null : new LotInfoDto(lot.LotId, lot.CkuUid, lot.CkuCode, lot.LotCode, lot.SupplierLotCode, lot.ExpiryDate, lot.Status);
 
     /// <summary>Starea de cost a cheilor (blocate), costul calculat de motor (S3), apoi scrierea intr-un singur apel SQL.</summary>
-    private async Task<StockPostingOutcome> PostCostedAsync(StockPostingRequest request, IReadOnlyList<PostingLine> lines, int? employeeId, CancellationToken ct)
+    private async Task<StockPostingOutcome> PostCostedAsync(StockPostingRequest request, IReadOnlyList<CostedPostingLine> lines, int? employeeId, CancellationToken ct)
     {
         lines = await ResolveSerialsAsync(request, lines, ct).ConfigureAwait(false);
         lines = await ResolveLotsAsync(request, lines, ct).ConfigureAwait(false);
@@ -260,7 +266,7 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
     /// Seriile (02.05, S4 3.4): formatul identificatorilor (masca, Luhn, VIN) se verifica aici, apoi SQL creeaza sau verifica seria si
     /// identificatorii; linia primeste seria si, la urmarirea pe serie si lot, lotul seriei; perechea unui transfer primeste seria iesirii.
     /// </summary>
-    private async Task<IReadOnlyList<PostingLine>> ResolveSerialsAsync(StockPostingRequest request, IReadOnlyList<PostingLine> lines, CancellationToken ct)
+    private async Task<IReadOnlyList<CostedPostingLine>> ResolveSerialsAsync(StockPostingRequest request, IReadOnlyList<CostedPostingLine> lines, CancellationToken ct)
     {
         if (lines.Count == 0)
         {
@@ -293,7 +299,7 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
     /// Loturile (02.05, S4 3.2, 3.5): intrarile primesc lotul gasit sau creat de SQL; iesirile fara lot se impart pe loturi prin FEFO
     /// (LotAllocator), cele cu lot se verifica; perechea unui transfer primeste aceleasi loturi ca iesirea ei; la reluare, aceleasi miscari.
     /// </summary>
-    private async Task<IReadOnlyList<PostingLine>> ResolveLotsAsync(StockPostingRequest request, IReadOnlyList<PostingLine> lines, CancellationToken ct)
+    private async Task<IReadOnlyList<CostedPostingLine>> ResolveLotsAsync(StockPostingRequest request, IReadOnlyList<CostedPostingLine> lines, CancellationToken ct)
     {
         if (lines.Count == 0)
         {
@@ -339,7 +345,7 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
         }
 
         // Randurile noi: fiecare linie pe loturile ei; perechea unui transfer urmeaza, parte cu parte, loturile iesirii.
-        var result = new List<PostingLine>();
+        var result = new List<CostedPostingLine>();
         var newRows = new Dictionary<int, List<(int Row, int? LotId, decimal Qty)>>();
         foreach (var line in lines.Where(l => l.CounterRow is null))
         {

@@ -27,6 +27,14 @@ public sealed class FiscalYearCloseIntegrationTests : FinanceTestBase, IClassFix
             FinancePermissions.ReportTrialBalance]);
 
     [Fact]
+    [Trait("Criteriu", "02.02-C3-A10")]
+    public async Task The_unlock_role_is_exclusive_so_the_core_refuses_it_next_to_any_other_role()
+    {
+        Assert.Equal(1, await Scalar("SELECT CAST(IsExclusive AS int) FROM core.Role WHERE Code = N'DEBLOCARE_AN'", new { }));
+        Assert.Equal(0, await Scalar("SELECT COUNT(*) FROM core.Role WHERE Code <> N'DEBLOCARE_AN' AND IsExclusive = 1", new { }));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-C3-A9")]
     public async Task Carried_balances_equal_december_closing_balances_and_are_recalculated_after_a_reclose()
     {

@@ -143,6 +143,28 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-3.4")]
+    public async Task An_exclusive_role_is_refused_next_to_any_other_role_in_either_order()
+    {
+        // „Deblocare an” (Fin 1.27) e un rol de sistem exclusiv; aici un rol propriu marcat la fel.
+        var exclusive = await Install(new SaveRole(null, Unique("EXCL"), "Rol exclusiv", null, [], null));
+        await Query<int>("UPDATE core.Role SET IsExclusive = 1 WHERE Id = @Id; SELECT 1;", new { exclusive.Id });
+        var onCompany = (int roleId) => new UserRoleInput(roleId, database.CompanyId, null, null, null);
+
+        // Utilizator nou: exclusiv singur, da; exclusiv plus alt rol, nu.
+        var dedicated = await Send(Employee(await NewEmployee(), roles: [onCompany(exclusive.Id)]));
+        var combined = await Assert.ThrowsAsync<ErpException>(async () =>
+            await Send(Employee(await NewEmployee(), roles: [onCompany(exclusive.Id), onCompany(database.StandardRoleId)])));
+        Assert.Equal("CORE_ROLE_EXCLUSIVE", combined.Code);
+
+        // Ordinea nu conteaza: rolul obisnuit primul, cel exclusiv al doilea.
+        var addExclusive = await Assert.ThrowsAsync<ErpException>(async () =>
+            await Send(Employee(await NewEmployee(), roles: [onCompany(database.StandardRoleId), onCompany(exclusive.Id)])));
+        Assert.Equal("CORE_ROLE_EXCLUSIVE", addExclusive.Code);
+        Assert.NotEqual(0, dedicated.Id);
+    }
+
+    [Fact]
     public async Task Company_user_administrator_manages_only_users_and_roles_of_its_companies()
     {
         // Un administrator de utilizatori doar pe firma A (rol propriu cu Core.User.Manage) si o a doua firma, B.
@@ -643,7 +665,8 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
         await using var grid = await connection.QueryMultipleAsync("core.usp_User_GetPermissions", new { SubjectId = subjectId, database.CompanyId },
             commandType: System.Data.CommandType.StoredProcedure);
         Assert.NotNull(await grid.ReadSingleOrDefaultAsync());
-        return [.. (await grid.ReadAsync<string>()).Order(StringComparer.Ordinal)];
+        // Notificarile proprii sunt implicite oricarui utilizator cu un rol pe firma (nu se acorda prin roluri): nu intra in comparatiile pe roluri si exceptii.
+        return [.. (await grid.ReadAsync<string>()).Where(p => p != CorePermissions.NotificationManageOwn && p != CorePermissions.ReportViewManageOwn && p != CorePermissions.ApproverSubstituteManageOwn).Order(StringComparer.Ordinal)];
     }
 
     private static SaveUser UpdateOf(UserDetailDto d) =>

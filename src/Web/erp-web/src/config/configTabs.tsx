@@ -26,7 +26,8 @@ import { SalesSettingsTab } from '../sales/SalesSettingsTab';
 import { RolesTab } from '../roles/RolesTab';
 import { TransactionsTab } from '../transactions/TransactionsTab';
 import { AddressTypesTab } from './AddressTypesTab';
-import { AttributesTab } from './AttributesTab';
+import { AttributeDefinitionsTab } from './AttributeDefinitionsTab';
+import { ValueListsTab } from './ValueListsTab';
 import { DuplicatesTab } from './DuplicatesTab';
 import { ImportTab } from './ImportTab';
 import { LicenseTab } from './LicenseTab';
@@ -72,7 +73,8 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
   { slug: 'tipuri-adrese', family: 'nomenclature', icon: MapPin, label: 'config.tab.addressTypes', allowed: (u) => has(u, 'Core.Company.Manage'), render: () => <AddressTypesTab /> },
   { slug: 'grupe-parteneri', family: 'nomenclature', icon: Users, label: 'config.tab.partnerGroups', allowed: (u) => has(u, 'Core.Nomenclature.Manage'), render: () => <PartnerGroupsTab /> },
   { slug: 'proprietati', family: 'nomenclature', icon: SlidersHorizontal, label: 'config.tab.properties', allowed: (u) => has(u, 'Core.Property.Manage'), render: () => <PropertiesTab /> },
-  { slug: 'atribute', family: 'nomenclature', icon: Shapes, label: 'config.tab.attributes', allowed: (u) => has(u, 'Core.Nomenclature.Manage'), render: () => <AttributesTab /> },
+  { slug: 'liste-valori', family: 'nomenclature', icon: ListTree, label: 'config.tab.valueLists', allowed: (u) => has(u, 'Core.ItemFamily.Manage'), render: () => <ValueListsTab /> },
+  { slug: 'atribute', family: 'nomenclature', icon: Shapes, label: 'config.tab.attributes', allowed: (u) => has(u, 'Core.ItemFamily.Manage'), render: () => <AttributeDefinitionsTab /> },
   { slug: 'sarbatori-legale', family: 'nomenclature', icon: CalendarDays, label: 'config.tab.publicHolidays', allowed: (u) => has(u, 'Core.Nomenclature.Manage'),
     render: () => <PublicHolidaysTab canSave /> },
   { slug: 'dubluri', family: 'nomenclature', icon: CopyCheck, label: 'config.tab.duplicates', allowed: (u) => has(u, 'Core.Partner.Manage', 'Core.Item.Manage'), render: (u) => <DuplicatesTab user={u} /> },

@@ -232,6 +232,112 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
 
     [Fact]
     [Trait("Criteriu", "02.04-A3-A2")]
+    public async Task A_substitute_decides_for_the_approver_only_inside_the_period_and_the_decision_is_recorded_on_behalf()
+    {
+        var supplier = await NewSupplier();
+        var (variant, baseUom, _) = await NewVariant();
+        var wh = Warehouse();
+        var substitute = await Database.CreateUser("inloc", "CONTABIL_FURNIZORI");
+        var id = (await Send(Draft(supplier, wh, Line(variant, baseUom, 100m, 304.90m)), Database.BuyerId)).Id;
+        await Send(new SubmitPurchaseOrder(id), Database.BuyerId);
+
+        // Fara inlocuire, utilizatorul nu vede documentul si nu poate decide.
+        Assert.DoesNotContain(await Send(new GetPendingApprovals(), substitute), p => p.DocumentId == id);
+        Assert.Equal("PURCH_APPROVER_NOT_ALLOWED", (await Refused(() => Send(new DecidePurchaseApproval("PurchaseOrder", id, ApprovalDecision.Approved, null), substitute))).Code);
+
+        // Perioada expirata: acelasi rezultat.
+        const string insert = """
+            INSERT INTO core.ApproverSubstitute (CompanyId, UserId, SubstituteUserId, ValidFrom, ValidTo, CreatedBy)
+            VALUES (@CompanyId, @Principal, @Substitute, @From, @To, 1);
+            """;
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        await QueryList<int>(insert + " SELECT 1;", new { Database.CompanyId, Principal = Database.ChiefBuyerId, Substitute = substitute, From = today.AddDays(-10).ToDateTime(TimeOnly.MinValue), To = today.AddDays(-5).ToDateTime(TimeOnly.MinValue) });
+        Assert.DoesNotContain(await Send(new GetPendingApprovals(), substitute), p => p.DocumentId == id);
+
+        // Perioada in curs: vede documentul ca inlocuitor, iar decizia ramane pe numele aprobatorului.
+        await QueryList<int>(insert + " SELECT 1;", new { Database.CompanyId, Principal = Database.ChiefBuyerId, Substitute = substitute, From = today.ToDateTime(TimeOnly.MinValue), To = today.AddDays(3).ToDateTime(TimeOnly.MinValue) });
+        var pending = (await Send(new GetPendingApprovals(), substitute)).Single(p => p.DocumentId == id);
+        Assert.True(pending.IsSubstitute);
+        Assert.False((await Send(new GetPendingApprovals(), Database.ChiefBuyerId)).Single(p => p.DocumentId == id).IsSubstitute);
+
+        Assert.Equal(PurchaseOrderStatus.Approved, (await Send(new DecidePurchaseApproval("PurchaseOrder", id, ApprovalDecision.Approved, null), substitute)).Status);
+        var recorded = await Query<(int UserId, int? OnBehalf)>("SELECT UserId, OnBehalfOfUserId FROM purch.PurchaseApproval WHERE DocumentId = @id",
+            new { id });
+        Assert.Equal((substitute, (int?)Database.ChiefBuyerId), (recorded.UserId, recorded.OnBehalf));
+    }
+
+    private Task<int> Notified(int userId, long orderId, string? keyPrefix = null) => Query<int>(
+        "SELECT COUNT(*) FROM core.Notification WHERE UserId = @userId AND TypeCode = 'Purch.ApprovalPending' AND EntityId = @orderId AND (@keyPrefix IS NULL OR DedupKey LIKE @keyPrefix + '%')",
+        new { userId, orderId, keyPrefix });
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A3-A2")]
+    public async Task Submitting_notifies_the_approvers_and_their_substitutes_but_not_the_author()
+    {
+        var supplier = await NewSupplier();
+        var (variant, baseUom, _) = await NewVariant();
+        var substitute = await Database.CreateUser("inloc2", "CONTABIL_FURNIZORI");
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        await QueryList<int>("""
+            INSERT INTO core.ApproverSubstitute (CompanyId, UserId, SubstituteUserId, ValidFrom, ValidTo, CreatedBy) VALUES (@CompanyId, @Principal, @Substitute, @From, @To, 1);
+            SELECT 1;
+            """, new { Database.CompanyId, Principal = Database.ChiefBuyerId, Substitute = substitute, From = today.AddDays(-1).ToDateTime(TimeOnly.MinValue), To = today.AddDays(1).ToDateTime(TimeOnly.MinValue) });
+
+        var id = (await Send(Draft(supplier, Warehouse(), Line(variant, baseUom, 100m, 304.90m)), Database.BuyerId)).Id;
+        await Send(new SubmitPurchaseOrder(id), Database.BuyerId);
+
+        Assert.Equal(1, await Notified(Database.ChiefBuyerId, id));
+        Assert.Equal(1, await Notified(substitute, id));
+        Assert.Equal(0, await Notified(Database.BuyerId, id));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A3-A2")]
+    public async Task A_deactivated_approver_hands_the_pending_documents_to_the_substitute_or_else_to_the_chief_buyer()
+    {
+        var supplier = await NewSupplier();
+        var (variant, baseUom, _) = await NewVariant();
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var withSubstitute = await Database.CreateUser("apr1", "CONTABIL_FURNIZORI");
+        var alone = await Database.CreateUser("apr2", "CONTABIL_FURNIZORI");
+        var substitute = await Database.CreateUser("inloc3", "CONTABIL_FURNIZORI");
+        await QueryList<int>("""
+            INSERT INTO core.ApproverSubstitute (CompanyId, UserId, SubstituteUserId, ValidFrom, ValidTo, CreatedBy) VALUES (@CompanyId, @Principal, @Substitute, @From, @To, 1);
+            SELECT 1;
+            """, new { Database.CompanyId, Principal = withSubstitute, Substitute = substitute, From = today.AddDays(-1).ToDateTime(TimeOnly.MinValue), To = today.AddDays(5).ToDateTime(TimeOnly.MinValue) });
+
+        await Send(new SavePurchaseApprovalRules(ApprovalDocumentTypes.PurchaseOrder, [new PurchaseApprovalRuleInput(1, 0, 1, null, ApproverKind.Users, null, 1, [withSubstitute, alone])]));
+        async Task<long> Pending()
+        {
+            var order = (await Send(Draft(supplier, Warehouse(), Line(variant, baseUom, 100m, 304.90m)), Database.BuyerId)).Id;
+            await Send(new SubmitPurchaseOrder(order), Database.BuyerId);
+            return order;
+        }
+
+        var first = await Pending();
+        var second = first;
+        Assert.Equal(1, await Notified(withSubstitute, first, "approval:"));
+
+        foreach (var user in new[] { withSubstitute, alone })
+        {
+            await Query<int>("UPDATE core.[User] SET IsActive = 0 WHERE Id = @user; SELECT 1;", new { user });
+        }
+
+        foreach (var user in new[] { withSubstitute, alone })
+        {
+            await InTransaction(sp => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.ApprovalsOnUserDeactivated>(sp)
+                .HandleAsync(new UtilizatorDezactivat(user, Guid.NewGuid()), Ct));
+        }
+
+        // Cu inlocuitor: documentul trece la el (il anunta si il poate decide); fara: il primeste Seful achizitiilor.
+        Assert.Equal(1, await Notified(substitute, first, "approver-left:"));
+        Assert.Contains(await Send(new GetPendingApprovals(), substitute), p => p.DocumentId == first && p.IsSubstitute);
+        // Cand nu mai ramane niciun aprobator activ si nimeni nu inlocuieste (aici „alone”, tratat al doilea), Seful achizitiilor primeste documentul.
+        Assert.Equal(1, await Notified(Database.ChiefBuyerId, second, "approver-left:"));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A3-A2")]
     public async Task Returning_sends_the_order_back_to_draft_rejecting_cancels_it_and_a_comment_is_required()
     {
         var supplier = await NewSupplier();

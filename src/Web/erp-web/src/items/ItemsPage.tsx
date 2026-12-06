@@ -24,8 +24,9 @@ import { DataType } from '../partners/partnerApi';
 import { HistoryView } from '../partners/PartnerTabs';
 import { ItemBlockTab } from '../partners/BlockTab';
 import { ItemReferencesTab, ItemTranslationsTab } from './ItemCatalogTabs';
-import { VariantsTab } from './VariantsTab';
-import { useItemVariants } from './variantsApi';
+import { ItemTradeTab } from './ItemTradeTab';
+import { ItemModelTab } from './ItemModelTab';
+import { useItemVariants } from './modelApi';
 import { DefaultDimensionsTab } from '../dimensions/DefaultDimensions';
 import { ItemForm, effectiveLines, type ItemSection } from './ItemForm';
 import {
@@ -314,7 +315,7 @@ function NewItemPanel({ lookups, canManage, onSaved, onCancel }: {
   );
 }
 
-type ItemTab = ItemSection | 'barcodes' | 'variants' | 'references' | 'translations' | 'block' | 'dimensions' | 'stock' | 'history';
+type ItemTab = ItemSection | 'barcodes' | 'trade' | 'variants' | 'references' | 'translations' | 'block' | 'dimensions' | 'stock' | 'history';
 
 function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; readonly lookups: ItemLookups; readonly canManage: boolean }) {
   const user = useOutletContext<CurrentUser>();
@@ -338,6 +339,7 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
     ['uom', t('item.tab.uom')],
     ['properties', t('item.tab.properties')],
     ['barcodes', t('item.tab.barcodes')],
+    ['trade', t('item.tab.trade')],
     ['variants', t('item.tab.variants')],
     ['references', t('item.tab.references')],
     ['translations', t('item.tab.translations')],
@@ -414,7 +416,8 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
         <ItemForm item={data} lookups={lookups} section={formSection} canManage={canManage} onSaved={() => undefined} onCancel={() => undefined} />
       </div>
       {panel('barcodes', <BarcodesTab item={data} lookups={lookups} canManage={canManage} />)}
-      {panel('variants', <VariantsTab itemId={itemId} canManage={canManage} active={tab === 'variants'} />)}
+      {panel('trade', <ItemTradeTab item={data} canManage={canManage} />)}
+      {panel('variants', <ItemModelTab itemId={itemId} canManage={canManage} active={tab === 'variants'} />)}
       {panel('references', <ItemReferencesTab item={data} lookups={lookups} canManage={canManage} active={tab === 'references'} />)}
       {panel('translations', <ItemTranslationsTab itemId={itemId} itemName={data.name} canManage={canManage} active={tab === 'translations'} />)}
       {panel('block', <ItemBlockTab itemId={itemId} active={tab === 'block'} canManage={canManage} />)}
