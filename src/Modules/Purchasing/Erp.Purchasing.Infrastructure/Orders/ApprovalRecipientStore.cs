@@ -22,5 +22,9 @@ public sealed class ApprovalRecipientStore(IDbSession session) : IApprovalRecipi
             [.. rows.Where(r => !r.IsSubstitute).Select(r => r.UserId)], [.. rows.Where(r => r.IsSubstitute).Select(r => r.UserId)]);
     }
 
+    public async Task<IReadOnlyList<WaitingApproval>> WaitingAsync(int companyId, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<WaitingApproval>(new CommandDefinition("purch.usp_PurchaseApproval_Waiting", new { CompanyId = companyId }, session.Transaction,
+            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+
     private sealed record Row(string? Number, byte Level, DateTime SubmittedAt, int UserId, bool IsSubstitute);
 }

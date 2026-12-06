@@ -54,6 +54,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<ILinkableDocumentSource, PurchaseOrderLinkSource>();
         services.AddScoped<ITransactionUsageProbe, PurchaseOrderUsageProbe>();
         services.AddTransient<PurchaseOrderFollowUpJob>();
+        services.AddTransient<ApprovalReminderJob>();
         // Rapoartele A7 programabile pe email (A4.3): codul vizualizarii -> raportul din catalog.
         void Source(string code, Func<string?, string> catalog) =>
             services.AddScoped<IReportSource>(sp => new Application.Analysis.PurchaseReportSource(sp.GetRequiredService<MediatR.ISender>(), code, catalog));

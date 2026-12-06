@@ -96,3 +96,44 @@ public sealed class PurchaseOrderFollowUpJob(IServiceScopeFactory scopes, TimePr
         return reminders;
     }
 }
+
+/// <summary>
+/// Retrimiterea notificarilor de aprobare (A2 3.2 regula 6): din ora in ora, pe fiecare firma cu setarile Achizitiilor, in contextul de sistem,
+/// trimite comanda RemindPurchaseApprovals (documentele nedecise de ApprovalReminderHours; escaladare la de trei ori mai mult).
+/// </summary>
+public sealed class ApprovalReminderJob(IServiceScopeFactory scopes, ILogger<ApprovalReminderJob> log)
+{
+    public const string JobId = "purch-approval-reminders";
+
+    /// <summary>In minutul 35 al fiecarei ore, UTC.</summary>
+    public const string Schedule = "35 * * * *";
+
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        IReadOnlyList<int> companies;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
+            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition("SELECT CompanyId FROM purch.PurchaseSettings", transaction: session.Transaction,
+                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        }
+
+        var reminded = 0;
+        foreach (var company in companies)
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                scope.ServiceProvider.GetRequiredService<ISystemContextScope>().Enter(company);
+                reminded += await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new RemindPurchaseApprovals(), ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogError(ex, "Reamintirea aprobărilor a eșuat pentru firma {CompanyId}.", company);
+            }
+        }
+
+        log.LogInformation("Reamintiri de aprobare în Achiziții: {Count}.", reminded);
+        return reminded;
+    }
+}

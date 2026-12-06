@@ -292,6 +292,36 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
     }
 
     [Fact]
+    [Trait("Criteriu", "02.04-A2-3.2")]
+    public async Task An_undecided_document_reminds_its_approvers_after_the_reminder_hours_once_and_escalates_after_three_times_as_long()
+    {
+        var supplier = await NewSupplier();
+        var (variant, baseUom, _) = await NewVariant();
+        // Inlocuitorii lasati de alte teste ar opri escaladarea (are loc doar fara inlocuitor).
+        await Query<int>("DELETE FROM core.ApproverSubstitute WHERE UserId = @user; SELECT 1;", new { user = Database.ChiefBuyerId });
+        var id = (await Send(Draft(supplier, Warehouse(), Line(variant, baseUom, 100m, 304.90m)), Database.BuyerId)).Id;
+        await Send(new SubmitPurchaseOrder(id), Database.BuyerId);
+        Assert.Equal(1, await Notified(Database.ChiefBuyerId, id, "approval:"));
+
+        // Inainte de termen nu se reaminteste nimic.
+        await Send(new RemindPurchaseApprovals(), Database.BuyerId);
+        Assert.Equal(1, await Notified(Database.ChiefBuyerId, id, "approval:"));
+
+        // Dupa 25 de ore (implicit 24) aprobatorul primeste reamintirea, o singura data; fara escaladare.
+        await Query<int>("UPDATE purch.PurchaseOrder SET SubmittedAt = DATEADD(HOUR, -25, SubmittedAt) WHERE Id = @id; SELECT 1;", new { id });
+        Assert.True(await Send(new RemindPurchaseApprovals(), Database.BuyerId) >= 1);
+        await Send(new RemindPurchaseApprovals(), Database.BuyerId);
+        Assert.Equal(2, await Notified(Database.ChiefBuyerId, id, "approval:"));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Notification WHERE UserId = @user AND EntityId = @id AND DedupKey LIKE '%:reminder'", new { user = Database.ChiefBuyerId, id }));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.Notification WHERE EntityId = @id AND DedupKey LIKE '%:escalation%'", new { id }));
+
+        // Dupa 73 de ore fara decizie si fara inlocuitor, o primeste si Seful achizitiilor (sau Administratorul).
+        await Query<int>("UPDATE purch.PurchaseOrder SET SubmittedAt = DATEADD(HOUR, -48, SubmittedAt) WHERE Id = @id; SELECT 1;", new { id });
+        await Send(new RemindPurchaseApprovals(), Database.BuyerId);
+        Assert.True(await Query<int>("SELECT COUNT(*) FROM core.Notification WHERE EntityId = @id AND DedupKey LIKE '%:escalation'", new { id }) >= 1);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A3-A2")]
     public async Task A_deactivated_approver_hands_the_pending_documents_to_the_substitute_or_else_to_the_chief_buyer()
     {

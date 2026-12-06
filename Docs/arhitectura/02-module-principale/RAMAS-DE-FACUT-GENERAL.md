@@ -199,7 +199,7 @@ Lista Finanțelor datează din 24.11.2026: înainte de a lucra dintr-un punct `F
 ### 12.2 Legarea notificărilor în module (A1 livrat; fiecare punct adaugă și tipul în catalog)
 
 - [x] `Fin` 2.1 Notificări (06.12.2026): ziua de casă deschisă, alerta de cash-flow și contarea eșuată erau legate; acum aprobatorii și înlocuitorii propunerilor de plată sunt anunțați la trimitere și la fiecare nivel (`ProposalApprovalNotifier`, `fin.usp_PaymentProposal_Recipients`), cu reamintire după 24 de ore o singură dată pe nivel și trimitere (`ProposalReminderJob`, din oră în oră, `RemindPaymentProposalApprovers`), iar Administratorul primește alerta când nu mai are cine să aprobe nivelul (rol gol, doar autorul sau utilizatori dezactivați); tipurile `Fin.PaymentProposalPending` și `Fin.PaymentProposalNoApprover` în catalog
-- [ ] `Ach` Retrimiterea (reamintirea) aprobărilor (`ApprovalReminderHours`); notificarea aprobatorilor și a înlocuitorilor e livrată (A2)
+- [x] `Ach` Retrimiterea (reamintirea) aprobărilor (06.12.2026): jobul orar `ApprovalReminderJob` trimite `RemindPurchaseApprovals`; un referat sau o comandă nedecise după `ApprovalReminderHours` își reamintesc aprobatorilor și înlocuitorilor o singură dată pe nivel și trimitere, iar după de trei ori mai mult, fără înlocuitor, notificarea merge și la Șeful achizițiilor (sau Administratorului); `purch.usp_PurchaseApproval_Waiting`
 - [ ] `Ach` Emailurile de mulțumire și de anulare către furnizori; notificarea achizitorului la termenul de răspuns
 - [ ] `Vz` Agentul notificat la preluarea unei rezervări; alerte
 - [ ] `Stc` `RezervareNeacoperita` și gestionarul care pleacă, către notificări
