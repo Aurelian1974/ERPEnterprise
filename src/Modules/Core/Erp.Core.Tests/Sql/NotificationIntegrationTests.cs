@@ -183,6 +183,27 @@ public sealed class NotificationIntegrationTests(NotificationDatabase database) 
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.EmailMessage AS m JOIN core.Notification AS n ON n.Id = m.EntityId AND m.EntityType = 'Notification' WHERE n.TypeCode = 'Core.ImportCompleted' AND n.Title = N'Licența expiră'"));
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.01-4.7")]
+    public async Task The_fallback_role_is_used_only_when_the_role_has_no_active_user_not_when_its_notifications_were_already_created()
+    {
+        Task<int> Send(string role, string key) => InTransaction(database.Ana, sp => sp.GetRequiredService<INotificationService>().NotifyRoleOrFallbackAsync(
+            database.CompanyId, role, "ADMIN", new NotificationDto("Core.ImportCompleted", "Rezervă", "Test.", DedupKey: key), Ct));
+        Task<int> ForAdmin(string key) => Query<int>("SELECT COUNT(*) FROM core.Notification WHERE UserId = @user AND DedupKey = @key", new { user = database.Admin, key });
+
+        // Rolul are utilizatori: primesc ei; a doua zi (aceeasi cheie) nu se creeaza nimic si Administratorul nu primeste nimic.
+        Assert.True(await Send("AUDITOR", "fallback-1") >= 1);
+        Assert.Equal(0, await Send("AUDITOR", "fallback-1"));
+        Assert.Equal(0, await ForAdmin("fallback-1"));
+
+        // Rol fara niciun utilizator: Administratorul primeste, o singura data.
+        var empty = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        await Query<int>("INSERT INTO core.Role (Code, Name, IsSystem, CreatedBy) VALUES (@empty, N'Gol', 0, 1); SELECT 1;", new { empty });
+        Assert.True(await Send(empty, "fallback-2") >= 1);
+        Assert.Equal(0, await Send(empty, "fallback-2"));
+        Assert.Equal(1, await ForAdmin("fallback-2"));
+    }
+
     private Task<T> Runner<T>(Func<Erp.Core.Infrastructure.Notifications.CoreNotificationRunner, Task<T>> action) =>
         InTransaction(database.Admin, sp => action(sp.GetRequiredService<Erp.Core.Infrastructure.Notifications.CoreNotificationRunner>()));
 

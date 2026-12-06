@@ -53,10 +53,7 @@ public sealed class ApprovalsOnUserDeactivated(IDbSession session, INotification
     /// <summary>Seful achizitiilor; fara niciun utilizator activ cu acest rol, Administratorul (02.01, 4.7).</summary>
     private async Task NotifyChiefAsync(int companyId, NotificationDto notification, CancellationToken ct)
     {
-        if (await notifications.NotifyRoleAsync(companyId, ChiefRole, notification, ct).ConfigureAwait(false) == 0)
-        {
-            await notifications.NotifyRoleAsync(companyId, AdminRole, notification, ct).ConfigureAwait(false);
-        }
+        await notifications.NotifyRoleOrFallbackAsync(companyId, ChiefRole, AdminRole, notification, ct).ConfigureAwait(false);
     }
 
     private sealed record DocumentRow(int CompanyId, string DocumentType, long DocumentId, string? Number, byte Level, int ActiveApprovers, byte ApproverKind, string? SubstituteIds);

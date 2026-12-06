@@ -274,6 +274,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         jobs.AddOrUpdate<Erp.Finance.Infrastructure.Settlement.ProposalReminderJob>(Erp.Finance.Infrastructure.Settlement.ProposalReminderJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Finance.Infrastructure.Settlement.ProposalReminderJob.Schedule,
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        // 02.02, C4 3.7: termenele fiscale nedepuse (cu 5 zile lucratoare inainte si dupa termen), zilnic la 07:20 ora Romaniei.
+        jobs.AddOrUpdate<Erp.Finance.Infrastructure.Settlement.TaxDeadlineJob>(Erp.Finance.Infrastructure.Settlement.TaxDeadlineJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Finance.Infrastructure.Settlement.TaxDeadlineJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.02, C3 3.1: anii financiari urmatori, cu 60 de zile inainte, zilnic la 00:20 ora Romaniei.
         jobs.AddOrUpdate<Erp.Finance.Infrastructure.Periods.FiscalYearCreation>(Erp.Finance.Infrastructure.Periods.FiscalYearCreation.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Finance.Infrastructure.Periods.FiscalYearCreation.Schedule,

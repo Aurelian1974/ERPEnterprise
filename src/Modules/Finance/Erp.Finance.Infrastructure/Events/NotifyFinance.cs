@@ -46,8 +46,11 @@ public sealed class NotifyCashFlowAlert(INotificationService notifications) : II
         }
 
         var notification = new NotificationDto("Fin.CashFlowAlert", "Alertă de cash-flow", body, DedupKey: $"cashflow-alert:{evt.EventId}");
-        var sent = evt.NotifyRoleId is { } roleId ? await notifications.NotifyRoleIdAsync(evt.CompanyId, roleId, notification, ct).ConfigureAwait(false) : 0;
-        if (sent == 0)
+        if (evt.NotifyRoleId is { } roleId)
+        {
+            await notifications.NotifyRoleIdOrFallbackAsync(evt.CompanyId, roleId, FinanceNotificationRoles.Administrator, notification, ct).ConfigureAwait(false);
+        }
+        else
         {
             await notifications.NotifyRoleAsync(evt.CompanyId, FinanceNotificationRoles.Administrator, notification, ct).ConfigureAwait(false);
         }

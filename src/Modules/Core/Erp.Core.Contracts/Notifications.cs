@@ -24,4 +24,14 @@ public interface INotificationService
 
     /// <summary>La fel, pentru un rol identificat prin id (de exemplu rolul ales intr-o regula de alerta). Un rol fara niciun utilizator activ nu notifica pe nimeni: apelantul alege atunci altul.</summary>
     Task<int> NotifyRoleIdAsync(int companyId, int roleId, NotificationDto notification, CancellationToken ct);
+
+    /// <summary>
+    /// Ca <see cref="NotifyRoleAsync"/>, dar un rol fara niciun utilizator activ trimite notificarea rolului de rezerva (de obicei Administratorul). Rezerva se
+    /// foloseste doar cand rolul nu are destinatari, nu si cand destinatarii au primit deja cheia de deduplicare (redelivrare, job zilnic): altfel
+    /// Administratorul ar primi notificarea a doua zi, desi rolul exista.
+    /// </summary>
+    Task<int> NotifyRoleOrFallbackAsync(int companyId, string roleCode, string fallbackRoleCode, NotificationDto notification, CancellationToken ct);
+
+    /// <summary>La fel ca <see cref="NotifyRoleOrFallbackAsync"/>, pentru un rol identificat prin id.</summary>
+    Task<int> NotifyRoleIdOrFallbackAsync(int companyId, int roleId, string fallbackRoleCode, NotificationDto notification, CancellationToken ct);
 }

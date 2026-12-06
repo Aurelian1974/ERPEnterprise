@@ -65,7 +65,21 @@ public sealed class NotificationService(IDbSession session, IEmailOutbox emails,
     public Task<int> NotifyRoleIdAsync(int companyId, int roleId, NotificationDto notification, CancellationToken ct) =>
         SendAsync(companyId, null, roleId, null, notification, ct);
 
-    private async Task<int> SendAsync(int companyId, string? roleCode, int? roleId, string? userIdsJson, NotificationDto notification, CancellationToken ct)
+    public Task<int> NotifyRoleOrFallbackAsync(int companyId, string roleCode, string fallbackRoleCode, NotificationDto notification, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(roleCode);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fallbackRoleCode);
+        return SendAsync(companyId, roleCode, null, null, notification, ct, fallbackRoleCode);
+    }
+
+    public Task<int> NotifyRoleIdOrFallbackAsync(int companyId, int roleId, string fallbackRoleCode, NotificationDto notification, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fallbackRoleCode);
+        return SendAsync(companyId, null, roleId, null, notification, ct, fallbackRoleCode);
+    }
+
+    private async Task<int> SendAsync(int companyId, string? roleCode, int? roleId, string? userIdsJson, NotificationDto notification, CancellationToken ct,
+        string? fallbackRoleCode = null)
     {
         ArgumentNullException.ThrowIfNull(notification);
         var recipients = (await session.Connection.QueryAsync<Recipient>(new CommandDefinition("core.usp_Notification_Recipients",
@@ -73,7 +87,7 @@ public sealed class NotificationService(IDbSession session, IEmailOutbox emails,
             commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
         if (recipients.Count == 0)
         {
-            return 0;
+            return fallbackRoleCode is null ? 0 : await SendAsync(companyId, fallbackRoleCode, null, null, notification, ct).ConfigureAwait(false);
         }
 
         var plan = recipients.ToDictionary(r => r.UserId, r =>

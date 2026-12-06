@@ -68,10 +68,7 @@ public sealed class ApprovalNotifier(IApprovalRecipientStore store, INotificatio
         {
             var escalation = new NotificationDto(TypeCode, $"{what} {recipients.Number} așteaptă aprobarea de prea mult timp (nivelul {recipients.Level})",
                 "Aprobatorul nu a decis și nu are înlocuitor pe perioada curentă.", link, documentType, documentId, $"{baseKey}:escalation");
-            if (await notifications.NotifyRoleAsync(context.CompanyId, ChiefRole, escalation, ct).ConfigureAwait(false) == 0)
-            {
-                await notifications.NotifyRoleAsync(context.CompanyId, AdministratorRole, escalation, ct).ConfigureAwait(false);
-            }
+            await notifications.NotifyRoleOrFallbackAsync(context.CompanyId, ChiefRole, AdministratorRole, escalation, ct).ConfigureAwait(false);
         }
     }
 

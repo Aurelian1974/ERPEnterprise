@@ -27,6 +27,32 @@ public sealed class TaxReturnIntegrationTests : FinanceTestBase, IClassFixture<F
             FinancePermissions.PeriodView, FinancePermissions.FiscalYearClose, FinancePermissions.ReportTrialBalance]);
 
     [Fact]
+    [Trait("Criteriu", "02.02-C4-3.7")]
+    public async Task An_unfiled_deadline_notifies_the_chief_accountant_five_working_days_ahead_and_once_more_when_overdue()
+    {
+        // 2031: anul de proba, departe de termenele altor teste. Termenul de marti 25.02.2031.
+        var due = new DateOnly(2031, 2, 25);
+        await Query<int>("INSERT INTO fin.TaxCalendarItem (CompanyId, FormCode, PeriodFrom, PeriodTo, DueDate) VALUES (@CompanyId, 'D300', '2031-01-01', '2031-01-31', @due); SELECT 1;",
+            new { Database.CompanyId, due = due.ToDateTime(TimeOnly.MinValue) });
+        Task<int> Notified(string stage) => Query<int>("SELECT COUNT(*) FROM core.Notification WHERE UserId = @user AND TypeCode = 'Fin.TaxDeadline' AND DedupKey = @key",
+            new { user = Database.AccountantId, key = $"tax-deadline:D300:20310101:{stage}" });
+
+        // Cu 7 zile lucratoare inainte: inca nimic.
+        Assert.Equal(0, await Send(new NotifyTaxDeadlines(new DateOnly(2031, 2, 14))));
+        Assert.Equal((0, 0), (await Notified("soon"), await Notified("overdue")));
+
+        // Cu 5 zile lucratoare inainte (miercuri 19.02 → 20, 21, 24, 25 + ... = 5 de la marti 18.02): o singura data.
+        Assert.True(await Send(new NotifyTaxDeadlines(new DateOnly(2031, 2, 18))) >= 1);
+        Assert.Equal(0, await Send(new NotifyTaxDeadlines(new DateOnly(2031, 2, 20))));
+        Assert.Equal((1, 0), (await Notified("soon"), await Notified("overdue")));
+
+        // Dupa termen, declaratia nedepusa se semnaleaza o singura data ca depasita.
+        Assert.True(await Send(new NotifyTaxDeadlines(new DateOnly(2031, 2, 27))) >= 1);
+        Assert.Equal(0, await Send(new NotifyTaxDeadlines(new DateOnly(2031, 2, 28))));
+        Assert.Equal((1, 1), (await Notified("soon"), await Notified("overdue")));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-C4-A5")]
     [Trait("Criteriu", "02.02-C4-A10")]
     [Trait("Criteriu", "02.02-C4-A11")]

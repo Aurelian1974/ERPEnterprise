@@ -93,6 +93,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Planning.IProposalRecipientStore, ProposalRecipientStore>();
         services.AddScoped<Application.Planning.ProposalApprovalNotifier>();
         services.AddTransient<ProposalReminderJob>();
+        services.AddTransient<TaxDeadlineJob>();
         services.AddScoped<Application.Planning.ICashFlowStore, CashFlowStore>();
         services.AddScoped<Application.Planning.CashFlowForecaster>();
         services.AddScoped<Application.Planning.ICashFlowSnapshotStore, CashFlowSnapshotStore>();
