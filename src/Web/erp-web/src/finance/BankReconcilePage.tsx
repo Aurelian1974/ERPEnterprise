@@ -12,6 +12,8 @@ import { isoToRo } from '../partners/partnerModel';
 import { bankApi, bankKeys, filterLines, LineStatus, lineStatusLabel, lineStatusPill, remainder, useBankAccounts, useBankLine, useBankReconciliation, type BankLineDetail,
   type BankReconciliation, type LineFilter } from './bankApi';
 import { formatAmount } from './cashApi';
+import { InvoiceSelect } from './InvoicePicker';
+import { Role } from './settlementApi';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
 
@@ -30,6 +32,7 @@ interface PartDraft {
   readonly counterTreasuryAccountId: number | null;
   readonly note: string;
   readonly paymentOrderId: number | null;
+  readonly settlementRef: string | null;
 }
 
 /**
@@ -244,7 +247,7 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
   const { notify } = useNotifier();
   const [parts, setParts] = useState<PartDraft[]>(() => line.parts.map((p) => ({
     operationTypeId: p.operationTypeId, amount: p.amount, counterTreasuryAccountId: p.counterTreasuryAccountId ?? null, note: p.note ?? '',
-    paymentOrderId: p.paymentOrderId ?? null,
+    paymentOrderId: p.paymentOrderId ?? null, settlementRef: p.settlementRef ?? null,
   })));
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -259,7 +262,7 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
     try {
       await bankApi.explain(line.id, draft.map((p) => ({
         operationTypeId: p.operationTypeId, amount: p.amount.replace(',', '.'), partnerId: typeById.get(p.operationTypeId)?.requiresPartner ? line.partnerId ?? null : null,
-        employeeId: null, settlementRef: null, cashDocumentId: null, counterTreasuryAccountId: p.counterTreasuryAccountId, budgetObligationRef: null,
+        employeeId: null, settlementRef: p.settlementRef, cashDocumentId: null, counterTreasuryAccountId: p.counterTreasuryAccountId, budgetObligationRef: null,
         costCenterId: null, projectId: null, note: p.note.trim() === '' ? null : p.note.trim(), paymentOrderId: p.paymentOrderId, cardSettlementExpectedId: null,
       })), line.rowVersion);
       if (remember && draft.length === 1) {
@@ -294,7 +297,7 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
               <span>{s.description} · {formatAmount(s.amount)}</span>
               {!locked && supplierType !== undefined && s.paymentOrderId != null && (
                 <button type="button" className="btn ghost small" onClick={() => void save([{ operationTypeId: supplierType.id, amount: line.amount,
-                  counterTreasuryAccountId: null, note: '', paymentOrderId: s.paymentOrderId ?? null }])}>{t('bank.accept')}</button>
+                  counterTreasuryAccountId: null, note: '', paymentOrderId: s.paymentOrderId ?? null, settlementRef: null }])}>{t('bank.accept')}</button>
               )}
             </div>
           ))}
@@ -329,7 +332,15 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
                       <option value="">{t('bank.counterAccount')}</option>
                       {data.accounts.filter((a) => a.id !== data.treasuryAccountId).map((a) => <option key={a.id} value={a.id}>{a.code}</option>)}
                     </select>
-                  ) : type?.requiresPartner ? <span className="small">{line.partnerName ?? t('bank.noPartner')}</span> : (
+                  ) : type?.requiresPartner ? (
+                    <>
+                      <span className="small">{line.partnerName ?? t('bank.noPartner')}</span>
+                      {incoming && line.partnerId != null && (
+                        <InvoiceSelect value={p.settlementRef} partnerId={line.partnerId} role={Role.Customer} label={t('order.col.invoice')} disabled={locked}
+                          onChange={(value) => update(index, { settlementRef: value })} />
+                      )}
+                    </>
+                  ) : (
                     <input className="cell-input" value={p.note} disabled={locked} aria-label={t('bank.note')} placeholder={t('bank.note')}
                       onChange={(e) => update(index, { note: e.target.value })} />
                   )}
@@ -347,7 +358,7 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
       {!locked && (
         <div className="row-between">
           <button type="button" className="btn ghost small" disabled={types.length === 0}
-            onClick={() => setParts([...parts, { operationTypeId: types[0]?.id ?? 0, amount: rest, counterTreasuryAccountId: null, note: '', paymentOrderId: null }])}>
+            onClick={() => setParts([...parts, { operationTypeId: types[0]?.id ?? 0, amount: rest, counterTreasuryAccountId: null, note: '', paymentOrderId: null, settlementRef: null }])}>
             {t('bank.newPart')}</button>
           <span className="small">{t('bank.remainder')} <strong className={rest === '0.00' ? 'pos' : 'neg'}>{formatAmount(rest)}</strong></span>
         </div>
@@ -361,7 +372,7 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
         <div className="actions">
           {unknownType !== undefined && (
             <button type="button" className="btn ghost" onClick={() => void save([{ operationTypeId: unknownType.id, amount: line.amount, counterTreasuryAccountId: null,
-              note: t('bank.toClarify'), paymentOrderId: null }])}>{t('bank.toClarifyButton')}</button>
+              note: t('bank.toClarify'), paymentOrderId: null, settlementRef: null }])}>{t('bank.toClarifyButton')}</button>
           )}
           {!incoming && line.matchStatus !== LineStatus.Explained && supplierType !== undefined && line.partnerId != null && (
             <NewOrderButton line={line} typeId={supplierType.id} onDone={onChanged} />

@@ -216,7 +216,7 @@ Planificare (F5.3)
 Decontări
 - [x] `Fin` 1.5 Scadențar: calendar, export Excel, „Trimite în propunere de plată” (06.12.2026: vederea Calendar (luni–duminică, net și număr pe zi); `ExportDueSchedule` → `GET /due-schedule/export` cu partidele scadente și restantele; `BuildPaymentProposal.OpenItemIds` pentru propunerea din partidele alese, cu navigare la propunere)
 - [x] `Fin` 1.6 Alocare: propuneri pe combinații de facturi (cel mult 5) (06.12.2026: butonul „Propune combinații” în ecranul Alocare; `proposeCombinations` pe subunități întregi, cea mai scurtă combinație exactă, aceeași monedă, fără litigii, o factură într-o singură propunere)
-- [ ] `Fin` 1.7 Potrivirea liniilor de extras pe facturi și validarea automată (`AutoValidateLevel = 2`; F2-A21)
+- [x] `Fin` 1.7 Potrivirea liniilor de extras pe facturi și validarea automată (`AutoValidateLevel = 2`; F2-A21) (06.12.2026: pasul 4 în `fin.usp_BankMatching_Run` — încasarea unui client identificat, factura cu restul egal cu suma și numărul în detalii sau singura factură eligibilă, `OI:<id>` pe partea `INC-CLIENT`; `BankMatchingEngine` validează sursa Factură numai la nivelul 2; alegerea facturii pe părțile liniei în Extras de cont, care păstrează acum și `settlementRef`; testul de integrare F2-A21 scris, **neexecutat** — fără Docker)
 - [ ] `Fin` 1.8 Potrivirea încasării unui efect comercial din extras; borderoul de depunere
 - [ ] `Fin` 1.9 Compensări: modificarea liniilor ciornei din ecran
 
@@ -277,6 +277,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - P1.4: prognoza nu se păstrează pe partener în instantaneu (`CashFlowSnapshotLine` are categorie, nu partener), deci detalierea pe client/furnizor arată realizatul din celulă, grupat pe parteneri, nu prognoza pe partener; linia de extras duce la ecranul contului bancar (nu există pagină per linie).
 - P1.5: „Trimite în propunere de plată” cere dreptul `Fin.PaymentProposal.Create` și creează o ciornă cu data plății azi și scadența până la cea mai îndepărtată partidă aleasă; partidele deja cuprinse în altă propunere sunt refuzate cu mesaj, nu ignorate în tăcere. Exportul parcurge zilele cu partide (cel mult 93 de zile × 2 roluri).
 - P1.6: propunerile pe combinații se calculează în browser (fără endpoint nou), pe cele mai vechi 40 de debite, ca numărul de combinații să rămână marginit; se propun numai potriviri exacte, restul rămâne pe FIFO sau manual.
+- P1.7: pasul 4 propune numai încasări (sumă pozitivă) și numai potriviri exacte; plățile către furnizori fără OP nu se explică automat niciodată (F2 4.3); factura deja propusă pe altă linie nevalidată nu e candidată; numerele de factură sub 3 caractere nu se caută în detalii. Procedura SQL nouă nu s-a putut rula pe un SQL Server (Docker oprit), deci rămâne de verificat cu `./build/test-sql.ps1 -Project Finance`.
 - Testele SQL de integrare nu rulează (Docker oprit pe această mașină); se raportează ca neverificate, nu ca trecute.
 
 ### 12.4 Nivel B · Vânzări

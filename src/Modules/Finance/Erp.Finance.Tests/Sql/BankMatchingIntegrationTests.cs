@@ -2,9 +2,12 @@ using System.Diagnostics;
 using Dapper;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Bank;
+using Erp.Finance.Application.Settlement;
+using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Domain.Bank;
 using Erp.Finance.Tests.Bank;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Finance.Tests.Sql;
 
@@ -262,6 +265,29 @@ public sealed class BankMatchingIntegrationTests : BankTestBase, IClassFixture<F
         Assert.Equal(order.Id, Assert.Single(screen.UnconfirmedOrders).Id);
         Assert.Equal(("9250.00", "-3000.00", "6250.00"), (screen.StatementBalance, screen.UnconfirmedAmount, screen.BookBalance));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F2-A21")]
+    public async Task An_incoming_payment_matched_exactly_on_an_open_invoice_is_validated_automatically_and_a_partial_one_stays_unmatched()
+    {
+        var (account, iban) = await NewBank();
+        var (partner, _, partnerIban) = await Partner();
+        var number = $"FV-{Random.Shared.Next(100_000, 999_999)}";
+        var exact = await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(NewInvoice(partner, number, 1190m), Ct));
+        await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(NewInvoice(partner, $"FV-{Random.Shared.Next(100_000, 999_999)}", 500m), Ct));
+
+        var lines = await ImportAndMatch(account, iban, 1_000m,
+            new TestEntry(Day, 1190m, Unique("I1"), "Client", partnerIban, $"Plata {number}"),
+            new TestEntry(Day, 300m, Unique("I2"), "Client", partnerIban, "avans partial"));
+
+        Assert.Equal((BankLineMatchStatus.Validated, partner), (lines[0].MatchStatus, lines[0].PartnerId));
+        Assert.Equal(0m, await Query<decimal>("SELECT OpenAmount FROM fin.OpenItem WHERE Id = @Id", new { Id = exact }));
+        Assert.Equal(BankLineMatchStatus.Unmatched, lines[1].MatchStatus);
+    }
+
+    private static FacturaEmisa NewInvoice(int partner, string number, decimal total) =>
+        new(Random.Shared.NextInt64(1_000_000_000, 9_000_000_000), partner, number, Day, Day, "RON", 1m, total, total, 0, 0, false, false, null, false,
+            [new InvoiceDueDate(Day.AddDays(30), total)], null, null, EInvoiceStatus.Accepted, null);
 
     [Fact]
     public async Task With_auto_validation_off_matched_lines_stay_explained()

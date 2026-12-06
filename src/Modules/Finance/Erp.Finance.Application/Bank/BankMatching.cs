@@ -90,7 +90,7 @@ public interface IBankMatchingStore
 
 /// <summary>
 /// Potrivirea automata (F2 4.3) si validarea automata dupa Fin.Bank.AutoValidateLevel: de la nivelul 1 se valideaza confirmarile de OP,
-/// perechile interne, decontarile de card si liniile explicate de reguli cu validare automata; nu se valideaza automat liniile unui extras cu
+/// perechile interne, decontarile de card si liniile explicate de reguli cu validare automata; de la nivelul 2, si incasarile potrivite exact pe factura; nu se valideaza automat liniile unui extras cu
 /// gol neacceptat sau dintr-o perioada inchisa (raman Explicate). Platile catre parteneri fara OP nu se explica automat niciodata.
 /// </summary>
 public sealed class BankMatchingEngine(IBankMatchingStore store, BankLineValidation validation, IFinanceSettings settings, IPeriodLock periods,
@@ -106,7 +106,8 @@ public sealed class BankMatchingEngine(IBankMatchingStore store, BankLineValidat
         {
             var closed = new Dictionary<DateOnly, bool>();
             foreach (var line in run.Matched.Where(m => m.ContinuityStatus != ContinuityStatus.Gap
-                         && (m.Source is BankMatchSource.PaymentOrder or BankMatchSource.Transit or BankMatchSource.Card || m.AutoValidate)))
+                         && (m.Source is BankMatchSource.PaymentOrder or BankMatchSource.Transit or BankMatchSource.Card
+                             || (m.Source == BankMatchSource.Invoice ? level >= 2 : m.AutoValidate))))
             {
                 if (!closed.TryGetValue(line.BookingDate, out var isClosed))
                 {

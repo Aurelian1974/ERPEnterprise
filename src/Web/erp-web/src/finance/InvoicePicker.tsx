@@ -51,3 +51,25 @@ export function InvoicePicker<T extends FieldValues>({ control, name, partnerId,
     />
   );
 }
+
+/** Alegerea facturii fara formular (partile unei linii de extras, F2 4.4): aceeasi lista si aceeasi valoare „OI:id” ca InvoicePicker. */
+export function InvoiceSelect({ value, onChange, partnerId, role, label, disabled }: {
+  readonly value: string | null;
+  readonly onChange: (value: string | null) => void;
+  readonly partnerId: number;
+  readonly role: number;
+  readonly label: string;
+  readonly disabled?: boolean;
+}) {
+  const items = useOpenItems(partnerId, true, role);
+  const choices = invoiceChoices(items.data ?? [], role);
+  const current = value ?? '';
+  const known = current === '' || choices.some((c) => `OI:${c.openItemId}` === current);
+  return (
+    <select className="cell-input" aria-label={label} value={current} disabled={disabled} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}>
+      <option value="">{t('invoice.fifo')}</option>
+      {!known && <option value={current}>{current}</option>}
+      {choices.map((c) => <option key={c.openItemId} value={`OI:${c.openItemId}`}>{invoiceText(c)}</option>)}
+    </select>
+  );
+}

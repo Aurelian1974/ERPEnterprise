@@ -10,8 +10,9 @@ BEGIN
     -- memorat in core.PartnerBankAccount, apoi CUI-ul gasit in detalii), apoi, in ordine, se opreste la prima potrivire sigura:
     -- 1 OP validat si neconfirmat (EndToEndId identic; sau IBAN + suma identice in ±5 zile de la data ceruta, unic in ambele sensuri);
     -- 2 pereche interna (depunere / ridicare de numerar din casa; virament intern cu partea din celalalt cont; suma identica, ±3 zile);
-    -- 3 decontare de card (IBAN-ul procesatorului, brutul asteptat minus comisionul in toleranta); 5 regula clientului (prima, dupa prioritate);
-    -- 6 propuneri pentru partenerul identificat (OP-urile lui neconfirmate). Pasii 3a si 4 (efecte, facturi) vin cu F3. Intoarce liniile
+    -- 3 decontare de card (IBAN-ul procesatorului, brutul asteptat minus comisionul in toleranta); 4 factura deschisa a clientului identificat (incasari:
+    -- numarul facturii apare in detalii si restul de plata = suma, sau singura factura deschisa cu acel rest; o factura intr-o singura linie); 5 regula
+    -- clientului (prima, dupa prioritate); 6 propuneri pentru partenerul identificat (OP-urile lui neconfirmate). Pasul 3a (efecte) vine cu 1.8. Intoarce liniile
     -- explicate (sursa, daca regula cere validare automata, versiunea, data, continuitatea), pentru validarea automata facuta de handler.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -122,6 +123,36 @@ BEGIN
     INSERT INTO @Parts (LineId, PartNumber, TypeId, Amount)
     SELECT c.LineId, 2, t.Id, c.Net - c.Gross FROM @Card AS c JOIN fin.TreasuryOperationType AS t ON t.Code = N'BANK-COMISION' WHERE c.Gross > c.Net;
     INSERT INTO @Matched (LineId, Source, AutoValidate) SELECT LineId, 4, 0 FROM @Card;
+
+    -- Pasul 4: factura deschisa a clientului identificat, pentru incasari. Facturile eligibile: de client, deschise, fara litigiu, in moneda contului si
+    -- nepropuse deja pe alta linie nevalidata; potrivire sigura = restul egal cu suma si numarul facturii in detalii, sau o singura factura eligibila.
+    -- Valoarea de decontare a partii este OI:<id partida> (F3 4.2); potrivirea partiala ramane Nepotrivita (pasul 6 nu propune facturi).
+    DECLARE @Elig TABLE (LineId bigint, OpenItemId bigint, OpenAmount decimal(19,2), ByNumber bit, PRIMARY KEY (LineId, OpenItemId));
+    INSERT INTO @Elig (LineId, OpenItemId, OpenAmount, ByNumber)
+    SELECT k.Id, o.Id, o.OpenAmount,
+           CAST(CASE WHEN LEN(o.DocumentNo) >= 3 AND CHARINDEX(o.DocumentNo COLLATE Latin1_General_100_CI_AI_SC_UTF8, l.RemittanceSearch) > 0 THEN 1 ELSE 0 END AS bit)
+    FROM @Lines AS k
+    JOIN fin.BankStatementLine AS l ON l.Id = k.Id
+    JOIN fin.TreasuryAccount AS a ON a.Id = k.AccountId
+    JOIN fin.OpenItem AS o ON o.CompanyId = @CompanyId AND o.PartnerId = k.PartnerId AND o.Role = 1 AND o.Kind IN (1, 3, 4) AND o.OpenAmount > 0
+         AND o.IsDisputed = 0 AND o.CurrencyCode = a.CurrencyCode
+    WHERE k.Amount > 0 AND k.PartnerId IS NOT NULL AND k.Id NOT IN (SELECT LineId FROM @Matched)
+      AND NOT EXISTS (SELECT 1 FROM fin.BankStatementLinePart AS x JOIN fin.BankStatementLine AS xl ON xl.Id = x.BankStatementLineId
+                      WHERE xl.Id <> k.Id AND xl.MatchStatus IN (2, 3)
+                        AND N',' + x.SettlementRef + N',' LIKE N'%,OI:' + CAST(o.Id AS nvarchar(20)) + N',%');
+    DECLARE @Inv TABLE (LineId bigint PRIMARY KEY, OpenItemId bigint);
+    INSERT INTO @Inv (LineId, OpenItemId)
+    SELECT c.LineId, c.OpenItemId
+    FROM (SELECT e.LineId, e.OpenItemId,
+                 COUNT(*) OVER (PARTITION BY e.LineId) AS ForLine, COUNT(*) OVER (PARTITION BY e.OpenItemId) AS ForItem
+          FROM @Elig AS e JOIN @Lines AS k ON k.Id = e.LineId
+          WHERE e.OpenAmount = k.Amount
+            AND (e.ByNumber = 1 OR (SELECT COUNT(*) FROM @Elig AS e2 WHERE e2.LineId = e.LineId) = 1)) AS c
+    WHERE c.ForLine = 1 AND c.ForItem = 1;
+    INSERT INTO @Parts (LineId, PartNumber, TypeId, Amount, PartnerId, SettlementRef)
+    SELECT i.LineId, 1, t.Id, k.Amount, k.PartnerId, CONCAT(N'OI:', i.OpenItemId)
+    FROM @Inv AS i JOIN @Lines AS k ON k.Id = i.LineId JOIN fin.TreasuryOperationType AS t ON t.Code = N'INC-CLIENT';
+    INSERT INTO @Matched (LineId, Source, AutoValidate) SELECT LineId, 2, 1 FROM @Inv;
 
     -- Pasul 5: prima regula a clientului (prioritate), cu tipul potrivit sensului liniei; fara plati catre parteneri (cer OP).
     DECLARE @Rule TABLE (LineId bigint PRIMARY KEY, RuleId int);
