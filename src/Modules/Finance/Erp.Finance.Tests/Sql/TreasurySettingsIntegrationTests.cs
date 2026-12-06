@@ -16,7 +16,7 @@ public sealed class TreasurySettingsIntegrationTests : FinanceTestBase, IClassFi
 {
     public TreasurySettingsIntegrationTests(FinanceDatabase database) : base(database)
     {
-        Permissions.UnionWith([FinancePermissions.TreasuryConfigure, FinancePermissions.CashLimitManage]);
+        Permissions.UnionWith([FinancePermissions.TreasuryConfigure, FinancePermissions.CashLimitManage, FinancePermissions.CashFlowView]);
     }
 
     [Fact]

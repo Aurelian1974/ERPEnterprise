@@ -141,7 +141,7 @@ public sealed class CashFlowIntegrationTests : BankTestBase, IClassFixture<Finan
         var documents = await Run(new GetCashFlowActualDocuments(id, comparison.Periods[0].Start, row.CategoryId));
         Assert.Equal(documents.TotalRon, Money(documents.Partners.Sum(g => Amount(g.TotalRon))));
         Assert.All(documents.Partners, g => Assert.Equal(Money(g.Documents.Sum(d => Amount(d.AmountRon))), g.TotalRon));
-        var foreign = await Assert.ThrowsAsync<ErpException>(() => Run(new GetCashFlowActualDocuments(id, comparison.Periods[0].Start.AddDays(1))));
+        var foreign = await Assert.ThrowsAsync<ErpException>(() => Run(new GetCashFlowActualDocuments(id, comparison.Periods[0].Start.AddDays(-1))));
         Assert.Equal("FIN_CASHFLOW_PERIOD_NOT_FOUND", foreign.Code);
         await Run(new SaveCashFlowAlertRules([]));
     }
