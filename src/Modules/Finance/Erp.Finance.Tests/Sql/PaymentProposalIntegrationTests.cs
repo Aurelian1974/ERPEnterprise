@@ -121,6 +121,47 @@ public sealed class PaymentProposalIntegrationTests : BankTestBase, IClassFixtur
         _ = small;
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-F5-4.2")]
+    public async Task Approvers_are_notified_per_level_reminded_after_a_day_and_the_administrator_is_alerted_when_nobody_can_approve()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var (account, _) = await NewBank("RON", Company);
+        var (author, chief, financial, admin) = (await NewUser("autor"), await NewUser("sef", "CONTABIL_SEF"), await NewUser("df", "DIRECTOR_FINANCIAR"), await NewUser("adm", "ADMIN"));
+        await As(author, new SavePaymentApprovalRules([new ApprovalRuleInput(1, "0", 1, await RoleId("CONTABIL_SEF")), new ApprovalRuleInput(2, "50000", 1, await RoleId("DIRECTOR_FINANCIAR"))]));
+
+        var supplier = await Supplier();
+        await Invoice(supplier, 60_000m, today.AddDays(-2));
+        var proposal = await As(author, new BuildPaymentProposal("Notificari", today, today, account, [supplier]));
+        var submitted = await As(author, new SubmitPaymentProposal(proposal.Id, (await As(author, new GetPaymentProposal(proposal.Id))).RowVersion));
+
+        // La trimitere sunt anuntati aprobatorii nivelului 1, nu autorul si nu cei ai nivelului 2.
+        Assert.Equal((1, 0, 0), (await Pending(chief, proposal.Id), await Pending(financial, proposal.Id), await Pending(author, proposal.Id)));
+
+        // Reamintirea vine dupa 24 de ore fara decizie, o singura data, si numai nivelului care asteapta (deciziile sunt imutabile: se intarzie trimiterea).
+        Assert.Equal(0, await As(chief, new RemindPaymentProposalApprovers()));
+        await Execute("UPDATE fin.PaymentProposal SET SubmittedAt = DATEADD(HOUR, -25, SubmittedAt) WHERE Id = @Id", new { Id = proposal.Id });
+        Assert.True(await As(chief, new RemindPaymentProposalApprovers()) >= 1);
+        Assert.Equal((2, 0), (await Pending(chief, proposal.Id), await Pending(financial, proposal.Id)));
+        await As(chief, new RemindPaymentProposalApprovers());
+        Assert.Equal(2, await Pending(chief, proposal.Id));
+
+        // Dupa nivelul 1 sunt anuntati aprobatorii nivelului 2; seful nu mai primeste nimic.
+        var first = await As(chief, Decide(proposal.Id, (await As(author, new GetPaymentProposal(proposal.Id))).RowVersion));
+        Assert.Equal((2, 1), (await Pending(chief, proposal.Id), await Pending(financial, proposal.Id)));
+
+        // Rolul din regula nu are niciun utilizator: Administratorul primeste alerta, o singura data pe nivel si trimitere.
+        await As(financial, new DecidePaymentProposal(proposal.Id, ApprovalDecision.Return, "Refacere", null, first.RowVersion));
+        var empty = await Query<int>("INSERT INTO core.Role (Code, Name, IsSystem, CreatedBy) OUTPUT inserted.Id VALUES (@Code, N'Rol fara utilizatori', 0, 1)", new { Code = Unique("VID") });
+        await As(author, new SavePaymentApprovalRules([new ApprovalRuleInput(1, "0", 1, empty)]));
+        await As(author, new SubmitPaymentProposal(proposal.Id, (await As(author, new GetPaymentProposal(proposal.Id))).RowVersion));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Notification WHERE UserId = @User AND TypeCode = 'Fin.PaymentProposalNoApprover' AND EntityId = @Id",
+            new { User = admin, Id = proposal.Id }));
+    }
+
+    private Task<int> Pending(int user, int proposalId) => Query<int>(
+        "SELECT COUNT(*) FROM core.Notification WHERE UserId = @User AND TypeCode = 'Fin.PaymentProposalPending' AND EntityId = @Id", new { User = user, Id = proposalId });
+
     private static DecidePaymentProposal Decide(int id, byte[] version) => new(id, ApprovalDecision.Approve, null, null, version);
 
     private static async Task<ErpException> Refused(Func<Task> action) => await Assert.ThrowsAsync<ErpException>(action);

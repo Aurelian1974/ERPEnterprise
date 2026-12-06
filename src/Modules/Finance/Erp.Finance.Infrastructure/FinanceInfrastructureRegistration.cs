@@ -90,6 +90,9 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Fx.IFxTreasuryStore, FxTreasuryStore>();
         services.AddScoped<Application.Fx.IFxReportStore, FxReportStore>();
         services.AddScoped<Application.Planning.IPaymentProposalStore, PaymentProposalStore>();
+        services.AddScoped<Application.Planning.IProposalRecipientStore, ProposalRecipientStore>();
+        services.AddScoped<Application.Planning.ProposalApprovalNotifier>();
+        services.AddTransient<ProposalReminderJob>();
         services.AddScoped<Application.Planning.ICashFlowStore, CashFlowStore>();
         services.AddScoped<Application.Planning.CashFlowForecaster>();
         services.AddScoped<Application.Planning.ICashFlowSnapshotStore, CashFlowSnapshotStore>();

@@ -349,7 +349,7 @@ internal sealed class DeletePaymentProposalHandler(IPaymentProposalStore store, 
 [Audited("Fin.PaymentProposal.Submit")]
 public sealed record SubmitPaymentProposal(int Id, byte[] RowVersion) : ICommand<FinanceSaved>;
 
-internal sealed class SubmitPaymentProposalHandler(IPaymentProposalStore store, ICurrentContext context, IAuditScope audit)
+internal sealed class SubmitPaymentProposalHandler(IPaymentProposalStore store, ProposalApprovalNotifier approvers, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SubmitPaymentProposal, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(SubmitPaymentProposal request, CancellationToken cancellationToken)
@@ -359,6 +359,7 @@ internal sealed class SubmitPaymentProposalHandler(IPaymentProposalStore store, 
         var level = ProposalRules.RequiredLevel(rules, Money.ParseOptional(current.TotalAmountRon) ?? 0, Money.ParseOptional(current.MaxLineRon) ?? 0);
         var version = await store.TransitionAsync(context.CompanyId, request.Id, 1, level, null, request.RowVersion, context.UserId, cancellationToken)
             .ConfigureAwait(false);
+        await approvers.NotifyAsync(request.Id, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.PaymentProposal", request.Id, new { current.Number, RequiredLevel = level, current.TotalAmountRon });
         return new FinanceSaved(request.Id, version!);
     }
@@ -408,7 +409,7 @@ internal sealed class DecidePaymentProposalValidator : AbstractValidator<DecideP
     }
 }
 
-internal sealed class DecidePaymentProposalHandler(IPaymentProposalStore store, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+internal sealed class DecidePaymentProposalHandler(IPaymentProposalStore store, IOutbox outbox, ProposalApprovalNotifier approvers, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<DecidePaymentProposal, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(DecidePaymentProposal request, CancellationToken cancellationToken)
@@ -421,6 +422,12 @@ internal sealed class DecidePaymentProposalHandler(IPaymentProposalStore store, 
             await outbox.EnqueueAsync(new Contracts.Planning.PropunerePlataAprobata(p.Id, p.Number, p.PlannedPaymentDate, Money.ParseOptional(p.TotalAmountRon) ?? 0,
                 p.Lines.Count(l => l.LineStatus == ProposalLineStatus.Proposed), context.UserId) { CompanyId = context.CompanyId }, cancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        else if (status == ProposalStatus.InApproval)
+        {
+            // Aprobat un nivel, mai sunt altele: se anunta aprobatorii nivelului urmator.
+            await approvers.NotifyAsync(request.Id, cancellationToken).ConfigureAwait(false);
         }
 
         audit.Describe("Fin.PaymentProposal", request.Id, new { request.Decision, request.Comment, request.RejectedLineIds, Status = status });

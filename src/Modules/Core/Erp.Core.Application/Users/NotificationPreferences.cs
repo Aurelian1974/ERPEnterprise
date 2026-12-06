@@ -40,6 +40,8 @@ public static class NotificationTypes
     public const string PostingFailed = "Fin.PostingFailed";
     public const string CashFlowAlert = "Fin.CashFlowAlert";
     public const string CashDayLeftOpen = "Fin.CashDayLeftOpen";
+    public const string PaymentProposalPending = "Fin.PaymentProposalPending";
+    public const string PaymentProposalNoApprover = "Fin.PaymentProposalNoApprover";
     public const string ReservationTakenOver = "Sales.ReservationTakenOver";
     public const string OrderCovered = "Sales.OrderCovered";
     public const string ReservationExpiring = "Sales.ReservationExpiring";
@@ -58,6 +60,8 @@ public static class NotificationTypes
         Normal(PostingFailed, "Finance"),
         Normal(CashFlowAlert, "Finance"),
         Normal(CashDayLeftOpen, "Finance"),
+        Normal(PaymentProposalPending, "Finance"),
+        Normal(PaymentProposalNoApprover, "Finance"),
         Normal(ReservationTakenOver, "Sales"),
         Normal(OrderCovered, "Sales"),
         Normal(ReservationExpiring, "Sales"),
