@@ -56,6 +56,13 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
         return new ForecastSettings(mode is 2 ? (byte)2 : (byte)1, sample is >= 0 and <= 1000 ? sample.Value : 5, months is >= 1 and <= 60 ? months.Value : 12);
     }
 
+    public async Task<bool> AutoSnapshotAsync(int companyId, CancellationToken ct) =>
+        !string.Equals(await session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = "Fin.Forecast.AutoSnapshot" }, ct))
+            .ConfigureAwait(false), "false", StringComparison.OrdinalIgnoreCase);
+
+    public Task SaveSettingAsync(int companyId, string code, string value, int userId, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fin.usp_CompanySetting_Save", new { CompanyId = companyId, Code = code, Value = value, UserId = userId }, ct));
+
     public Task<int> RecalculateBehaviorAsync(int companyId, DateOnly asOf, int historyMonths, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(Command("fin.usp_PartnerPaymentBehavior_Recalculate", new
         {

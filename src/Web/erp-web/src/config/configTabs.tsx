@@ -8,6 +8,7 @@ import { AuditTab } from '../audit/AuditTab';
 import { DimensionsTab } from '../dimensions/DimensionsTab';
 import { FxSettingsTab } from '../finance/FxSettingsTab';
 import { OpeningBalancesTab } from '../finance/OpeningBalancesTab';
+import { AlertRulesSection, CashFlowCategoriesSection, DelayBucketsSection, ForecastSettingsSection } from '../finance/CashFlowSettingsSections';
 import { PaymentApprovalRulesTab } from '../finance/PaymentApprovalRulesTab';
 import { ReferenceRatesTab } from '../finance/ReferenceRatesTab';
 import { TreasurySettingsTab } from '../finance/TreasurySettingsTab';
@@ -40,6 +41,26 @@ import { SeriesTab } from './SeriesTab';
 import { SettingsTab } from './SettingsTab';
 
 /** Familiile din Administrare › Configurare (02.01, 11.1), in ordinea din meniul ecranului. */
+/** Tab-ul Planificare: sectiunile apar dupa dreptul utilizatorului (reguli = Fin.PaymentApprovalRule.Manage, prognoza = Fin.CashFlow.View, salvare = Fin.CashFlow.Plan). */
+function PlanningSettings({ user }: { readonly user: CurrentUser }) {
+  const canRules = user.permissions.includes('Fin.PaymentApprovalRule.Manage');
+  const canView = user.permissions.includes('Fin.CashFlow.View');
+  const canPlan = user.permissions.includes('Fin.CashFlow.Plan');
+  return (
+    <>
+      {canRules && <PaymentApprovalRulesTab canSave={canRules} />}
+      {canView && (
+        <>
+          <DelayBucketsSection canSave={canPlan} />
+          <CashFlowCategoriesSection />
+          <AlertRulesSection canSave={canPlan} />
+          <ForecastSettingsSection canSave={canPlan} />
+        </>
+      )}
+    </>
+  );
+}
+
 export const CONFIG_FAMILIES = ['documents', 'nomenclature', 'security', 'finance', 'sales', 'inventory', 'purchasing', 'system'] as const;
 export type ConfigFamily = (typeof CONFIG_FAMILIES)[number];
 
@@ -89,9 +110,9 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
   { slug: 'finante-rate-referinta', family: 'finance', icon: Percent, label: 'config.tab.referenceRates', allowed: (u) => finance(u, 'Fin.Treasury.Configure'), render: () => <ReferenceRatesTab /> },
   { slug: 'finante-valuta', family: 'finance', icon: Euro, label: 'config.tab.fx', allowed: (u) => finance(u, 'Fin.Fx.Settings', 'Fin.Fx.View'),
     render: (u) => <FxSettingsTab canSave={u.permissions.includes('Fin.Fx.Settings')} /> },
-  // F5: regulile de aprobare a platilor (cf-09); categoriile de cash-flow (cf-10) si alertele (cf-11) se adauga in acelasi tab.
-  { slug: 'finante-planificare', family: 'finance', icon: CalendarDays, label: 'config.tab.planning', allowed: (u) => finance(u, 'Fin.PaymentApprovalRule.Manage'),
-    render: (u) => <PaymentApprovalRulesTab canSave={u.permissions.includes('Fin.PaymentApprovalRule.Manage')} /> },
+  // F5: regulile de aprobare a platilor (cf-09), intervalele de intarziere si categoriile de cash-flow (cf-10), alertele (cf-11) si setarile Fin.Forecast.*.
+  { slug: 'finante-planificare', family: 'finance', icon: CalendarDays, label: 'config.tab.planning',
+    allowed: (u) => finance(u, 'Fin.PaymentApprovalRule.Manage', 'Fin.CashFlow.View'), render: (u) => <PlanningSettings user={u} /> },
   { slug: 'finante-solduri-initiale', family: 'finance', icon: Scale, label: 'config.tab.openingBalances', allowed: (u) => finance(u, 'Fin.OpeningBalance.Import'), render: () => <OpeningBalancesTab /> },
 
   // Vanzari (02.03, V1 3.8, 3.9): grupul apare doar cu modulul licentiat.

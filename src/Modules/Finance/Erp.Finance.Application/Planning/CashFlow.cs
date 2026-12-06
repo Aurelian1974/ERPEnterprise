@@ -1,3 +1,4 @@
+using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Domain;
@@ -67,6 +68,11 @@ public interface ICashFlowStore
     Task<IReadOnlyList<CashFlowCategoryDto>> CategoriesAsync(CancellationToken ct);
 
     Task<ForecastSettings> SettingsAsync(int companyId, CancellationToken ct);
+
+    /// <summary>Fin.Forecast.AutoSnapshot: implicit pornit (F5 3.6).</summary>
+    Task<bool> AutoSnapshotAsync(int companyId, CancellationToken ct);
+
+    Task SaveSettingAsync(int companyId, string code, string value, int userId, CancellationToken ct);
 
     Task<int> RecalculateBehaviorAsync(int companyId, DateOnly asOf, int historyMonths, int userId, CancellationToken ct);
 
@@ -398,6 +404,61 @@ internal sealed class RecalculatePaymentBehaviorHandler(ICashFlowStore store, IC
         var settings = await store.SettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
         return await store.RecalculateBehaviorAsync(context.CompanyId, BusinessDay.Today(time), settings.HistoryMonths, context.UserId, cancellationToken)
             .ConfigureAwait(false);
+    }
+}
+
+// ---------- Setarile prognozei ----------
+
+/// <summary>Setarile Fin.Forecast.* afisate in Configurare › Finante › Planificare (cf-10, cf-11).</summary>
+public sealed record ForecastSettingsDto(byte CollectionMode, int MinSampleInvoices, int HistoryMonths, bool AutoSnapshot);
+
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.CashFlowView)]
+public sealed record GetForecastSettings : IQuery<ForecastSettingsDto>;
+
+internal sealed class GetForecastSettingsHandler(ICashFlowStore store, ICurrentContext context) : IQueryHandler<GetForecastSettings, ForecastSettingsDto>
+{
+    public async Task<ForecastSettingsDto> Handle(GetForecastSettings request, CancellationToken cancellationToken)
+    {
+        var settings = await store.SettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        return new ForecastSettingsDto(settings.CollectionMode, settings.MinSampleInvoices, settings.HistoryMonths,
+            await store.AutoSnapshotAsync(context.CompanyId, cancellationToken).ConfigureAwait(false));
+    }
+}
+
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.CashFlowPlan)]
+[Audited("Fin.Forecast.Settings")]
+public sealed record SaveForecastSettings(byte CollectionMode, int MinSampleInvoices, int HistoryMonths, bool AutoSnapshot) : ICommand<ForecastSettingsDto>;
+
+internal sealed class SaveForecastSettingsValidator : AbstractValidator<SaveForecastSettings>
+{
+    public SaveForecastSettingsValidator()
+    {
+        RuleFor(x => x.CollectionMode).InclusiveBetween((byte)1, (byte)2).WithMessage("Modul de încasare este 1 (pe intervale) sau 2 (la scadență).");
+        RuleFor(x => x.MinSampleInvoices).InclusiveBetween(0, 1000);
+        RuleFor(x => x.HistoryMonths).InclusiveBetween(1, 60);
+    }
+}
+
+internal sealed class SaveForecastSettingsHandler(ICashFlowStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveForecastSettings, ForecastSettingsDto>
+{
+    public async Task<ForecastSettingsDto> Handle(SaveForecastSettings request, CancellationToken cancellationToken)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["Fin.Forecast.CollectionMode"] = request.CollectionMode.ToString(CultureInfo.InvariantCulture),
+            ["Fin.Forecast.MinSampleInvoices"] = request.MinSampleInvoices.ToString(CultureInfo.InvariantCulture),
+            ["Fin.Forecast.HistoryMonths"] = request.HistoryMonths.ToString(CultureInfo.InvariantCulture),
+            ["Fin.Forecast.AutoSnapshot"] = request.AutoSnapshot ? "true" : "false",
+        };
+        foreach (var (code, value) in values)
+        {
+            await store.SaveSettingAsync(context.CompanyId, code, value, context.UserId, cancellationToken).ConfigureAwait(false);
+        }
+
+        audit.Describe("Fin.Forecast.Settings", context.CompanyId, values);
+        return new ForecastSettingsDto(request.CollectionMode, request.MinSampleInvoices, request.HistoryMonths, request.AutoSnapshot);
     }
 }
 

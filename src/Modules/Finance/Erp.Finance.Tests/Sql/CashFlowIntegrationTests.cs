@@ -98,6 +98,19 @@ public sealed class CashFlowIntegrationTests : BankTestBase, IClassFixture<Finan
     }
 
     [Fact]
+    public async Task Forecast_settings_have_defaults_validate_their_range_and_are_read_back_after_saving()
+    {
+        var defaults = await Run(new GetForecastSettings());
+        Assert.Equal(new ForecastSettingsDto(1, 5, 12, true), defaults);
+        await Assert.ThrowsAnyAsync<ErpException>(() => Run(new SaveForecastSettings(3, 5, 12, true)));
+        await Assert.ThrowsAnyAsync<ErpException>(() => Run(new SaveForecastSettings(1, 5, 61, true)));
+
+        await Run(new SaveForecastSettings(2, 3, 6, false));
+        Assert.Equal(new ForecastSettingsDto(2, 3, 6, false), await Run(new GetForecastSettings()));
+        await Run(new SaveForecastSettings(defaults.CollectionMode, defaults.MinSampleInvoices, defaults.HistoryMonths, defaults.AutoSnapshot));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-F5-A12")]
     public async Task An_alert_is_sent_once_a_day_and_a_snapshot_is_compared_with_actuals_by_week()
     {

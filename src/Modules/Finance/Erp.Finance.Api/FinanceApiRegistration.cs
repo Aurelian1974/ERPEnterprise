@@ -338,6 +338,10 @@ public static class FinanceApiRegistration
             .WithName("GetPaymentDelayBuckets").Produces<IReadOnlyList<DelayBucketDto>>().Problems();
         finance.MapPut("/cash-flow/delay-buckets", (SavePaymentDelayBuckets body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SavePaymentDelayBuckets").Produces<IReadOnlyList<DelayBucketDto>>().Problems();
+        finance.MapGet("/cash-flow/settings", (ISender sender, CancellationToken ct) => sender.Send(new GetForecastSettings(), ct))
+            .WithName("GetForecastSettings").Produces<ForecastSettingsDto>().Problems();
+        finance.MapPut("/cash-flow/settings", (SaveForecastSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveForecastSettings").Produces<ForecastSettingsDto>().Problems();
         finance.MapPost("/cash-flow/payment-behavior/recalculate", (ISender sender, CancellationToken ct) => sender.Send(new RecalculatePaymentBehavior(), ct))
             .WithName("RecalculatePaymentBehavior").Produces<int>().Problems();
         finance.MapGet("/cash-flow/snapshots", (ISender sender, CancellationToken ct) => sender.Send(new GetCashFlowSnapshots(), ct))
