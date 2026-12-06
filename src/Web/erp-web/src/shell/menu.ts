@@ -88,6 +88,14 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'commercial-papers', label: 'menu.commercialPapers', path: '/finante/decontari/efecte', section: 'menu.settlements', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
       { id: 'balance-confirmations', label: 'menu.balanceConfirmations', path: '/finante/decontari/confirmari', section: 'menu.settlements', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
       { id: 'penalties', label: 'menu.penalties', path: '/finante/decontari/penalitati', section: 'menu.settlements', module: 'Finance', permission: 'Fin.PartnerBalance.View' },
+      {
+        id: 'payment-proposals', label: 'menu.paymentProposals', path: '/finante/planificare/propuneri', section: 'menu.planning', module: 'Finance',
+        permission: 'Fin.PaymentProposal.View',
+      },
+      {
+        id: 'payment-approvals', label: 'menu.paymentApprovals', path: '/finante/planificare/de-aprobat', section: 'menu.planning', module: 'Finance',
+        permission: 'Fin.PaymentProposal.Approve',
+      },
       { id: 'fx-revaluation', label: 'menu.fxRevaluation', path: '/finante/valuta/reevaluare', section: 'menu.fx', module: 'Finance', permission: 'Fin.Fx.View' },
       { id: 'fx-differences', label: 'menu.fxDifferences', path: '/finante/valuta/diferente', section: 'menu.fx', module: 'Finance', permission: 'Fin.Fx.View' },
       { id: 'fx-exposure', label: 'menu.fxExposure', path: '/finante/valuta/pozitie', section: 'menu.fx', module: 'Finance', permission: 'Fin.Fx.View' },
