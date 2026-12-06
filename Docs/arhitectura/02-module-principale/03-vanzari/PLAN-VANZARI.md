@@ -251,3 +251,43 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V7.1 | În ecrane, ținta nouă se pune doar pe agent, iar pragurile și grupele excluse ale schemei se dau doar prin API; drumul documentului se cere după tip și identificator; ecranele nu au fost comparate cu machetele `v7-01…v7-08` | Ecrane minime, funcționale; restul nu schimbă datele |
 | V7.1 | Setările Vânzărilor se creează la prima citire a tabului de rapoarte; calculul de comision folosește ziua 3 când firma nu are încă setări | Aceeași regulă ca la celelalte taburi; eroare 500 găsită de `e2e/sales-reports.spec.ts` |
 | V7.1 | Stornarea parțială a avizului nu e acoperită în testul V7-A9 | Scenariul cere un flux de livrare mai lung decât pasul; de adăugat |
+
+## 7. Rămas de făcut
+
+Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06.12.2026). Un rând se bifează când e livrat, cu pasul în care s-a făcut; motivele amânărilor sunt în secțiunea 6.
+
+### V6 Retururi și storno
+
+- [ ] SGR (V6-A11): garanția de ambalaj pe retur și pe nota de credit
+- [ ] Validarea XML-ului UBL 381 al notei de credit cu validatorul ANAF actual
+- [ ] Ecran pentru RC-MAN (acum doar prin API)
+- [ ] Test e2e pentru fluxul de retur
+
+### V2 Prețuri și discounturi
+
+- [ ] Regulile de discount și excepțiile de preț pe ofertă, proformă și factura fără sursă (acum doar pe comandă)
+- [ ] Discounturile de nivel document aplicate pe documente și prezentarea 3 (V2-A13)
+- [ ] Documentul MP (V2-A14)
+- [ ] Măsurarea timpului din V2-A16 (300 ms) pe un mediu stabil; acum e verificat doar numărul de apeluri
+- [ ] Adăugarea automată a liniei de bonus în marfă pe comandă (cere decizia pe tratamentul fiscal)
+- [ ] Contarea provizionului de rabat (`RebateAccrualEnabled`), după specificarea ei
+
+### V7 Rapoarte
+
+- [ ] Marja definitivă automat la închiderea lunii în Stocuri (cere evenimentul de închidere din Stocuri; acum e comandă manuală)
+- [ ] Rapoartele din catalog: ABC, clienți inactivi, istoricul prețurilor, promoții, order book, livrat nefacturat
+- [ ] Vederile `vw_SalesFact`, `vw_OrderBook`, `vw_OrderLineService`, `vw_CommissionStatement` pentru Raportare și CRM
+- [ ] Trimiterea programată a rapoartelor (parte din V7-A10)
+- [ ] Testul de volum V7-A12 (2 milioane de rânduri)
+- [ ] Importul țintelor din Excel; exportul în alt format decât CSV
+- [ ] Ecrane: ținte pe alte dimensiuni decât agentul; pragurile și grupele excluse ale schemei de comision (acum doar prin API)
+- [ ] Drumul documentului: căutare după numărul documentului (acum după tip și identificator) și drumul pe lot
+- [ ] Compararea ecranelor cu machetele `v7-01…v7-08`
+- [ ] Stornarea parțială a avizului în testul V7-A9
+- [ ] Ajustarea manuală a extrasului de comision (`AdjustmentRon`), după specificarea fluxului
+- [ ] Celelalte tipuri de excepții din V7 3.7 în jurnal, pe măsură ce apar fluxurile lor
+
+### Livrare
+
+- [ ] Kit și tag pentru commiturile `cee82cc`, `7ba54e2`, `f441067` (GIT-06), dacă mai sunt necesare
+- [ ] Kit semnat cu cheile de livrare (kiturile de acum sunt de test)
