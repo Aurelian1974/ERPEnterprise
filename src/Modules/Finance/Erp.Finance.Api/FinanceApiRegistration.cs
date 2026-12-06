@@ -351,6 +351,9 @@ public static class FinanceApiRegistration
         finance.MapGet("/cash-flow/snapshots/{id:int}/vs-actual", (int id, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetCashFlowForecastVsActual(id), ct))
             .WithName("GetCashFlowForecastVsActual").Produces<CashFlowVsActualDto>().Problems();
+        finance.MapGet("/cash-flow/snapshots/{id:int}/vs-actual/documents", (int id, DateOnly periodStart, int? categoryId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetCashFlowActualDocuments(id, periodStart, categoryId), ct))
+            .WithName("GetCashFlowActualDocuments").Produces<CashFlowActualDocumentsDto>().Problems();
         finance.MapGet("/cash-flow/alert-rules", (ISender sender, CancellationToken ct) => sender.Send(new GetCashFlowAlertRules(), ct))
             .WithName("GetCashFlowAlertRules").Produces<IReadOnlyList<CashFlowAlertRuleDto>>().Problems();
         finance.MapPut("/cash-flow/alert-rules", (SaveCashFlowAlertRules body, ISender sender, CancellationToken ct) => sender.Send(body, ct))

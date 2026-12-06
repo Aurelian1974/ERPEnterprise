@@ -12,6 +12,7 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { buildChart, cashFlowKeys, chartBox, firstBreach, FlowDirection, GranularityValue, periodLabel, pointsAttribute, type CashFlowScenario } from './cashFlowApi';
+import { CashFlowVsActual } from './CashFlowVsActual';
 import { useTreasuryAccounts } from './treasuryApi';
 
 type Scenario = 'base' | 'prudent' | 'both';
@@ -39,6 +40,7 @@ export function CashFlowForecastPage() {
   const [scenario, setScenario] = useState<Scenario>('base');
   const [account, setAccount] = useState<number | undefined>();
   const [error, setError] = useState<string | undefined>();
+  const [view, setView] = useState<'forecast' | 'vsActual'>('forecast');
   const prudent = scenario !== 'base';
 
   const forecast = useQuery({
@@ -78,6 +80,11 @@ export function CashFlowForecastPage() {
         {canSnapshot && <div className="actions"><button type="button" className="btn ghost" onClick={() => void snapshot()}>{t('cf.snapshot')}</button></div>}
       </div>
       <ErrorBanner message={error} />
+      <div className="chips-row" role="group" aria-label={t('cf.view')}>
+        <button type="button" className={view === 'forecast' ? 'chip on' : 'chip'} aria-pressed={view === 'forecast'} onClick={() => setView('forecast')}>{t('cf.view.forecast')}</button>
+        <button type="button" className={view === 'vsActual' ? 'chip on' : 'chip'} aria-pressed={view === 'vsActual'} onClick={() => setView('vsActual')}>{t('cf.view.vsActual')}</button>
+      </div>
+      {view === 'vsActual' ? <CashFlowVsActual /> : <>
       <section className="card chips-row" aria-label={t('cf.filters')}>
         <div role="group" aria-label={t('cf.granularity')}>
           {granularities.map((g) => (
@@ -138,6 +145,7 @@ export function CashFlowForecastPage() {
         </>
       )}
       {forecast.isPending && <p className="muted" role="status">{t('app.loading')}</p>}
+      </>}
     </div>
   );
 }

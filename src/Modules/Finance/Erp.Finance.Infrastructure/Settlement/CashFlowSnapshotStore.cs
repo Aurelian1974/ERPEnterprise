@@ -62,6 +62,16 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
             }, ct)).ConfigureAwait(false))
         .Select(a => new ActualRow(DateOnly.FromDateTime(a.Date), a.CategoryId, a.CurrencyCode.Trim(), a.Amount, a.AmountRon)).ToList();
 
+    public async Task<IReadOnlyList<ActualDocumentRow>> ActualDocumentsAsync(int companyId, DateOnly from, DateOnly to, int? categoryId, int? treasuryAccountId,
+        string? currencyCode, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(byte Source, long DocumentId, int? ParentId, string? Reference, DateTime Date, int? PartnerId, string? PartnerName,
+            int AccountId, string AccountCode, string CurrencyCode, decimal Amount, decimal? AmountRon)>(Command("fin.usp_CashFlow_ActualDocuments", new
+        {
+            CompanyId = companyId, From = Day(from), To = Day(to), CategoryId = categoryId, TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode,
+        }, ct)).ConfigureAwait(false))
+        .Select(d => new ActualDocumentRow(d.Source, d.DocumentId, d.ParentId, d.Reference, DateOnly.FromDateTime(d.Date), d.PartnerId, d.PartnerName, d.AccountId, d.AccountCode,
+            d.CurrencyCode.Trim(), d.Amount, d.AmountRon)).ToList();
+
     public async Task<IReadOnlyList<AlertRuleRow>> AlertRulesAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<RuleRow>(Command("fin.usp_CashFlowAlertRule_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(r => new AlertRuleRow(r.Id, r.TreasuryAccountId, r.TreasuryAccountCode, r.MinBalanceRon, r.HorizonDays, r.NotifyRoleId, r.NotifyRoleName,

@@ -211,7 +211,7 @@ Planificare (F5.3)
 - [x] `Fin` 1.1 Ecranele Planificării: f5-01, f5-02, f5-03, f5-04 (06.12.2026: prognoza cu grafic SVG, tabel pe categorii, scenariu prudent, alertă din pragul din `CashFlowAlertRule` și instantaneu manual; sumele planificate cu formular și recurență; rămân exportul Excel, lista instantaneelor și „vs realizat” — vezi 1.4)
 - [x] `Fin` 1.2 Tab-urile Configurare › Finanțe: cf-09, cf-10, cf-11 și setările `Fin.Forecast.*` (06.12.2026: tab-ul Planificare are acum regulile de aprobare, intervalele de întârziere, categoriile (doar citire; nomenclatorul nu are încă endpoint de salvare), alertele de cash-flow și setările `CollectionMode`, `MinSampleInvoices`, `HistoryMonths`, `AutoSnapshot`, prin `GET/PUT /api/finance/cash-flow/settings`)
 - [x] `Fin` 1.3 Categoria de cash-flow pe tipul de operațiune de casă și bancă (06.12.2026: `CashFlowCategoryId` în `OperationTypeDto`/`SaveOperationType` și `fin.usp_TreasuryOperationType_Save` — categoria trebuie să existe, să fie activă și să se potrivească sensului; selectorul în Configurare › Trezorerie › Tipuri de operațiuni)
-- [ ] `Fin` 1.4 Prognoză vs realizat: abaterile până la client, furnizor și document
+- [x] `Fin` 1.4 Prognoză vs realizat: abaterile până la client, furnizor și document (06.12.2026: vederea „Prognoză vs realizat” în ecranul Prognoză cash-flow, cu lista instantaneelor; clic pe o abatere deschide documentele reale ale celulei, grupate pe parteneri, cu link la documentul de casă sau la contul bancar al liniei de extras; `GetCashFlowActualDocuments`, `fin.usp_CashFlow_ActualDocuments`)
 
 Decontări
 - [ ] `Fin` 1.5 Scadențar: calendar, export Excel, „Trimite în propunere de plată”
@@ -274,6 +274,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - P1.1 și P1.2: commit-urile s-au separat pe fișiere, nu pe linii; `ro.ts` și `schema.d.ts` din P1.1 conțin deja textele și tipurile lui P1.2.
 - P1.2: categoriile de cash-flow rămân doar citire (fără endpoint de salvare, deci fără subcategorii noi); `schema.d.ts` s-a completat manual, fiindcă `npm run api` cere Host pornit pe baza de dezvoltare.
 - P1.3: categoria de cash-flow se poate schimba și la tipurile livrate (seed-ul o setează doar când e goală); un tip cu sensul „ambele” acceptă numai categoria „ambele”; `SaveOperationType` păstrează compatibilitatea cu parametrul `CashFlowCategoryId` opțional, dar ecranul îl trimite întotdeauna.
+- P1.4: prognoza nu se păstrează pe partener în instantaneu (`CashFlowSnapshotLine` are categorie, nu partener), deci detalierea pe client/furnizor arată realizatul din celulă, grupat pe parteneri, nu prognoza pe partener; linia de extras duce la ecranul contului bancar (nu există pagină per linie).
 - Testele SQL de integrare nu rulează (Docker oprit pe această mașină); se raportează ca neverificate, nu ca trecute.
 
 ### 12.4 Nivel B · Vânzări

@@ -136,6 +136,13 @@ public sealed class CashFlowIntegrationTests : BankTestBase, IClassFixture<Finan
         Assert.Equal(Money(-5_000m), row.ForecastRon[week]);
         Assert.True(comparison.Periods[0].HasActuals);
         Assert.Null(row.ActualRon[^1]);
+
+        // Documentele din spatele unei celule (F5 4.5 pasul 3): totalul grupelor pe parteneri este totalul celulei, iar o perioada straina se refuza.
+        var documents = await Run(new GetCashFlowActualDocuments(id, comparison.Periods[0].Start, row.CategoryId));
+        Assert.Equal(documents.TotalRon, Money(documents.Partners.Sum(g => Amount(g.TotalRon))));
+        Assert.All(documents.Partners, g => Assert.Equal(Money(g.Documents.Sum(d => Amount(d.AmountRon))), g.TotalRon));
+        var foreign = await Assert.ThrowsAsync<ErpException>(() => Run(new GetCashFlowActualDocuments(id, comparison.Periods[0].Start.AddDays(1))));
+        Assert.Equal("FIN_CASHFLOW_PERIOD_NOT_FOUND", foreign.Code);
         await Run(new SaveCashFlowAlertRules([]));
     }
 

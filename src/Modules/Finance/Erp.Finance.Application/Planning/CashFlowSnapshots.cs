@@ -21,6 +21,10 @@ public sealed record CashFlowSnapshotItemDto(int Id, string Name, DateTime Taken
 /// <summary>O suma reala (F5 4.5): AmountRon null = in moneda contului, de convertit.</summary>
 public sealed record ActualRow(DateOnly Date, int? CategoryId, string CurrencyCode, decimal Amount, decimal? AmountRon);
 
+/// <summary>Un document real din spatele unei celule a raportului prognoza-realizat: Source 1 = document de casa (DocumentId = CashDocument.Id), 2 = linie de extras (DocumentId = linia, ParentId = extrasul).</summary>
+public sealed record ActualDocumentRow(byte Source, long DocumentId, int? ParentId, string? Reference, DateOnly Date, int? PartnerId, string? PartnerName, int AccountId, string AccountCode,
+    string CurrencyCode, decimal Amount, decimal? AmountRon);
+
 public sealed record AlertRuleRow(int Id, int? TreasuryAccountId, string? TreasuryAccountCode, decimal MinBalanceRon, short HorizonDays, int? NotifyRoleId,
     string? NotifyRoleName, bool IsActive, DateOnly? LastAlertedOn);
 
@@ -41,6 +45,9 @@ public interface ICashFlowSnapshotStore
         CancellationToken ct);
 
     Task<IReadOnlyList<ActualRow>> ActualsAsync(int companyId, DateOnly from, DateOnly to, int? treasuryAccountId, string? currencyCode, CancellationToken ct);
+
+    Task<IReadOnlyList<ActualDocumentRow>> ActualDocumentsAsync(int companyId, DateOnly from, DateOnly to, int? categoryId, int? treasuryAccountId, string? currencyCode,
+        CancellationToken ct);
 
     Task<IReadOnlyList<AlertRuleRow>> AlertRulesAsync(int companyId, CancellationToken ct);
 
@@ -208,6 +215,74 @@ internal sealed class GetCashFlowForecastVsActualHandler(ICashFlowSnapshotStore 
             periods.Select((p, i) => new VsActualPeriodDto(p.Start, p.End, hasActuals[i])).ToList(),
             rows.OrderBy(r => r.Order).Select(r => r.Row).ToList(), netForecast.Select(Money.Format).ToList(),
             netActual.Select((v, i) => hasActuals[i] ? Money.Format(v) : null).ToList());
+    }
+}
+
+/// <summary>Un document real (casa sau extras) cu suma lui in lei; Source 1 = casa, 2 = extras (ParentId = extrasul).</summary>
+public sealed record ActualDocumentDto(byte Source, long DocumentId, int? ParentId, string? Reference, DateOnly Date, int AccountId, string AccountCode, string CurrencyCode,
+    string Amount, string AmountRon);
+
+/// <summary>Documentele unui partener (PartnerId null = fara partener) din celula aleasa, cu totalul lor in lei.</summary>
+public sealed record ActualPartnerGroupDto(int? PartnerId, string? PartnerName, string TotalRon, IReadOnlyList<ActualDocumentDto> Documents);
+
+public sealed record CashFlowActualDocumentsDto(int SnapshotId, DateOnly From, DateOnly To, string TotalRon, IReadOnlyList<ActualPartnerGroupDto> Partners);
+
+/// <summary>
+/// Documentele reale din spatele unei celule a raportului prognoza-realizat (F5 4.5 pasul 3), grupate pe partener: perioada care incepe la PeriodStart,
+/// pentru o categorie (CategoryId null = necategorizat), pana azi. Prognoza nu se pastreaza pe partener in instantaneu, deci abaterea pe partener se
+/// citeste din realizat; sursele si filtrele sunt cele ale raportului.
+/// </summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.CashFlowView)]
+public sealed record GetCashFlowActualDocuments(int SnapshotId, DateOnly PeriodStart, int? CategoryId = null) : IQuery<CashFlowActualDocumentsDto>;
+
+internal sealed class GetCashFlowActualDocumentsHandler(ICashFlowSnapshotStore store, IExchangeRateProvider rates, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<GetCashFlowActualDocuments, CashFlowActualDocumentsDto>
+{
+    public async Task<CashFlowActualDocumentsDto> Handle(GetCashFlowActualDocuments request, CancellationToken cancellationToken)
+    {
+        var found = await store.GetAsync(context.CompanyId, request.SnapshotId, cancellationToken).ConfigureAwait(false)
+            ?? throw new ErpException(ErpErrorKind.NotFound, "FIN_CASHFLOW_SNAPSHOT_NOT_FOUND", "Instantaneul nu există.");
+        var header = found.Header;
+        var granularity = header.Granularity == Granularity.Day ? Granularity.Week : header.Granularity;
+        var period = CashFlowPeriods.Periods(header.HorizonFrom, header.HorizonTo, granularity).Where(p => p.Start == request.PeriodStart).ToList();
+        if (period.Count == 0)
+        {
+            throw new ErpException(ErpErrorKind.NotFound, "FIN_CASHFLOW_PERIOD_NOT_FOUND", "Perioada nu face parte din instantaneu.");
+        }
+
+        var from = period[0].Start < header.HorizonFrom ? header.HorizonFrom : period[0].Start;
+        var today = BusinessDay.Today(time);
+        var to = period[0].End < today ? period[0].End : today;
+        var rows = to < from ? []
+            : await store.ActualDocumentsAsync(context.CompanyId, from, to, request.CategoryId, header.TreasuryAccountId, header.CurrencyCode, cancellationToken)
+                .ConfigureAwait(false);
+        var perUnit = new Dictionary<string, decimal>(StringComparer.Ordinal) { ["RON"] = 1m };
+        var converted = new List<(ActualDocumentRow Row, decimal AmountRon)>();
+        foreach (var row in rows)
+        {
+            if (row.AmountRon is { } ron)
+            {
+                converted.Add((row, ron));
+                continue;
+            }
+
+            if (!perUnit.TryGetValue(row.CurrencyCode, out var rate))
+            {
+                rate = (await rates.GetRateAsync(row.CurrencyCode, header.StartDate, cancellationToken).ConfigureAwait(false)).PerUnit;
+                perUnit[row.CurrencyCode] = rate;
+            }
+
+            converted.Add((row, Math.Round(row.Amount * rate, 2, MidpointRounding.AwayFromZero)));
+        }
+
+        var groups = converted.GroupBy(c => c.Row.PartnerId)
+            .Select(g => (Total: g.Sum(c => c.AmountRon), Group: new ActualPartnerGroupDto(g.Key, g.Select(c => c.Row.PartnerName).FirstOrDefault(n => n is not null),
+                Money.Format(g.Sum(c => c.AmountRon)),
+                g.OrderBy(c => c.Row.Date).Select(c => new ActualDocumentDto(c.Row.Source, c.Row.DocumentId, c.Row.ParentId, c.Row.Reference, c.Row.Date,
+                    c.Row.AccountId, c.Row.AccountCode, c.Row.CurrencyCode, Money.Format(c.Row.Amount), Money.Format(c.AmountRon))).ToList())))
+            .OrderByDescending(g => Math.Abs(g.Total)).Select(g => g.Group).ToList();
+        return new CashFlowActualDocumentsDto(header.Id, from, to, Money.Format(converted.Sum(c => c.AmountRon)), groups);
     }
 }
 

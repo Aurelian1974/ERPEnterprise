@@ -4133,6 +4133,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/cash-flow/snapshots/{id}/vs-actual/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCashFlowActualDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/cash-flow/alert-rules": {
         parameters: {
             query?: never;
@@ -16109,6 +16125,40 @@ export interface components {
             currencyCode: string;
             balance: string;
             balanceRon: string;
+        };
+        ActualDocumentDto: {
+            /** Format: uint8 */
+            source: number;
+            /** Format: int64 */
+            documentId: number;
+            /** Format: int32 */
+            parentId: null | number;
+            reference: null | string;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            accountId: number;
+            accountCode: string;
+            currencyCode: string;
+            amount: string;
+            amountRon: string;
+        };
+        ActualPartnerGroupDto: {
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            totalRon: string;
+            documents: components["schemas"]["ActualDocumentDto"][];
+        };
+        CashFlowActualDocumentsDto: {
+            /** Format: int32 */
+            snapshotId: number;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            totalRon: string;
+            partners: components["schemas"]["ActualPartnerGroupDto"][];
         };
         CashFlowAlertRuleDto: {
             /** Format: int32 */
@@ -51673,6 +51723,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashFlowVsActualDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCashFlowActualDocuments: {
+        parameters: {
+            query: {
+                periodStart: string;
+                categoryId?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashFlowActualDocumentsDto"];
                 };
             };
             /** @description Bad Request */
