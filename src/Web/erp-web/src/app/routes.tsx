@@ -77,6 +77,8 @@ import { PartnerFinancePage } from '../finance/PartnerFinancePage';
 import { AllocationPage } from '../finance/AllocationPage';
 import { DueSchedulePage } from '../finance/DueSchedulePage';
 import { CompensationsPage } from '../finance/CompensationsPage';
+import { CashFlowForecastPage } from '../finance/CashFlowForecastPage';
+import { CashFlowPlanItemsPage } from '../finance/CashFlowPlanItemsPage';
 import { PaymentApprovalsPage, PaymentProposalsPage } from '../finance/PaymentProposalsPage';
 import { BalanceConfirmationsPage } from '../finance/BalanceConfirmationsPage';
 import { CommercialPapersPage } from '../finance/CommercialPapersPage';
@@ -206,6 +208,8 @@ export const routes = [
       { path: 'finante/planificare/propuneri', element: <PaymentProposalsPage /> },
       { path: 'finante/planificare/propuneri/:id', element: <PaymentProposalsPage /> },
       { path: 'finante/planificare/de-aprobat', element: <PaymentApprovalsPage /> },
+      { path: 'finante/planificare/prognoza', element: <CashFlowForecastPage /> },
+      { path: 'finante/planificare/sume', element: <CashFlowPlanItemsPage /> },
       { path: 'finante/decontari/efecte', element: <CommercialPapersPage /> },
       { path: 'finante/decontari/confirmari', element: <BalanceConfirmationsPage /> },
       { path: 'finante/decontari/penalitati', element: <PenaltiesPage /> },

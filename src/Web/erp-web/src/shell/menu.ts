@@ -96,6 +96,14 @@ export const menuGroups: readonly MenuGroup[] = [
         id: 'payment-approvals', label: 'menu.paymentApprovals', path: '/finante/planificare/de-aprobat', section: 'menu.planning', module: 'Finance',
         permission: 'Fin.PaymentProposal.Approve',
       },
+      {
+        id: 'cash-flow-forecast', label: 'menu.cashFlow', path: '/finante/planificare/prognoza', section: 'menu.planning', module: 'Finance',
+        permission: 'Fin.CashFlow.View',
+      },
+      {
+        id: 'cash-flow-plan', label: 'menu.plannedAmounts', path: '/finante/planificare/sume', section: 'menu.planning', module: 'Finance',
+        permission: 'Fin.CashFlow.View',
+      },
       { id: 'fx-revaluation', label: 'menu.fxRevaluation', path: '/finante/valuta/reevaluare', section: 'menu.fx', module: 'Finance', permission: 'Fin.Fx.View' },
       { id: 'fx-differences', label: 'menu.fxDifferences', path: '/finante/valuta/diferente', section: 'menu.fx', module: 'Finance', permission: 'Fin.Fx.View' },
       { id: 'fx-exposure', label: 'menu.fxExposure', path: '/finante/valuta/pozitie', section: 'menu.fx', module: 'Finance', permission: 'Fin.Fx.View' },

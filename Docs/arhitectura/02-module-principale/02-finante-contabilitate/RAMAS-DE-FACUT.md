@@ -9,8 +9,8 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 
 | # | Ce | Unde e descris | Observații |
 | --- | --- | --- | --- |
-| 1.1 | F5.3: ecranele Planificării — Propuneri de plată (f5-01), De aprobat (f5-02), Prognoză cash-flow (f5-03, grafic, tabel, scenariu prudent, instantanee, prognoză vs realizat), Sume planificate (f5-04) | F5 11 | Backend-ul e gata (F5.1, F5.2a, F5.2b) |
-| 1.2 | F5.3: tab-urile din Configurare › Finanțe — Reguli de aprobare a plăților (cf-09), Intervale de întârziere și Categorii de cash-flow (cf-10), Alerte de cash-flow (cf-11), setările `Fin.Forecast.*` (CollectionMode, MinSampleInvoices, HistoryMonths, AutoSnapshot) | F5 11; nota F5.2a | Setările se citesc deja din `fin.CompanySetting` |
+| 1.1 | ~~F5.3: ecranele Planificării — Propuneri de plată (f5-01), De aprobat (f5-02), Prognoză cash-flow (f5-03, grafic, tabel, scenariu prudent, instantanee, prognoză vs realizat), Sume planificate (f5-04)~~ (făcut 06.12.2026; rămân exportul Excel, lista instantaneelor și „vs realizat”, la 1.4) | F5 11 | Backend-ul e gata (F5.1, F5.2a, F5.2b) |
+| 1.2 | ~~F5.3: tab-urile din Configurare › Finanțe — Reguli de aprobare a plăților (cf-09), Intervale de întârziere și Categorii de cash-flow (cf-10), Alerte de cash-flow (cf-11), setările `Fin.Forecast.*` (CollectionMode, MinSampleInvoices, HistoryMonths, AutoSnapshot)~~ (făcut 06.12.2026; categoriile rămân doar citire, fără adăugare de subcategorii) | F5 11; nota F5.2a | Setările se citesc deja din `fin.CompanySetting` |
 | 1.3 | Alegerea categoriei de cash-flow pe tipul de operațiune de casă și bancă (ecranul tipurilor de operațiuni) | Nota F5.2b | Coloana există; tipurile livrate au categoria din seed |
 | 1.4 | Prognoză vs realizat: deschiderea abaterilor până la client, furnizor și document | F5 4.5 pasul 3 | Cu ecranul f5-03 |
 | 1.5 | Scadențar (f3-04): vizualizarea Calendar, exportul Excel și „Trimite în propunere de plată” | F3 „Rămân de făcut” 1 | Propunerile există acum (F5.1) |
