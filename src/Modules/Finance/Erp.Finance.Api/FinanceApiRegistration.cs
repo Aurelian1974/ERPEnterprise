@@ -398,6 +398,11 @@ public static class FinanceApiRegistration
         finance.MapPost("/charts/{id:int}/accounts/import", (int id, ImportAltGlAccounts body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { ChartId = id }, ct))
             .WithName("ImportAltGlAccounts").Produces<GlAccountImportDto>().Problems();
+        finance.MapGet("/charts/rules/import-template", (ISender sender, CancellationToken ct) => sender.Send(new GetMappingRuleImportTemplate(), ct))
+            .WithName("GetMappingRuleImportTemplate").Produces<DownloadedFile>().Problems();
+        finance.MapPost("/charts/{id:int}/rules/import", (int id, ImportMappingRulesFromExcel body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { ChartId = id }, ct))
+            .WithName("ImportMappingRulesFromExcel").Produces<GlAccountImportDto>().Problems();
         finance.MapGet("/charts/{id:int}/rules", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetMappingRules(id), ct))
             .WithName("GetMappingRules").Produces<IReadOnlyList<MappingRuleDto>>().Problems();
         finance.MapPost("/charts/{id:int}/rules", (int id, SaveMappingRule body, ISender sender, CancellationToken ct) =>

@@ -89,6 +89,50 @@ public sealed class AltMappingIntegrationTests : FinanceTestBase, IClassFixture<
         Assert.Contains(await Send(new GetCharts()), c => c.Id == chart.Id && c.AccountCount == 2 && c.Kind == 2);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C1-4.2")]
+    public async Task Mapping_rules_are_imported_from_excel_with_the_wrong_rows_rejected_and_the_file_can_be_rerun()
+    {
+        var chart = await Send(new SaveAltChart(null, Unique("XLS"), "Plan din Excel", 1, "en", false, true, [Database.CompanyId], null));
+        foreach (var (code, name) in new[] { ("1200", "Trade receivables"), ("6110", "Logistics services"), ("6400", "Administrative expenses") })
+        {
+            await Send(new SaveAltGlAccount(null, chart.Id, null, code, name));
+        }
+
+        string?[][] rows =
+        [
+            ["10", "Listă", "4111;413", null, null, "2026-01-01", null, "1200", "Creanțe"],
+            ["20", "Cont", "612", null, null, "01.01.2026", null, "6110:60;6400:40", "Chirie sediu"],
+            ["30", "Interval", "6000-6999", "Debit", null, "2026-01-01", "2026-12-31", "6110", null],
+            ["10", "Cont", "371", null, null, "2026-01-01", null, "1200", null],
+            ["40", "Cont", "999999", null, null, "2026-01-01", null, "1200", null],
+            ["50", "Cont", "612", null, null, "2026-01-01", null, "6110:60;6400:30", null],
+            ["60", "Cont", "612", "Debit", "Creditor", "2026-01-01", null, "1200", null],
+        ];
+        var file = Convert.ToBase64String(await InTransaction(sp => Task.FromResult(sp.GetRequiredService<ISpreadsheetFiles>().Write(MappingRuleSheet.SheetName,
+            MappingRuleSheet.Columns, rows, []))));
+
+        var preview = await Send(new ImportMappingRulesFromExcel(chart.Id, "reguli.xlsx", file, false));
+        Assert.Equal((7, 3, 4, 0), (preview.TotalRows, preview.ValidRows, preview.ErrorRows, preview.ImportedRows));
+        Assert.Empty(await Send(new GetMappingRules(chart.Id)));
+
+        var result = await Send(new ImportMappingRulesFromExcel(chart.Id, "reguli.xlsx", file, true));
+        Assert.Equal((3, 4), (result.ImportedRows, result.ErrorRows));
+        Assert.NotNull(result.ErrorFile);
+        var rules = await Send(new GetMappingRules(chart.Id));
+        Assert.Equal([10, 20, 30], rules.Select(r => r.Priority).OrderBy(p => p));
+        var rent = rules.Single(r => r.Priority == 20);
+        Assert.Equal([("6110", "60.00"), ("6400", "40.00")], rent.Targets.Select(x => (x.Code, x.Percent)).OrderBy(x => x.Code, StringComparer.Ordinal).Select(x => (x.Code, Money(x.Percent))));
+        Assert.Equal(((byte)3, (byte)1), (rules.Single(r => r.Priority == 10).SourceKind, rules.Single(r => r.Priority == 30).Side));
+
+        // Fisierul reluat nu dubleaza nimic: toate prioritatile valide exista deja.
+        var again = await Send(new ImportMappingRulesFromExcel(chart.Id, "reguli.xlsx", file, true));
+        Assert.Equal((0, 7), (again.ImportedRows, again.ErrorRows));
+        Assert.Equal(3, (await Send(new GetMappingRules(chart.Id))).Count);
+    }
+
+    private static string Money(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
     private async Task<string?> Simulate(int chartId, string code, int? costCenter) =>
         (await Send(new SimulateMapping(chartId, code, CostCenterId: costCenter, OnDate: Day))).Targets.FirstOrDefault()?.Code;
 

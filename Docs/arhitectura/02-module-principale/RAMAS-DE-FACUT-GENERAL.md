@@ -227,7 +227,7 @@ Casierie și valută
 - [x] `Fin` 1.13 PDF-ul și tipărirea registrului de casă (07.12.2026: `PrintCashRegister` + `CashRegisterPrinter` (QuestPDF, format OMFP 2634/2015: pe zi sold precedent, documente în ordinea validării cu soldul după fiecare, totaluri, pagini la zilele închise, semnătură casier), `GET /api/finance/cash-register/pdf`, buton „Tipărește registrul lunii” în ecran; aceleași drepturi și limită de 62 de zile ca ecranul; test de integrare 02.02-F1-4.2)
 
 Contare (C2) și plan de conturi (C1)
-- [ ] `Fin` 1.14 Importul regulilor de mapare din Excel
+- [x] `Fin` 1.14 Importul regulilor de mapare din Excel (07.12.2026: `ImportMappingRulesFromExcel` + șablon, verificare/confirmare în ecranul Reguli de mapare, test de integrare trecut)
 - [ ] `Fin` 1.15 Contarea reevaluării valutare (liniile `FxRevaluationLine`)
 - [ ] `Fin` 1.16 Contarea efectelor comerciale și a stornărilor de trezorerie
 - [ ] `Fin` 1.17 Diferențele de curs fără partener
@@ -280,6 +280,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - P1.7: pasul 4 propune numai încasări (sumă pozitivă) și numai potriviri exacte; plățile către furnizori fără OP nu se explică automat niciodată (F2 4.3); factura deja propusă pe altă linie nevalidată nu e candidată; numerele de factură sub 3 caractere nu se caută în detalii. Procedura SQL nouă nu s-a putut rula pe un SQL Server (Docker oprit), deci rămâne de verificat cu `./build/test-sql.ps1 -Project Finance`.
 - Testele SQL de integrare au fost neexecutate la P1.1–P1.7; din 07.12.2026 rulează în Docker (`build/test-sql.ps1 -Project Finance`, 141 teste trecute după P1.8), inclusiv cele ale punctelor 1.1–1.7.
 - P1.13: tipărirea acoperă intervalul afișat în ecran (luna aleasă); nu s-a măsurat criteriul de performanță F1-A17 (500 de documente în sub 3 secunde) — rămâne de verificat separat; tipărirea pe zi singură nu are buton propriu (se alege luna, iar ziua apare în registru).
+- P1.14: importul respinge rândurile greșite (fișier de erori) și importă doar rândurile valide, în ordinea priorității din fișier; o prioritate deja folosită în plan sau repetată în fișier este respinsă, deci reîncărcarea aceluiași fișier nu dublează regulile (varianta conservatoare, fără suprascriere); schema OpenAPI din UI e completată manual până la următorul `npm run api`.
 - P1.12: setarea se aplică numai la aprobare (Submit și Validate nu o folosesc); oprirea ei nu schimbă alte controale (permisiunea de aprobare rămâne obligatorie), iar auditul păstrează utilizatorul care a aprobat.
 - P1.11: setarea e în același formular cu setările Băncii (nu într-o secțiune separată de Avansuri), cu interval 1–30 zile lucrătoare; sărbătorile legale nu sunt încă în calendar (rămâne ca în F1 3.5), deci termenul numără doar zilele de luni până vineri.
 - P1.10: se acoperă numai liniile de extras validate (nu și dispozițiile de plată din casă în valută, care rămân regularizate la reevaluarea lunară); nu se exclud decât schimbul valutar și virametul intern (au regulile lor); media se calculează la valoarea contului la data liniei fără linia însăși, deci mișcările de aceeași zi încă nelegate o influențează; o ieșire mai mare decât soldul dinainte sau fără curs BNR nu primește diferență. Opțiunea e oprită implicit; desfacerea validării inversează diferența indiferent de opțiune.

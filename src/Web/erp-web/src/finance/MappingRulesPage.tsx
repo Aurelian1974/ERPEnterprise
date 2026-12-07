@@ -17,6 +17,8 @@ import { conditionParts, moveRule, sourceText, targetText, type MappingRule } fr
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { fileToBase64 } from './bankApi';
+import { downloadFile } from './paymentOrderApi';
 
 type Simulation = components['schemas']['SimulationDto'];
 
@@ -61,6 +63,31 @@ export function MappingRulesPage() {
   const list = rules.data ?? [];
   const current = list.find((r) => r.id === selected);
 
+  const [file, setFile] = useState<File | undefined>();
+  const [report, setReport] = useState<string | undefined>();
+  const { notify } = useNotifier();
+  const importFile = async (confirm: boolean) => {
+    if (chartId === undefined || file === undefined) return;
+    setError(undefined);
+    try {
+      const r = unwrap(await api.POST('/api/finance/charts/{id}/rules/import', {
+        params: { path: { id: chartId } }, body: { chartId, fileName: file.name, fileBase64: await fileToBase64(file), confirm },
+      }));
+      setReport(t('chart.importResult', { total: r.totalRows, valid: r.validRows, existing: r.existingRows, errors: r.errorRows, imported: r.importedRows }));
+      if (r.errorFile !== null) downloadFile({ fileName: r.errorFile.fileName, contentType: r.errorFile.contentType, contentBase64: r.errorFile.content });
+      if (confirm) await queryClient.invalidateQueries({ queryKey: chartKeys.all });
+      notify(t(confirm ? 'map.imported' : 'map.checked'));
+    } catch (e) {
+      const message = e instanceof ApiError ? e.message : t('common.notSaved');
+      setError(message);
+      notify(message, 'error');
+    }
+  };
+  const downloadTemplate = async () => {
+    const f = unwrap(await api.GET('/api/finance/charts/rules/import-template'));
+    downloadFile({ fileName: f.fileName, contentType: f.contentType, contentBase64: f.content });
+  };
+
   const move = async (id: number, step: -1 | 1) => {
     if (chartId === undefined) return;
     setError(undefined);
@@ -86,6 +113,19 @@ export function MappingRulesPage() {
         <div className="split">
           <section className="card" aria-label={t('map.title')}>
             <ErrorBanner message={error} />
+            {canManage && chartId !== undefined && (
+              <div className="settings-form">
+                <h3>{t('map.import')}</h3>
+                <p className="muted small">{t('map.importHelp')}</p>
+                <button type="button" className="link" onClick={() => void downloadTemplate()}>{t('chart.template')}</button>
+                <input type="file" accept=".xlsx" aria-label={t('chart.file')} onChange={(e) => { setFile(e.target.files?.[0]); setReport(undefined); }} />
+                {report !== undefined && <p>{report}</p>}
+                <div className="actions">
+                  <button type="button" className="btn" disabled={file === undefined} onClick={() => void importFile(false)}>{t('chart.check')}</button>
+                  <button type="button" className="btn primary" disabled={file === undefined || report === undefined} onClick={() => void importFile(true)}>{t('chart.confirmImport')}</button>
+                </div>
+              </div>
+            )}
             {rules.isError && <LoadError message={rules.error.message} onRetry={() => void rules.refetch()} />}
             {rules.data !== undefined && list.length === 0 ? <p className="muted">{t('map.empty')}</p> : (
               <table className="partner-list cash-list" aria-busy={rules.isFetching}>
