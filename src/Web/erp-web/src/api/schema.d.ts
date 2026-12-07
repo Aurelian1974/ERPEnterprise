@@ -5573,6 +5573,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/tax-return-files/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpenTaxReturnFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/saft-checks": {
         parameters: {
             query?: never;
@@ -35597,6 +35613,7 @@ export interface components {
             correctsRegistrationNumber?: null | string;
             obligations?: null | components["schemas"]["TaxObligationDto"][];
             invoiceSeries?: null | components["schemas"]["InvoiceSeriesDto"][];
+            generation?: null | components["schemas"]["TaxReturnGenerationDto"];
         };
         TaxReturnFileDto: {
             /** Format: int32 */
@@ -35608,6 +35625,22 @@ export interface components {
             size: number;
             /** Format: date-time */
             createdAt: string;
+        };
+        TaxReturnGenerationDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: uint8 */
+            status: number;
+            /** Format: uint8 */
+            progress: number;
+            stage: null | string;
+            /** Format: int32 */
+            segments: null | number;
+            error: null | string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
         };
         TaxReturnLineDto: {
             rowCode: string;
@@ -59446,6 +59479,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DownloadedFile"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    OpenTaxReturnFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

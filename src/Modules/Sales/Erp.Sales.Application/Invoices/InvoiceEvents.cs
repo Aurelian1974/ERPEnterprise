@@ -102,6 +102,9 @@ public static class InvoiceEvents
         return new AccountingPayload(FacturaEmisa.DocumentType, h.Number, h.DocDate, h.DocDate, h.CurrencyCode, h.ExchangeRate, flags, components)
         {
             SourceModule = "Sales", DocumentId = h.Id, PartnerId = h.PartnerId,
+            // Articolele pentru D406 (C4.5b): codul variantei, denumirea, cantitatea, pretul, valoarea si TVA-ul in lei.
+            Items = [.. invoice.Lines.Select(l => new AccountingItemLine(l.LineNo, l.VariantCode, l.Description ?? l.ServiceText ?? l.VariantCode ?? "-", l.Qty,
+                l.UomCode, l.UnitPrice, l.NetAmountRon, rateCodes.GetValueOrDefault(l.VatRateId), l.VatPercent, l.VatAmountRon))],
             // Storno integral (V6 3.4): Finantele storneaza nota contabila a facturii initiale; restul notelor se conteaza din componentele lor negative.
             IsReversal = h.CreditKind == SalesCreditKind.FullReversal, ReversedDocumentId = h.CreditKind == SalesCreditKind.FullReversal ? h.ReversedInvoiceId : null,
         };

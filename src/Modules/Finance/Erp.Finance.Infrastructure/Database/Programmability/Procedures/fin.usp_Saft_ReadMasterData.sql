@@ -5,7 +5,7 @@ CREATE OR ALTER PROCEDURE fin.usp_Saft_ReadMasterData
 AS
 BEGIN
     -- Nomenclatoarele D406 (C4 3.5): conturile planului romanesc cu contul SAF-T, partenerii perioadei (din note si din registrul de TVA),
-    -- cotele de TVA si jurnalele cu note in perioada.
+    -- cotele de TVA, jurnalele cu note in perioada si produsele facturate (C4.5b).
     SET NOCOUNT ON;
     SELECT a.Code, a.Name, s.SaftAccountCode
     FROM fin.GlAccount AS a JOIN fin.ChartOfAccounts AS c ON c.Id = a.ChartId AND c.Kind = 1
@@ -24,5 +24,10 @@ BEGIN
     SELECT j.Id, j.Code, j.Name FROM fin.Journal AS j
     WHERE (j.CompanyId IS NULL OR j.CompanyId = @CompanyId)
       AND EXISTS (SELECT 1 FROM fin.JournalEntry AS e WHERE e.JournalId = j.Id AND e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @From AND @To)
-    ORDER BY j.Code;
+    ORDER BY j.Code, j.Id;
+    -- Produsele facturate in perioada (C4.5b), din articolele retinute la contare.
+    SELECT i.ItemCode AS Code, MIN(i.Description) AS Description, MIN(i.UomCode) AS UomCode
+    FROM fin.InvoiceItemLine AS i
+    WHERE i.CompanyId = @CompanyId AND i.DocumentDate BETWEEN @From AND @To AND i.ItemCode IS NOT NULL
+    GROUP BY i.ItemCode ORDER BY i.ItemCode;
 END;

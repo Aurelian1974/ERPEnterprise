@@ -7,6 +7,8 @@ using Erp.Finance.Application.Periods;
 using Erp.Finance.Application.Reporting;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
+using Erp.Finance.Contracts.Treasury;
+using Erp.Finance.Infrastructure.Declarations;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -243,6 +245,8 @@ public sealed class TaxReturnIntegrationTests : FinanceTestBase, IClassFixture<F
         }
 
         await Send(new GenerateTaxReturn(id, version));
+        Assert.Equal((byte)1, (await Send(new GetTaxReturn(id))).Generation!.Status);
+        Assert.True(await RunGenerationJob() == 1, (await Send(new GetTaxReturn(id))).Generation?.Error);
         var file = await Send(new DownloadTaxReturnFile((await Send(new GetTaxReturn(id))).Files.Single().Id));
         var root = System.Xml.Linq.XDocument.Load(new MemoryStream(file.Content)).Root!;
         System.Xml.Linq.XNamespace ns = "mfp:anaf:dgti:d406:declaratie:v1";
@@ -256,6 +260,125 @@ public sealed class TaxReturnIntegrationTests : FinanceTestBase, IClassFixture<F
         var account = root.Descendants(ns + "Account").Single(a => (string?)a.Element(ns + "AccountID") == "4111");
         var balance = (await Send(new RunTrialBalance(from, to))).Rows.Single(r => r.AccountCode == "4111");
         Assert.Equal(balance.ClosingDebit, (string?)account.Element(ns + "ClosingDebitBalance"));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4.5b")]
+    public async Task The_saft_file_is_generated_in_the_background_in_segments_with_invoice_items_and_payments()
+    {
+        var partner = await Setup();
+        var day = new DateOnly(2026, 6, 10);
+        var withItems = PostingAdapters.SalesInvoice(Sale(partner, 1210m, 210m, day));
+        Assert.True((await Post(withItems with
+        {
+            Payload = withItems.Payload with
+            {
+                Items =
+                [
+                    new AccountingItemLine(1, "ART-1", "Masă de birou", 2m, "BUC", 300m, 600m, "S21", 21m, 126m),
+                    new AccountingItemLine(2, "ART-2", "Scaun", 4m, "BUC", 100m, 400m, "S21", 21m, 84m),
+                ],
+            },
+        })).Posted);
+        Assert.True((await Post(PostingAdapters.SalesInvoice(Sale(partner, 242m, 42m, day)))).Posted);
+        var center = await Scalar("SELECT TOP (1) CAST(Value AS int) FROM fin.CompanySetting WHERE CompanyId = @Company AND Code = @Code",
+            new { Company = Database.CompanyId, Code = PostingService.DefaultCostCenterSetting });
+        var cash = await Scalar("""
+            INSERT INTO fin.TreasuryAccount (CompanyId, Code, Name, Kind, CurrencyCode, GlAccountCode, CreatedBy)
+            VALUES (@Company, @Code, N'Casa D406', 2, 'RON', '5311', 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Company = Database.CompanyId, Code = Unique("CASA-") });
+        var receipt = new IncasareInregistrata(cash, TreasuryAccountKind.Cash, "Finance.CashIn", (int)Interlocked.Increment(ref sequence), "DI 6", day, null, null,
+            "RON", 1m, 100m, 100m, [new TreasuryMovementLine(1, "INC-DIVERSE", 100m, 100m, null, null, center, null, "7588")]) { CompanyId = Database.CompanyId };
+        Assert.True((await Post(PostingAdapters.Receipt(receipt))).Posted);
+        await Scalar("""
+            DELETE FROM fin.CompanySetting WHERE CompanyId = @Company AND Code = @Code;
+            INSERT INTO fin.CompanySetting (CompanyId, Code, Value, ModifiedBy) VALUES (@Company, @Code, '2', 1);
+            SELECT 0;
+            """, new { Company = Database.CompanyId, Code = SaftFileGenerator.SegmentLinesSetting });
+
+        var from = new DateOnly(2026, 6, 1);
+        var to = new DateOnly(2026, 6, 30);
+        var id = await Send(new CalculateTaxReturn("D406", from, to));
+        var draft = await Send(new GetTaxReturn(id));
+        Assert.Equal("1", draft.Lines.Single(l => l.RowCode == "PAYMENTS").CalculatedValue.Split('.')[0]);
+        var version = await Send(new VerifyTaxReturn(id, draft.RowVersion));
+        await SetMonth(6, 3);
+
+        // Cererea intra in coada; a doua cerere, cat timp prima e activa, e refuzata (51955). Declaratia ramane Verificata pana la job.
+        try
+        {
+            await Send(new GenerateTaxReturn(id, version));
+            var again = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new GenerateTaxReturn(id, version)));
+            Assert.Equal("FIN_TAX_RETURN_GENERATING", again.Code);
+            Assert.Equal((byte)2, (await Send(new GetTaxReturn(id))).Status);
+            Assert.True(await RunGenerationJob() == 1, (await Send(new GetTaxReturn(id))).Generation?.Error);
+            Assert.Equal(0, await RunGenerationJob());
+        }
+        finally
+        {
+            await Scalar("DELETE FROM fin.CompanySetting WHERE CompanyId = @Company AND Code = @Code; SELECT 0;",
+                new { Company = Database.CompanyId, Code = SaftFileGenerator.SegmentLinesSetting });
+        }
+
+        var generated = await Send(new GetTaxReturn(id));
+        Assert.Equal(((byte)3, (byte)3, (byte)100, 3), (generated.Status, generated.Generation!.Status, generated.Generation.Progress, generated.Generation.Segments));
+        var files = generated.Files.Where(f => f.Kind == 1).ToList();
+        Assert.Equal(3, files.Count);
+        System.Xml.Linq.XNamespace ns = SaftFileGenerator.Namespace;
+        var roots = new List<System.Xml.Linq.XElement>();
+        foreach (var f in files)
+        {
+            // Descarcarea in flux: continutul citit secvential din baza, egal cu cel din descarcarea obisnuita.
+            await using var provider = CreateServices(_ => { });
+            await using var scope = provider.CreateAsyncScope();
+            var opened = await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new OpenTaxReturnFile(f.Id), Ct);
+            using var copy = new MemoryStream();
+            await opened.Content.CopyToAsync(copy, Ct);
+            await opened.Content.DisposeAsync();
+            Assert.Equal((await Send(new DownloadTaxReturnFile(f.Id))).Content, copy.ToArray());
+            roots.Add(System.Xml.Linq.XDocument.Load(new MemoryStream(copy.ToArray())).Root!);
+        }
+
+        Assert.Equal(["1", "2", "3"], roots.Select(r => (string)r.Element(ns + "Header")!.Element(ns + "SegmentIndex")!));
+        Assert.All(roots, r => Assert.Equal("3", (string?)r.Element(ns + "Header")!.Element(ns + "TotalSegmentsInsequence")));
+        Assert.EndsWith("_1din3.xml", files[0].FileName, StringComparison.Ordinal);
+        Assert.Equal([true, false, false], roots.Select(r => r.Element(ns + "MasterFiles") is not null));
+        Assert.Equal([false, false, true], roots.Select(r => r.Element(ns + "SourceDocuments") is not null));
+        // Toate notele lunii, fiecare intr-un singur segment, cu totalurile segmentelor egale cu rulajul lunii.
+        Assert.Equal(int.Parse(draft.Lines.Single(l => l.RowCode == "ENTRIES").CalculatedValue.Split('.')[0], System.Globalization.CultureInfo.InvariantCulture),
+            roots.Sum(r => r.Descendants(ns + "Transaction").Count()));
+        Assert.Equal(draft.Lines.Single(l => l.RowCode == "DEBIT").CalculatedValue, roots.Sum(r => decimal.Parse(
+            (string?)r.Element(ns + "GeneralLedgerEntries")?.Element(ns + "TotalDebit") ?? "0", System.Globalization.CultureInfo.InvariantCulture)).ToString("0.00",
+            System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Contains(roots[0].Descendants(ns + "Product"), p => (string?)p.Element(ns + "ProductCode") == "ART-1" && (string?)p.Element(ns + "UOMBase") == "BUC");
+
+        // Factura cu articole are liniile articolelor; cealalta, randul registrului de TVA. Plata: contrapartida chitantei, fara contul de casa.
+        var source = roots[2].Element(ns + "SourceDocuments")!;
+        var invoices = source.Element(ns + "SalesInvoices")!.Elements(ns + "Invoice").ToList();
+        Assert.Equal(2, invoices.Count);
+        var itemLines = invoices.Single(i => i.Elements(ns + "Line").Count() == 2).Elements(ns + "Line").ToList();
+        Assert.Equal(("ART-1", "2", "600.00", "126.00"), ((string?)itemLines[0].Element(ns + "ProductCode"), (string?)itemLines[0].Element(ns + "Quantity"),
+            (string?)itemLines[0].Element(ns + "InvoiceLineAmount")!.Element(ns + "Amount"),
+            (string?)itemLines[0].Element(ns + "TaxInformation")!.Element(ns + "TaxAmount")!.Element(ns + "Amount")));
+        var payments = source.Element(ns + "Payments")!;
+        Assert.Equal(("1", "100.00"), ((string?)payments.Element(ns + "NumberOfEntries"), (string?)payments.Element(ns + "TotalCredit")));
+        var line = payments.Element(ns + "Payment")!.Elements(ns + "PaymentLine").Single();
+        Assert.Equal(("7588", "C", "01"), ((string?)line.Element(ns + "AccountID"), (string?)line.Element(ns + "DebitCreditIndicator"),
+            (string?)payments.Element(ns + "Payment")!.Element(ns + "PaymentMethod")));
+    }
+
+    private async Task<int> RunGenerationJob()
+    {
+        await using var provider = CreateServices(s => s.AddSingleton<ISystemContextScope, NoSystemContext>());
+        return await ActivatorUtilities.CreateInstance<TaxReturnGenerationJob>(provider).RunAsync(Ct);
+    }
+
+    private sealed class NoSystemContext : ISystemContextScope
+    {
+        public void Enter(int companyId, Guid? correlationId = null)
+        {
+        }
     }
 
     private async Task<int> Setup()

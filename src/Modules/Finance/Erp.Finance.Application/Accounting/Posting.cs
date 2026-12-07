@@ -135,6 +135,9 @@ public interface IPostingStore
     Task WriteVatAsync(int companyId, long entryId, AccountingPayload payload, byte direction, bool vatOnCollection,
         IReadOnlyList<Domain.Declarations.VatRow> rows, CancellationToken ct);
 
+    /// <summary>Articolele facturii pentru D406 (C4.5b), inlocuind liniile documentului.</summary>
+    Task WriteInvoiceItemsAsync(int companyId, AccountingPayload payload, CancellationToken ct);
+
     /// <summary>Partea exigibila a unei facturi cu TVA la incasare (C4 3.1, C4-A3).</summary>
     Task WriteExigibleVatAsync(int companyId, long entryId, string documentType, long documentId, DateOnly date, decimal baseRon, decimal vatRon,
         CancellationToken ct);
@@ -162,6 +165,11 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
             var black = string.Equals(await store.SettingAsync(request.CompanyId, ReversalStyleSetting, ct).ConfigureAwait(false), "Black",
                 StringComparison.OrdinalIgnoreCase);
             var reversed = await store.ReverseFromEventAsync(request, original, black, ct).ConfigureAwait(false);
+            if (reversed.ErrorCode == 0 && p.Items is { Count: > 0 })
+            {
+                await store.WriteInvoiceItemsAsync(request.CompanyId, p, ct).ConfigureAwait(false);
+            }
+
             if (reversed.ErrorCode != -1)
             {
                 return await Written(request, reversed, ct).ConfigureAwait(false);
@@ -256,6 +264,12 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
         {
             await store.WriteVatAsync(request.CompanyId, entryId, p, direction, p.Flags.Contains("VatOnCollection", StringComparer.OrdinalIgnoreCase), rows, ct)
                 .ConfigureAwait(false);
+        }
+
+        if (p.Items is { Count: > 0 })
+        {
+            // Articolele facturii pentru D406 (C4.5b): liniile facturilor si produsele din SAF-T.
+            await store.WriteInvoiceItemsAsync(request.CompanyId, p, ct).ConfigureAwait(false);
         }
     }
 

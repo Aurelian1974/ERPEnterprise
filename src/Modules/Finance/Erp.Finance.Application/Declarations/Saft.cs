@@ -7,7 +7,9 @@ namespace Erp.Finance.Application.Declarations;
 /// <summary>O problema gasita inaintea fisierului D406 (macheta c4-04): categoria (1 conturi, 2 parteneri, 3 note), codul, mesajul si referinta.</summary>
 public sealed record SaftIssueDto(byte Category, string Code, string Message, string Reference);
 
-public sealed record SaftSummary(int Entries, int Lines, decimal TotalDebit, decimal TotalCredit, int Partners, int Invoices, int Hash);
+/// <summary>Rezumatul D406 al perioadei; platile (C4.5b) = notele de casa si banca si contrapartidele lor (liniile in afara conturilor de trezorerie).</summary>
+public sealed record SaftSummary(int Entries, int Lines, decimal TotalDebit, decimal TotalCredit, int Partners, int Invoices, int Hash, int PaymentEntries,
+    int PaymentLines, decimal PaymentDebit, decimal PaymentCredit);
 
 public sealed record SaftAccount(string Code, string Name, string? SaftAccountCode);
 
@@ -18,8 +20,24 @@ public sealed record SaftVatRate(string Code, decimal Percent, string Category, 
 
 public sealed record SaftJournal(int Id, string Code, string Name);
 
+/// <summary>Un produs facturat in perioada (din articolele facturilor, C4.5b).</summary>
+public sealed record SaftProduct(string Code, string Description, string UomCode);
+
 public sealed record SaftMasterData(IReadOnlyList<SaftAccount> Accounts, IReadOnlyList<SaftPartner> Partners, IReadOnlyList<SaftVatRate> VatRates,
-    IReadOnlyList<SaftJournal> Journals);
+    IReadOnlyList<SaftJournal> Journals, IReadOnlyList<SaftProduct> Products);
+
+/// <summary>Partea unui jurnal dintr-un segment D406 (C4.5b): notele FirstEntryId..LastEntryId, numarul lor, liniile si rulajele.</summary>
+public sealed record SaftSegmentPart(int Segment, int JournalId, long FirstEntryId, long LastEntryId, int Entries, int Lines, decimal TotalDebit,
+    decimal TotalCredit);
+
+/// <summary>Un articol al unei facturi, retinut la contare (C4.5b).</summary>
+public sealed record SaftInvoiceItem(string SourceDocumentType, long SourceDocumentId, int LineNumber, string? ItemCode, string Description, decimal Quantity,
+    string UomCode, decimal UnitPrice, decimal AmountRon, string? VatRateCode, decimal VatPercent, decimal VatAmountRon);
+
+/// <summary>O linie de plata D406 (C4.5b): contrapartida notei unui document de casa sau banca.</summary>
+public sealed record SaftPaymentLine(long EntryId, int? Number, DateTime AccountingDate, string SourceDocumentType, string? SourceDocumentNumber,
+    string? EntryDescription, int LineNumber, string AccountCode, byte Side, decimal AmountRon, string? CurrencyCode, decimal? AmountCurrency, int? PartnerId,
+    string? Description);
 
 public sealed record SaftLedgerLine(long EntryId, int? Number, DateTime AccountingDate, DateTime EntryDate, byte SourceKind, string? EntryDescription,
     string? SourceDocumentNumber, int CreatedBy, int LineNumber, string AccountCode, byte Side, decimal AmountRon, string? CurrencyCode, decimal? AmountCurrency,
@@ -42,16 +60,12 @@ public interface ISaftStore
 
     Task<IReadOnlyList<SaftInvoiceRow>> InvoicePageAsync(int companyId, byte direction, DateOnly from, DateOnly to, long afterId, int take, CancellationToken ct);
 
-    /// <summary>Salveaza fisierul generat din flux (fara sa-l incarce in memorie).</summary>
-    Task SaveFileAsync(int companyId, int returnId, string fileName, Stream content, int userId, CancellationToken ct);
-}
+    /// <summary>Impartirea notelor perioadei pe segmente de cel mult segmentLines linii (fin.usp_Saft_Segments).</summary>
+    Task<IReadOnlyList<SaftSegmentPart>> SegmentsAsync(int companyId, DateOnly from, DateOnly to, int segmentLines, CancellationToken ct);
 
-/// <summary>Un generator care scrie si salveaza singur fisierul, in flux (D406, C4 3.5).</summary>
-public interface IStreamingTaxFileGenerator
-{
-    string FormCode { get; }
+    Task<IReadOnlyList<SaftInvoiceItem>> InvoiceItemsAsync(int companyId, IReadOnlyCollection<(string DocumentType, long DocumentId)> documents, CancellationToken ct);
 
-    Task GenerateAsync(int companyId, TaxReturnDto taxReturn, int userId, CancellationToken ct);
+    Task<IReadOnlyList<SaftPaymentLine>> PaymentPageAsync(int companyId, DateOnly from, DateOnly to, long afterEntryId, int afterLine, int take, CancellationToken ct);
 }
 
 /// <summary>Rezumatul D406 ca randuri ale declaratiei (C4 3.5): notele, liniile, rulajele, partenerii si facturile perioadei.</summary>
@@ -65,6 +79,7 @@ public static class SaftComputation
             new TaxLine("ENTRIES", "VALUE", "Note contabile", 1, s.Entries), new TaxLine("LINES", "VALUE", "Linii de note", 2, s.Lines),
             new TaxLine("DEBIT", "VALUE", "Total debit", 3, s.TotalDebit), new TaxLine("CREDIT", "VALUE", "Total credit", 4, s.TotalCredit),
             new TaxLine("PARTNERS", "VALUE", "Parteneri", 5, s.Partners), new TaxLine("INVOICES", "VALUE", "Facturi", 6, s.Invoices),
+            new TaxLine("PAYMENTS", "VALUE", "Plăți (documente de casă și bancă)", 7, s.PaymentEntries),
         ], 0, 0);
     }
 }

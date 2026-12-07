@@ -106,10 +106,11 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
         var obligations = (await grid.ReadAsync<ObligationRow>().ConfigureAwait(false)).Select(o => new TaxObligationDto(o.Id, o.BudgetKind, Money.Format(o.Amount),
             DateOnly.FromDateTime(o.DueDate), Money.Format(o.PaidAmount), o.PaidAt is { } paid ? DateOnly.FromDateTime(paid) : null, o.PaymentOrderId)).ToList();
         var invoiceSeries = (await grid.ReadAsync<InvoiceSeriesDto>().ConfigureAwait(false)).ToList();
+        var generation = await grid.ReadSingleOrDefaultAsync<TaxReturnGenerationDto>().ConfigureAwait(false);
         return new TaxReturnDto(h.Id, h.FormCode, h.FormName, DateOnly.FromDateTime(h.PeriodFrom), DateOnly.FromDateTime(h.PeriodTo), h.Kind, h.Status, h.NeedsReview,
             h.DueDate is { } due ? DateOnly.FromDateTime(due) : null, h.CalculatedAt, h.GeneratedAt, h.SubmittedAt, h.RegistrationNumber, Money.Format(h.AmountDue),
             Money.Format(h.AmountRefundable), h.PrecompletedAt, h.RowVersion, lines, files, comparison, partners, h.FormVersion, h.RefundRequested,
-            h.CorrectsReturnId, h.CorrectsRegistrationNumber, obligations, invoiceSeries);
+            h.CorrectsReturnId, h.CorrectsRegistrationNumber, obligations, invoiceSeries, generation);
     }
 
     public Task<int?> FindAsync(int companyId, string formCode, DateOnly periodFrom, CancellationToken ct) =>
@@ -190,6 +191,64 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 
     private static DateTime D(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
+    public async Task SaveFileStreamAsync(int companyId, int id, string fileName, Stream content, bool append, int userId, CancellationToken ct)
+    {
+        await using var command = session.Connection.CreateCommand();
+        command.CommandText = "fin.usp_TaxReturn_SaveFile";
+        command.CommandType = CommandType.StoredProcedure;
+        command.Transaction = session.Transaction;
+        command.CommandTimeout = 0;
+        Add(command, "@CompanyId", DbType.Int32, companyId);
+        Add(command, "@Id", DbType.Int32, id);
+        Add(command, "@Kind", DbType.Byte, (byte)1);
+        Add(command, "@FileName", DbType.String, fileName);
+        Add(command, "@Content", DbType.Binary, content, -1);
+        Add(command, "@UserId", DbType.Int32, userId);
+        Add(command, "@Append", DbType.Boolean, append);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<(string FileName, Stream Content)?> OpenFileAsync(int companyId, int fileId, CancellationToken ct)
+    {
+        // Citirea secventiala tine conexiunea sesiunii deschisa pana la inchiderea fluxului (sfarsitul cererii).
+        if (session.Connection.State != ConnectionState.Open)
+        {
+            await session.Connection.OpenAsync(ct).ConfigureAwait(false);
+        }
+
+        var command = session.Connection.CreateCommand();
+        command.CommandText = "fin.usp_TaxReturn_GetFile";
+        command.CommandType = CommandType.StoredProcedure;
+        command.Transaction = session.Transaction;
+        command.CommandTimeout = 0;
+        Add(command, "@CompanyId", DbType.Int32, companyId);
+        Add(command, "@FileId", DbType.Int32, fileId);
+        var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess | CommandBehavior.SingleRow, ct).ConfigureAwait(false);
+        if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            await reader.DisposeAsync().ConfigureAwait(false);
+            await command.DisposeAsync().ConfigureAwait(false);
+            return null;
+        }
+
+        var name = reader.GetString(0);
+        return (name, new ReaderStream(reader.GetStream(1), reader, command));
+    }
+
+    private static void Add(System.Data.Common.DbCommand command, string name, DbType type, object value, int? size = null)
+    {
+        var p = command.CreateParameter();
+        p.ParameterName = name;
+        p.DbType = type;
+        p.Value = value;
+        if (size is { } s)
+        {
+            p.Size = s;
+        }
+
+        command.Parameters.Add(p);
+    }
+
     private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
         new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
@@ -229,5 +288,56 @@ public sealed class RecheckTaxReturnsOnClose(TaxReturnService service) : IIntegr
     {
         ArgumentNullException.ThrowIfNull(evt);
         return service.RecheckAsync(evt.CompanyId, evt.StartDate, evt.EndDate, reopened: false, ct);
+    }
+}
+
+/// <summary>Fluxul coloanei citite secvential; inchide cititorul si comanda la inchidere.</summary>
+internal sealed class ReaderStream(Stream inner, System.Data.Common.DbDataReader reader, System.Data.Common.DbCommand command) : Stream
+{
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => false;
+
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+    public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        inner.ReadAsync(buffer, offset, count, cancellationToken);
+
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => inner.ReadAsync(buffer, cancellationToken);
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override async ValueTask DisposeAsync()
+    {
+        await inner.DisposeAsync().ConfigureAwait(false);
+        await reader.DisposeAsync().ConfigureAwait(false);
+        await command.DisposeAsync().ConfigureAwait(false);
+        await base.DisposeAsync().ConfigureAwait(false);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            inner.Dispose();
+            reader.Dispose();
+            command.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 }

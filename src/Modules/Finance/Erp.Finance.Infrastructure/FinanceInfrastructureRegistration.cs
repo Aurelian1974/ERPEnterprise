@@ -27,6 +27,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<ICashLimitLog, CashLimitLog>();
         services.AddScoped<ICashRegisterStore, CashRegisterStore>();
         services.AddTransient<CashDayAutoClose>();
+        services.AddTransient<Declarations.TaxReturnGenerationJob>();
         services.AddScoped<IAdvanceStore, AdvanceStore>();
         services.AddScoped<ITreasurySettingsStore, TreasurySettingsStore>();
         services.AddScoped<CashDraftFactory>();
@@ -43,6 +44,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Periods.IOpeningBalanceStore, Periods.OpeningBalanceStore>();
         services.AddScoped<Application.Declarations.IVatRegisterStore, Declarations.VatRegisterStore>();
         services.AddScoped<Application.Declarations.ITaxReturnStore, Declarations.TaxReturnStore>();
+        services.AddScoped<Application.Declarations.ITaxReturnGenerationStore, Declarations.TaxReturnGenerationStore>();
         services.AddScoped<Application.Declarations.TaxReturnService>();
         services.AddScoped<Application.Declarations.ITaxObligationStore, Declarations.TaxObligationStore>();
         services.AddScoped<Application.Declarations.TaxObligationService>();
@@ -309,6 +311,7 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51949] = (ErpErrorKind.Conflict, "FIN_TAX_FORM_VERSION_MISSING"),
         [51951] = (ErpErrorKind.Validation, "FIN_SAFT_ACCOUNT_CODE_MISSING"),
         [51952] = (ErpErrorKind.Validation, "FIN_SAFT_PARTNER_INVALID"),
+        [51955] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_GENERATING"),
         [51901] = (ErpErrorKind.NotFound, "FIN_PERIOD_NOT_FOUND"),
         [51902] = (ErpErrorKind.Conflict, "FIN_PERIOD_CONCURRENCY_CONFLICT"),
         [51903] = (ErpErrorKind.Conflict, "FIN_PERIOD_CLOSE_BLOCKED"),

@@ -557,6 +557,9 @@ public static class SupplierInvoiceRules
         return new AccountingPayload(FacturaFurnizorValidata.DocumentType, number, h.DocumentDate, h.AccountingDate, h.CurrencyCode, h.ExchangeRate, flags, components)
         {
             SourceModule = "Purchasing", DocumentId = h.Id, PartnerId = h.PartnerId, IsReversal = h.DocKind == SupplierInvoiceKind.CreditNote,
+            // Articolele pentru D406 (C4.5b): codul variantei, denumirea, cantitatea, pretul, valoarea si TVA-ul in lei.
+            Items = [.. invoice.Lines.Select(l => new AccountingItemLine(l.LineNumber, l.VariantCode, l.VariantName, l.Qty, l.UomCode, l.UnitPrice, l.NetAmountRon,
+                l.VatRateCode, l.VatPercent, l.VatAmountRon))],
             ReversedDocumentId = h.ReversedInvoiceId,
         };
     }

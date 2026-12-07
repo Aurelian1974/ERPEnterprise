@@ -70,7 +70,20 @@ public sealed record AccountingPayload(string DocumentType, string? DocumentNumb
     /// deducere; inlocuiesc gruparea pe cota din componente.
     /// </summary>
     public IReadOnlyList<VatDocumentLine>? VatLines { get; init; }
+
+    /// <summary>
+    /// Articolele facturii (C4 3.5, D406; C4.5b), trimise de modulul emitent pentru liniile facturilor si nomenclatorul de produse din SAF-T; nu
+    /// intra in contare. Lipsind, D406 arata factura pe randurile registrului de TVA.
+    /// </summary>
+    public IReadOnlyList<AccountingItemLine>? Items { get; init; }
 }
+
+/// <summary>
+/// Un articol al facturii (C4.5b): codul (varianta), denumirea, cantitatea si unitatea, pretul unitar din document, valoarea fara TVA si TVA-ul in
+/// lei, cota.
+/// </summary>
+public sealed record AccountingItemLine(int LineNumber, string? ItemCode, string Description, decimal Quantity, string UomCode, decimal UnitPrice,
+    decimal AmountRon, string? VatRateCode, decimal VatPercent, decimal VatAmountRon);
 
 /// <summary>Un rand de registru de TVA cu furnizorul si documentul lui (bonul sau factura din decont, C4.1b).</summary>
 public sealed record VatDocumentLine(string? PartnerFiscalCode, string? DocumentNumber, DateOnly? DocumentDate, decimal BaseRon, decimal VatRon,

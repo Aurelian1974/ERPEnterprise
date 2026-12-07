@@ -150,6 +150,19 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
             Payload = JsonSerializer.Serialize(request.Payload, Json), MissingRole = missingRole,
         }, ct)).ConfigureAwait(false);
 
+    public Task WriteInvoiceItemsAsync(int companyId, AccountingPayload payload, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fin.usp_InvoiceItemLine_Write", new
+        {
+            CompanyId = companyId, SourceDocumentType = payload.DocumentType, SourceDocumentId = payload.DocumentId,
+            DocumentDate = payload.DocumentDate.ToDateTime(TimeOnly.MinValue),
+            Items = JsonSerializer.Serialize((payload.Items ?? []).Select(i => new
+            {
+                lineNumber = i.LineNumber, itemCode = i.ItemCode, description = i.Description.Length > 500 ? i.Description[..500] : i.Description,
+                quantity = i.Quantity, uomCode = i.UomCode, unitPrice = i.UnitPrice, amountRon = i.AmountRon, vatRateCode = i.VatRateCode,
+                vatPercent = i.VatPercent, vatAmountRon = i.VatAmountRon,
+            })),
+        }, ct));
+
     public Task WriteVatAsync(int companyId, long entryId, AccountingPayload payload, byte direction, bool vatOnCollection,
         IReadOnlyList<Domain.Declarations.VatRow> rows, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("fin.usp_VatEntry_Write", new

@@ -1,11 +1,12 @@
 using System.Data;
+using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.Finance.Application.Declarations;
 
 namespace Erp.Finance.Infrastructure.Declarations;
 
-/// <summary>Citirile D406 prin fin.usp_Saft_* si salvarea fisierului in flux prin fin.usp_TaxReturn_SaveFile.</summary>
+/// <summary>Citirile D406 prin fin.usp_Saft_* (NET-06, paginate).</summary>
 public sealed class SaftStore(IDbSession session) : ISaftStore
 {
     public Task<SaftSummary> SummaryAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
@@ -21,7 +22,8 @@ public sealed class SaftStore(IDbSession session) : ISaftStore
         var partners = (await grid.ReadAsync<SaftPartner>().ConfigureAwait(false)).ToList();
         var rates = (await grid.ReadAsync<SaftVatRate>().ConfigureAwait(false)).ToList();
         var journals = (await grid.ReadAsync<SaftJournal>().ConfigureAwait(false)).ToList();
-        return new SaftMasterData(accounts, partners, rates, journals);
+        var products = (await grid.ReadAsync<SaftProduct>().ConfigureAwait(false)).ToList();
+        return new SaftMasterData(accounts, partners, rates, journals, products);
     }
 
     public async Task<IReadOnlyList<SaftLedgerLine>> LedgerPageAsync(int companyId, int journalId, DateOnly from, DateOnly to, long afterEntryId, int afterLine,
@@ -38,35 +40,27 @@ public sealed class SaftStore(IDbSession session) : ISaftStore
             CompanyId = companyId, Direction = direction, From = D(from), To = D(to), AfterId = afterId, Take = take,
         }, ct)).ConfigureAwait(false)).ToList();
 
-    public async Task SaveFileAsync(int companyId, int returnId, string fileName, Stream content, int userId, CancellationToken ct)
-    {
-        await using var command = session.Connection.CreateCommand();
-        command.CommandText = "fin.usp_TaxReturn_SaveFile";
-        command.CommandType = CommandType.StoredProcedure;
-        command.Transaction = session.Transaction;
-        command.CommandTimeout = 0;
-        Add(command, "@CompanyId", DbType.Int32, companyId);
-        Add(command, "@Id", DbType.Int32, returnId);
-        Add(command, "@Kind", DbType.Byte, (byte)1);
-        Add(command, "@FileName", DbType.String, fileName);
-        Add(command, "@Content", DbType.Binary, content, -1);
-        Add(command, "@UserId", DbType.Int32, userId);
-        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-    }
-
-    private static void Add(System.Data.Common.DbCommand command, string name, DbType type, object value, int? size = null)
-    {
-        var p = command.CreateParameter();
-        p.ParameterName = name;
-        p.DbType = type;
-        p.Value = value;
-        if (size is { } s)
+    public async Task<IReadOnlyList<SaftSegmentPart>> SegmentsAsync(int companyId, DateOnly from, DateOnly to, int segmentLines, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<SaftSegmentPart>(Command("fin.usp_Saft_Segments", new
         {
-            p.Size = s;
-        }
+            CompanyId = companyId, From = D(from), To = D(to), SegmentLines = segmentLines,
+        }, ct)).ConfigureAwait(false)).ToList();
 
-        command.Parameters.Add(p);
+    public async Task<IReadOnlyList<SaftInvoiceItem>> InvoiceItemsAsync(int companyId, IReadOnlyCollection<(string DocumentType, long DocumentId)> documents,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(documents);
+        var json = JsonSerializer.Serialize(documents.Select(d => new { type = d.DocumentType, id = d.DocumentId }));
+        return (await session.Connection.QueryAsync<SaftInvoiceItem>(Command("fin.usp_Saft_ReadInvoiceItems", new { CompanyId = companyId, Documents = json }, ct))
+            .ConfigureAwait(false)).ToList();
     }
+
+    public async Task<IReadOnlyList<SaftPaymentLine>> PaymentPageAsync(int companyId, DateOnly from, DateOnly to, long afterEntryId, int afterLine, int take,
+        CancellationToken ct) =>
+        (await session.Connection.QueryAsync<SaftPaymentLine>(Command("fin.usp_Saft_ReadPayments", new
+        {
+            CompanyId = companyId, From = D(from), To = D(to), AfterEntryId = afterEntryId, AfterLine = afterLine, Take = take,
+        }, ct)).ConfigureAwait(false)).ToList();
 
     private static object Period(int companyId, DateOnly from, DateOnly to) => new { CompanyId = companyId, From = D(from), To = D(to) };
 

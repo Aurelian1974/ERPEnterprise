@@ -46,7 +46,10 @@ public sealed record TaxReturnDto(int Id, string FormCode, string FormName, Date
     DateTime? PrecompletedAt, byte[] RowVersion, IReadOnlyList<TaxReturnLineDto> Lines, IReadOnlyList<TaxReturnFileDto> Files,
     IReadOnlyList<TaxComparisonDto> Comparison, IReadOnlyList<PartnerLineDto> PartnerLines, string? FormVersion = null, bool RefundRequested = false,
     int? CorrectsReturnId = null, string? CorrectsRegistrationNumber = null, IReadOnlyList<TaxObligationDto>? Obligations = null,
-    IReadOnlyList<InvoiceSeriesDto>? InvoiceSeries = null);
+    IReadOnlyList<InvoiceSeriesDto>? InvoiceSeries = null, TaxReturnGenerationDto? Generation = null);
+
+/// <summary>Continutul unui fisier al declaratiei, citit in flux din baza (C4.5b); fluxul se inchide dupa trimitere.</summary>
+public sealed record TaxReturnFileStream(string FileName, string ContentType, Stream Content);
 
 /// <summary>Un termen al calendarului fiscal (macheta c4-01), cu declaratia perioadei si starea ei.</summary>
 public sealed record TaxCalendarItemDto(string FormCode, string FormName, DateOnly PeriodFrom, DateOnly PeriodTo, DateOnly DueDate, int? ReturnId, byte? Status,
@@ -99,6 +102,12 @@ public interface ITaxReturnStore
     Task SaveFileAsync(int companyId, int id, byte kind, string fileName, byte[] content, int userId, CancellationToken ct);
 
     Task<TaxFile?> GetFileAsync(int companyId, int fileId, CancellationToken ct);
+
+    /// <summary>Salveaza fisierul declaratiei din flux (D406, C4.5b); append = segment adaugat, altfel inlocuieste fisierul generat anterior.</summary>
+    Task SaveFileStreamAsync(int companyId, int id, string fileName, Stream content, bool append, int userId, CancellationToken ct);
+
+    /// <summary>Continutul unui fisier, in flux (null daca nu exista).</summary>
+    Task<(string FileName, Stream Content)?> OpenFileAsync(int companyId, int fileId, CancellationToken ct);
 
     Task<IReadOnlyList<(int Id, string FormCode, DateOnly From, DateOnly To, int? Hash)>> MarkReviewAsync(int companyId, DateOnly from, DateOnly to, bool reopened,
         CancellationToken ct);
@@ -205,16 +214,13 @@ public sealed class TaxReturnService(ITaxReturnStore store, ISaftStore saft, IPr
         return PrecompletedVatComparison.Compare(declared, precompleted);
     }
 
-    /// <summary>Scrie si salveaza fisierul final al declaratiei: in flux pentru D406, altfel din generatorul formularului (JSON in lipsa lui).</summary>
+    /// <summary>Generatorul in flux al formularului (D406), care se ruleaza in fundal (C4.5b); null pentru celelalte formulare.</summary>
+    public IStreamingTaxFileGenerator? Streaming(string formCode) => streaming.FirstOrDefault(g => g.FormCode == formCode);
+
+    /// <summary>Scrie si salveaza fisierul final al declaratiei din generatorul formularului (JSON in lipsa lui); D406 se genereaza in fundal.</summary>
     public async Task<string> WriteFileAsync(int companyId, TaxReturnDto taxReturn, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(taxReturn);
-        if (streaming.FirstOrDefault(g => g.FormCode == taxReturn.FormCode) is { } writer)
-        {
-            await writer.GenerateAsync(companyId, taxReturn, userId, ct).ConfigureAwait(false);
-            return taxReturn.FormCode;
-        }
-
         var file = await GenerateAsync(companyId, taxReturn, ct).ConfigureAwait(false);
         await store.SaveFileAsync(companyId, taxReturn.Id, 1, file.FileName, file.Content, userId, ct).ConfigureAwait(false);
         return file.FileName;
@@ -301,6 +307,11 @@ public sealed record GetTaxCalendar(DateOnly From, DateOnly To) : IQuery<IReadOn
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.TaxView)]
 public sealed record DownloadTaxReturnFile(int FileId) : IQuery<Settlement.DownloadedFile>;
+
+/// <summary>Descarcarea in flux a unui fisier al declaratiei (C4.5b): fisierele D406 mari nu trec prin memorie si nici prin JSON.</summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.TaxView)]
+public sealed record OpenTaxReturnFile(int FileId) : IQuery<TaxReturnFileStream>;
 
 /// <summary>Genereaza calendarul fiscal al unui an (C4 3.7) din anul financiar si periodicitatea de TVA a firmei.</summary>
 [Module(FinanceModule.Code)]
@@ -397,8 +408,10 @@ internal sealed class SetTaxReturnManualValueValidator : AbstractValidator<SetTa
 [Audited("Fin.Tax.Corrective")]
 public sealed record CreateCorrectiveTaxReturn(int Id) : ICommand<int>;
 
-internal sealed class TaxReturnHandlers(TaxReturnService service, ITaxReturnStore store, IAccountingPeriodStore periods, ICurrentContext context, IAuditScope audit) :
+internal sealed class TaxReturnHandlers(TaxReturnService service, ITaxReturnStore store, ITaxReturnGenerationStore generations, IAccountingPeriodStore periods,
+    ICurrentContext context, IAuditScope audit) :
     IQueryHandler<GetTaxReturn, TaxReturnDto>, IQueryHandler<FindTaxReturn, int?>, IQueryHandler<GetTaxCalendar, IReadOnlyList<TaxCalendarItemDto>>, IQueryHandler<DownloadTaxReturnFile, Settlement.DownloadedFile>,
+    IQueryHandler<OpenTaxReturnFile, TaxReturnFileStream>,
     ICommandHandler<GenerateTaxCalendar, int>, ICommandHandler<CalculateTaxReturn, int>, ICommandHandler<VerifyTaxReturn, byte[]>,
     ICommandHandler<GenerateTaxReturn, byte[]>, ICommandHandler<SubmitTaxReturn, byte[]>,
     ICommandHandler<ImportPrecompletedVat, IReadOnlyList<TaxComparisonDto>>, ICommandHandler<ExplainTaxDifference, bool>,
@@ -456,10 +469,18 @@ internal sealed class TaxReturnHandlers(TaxReturnService service, ITaxReturnStor
     public async Task<Settlement.DownloadedFile> Handle(DownloadTaxReturnFile request, CancellationToken cancellationToken)
     {
         var f = await store.GetFileAsync(context.CompanyId, request.FileId, cancellationToken).ConfigureAwait(false) ?? throw NotFound();
-        var type = f.FileName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? "application/xml"
-            : f.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "application/pdf" : "application/json";
-        return new Settlement.DownloadedFile(f.FileName, type, f.Content);
+        return new Settlement.DownloadedFile(f.FileName, ContentType(f.FileName), f.Content);
     }
+
+    public async Task<TaxReturnFileStream> Handle(OpenTaxReturnFile request, CancellationToken cancellationToken)
+    {
+        var f = await store.OpenFileAsync(context.CompanyId, request.FileId, cancellationToken).ConfigureAwait(false) ?? throw NotFound();
+        return new TaxReturnFileStream(f.FileName, ContentType(f.FileName), f.Content);
+    }
+
+    private static string ContentType(string fileName) =>
+        fileName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? "application/xml"
+            : fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "application/pdf" : "application/json";
 
     public async Task<int> Handle(GenerateTaxCalendar request, CancellationToken cancellationToken)
     {
@@ -518,6 +539,16 @@ internal sealed class TaxReturnHandlers(TaxReturnService service, ITaxReturnStor
         var current = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw NotFound();
         var hash = (await service.ComputeAsync(context.CompanyId, current.FormCode, current.PeriodFrom, current.PeriodTo, TaxReturnService.Manual(current),
             cancellationToken).ConfigureAwait(false)).Hash;
+        if (service.Streaming(current.FormCode) is { } streaming)
+        {
+            // D406 (C4 4.3 pasul 2; C4.5b): verificarile blocante acum, fisierul in fundal (jobul din Worker), cu progresul pe declaratie.
+            await streaming.CheckAsync(context.CompanyId, current, cancellationToken).ConfigureAwait(false);
+            var generation = await generations.QueueAsync(context.CompanyId, request.Id, request.RowVersion, hash, context.UserId, cancellationToken)
+                .ConfigureAwait(false);
+            audit.Describe("Fin.TaxReturn", request.Id, new { GenerationId = generation });
+            return current.RowVersion;
+        }
+
         var state = await store.TransitionAsync(context.CompanyId, request.Id, request.RowVersion, "Generate", hash, null, context.UserId, cancellationToken)
             .ConfigureAwait(false);
         var fileName = await service.WriteFileAsync(context.CompanyId, current, context.UserId, cancellationToken).ConfigureAwait(false);

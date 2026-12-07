@@ -644,6 +644,13 @@ public static class FinanceApiRegistration
             .WithName("SaveVatSettings").Produces<VatSettingsDto>().Problems();
         finance.MapGet("/tax-return-files/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DownloadTaxReturnFile(id), ct))
             .WithName("DownloadTaxReturnFile").Produces<DownloadedFile>().Problems();
+        // Descarcarea in flux (C4.5b): fisierele D406 mari, fara JSON si fara incarcarea in memorie.
+        finance.MapGet("/tax-return-files/{id:int}/content", async (int id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new OpenTaxReturnFile(id), ct).ConfigureAwait(false);
+                return Results.Stream(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("OpenTaxReturnFile").Produces(StatusCodes.Status200OK, contentType: "application/octet-stream").Problems();
         finance.MapGet("/saft-checks", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) => sender.Send(new GetSaftChecks(from, to), ct))
             .WithName("GetSaftChecks").Produces<IReadOnlyList<SaftIssueDto>>().Problems();
         // Impozitul pe profit (C4 3.6, 4.4; macheta c4-05).

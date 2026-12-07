@@ -17,5 +17,16 @@ BEGIN
     SELECT @Invoices = COUNT(DISTINCT CONCAT(SourceDocumentType, '|', SourceDocumentId)),
         @Hash = @Hash ^ ISNULL(CHECKSUM_AGG(CHECKSUM(Id, BaseRon, VatRon, OperationTypeCode)), 0)
     FROM fin.VatEntry WHERE CompanyId = @CompanyId AND DocumentDate BETWEEN @From AND @To;
-    SELECT @Entries AS Entries, @Lines AS Lines, @Debit AS TotalDebit, @Credit AS TotalCredit, @Partners AS Partners, @Invoices AS Invoices, @Hash AS Hash;
+    -- Platile (C4.5b): notele documentelor de casa si banca, cu liniile din afara conturilor de trezorerie (ca fin.usp_Saft_ReadPayments).
+    DECLARE @PaymentEntries int, @PaymentLines int, @PaymentDebit decimal(19,2), @PaymentCredit decimal(19,2);
+    SELECT @PaymentEntries = COUNT(DISTINCT e.Id), @PaymentLines = COUNT(*),
+        @PaymentDebit = ISNULL(SUM(CASE WHEN l.Side = 1 THEN l.AmountRon END), 0), @PaymentCredit = ISNULL(SUM(CASE WHEN l.Side = 2 THEN l.AmountRon END), 0)
+    FROM fin.JournalLine AS l
+    JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+    JOIN fin.GlAccount AS a ON a.Id = l.AccountId
+    WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @From AND @To
+      AND e.SourceDocumentType IN ('Finance.Receipt', 'Finance.CashIn', 'Finance.Payment', 'Finance.BankStatementLine')
+      AND NOT EXISTS (SELECT 1 FROM fin.TreasuryAccount AS t WHERE t.CompanyId = @CompanyId AND t.GlAccountCode = a.Code);
+    SELECT @Entries AS Entries, @Lines AS Lines, @Debit AS TotalDebit, @Credit AS TotalCredit, @Partners AS Partners, @Invoices AS Invoices, @Hash AS Hash,
+        @PaymentEntries AS PaymentEntries, @PaymentLines AS PaymentLines, @PaymentDebit AS PaymentDebit, @PaymentCredit AS PaymentCredit;
 END;

@@ -10,7 +10,6 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
-import { downloadFile } from './paymentOrderApi';
 import { useTreasuryAccounts } from './treasuryApi';
 import { calendarSummary, d300Sections, monthRange, pairRows, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
@@ -23,6 +22,8 @@ type TaxLine = components['schemas']['TaxReturnLineDto'];
 const today = () => todayIso();
 const statusKey = (status: number | null | undefined) => `tax.status.${String(status ?? 0)}` as TextKey;
 const statusClass = (status: number | null | undefined) => (status === 4 ? 'pill ok' : status === 3 ? 'pill info' : status === 2 ? 'pill info' : 'pill warn');
+
+const isGenerating = (r: TaxReturn | undefined) => r?.generation?.status === 1 || r?.generation?.status === 2;
 
 function useCan() {
   const user = useOutletContext<CurrentUser>();
@@ -60,7 +61,12 @@ function ReturnPanel({ id }: { readonly id: number }) {
   const can = useCan();
   const { act, error } = useAct();
   const [registration, setRegistration] = useState('');
-  const data = useQuery({ queryKey: ['finance', 'tax-return', id], queryFn: async () => unwrap(await api.GET('/api/finance/tax-returns/{id}', { params: { path: { id } } })) });
+  const data = useQuery({
+    queryKey: ['finance', 'tax-return', id],
+    queryFn: async () => unwrap(await api.GET('/api/finance/tax-returns/{id}', { params: { path: { id } } })),
+    // Generarea D406 in fundal (C4.5b): progresul se reimprospateaza cat timp cererea e in coada sau in lucru.
+    refetchInterval: (query) => (isGenerating(query.state.data) ? 5000 : false),
+  });
   const r = data.data;
   if (r === undefined) {
     return <section className="card">{data.isError ? <LoadError message={data.error.message} onRetry={() => void data.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>}</section>;
@@ -87,13 +93,21 @@ function ReturnPanel({ id }: { readonly id: number }) {
       {r.files.length === 0 ? <p className="muted small">{t('tax.noFiles')}</p> : (
         <ul className="plain-list">{r.files.map((f) => (
           <li key={f.id}>
-            <button type="button" className="link" onClick={() => void act(async () => {
-              const file = unwrap(await api.GET('/api/finance/tax-return-files/{id}', { params: { path: { id: f.id } } }));
-              downloadFile({ fileName: file.fileName, contentType: file.contentType, contentBase64: file.content });
-            }, 'tax.downloaded')}>{f.fileName}</button>
+            {/* Descarcarea in flux (C4.5b): fisierele D406 mari nu trec prin JSON si nici prin memoria paginii. */}
+            <a className="link" href={`/api/finance/tax-return-files/${String(f.id)}/content`} download={f.fileName}>{f.fileName}</a>
             <span className="muted small"> · {t(`tax.fileKind.${String(f.kind)}` as TextKey)}</span>
           </li>))}
         </ul>
+      )}
+      {r.generation != null && r.generation.status !== 3 && (
+        <p className="small" role="status">
+          {isGenerating(r) ? (
+            <>
+              <progress max={100} value={r.generation.progress} aria-label={t('tax.generationProgress')} />{' '}
+              {t('tax.generating', { progress: String(r.generation.progress), stage: r.generation.stage ?? '' })}
+            </>
+          ) : <span className="pill bad">{t('tax.generationFailed', { error: r.generation.error ?? '' })}</span>}
+        </p>
       )}
       {r.registrationNumber != null && <p className="small">{t('tax.registration', { number: r.registrationNumber })}</p>}
       {(r.obligations ?? []).length > 0 && (
@@ -132,9 +146,9 @@ function ReturnPanel({ id }: { readonly id: number }) {
           <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/verify',
             { params: { path: { id: r.id } }, body })), 'tax.verified')}>{t('tax.verify')}</button>
         )}
-        {(r.status === 2 || r.status === 3) && can('Fin.Tax.Generate') && (
+        {(r.status === 2 || r.status === 3) && can('Fin.Tax.Generate') && !isGenerating(r) && (
           <button type="button" className="btn primary" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/generate',
-            { params: { path: { id: r.id } }, body })), 'tax.generated')}>{t('tax.generate')}</button>
+            { params: { path: { id: r.id } }, body })), r.formCode === 'D406' ? 'tax.generationQueued' : 'tax.generated')}>{t('tax.generate')}</button>
         )}
       </div>
       {r.status === 4 && can('Fin.Tax.Submit') && (

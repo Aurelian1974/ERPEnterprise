@@ -256,6 +256,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         jobs.AddOrUpdate<Erp.Finance.Infrastructure.Treasury.CashDayAutoClose>(Erp.Finance.Infrastructure.Treasury.CashDayAutoClose.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Finance.Infrastructure.Treasury.CashDayAutoClose.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.02, C4 4.3 (C4.5b): generarea in fundal a fisierelor D406 cerute, la fiecare minut.
+        jobs.AddOrUpdate<Erp.Finance.Infrastructure.Declarations.TaxReturnGenerationJob>(Erp.Finance.Infrastructure.Declarations.TaxReturnGenerationJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Finance.Infrastructure.Declarations.TaxReturnGenerationJob.Schedule,
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         // 02.02, F2 4.1: importul automat al extraselor din folderele conturilor, la 15 minute.
         jobs.AddOrUpdate<Erp.Finance.Infrastructure.Bank.BankFolderImport>(Erp.Finance.Infrastructure.Bank.BankFolderImport.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Finance.Infrastructure.Bank.BankFolderImport.Schedule,

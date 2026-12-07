@@ -134,6 +134,10 @@ public sealed class InvoiceCalculatorTests
         Assert.Equal(Sum("Total") + Sum("DeliveredVat"), Sum("DeliveredNet") + Sum("DeliveredVat") + Sum("Net") + Sum("Vat"));
         Assert.All(payload.Components.Where(c => c.Component != "Total"), c => Assert.Equal("S21", c.VatRateCode));
         Assert.DoesNotContain("VatOnCollection", payload.Flags);
+
+        // Articolele pentru D406 (02.02 C4.5b): cate unul pe linia facturii, cu varianta, cantitatea, unitatea, valoarea si TVA-ul in lei.
+        Assert.Equal([(1, "V", 60m, "BUC", 600m, "S21", 126m), (2, "V", 1m, "BUC", 50m, "S21", 10.50m)],
+            payload.Items!.Select(i => (i.LineNumber, i.ItemCode, i.Quantity, i.UomCode, i.AmountRon, i.VatRateCode, i.VatAmountRon)));
     }
 
     private static InvoiceDeliverySource Source(long lineId, decimal qty, decimal net, decimal vat) =>

@@ -5,7 +5,7 @@ AS
 BEGIN
     -- O declaratie (machetele c4-01, c4-02): antetul (cu versiunea formularului si optiunea de rambursare, C4.3b; declaratia corectata, C4.2b),
     -- randurile (la rectificativa, cu valoarea din declaratia corectata), fisierele (fara continut), comparatia, liniile pe partener si obligatiile;
-    -- la D394, seriile facturilor emise (C4.4b).
+    -- la D394, seriile facturilor emise (C4.4b); la D406, ultima cerere de generare (C4.5b).
     SET NOCOUNT ON;
 
     SELECT r.Id, r.FormCode, f.Name AS FormName, r.PeriodFrom, r.PeriodTo, r.Kind, r.Status, r.NeedsReview, r.DueDate, r.CalculatedAt, r.CalculationHash, r.GeneratedAt,
@@ -33,4 +33,8 @@ BEGIN
 
     SELECT Series, FirstNumber, LastNumber, Issued, Cancelled, CancelledNumbers, Missing, MissingNumbers
     FROM fin.TaxReturnInvoiceSeries WHERE ReturnId = @Id ORDER BY Series;
+
+    -- Ultima cerere de generare in fundal (D406, C4.5b), cu progresul.
+    SELECT TOP (1) Id, Status, Progress, Stage, Segments, Error, RequestedAt, FinishedAt
+    FROM fin.TaxReturnGeneration WHERE ReturnId = @Id AND CompanyId = @CompanyId ORDER BY Id DESC;
 END;
