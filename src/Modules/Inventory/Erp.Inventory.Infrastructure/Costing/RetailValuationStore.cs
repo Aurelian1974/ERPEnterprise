@@ -68,6 +68,22 @@ public sealed class RetailValuationStore(IDbSession session) : IRetailValuationS
         session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_RetailPriceChange_Cancel",
             new { CompanyId = companyId, Id = id, RowVersion = rowVersion, UserId = userId }, ct));
 
+    public async Task<RetailPriceTargets> PriceChangeTargetsAsync(int companyId, int priceListId, IReadOnlyCollection<int> itemIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+        var items = StockMovementStore.Table(("Id", typeof(int)));
+        foreach (var item in itemIds)
+        {
+            items.Rows.Add(item);
+        }
+
+        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_RetailPriceChange_Targets",
+            new { CompanyId = companyId, PriceListId = priceListId, ItemIds = items.AsTableValuedParameter("inv.IdList") }, ct)).ConfigureAwait(false);
+        var warehouses = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToList();
+        var variants = (await grid.ReadAsync<(int, int)>().ConfigureAwait(false)).ToList();
+        return new RetailPriceTargets(warehouses, variants);
+    }
+
     public async Task<RetailDischargeData> ComputeDischargeAsync(int companyId, int warehouseId, DateOnly periodStart, CancellationToken ct)
     {
         var r = await session.Connection.QuerySingleAsync<ComputeRow>(Command("inv.usp_RetailDischarge_Compute",

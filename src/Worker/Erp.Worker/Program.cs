@@ -124,6 +124,7 @@ builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReturFurniz
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DiferentaFacturaFurnizorAcceptata, Erp.Purchasing.Infrastructure.Invoices.PostInvoiceDifferenceEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.ArticolModificat, Erp.Inventory.Infrastructure.Events.EnsureItemStockSettings>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.BonuriPOSSincronizate, Erp.Inventory.Infrastructure.Events.PostPosReceipts>();
+builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.PreturiVanzareModificate, Erp.Inventory.Infrastructure.Events.CreateRetailPriceChanges>();
 // Contarea evenimentelor Stocurilor (02.05, S3 3.6): blocul de contare trece la C2 prin IEventAccountingPort.
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.MiscareStocValidata, Erp.Inventory.Infrastructure.Events.PostStockEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.CostStocAjustat, Erp.Inventory.Infrastructure.Events.PostStockEvents>();

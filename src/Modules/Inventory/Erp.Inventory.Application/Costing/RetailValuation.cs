@@ -23,6 +23,9 @@ public sealed record RetailDischargeDto(int? Id, string? Number, int WarehouseId
 /// <summary>Datele brute ale descarcarii (inv.usp_RetailDischarge_Compute).</summary>
 public sealed record RetailDischargeData(RetailDischargeInput Input, bool AlreadyDischarged, int? CostCenterId = null);
 
+/// <summary>Tintele MP pentru o lista cu amanuntul: gestiunile ei si variantele modelelor cu pret pe model.</summary>
+public sealed record RetailPriceTargets(IReadOnlyList<int> WarehouseIds, IReadOnlyList<(int ItemVariantId, int ItemId)> Variants);
+
 /// <summary>Accesul la date pentru MP si DA (inv.usp_RetailPriceChange_*, inv.usp_RetailDischarge_*, inv.usp_RetailDischargeMethod_Set).</summary>
 public interface IRetailValuationStore
 {
@@ -36,6 +39,9 @@ public interface IRetailValuationStore
     Task<InventorySaved> ValidatePriceChangeAsync(int companyId, int id, byte[] rowVersion, string number, int userId, CancellationToken ct);
 
     Task<InventorySaved> CancelPriceChangeAsync(int companyId, int id, byte[] rowVersion, int userId, CancellationToken ct);
+
+    /// <summary>Gestiunile magazin legate de lista cu amanuntul si variantele active ale modelelor date (inv.usp_RetailPriceChange_Targets).</summary>
+    Task<RetailPriceTargets> PriceChangeTargetsAsync(int companyId, int priceListId, IReadOnlyCollection<int> itemIds, CancellationToken ct);
 
     Task<RetailDischargeData> ComputeDischargeAsync(int companyId, int warehouseId, DateOnly periodStart, CancellationToken ct);
 

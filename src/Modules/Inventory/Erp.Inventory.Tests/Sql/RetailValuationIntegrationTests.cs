@@ -4,6 +4,8 @@ using Erp.Inventory.Application.Items;
 using Erp.Inventory.Application.Warehouses;
 using Erp.Inventory.Contracts;
 using Erp.Inventory.Domain;
+using Erp.Inventory.Infrastructure.Events;
+using Erp.Sales.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Inventory.Tests.Sql;
@@ -136,5 +138,38 @@ public sealed class RetailValuationIntegrationTests(InventoryDatabase database) 
 
         var change = await Assert.ThrowsAsync<ErpException>(() => Send(new SetRetailDischargeMethod(store, 2)));
         Assert.Equal("INV_RETAIL_METHOD_CHANGE_NOT_ALLOWED", change.Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A14")]
+    public async Task New_prices_on_the_retail_list_make_a_draft_price_change_for_each_linked_store()
+    {
+        var first = await NewStore();
+        var second = await NewStore();
+        var priceList = await Query<int>("SELECT RetailPriceListId FROM inv.Warehouse WHERE Id = @Id", new { Id = first });
+        var single = await Variant();
+        var (item, variants) = await NewItem(Unique("RM"), true, "U");
+        var own = variants[0];
+        var other = await Query<int>("INSERT INTO core.ItemVariant (ItemId, Code, Name, CreatedBy) VALUES (@Item, @Code, N'Varianta 2', 1); SELECT CAST(SCOPE_IDENTITY() AS int);",
+            new { Item = item, Code = Unique("RM-V") });
+        var from = Today.AddDays(1);
+
+        // Pretul pe varianta, pretul pe model (doar varianta fara pret propriu in lot) si un prag de cantitate (ignorat).
+        var evt = new PreturiVanzareModificate(priceList, PriceListKind.Retail, from,
+            [new PriceChangedItem(single, null, 0m, 2.29m, null), new PriceChangedItem(own, null, 1m, 5.49m, null), new PriceChangedItem(null, item, 0m, 4.99m, null),
+             new PriceChangedItem(single, null, 10m, 2.10m, null)]) { CompanyId = Database.CompanyId };
+        Task Handle(PreturiVanzareModificate e) =>
+            InTransaction(sp => new CreateRetailPriceChanges(sp.GetRequiredService<IRetailValuationStore>(), sp.GetRequiredService<ICurrentContext>()).HandleAsync(e, Ct));
+        await Handle(evt);
+        await Handle(evt with { Kind = PriceListKind.Sales });
+
+        foreach (var store in new[] { first, second })
+        {
+            var draft = Assert.Single(await Send(new GetRetailPriceChanges(store, 1)));
+            var change = await Send(new GetRetailPriceChange(draft.Id));
+            Assert.Equal((from, (byte)1), (change.DocumentDate, change.Status));
+            Assert.Equal([(single, 2.29m), (own, 5.49m), (other, 4.99m)],
+                change.Lines.OrderBy(l => l.ItemVariantId).Select(l => (l.ItemVariantId, decimal.Parse(l.NewPrice, System.Globalization.CultureInfo.InvariantCulture))));
+        }
     }
 }
