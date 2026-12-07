@@ -221,6 +221,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'sales-targets', label: 'menu.salesTargets', path: '/vanzari/tinte', section: 'sales.menu.reports', module: 'Sales', permission: 'Sales.Report.View' },
       { id: 'sales-commissions', label: 'menu.salesCommissions', path: '/vanzari/comisioane', section: 'sales.menu.reports', module: 'Sales', permission: 'Sales.Commission.View' },
       { id: 'sales-service-level', label: 'menu.salesServiceLevel', path: '/vanzari/rapoarte/servire', section: 'sales.menu.reports', module: 'Sales', permission: 'Sales.Report.View' },
+      { id: 'sales-catalog-reports', label: 'menu.salesCatalogReports', path: '/vanzari/rapoarte/catalog', section: 'sales.menu.reports', module: 'Sales', permission: 'Sales.Report.View' },
       { id: 'sales-trace', label: 'menu.salesTrace', path: '/vanzari/drumul-documentului', section: 'sales.menu.reports', module: 'Sales', permission: 'Sales.Report.View' },
       { id: 'sales-exception-log', label: 'menu.salesExceptionLog', path: '/vanzari/jurnal-exceptii', section: 'sales.menu.reports', module: 'Sales', permission: 'Sales.ExceptionLog.View' },
     ],

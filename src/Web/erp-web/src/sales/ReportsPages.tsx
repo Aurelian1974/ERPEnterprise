@@ -12,7 +12,12 @@ import {
   useSalesMargin, useSalesTargets, useSalesTrace, useServiceLevel, type SalesTargetRow,
 } from './analysisApi';
 import { useRunner } from './DocumentParts';
-import { dateText, errorText, moneyText, numberText, parseNumber, useSalesAgents } from './salesApi';
+import { PartnerPicker } from '../inventory/LotPickers';
+import { groupPath, useItemLookups } from '../items/itemApi';
+import { NomenclatureKind, dateText, errorText, moneyText, numberText, parseNumber, useSalesAgents, useSalesNomenclature, useSalesZones } from './salesApi';
+
+/** Dimensiunile pentru care serverul generează ținte din luna anterioară (echipa se ia din agenți). */
+const GENERATED_DIMENSIONS = [1, 2, 4, 5, 6] as const;
 
 const pct = (value: number | null | undefined) => (value == null ? '—' : `${numberText(value)} %`);
 const failed = (q: { isError: boolean; error: unknown; refetch: () => unknown }) =>
@@ -186,14 +191,25 @@ export function SalesTargetsPage() {
   const user = useCurrentUser();
   const canManage = user.data?.permissions.includes('Sales.Target.Manage') ?? false;
   const { busy, error, run } = useRunner();
-  const [draft, setDraft] = useState({ agentId: '', measure: 1, value: '' });
+  const [draft, setDraft] = useState({ dimension: 1, dimensionId: '', measure: 1, value: '' });
+  const [partner, setPartner] = useState<{ id: number; name: string }>();
   const [growth, setGrowth] = useState('5');
+  const [generateFor, setGenerateFor] = useState<number>(1);
+  const zones = useSalesZones();
+  const channels = useSalesNomenclature(NomenclatureKind.salesChannel);
+  const itemLookups = useItemLookups();
+  const dimensionId = draft.dimension === 6 ? partner?.id : draft.dimensionId === '' ? undefined : Number(draft.dimensionId);
+  const options: readonly { id: number; name: string }[] = draft.dimension === 1 || draft.dimension === 3
+    ? (agents.data ?? []).map((a) => ({ id: a.id, name: a.name }))
+    : draft.dimension === 2 ? (zones.data ?? []).map((z) => ({ id: z.id, name: `${z.code} · ${z.name}` }))
+      : draft.dimension === 4 ? (itemLookups.data?.groups ?? []).map((g) => ({ id: g.id, name: groupPath(itemLookups.data?.groups ?? [], g.id) }))
+        : draft.dimension === 5 ? (channels.data ?? []).filter((c) => c.isActive).map((c) => ({ id: c.id, name: `${c.code} · ${c.name}` })) : [];
   const value = parseNumber(draft.value);
   const growthPct = parseNumber(growth);
   const rows = targets.data ?? [];
 
-  const add = () => run(() => analysisApi.saveTargets(year, month, [{ dimension: 1, dimensionId: Number(draft.agentId), measure: draft.measure, targetValue: value }]),
-    t('sales.an.target.saved'), () => setDraft({ agentId: '', measure: 1, value: '' }));
+  const add = () => run(() => analysisApi.saveTargets(year, month, [{ dimension: draft.dimension, dimensionId: dimensionId ?? 0, measure: draft.measure, targetValue: value }]),
+    t('sales.an.target.saved'), () => { setDraft({ ...draft, dimensionId: '', value: '' }); setPartner(undefined); });
   const remove = (row: SalesTargetRow) => run(() => analysisApi.saveTargets(year, month,
     [{ dimension: row.dimension, dimensionId: row.dimensionId, measure: row.measure, targetValue: null }]), t('sales.an.target.removed'));
   const measureValue = (row: SalesTargetRow, v: number) => (row.measure === 3 || row.measure === 4 ? numberText(v) : moneyText(v));
@@ -234,12 +250,19 @@ export function SalesTargetsPage() {
         <section className="card" aria-label={t('sales.an.target.add')}>
           <h2>{t('sales.an.target.add')}</h2>
           <div className="toolbar">
-            <label className="inline-field">{t('sales.an.dim.1')}{' '}
-              <select className="cell-input" value={draft.agentId} onChange={(e) => setDraft({ ...draft, agentId: e.target.value })}>
-                <option value="">{t('sales.an.pick')}</option>
-                {(agents.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            <label className="inline-field">{t('sales.an.col.dimension')}{' '}
+              <select className="cell-input" value={draft.dimension} onChange={(e) => setDraft({ ...draft, dimension: Number(e.target.value), dimensionId: '' })}>
+                {TARGET_DIMENSIONS.map((d) => <option key={d} value={d}>{t(`sales.an.dim.${d}` as TextKey)}</option>)}
               </select>
             </label>
+            {draft.dimension === 6 ? <PartnerPicker value={partner} onChange={setPartner} placeholder={t('sales.an.dim.6')} /> : (
+              <label className="inline-field">{t(`sales.an.dim.${draft.dimension}` as TextKey)}{' '}
+                <select className="cell-input" value={draft.dimensionId} onChange={(e) => setDraft({ ...draft, dimensionId: e.target.value })}>
+                  <option value="">{t('sales.an.pick')}</option>
+                  {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
+              </label>
+            )}
             <label className="inline-field">{t('sales.an.col.measure')}{' '}
               <select className="cell-input" value={draft.measure} onChange={(e) => setDraft({ ...draft, measure: Number(e.target.value) })}>
                 {TARGET_MEASURES.map((m) => <option key={m} value={m}>{t(`sales.an.measure.${m}` as TextKey)}</option>)}
@@ -248,17 +271,20 @@ export function SalesTargetsPage() {
             <label className="inline-field">{t('sales.an.col.target')}{' '}
               <input className="cell-input num" inputMode="decimal" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />
             </label>
-            <button type="button" className="btn" disabled={busy || draft.agentId === '' || Number.isNaN(value) || value < 0 || draft.value.trim() === ''}
+            <button type="button" className="btn" disabled={busy || dimensionId === undefined || Number.isNaN(value) || value < 0 || draft.value.trim() === ''}
               onClick={() => void add()}>{t('common.save')}</button>
           </div>
           <div className="toolbar">
             <label className="inline-field">{t('sales.an.target.growth')}{' '}
               <input className="cell-input num" inputMode="decimal" value={growth} onChange={(e) => setGrowth(e.target.value)} /></label>
-            {TARGET_DIMENSIONS.slice(0, 1).map((dimension) => (
-              <button key={dimension} type="button" className="btn ghost" disabled={busy || Number.isNaN(growthPct)}
-                onClick={() => void run(() => analysisApi.generateTargets(year, month, dimension, growthPct), (created) => t('sales.an.target.generated', { created }))}>
-                {t('sales.an.target.generate')}</button>
-            ))}
+            <label className="inline-field">{t('sales.an.col.dimension')}{' '}
+              <select className="cell-input" value={generateFor} onChange={(e) => setGenerateFor(Number(e.target.value))}>
+                {GENERATED_DIMENSIONS.map((d) => <option key={d} value={d}>{t(`sales.an.dim.${d}` as TextKey)}</option>)}
+              </select>
+            </label>
+            <button type="button" className="btn ghost" disabled={busy || Number.isNaN(growthPct)}
+              onClick={() => void run(() => analysisApi.generateTargets(year, month, generateFor, growthPct), (created) => t('sales.an.target.generated', { created }))}>
+              {t('sales.an.target.generate')}</button>
           </div>
           <p className="muted small">{t('sales.an.target.help')}</p>
         </section>

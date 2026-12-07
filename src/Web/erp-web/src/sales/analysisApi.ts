@@ -20,6 +20,16 @@ export type SalesException = S['SalesExceptionRow'];
 export type SalesTraceNode = S['SalesTraceNodeDto'];
 export type ReportSettings = S['ReportSettingsDto'];
 export type SaveReportSettings = S['SaveReportSettings'];
+export type OrderBookReport = S['OrderBookReport'];
+export type DeliveredNotInvoicedReport = S['DeliveredNotInvoicedReport'];
+export type CustomerAbcReport = S['CustomerAbcReport'];
+export type CustomerActivityReport = S['CustomerActivityReport'];
+export type PriceHistoryReport = S['PriceHistoryReport'];
+export type PromotionsReport = S['PromotionsReport'];
+
+/** Rapoartele din catalogul V7 (capitolul 10) afișate pe pagina „Alte rapoarte”. */
+export const CATALOG_REPORTS = ['orderBook', 'uninvoiced', 'abc', 'activity', 'prices', 'promotions'] as const;
+export type CatalogReport = (typeof CATALOG_REPORTS)[number];
 
 /** Gruparile raportului „Vanzari si marja” (aceleasi numere ca pe server). */
 export const MARGIN_GROUPS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -44,6 +54,7 @@ export const analysisKeys = {
   exceptions: (from: string, to: string, code: string) => ['sales', 'docs', 'analysis', 'exceptions', from, to, code] as const,
   trace: (type: string, id: number) => ['sales', 'docs', 'analysis', 'trace', type, id] as const,
   settings: ['sales', 'docs', 'analysis', 'settings'] as const,
+  catalog: (report: string, ...args: readonly (string | number)[]) => ['sales', 'docs', 'analysis', 'catalog', report, ...args] as const,
 };
 
 export function useSalesDashboard() {
@@ -66,6 +77,45 @@ export function useSalesTargets(year: number, month: number) {
     placeholderData: (previous) => previous,
   });
 }
+
+const validRange = (from: string, to: string) => from !== '' && to !== '' && from <= to;
+
+export function useOrderBook(enabled: boolean) {
+  return useQuery({ queryKey: analysisKeys.catalog('orderBook'), enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/order-book', { signal })), placeholderData: (previous) => previous });
+}
+
+export function useDeliveredNotInvoiced(enabled: boolean) {
+  return useQuery({ queryKey: analysisKeys.catalog('uninvoiced'), enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/delivered-not-invoiced', { signal })), placeholderData: (previous) => previous });
+}
+
+export function useCustomerAbc(from: string, to: string, enabled: boolean) {
+  return useQuery({ queryKey: analysisKeys.catalog('abc', from, to), enabled: enabled && validRange(from, to),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/customer-abc', { params: { query: { from, to } }, signal })),
+    placeholderData: (previous) => previous });
+}
+
+export function useCustomerActivity(from: string, to: string, enabled: boolean) {
+  return useQuery({ queryKey: analysisKeys.catalog('activity', from, to), enabled: enabled && validRange(from, to),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/customer-activity', { params: { query: { from, to } }, signal })),
+    placeholderData: (previous) => previous });
+}
+
+export function useCustomerPriceHistory(partnerId: number | undefined, from: string, to: string, enabled: boolean) {
+  return useQuery({ queryKey: analysisKeys.catalog('prices', partnerId ?? 0, from, to), enabled: enabled && partnerId !== undefined && validRange(from, to),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/price-history', { params: { query: { partnerId: partnerId ?? 0, from, to } }, signal })),
+    placeholderData: (previous) => previous });
+}
+
+export function usePromotionsReport(from: string, to: string, enabled: boolean) {
+  return useQuery({ queryKey: analysisKeys.catalog('promotions', from, to), enabled: enabled && validRange(from, to),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/promotions', { params: { query: { from, to } }, signal })),
+    placeholderData: (previous) => previous });
+}
+
+/** Treapta de vechime a livratului nefacturat (aceleași numere ca pe server). */
+export const AGE_BUCKETS = [1, 2, 3, 4] as const;
 
 export function useServiceLevel(from: string, to: string) {
   return useQuery({

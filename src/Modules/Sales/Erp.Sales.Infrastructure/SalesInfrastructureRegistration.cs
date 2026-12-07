@@ -53,6 +53,7 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<RebateSettler>();
         services.AddTransient<RebateJob>();
         services.AddScoped<Application.Analysis.ISalesAnalysisStore, Analysis.AnalysisStore>();
+        services.AddScoped<Application.Analysis.ISalesCatalogReportStore, Analysis.CatalogReportStore>();
         services.AddScoped<Application.Analysis.ICommissionStore, Analysis.CommissionStore>();
         services.AddScoped<Application.Analysis.SalesAnalysisAccess>();
         services.AddScoped<Application.Analysis.CommissionRunner>();

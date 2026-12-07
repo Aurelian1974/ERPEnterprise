@@ -15237,6 +15237,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/reports/order-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesOrderBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/delivered-not-invoiced": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesDeliveredNotInvoiced"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/customer-abc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesCustomerAbc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/customer-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesCustomerActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/price-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesCustomerPriceHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesPromotions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/reports/trace": {
         parameters: {
             query?: never;
@@ -15705,6 +15801,14 @@ export interface components {
             advanceInvoiceId: number;
         };
         AdvanceStatus: number;
+        AgeBucketRow: {
+            /** Format: uint8 */
+            bucket: number;
+            /** Format: int32 */
+            notes: number;
+            /** Format: double */
+            netAmountRon: number;
+        };
         AgentKind: number;
         AgentPortfolioDto: {
             /** Format: int32 */
@@ -18917,6 +19021,70 @@ export interface components {
             wholeCompany: boolean;
             nodes: components["schemas"]["ContextNodeDto"][];
         };
+        CustomerAbcReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: double */
+            classAPct: number;
+            /** Format: double */
+            classBPct: number;
+            showsMargin: boolean;
+            rows: components["schemas"]["CustomerAbcRow"][];
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: int32 */
+            classA: number;
+            /** Format: int32 */
+            classB: number;
+            /** Format: int32 */
+            classC: number;
+        };
+        CustomerAbcRow: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            marginRon: null | number;
+            /** Format: double */
+            sharePct: number;
+            /** Format: double */
+            cumulativePct: number;
+            class: string;
+        };
+        CustomerActivityReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int16 */
+            inactiveCustomerDays: number;
+            /** Format: double */
+            decliningCustomerPct: number;
+            rows: components["schemas"]["CustomerActivityRow"][];
+        };
+        CustomerActivityRow: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: date */
+            lastOrderDate: null | string;
+            /** Format: date */
+            lastInvoiceDate: null | string;
+            /** Format: int32 */
+            daysInactive: null | number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            prevNetAmountRon: number;
+            /** Format: double */
+            changePct: null | number;
+            isInactive: boolean;
+            isDeclining: boolean;
+        };
         CustomerIncomingLine: {
             ourCode: null | string;
             gtin: null | string;
@@ -19675,6 +19843,16 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        DeliveredNotInvoicedReport: {
+            /** Format: date */
+            today: string;
+            rows: components["schemas"]["UninvoicedDeliveryDto"][];
+            buckets: components["schemas"]["AgeBucketRow"][];
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: int32 */
+            pastMonthNotes: number;
         };
         DeliveryNoteDetail: {
             header: components["schemas"]["DeliveryNoteHeaderDto"];
@@ -24913,6 +25091,37 @@ export interface components {
             /** Format: int32 */
             cashFlowCategoryId?: null | number;
         };
+        OrderBookReport: {
+            /** Format: date */
+            today: string;
+            rows: components["schemas"]["OrderBookRow"][];
+            /** Format: double */
+            openAmountRon: number;
+            /** Format: int32 */
+            lateOrders: number;
+            /** Format: int32 */
+            blockedOrders: number;
+        };
+        OrderBookRow: {
+            /** Format: int64 */
+            orderId: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            agentName: null | string;
+            /** Format: int32 */
+            openLines: number;
+            /** Format: double */
+            openAmountRon: number;
+            /** Format: date */
+            nextDate: null | string;
+            isLate: boolean;
+            creditHold: boolean;
+            advanceHold: boolean;
+        };
         OrderConfirmed: {
             /** Format: int64 */
             id: number;
@@ -26311,6 +26520,39 @@ export interface components {
             points: components["schemas"]["PricePoint"][];
             references: components["schemas"]["PriceReference"][];
         };
+        PriceHistoryReport: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            priceListId: null | number;
+            rows: components["schemas"]["PriceHistoryRow"][];
+        };
+        PriceHistoryRow: {
+            /** Format: date */
+            docDate: string;
+            /** Format: int64 */
+            invoiceId: number;
+            number: null | string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: double */
+            qtyBase: number;
+            currencyCode: string;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            netPriceRon: number;
+            /** Format: double */
+            listPriceNow: null | number;
+            /** Format: double */
+            diffPct: null | number;
+        };
         PriceLineInput: {
             /** Format: int32 */
             itemVariantId: number;
@@ -26819,6 +27061,35 @@ export interface components {
             date: string;
             /** Format: double */
             qty: number;
+        };
+        PromotionRow: {
+            /** Format: int32 */
+            discountRuleId: number;
+            code: string;
+            name: string;
+            isPromotion: boolean;
+            /** Format: int32 */
+            documents: number;
+            /** Format: double */
+            discountAmountRon: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            marginRon: null | number;
+            /** Format: double */
+            marginPct: null | number;
+        };
+        PromotionsReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            showsMargin: boolean;
+            rows: components["schemas"]["PromotionRow"][];
+            /** Format: double */
+            discountAmountRon: number;
+            /** Format: double */
+            netAmountRon: number;
         };
         PropertyDefinitionAdminDto: {
             /** Format: int32 */
@@ -96747,6 +97018,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceLevelReport"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesOrderBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderBookReport"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesDeliveredNotInvoiced: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveredNotInvoicedReport"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesCustomerAbc: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerAbcReport"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesCustomerActivity: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerActivityReport"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesCustomerPriceHistory: {
+        parameters: {
+            query: {
+                partnerId: number;
+                from: string;
+                to: string;
+                itemVariantId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceHistoryReport"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesPromotions: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionsReport"];
                 };
             };
             /** @description Forbidden */

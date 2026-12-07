@@ -123,6 +123,7 @@ import { RebatesPage, RebateSettlementPage } from '../sales/RebatesPages';
 import {
   CommissionStatementsPage, SalesDashboardPage, SalesExceptionLogPage, SalesMarginPage, SalesTargetsPage, SalesTracePage, ServiceLevelPage,
 } from '../sales/ReportsPages';
+import { SalesCatalogReportsPage } from '../sales/CatalogReportsPage';
 import { NewReturnPage as NewSalesReturnPage, ReturnPage as SalesReturnPage, ReturnsPage as SalesReturnsPage } from '../sales/ReturnsPages';
 import { AdvanceInvoicesPage, BillingPlanFormPage, BillingPlanPage, BillingPlansPage, EInvoicesPage, MassInvoicingPage } from '../sales/InvoicingPages';
 import { DeliveryPlanPage, DeliveryPlansPage, EditDeliveryPlanPage, NewDeliveryPlanPage } from '../sales/DeliveryPlansPages';
@@ -371,6 +372,7 @@ export const routes = [
       { path: 'vanzari/rapoarte', element: <SalesDashboardPage /> },
       { path: 'vanzari/rapoarte/marja', element: <SalesMarginPage /> },
       { path: 'vanzari/rapoarte/servire', element: <ServiceLevelPage /> },
+      { path: 'vanzari/rapoarte/catalog', element: <SalesCatalogReportsPage /> },
       { path: 'vanzari/tinte', element: <SalesTargetsPage /> },
       { path: 'vanzari/comisioane', element: <CommissionStatementsPage /> },
       { path: 'vanzari/drumul-documentului', element: <SalesTracePage /> },

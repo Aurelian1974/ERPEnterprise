@@ -812,6 +812,20 @@ public static class SalesApiRegistration
             .WithName("ExportSalesMargin").Produces(StatusCodes.Status200OK, contentType: "text/csv").ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/reports/service-level", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) => sender.Send(new GetServiceLevel(from, to), ct))
             .WithName("GetSalesServiceLevel").Produces<ServiceLevelReport>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/order-book", (ISender sender, CancellationToken ct) => sender.Send(new GetOrderBook(), ct))
+            .WithName("GetSalesOrderBook").Produces<OrderBookReport>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/delivered-not-invoiced", (ISender sender, CancellationToken ct) => sender.Send(new GetDeliveredNotInvoiced(), ct))
+            .WithName("GetSalesDeliveredNotInvoiced").Produces<DeliveredNotInvoicedReport>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/customer-abc", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) => sender.Send(new GetCustomerAbc(from, to), ct))
+            .WithName("GetSalesCustomerAbc").Produces<CustomerAbcReport>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/customer-activity", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetCustomerActivity(from, to), ct))
+            .WithName("GetSalesCustomerActivity").Produces<CustomerActivityReport>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/price-history", (int partnerId, DateOnly from, DateOnly to, int? itemVariantId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetCustomerPriceHistory(partnerId, from, to, itemVariantId), ct))
+            .WithName("GetSalesCustomerPriceHistory").Produces<PriceHistoryReport>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/promotions", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) => sender.Send(new GetPromotionsReport(from, to), ct))
+            .WithName("GetSalesPromotions").Produces<PromotionsReport>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/reports/trace", (string documentType, long documentId, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetSalesDocumentTrace(documentType, documentId), ct))
             .WithName("GetSalesDocumentTrace").Produces<SalesDocumentTraceDto>().ProducesProblem(StatusCodes.Status403Forbidden);

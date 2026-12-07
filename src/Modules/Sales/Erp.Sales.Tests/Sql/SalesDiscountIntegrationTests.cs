@@ -1,5 +1,6 @@
 using Erp.Core.Contracts;
 using Erp.Sales.Application;
+using Erp.Sales.Application.Analysis;
 using Erp.Sales.Application.Approvals;
 using Erp.Sales.Application.Invoices;
 using Erp.Sales.Application.Orders;
@@ -123,6 +124,27 @@ public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : Sale
         // Sub prag regula nu se aplica.
         var small = await Send(new GetSalesOrder((await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 100m)))).Id));
         Assert.Equal(3.30m, small.Lines[0].UnitPrice);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-10")]
+    public async Task The_promotions_report_shows_the_discount_granted_on_confirmed_orders_by_rule()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Hotel Promotie SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(3.30m);
+        var promo = await Send(Rule(Unique("PRM-"), DiscountCalc.Percent, 10m, new DiscountTargetDto(9, c.Variants[0], false), new DiscountTargetDto(1, partner, false))
+            with { IsPromotion = true });
+        await Send(new SetDiscountRuleStatus(promo.Id, DiscountRuleStatus.Active, promo.RowVersion));
+
+        // Ciorna nu intra; comanda confirmata da 100 × 0,33 = 33 lei discount pe regula.
+        await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 50m)));
+        var saved = await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 100m)));
+        await Send(new ConfirmSalesOrder(saved.Id, saved.RowVersion));
+        var report = await Send(new GetPromotionsReport(Today, Today));
+        var row = Assert.Single(report.Rows, r => r.DiscountRuleId == promo.Id);
+        Assert.Equal((1, 33m, true, 0m), (row.Documents, row.DiscountAmountRon, row.IsPromotion, row.NetAmountRon));
     }
 
     [Fact]

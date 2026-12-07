@@ -8,6 +8,7 @@ import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { analysisApi, useCommissionSchemes, useReportSettings, type CommissionScheme, type ReportSettings } from './analysisApi';
 import { useRunner } from './DocumentParts';
+import { groupPath, useItemLookups } from '../items/itemApi';
 import { errorText, numberText, parseNumber, useSalesAgents } from './salesApi';
 
 const loading = (q: { isError: boolean; error: unknown; refetch: () => unknown }) =>
@@ -139,16 +140,25 @@ function SchemeEditor({ scheme, busy, run, onClose }: {
     bonusBasis: scheme?.targetBonusBasis ?? 1, lateDays: String(scheme?.lateCollectionDays ?? 0), validFrom: scheme?.validFrom ?? `${todayIso().slice(0, 4)}-01-01`,
     isActive: scheme?.isActive ?? true,
   });
+  const [tiers, setTiers] = useState(() => (scheme?.tiers ?? []).map((x) => ({ from: numberText(x.fromAchievementPct), rate: numberText(x.ratePct) })));
+  const [excluded, setExcluded] = useState<readonly number[]>(() => (scheme?.excludedGroups ?? []).map((g) => g.itemGroupId));
+  const [groupToAdd, setGroupToAdd] = useState('');
+  const lookups = useItemLookups();
+  const groups = lookups.data?.groups ?? [];
+  const groupName = (id: number) => groupPath(groups, id) || scheme?.excludedGroups.find((g) => g.itemGroupId === id)?.itemGroupName || `#${id}`;
   const rate = parseNumber(d.rate);
   const bonus = d.bonus.trim() === '' ? null : parseNumber(d.bonus);
   const lateDays = Number(d.lateDays);
-  const keepsTiers = (scheme?.tiers.length ?? 0) > 0 && d.rate.trim() === '';
+  const parsedTiers = tiers.map((x) => ({ fromAchievementPct: parseNumber(x.from), ratePct: parseNumber(x.rate) }));
+  const tiersInvalid = parsedTiers.some((x) => Number.isNaN(x.fromAchievementPct) || x.fromAchievementPct < 0 || Number.isNaN(x.ratePct) || x.ratePct < 0 || x.ratePct > 100)
+    || new Set(parsedTiers.map((x) => x.fromAchievementPct)).size !== parsedTiers.length;
+  const keepsTiers = tiers.length > 0 && d.rate.trim() === '';
   const invalid = d.code.trim() === '' || d.name.trim() === '' || d.validFrom === '' || (!keepsTiers && (Number.isNaN(rate) || rate < 0 || rate > 100))
-    || (bonus !== null && (Number.isNaN(bonus) || bonus < 0 || bonus > 100)) || !Number.isInteger(lateDays) || lateDays < 0;
+    || (bonus !== null && (Number.isNaN(bonus) || bonus < 0 || bonus > 100)) || !Number.isInteger(lateDays) || lateDays < 0 || tiersInvalid;
   const save = () => run(() => analysisApi.saveScheme({
     id: scheme?.id ?? null, code: d.code.trim(), name: d.name.trim(), basis: d.basis, ratePct: keepsTiers ? null : rate, targetBonusPct: bonus,
     targetBonusBasis: bonus === null ? null : d.bonusBasis, lateCollectionDays: lateDays, validFrom: d.validFrom, validTo: scheme?.validTo ?? null, isActive: d.isActive,
-    tiers: scheme?.tiers ?? [], excludedGroupIds: (scheme?.excludedGroups ?? []).map((g) => g.itemGroupId), rowVersion: scheme?.rowVersion ?? null,
+    tiers: [...parsedTiers].sort((a, b) => a.fromAchievementPct - b.fromAchievementPct), excludedGroupIds: [...excluded], rowVersion: scheme?.rowVersion ?? null,
   }), t('sales.rcfg.schemeSaved'), onClose);
 
   return (
@@ -174,6 +184,40 @@ function SchemeEditor({ scheme, busy, run, onClose }: {
         <label className="inline-field">{t('sales.rcfg.validFrom')} <DateInput value={d.validFrom} onChange={(v) => setD({ ...d, validFrom: v ?? '' })} aria-label={t('sales.rcfg.validFrom')} /></label>
         <label className="inline-field"><input type="checkbox" checked={d.isActive} onChange={(e) => setD({ ...d, isActive: e.target.checked })} /> {t('sales.rcfg.active')}</label>
       </div>
+      <fieldset className="plain">
+        <legend>{t('sales.rcfg.tiers')}</legend>
+        {tiers.length === 0 && <p className="muted small">{t('sales.rcfg.noTiers')}</p>}
+        {tiers.map((x, i) => (
+          <div key={i} className="toolbar">
+            <label className="inline-field">{t('sales.rcfg.tierFrom')}{' '}
+              <input className="cell-input num" inputMode="decimal" value={x.from} onChange={(e) => setTiers(tiers.map((y, j) => (j === i ? { ...y, from: e.target.value } : y)))} />
+            </label>
+            <label className="inline-field">{t('sales.rcfg.col.rate')}{' '}
+              <input className="cell-input num" inputMode="decimal" value={x.rate} onChange={(e) => setTiers(tiers.map((y, j) => (j === i ? { ...y, rate: e.target.value } : y)))} />
+            </label>
+            <button type="button" className="link-button" onClick={() => setTiers(tiers.filter((_, j) => j !== i))}>{t('sales.rcfg.remove')}</button>
+          </div>
+        ))}
+        <button type="button" className="link-button" onClick={() => setTiers([...tiers, { from: '', rate: '' }])}>{t('sales.rcfg.addTier')}</button>
+        {tiersInvalid && <p className="field-error">{t('sales.rcfg.tiersInvalid')}</p>}
+      </fieldset>
+      <fieldset className="plain">
+        <legend>{t('sales.rcfg.excludedGroups')}</legend>
+        <div className="toolbar">
+          {excluded.length === 0 ? <span className="muted small">{t('sales.rcfg.noExcluded')}</span> : excluded.map((id) => (
+            <span key={id} className="pill">{groupName(id)}{' '}
+              <button type="button" className="link-button" aria-label={t('sales.rcfg.remove')} onClick={() => setExcluded(excluded.filter((x) => x !== id))}>×</button></span>
+          ))}
+        </div>
+        <div className="toolbar">
+          <select className="cell-input" aria-label={t('sales.rcfg.excludedGroups')} value={groupToAdd} onChange={(e) => setGroupToAdd(e.target.value)}>
+            <option value="">{t('sales.an.pick')}</option>
+            {groups.filter((g) => !excluded.includes(g.id)).map((g) => <option key={g.id} value={g.id}>{groupPath(groups, g.id)}</option>)}
+          </select>
+          <button type="button" className="btn ghost" disabled={groupToAdd === ''}
+            onClick={() => { setExcluded([...excluded, Number(groupToAdd)]); setGroupToAdd(''); }}>{t('sales.rcfg.addExcluded')}</button>
+        </div>
+      </fieldset>
       <div className="actions">
         <button type="button" className="btn" disabled={busy || invalid} onClick={() => void save()}>{t('common.save')}</button>
         <button type="button" className="btn ghost" onClick={onClose}>{t('sales.rcfg.cancel')}</button>

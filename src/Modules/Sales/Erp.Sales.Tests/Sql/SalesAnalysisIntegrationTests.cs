@@ -460,4 +460,41 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal(255.20m, line.InvoicedRon);
         Assert.True(line.CollectedRon > 0m);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-10")]
+    public async Task The_catalog_reports_show_the_open_orders_the_uninvoiced_notes_the_customer_classes_the_price_history_and_the_promotions()
+    {
+        await Ensure();
+        // Comanda de 10 × 5 lei, livrata 4 si nefacturata: 6 raman deschise (30 lei), avizul are 20 lei de facturat.
+        var open = await Delivered(10m, 5m, 3m, 4m);
+        var book = await Send(new GetOrderBook());
+        var row = Assert.Single(book.Rows, r => r.OrderId == open.OrderId);
+        Assert.Equal((1, 30m, false, false), (row.OpenLines, row.OpenAmountRon, row.CreditHold, row.IsLate));
+        var uninvoiced = await Send(new GetDeliveredNotInvoiced());
+        Assert.Equal(20m, Assert.Single(uninvoiced.Rows, r => r.DeliveryNoteId == open.Note.Header.Id).NetAmountRon);
+        Assert.Contains(uninvoiced.Buckets, b => b.Bucket == 1 && b.NetAmountRon >= 20m);
+
+        // Factura de 10 × 7 lei: clientul apare in ABC si in istoricul preturilor, fata de pretul curent al listei lui.
+        var invoice = await Sold(10m, 7m, 4m);
+        var partner = invoice.Header.PartnerId;
+        await Query<int>("""
+            UPDATE l SET PartnerId = @P FROM sales.PriceList AS l
+            WHERE l.Id = (SELECT TOP (1) o.PriceListId FROM sales.SalesOrder AS o WHERE o.PartnerId = @P); SELECT 1;
+            """, new { P = partner });
+        var abc = await Send(new GetCustomerAbc(Month, Today));
+        var customer = Assert.Single(abc.Rows, r => r.PartnerId == partner);
+        Assert.Equal(70m, customer.NetAmountRon);
+        Assert.Contains(customer.Class, new[] { "A", "B", "C" });
+        Assert.Equal(abc.Rows.Count, abc.ClassA + abc.ClassB + abc.ClassC);
+        var history = await Send(new GetCustomerPriceHistory(partner, Month, Today));
+        var price = Assert.Single(history.Rows);
+        Assert.Equal((invoice.Header.Id, 10m, 7m, (decimal?)7m, (decimal?)0m), (price.InvoiceId, price.QtyBase, price.NetPriceRon, price.ListPriceNow, price.DiffPct));
+
+        // Clientul cu comanda de azi nu e inactiv; fara reguli de discount, promotiile nu au randul clientului.
+        var activity = await Send(new GetCustomerActivity(Month, Today));
+        Assert.DoesNotContain(activity.Rows, r => r.PartnerId == partner && r.IsInactive);
+        var promotions = await Send(new GetPromotionsReport(Month, Today));
+        Assert.Equal(promotions.Rows.Sum(r => r.DiscountAmountRon), promotions.DiscountAmountRon);
+    }
 }

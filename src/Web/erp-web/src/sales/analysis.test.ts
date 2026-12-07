@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { achievementPill, achievementWidth, changePct, marginExportUrl, monthRange, monthText, orderTrace, previousMonth } from './analysisApi';
+import { ro } from '../i18n/ro';
+import { AGE_BUCKETS, CATALOG_REPORTS, achievementPill, achievementWidth, changePct, marginExportUrl, monthRange, monthText, orderTrace, previousMonth } from './analysisApi';
 import { settingInvalid } from './ReportSettingsTab';
 
 // Vanzari V7.1: regulile ecranelor de rapoarte, tinte, comisioane si drumul documentului (v7-01…v7-08).
@@ -61,5 +62,17 @@ describe('setarile rapoartelor', () => {
     expect(settingInvalid('serviceCompleteTolerancePct', '2,5')).toBe(false);
     expect(settingInvalid('serviceCompleteTolerancePct', '101')).toBe(true);
     expect(settingInvalid('classAPct', '0')).toBe(true);
+  });
+});
+
+// Vanzari V7 (capitolul 10): rapoartele din catalog.
+describe('alte rapoarte', () => {
+  it('fiecare fila si fiecare treapta de vechime are textul ei', () => {
+    const texts: Record<string, string> = ro;
+    for (const key of CATALOG_REPORTS) {
+      expect(texts[`sales.cr.tab.${key}`]).toBeTruthy();
+      expect(texts[`sales.cr.help.${key}`]).toBeTruthy();
+    }
+    for (const bucket of AGE_BUCKETS) expect(texts[`sales.cr.age.${bucket}`]).toBeTruthy();
   });
 });
