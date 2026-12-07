@@ -6,7 +6,7 @@ using Erp.Finance.Domain;
 
 namespace Erp.Finance.Infrastructure.Reporting;
 
-/// <summary>Balanta de grup prin fin.usp_GroupBalance_Run, _Get, fin.usp_Intercompany_Differences, fin.usp_IntercompanyPair_Save.</summary>
+/// <summary>Balanta de grup prin fin.usp_GroupBalance_Run, _Get, fin.usp_Intercompany_Differences, _DifferenceDocuments, fin.usp_IntercompanyPair_Save.</summary>
 public sealed class GroupBalanceStore(IDbSession session) : IGroupBalanceStore
 {
     public Task<int> RunAsync(int chartId, int year, int month, bool final, int userId, CancellationToken ct) =>
@@ -28,7 +28,7 @@ public sealed class GroupBalanceStore(IDbSession session) : IGroupBalanceStore
 
     public async Task<IReadOnlyList<IntercompanyDifferenceDto>> DifferencesAsync(int chartId, int year, int month, CancellationToken ct) =>
         (await session.Connection.QueryAsync<DifferenceRow>(Command("fin.usp_Intercompany_Differences", new { ChartId = chartId, Year = (short)year, Month = (byte)month }, ct))
-            .ConfigureAwait(false)).Select(d => new IntercompanyDifferenceDto(d.PairName, d.FirstCompanyId, d.FirstCompanyCode, d.SecondCompanyId, d.SecondCompanyCode,
+            .ConfigureAwait(false)).Select(d => new IntercompanyDifferenceDto(d.PairId, d.PairName, d.FirstCompanyId, d.FirstCompanyCode, d.SecondCompanyId, d.SecondCompanyCode,
             Money.Format(d.FirstAmount), Money.Format(d.SecondAmount), Money.Format(d.Difference))).ToList();
 
     public Task<int> SavePairAsync(int chartId, string name, int firstAccountId, int secondAccountId, int userId, CancellationToken ct) =>
@@ -37,9 +37,16 @@ public sealed class GroupBalanceStore(IDbSession session) : IGroupBalanceStore
             ChartId = chartId, Name = name, FirstAccountId = firstAccountId, SecondAccountId = secondAccountId, UserId = userId,
         }, ct));
 
+    public async Task<IReadOnlyList<IntercompanyDocument>> DifferenceDocumentsAsync(int chartId, int year, int month, int pairId, int firstCompanyId, int secondCompanyId,
+        CancellationToken ct) =>
+        (await session.Connection.QueryAsync<IntercompanyDocument>(Command("fin.usp_Intercompany_DifferenceDocuments", new
+        {
+            ChartId = chartId, Year = (short)year, Month = (byte)month, PairId = pairId, FirstCompanyId = firstCompanyId, SecondCompanyId = secondCompanyId,
+        }, ct)).ConfigureAwait(false)).ToList();
+
     private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
         new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
-    private sealed record DifferenceRow(string PairName, int FirstCompanyId, string FirstCompanyCode, int SecondCompanyId, string SecondCompanyCode, decimal FirstAmount,
+    private sealed record DifferenceRow(int PairId, string PairName, int FirstCompanyId, string FirstCompanyCode, int SecondCompanyId, string SecondCompanyCode, decimal FirstAmount,
         decimal SecondAmount, decimal Difference);
 }

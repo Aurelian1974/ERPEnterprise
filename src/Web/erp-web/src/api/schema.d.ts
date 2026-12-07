@@ -6069,6 +6069,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/group-balance/{runId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExportGroupBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/intercompany-differences": {
         parameters: {
             query?: never;
@@ -6077,6 +6093,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetIntercompanyDifferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/intercompany-differences/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetIntercompanyDifferenceDocuments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22262,6 +22294,8 @@ export interface components {
             rowVersion: null | string;
         };
         IntercompanyDifferenceDto: {
+            /** Format: int32 */
+            pairId: number;
             pairName: string;
             /** Format: int32 */
             firstCompanyId: number;
@@ -22272,6 +22306,21 @@ export interface components {
             firstAmount: string;
             secondAmount: string;
             difference: string;
+        };
+        IntercompanyDocumentDto: {
+            /** Format: uint8 */
+            side: number;
+            companyCode: string;
+            /** Format: int64 */
+            entryId: number;
+            /** Format: int32 */
+            number: null | number;
+            /** Format: date */
+            accountingDate: string;
+            sourceDocumentNumber: null | string;
+            description: null | string;
+            amount: string;
+            matched: boolean;
         };
         InventoryCountDto: {
             /** Format: int64 */
@@ -61938,6 +61987,64 @@ export interface operations {
             };
         };
     };
+    ExportGroupBalance: {
+        parameters: {
+            query?: {
+                format?: components["schemas"]["ReportFormat"];
+            };
+            header?: never;
+            path: {
+                runId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetIntercompanyDifferences: {
         parameters: {
             query: {
@@ -61958,6 +62065,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntercompanyDifferenceDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetIntercompanyDifferenceDocuments: {
+        parameters: {
+            query: {
+                chartId: number;
+                year: number;
+                month: number;
+                pairId: number;
+                firstCompanyId: number;
+                secondCompanyId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntercompanyDocumentDto"][];
                 };
             };
             /** @description Bad Request */

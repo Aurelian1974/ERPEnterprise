@@ -746,9 +746,16 @@ public static class FinanceApiRegistration
             .WithName("RunGroupBalance").Produces<int>().Problems();
         finance.MapGet("/group-balance/{runId:int}", (int runId, ISender sender, CancellationToken ct) => sender.Send(new GetGroupBalance(runId), ct))
             .WithName("GetGroupBalance").Produces<GroupBalanceDto>().Problems();
+        finance.MapGet("/group-balance/{runId:int}/export", async (int runId, ReportFormat? format, ISender sender, CancellationToken ct) =>
+                File(await sender.Send(new ExportGroupBalance(runId, format ?? ReportFormat.Excel), ct)))
+            .WithName("ExportGroupBalance").Produces(StatusCodes.Status200OK).Problems();
         finance.MapGet("/intercompany-differences", (int chartId, int year, int month, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetIntercompanyDifferences(chartId, year, month), ct))
             .WithName("GetIntercompanyDifferences").Produces<IReadOnlyList<IntercompanyDifferenceDto>>().Problems();
+        finance.MapGet("/intercompany-differences/documents", (int chartId, int year, int month, int pairId, int firstCompanyId, int secondCompanyId,
+                ISender sender, CancellationToken ct) =>
+                sender.Send(new GetIntercompanyDifferenceDocuments(chartId, year, month, pairId, firstCompanyId, secondCompanyId), ct))
+            .WithName("GetIntercompanyDifferenceDocuments").Produces<IReadOnlyList<IntercompanyDocumentDto>>().Problems();
         finance.MapPost("/intercompany-pairs", (SaveIntercompanyPair body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveIntercompanyPair").Produces<int>().Problems();
         // Soldurile initiale la punerea in functiune (C3 3.7).

@@ -306,6 +306,7 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51983] = (ErpErrorKind.Conflict, "FIN_STATEMENTS_CORRELATIONS_FAILED"),
         [51979] = (ErpErrorKind.Conflict, "FIN_GROUP_BALANCE_PERIOD_OPEN"),
         [51980] = (ErpErrorKind.Conflict, "FIN_GROUP_BALANCE_MAPPING_INCOMPLETE"),
+        [51984] = (ErpErrorKind.NotFound, "FIN_INTERCOMPANY_PAIR_NOT_FOUND"),
         [51941] = (ErpErrorKind.NotFound, "FIN_TAX_RETURN_NOT_FOUND"),
         [51942] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_CONCURRENCY_CONFLICT"),
         [51943] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_PERIOD_OPEN"),

@@ -32250,6 +32250,77 @@
         }
       }
     },
+    "/api/finance/group-balance/{runId}/export": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "ExportGroupBalance",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReportFormat"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/finance/intercompany-differences": {
       "get": {
         "tags": [
@@ -32294,6 +32365,125 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/IntercompanyDifferenceDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/finance/intercompany-differences/documents": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "GetIntercompanyDifferenceDocuments",
+        "parameters": [
+          {
+            "name": "chartId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pairId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "firstCompanyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "secondCompanyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IntercompanyDocumentDto"
                   }
                 }
               }
@@ -102951,6 +103141,7 @@
       },
       "IntercompanyDifferenceDto": {
         "required": [
+          "pairId",
           "pairName",
           "firstCompanyId",
           "firstCompanyCode",
@@ -102962,6 +103153,10 @@
         ],
         "type": "object",
         "properties": {
+          "pairId": {
+            "type": "integer",
+            "format": "int32"
+          },
           "pairName": {
             "type": "string"
           },
@@ -102987,6 +103182,62 @@
           },
           "difference": {
             "type": "string"
+          }
+        }
+      },
+      "IntercompanyDocumentDto": {
+        "required": [
+          "side",
+          "companyCode",
+          "entryId",
+          "number",
+          "accountingDate",
+          "sourceDocumentNumber",
+          "description",
+          "amount",
+          "matched"
+        ],
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "companyCode": {
+            "type": "string"
+          },
+          "entryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "accountingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "sourceDocumentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "matched": {
+            "type": "boolean"
           }
         }
       },

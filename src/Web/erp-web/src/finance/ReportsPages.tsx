@@ -14,6 +14,7 @@ import { monthRange, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { ReportExport } from './reportExport';
+import { isoToRo } from '../partners/partnerModel';
 import { useExclusive } from '../components/useExclusive';
 
 type ReportRow = components['schemas']['ReportRowDto'];
@@ -170,6 +171,40 @@ function InventoryRegisterCard({ year }: { readonly year: number }) {
 }
 
 /** Rapoarte › Balanta de grup (02.02, C5 3.7, 4.3; macheta c5-04): planul alternativ si luna, coloanele pe firme, eliminarile, consolidatul si diferentele. */
+type IntercompanyDifference = components['schemas']['IntercompanyDifferenceDto'];
+
+/** Documentele care explica o diferenta intra-grup (C5.4b): cele fara pereche pe cealalta parte intai. */
+function DifferenceDocuments({ chartId, year, month, difference }: {
+  readonly chartId: number; readonly year: number; readonly month: number; readonly difference: IntercompanyDifference;
+}) {
+  const documents = useQuery({
+    queryKey: ['finance', 'intercompany-documents', chartId, year, month, difference.pairId, difference.firstCompanyId, difference.secondCompanyId],
+    queryFn: async () => unwrap(await api.GET('/api/finance/intercompany-differences/documents', {
+      params: { query: { chartId, year, month, pairId: difference.pairId, firstCompanyId: difference.firstCompanyId, secondCompanyId: difference.secondCompanyId } },
+    })),
+  });
+  if (documents.isError) return <LoadError message={documents.error.message} onRetry={() => void documents.refetch()} />;
+  const rows = documents.data ?? [];
+  return (
+    <div aria-label={t('group.documents')}>
+      <h3>{t('group.documentsOf')} {difference.pairName} · {difference.firstCompanyCode} → {difference.secondCompanyCode}</h3>
+      {documents.data !== undefined && rows.length === 0 && <p className="muted">{t('group.noDocuments')}</p>}
+      {rows.length > 0 && (
+        <table className="partner-list cash-list">
+          <thead><tr><th>{t('group.companies')}</th><th>{t('group.document')}</th><th>{t('group.date')}</th><th>{t('group.description')}</th>
+            <th className="num">{t('group.amount')}</th><th>{t('group.matched')}</th></tr></thead>
+          <tbody>{rows.map((d) => (
+            <tr key={`${String(d.side)}|${String(d.entryId)}`}>
+              <td>{d.companyCode}</td><td>{d.sourceDocumentNumber ?? '—'}{d.number === null || d.number === undefined ? '' : ` (${t('group.entry')} ${String(d.number)})`}</td>
+              <td>{isoToRo(d.accountingDate)}</td><td>{d.description ?? ''}</td><td className="num">{amount(d.amount)}</td>
+              <td className={d.matched ? '' : 'check-bad'}>{t(d.matched ? 'group.isMatched' : 'group.notMatched')}</td>
+            </tr>))}</tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 export function GroupBalancePage() {
   const { act, error } = useAct();
   const charts = useQuery({ queryKey: ['finance', 'charts'], queryFn: async () => unwrap(await api.GET('/api/finance/charts')) });
@@ -190,7 +225,9 @@ export function GroupBalancePage() {
   });
   const start = (final: boolean) => void act(async () => {
     setRunId(unwrap(await api.POST('/api/finance/group-balance', { body: { chartId: chart ?? 0, year, month: m, final } })));
+    setSelected(undefined);
   }, 'group.ran');
+  const [selected, setSelected] = useState<IntercompanyDifference | undefined>();
   const r = run.data;
   return (
     <div className="page wide">
@@ -205,6 +242,8 @@ export function GroupBalancePage() {
           <input type="month" className="cell-input" aria-label={t('tax.month')} value={month} onChange={(e) => { if (e.target.value !== '') setMonth(e.target.value); }} />
           <button type="button" className="btn" disabled={chart === undefined} onClick={() => start(false)}>{t('group.preview')}</button>
           <button type="button" className="btn primary" disabled={chart === undefined} onClick={() => start(true)}>{t('group.final')}</button>
+          {r !== undefined && <ReportExport path={`/api/finance/group-balance/${String(r.runId)}/export`} query={{}}
+            fileName={`Balanta_grup_${r.chartCode}_${month}`} />}
         </div>
         {alternative.length === 0 && <p className="muted">{t('group.noCharts')}</p>}
         {r !== undefined && (
@@ -226,14 +265,16 @@ export function GroupBalancePage() {
           <h2>{t('group.differences')}</h2>
           <table className="partner-list cash-list">
             <thead><tr><th>{t('group.pair')}</th><th>{t('group.companies')}</th><th className="num">{t('group.first')}</th><th className="num">{t('group.second')}</th>
-              <th className="num">{t('tax.difference')}</th></tr></thead>
+              <th className="num">{t('tax.difference')}</th><th /></tr></thead>
             <tbody>{(differences.data ?? []).map((d) => (
-              <tr key={`${d.pairName}|${String(d.firstCompanyId)}|${String(d.secondCompanyId)}`}>
+              <tr key={`${String(d.pairId)}|${String(d.firstCompanyId)}|${String(d.secondCompanyId)}`}>
                 <td>{d.pairName}</td><td>{d.firstCompanyCode} → {d.secondCompanyCode}</td>
                 <td className="num">{amount(d.firstAmount)}</td><td className="num">{amount(d.secondAmount)}</td>
                 <td className={d.difference === '0.00' ? 'num' : 'num check-bad'}>{amount(d.difference)}</td>
+                <td><button type="button" className="btn small" onClick={() => setSelected(d)}>{t('group.documents')}</button></td>
               </tr>))}</tbody>
           </table>
+          {selected !== undefined && chart !== undefined && <DifferenceDocuments chartId={chart} year={year} month={m} difference={selected} />}
         </section>
       )}
     </div>
