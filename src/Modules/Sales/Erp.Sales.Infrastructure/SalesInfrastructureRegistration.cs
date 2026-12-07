@@ -145,6 +145,8 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<Application.Invoices.MassInvoicingPreviewer>();
         services.AddScoped<Application.Invoices.MassInvoicingRunner>();
         services.AddScoped<Application.BillingPlans.IBillingPlanStore, BillingPlans.BillingPlanStore>();
+        services.AddScoped<Application.Invoices.IPenaltyInvoiceStore, Invoices.PenaltyInvoiceStore>();
+        services.AddScoped<Application.Invoices.PenaltyInvoices>();
         services.AddScoped<Application.BillingPlans.BillingPlansRunner>();
         services.AddScoped<Application.BillingPlans.IConsumerPriceIndexStore, BillingPlans.ConsumerPriceIndexStore>();
         services.AddScoped<IBillingPlanForecast, Application.BillingPlans.BillingPlanForecastService>();

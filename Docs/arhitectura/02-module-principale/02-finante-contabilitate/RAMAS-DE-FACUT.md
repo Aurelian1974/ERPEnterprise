@@ -56,7 +56,7 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | 2.2 | PDF-ul semnat al registrului atașat zilei de casă; atașarea bonurilor la decont | Folosirea `IAttachmentStore` din Nucleu (există) | README F1.4, F1.5 |
 | 2.3 | Raportul Z din POS: o singură dispoziție de încasare la evenimentul livrat de două ori (`ICashDocumentWriter`), criteriul F1-A14 | Modulul POS | Nota F1.3 |
 | 2.4 | ~~Plata prin angajat (partida de tip 10, din decont)~~ (făcut 07.12.2026, nota F3.2) | Facturile de furnizor din Achiziții | Nota F3 |
-| 2.5 | Trecerea calculului de penalități în „Facturat” | Factura de penalități din Vânzări | README F3.4f |
+| 2.5 | ~~Trecerea calculului de penalități în „Facturat”~~ (făcut 07.12.2026, nota F3.4e; V5 5.2) | Factura de penalități din Vânzări | README F3.4f |
 | 2.6 | Rolul livrat „Agent de vânzări” | Modulul Vânzări | Nota F3.1 |
 | 2.7 | Exportul Excel din Reevaluare valutară, Diferențe de curs, Poziția valutară (f4-01…f4-03) | Exporturile din Raportare | F4 „Rămân de făcut” 1 |
 | 2.8 | Comparația automată a soldurilor inițiale importate cu balanța de pornire | Partea contabilă (C1–C5) | README F3 |

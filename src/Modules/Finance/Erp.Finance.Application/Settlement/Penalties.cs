@@ -63,6 +63,9 @@ public interface IPenaltyStore
     Task<IReadOnlyList<ReferenceRateDto>> ReferenceRatesAsync(CancellationToken ct);
 
     Task SaveReferenceRateAsync(DateOnly validFrom, decimal rate, bool delete, int userId, CancellationToken ct);
+
+    /// <summary>Factura de penalitati validata (F3 4.7 pasul 3): partida ei pe calcul, partener si moneda; calculul complet facturat trece in Facturat.</summary>
+    Task InvoicedAsync(int companyId, int calculationId, int partnerId, string currencyCode, long openItemId, int userId, CancellationToken ct);
 }
 
 internal static class PenaltyCalculator

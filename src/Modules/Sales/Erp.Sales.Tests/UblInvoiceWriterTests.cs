@@ -67,6 +67,17 @@ public sealed class UblInvoiceWriterTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.02-F3-4.7")]
+    public void A_national_reason_without_a_vatex_code_goes_as_text_on_the_penalty_invoice()
+    {
+        var root = Root(Source(lines: [new EInvoiceLineRow(1, "Penalități", null, null, "C62", 1m, 12.6m, 12.6m, "E", 0m)],
+            vat: [new EInvoiceVatRow("E", 0m, 12.6m, 0m, "RO-286-4-B", "Sumă care nu se cuprinde în baza de impozitare a TVA, art. 286 alin. (4) lit. b) Cod fiscal")]));
+        var category = root.Element(Cac + "TaxTotal")!.Descendants(Cac + "TaxCategory").Single();
+        Assert.Null(category.Element(Cbc + "TaxExemptionReasonCode"));
+        Assert.StartsWith("Sumă care nu se cuprinde", category.Element(Cbc + "TaxExemptionReason")!.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Exempt_lines_carry_the_reason_and_an_individual_buyer_gets_thirteen_zeros()
     {
         var root = Root(Source(partnerType: 4, lines: [new EInvoiceLineRow(1, "Marfă", "M1", null, "H87", 10m, 50m, 500m, "K", 0m)],

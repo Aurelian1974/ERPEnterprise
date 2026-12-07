@@ -85,8 +85,8 @@ public static class SettlementRules
     public static decimal InvoiceSign(bool isCustomer) => isCustomer ? 1m : -1m;
 
     /// <summary>Tipul partidei unei facturi din eveniment (F3 4.1).</summary>
-    public static OpenItemKind InvoiceKind(bool isReversal, bool isAdvance) =>
-        isReversal ? OpenItemKind.CreditNote : isAdvance ? OpenItemKind.AdvanceInvoice : OpenItemKind.Invoice;
+    public static OpenItemKind InvoiceKind(bool isReversal, bool isAdvance, bool isPenalty = false) =>
+        isReversal ? OpenItemKind.CreditNote : isAdvance ? OpenItemKind.AdvanceInvoice : isPenalty ? OpenItemKind.DebitNote : OpenItemKind.Invoice;
 
     /// <summary>Contul de referinta al facturii (F3 3.1): 4111 la client, 401 la furnizor; reclasificarea avansurilor e in partea contabila.</summary>
     public static string InvoiceGlAccount(bool isCustomer) => isCustomer ? "4111" : "401";

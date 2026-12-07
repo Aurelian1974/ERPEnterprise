@@ -166,6 +166,39 @@ public sealed class InvoicingV52IntegrationTests(SalesDatabase database) : Sales
     }
 
     [Fact]
+    [Trait("Criteriu", "02.02-F3-4.7")]
+    public async Task An_approved_penalty_calculation_becomes_one_draft_invoice_per_partner_outside_the_vat_base_whose_validation_reports_the_calculation()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Client Penalitati SRL");
+        var calculation = Random.Shared.Next(100_000, 900_000);
+        var evt = new Finance.Contracts.Settlement.PenalitatiCalculate(calculation, "PEN-" + calculation, Today, Today.AddDays(-30), Today,
+        [
+            new Finance.Contracts.Settlement.PenalitatiPartener(partner, "RON", 52.60m,
+            [
+                new Finance.Contracts.Settlement.PenalitateLinie(1, 1, "FV-100", Today.AddDays(-40), Today.AddDays(-30), Today, 21, 600m, 0.1m, null, 12.60m),
+                new Finance.Contracts.Settlement.PenalitateLinie(2, 1, "FV-100", Today.AddDays(-40), null, null, 0, 1000m, null, null, 40m),
+            ]),
+        ]) { CompanyId = Database.CompanyId };
+
+        // Consumatorul de doua ori (reluare): o singura ciorna.
+        await InTransaction(sp => sp.GetRequiredService<PenaltyInvoices>().CreateAsync(evt, Ct));
+        await InTransaction(sp => sp.GetRequiredService<PenaltyInvoices>().CreateAsync(evt, Ct));
+        var ids = await QueryList<long>("SELECT InvoiceId FROM sales.PenaltyInvoice WHERE PenaltyCalculationId = @C AND CompanyId = @Company",
+            new { C = calculation, Company = Database.CompanyId });
+        var invoice = await Send(new GetInvoice(Assert.Single(ids)));
+        Assert.Equal((SalesInvoiceStatus.Draft, partner, 52.60m, 0m), (invoice.Header.Status, invoice.Header.PartnerId, invoice.Header.TotalAmount,
+            invoice.Header.VatAmount));
+        Assert.All(invoice.Lines, l => Assert.Equal(("E", PenaltyInvoices.ExemptionCode), (l.VatCategoryCode, l.VatExemptionReasonCode)));
+        Assert.Contains("FV-100", invoice.Lines[0].Description, StringComparison.Ordinal);
+        Assert.StartsWith("Sumă fixă", invoice.Lines[1].Description, StringComparison.Ordinal);
+
+        await Send(new ValidateInvoice(invoice.Header.Id, invoice.Header.RowVersion));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%FacturaEmisa%' AND Payload LIKE @Like",
+            new { Like = $"%\"penaltyCalculationId\":{calculation}%" }));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.03-V5-A7")]
     public async Task A_billing_plan_bills_each_period_once_and_replaces_the_period_in_the_line_text()
     {

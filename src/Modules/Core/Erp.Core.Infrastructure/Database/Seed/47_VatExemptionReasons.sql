@@ -16,7 +16,9 @@ USING (VALUES
     ('VATEX-EU-143',  'E',  N'Scutire la import',                                N'Scutit, art. 293 Cod fiscal',                                         N'art. 293',                   0),
     ('VATEX-EU-148',  'E',  N'Scutire pentru transportul internațional',         N'Scutit cu drept de deducere, art. 294 alin. (1) Cod fiscal',         N'art. 294 alin. (1)',         0),
     ('VATEX-EU-151',  'E',  N'Scutire pentru misiuni diplomatice și organisme internaționale', N'Scutit cu drept de deducere, art. 294 alin. (2) Cod fiscal', N'art. 294 alin. (2)',     0),
-    ('VATEX-EU-79-C', 'E',  N'Sume încasate în numele și în contul clientului',  N'Sume care nu se cuprind în baza de impozitare, art. 286 alin. (4) lit. c) Cod fiscal', N'art. 286 alin. (4) lit. c)', 0)
+    ('VATEX-EU-79-C', 'E',  N'Sume încasate în numele și în contul clientului',  N'Sume care nu se cuprind în baza de impozitare, art. 286 alin. (4) lit. c) Cod fiscal', N'art. 286 alin. (4) lit. c)', 0),
+    -- Fara cod VATEX in lista CEF: in e-Factura merge doar textul (BT-120), nu codul (Vanzari, F3 4.7, factura de penalitati; de confirmat cu consultantul).
+    ('RO-286-4-B',    'E',  N'Penalități și daune-interese (în afara bazei de impozitare)', N'Sumă care nu se cuprinde în baza de impozitare a TVA, art. 286 alin. (4) lit. b) Cod fiscal', N'art. 286 alin. (4) lit. b)', 0)
 ) AS source (Code, VatCategoryCode, Name, MentionText, LegalReference, IsDefault)
 ON target.Code = source.Code
 WHEN MATCHED AND (target.VatCategoryCode <> source.VatCategoryCode OR target.Name <> source.Name OR target.MentionText <> source.MentionText

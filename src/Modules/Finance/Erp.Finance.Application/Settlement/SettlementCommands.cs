@@ -11,13 +11,24 @@ namespace Erp.Finance.Application.Settlement;
 /// Factura primita prin eveniment devine partida deschisa (F3 4.1), idempotent pe document; apoi storno pe factura stornata si platile
 /// nealocate pe factura (FIFO). Apelata de consumatorii FacturaEmisa si FacturaFurnizorValidata, in tranzactia lor.
 /// </summary>
-public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService settlement, ICurrentContext context)
+public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService settlement, IPenaltyStore penalties, ICurrentContext context)
 {
-    public Task<long> RegisterAsync(FacturaEmisa evt, CancellationToken ct) =>
-        RegisterAsync(CompanyOf(evt), PartnerRole.Customer, "Sales", FacturaEmisa.DocumentType, evt.InvoiceId, evt.PartnerId, evt.Number, evt.DocumentDate,
-            evt.AccountingDate, evt.CurrencyCode, evt.ExchangeRate, evt.TotalAmount, evt.TotalAmountRon, evt.VatAmount, evt.VatAmountRon, evt.IsVatOnCollection,
-            evt.IsReversal, evt.ReversedInvoiceId, evt.IsAdvanceInvoice, evt.DueDates, evt.CostCenterId, evt.ProjectId, evt.EInvoiceStatus, evt.EInvoiceIndexNo,
-            evt.IndexCurrencyCode, evt.IndexedAmount, ct);
+    public async Task<long> RegisterAsync(FacturaEmisa evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        var penalty = evt.IsReversal ? null : evt.PenaltyCalculationId;
+        var id = await RegisterAsync(CompanyOf(evt), PartnerRole.Customer, "Sales", FacturaEmisa.DocumentType, evt.InvoiceId, evt.PartnerId, evt.Number,
+            evt.DocumentDate, evt.AccountingDate, evt.CurrencyCode, evt.ExchangeRate, evt.TotalAmount, evt.TotalAmountRon, evt.VatAmount, evt.VatAmountRon,
+            evt.IsVatOnCollection, evt.IsReversal, evt.ReversedInvoiceId, evt.IsAdvanceInvoice, evt.DueDates, evt.CostCenterId, evt.ProjectId, evt.EInvoiceStatus,
+            evt.EInvoiceIndexNo, evt.IndexCurrencyCode, evt.IndexedAmount, ct, penalty is not null).ConfigureAwait(false);
+        if (penalty is { } calculation)
+        {
+            // Factura de penalitati (F3 4.7 pasul 3): calculul trece in Facturat cand toti partenerii lui au factura.
+            await penalties.InvoicedAsync(CompanyOf(evt), calculation, evt.PartnerId, evt.CurrencyCode, id, context.UserId, ct).ConfigureAwait(false);
+        }
+
+        return id;
+    }
 
     public Task<long> RegisterAsync(FacturaFurnizorValidata evt, CancellationToken ct) =>
         RegisterAsync(CompanyOf(evt), PartnerRole.Supplier, "Purchasing", FacturaFurnizorValidata.DocumentType, evt.InvoiceId, evt.PartnerId, evt.Number,
@@ -31,7 +42,7 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
     private async Task<long> RegisterAsync(int companyId, PartnerRole role, string module, string documentType, long invoiceId, int partnerId, string number,
         DateOnly documentDate, DateOnly accountingDate, string currencyCode, decimal exchangeRate, decimal total, decimal totalRon, decimal vat, decimal vatRon,
         bool vatOnCollection, bool isReversal, long? reversedInvoiceId, bool isAdvance, IReadOnlyList<InvoiceDueDate> dueDates, int? costCenterId, int? projectId,
-        EInvoiceStatus eInvoiceStatus, string? eInvoiceIndexNo, string? indexCurrencyCode, decimal? indexedAmount, CancellationToken ct)
+        EInvoiceStatus eInvoiceStatus, string? eInvoiceIndexNo, string? indexCurrencyCode, decimal? indexedAmount, CancellationToken ct, bool isPenalty = false)
     {
         var isCustomer = role == PartnerRole.Customer;
         var sign = SettlementRules.InvoiceSign(isCustomer);
@@ -43,7 +54,7 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
 
         var schedules = dueDates.Count > 1 ? dueDates.Select(d => d with { Amount = sign * d.Amount }).ToArray() : [];
         var due = dueDates.Count == 0 ? documentDate : dueDates.Min(d => d.DueDate);
-        var created = await store.CreateItemAsync(new OpenItemRecord(companyId, partnerId, role, SettlementRules.InvoiceKind(isReversal, isAdvance), module,
+        var created = await store.CreateItemAsync(new OpenItemRecord(companyId, partnerId, role, SettlementRules.InvoiceKind(isReversal, isAdvance, isPenalty), module,
             documentType, invoiceId, "", number, documentDate, accountingDate, due, currencyCode, exchangeRate, sign * total, sign * totalRon, sign * vat,
             sign * vatRon, vatOnCollection, SettlementRules.InvoiceGlAccount(isCustomer), eInvoiceStatus, eInvoiceIndexNo, costCenterId, projectId, reversalOf,
             schedules), context.UserId, ct).ConfigureAwait(false);

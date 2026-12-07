@@ -378,7 +378,7 @@ internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IBillingPlanStor
 internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteStore noteStore, DeliveryNoteValidation noteValidation,
     ConsignmentIssue consignment, IBillingPlanStore plans, ICustomerTermsProvider terms, IPeriodLock periods, INumberSeriesService numbers,
     IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IWorkingCalendar calendar,
-    InvoiceSender sender, Credits.CreditNoteValidation credits) : ICommandHandler<ValidateInvoice, InvoiceState>
+    InvoiceSender sender, Credits.CreditNoteValidation credits, IPenaltyInvoiceStore penalties) : ICommandHandler<ValidateInvoice, InvoiceState>
 {
     public async Task<InvoiceState> Handle(ValidateInvoice request, CancellationToken cancellationToken)
     {
@@ -471,7 +471,10 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
 
         var issued = await store.GetAsync(companyId, h.Id, 0, today, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         var rateCodes = ctx.VatRates.ToDictionary(r => r.Id, r => r.Code);
-        await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, notes, rateCodes, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
+        // Factura de penalitati (F3 4.7 pasul 3): FacturaEmisa poarta calculul Finantelor, care trece in Facturat.
+        var penalty = await penalties.CalculationOfAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
+        await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, notes, rateCodes, companyId, context.CorrelationId) with { PenaltyCalculationId = penalty },
+            cancellationToken).ConfigureAwait(false);
         // Emailul la validare (V5 3.2 pasul 6, V5.6): PDF-ul atasat facturii, mesajul in outbox-ul de email, trimis dupa commit.
         var emailed = await sender.SendOnValidationAsync(h.Id, cancellationToken).ConfigureAwait(false);
         audit.Describe("Sales.Invoice", h.Id, new

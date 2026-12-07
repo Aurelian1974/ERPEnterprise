@@ -23,6 +23,7 @@ BEGIN
     DELETE FROM sales.SalesInvoiceLine WHERE InvoiceId = @Id;
     DELETE FROM sales.SalesInvoiceVatSummary WHERE InvoiceId = @Id;
     DELETE FROM sales.SalesInvoiceDueDate WHERE InvoiceId = @Id;
+    DELETE FROM sales.PenaltyInvoice WHERE InvoiceId = @Id;
     UPDATE sales.SalesDeliveryNote SET InvoiceId = NULL WHERE InvoiceId = @Id;
     UPDATE sales.CustomerReturn SET CreditNoteId = NULL WHERE CreditNoteId = @Id;
     -- Nota de rabat stearsa: decontul redevine aprobat, fara nota (V6 3.5).

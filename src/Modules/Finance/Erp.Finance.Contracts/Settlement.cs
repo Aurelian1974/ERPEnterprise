@@ -43,6 +43,12 @@ public sealed record FacturaEmisa(long InvoiceId, int PartnerId, string Number, 
     public string? IndexCurrencyCode { get; init; }
 
     public decimal? IndexedAmount { get; init; }
+
+    /// <summary>
+    /// Factura de penalitati creata de Vanzari din PenalitatiCalculate (F3 4.7 pasul 3): calculul ei. Partida e de tip 4 (nota de debit / penalitati), iar
+    /// calculul trece in Facturat cand fiecare partener si moneda a lui are factura.
+    /// </summary>
+    public int? PenaltyCalculationId { get; init; }
 }
 
 /// <summary>Factura de furnizor validata in Achizitii (02.04), acelasi continut minim ca FacturaEmisa (F3 4.1); definita aici din acelasi motiv.</summary>

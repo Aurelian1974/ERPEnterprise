@@ -652,6 +652,15 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE '%PenalitatiCalculate' AND Payload LIKE @Like",
             new { Like = $"%\"penaltyCalculationId\":{draft.Id}[,}}]%" }));
 
+        // RAMAS 2.5: facturile de penalitati validate in Vanzari (una pe partener si moneda) sunt partide de tip 4; calculul trece in Facturat dupa ultima.
+        var penaltyRon = await Register(Sale(contract, 22.60m, to, to.AddDays(15)) with { PenaltyCalculationId = draft.Id });
+        Assert.Equal((byte)4, await Query<byte>("SELECT Kind FROM fin.OpenItem WHERE Id = @Id", new { Id = penaltyRon }));
+        Assert.Equal(PenaltyStatus.Approved, (await Send(new GetPenaltyCalculation(draft.Id))).Status);
+        await Register(Sale(contract, 200m, to, to.AddDays(15)) with { CurrencyCode = "EUR", ExchangeRate = 5m, TotalAmount = 40m, PenaltyCalculationId = draft.Id,
+            DueDates = [new InvoiceDueDate(to.AddDays(15), 40m)] });
+        Assert.Equal(PenaltyStatus.Invoiced, (await Send(new GetPenaltyCalculation(draft.Id))).Status);
+        Assert.Equal(2, await Query<int>("SELECT COUNT(*) FROM fin.PenaltyCalculationInvoice WHERE CalculationId = @Id", new { draft.Id }));
+
         // Aceeasi perioada nu se mai penalizeaza o data; un calcul gol nu se aproba si se anuleaza.
         var again = await Send(new CalculatePenalties(from, to, contract));
         var empty = await Send(new GetPenaltyCalculation(again.Id));

@@ -110,6 +110,12 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
     public Task SaveReferenceRateAsync(DateOnly validFrom, decimal rate, bool delete, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("fin.usp_ReferenceRate_Save", new { ValidFrom = Day(validFrom), Rate = rate, Delete = delete, UserId = userId }, ct));
 
+    public Task InvoicedAsync(int companyId, int calculationId, int partnerId, string currencyCode, long openItemId, int userId, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fin.usp_PenaltyCalculation_Invoiced", new
+        {
+            CompanyId = companyId, CalculationId = calculationId, PartnerId = partnerId, CurrencyCode = currencyCode, OpenItemId = openItemId, UserId = userId,
+        }, ct));
+
     /// <summary>Ratele fara zerourile de la sfarsit: 0,100000 → „0.1”, 6,5000 → „6.5”.</summary>
     private static string? Rate(decimal? value) => value is { } v ? (v / 1.000000000000000000000000000000000m).ToString(CultureInfo.InvariantCulture) : null;
 

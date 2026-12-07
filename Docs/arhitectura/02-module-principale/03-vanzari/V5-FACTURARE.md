@@ -435,6 +435,7 @@ Validarea face ieșirea din gestiunea `CSG-MT01`, cu costul 1,94 lei/buc (814,80
 | `EFacturaTrimisa`, `EFacturaValidata`, `EFacturaRespinsa` v1 | Integrări 02.14 | Actualizează `EInvoiceSubmission` și starea facturii; atașează fișierele |
 | `AlocareInregistrata` v1 | F3 | Trece factura în Încasată sau înapoi |
 | `LivrareEfectuata` v1 | V4 | Actualizează lista „de facturat” (proiecția pentru facturarea în masă) |
+| `PenalitatiCalculate` v1 | F3 (4.7) | Creează factura de penalități ca ciornă, una pe partener și monedă (`sales.PenaltyInvoice`, migrarea `2026.12.172`; reluarea nu dublează): tranzacția „Factură fără sursă”, o linie pe penalitate sau pe suma fixă de recuperare, categoria E cu motivul `RO-286-4-B` (art. 286 alin. (4) lit. b) Cod fiscal, în afara bazei de impozitare; în e-Factura doar ca text, fără cod VATEX). La validare, `FacturaEmisa` poartă `PenaltyCalculationId` |
 
 ## 6. Contracte publice (`Erp.Sales.Contracts`, partea V5)
 

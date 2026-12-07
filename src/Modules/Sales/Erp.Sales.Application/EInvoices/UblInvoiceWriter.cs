@@ -285,8 +285,21 @@ public static class UblInvoiceWriter
     private static XElement? Classification(string? code, string scheme) => string.IsNullOrWhiteSpace(code) ? null
         : A("CommodityClassification", new XElement(Cbc + "ItemClassificationCode", new XAttribute("listID", scheme), code));
 
-    /// <summary>Categoria de TVA: categoria O (in afara sferei) nu are cota (BR-O-05); motivul de scutire doar pe categoriile scutite.</summary>
-    private static XElement Category(string name, string code, decimal percent, string? reasonCode, string? reason) => A(name,
+    /// <summary>
+    /// Categoria de TVA: categoria O (in afara sferei) nu are cota (BR-O-05); motivul de scutire doar pe categoriile scutite. Doar codurile listei CEF
+    /// (VATEX-…) merg in BT-121; un motiv national fara cod VATEX (RO-286-4-B, penalitatile) merge ca text (BT-120).
+    /// </summary>
+    private static XElement Category(string name, string code, decimal percent, string? reasonCode, string? reason)
+    {
+        if (reasonCode is not null && !reasonCode.StartsWith("VATEX-", StringComparison.Ordinal))
+        {
+            reasonCode = null;
+        }
+
+        return CategoryElement(name, code, percent, reasonCode, reason);
+    }
+
+    private static XElement CategoryElement(string name, string code, decimal percent, string? reasonCode, string? reason) => A(name,
         B("ID", code),
         code == "O" ? null : B("Percent", Number(percent)),
         code is "S" or "Z" or "L" or "M" ? null : Optional("TaxExemptionReasonCode", reasonCode),
