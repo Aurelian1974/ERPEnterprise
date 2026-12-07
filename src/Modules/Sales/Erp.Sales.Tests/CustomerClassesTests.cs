@@ -38,3 +38,27 @@ public sealed class CustomerClassesTests
         Assert.Equal(((decimal?)null, false), (fresh.ChangePct, fresh.IsDeclining));
     }
 }
+
+/// <summary>Citirea randurilor din fisierul de tinte (02.03, V7 3.3).</summary>
+public sealed class TargetSheetTests
+{
+    [Theory]
+    [Trait("Criteriu", "02.03-V7-3.3")]
+    [InlineData("150000", "150000")]
+    [InlineData("150.000,50", "150000.50")]
+    [InlineData("1 250,5", "1250.5")]
+    [InlineData("1250.75", "1250.75")]
+    public void Values_are_read_in_the_romanian_format_or_with_a_decimal_point(string text, string expected) =>
+        Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), TargetSheet.Number(text));
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-3.3")]
+    public void Dimensions_and_measures_are_found_without_case_and_unknown_ones_are_zero()
+    {
+        Assert.Equal((byte)4, TargetSheet.Find(TargetSheet.Dimensions, " grupă de articole "));
+        Assert.Equal((byte)2, TargetSheet.Find(TargetSheet.Measures, "MARJĂ"));
+        Assert.Equal((byte)0, TargetSheet.Find(TargetSheet.Dimensions, "Regiune"));
+        Assert.Null(TargetSheet.Number("abc"));
+        Assert.Null(TargetSheet.Number(" "));
+    }
+}

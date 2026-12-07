@@ -279,9 +279,9 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 - [ ] Vederile `vw_SalesFact`, `vw_OrderBook`, `vw_OrderLineService`, `vw_CommissionStatement` pentru Raportare și CRM
 - [ ] Trimiterea programată a rapoartelor (parte din V7-A10)
 - [ ] Testul de volum V7-A12 (2 milioane de rânduri)
-- [ ] Importul țintelor din Excel; exportul în alt format decât CSV
+- [x] Importul țintelor din Excel; exportul în alt format decât CSV
 - [x] Ecrane: ținte pe alte dimensiuni decât agentul; pragurile și grupele excluse ale schemei de comision (acum doar prin API)
-- [ ] Drumul documentului: căutare după numărul documentului (acum după tip și identificator) și drumul pe lot
+- [x] Drumul documentului: căutare după numărul documentului (acum după tip și identificator) și drumul pe lot
 - [ ] Compararea ecranelor cu machetele `v7-01…v7-08`
 - [ ] Stornarea parțială a avizului în testul V7-A9
 - [ ] Ajustarea manuală a extrasului de comision (`AdjustmentRon`), după specificarea fluxului

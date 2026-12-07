@@ -54,6 +54,27 @@ public sealed class CatalogReportStore(IDbSession session) : ISalesCatalogReport
             new { CompanyId = companyId, From = AnalysisStore.Date(from), To = AnalysisStore.Date(to), scope.AgentId, scope.Team }, ct)).ConfigureAwait(false)];
     }
 
+    public async Task<IReadOnlyList<SalesDocumentFound>> FindDocumentAsync(int companyId, string documentType, string number, CancellationToken ct)
+    {
+        var rows = await session.Connection.QueryAsync<FoundRow>(Command("sales.usp_Document_FindByNumber",
+            new { CompanyId = companyId, DocType = new DbString { Value = documentType, IsAnsi = true, Length = 40 }, Number = number }, ct)).ConfigureAwait(false);
+        return [.. rows.Select(r => new SalesDocumentFound(r.DocId, r.Number, AnalysisStore.Day(r.DocDate), r.PartnerName))];
+    }
+
+    public async Task<IReadOnlyList<LotTraceData>> GetLotTraceAsync(int companyId, string lotCode, CancellationToken ct)
+    {
+        var rows = await session.Connection.QueryAsync<LotRow>(Command("sales.usp_Lot_Trace", new { CompanyId = companyId, LotCode = lotCode }, ct))
+            .ConfigureAwait(false);
+        return [.. rows.Select(r => new LotTraceData(r.DeliveryNoteId, r.DeliveryNoteNumber, AnalysisStore.Day(r.DocDate), r.PartnerId, r.PartnerName, r.ItemVariantId,
+            r.VariantCode, r.VariantName, r.LotCode, AnalysisStore.Day(r.ExpiryDate), r.QtyBase, r.OrderId, r.OrderNumber, r.Invoices, r.Returns))];
+    }
+
+    private sealed record FoundRow(long DocId, string? Number, DateTime DocDate, string? PartnerName);
+
+    private sealed record LotRow(long DeliveryNoteId, string? DeliveryNoteNumber, DateTime DocDate, int PartnerId, string PartnerName, int ItemVariantId,
+        string VariantCode, string VariantName, string? LotCode, DateTime? ExpiryDate, decimal QtyBase, long? OrderId, string? OrderNumber, string? Invoices,
+        string? Returns);
+
     private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
         new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 

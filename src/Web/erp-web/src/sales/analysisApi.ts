@@ -26,6 +26,7 @@ export type CustomerAbcReport = S['CustomerAbcReport'];
 export type CustomerActivityReport = S['CustomerActivityReport'];
 export type PriceHistoryReport = S['PriceHistoryReport'];
 export type PromotionsReport = S['PromotionsReport'];
+export type TargetImportResult = S['TargetImportDto'];
 
 /** Rapoartele din catalogul V7 (capitolul 10) afișate pe pagina „Alte rapoarte”. */
 export const CATALOG_REPORTS = ['orderBook', 'uninvoiced', 'abc', 'activity', 'prices', 'promotions'] as const;
@@ -157,6 +158,22 @@ export function useSalesExceptions(from: string, to: string, code: string) {
   });
 }
 
+export function useFindSalesDocument(documentType: string, number: string) {
+  return useQuery({
+    queryKey: analysisKeys.catalog('find', documentType, number),
+    enabled: number.trim() !== '',
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/trace/find', { params: { query: { documentType, number } }, signal })),
+  });
+}
+
+export function useSalesLotTrace(lotCode: string) {
+  return useQuery({
+    queryKey: analysisKeys.catalog('lot', lotCode),
+    enabled: lotCode.trim() !== '',
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/lot-trace', { params: { query: { lotCode } }, signal })),
+  });
+}
+
 export function useSalesTrace(documentType: string, documentId: number | undefined) {
   return useQuery({
     queryKey: analysisKeys.trace(documentType, documentId ?? 0),
@@ -173,6 +190,9 @@ export function useReportSettings() {
 export const analysisApi = {
   async saveTargets(year: number, month: number, targets: S['SalesTargetInput'][]) {
     return unwrap(await api.PUT('/api/sales/targets', { body: { year, month, targets } }));
+  },
+  async importTargets(year: number, month: number, fileName: string, fileBase64: string, confirm: boolean) {
+    return unwrap(await api.POST('/api/sales/targets/import', { body: { year, month, fileName, fileBase64, confirm } }));
   },
   async generateTargets(year: number, month: number, dimension: number, growthPct: number) {
     return unwrap(await api.POST('/api/sales/targets/generate', { body: { year, month, dimension, growthPct } }));

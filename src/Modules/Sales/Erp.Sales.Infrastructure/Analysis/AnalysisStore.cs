@@ -42,6 +42,29 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         session.Connection.ExecuteScalarAsync<int>(Command("sales.usp_SalesTarget_Generate",
             new { CompanyId = companyId, Year = (short)year, Month = (byte)month, Dimension = dimension, GrowthPct = growthPct, UserId = userId }, ct));
 
+    public async Task<IReadOnlyDictionary<int, int?>> ResolveTargetCodesAsync(int companyId, IReadOnlyList<(int Row, byte Dimension, string Code)> codes,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(codes);
+        if (codes.Count == 0)
+        {
+            return new Dictionary<int, int?>();
+        }
+
+        using var table = new DataTable();
+        table.Columns.Add("RowNo", typeof(int));
+        table.Columns.Add("Dimension", typeof(byte));
+        table.Columns.Add("Code", typeof(string));
+        foreach (var (row, dimension, code) in codes)
+        {
+            table.Rows.Add(row, dimension, code);
+        }
+
+        var rows = await session.Connection.QueryAsync<(int RowNo, int? DimensionId)>(Command("sales.usp_SalesTarget_ResolveCodes",
+            new { CompanyId = companyId, Codes = table.AsTableValuedParameter("sales.TargetCodeList") }, ct)).ConfigureAwait(false);
+        return rows.ToDictionary(r => r.RowNo, r => r.DimensionId);
+    }
+
     public async Task<bool> MarkTargetReachedAsync(int companyId, int id, DateOnly today, CancellationToken ct) =>
         await session.Connection.ExecuteScalarAsync<int>(Command("sales.usp_SalesTarget_MarkReached", new { CompanyId = companyId, Id = id, Today = Date(today) }, ct))
             .ConfigureAwait(false) > 0;

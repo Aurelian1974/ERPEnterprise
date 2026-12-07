@@ -9,8 +9,10 @@ import { t, type TextKey } from '../i18n';
 import {
   EXCEPTION_CODES, MARGIN_GROUPS, SALES_DOC_TYPES, StatementStatus, TARGET_DIMENSIONS, TARGET_MEASURES, achievementPill, achievementWidth, analysisApi, changePct,
   marginExportUrl, monthRange, monthText, orderTrace, previousMonth, useCommissionStatement, useCommissionStatements, useSalesDashboard, useSalesExceptions,
-  useSalesMargin, useSalesTargets, useSalesTrace, useServiceLevel, type SalesTargetRow,
+  useFindSalesDocument, useSalesLotTrace, useSalesMargin, useSalesTargets, useSalesTrace, useServiceLevel, type SalesTargetRow, type TargetImportResult,
 } from './analysisApi';
+import { downloadFile } from '../api/download';
+import { fileToBase64 } from '../purchasing/pricesApi';
 import { useRunner } from './DocumentParts';
 import { PartnerPicker } from '../inventory/LotPickers';
 import { groupPath, useItemLookups } from '../items/itemApi';
@@ -132,6 +134,9 @@ export function SalesMarginPage() {
     <div className="page wide purchasing-page sales-panel">
       <Head title="menu.salesMargin" subtitle="sales.an.margin.subtitle">
         <a className="btn ghost" href={marginExportUrl(range.from, range.to, groupBy)} download>{t('sales.an.export')}</a>
+        <button type="button" className="btn ghost" disabled={busy}
+          onClick={() => void run(() => downloadFile('/api/sales/reports/sales-margin/export-xlsx', { from: range.from, to: range.to, groupBy }, 'vanzari-marja.xlsx'),
+            t('sales.an.exported'))}>{t('sales.an.exportXlsx')}</button>
         {canFinalize && (
           <button type="button" className="btn ghost" disabled={busy}
             onClick={() => void run(() => analysisApi.finalize(end.year, end.month), (rows) => t('sales.an.margin.finalized', { rows, month: monthText(end.year, end.month) }))}>
@@ -289,7 +294,43 @@ export function SalesTargetsPage() {
           <p className="muted small">{t('sales.an.target.help')}</p>
         </section>
       )}
+      {canManage && <TargetImport year={year} month={month} />}
     </div>
+  );
+}
+
+/** Importul țintelor lunii din Excel (V7 3.3): întâi verificarea, apoi salvarea, numai dacă toate rândurile sunt corecte. */
+function TargetImport({ year, month }: { readonly year: number; readonly month: number }) {
+  const { busy, error, run } = useRunner();
+  const [file, setFile] = useState<File>();
+  const [result, setResult] = useState<TargetImportResult>();
+  const send = async (confirm: boolean) => {
+    if (file === undefined) return;
+    const content = await fileToBase64(file);
+    await run(() => analysisApi.importTargets(year, month, file.name, content, confirm),
+      (r) => (r.importedRows > 0 ? t('sales.an.import.saved', { count: r.importedRows }) : t('sales.an.import.checked', { valid: r.validRows, errors: r.errorRows })),
+      (r) => { setResult(r); if (r.importedRows > 0) setFile(undefined); });
+  };
+  return (
+    <section className="card" aria-label={t('sales.an.import.title')}>
+      <h2>{t('sales.an.import.title')}</h2>
+      {error !== undefined && <ErrorBanner message={error} />}
+      <div className="toolbar">
+        <button type="button" className="btn ghost" onClick={() => void downloadFile('/api/sales/targets/template', {}, 'tinte.xlsx')}>{t('sales.an.import.template')}</button>
+        <input type="file" accept=".xlsx" aria-label={t('sales.an.import.file')} onChange={(e) => { setFile(e.target.files?.[0]); setResult(undefined); }} />
+        <button type="button" className="btn ghost" disabled={busy || file === undefined} onClick={() => void send(false)}>{t('sales.an.import.check')}</button>
+        <button type="button" className="btn" disabled={busy || file === undefined || result === undefined || result.errorRows > 0 || result.validRows === 0}
+          onClick={() => void send(true)}>{t('sales.an.import.save', { month: monthText(year, month) })}</button>
+      </div>
+      {result !== undefined && result.errors.length > 0 && (
+        <table className="simple">
+          <thead><tr><th scope="col" className="num">{t('sales.an.import.row')}</th><th scope="col">{t('sales.an.import.code')}</th>
+            <th scope="col">{t('sales.an.import.error')}</th></tr></thead>
+          <tbody>{result.errors.map((e, i) => <tr key={`${e.row}-${i}`}><td className="num">{e.row}</td><td>{e.code ?? '—'}</td><td>{e.message}</td></tr>)}</tbody>
+        </table>
+      )}
+      <p className="muted small">{t('sales.an.import.help')}</p>
+    </section>
   );
 }
 
@@ -452,14 +493,22 @@ export function SalesTracePage() {
   const [type, setType] = useState<string>('Sales.Order');
   const [idText, setIdText] = useState('');
   const [asked, setAsked] = useState<{ type: string; id: number } | undefined>();
+  const [search, setSearch] = useState<{ type: string; number: string }>({ type: 'Sales.Order', number: '' });
   const trace = useSalesTrace(asked?.type ?? type, asked?.id);
-  const id = Number(idText);
+  const found = useFindSalesDocument(search.type, search.number);
+  // „#123” = identificatorul; altfel textul e numărul documentului (căutare după început).
+  const byId = /^#\d+$/.test(idText.trim());
+  const id = byId ? Number(idText.trim().slice(1)) : Number.NaN;
   const nodes = trace.data === undefined ? [] : orderTrace(trace.data.nodes);
   return (
     <div className="page wide purchasing-page sales-panel">
       <Head title="menu.salesTrace" subtitle="sales.an.trace.subtitle" />
       <section className="card">
-        <form className="toolbar" onSubmit={(e) => { e.preventDefault(); if (Number.isInteger(id) && id > 0) setAsked({ type, id }); }}>
+        <form className="toolbar" onSubmit={(e) => {
+          e.preventDefault();
+          if (byId && Number.isInteger(id) && id > 0) setAsked({ type, id });
+          else if (idText.trim() !== '') setSearch({ type, number: idText.trim() });
+        }}>
           <label className="inline-field">{t('sales.an.trace.type')}{' '}
             <select className="cell-input" value={type} onChange={(e) => setType(e.target.value)}>
               {SALES_DOC_TYPES.map((x) => <option key={x} value={x}>{docTypeText(x)}</option>)}
@@ -467,8 +516,19 @@ export function SalesTracePage() {
           </label>
           <label className="inline-field">{t('sales.an.trace.id')}{' '}
             <input className="cell-input num" inputMode="numeric" value={idText} onChange={(e) => setIdText(e.target.value)} /></label>
-          <button type="submit" className="btn" disabled={!Number.isInteger(id) || id <= 0}>{t('sales.an.trace.show')}</button>
+          <button type="submit" className="btn" disabled={idText.trim() === ''}>{t('sales.an.trace.show')}</button>
         </form>
+        {search.number !== '' && !byId && (found.data === undefined ? failed(found) : found.data.length === 0 ? <p className="muted">{t('sales.an.trace.notFound')}</p> : (
+          <ul className="plain-list">
+            {found.data.map((f) => (
+              <li key={f.documentId}>
+                <button type="button" className="link-button" onClick={() => { setAsked({ type: search.type, id: f.documentId }); setSearch({ ...search, number: '' }); }}>
+                  {docTypeText(search.type)} {f.number ?? `#${f.documentId}`}</button>
+                <span className="muted small"> · {dateText(f.docDate)}{f.partnerName == null ? '' : ` · ${f.partnerName}`}</span>
+              </li>
+            ))}
+          </ul>
+        ))}
         {asked === undefined ? <p className="muted">{t('sales.an.trace.pick')}</p> : trace.data === undefined ? failed(trace) : (
           <ol className="trail-steps">
             {nodes.map((n) => (
@@ -493,7 +553,49 @@ export function SalesTracePage() {
         )}
         <p className="muted small">{t('sales.an.trace.help')}</p>
       </section>
+      <LotTrail />
     </div>
+  );
+}
+
+/** Drumul pe lot (V7 3.6): avizele care au scos lotul, cu clientul, comanda, facturile și retururile. */
+function LotTrail() {
+  const [text, setText] = useState('');
+  const [lot, setLot] = useState('');
+  const trail = useSalesLotTrace(lot);
+  const r = trail.data;
+  return (
+    <section className="card" aria-label={t('sales.an.lot.title')}>
+      <h2>{t('sales.an.lot.title')}</h2>
+      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setLot(text.trim()); }}>
+        <label className="inline-field">{t('sales.an.lot.code')} <input className="cell-input" value={text} maxLength={50} onChange={(e) => setText(e.target.value)} /></label>
+        <button type="submit" className="btn" disabled={text.trim() === ''}>{t('sales.an.trace.show')}</button>
+      </form>
+      {lot === '' ? <p className="muted">{t('sales.an.lot.pick')}</p> : r === undefined ? failed(trail) : r.rows.length === 0 ? <p className="muted">{t('sales.an.lot.empty')}</p> : (
+        <>
+          <p className="muted small">{t('sales.an.lot.summary', { qty: numberText(r.qtyBase), customers: r.customers })}</p>
+          <table className="simple">
+            <thead><tr><th scope="col">{t('sales.an.lot.note')}</th><th scope="col">{t('sales.an.col.customer')}</th><th scope="col">{t('sales.an.col.item')}</th>
+              <th scope="col" className="num">{t('sales.an.col.qty')}</th><th scope="col">{t('sales.an.lot.expiry')}</th><th scope="col">{t('sales.an.lot.order')}</th>
+              <th scope="col">{t('sales.an.lot.invoices')}</th><th scope="col">{t('sales.an.lot.returns')}</th></tr></thead>
+            <tbody>
+              {r.rows.map((x, i) => (
+                <tr key={`${x.deliveryNoteId}-${x.itemVariantId}-${i}`}>
+                  <td><Link to={`/vanzari/avize/${x.deliveryNoteId}`}>{x.deliveryNoteNumber ?? `#${x.deliveryNoteId}`}</Link>
+                    <div className="muted small">{dateText(x.docDate)}</div></td>
+                  <td>{x.partnerName}</td><td>{x.variantCode} · {x.variantName}</td><td className="num">{numberText(x.qtyBase)}</td>
+                  <td>{x.expiryDate == null ? '—' : dateText(x.expiryDate)}</td>
+                  <td>{x.orderId == null ? '—' : <Link to={`/vanzari/comenzi/${x.orderId}`}>{x.orderNumber ?? `#${x.orderId}`}</Link>}</td>
+                  <td>{x.invoices.length === 0 ? <span className="pill warn">{t('sales.an.pending.NOT_INVOICED')}</span>
+                    : x.invoices.map((d) => <Link key={d.id} to={`/vanzari/facturi/${d.id}`}>{d.number} </Link>)}</td>
+                  <td>{x.returns.length === 0 ? '—' : x.returns.map((d) => <Link key={d.id} to={`/vanzari/retururi/${d.id}`}>{d.number} </Link>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </section>
   );
 }
 

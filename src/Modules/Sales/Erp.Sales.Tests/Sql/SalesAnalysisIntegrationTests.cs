@@ -497,4 +497,70 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         var promotions = await Send(new GetPromotionsReport(Month, Today));
         Assert.Equal(promotions.Rows.Sum(r => r.DiscountAmountRon), promotions.DiscountAmountRon);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-3.3")]
+    public async Task Targets_are_imported_from_excel_only_when_every_row_is_valid_and_the_margin_report_exports_to_excel()
+    {
+        await Ensure();
+        var (agentId, _) = await Agent("Agent Import Ținte");
+        var agentCode = await Query<string>("SELECT Code FROM sales.SalesAgent WHERE Id = @Id", new { Id = agentId });
+        var partner = await Database.CreatePartner("Client Import Ținte SRL");
+        var partnerCode = await Query<string>("SELECT Code FROM core.Partner WHERE Id = @Id", new { Id = partner });
+        var year = Today.Year + 1;
+        using var provider = Services(null, null);
+        var spreadsheets = provider.GetRequiredService<ISpreadsheetFiles>();
+        byte[] File(params string?[][] rows) =>
+            spreadsheets.Write(TargetSheet.SheetName, TargetSheet.Columns, [.. rows.Select(r => (IReadOnlyList<string?>)r)], []);
+
+        var template = await Send(new GetSalesTargetTemplate());
+        Assert.NotEmpty(template);
+
+        // Un cod necunoscut si o masura gresita: nimic nu se salveaza.
+        var bad = File(["Agent", agentCode.ToLowerInvariant(), "Vânzare netă", "150.000,50"], ["Zonă", "NU-EXISTA", "Vânzare netă", "10"],
+            ["Client", partnerCode, "Profit", "5"]);
+        var check = await Send(new ImportSalesTargets(year, 3, "tinte.xlsx", Convert.ToBase64String(bad), true));
+        Assert.Equal((3, 1, 2, 0), (check.TotalRows, check.ValidRows, check.ErrorRows, check.ImportedRows));
+        Assert.Equal([3, 4], check.Errors.Select(e => e.Row));
+        Assert.Empty(await Send(new GetSalesTargets(year, 3)));
+
+        var good = File(["Agent", agentCode.ToLowerInvariant(), "Vânzare netă", "150.000,50"], ["Client", partnerCode, "Cantitate", "120"]);
+        Assert.Equal(0, (await Send(new ImportSalesTargets(year, 3, "tinte.xlsx", Convert.ToBase64String(good), false))).ImportedRows);
+        var done = await Send(new ImportSalesTargets(year, 3, "tinte.xlsx", Convert.ToBase64String(good), true));
+        Assert.Equal((2, 0), (done.ImportedRows, done.ErrorRows));
+        var saved = await Send(new GetSalesTargets(year, 3));
+        Assert.Contains(saved, t => t.Dimension == 1 && t.DimensionId == agentId && t.Measure == 1 && t.TargetValue == 150000.50m);
+        Assert.Contains(saved, t => t.Dimension == 6 && t.DimensionId == partner && t.Measure == 3 && t.TargetValue == 120m);
+
+        var excel = await Send(new ExportSalesMarginExcel(Month, Today));
+        Assert.Equal((byte)'P', excel[0]);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-3.6")]
+    public async Task The_trail_starts_from_a_document_number_and_a_lot_shows_every_delivery_with_its_order_and_invoice()
+    {
+        await Ensure();
+        var d = await Delivered(10m, 5m, 3m);
+        var lot = Unique("LOT-");
+        await Query<int>("INSERT INTO sales.SalesDeliveryNoteLot (LineId, LotCode, ExpiryDate, QtyBase) VALUES (@L, @Code, '2027-06-30', 10); SELECT 1;",
+            new { L = d.Note.Lines[0].Id, Code = lot });
+        var invoice = await Invoiced(d, 10m);
+
+        // Dupa numar: prefixul gaseste avizul; un tip necunoscut sau un numar gol nu intorc nimic.
+        var number = d.Note.Header.Number!;
+        var found = await Send(new FindSalesDocument("Sales.DeliveryNote", number[..Math.Max(1, number.Length - 1)]));
+        Assert.Contains(found, f => f.DocumentId == d.Note.Header.Id && f.Number == number);
+        Assert.Contains(await Send(new FindSalesDocument("Sales.Invoice", invoice.Header.Number!)), f => f.DocumentId == invoice.Header.Id);
+        Assert.Empty(await Send(new FindSalesDocument("Sales.Nimic", number)));
+        Assert.Empty(await Send(new FindSalesDocument("Sales.Order", "  ")));
+
+        var trail = await Send(new GetSalesLotTrace(lot));
+        var row = Assert.Single(trail.Rows);
+        Assert.Equal((d.Note.Header.Id, d.OrderId, 10m, (DateOnly?)new DateOnly(2027, 6, 30)), (row.DeliveryNoteId, row.OrderId!.Value, row.QtyBase, row.ExpiryDate));
+        Assert.Equal(invoice.Header.Id, Assert.Single(row.Invoices).Id);
+        Assert.Empty(row.Returns);
+        Assert.Equal((10m, 1), (trail.QtyBase, trail.Customers));
+        Assert.Empty((await Send(new GetSalesLotTrace(lot.ToLowerInvariant() + "X"))).Rows);
+    }
 }

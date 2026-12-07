@@ -797,6 +797,8 @@ public static class SalesApiRegistration
             .WithName("UpdateOrderImportProfile").Saves();
     }
     // Rapoartele, tintele, comisioanele, jurnalul de exceptii si drumul documentului (V7).
+    private const string Xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private static void MapAnalysis(RouteGroupBuilder sales)
     {
         sales.MapGet("/reports/dashboard", (ISender sender, CancellationToken ct) => sender.Send(new GetSalesDashboard(), ct))
@@ -810,6 +812,14 @@ public static class SalesApiRegistration
                 return Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv", "vanzari-marja.csv");
             })
             .WithName("ExportSalesMargin").Produces(StatusCodes.Status200OK, contentType: "text/csv").ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/sales-margin/export-xlsx", async (DateOnly from, DateOnly to, byte? groupBy, ISender sender, CancellationToken ct) =>
+                Results.File(await sender.Send(new ExportSalesMarginExcel(from, to, groupBy ?? 1), ct).ConfigureAwait(false), Xlsx, "vanzari-marja.xlsx"))
+            .WithName("ExportSalesMarginExcel").Produces(StatusCodes.Status200OK, contentType: Xlsx).ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/targets/template", async (ISender sender, CancellationToken ct) =>
+                Results.File(await sender.Send(new GetSalesTargetTemplate(), ct).ConfigureAwait(false), Xlsx, "tinte.xlsx"))
+            .WithName("GetSalesTargetTemplate").Produces(StatusCodes.Status200OK, contentType: Xlsx).ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/targets/import", (ImportSalesTargets body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ImportSalesTargets").Produces<TargetImportDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/reports/service-level", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) => sender.Send(new GetServiceLevel(from, to), ct))
             .WithName("GetSalesServiceLevel").Produces<ServiceLevelReport>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/reports/order-book", (ISender sender, CancellationToken ct) => sender.Send(new GetOrderBook(), ct))
@@ -826,6 +836,11 @@ public static class SalesApiRegistration
             .WithName("GetSalesCustomerPriceHistory").Produces<PriceHistoryReport>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/reports/promotions", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) => sender.Send(new GetPromotionsReport(from, to), ct))
             .WithName("GetSalesPromotions").Produces<PromotionsReport>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/trace/find", (string documentType, string number, ISender sender, CancellationToken ct) =>
+                sender.Send(new FindSalesDocument(documentType, number), ct))
+            .WithName("FindSalesDocument").Produces<IReadOnlyList<SalesDocumentFound>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/reports/lot-trace", (string lotCode, ISender sender, CancellationToken ct) => sender.Send(new GetSalesLotTrace(lotCode), ct))
+            .WithName("GetSalesLotTrace").Produces<LotTraceReport>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/reports/trace", (string documentType, long documentId, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetSalesDocumentTrace(documentType, documentId), ct))
             .WithName("GetSalesDocumentTrace").Produces<SalesDocumentTraceDto>().ProducesProblem(StatusCodes.Status403Forbidden);

@@ -77438,6 +77438,130 @@
         }
       }
     },
+    "/api/sales/reports/sales-margin/export-xlsx": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ExportSalesMarginExcel",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/targets/template": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesTargetTemplate",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/targets/import": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ImportSalesTargets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportSalesTargets"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetImportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/reports/service-level": {
       "get": {
         "tags": [
@@ -77748,6 +77872,97 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PromotionsReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/trace/find": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "FindSalesDocument",
+        "parameters": [
+          {
+            "name": "documentType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SalesDocumentFound"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/lot-trace": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesLotTrace",
+        "parameters": [
+          {
+            "name": "lotCode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotTraceReport"
                 }
               }
             }
@@ -104087,6 +104302,35 @@
           }
         }
       },
+      "ImportSalesTargets": {
+        "required": [
+          "year",
+          "month",
+          "fileName",
+          "fileBase64",
+          "confirm"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "fileBase64": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        }
+      },
       "ImportShipmentDto": {
         "required": [
           "id",
@@ -110922,6 +111166,22 @@
           }
         }
       },
+      "LotTraceDocument": {
+        "required": [
+          "id",
+          "number"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          }
+        }
+      },
       "LotTraceDto": {
         "required": [
           "lotId",
@@ -111102,6 +111362,129 @@
               "string"
             ],
             "format": "date"
+          }
+        }
+      },
+      "LotTraceReport": {
+        "required": [
+          "lotCode",
+          "rows",
+          "qtyBase",
+          "customers"
+        ],
+        "type": "object",
+        "properties": {
+          "lotCode": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotTraceRow"
+            }
+          },
+          "qtyBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "customers": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "LotTraceRow": {
+        "required": [
+          "deliveryNoteId",
+          "deliveryNoteNumber",
+          "docDate",
+          "partnerId",
+          "partnerName",
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "lotCode",
+          "expiryDate",
+          "qtyBase",
+          "orderId",
+          "orderNumber",
+          "invoices",
+          "returns"
+        ],
+        "type": "object",
+        "properties": {
+          "deliveryNoteId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deliveryNoteNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "lotCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "qtyBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "orderNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotTraceDocument"
+            }
+          },
+          "returns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotTraceDocument"
+            }
           }
         }
       },
@@ -132560,6 +132943,37 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "SalesDocumentFound": {
+        "required": [
+          "documentId",
+          "number",
+          "docDate",
+          "partnerName"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -155558,6 +155972,63 @@
             "type": "string"
           },
           "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "TargetImportDto": {
+        "required": [
+          "totalRows",
+          "validRows",
+          "errorRows",
+          "importedRows",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "totalRows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "validRows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errorRows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "importedRows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TargetImportIssueDto"
+            }
+          }
+        }
+      },
+      "TargetImportIssueDto": {
+        "required": [
+          "row",
+          "code",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
             "type": "string"
           }
         }

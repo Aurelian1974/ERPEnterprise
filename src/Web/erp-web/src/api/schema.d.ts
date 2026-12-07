@@ -15221,6 +15221,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/reports/sales-margin/export-xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExportSalesMarginExcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/targets/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesTargetTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/targets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ImportSalesTargets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/reports/service-level": {
         parameters: {
             query?: never;
@@ -15325,6 +15373,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetSalesPromotions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/trace/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FindSalesDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/reports/lot-trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesLotTrace"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22533,6 +22613,15 @@ export interface components {
             /** Format: byte */
             content: string;
         };
+        ImportSalesTargets: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+            fileName: string;
+            fileBase64: string;
+            confirm: boolean;
+        };
         ImportShipmentDto: {
             /** Format: int64 */
             id: number;
@@ -24317,6 +24406,11 @@ export interface components {
             warehouseCode: string;
             qtyOnHand: string;
         };
+        LotTraceDocument: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+        };
         LotTraceDto: {
             /** Format: int32 */
             lotId: number;
@@ -24361,6 +24455,38 @@ export interface components {
             supplierName: null | string;
             /** Format: date */
             firstReceiptDate: null | string;
+        };
+        LotTraceReport: {
+            lotCode: string;
+            rows: components["schemas"]["LotTraceRow"][];
+            /** Format: double */
+            qtyBase: number;
+            /** Format: int32 */
+            customers: number;
+        };
+        LotTraceRow: {
+            /** Format: int64 */
+            deliveryNoteId: number;
+            deliveryNoteNumber: null | string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            lotCode: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: int64 */
+            orderId: null | number;
+            orderNumber: null | string;
+            invoices: components["schemas"]["LotTraceDocument"][];
+            returns: components["schemas"]["LotTraceDocument"][];
         };
         ManualLandedAmount: {
             /** Format: int64 */
@@ -30403,6 +30529,14 @@ export interface components {
             uninvoicedDeliveryAlertDays: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        SalesDocumentFound: {
+            /** Format: int64 */
+            documentId: number;
+            number: null | string;
+            /** Format: date */
+            docDate: string;
+            partnerName: null | string;
         };
         SalesDocumentSaved: {
             /** Format: int64 */
@@ -36491,6 +36625,23 @@ export interface components {
             targetId: number;
             qty: string;
             reason: string;
+        };
+        TargetImportDto: {
+            /** Format: int32 */
+            totalRows: number;
+            /** Format: int32 */
+            validRows: number;
+            /** Format: int32 */
+            errorRows: number;
+            /** Format: int32 */
+            importedRows: number;
+            errors: components["schemas"]["TargetImportIssueDto"][];
+        };
+        TargetImportIssueDto: {
+            /** Format: int32 */
+            row: number;
+            code: null | string;
+            message: string;
         };
         TaxCalendarItemDto: {
             formCode: string;
@@ -96999,6 +97150,106 @@ export interface operations {
             };
         };
     };
+    ExportSalesMarginExcel: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                groupBy?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesTargetTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportSalesTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportSalesTargets"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetImportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetSalesServiceLevel: {
         parameters: {
             query: {
@@ -97206,6 +97457,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromotionsReport"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    FindSalesDocument: {
+        parameters: {
+            query: {
+                documentType: string;
+                number: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentFound"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesLotTrace: {
+        parameters: {
+            query: {
+                lotCode: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotTraceReport"];
                 };
             };
             /** @description Forbidden */

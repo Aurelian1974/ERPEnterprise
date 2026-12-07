@@ -67,6 +67,12 @@ public interface ISalesCatalogReportStore
         DateOnly today, AnalysisScope scope, CancellationToken ct);
 
     Task<IReadOnlyList<PromotionData>> GetPromotionsAsync(int companyId, DateOnly from, DateOnly to, AnalysisScope scope, CancellationToken ct);
+
+    /// <summary>sales.usp_Document_FindByNumber.</summary>
+    Task<IReadOnlyList<SalesDocumentFound>> FindDocumentAsync(int companyId, string documentType, string number, CancellationToken ct);
+
+    /// <summary>sales.usp_Lot_Trace.</summary>
+    Task<IReadOnlyList<LotTraceData>> GetLotTraceAsync(int companyId, string lotCode, CancellationToken ct);
 }
 
 /// <summary>Comenzile confirmate nelivrate integral, cu valoarea ramasa, data promisa si blocajele.</summary>

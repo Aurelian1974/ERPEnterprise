@@ -106,6 +106,9 @@ public interface ISalesAnalysisStore
 
     Task<int> GenerateTargetsAsync(int companyId, int year, int month, byte dimension, decimal growthPct, int userId, CancellationToken ct);
 
+    /// <summary>Identificatorii codurilor din fisierul de tinte, pe rand (sales.usp_SalesTarget_ResolveCodes); gol = codul nu exista.</summary>
+    Task<IReadOnlyDictionary<int, int?>> ResolveTargetCodesAsync(int companyId, IReadOnlyList<(int Row, byte Dimension, string Code)> codes, CancellationToken ct);
+
     Task<bool> MarkTargetReachedAsync(int companyId, int id, DateOnly today, CancellationToken ct);
 
     Task RefreshServiceAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
