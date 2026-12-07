@@ -21,7 +21,7 @@ public sealed class ProfitTaxIntegrationTests : FinanceTestBase, IClassFixture<F
     public ProfitTaxIntegrationTests(FinanceDatabase database) : base(database) =>
         Permissions.UnionWith([FinancePermissions.AccountView, FinancePermissions.JournalEntryView, FinancePermissions.ManualEntryCreate,
             FinancePermissions.ManualEntryValidate, FinancePermissions.ManualEntryControlledAccounts, FinancePermissions.PeriodView, FinancePermissions.FiscalYearClose,
-            FinancePermissions.ProfitTaxManage, FinancePermissions.TaxView, FinancePermissions.TaxPrepare, FinancePermissions.ReportTrialBalance]);
+            FinancePermissions.ProfitTaxManage, FinancePermissions.TaxView, FinancePermissions.TaxPrepare, FinancePermissions.TaxGenerate, FinancePermissions.ReportTrialBalance]);
 
     [Fact]
     public async Task The_quarterly_sheet_adds_back_non_deductible_items_posts_the_tax_and_feeds_d100()
@@ -67,6 +67,44 @@ public sealed class ProfitTaxIntegrationTests : FinanceTestBase, IClassFixture<F
         await Entry(journal, new DateOnly(2026, 5, 5), [new(a["5121"], 1, "10000"), new(a["707"], 2, "10000", CostCenterId: center)]);
         await Send(new SetProfitTaxManualRow(2026, 2, "DEDUCTIONS", "740", "Rezerva legală deductibilă"));
         Assert.Equal("1568.00", (await Send(new GetProfitTax(2026, 2)))!.TaxDue);
+
+        // C4.6b, trimestrul 3: salarii 20.000 (641), cheltuieli sociale 1.500 (6458; limita 5% x 20.000 = 1.000), donatii 300 (6582, sponsorizari).
+        // Rezultat 115.000 − 66.800 = 48.200; + amenzi si donatii 2.300; + protocol peste 2% x 51.200 = 1.024, adica 1.976; + sociale 500;
+        // − dividende 5.000 → 47.976, impozit 7.676; sponsorizarea 300 scazuta din impozit; minus 10.848 declarat → 0.
+        var july = new DateOnly(2026, 7, 10);
+        await Entry(journal, july, [new(a["641"], 1, "20000", CostCenterId: center), new(a["5121"], 2, "20000")]);
+        await Entry(journal, july, [new(a["6458"], 1, "1500", CostCenterId: center), new(a["5121"], 2, "1500")]);
+        await Entry(journal, july, [new(a["6582"], 1, "300", CostCenterId: center), new(a["5121"], 2, "300")]);
+        await Send(new CalculateProfitTax(2026, 3));
+        var q3 = (await Send(new GetProfitTax(2026, 3)))!.Lines.ToDictionary(l => l.RowCode, l => l.Amount);
+        Assert.Equal(("2300.00", "1976.00", "500.00", "47976.00", "7676.00", "300.00", "10848.00", "0.00"),
+            (q3["NON_DEDUCTIBLE"], q3["PROTOCOL_OVER"], q3["SOCIAL_OVER"], q3["FISCAL_RESULT"], q3["TAX"], q3["SPONSORSHIP"], q3["PRIOR"], q3["DUE"]));
+
+        // Detalierea randurilor pana la conturi.
+        var social = await Send(new GetProfitTaxRowAccounts(2026, 3, "SOCIAL_OVER"));
+        Assert.Equal([("641", "20000.00"), ("6458", "1500.00")], social.Select(r => (r.AccountCode, r.Amount)).ToArray());
+        Assert.Contains(await Send(new GetProfitTaxRowAccounts(2026, 3, "NON_DEDUCTIBLE")), r => r is { AccountCode: "6582", TaxTreatment: 6, Amount: "300.00" });
+
+        // Regimul pe perioade: nu se schimba peste un trimestru contat (51956); de la 2027 microintreprindere, cu cota legala.
+        var locked = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveProfitTaxRegime(new DateOnly(2026, 1, 1), 2, null, null)));
+        Assert.Equal("FIN_PROFIT_TAX_REGIME_POSTED", locked.Code);
+        await Send(new SaveProfitTaxRegime(new DateOnly(2027, 1, 1), 2, null, "Opțiune 2027"));
+        var settings = await Send(new GetProfitTaxSettings());
+        Assert.Contains(settings.Regimes, r => r is { Regime: 2, Rate: null, Note: "Opțiune 2027" } && r.ValidFrom == new DateOnly(2027, 1, 1));
+        Assert.Contains(settings.Rules, r => r is { Code: "SOCIAL_PCT", Value: 5m });
+
+        // D100 pe trimestrul 1, generat ca XML din fisa (codul 103 din reguli).
+        foreach (var month in new[] { 1, 2, 3 })
+        {
+            await SetMonth(month, 3);
+        }
+
+        var id = await Send(new CalculateTaxReturn("D100", new DateOnly(2026, 1, 1), new DateOnly(2026, 3, 31)));
+        await Send(new GenerateTaxReturn(id, await Send(new VerifyTaxReturn(id, (await Send(new GetTaxReturn(id))).RowVersion))));
+        var file = await Send(new DownloadTaxReturnFile((await Send(new GetTaxReturn(id))).Files.Single().Id));
+        var obligation = System.Xml.Linq.XDocument.Load(new MemoryStream(file.Content)).Root!.Elements().Single();
+        Assert.Equal(("103", "9280", "9280"), ((string?)obligation.Attribute("cod_oblig"), (string?)obligation.Attribute("suma_dat"),
+            (string?)obligation.Attribute("suma_plata")));
     }
 
     private async Task Entry(int journal, DateOnly day, JournalLineInput[] lines)

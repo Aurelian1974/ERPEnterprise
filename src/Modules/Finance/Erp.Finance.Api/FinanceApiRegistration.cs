@@ -666,6 +666,14 @@ public static class FinanceApiRegistration
         finance.MapPost("/profit-tax/{year:int}/{quarter:int}/post", (int year, byte quarter, ISender sender, CancellationToken ct) =>
                 sender.Send(new PostProfitTax(year, quarter), ct))
             .WithName("PostProfitTax").Produces<long?>().Problems();
+        finance.MapGet("/profit-tax/{year:int}/{quarter:int}/rows/{rowCode}/accounts", (int year, byte quarter, string rowCode, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetProfitTaxRowAccounts(year, quarter, rowCode), ct))
+            .WithName("GetProfitTaxRowAccounts").Produces<IReadOnlyList<ProfitTaxRowAccountDto>>().Problems();
+        // Regimul firmei si regulile versionate (C4.6b).
+        finance.MapGet("/profit-tax/settings", (ISender sender, CancellationToken ct) => sender.Send(new GetProfitTaxSettings(), ct))
+            .WithName("GetProfitTaxSettings").Produces<ProfitTaxSettingsDto>().Problems();
+        finance.MapPost("/profit-tax/regimes", (SaveProfitTaxRegime body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveProfitTaxRegime").Produces<int>().Problems();
         // Rapoartele definite (C5 3.5; macheta c5-03).
         finance.MapGet("/report-definitions", (ISender sender, CancellationToken ct) => sender.Send(new GetReportDefinitions(), ct))
             .WithName("GetReportDefinitions").Produces<IReadOnlyList<ReportDefinitionItemDto>>().Problems();

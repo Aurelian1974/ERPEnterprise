@@ -113,7 +113,8 @@ Ce a rămas de făcut (ecrane, funcționalități amânate, dependențe de alte 
 | C4.4b | D394: seriile facturilor emise (emise, anulate, lipsă din succesiune), persoanele fizice cumulate, bonurile fiscale și regimurile speciale; D390: corecțiile perioadelor anterioare | Implementat |
 | C4.5 | D406 SAF-T lunar sau trimestrial: verificările pe categorii (conturi fără cont SAF-T, parteneri, note), fișierul scris în flux cu antetul, nomenclatoarele, registrul pe jurnale și facturile emise și primite | Implementat (plăți, segmente și job în fundal în C4.5b; active și stocuri în RAMAS 2.13; C4-A9 în RAMAS 3) |
 | C4.5b | D406: generarea în fundal cu progres, segmentele, articolele facturilor, plățile (casă și bancă), descărcarea în flux | Implementat |
-| C4.6 | Impozitul pe profit: fișa trimestrială cumulată din tratamentul fiscal al conturilor (nedeductibile, protocol peste 2%, neimpozabile), rândurile manuale cu motiv, nota 691 = 4411 după închiderea operativă, D100 și D101 din fișă; regimul microîntreprinderii; testul C4-A8 | Implementat (XML D100/D101, setările regimului și limitele livrate în RAMAS 1.34) |
+| C4.6 | Impozitul pe profit: fișa trimestrială cumulată din tratamentul fiscal al conturilor (nedeductibile, protocol peste 2%, neimpozabile), rândurile manuale cu motiv, nota 691 = 4411 după închiderea operativă, D100 și D101 din fișă; regimul microîntreprinderii; testul C4-A8 | Implementat (XML D100/D101, regimul și limitele în C4.6b) |
+| C4.6b | Impozitul pe profit: regulile versionate (protocol, cheltuieli sociale, sponsorizare, pierdere fiscală, microîntreprindere), regimul pe perioade, pierderea din fișele anuale anterioare, detalierea rândurilor pe conturi, XML-ul D100 și D101 | Implementat |
 | C4.7 | Ecranele declarațiilor: calendarul, decontul TVA cu comparația P300, jurnalele de TVA, SAF-T, impozitul pe profit (c4-01…c4-05) | Implementat (grup, Excel, recipisă din ecran, detalieri în RAMAS 1.35) |
 
 ## Machete de ecran (`ecrane/`)

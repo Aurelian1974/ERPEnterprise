@@ -37,4 +37,65 @@ public sealed class ProfitTaxTests
         Assert.Equal(300_000m, result.Lines.Single(l => l.RowCode == "TAXABLE").Amount);
         Assert.Equal(3_000m, result.TaxDue);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A8")]
+    public void Social_expenses_sponsorship_and_prior_losses_follow_the_versioned_rules()
+    {
+        // Venituri 1.000.000 (cifra de afaceri); cheltuieli 700.000, din care salarii 200.000 (641), sociale 15.000 (limita 5% x 200.000 = 10.000)
+        // si sponsorizari 8.000 (nedeductibile, scazute din impozit: min(0,75% x 1.000.000 = 7.500; 20% x impozit)).
+        var turnover = new[]
+        {
+            new ProfitTaxTurnover('7', 1, -1_000_000m), new ProfitTaxTurnover('6', 1, 677_000m), new ProfitTaxTurnover('6', 5, 15_000m),
+            new ProfitTaxTurnover('6', 6, 8_000m),
+        };
+        var rules = new ProfitTaxRules(16m, 1m, 2m, 5m, 0.75m, 20m, 70m, 0m);
+
+        var result = ProfitTax.Compute(turnover, [], 1, 16m, 0m, rules, new ProfitTaxBases(200_000m, 1_000_000m, 50_000m));
+        var rows = result.Lines.ToDictionary(l => l.RowCode, l => l.Amount);
+
+        // Rezultat 300.000 + sponsorizari 8.000 + sociale peste limita 5.000 = 313.000; pierderea de 50.000 (sub 70% din profit) → 263.000.
+        Assert.Equal((300_000m, 8_000m, 5_000m, 313_000m), (rows["RESULT"], rows["NON_DEDUCTIBLE"], rows["SOCIAL_OVER"], rows["FISCAL_RESULT"]));
+        Assert.Equal((50_000m, 50_000m, 263_000m, 42_080m), (rows["LOSS_AVAILABLE"], rows["LOSS"], rows["TAXABLE"], rows["TAX"]));
+        Assert.Equal(7_500m, rows["SPONSORSHIP"]);
+        Assert.Equal(34_580m, result.TaxDue);
+    }
+
+    [Fact]
+    public void The_recovered_loss_is_capped_at_the_profit_percentage_and_a_manual_value_replaces_it()
+    {
+        var turnover = new[] { new ProfitTaxTurnover('7', 1, -100_000m), new ProfitTaxTurnover('6', 1, 50_000m) };
+        var rules = new ProfitTaxRules(16m, 1m, 2m, 5m, 0.75m, 20m, 70m, 0m);
+        var bases = new ProfitTaxBases(0m, 100_000m, 80_000m);
+
+        Assert.Equal(35_000m, ProfitTax.Compute(turnover, [], 1, 16m, 0m, rules, bases).Lines.Single(l => l.RowCode == "LOSS").Amount);
+        var manual = ProfitTax.Compute(turnover, [new ProfitTaxManualRow("LOSS", 10_000m, "Decizia de impunere")], 1, 16m, 0m, rules, bases);
+        Assert.Equal(40_000m, manual.Lines.Single(l => l.RowCode == "TAXABLE").Amount);
+    }
+
+    [Fact]
+    public void The_available_loss_is_recovered_oldest_first_within_its_recovery_years()
+    {
+        // 2019: pierdere 10.000 (7 ani, pana in 2026); 2024: pierdere 30.000 (5 ani); 2025: recuperat 12.000 (intai din 2019, apoi 2.000 din 2024).
+        var history = new[]
+        {
+            new ProfitTaxYear(2019, -10_000m, 0m, 7), new ProfitTaxYear(2024, -30_000m, 0m, 5), new ProfitTaxYear(2025, 40_000m, 12_000m, 5),
+        };
+
+        Assert.Equal(28_000m, ProfitTax.AvailableLoss(2026, history));
+        Assert.Equal(28_000m, ProfitTax.AvailableLoss(2029, history));
+        Assert.Equal(0m, ProfitTax.AvailableLoss(2030, history));
+    }
+
+    [Fact]
+    public void A_micro_enterprise_over_the_threshold_is_warned()
+    {
+        var turnover = new[] { new ProfitTaxTurnover('7', 1, -600_000m) };
+        var rules = new ProfitTaxRules(16m, 1m, 2m, 5m, 0.75m, 20m, 70m, 500_000m);
+
+        var result = ProfitTax.Compute(turnover, [], 2, 1m, 0m, rules, new ProfitTaxBases(0m, 600_000m, 0m));
+
+        Assert.Equal(100_000m, result.Lines.Single(l => l.RowCode == "MICRO_EXCEEDED").Amount);
+        Assert.Equal(6_000m, result.TaxDue);
+    }
 }

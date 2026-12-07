@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useOutletContext } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
@@ -524,6 +524,7 @@ export function ProfitTaxPage() {
   const [year, setYear] = useState(Number(today().slice(0, 4)));
   const [quarter, setQuarter] = useState(Math.max(1, Math.ceil(Number(today().slice(5, 7)) / 3) - 1));
   const [edit, setEdit] = useState<{ row: string; amount: string; reason: string } | undefined>();
+  const [open, setOpen] = useState<string | undefined>();
   const sheet = useQuery({
     queryKey: ['finance', 'profit-tax', year, quarter],
     queryFn: async () => unwrap(await api.GET('/api/finance/profit-tax/{year}/{quarter}', { params: { path: { year, quarter } } })),
@@ -553,7 +554,13 @@ export function ProfitTaxPage() {
             <table className="partner-list cash-list">
               <tbody>{s.lines.map((l) => (
                 <tr key={l.rowCode} className={l.rowCode === 'DUE' || l.rowCode === 'TAXABLE' || l.rowCode === 'RESULT' ? 'strong' : undefined}>
-                  <td>{l.label}{l.isManual && <span className="pill small">{t('tax.manual')}</span>}{l.reason != null && <div className="muted small">{l.reason}</div>}
+                  <td>{l.rowCode === 'MICRO_EXCEEDED' ? <span className="pill warn">{l.label}</span> : l.label}
+                    {l.isManual && <span className="pill small">{t('tax.manual')}</span>}{l.reason != null && <div className="muted small">{l.reason}</div>}
+                    {detailRows.has(l.rowCode) && (
+                      <button type="button" className="link" aria-expanded={open === l.rowCode} onClick={() => setOpen(open === l.rowCode ? undefined : l.rowCode)}>
+                        {open === l.rowCode ? t('tax.hideAccounts') : t('tax.showAccounts')}</button>
+                    )}
+                    {open === l.rowCode && <RowAccounts year={year} quarter={quarter} rowCode={l.rowCode} />}
                     {l.isManual && manage && (edit?.row === l.rowCode ? (
                       <div className="row-between">
                         <input className="cell-input num" aria-label={t('tax.amount')} value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} />
@@ -579,9 +586,79 @@ export function ProfitTaxPage() {
             <button type="button" className="btn primary" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/profit-tax/{year}/{quarter}/post', path)), 'tax.postedOk')}>
               {t('tax.post')}</button>
           )}
+          {s?.lines.some((l) => l.rowCode === 'MICRO_EXCEEDED') === true && <p className="pill warn">{t('tax.microExceeded')}</p>}
           <p className="muted small">{t('tax.treatmentHint')}</p>
         </section>
+        <ProfitTaxRegimeCard manage={manage} />
       </div>
     </div>
+  );
+}
+
+/** Randurile fisei care se detaliaza pe conturi (C4.6b). */
+const detailRows = new Set(['REVENUES', 'EXPENSES', 'NON_DEDUCTIBLE', 'PROTOCOL_OVER', 'SOCIAL_OVER', 'NON_TAXABLE', 'SPONSORSHIP']);
+
+/** Conturile care au contribuit la un rand al fisei (C4.6b), cu legatura spre fisa contului in ultima luna a trimestrului. */
+function RowAccounts({ year, quarter, rowCode }: { readonly year: number; readonly quarter: number; readonly rowCode: string }) {
+  const accounts = useQuery({
+    queryKey: ['finance', 'profit-tax', year, quarter, 'rows', rowCode],
+    queryFn: async () => unwrap(await api.GET('/api/finance/profit-tax/{year}/{quarter}/rows/{rowCode}/accounts', { params: { path: { year, quarter, rowCode } } })),
+  });
+  const month = `${String(year)}-${String(quarter * 3).padStart(2, '0')}`;
+  if (accounts.isError) return <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />;
+  const rows = accounts.data ?? [];
+  return (
+    <table className="partner-list small">
+      <tbody>{rows.length === 0 && accounts.data !== undefined ? <tr><td className="muted">{t('tax.noAccounts')}</td></tr> : rows.map((r) => (
+        <tr key={r.accountCode}>
+          <td><Link className="mono" to={`/finante/rapoarte/fisa-contului?cont=${encodeURIComponent(r.accountCode)}&luna=${month}`}>{r.accountCode}</Link> {r.accountName}</td>
+          <td className="num">{formatAmount(r.amount)}</td>
+        </tr>))}</tbody>
+    </table>
+  );
+}
+
+/** Regimul impozitului pe profit pe perioade si regulile versionate in vigoare (C4.6b). */
+function ProfitTaxRegimeCard({ manage }: { readonly manage: boolean }) {
+  const { act, error } = useAct();
+  const [form, setForm] = useState({ validFrom: `${today().slice(0, 7)}`, regime: 1, rate: '', note: '' });
+  const settings = useQuery({
+    queryKey: ['finance', 'profit-tax', 'settings'],
+    queryFn: async () => unwrap(await api.GET('/api/finance/profit-tax/settings')),
+  });
+  const data = settings.data;
+  return (
+    <section className="card" aria-label={t('tax.regimeTitle')}>
+      <h2>{t('tax.regimeTitle')}</h2>
+      <ErrorBanner message={error} />
+      {settings.isError && <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} />}
+      {data !== undefined && (data.regimes.length === 0 ? <p className="muted small">{t('tax.regimeNone')}</p> : (
+        <table className="partner-list small">
+          <tbody>{data.regimes.map((r) => (
+            <tr key={r.id}><td>{isoToRo(r.validFrom)}</td><td>{t(r.regime === 2 ? 'tax.regimeMicro' : 'tax.regimeProfit')}</td>
+              <td className="num">{r.rate == null ? t('tax.regimeLegalRate') : `${String(r.rate)}%`}</td><td className="muted">{r.note ?? ''}</td></tr>))}</tbody>
+        </table>
+      ))}
+      {manage && (
+        <div className="row-between">
+          <input type="month" className="cell-input" aria-label={t('tax.regimeFrom')} value={form.validFrom} onChange={(e) => { if (e.target.value !== '') setForm({ ...form, validFrom: e.target.value }); }} />
+          <select className="cell-input" aria-label={t('tax.regime')} value={form.regime} onChange={(e) => setForm({ ...form, regime: Number(e.target.value) })}>
+            <option value={1}>{t('tax.regimeProfit')}</option>
+            <option value={2}>{t('tax.regimeMicro')}</option>
+          </select>
+          <input className="cell-input num" aria-label={t('tax.regimeRate')} placeholder={t('tax.regimeLegalRate')} value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value })} />
+          <input className="cell-input wide-input" aria-label={t('tax.regimeNote')} maxLength={300} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+          <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/profit-tax/regimes', {
+            body: { validFrom: `${form.validFrom}-01`, regime: form.regime, rate: form.rate.trim() === '' ? null : form.rate.trim(), note: form.note.trim() === '' ? null : form.note.trim() },
+          })), 'tax.saved')}>{t('tax.save')}</button>
+        </div>
+      )}
+      {data !== undefined && (
+        <details><summary className="small">{t('tax.rulesTitle')}</summary>
+          <table className="partner-list small"><tbody>{data.rules.map((r) => (
+            <tr key={r.code}><td>{r.description}</td><td className="num">{String(r.value)}</td><td className="muted">{isoToRo(r.validFrom)}</td></tr>))}</tbody></table>
+        </details>
+      )}
+    </section>
   );
 }

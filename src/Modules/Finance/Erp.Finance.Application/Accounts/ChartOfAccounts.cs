@@ -178,7 +178,7 @@ internal sealed class SaveGlAccountValidator : AbstractValidator<SaveGlAccount>
         RuleFor(x => x.CurrencyMode).InclusiveBetween((byte)0, (byte)2);
         RuleFor(x => x.CurrencyCode).NotEmpty().Length(3).When(x => x.CurrencyMode == 2).WithMessage("Alegeți moneda contului.");
         RuleFor(x => x.PartyRequirement).InclusiveBetween((byte)0, (byte)3);
-        RuleFor(x => x.TaxTreatment).InclusiveBetween((byte)1, (byte)4);
+        RuleFor(x => x.TaxTreatment).InclusiveBetween((byte)1, (byte)6);
         RuleFor(x => x.ValidTo).GreaterThanOrEqualTo(x => x.ValidFrom).When(x => x.ValidFrom is not null && x.ValidTo is not null);
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null);
     }

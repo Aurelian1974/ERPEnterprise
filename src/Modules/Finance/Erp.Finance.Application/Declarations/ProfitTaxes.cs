@@ -12,8 +12,25 @@ public sealed record ProfitTaxLineDto(string RowCode, string Label, bool IsManua
 public sealed record ProfitTaxDto(int Id, int Year, byte Quarter, byte Regime, decimal TaxRate, string TaxDue, long? EntryId, int? EntryNumber, string? PostedAmount,
     DateTime CalculatedAt, DateTime? PostedAt, int Hash, IReadOnlyList<ProfitTaxLineDto> Lines);
 
+/// <summary>
+/// Datele fisei (C4 3.6; C4.6b): rulajele, perioada, regimul si cota in vigoare, impozitul anterior, randurile manuale, conturile notei, bazele
+/// limitelor (salariile, cifra de afaceri, cursul EUR de la sfarsitul anului precedent), regulile in vigoare si anii anteriori (pierderea fiscala).
+/// </summary>
 public sealed record ProfitTaxData(IReadOnlyList<ProfitTaxTurnover> Turnover, DateOnly YearStart, DateOnly QuarterEnd, byte? LastMonthStatus, byte Regime,
-    decimal? Rate, decimal PriorTax, IReadOnlyList<ProfitTaxManualRow> Manual, int? ExpenseAccountId, int? PayableAccountId);
+    decimal? Rate, decimal PriorTax, IReadOnlyList<ProfitTaxManualRow> Manual, int? ExpenseAccountId, int? PayableAccountId, decimal SalaryExpense = 0,
+    decimal NetTurnover = 0, decimal? EurRate = null, IReadOnlyDictionary<string, decimal>? Rules = null, IReadOnlyList<ProfitTaxYear>? History = null);
+
+/// <summary>Regimul firmei de la o data (C4.6b): 1 impozit pe profit, 2 microintreprindere; cota proprie optionala (altfel cea legala).</summary>
+public sealed record ProfitTaxRegimeDto(int Id, DateOnly ValidFrom, byte Regime, decimal? Rate, string? Note, byte[] RowVersion);
+
+/// <summary>O regula versionata in vigoare (C4.6b).</summary>
+public sealed record ProfitTaxRuleDto(string Code, decimal Value, DateOnly ValidFrom, string Description);
+
+/// <summary>Un cont care a contribuit la un rand al fisei (C4.6b), cu suma in sensul randului.</summary>
+public sealed record ProfitTaxRowAccountDto(string AccountCode, string AccountName, byte TaxTreatment, string Amount);
+
+/// <summary>Setarile regimului: istoricul firmei si regulile in vigoare azi.</summary>
+public sealed record ProfitTaxSettingsDto(IReadOnlyList<ProfitTaxRegimeDto> Regimes, IReadOnlyList<ProfitTaxRuleDto> Rules);
 
 /// <summary>Fisa impozitului pe profit prin fin.usp_ProfitTax_* si nota prin fin.usp_SystemEntry_Write.</summary>
 public interface IProfitTaxStore
@@ -28,7 +45,44 @@ public interface IProfitTaxStore
         CancellationToken ct);
 
     Task SetPostedAsync(int companyId, int id, long entryId, decimal amount, int userId, CancellationToken ct);
+
+    Task<IReadOnlyDictionary<string, decimal>> RulesAsync(DateOnly at, CancellationToken ct);
+
+    Task<IReadOnlyList<ProfitTaxRuleDto>> RuleListAsync(DateOnly at, CancellationToken ct);
+
+    Task<IReadOnlyList<ProfitTaxRegimeDto>> RegimesAsync(int companyId, CancellationToken ct);
+
+    Task<int> SaveRegimeAsync(int companyId, DateOnly validFrom, byte regime, decimal? rate, string? note, int userId, CancellationToken ct);
+
+    Task<IReadOnlyList<ProfitTaxRowAccountDto>> RowAccountsAsync(int companyId, int year, byte quarter, string rowCode, CancellationToken ct);
 }
+
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.TaxView)]
+public sealed record GetProfitTaxSettings : IQuery<ProfitTaxSettingsDto>;
+
+/// <summary>Regimul si cota firmei de la o data de vigoare (C4.6b); aceeasi data se inlocuieste.</summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.ProfitTaxManage)]
+[Audited("Fin.ProfitTax.Regime")]
+public sealed record SaveProfitTaxRegime(DateOnly ValidFrom, byte Regime, string? Rate, string? Note) : ICommand<int>;
+
+internal sealed class SaveProfitTaxRegimeValidator : AbstractValidator<SaveProfitTaxRegime>
+{
+    public SaveProfitTaxRegimeValidator()
+    {
+        RuleFor(x => x.ValidFrom).Must(d => d.Day == 1).WithMessage("Regimul se aplică de la începutul unei luni.");
+        RuleFor(x => x.Regime).InclusiveBetween((byte)1, (byte)2).WithMessage("Regimul este impozit pe profit sau microîntreprindere.");
+        RuleFor(x => x.Rate).Must(r => string.IsNullOrWhiteSpace(r) || (Money.TryParse(r, out var v) && v is >= 0 and <= 100))
+            .WithMessage("Cota este un procent între 0 și 100.");
+        RuleFor(x => x.Note).MaximumLength(300);
+    }
+}
+
+/// <summary>Detalierea unui rand al fisei pe conturi (C4.6b), cu legatura spre fisa contului.</summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.TaxView)]
+public sealed record GetProfitTaxRowAccounts(int Year, byte Quarter, string RowCode) : IQuery<IReadOnlyList<ProfitTaxRowAccountDto>>;
 
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.TaxView)]
@@ -67,10 +121,27 @@ internal sealed class ProfitTaxQuarterValidator : AbstractValidator<CalculatePro
     public ProfitTaxQuarterValidator() => RuleFor(x => x.Quarter).InclusiveBetween((byte)1, (byte)4);
 }
 
-internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext context, IAuditScope audit) :
+internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext context, IAuditScope audit, TimeProvider time) :
     IQueryHandler<GetProfitTax, ProfitTaxDto?>, ICommandHandler<CalculateProfitTax, int>, ICommandHandler<SetProfitTaxManualRow, int>,
-    ICommandHandler<PostProfitTax, long?>
+    ICommandHandler<PostProfitTax, long?>, IQueryHandler<GetProfitTaxSettings, ProfitTaxSettingsDto>, ICommandHandler<SaveProfitTaxRegime, int>,
+    IQueryHandler<GetProfitTaxRowAccounts, IReadOnlyList<ProfitTaxRowAccountDto>>
 {
+    public async Task<ProfitTaxSettingsDto> Handle(GetProfitTaxSettings request, CancellationToken cancellationToken) =>
+        new(await store.RegimesAsync(context.CompanyId, cancellationToken).ConfigureAwait(false),
+            await store.RuleListAsync(DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), cancellationToken).ConfigureAwait(false));
+
+    public async Task<int> Handle(SaveProfitTaxRegime request, CancellationToken cancellationToken)
+    {
+        var rate = string.IsNullOrWhiteSpace(request.Rate) ? (decimal?)null : Money.ParseOptional(request.Rate);
+        var id = await store.SaveRegimeAsync(context.CompanyId, request.ValidFrom, request.Regime, rate, string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
+            context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Fin.ProfitTaxRegime", id, new { request.ValidFrom, request.Regime, Rate = rate });
+        return id;
+    }
+
+    public Task<IReadOnlyList<ProfitTaxRowAccountDto>> Handle(GetProfitTaxRowAccounts request, CancellationToken cancellationToken) =>
+        store.RowAccountsAsync(context.CompanyId, request.Year, request.Quarter, request.RowCode, cancellationToken);
+
     public Task<ProfitTaxDto?> Handle(GetProfitTax request, CancellationToken cancellationToken) =>
         store.GetAsync(context.CompanyId, request.Year, request.Quarter, null, cancellationToken);
 
@@ -119,10 +190,24 @@ internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext c
             manual.Add(change);
         }
 
-        var rate = data.Rate ?? (data.Regime == 2 ? ProfitTax.DefaultMicroRate : ProfitTax.DefaultProfitRate);
-        var result = ProfitTax.Compute(data.Turnover, manual, data.Regime, rate, data.PriorTax);
+        var rules = ProfitTaxRulesOf(data);
+        var rate = data.Rate ?? (data.Regime == 2 ? rules.MicroRate : rules.ProfitRate);
+        var bases = new ProfitTaxBases(data.SalaryExpense, data.NetTurnover, ProfitTax.AvailableLoss(year, data.History ?? []));
+        var result = ProfitTax.Compute(data.Turnover, manual, data.Regime, rate, data.PriorTax, rules, bases);
         var id = await store.SaveAsync(context.CompanyId, year, quarter, data.Regime, rate, result, context.UserId, ct).ConfigureAwait(false);
         audit.Describe("Fin.ProfitTax", id, new { year, quarter, result.TaxDue });
         return id;
+    }
+
+    /// <summary>Regulile in vigoare (C4.6b), cu valorile de dinainte pentru codurile lipsa; plafonul microintreprinderii in lei la cursul EUR.</summary>
+    internal static ProfitTaxRules ProfitTaxRulesOf(ProfitTaxData data)
+    {
+        var r = data.Rules ?? new Dictionary<string, decimal>();
+        var l = ProfitTaxRules.Legacy;
+        decimal V(string code, decimal fallback) => r.TryGetValue(code, out var v) ? v : fallback;
+        var threshold = data.EurRate is { } eur && r.TryGetValue("MICRO_THRESHOLD_EUR", out var t) ? decimal.Round(t * eur, 2) : 0m;
+        return new ProfitTaxRules(V("PROFIT_RATE", l.ProfitRate), V("MICRO_RATE", l.MicroRate), V("PROTOCOL_PCT", l.ProtocolPercent), V("SOCIAL_PCT", l.SocialPercent),
+            V("SPONSORSHIP_TURNOVER_PCT", l.SponsorshipTurnoverPercent), V("SPONSORSHIP_TAX_PCT", l.SponsorshipTaxPercent), V("LOSS_PROFIT_PCT", l.LossProfitPercent),
+            threshold);
     }
 }

@@ -1,6 +1,9 @@
 namespace Erp.Finance.Domain.Declarations;
 
-/// <summary>Rulajul net (debit − credit) al conturilor unei clase (6, 7) pe tratamentul fiscal (1 deductibil, 2 nedeductibil, 3 limitat, 4 neimpozabil).</summary>
+/// <summary>
+/// Rulajul net (debit − credit) al conturilor unei clase (6, 7) pe tratamentul fiscal (1 deductibil, 2 nedeductibil, 3 protocol, 4 neimpozabil,
+/// 5 cheltuieli sociale, 6 sponsorizari).
+/// </summary>
 public sealed record ProfitTaxTurnover(char AccountClass, byte TaxTreatment, decimal Net);
 
 /// <summary>Un rand manual al fisei, cu motiv (decizia 6).</summary>
@@ -11,11 +14,30 @@ public sealed record ProfitTaxLine(string RowCode, string Label, int SortOrder, 
 public sealed record ProfitTaxResult(IReadOnlyList<ProfitTaxLine> Lines, decimal TaxDue);
 
 /// <summary>
-/// Fisa de calcul a impozitului pe profit (C4 3.6), cumulat de la inceputul anului, ca functie pura: veniturile si cheltuielile (fara 691, 698),
-/// rezultatul contabil, cheltuielile nedeductibile (tratamentul 2) si partea de protocol peste limita (tratamentul 3: 2% din rezultatul contabil
-/// la care se adauga cheltuielile de protocol), veniturile neimpozabile (4), deducerile si pierderea de recuperat (manuale), profitul impozabil,
-/// impozitul la cota, creditele fiscale (manuale) si impozitul declarat in trimestrele anterioare. Pentru microintreprinderi: veniturile fara
-/// cele neimpozabile, la cota microintreprinderii.
+/// Regulile versionate in vigoare la sfarsitul perioadei (fin.ProfitTaxRule, C4.6b): cotele, limitele de protocol, cheltuieli sociale si sponsorizari,
+/// partea din profit acoperita de pierderea fiscala si plafonul microintreprinderii in lei (0 = nu se verifica).
+/// </summary>
+public sealed record ProfitTaxRules(decimal ProfitRate, decimal MicroRate, decimal ProtocolPercent, decimal SocialPercent, decimal SponsorshipTurnoverPercent,
+    decimal SponsorshipTaxPercent, decimal LossProfitPercent, decimal MicroThresholdRon)
+{
+    /// <summary>Valorile de dinaintea regulilor versionate (C4.6): protocol 2%, fara limitele noi.</summary>
+    public static readonly ProfitTaxRules Legacy = new(ProfitTax.DefaultProfitRate, ProfitTax.DefaultMicroRate, ProfitTax.ProtocolLimitPercent, 100m, 0m, 0m, 100m, 0m);
+}
+
+/// <summary>Bazele limitelor (C4.6b): cheltuielile cu salariile (641), cifra de afaceri neta (70x) si pierderea fiscala de recuperat din anii anteriori.</summary>
+public sealed record ProfitTaxBases(decimal SalaryExpense, decimal NetTurnover, decimal AvailableLoss);
+
+/// <summary>Rezultatul fiscal al unui an (fisa trimestrului 4) si pierderea recuperata in el; RecoveryYears = anii de recuperare a pierderii anului.</summary>
+public sealed record ProfitTaxYear(int Year, decimal FiscalResult, decimal LossUsed, int RecoveryYears);
+
+/// <summary>
+/// Fisa de calcul a impozitului pe profit (C4 3.6; C4.6b), cumulat de la inceputul anului, ca functie pura: veniturile si cheltuielile (fara 691,
+/// 698), rezultatul contabil, cheltuielile nedeductibile (tratamentele 2 si 6), protocolul peste limita (tratamentul 3: procentul din rezultatul
+/// contabil plus cheltuielile de protocol), cheltuielile sociale peste limita (tratamentul 5: procentul din salarii), veniturile neimpozabile (4),
+/// deducerile (manuale), rezultatul fiscal, pierderea de recuperat (din anii anteriori, cel mult procentul legal din profit; manuala o inlocuieste),
+/// profitul impozabil, impozitul la cota, sponsorizarile scazute din impozit (cel mult procentele din cifra de afaceri si din impozit), creditele
+/// fiscale (manuale) si impozitul declarat in trimestrele anterioare. Pentru microintreprinderi: veniturile fara cele neimpozabile, la cota
+/// microintreprinderii, cu plafonul verificat (depasirea se arata pe randul MICRO_EXCEEDED).
 /// </summary>
 public static class ProfitTax
 {
@@ -25,13 +47,21 @@ public static class ProfitTax
 
     public static readonly string[] ManualRows = ["DEDUCTIONS", "LOSS", "CREDITS"];
 
+    /// <summary>Calculul cu regulile de dinaintea versiunii C4.6b (fara limitele noi).</summary>
     public static ProfitTaxResult Compute(IReadOnlyList<ProfitTaxTurnover> turnover, IReadOnlyList<ProfitTaxManualRow> manual, byte regime, decimal rate,
-        decimal priorTax)
+        decimal priorTax) =>
+        Compute(turnover, manual, regime, rate, priorTax, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m));
+
+    public static ProfitTaxResult Compute(IReadOnlyList<ProfitTaxTurnover> turnover, IReadOnlyList<ProfitTaxManualRow> manual, byte regime, decimal rate,
+        decimal priorTax, ProfitTaxRules rules, ProfitTaxBases bases)
     {
         ArgumentNullException.ThrowIfNull(turnover);
         ArgumentNullException.ThrowIfNull(manual);
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(bases);
         decimal Net(char cls, params byte[] treatments) => turnover.Where(t => t.AccountClass == cls && (treatments.Length == 0 || treatments.Contains(t.TaxTreatment)))
             .Sum(t => t.Net);
+        bool HasManual(string row) => manual.Any(m => m.RowCode == row);
         decimal Manual(string row) => manual.Where(m => m.RowCode == row).Sum(m => m.Amount);
         string? Reason(string row) => manual.FirstOrDefault(m => m.RowCode == row)?.Reason;
 
@@ -53,33 +83,84 @@ public static class ProfitTax
             Add("PRIOR", "Impozit declarat în trimestrele anterioare", priorTax);
             var microDue = Math.Max(0, microTax - priorTax);
             Add("DUE", "Impozitul trimestrului", microDue);
+            if (rules.MicroThresholdRon > 0 && revenues > rules.MicroThresholdRon)
+            {
+                // Plafonul depasit (art. 47, 52 Cod fiscal): din trimestrul depasirii firma datoreaza impozit pe profit; regimul se schimba din setari.
+                Add("MICRO_EXCEEDED", $"Plafonul de microîntreprindere ({rules.MicroThresholdRon:N0} lei) depășit: din acest trimestru se aplică impozitul pe profit",
+                    revenues - rules.MicroThresholdRon);
+            }
+
             return new ProfitTaxResult(lines, microDue);
         }
 
         var expenses = Net('6');
         var result = revenues - expenses;
-        var nonDeductible = Net('6', 2);
+        var nonDeductible = Net('6', 2, 6);
         var protocol = Net('6', 3);
-        var protocolLimit = Math.Max(0, (result + protocol) * ProtocolLimitPercent / 100m);
+        var protocolLimit = Math.Max(0, (result + protocol) * rules.ProtocolPercent / 100m);
         var protocolOver = Math.Max(0, protocol - protocolLimit);
+        var social = Net('6', 5);
+        var socialOver = Math.Max(0, social - Math.Max(0, bases.SalaryExpense) * rules.SocialPercent / 100m);
         var nonTaxable = -Net('7', 4);
         Add("REVENUES", "Venituri totale", revenues);
         Add("EXPENSES", "Cheltuieli totale (fără impozitul pe profit)", expenses);
         Add("RESULT", "Rezultatul contabil", result);
-        Add("NON_DEDUCTIBLE", "Cheltuieli nedeductibile", nonDeductible);
-        Add("PROTOCOL_OVER", "Cheltuieli de protocol peste limita de 2%", protocolOver);
+        Add("NON_DEDUCTIBLE", "Cheltuieli nedeductibile (inclusiv sponsorizările)", nonDeductible);
+        Add("PROTOCOL_OVER", $"Cheltuieli de protocol peste limita de {rules.ProtocolPercent:0.##}%", protocolOver);
+        Add("SOCIAL_OVER", $"Cheltuieli sociale peste limita de {rules.SocialPercent:0.##}% din salarii", socialOver);
         Add("NON_TAXABLE", "Venituri neimpozabile", nonTaxable);
         Add("DEDUCTIONS", "Deduceri și elemente similare", Manual("DEDUCTIONS"), true);
-        var beforeLoss = result + nonDeductible + protocolOver - nonTaxable - Manual("DEDUCTIONS");
-        Add("LOSS", "Pierderea fiscală de recuperat", Manual("LOSS"), true);
-        var taxable = Math.Max(0, beforeLoss - Manual("LOSS"));
+        var fiscalResult = result + nonDeductible + protocolOver + socialOver - nonTaxable - Manual("DEDUCTIONS");
+        Add("FISCAL_RESULT", "Rezultatul fiscal (profit sau pierdere fiscală)", fiscalResult);
+        Add("LOSS_AVAILABLE", "Pierderea fiscală din anii anteriori, de recuperat", bases.AvailableLoss);
+        var loss = HasManual("LOSS") ? Manual("LOSS")
+            : decimal.Round(Math.Min(Math.Max(0, bases.AvailableLoss), Math.Max(0, fiscalResult) * rules.LossProfitPercent / 100m), 2);
+        Add("LOSS", $"Pierderea fiscală recuperată (cel mult {rules.LossProfitPercent:0.##}% din profit)", loss, HasManual("LOSS"));
+        var taxable = Math.Max(0, fiscalResult - loss);
         Add("TAXABLE", "Profitul impozabil", taxable);
         var tax = decimal.Round(taxable * rate / 100m, 0, MidpointRounding.AwayFromZero);
         Add("TAX", $"Impozit pe profit ({rate:0.##}%)", tax);
-        Add("CREDITS", "Credite fiscale (sponsorizări, impozit plătit în străinătate)", Manual("CREDITS"), true);
+        var sponsorship = Math.Max(0, Net('6', 6));
+        var sponsorshipCredit = decimal.Round(Math.Min(sponsorship, Math.Min(Math.Max(0, bases.NetTurnover) * rules.SponsorshipTurnoverPercent / 100m,
+            tax * rules.SponsorshipTaxPercent / 100m)), 2);
+        Add("SPONSORSHIP", $"Sponsorizări scăzute din impozit (cel mult {rules.SponsorshipTurnoverPercent:0.##}% din cifra de afaceri și {rules.SponsorshipTaxPercent:0.##}% din impozit)",
+            sponsorshipCredit);
+        Add("CREDITS", "Alte credite fiscale (impozit plătit în străinătate, sponsorizări reportate)", Manual("CREDITS"), true);
         Add("PRIOR", "Impozit declarat în trimestrele anterioare", priorTax);
-        var due = Math.Max(0, tax - Manual("CREDITS") - priorTax);
+        var due = Math.Max(0, tax - sponsorshipCredit - Manual("CREDITS") - priorTax);
         Add("DUE", "Impozitul trimestrului", due);
         return new ProfitTaxResult(lines, due);
+    }
+
+    /// <summary>
+    /// Pierderea fiscala de recuperat in anul dat (art. 31 Cod fiscal; C4.6b): pierderile anilor anteriori (rezultatul fiscal negativ al fisei anuale),
+    /// fiecare in anii ei de recuperare, din care se scad pierderile recuperate in anii urmatori, in ordinea vechimii.
+    /// </summary>
+    public static decimal AvailableLoss(int year, IReadOnlyList<ProfitTaxYear> history)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+        var losses = history.Where(h => h.Year < year && h.FiscalResult < 0).OrderBy(h => h.Year)
+            .Select(h => new LossLeft(h.Year, -h.FiscalResult, h.RecoveryYears)).ToList();
+        foreach (var used in history.Where(h => h.Year < year && h.LossUsed > 0).OrderBy(h => h.Year))
+        {
+            var left = used.LossUsed;
+            foreach (var l in losses.Where(l => l.Year < used.Year && used.Year <= l.Year + l.Years))
+            {
+                var take = Math.Min(left, l.Remaining);
+                l.Remaining -= take;
+                left -= take;
+            }
+        }
+
+        return losses.Where(l => year <= l.Year + l.Years).Sum(l => l.Remaining);
+    }
+
+    private sealed class LossLeft(int year, decimal remaining, int years)
+    {
+        public int Year { get; } = year;
+
+        public decimal Remaining { get; set; } = remaining;
+
+        public int Years { get; } = years;
     }
 }

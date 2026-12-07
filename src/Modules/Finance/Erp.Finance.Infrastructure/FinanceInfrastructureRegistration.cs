@@ -52,6 +52,8 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Declarations.IVatSettingsStore, Declarations.VatSettingsStore>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D394XmlGenerator>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D390XmlGenerator>();
+        services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D100XmlGenerator>();
+        services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D101XmlGenerator>();
         services.AddScoped<Application.Declarations.ISaftStore, Declarations.SaftStore>();
         services.AddScoped<Application.Declarations.IProfitTaxStore, Declarations.ProfitTaxStore>();
         services.AddScoped<Application.Declarations.IStreamingTaxFileGenerator, Declarations.SaftFileGenerator>();
@@ -312,6 +314,7 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51951] = (ErpErrorKind.Validation, "FIN_SAFT_ACCOUNT_CODE_MISSING"),
         [51952] = (ErpErrorKind.Validation, "FIN_SAFT_PARTNER_INVALID"),
         [51955] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_GENERATING"),
+        [51956] = (ErpErrorKind.Conflict, "FIN_PROFIT_TAX_REGIME_POSTED"),
         [51901] = (ErpErrorKind.NotFound, "FIN_PERIOD_NOT_FOUND"),
         [51902] = (ErpErrorKind.Conflict, "FIN_PERIOD_CONCURRENCY_CONFLICT"),
         [51903] = (ErpErrorKind.Conflict, "FIN_PERIOD_CLOSE_BLOCKED"),
