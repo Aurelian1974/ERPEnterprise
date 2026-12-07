@@ -16,7 +16,8 @@ USING (VALUES
     (N'BANK-PLATA-BUGET',       N'Plată către bugetul de stat',                   2, 0, 0, 0, NULL),
     (N'BANK-PLATA-SALARII',     N'Plată salarii',                                 2, 0, 0, 0, N'421'),
     (N'BANK-NEIDENTIFICAT',     N'Sumă de clarificat',                            3, 0, 0, 0, N'473'),
-    (N'BANK-RESTITUIRE',        N'Sumă returnată de bancă (plată respinsă)',      1, 0, 0, 0, NULL)
+    (N'BANK-RESTITUIRE',        N'Sumă returnată de bancă (plată respinsă)',      1, 0, 0, 0, NULL),
+    (N'BANK-INCASARE-EFECT',    N'Încasare efect comercial (CEC, bilet la ordin)', 1, 1, 0, 0, N'5113')
 ) AS source (Code, Name, Direction, RequiresPartner, RequiresEmployee, RequiresCounterAccount, CounterGlAccountCode)
 ON target.CodeKey = UPPER(source.Code)
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR target.Direction <> source.Direction

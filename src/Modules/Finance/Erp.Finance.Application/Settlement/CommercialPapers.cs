@@ -225,3 +225,47 @@ internal sealed class ChangeCommercialPaperStatusHandler(ICommercialPaperStore s
         return new FinanceSaved(request.Id, after.RowVersion);
     }
 }
+
+// ---------- Borderoul de depunere ----------
+
+/// <summary>Borderoul de depunere tiparit (F3 4.5 pasul 2): efectele primite si depuse in contul ales, cu totalul pe moneda.</summary>
+public interface IPaperDepositSlipPrinter
+{
+    byte[] Print(IReadOnlyList<CommercialPaperDetailDto> papers, CompanySnapshotDto company, DateOnly date);
+}
+
+/// <summary>
+/// Borderoul efectului depus: cuprinde toate efectele primite aflate in starea Depus in acelasi cont ca el (cele neincasate inca). Efectul trebuie sa fie
+/// primit si depus (409 altfel).
+/// </summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.PartnerBalanceView)]
+public sealed record PrintPaperDepositSlip(int Id) : IQuery<DownloadedFile>;
+
+internal sealed class PrintPaperDepositSlipHandler(ICommercialPaperStore store, IPaperDepositSlipPrinter printer, ICompanyDirectory companies, ICurrentContext context)
+    : IQueryHandler<PrintPaperDepositSlip, DownloadedFile>
+{
+    public async Task<DownloadedFile> Handle(PrintPaperDepositSlip request, CancellationToken cancellationToken)
+    {
+        var paper = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw CommercialPaperRules.NotFound();
+        if (paper.Direction != PaperDirection.Received || paper.Status != PaperStatus.Deposited || paper.TreasuryAccountCode is null)
+        {
+            throw ErpException.Conflict("FIN_COMMERCIAL_PAPER_NOT_DEPOSITED", "Borderoul se tipărește numai pentru efecte primite și depuse la bancă.");
+        }
+
+        var date = paper.Events.Where(e => e.Status == PaperStatus.Deposited).Select(e => e.EventDate).DefaultIfEmpty(DateOnly.FromDateTime(DateTime.UtcNow)).Max();
+        var list = await store.ListAsync(context.CompanyId, PaperDirection.Received, true, null, null, cancellationToken).ConfigureAwait(false);
+        var papers = new List<CommercialPaperDetailDto>();
+        foreach (var item in list.Items.Where(i => i.Status == PaperStatus.Deposited && string.Equals(i.TreasuryAccountCode, paper.TreasuryAccountCode, StringComparison.Ordinal))
+                     .OrderBy(i => i.MaturityDate).ThenBy(i => i.Id))
+        {
+            if (await store.GetAsync(context.CompanyId, item.Id, cancellationToken).ConfigureAwait(false) is { } detail)
+            {
+                papers.Add(detail);
+            }
+        }
+
+        var company = await PrintCompensationHandler.CompanyAtAsync(companies, context.CompanyId, date, cancellationToken).ConfigureAwait(false);
+        return new DownloadedFile($"Borderou depunere {paper.TreasuryAccountCode} {date:yyyy-MM-dd}.pdf", "application/pdf", printer.Print(papers, company, date));
+    }
+}

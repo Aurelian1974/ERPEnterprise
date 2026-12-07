@@ -285,6 +285,42 @@ public sealed class BankMatchingIntegrationTests : BankTestBase, IClassFixture<F
         Assert.Equal(BankLineMatchStatus.Unmatched, lines[1].MatchStatus);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-F2-3a")]
+    public async Task A_cheque_collected_on_the_statement_is_explained_validated_and_reverted_with_the_line()
+    {
+        Permissions.UnionWith([FinancePermissions.CommercialPaperManage, FinancePermissions.BankStatementUnvalidate, FinancePermissions.PartnerBalanceView]);
+        var (account, iban) = await NewBank();
+        var (partner, _, partnerIban) = await Partner();
+        var saved = await Send(new RegisterCommercialPaper(partner, PaperDirection.Received, PaperKind.Cheque, Unique("CEC"), "7700123", "BRD", null, "2500", "RON",
+            Day.AddDays(-20), Day.AddDays(-3), null, []));
+        // Un efect cu scadenta in viitor nu se potriveste: linia ramane nepotrivita.
+        var early = await Send(new RegisterCommercialPaper(partner, PaperDirection.Received, PaperKind.Cheque, Unique("CEC"), "7700124", "BRD", null, "777", "RON",
+            Day.AddDays(-1), Day.AddDays(30), null, []));
+
+        var lines = await ImportAndMatch(account, iban, 0m,
+            new TestEntry(Day, 2500m, Unique("E1"), "Client", partnerIban, "incasare cec"),
+            new TestEntry(Day, 777m, Unique("E2"), "Client", partnerIban, "cec cu scadenta viitoare"));
+        Assert.Equal(BankLineMatchStatus.Explained, lines[0].MatchStatus);
+        Assert.Equal(BankLineMatchStatus.Unmatched, lines[1].MatchStatus);
+
+        await Send(new ValidateBankStatementLines([new BankLineVersion(lines[0].Id, lines[0].RowVersion)]));
+        Assert.Equal(PaperStatus.Collected, (await Send(new GetCommercialPaper(saved.Id))).Status);
+        Assert.Equal(PaperStatus.InPortfolio, (await Send(new GetCommercialPaper(early.Id))).Status);
+
+        // Borderoul de depunere: efectul depus intra in PDF, iar unul din portofoliu se refuza.
+        var notDeposited = await Assert.ThrowsAsync<Erp.Core.Contracts.ErpException>(() => Send(new PrintPaperDepositSlip(early.Id)));
+        Assert.Equal("FIN_COMMERCIAL_PAPER_NOT_DEPOSITED", notDeposited.Code);
+        await Send(new ChangeCommercialPaperStatus(early.Id, PaperStatus.Deposited, Day, account, null, null, null, null, early.RowVersion));
+        var slip = await Send(new PrintPaperDepositSlip(early.Id));
+        Assert.Equal("application/pdf", slip.ContentType);
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(slip.Content.AsSpan(0, 4)), StringComparison.Ordinal);
+
+        var validated = (await Send(new GetBankStatementLine(lines[0].Id)));
+        await Send(new UnvalidateBankStatementLine(lines[0].Id, "Test", validated.RowVersion));
+        Assert.Equal(PaperStatus.InPortfolio, (await Send(new GetCommercialPaper(saved.Id))).Status);
+    }
+
     private static FacturaEmisa NewInvoice(int partner, string number, decimal total) =>
         new(Random.Shared.NextInt64(1_000_000_000, 9_000_000_000), partner, number, Day, Day, "RON", 1m, total, total, 0, 0, false, false, null, false,
             [new InvoiceDueDate(Day.AddDays(30), total)], null, null, EInvoiceStatus.Accepted, null);

@@ -12,7 +12,7 @@ BEGIN
     -- 2 pereche interna (depunere / ridicare de numerar din casa; virament intern cu partea din celalalt cont; suma identica, ±3 zile);
     -- 3 decontare de card (IBAN-ul procesatorului, brutul asteptat minus comisionul in toleranta); 4 factura deschisa a clientului identificat (incasari:
     -- numarul facturii apare in detalii si restul de plata = suma, sau singura factura deschisa cu acel rest; o factura intr-o singura linie); 5 regula
-    -- clientului (prima, dupa prioritate); 6 propuneri pentru partenerul identificat (OP-urile lui neconfirmate). Pasul 3a (efecte) vine cu 1.8. Intoarce liniile
+    -- clientului (prima, dupa prioritate); 6 propuneri pentru partenerul identificat (OP-urile lui neconfirmate). Pasul 3a (efecte, inaintea facturilor): efectul primit de la clientul identificat, in portofoliu sau depus, cu suma identica, in moneda contului si cu scadenta ajunsa (data liniei >= scadenta), unic in ambele sensuri; partea BANK-INCASARE-EFECT cu valoarea EF:<id efect>, explicata dar nevalidata automat (efectul devine Incasat la validarea liniei). Intoarce liniile
     -- explicate (sursa, daca regula cere validare automata, versiunea, data, continuitatea), pentru validarea automata facuta de handler.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -123,6 +123,25 @@ BEGIN
     INSERT INTO @Parts (LineId, PartNumber, TypeId, Amount)
     SELECT c.LineId, 2, t.Id, c.Net - c.Gross FROM @Card AS c JOIN fin.TreasuryOperationType AS t ON t.Code = N'BANK-COMISION' WHERE c.Gross > c.Net;
     INSERT INTO @Matched (LineId, Source, AutoValidate) SELECT LineId, 4, 0 FROM @Card;
+
+    -- Pasul 3a: efectul comercial primit (F3 4.5 pasul 3). Partenerul emitent, suma si moneda identice, scadenta ajunsa; daca efectul e depus, contul e cel al liniei.
+    DECLARE @Paper TABLE (LineId bigint PRIMARY KEY, PaperId int);
+    INSERT INTO @Paper (LineId, PaperId)
+    SELECT c.LineId, c.PaperId
+    FROM (SELECT k.Id AS LineId, p.Id AS PaperId, COUNT(*) OVER (PARTITION BY k.Id) AS ForLine, COUNT(*) OVER (PARTITION BY p.Id) AS ForPaper
+          FROM @Lines AS k
+          JOIN fin.TreasuryAccount AS a ON a.Id = k.AccountId
+          JOIN fin.CommercialPaper AS p ON p.CompanyId = @CompanyId AND p.Direction = 1 AND p.Status IN (1, 2) AND p.PartnerId = k.PartnerId
+               AND p.Amount = k.Amount AND p.CurrencyCode = a.CurrencyCode AND k.BookingDate >= p.MaturityDate
+               AND (p.TreasuryAccountId IS NULL OR p.TreasuryAccountId = k.AccountId)
+          WHERE k.Amount > 0 AND k.PartnerId IS NOT NULL AND k.Id NOT IN (SELECT LineId FROM @Matched)
+            AND NOT EXISTS (SELECT 1 FROM fin.BankStatementLinePart AS x JOIN fin.BankStatementLine AS xl ON xl.Id = x.BankStatementLineId
+                            WHERE xl.Id <> k.Id AND xl.MatchStatus IN (2, 3, 4) AND x.SettlementRef = CONCAT(N'EF:', p.Id))) AS c
+    WHERE c.ForLine = 1 AND c.ForPaper = 1;
+    INSERT INTO @Parts (LineId, PartNumber, TypeId, Amount, PartnerId, SettlementRef)
+    SELECT e.LineId, 1, t.Id, k.Amount, k.PartnerId, CONCAT(N'EF:', e.PaperId)
+    FROM @Paper AS e JOIN @Lines AS k ON k.Id = e.LineId JOIN fin.TreasuryOperationType AS t ON t.Code = N'BANK-INCASARE-EFECT';
+    INSERT INTO @Matched (LineId, Source, AutoValidate) SELECT LineId, 5, 0 FROM @Paper;
 
     -- Pasul 4: factura deschisa a clientului identificat, pentru incasari. Facturile eligibile: de client, deschise, fara litigiu, in moneda contului si
     -- nepropuse deja pe alta linie nevalidata; potrivire sigura = restul egal cu suma si numarul facturii in detalii, sau o singura factura eligibila.

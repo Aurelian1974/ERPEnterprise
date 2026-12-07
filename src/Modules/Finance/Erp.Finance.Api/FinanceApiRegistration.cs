@@ -684,6 +684,8 @@ public static class FinanceApiRegistration
             .WithName("GetCommercialPapers").Produces<CommercialPaperListDto>().Problems();
         finance.MapGet("/commercial-papers/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetCommercialPaper(id), ct))
             .WithName("GetCommercialPaper").Produces<CommercialPaperDetailDto>().Problems();
+        finance.MapGet("/commercial-papers/{id:int}/deposit-slip", (int id, ISender sender, CancellationToken ct) => sender.Send(new PrintPaperDepositSlip(id), ct))
+            .WithName("PrintPaperDepositSlip").Produces<DownloadedFile>().Problems();
         finance.MapPost("/commercial-papers", (RegisterCommercialPaper body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("RegisterCommercialPaper").Saves();
         finance.MapPost("/commercial-papers/{id:int}/status", (int id, ChangeCommercialPaperStatus body, ISender sender, CancellationToken ct) =>

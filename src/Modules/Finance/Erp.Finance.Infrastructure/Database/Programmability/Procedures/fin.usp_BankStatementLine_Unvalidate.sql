@@ -43,6 +43,17 @@ BEGIN
     UPDATE fin.CardSettlementExpected
     SET Status = 1, SettledAmount = NULL, FeeAmount = NULL, BankStatementLineId = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id IN (SELECT CardSettlementExpectedId FROM fin.BankStatementLinePart WHERE BankStatementLineId = @BankStatementLineId AND CardSettlementExpectedId IS NOT NULL);
+    -- Efectele incasate prin aceasta linie revin la starea dinaintea incasarii (depus sau in portofoliu).
+    DECLARE @Reverted TABLE (PaperId int PRIMARY KEY, PreviousStatus tinyint);
+    INSERT INTO @Reverted (PaperId, PreviousStatus)
+    SELECT cp.Id, ISNULL((SELECT TOP (1) q.Status FROM fin.CommercialPaperEvent AS q WHERE q.CommercialPaperId = cp.Id AND q.Id < e.Id AND q.Status IN (1, 2) ORDER BY q.Id DESC), 1)
+    FROM fin.CommercialPaper AS cp
+    JOIN fin.CommercialPaperEvent AS e ON e.CommercialPaperId = cp.Id AND e.Status = 3 AND e.BankStatementLineId = @BankStatementLineId
+    WHERE cp.CompanyId = @CompanyId AND cp.Status = 3 AND e.Id = (SELECT MAX(z.Id) FROM fin.CommercialPaperEvent AS z WHERE z.CommercialPaperId = cp.Id);
+    UPDATE cp SET Status = r.PreviousStatus, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM fin.CommercialPaper AS cp JOIN @Reverted AS r ON r.PaperId = cp.Id;
+    INSERT INTO fin.CommercialPaperEvent (CommercialPaperId, Status, EventDate, BankStatementLineId, Note, CreatedBy)
+    SELECT r.PaperId, r.PreviousStatus, CAST(SYSUTCDATETIME() AS date), @BankStatementLineId, N'Desfacerea validării liniei de extras', @UserId FROM @Reverted AS r;
     UPDATE fin.BankStatement SET Status = 2, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @StatementId AND Status = 3;
 
     SELECT RowVersion FROM fin.BankStatementLine WHERE Id = @BankStatementLineId;

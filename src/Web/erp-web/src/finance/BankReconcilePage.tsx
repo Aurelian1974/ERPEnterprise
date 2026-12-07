@@ -335,7 +335,8 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
                   ) : type?.requiresPartner ? (
                     <>
                       <span className="small">{line.partnerName ?? t('bank.noPartner')}</span>
-                      {incoming && line.partnerId != null && (
+                      {incoming && p.settlementRef?.startsWith('EF:') === true && <span className="muted small">{t('bank.collectsPaper', { id: p.settlementRef?.slice(3) ?? '' })}</span>}
+                      {incoming && line.partnerId != null && p.settlementRef?.startsWith('EF:') !== true && (
                         <InvoiceSelect value={p.settlementRef} partnerId={line.partnerId} role={Role.Customer} label={t('order.col.invoice')} disabled={locked}
                           onChange={(value) => update(index, { settlementRef: value })} />
                       )}

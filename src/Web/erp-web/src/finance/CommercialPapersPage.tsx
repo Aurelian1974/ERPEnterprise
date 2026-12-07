@@ -15,6 +15,7 @@ import { isoToday } from '../users/userModel';
 import { useBankAccounts } from './bankApi';
 import { formatAmount } from './cashApi';
 import { addDays } from './DueSchedulePage';
+import { downloadFile } from './paymentOrderApi';
 import { invoiceChoices, invoiceText } from './InvoicePicker';
 import { Role, useOpenItems } from './settlementApi';
 import { parseAmount } from './TreasurySettingsTab';
@@ -167,6 +168,17 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
   const received = p.direction === 1;
   const active = p.status === 1 || p.status === 2;
 
+  const printSlip = async () => {
+    setError(undefined);
+    try {
+      const file = unwrap(await api.GET('/api/finance/commercial-papers/{id}/deposit-slip', { params: { path: { id } } }));
+      downloadFile({ fileName: file.fileName, contentType: file.contentType, contentBase64: file.content });
+      notify(t('paper.depositSlipPrinted'));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+    }
+  };
+
   const change = async (status: number, extra: { treasuryAccountId?: number; endorsedToPartnerId?: number; endorsedInvoiceIds?: number[]; note?: string } = {},
     confirm = false): Promise<void> => {
     setError(undefined);
@@ -242,6 +254,11 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
           ))}
           <button type="button" className="btn primary" disabled={supplierId === undefined}
             onClick={() => void change(5, { endorsedToPartnerId: supplierId ?? 0, endorsedInvoiceIds: [...invoices] })}>{t('paper.confirmEndorse')}</button>
+        </div>
+      )}
+      {received && p.status === 2 && (
+        <div className="actions">
+          <button type="button" className="btn ghost" onClick={() => void printSlip()}>{t('paper.depositSlip')}</button>
         </div>
       )}
       {canManage && active && (

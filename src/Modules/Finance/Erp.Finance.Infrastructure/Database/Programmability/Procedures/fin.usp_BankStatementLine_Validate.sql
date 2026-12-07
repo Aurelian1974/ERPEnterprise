@@ -54,6 +54,23 @@ BEGIN
     JOIN fin.BankStatementLine AS l ON l.Id = p.BankStatementLineId
     JOIN @Locked AS k ON k.Id = l.Id;
 
+    -- Efectele comerciale explicate (EF:<id>): devin Incasate (F3 4.5 pasul 3); un efect care nu mai e in portofoliu / depus se refuza (51413).
+    DECLARE @Collected TABLE (PaperId int PRIMARY KEY, LineId bigint, AccountId int, BookingDate date);
+    INSERT INTO @Collected (PaperId, LineId, AccountId, BookingDate)
+    SELECT TRY_CAST(SUBSTRING(p.SettlementRef, 4, 18) AS int), p.BankStatementLineId, l.TreasuryAccountId, l.BookingDate
+    FROM fin.BankStatementLinePart AS p
+    JOIN @Locked AS k ON k.Id = p.BankStatementLineId
+    JOIN fin.BankStatementLine AS l ON l.Id = p.BankStatementLineId
+    JOIN fin.TreasuryOperationType AS t ON t.Id = p.TreasuryOperationTypeId AND t.Code = N'BANK-INCASARE-EFECT'
+    WHERE p.SettlementRef LIKE N'EF:%';
+    IF EXISTS (SELECT 1 FROM @Collected AS c LEFT JOIN fin.CommercialPaper AS cp ON cp.Id = c.PaperId AND cp.CompanyId = @CompanyId AND cp.Direction = 1 AND cp.Status IN (1, 2)
+               WHERE cp.Id IS NULL)
+        THROW 51413, N'Efectul comercial nu mai poate fi încasat din această linie (nu este în portofoliu sau depus).', 1;
+    UPDATE cp SET Status = 3, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM fin.CommercialPaper AS cp JOIN @Collected AS c ON c.PaperId = cp.Id;
+    INSERT INTO fin.CommercialPaperEvent (CommercialPaperId, Status, EventDate, TreasuryAccountId, BankStatementLineId, Note, CreatedBy)
+    SELECT PaperId, 3, BookingDate, AccountId, LineId, N'Încasat prin extras de cont', @UserId FROM @Collected;
+
     DELETE FROM fin.MatchSuggestion WHERE BankStatementLineId IN (SELECT Id FROM @Locked);
 
     UPDATE s
