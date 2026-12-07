@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Domain;
 using Erp.Finance.Domain.Treasury;
@@ -84,7 +85,15 @@ public sealed record GetCashRegister(int TreasuryAccountId, DateOnly? From = nul
 internal sealed class GetCashRegisterHandler(ICashRegisterStore store, ICashDocumentStore documents, ICurrentContext context, TimeProvider time)
     : IQueryHandler<GetCashRegister, CashRegisterDto>
 {
-    public async Task<CashRegisterDto> Handle(GetCashRegister request, CancellationToken cancellationToken)
+    public Task<CashRegisterDto> Handle(GetCashRegister request, CancellationToken cancellationToken) =>
+        CashRegisterLoader.LoadAsync(store, documents, context, time, request, cancellationToken);
+}
+
+/// <summary>Citirea registrului, comuna ecranului si tiparirii: intervalul (cel mult 62 de zile), accesul casierului la casa si datele.</summary>
+internal static class CashRegisterLoader
+{
+    public static async Task<CashRegisterDto> LoadAsync(ICashRegisterStore store, ICashDocumentStore documents, ICurrentContext context, TimeProvider time,
+        GetCashRegister request, CancellationToken cancellationToken)
     {
         var today = BusinessDay.Today(time);
         var from = request.From ?? new DateOnly(today.Year, today.Month, 1);
@@ -106,6 +115,32 @@ internal sealed class GetCashRegisterHandler(ICashRegisterStore store, ICashDocu
             Money.Format(d.ClosingBalance), d.IsClosed, d.FirstPageNo, d.LastPageNo, d.ClosedAt, d.ClosedByName, d.ReopenedAt, d.ReopenedByName,
             d.ReopenReason, d.DraftCount)).ToList();
         return new CashRegisterDto(request.TreasuryAccountId, from, to, days, CashRegisterRules.Entries(data.Days, data.Documents));
+    }
+}
+
+/// <summary>Registrul de casa tiparit (F1 3.4, 7; OMFP 2634/2015), PDF generat la cerere de gazda (QuestPDF).</summary>
+public interface ICashRegisterPrinter
+{
+    byte[] Print(CashRegisterDto register, TreasuryAccountDetailDto account, CompanySnapshotDto company);
+}
+
+/// <summary>PDF-ul registrului de casa pe interval (cel mult 62 de zile, implicit luna curenta), cu aceleasi drepturi si reguli ca ecranul.</summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.CashView)]
+public sealed record PrintCashRegister(int TreasuryAccountId, DateOnly? From = null, DateOnly? To = null) : IQuery<DownloadedFile>;
+
+internal sealed class PrintCashRegisterHandler(ICashRegisterStore store, ICashDocumentStore documents, ITreasuryAccountStore accounts, ICashRegisterPrinter printer,
+    ICompanyDirectory companies, ICurrentContext context, TimeProvider time) : IQueryHandler<PrintCashRegister, DownloadedFile>
+{
+    public async Task<DownloadedFile> Handle(PrintCashRegister request, CancellationToken cancellationToken)
+    {
+        var register = await CashRegisterLoader.LoadAsync(store, documents, context, time, new GetCashRegister(request.TreasuryAccountId, request.From, request.To),
+            cancellationToken).ConfigureAwait(false);
+        var account = await accounts.GetAsync(context.CompanyId, request.TreasuryAccountId, cancellationToken).ConfigureAwait(false)
+            ?? throw ErpException.NotFound(FinanceErrorCodes.TreasuryAccountNotFound, "Casa nu există în firma curentă.");
+        var company = await PrintCompensationHandler.CompanyAtAsync(companies, context.CompanyId, register.To, cancellationToken).ConfigureAwait(false);
+        return new DownloadedFile($"Registru de casa {account.Code} {register.From:yyyy-MM-dd} {register.To:yyyy-MM-dd}.pdf", "application/pdf",
+            printer.Print(register, account, company));
     }
 }
 

@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '../api/problem';
+import { api } from '../api/client';
+import { ApiError, unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
+import { downloadFile } from './paymentOrderApi';
 import { cashDayApi, cashKeys, cashKindLabel, formatAmount, monthCalendar, monthRange, shiftMonth, useCashDesk, useCashRegister } from './cashApi';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
@@ -64,6 +66,12 @@ export function CashRegisterPage() {
   const close = () => accountId !== undefined && void run(async () => {
     const closed = await cashDayApi.close(accountId, selected);
     return closed.balanceWarning == null ? t('register.closed', { day: isoToRo(selected) }) : `${t('register.closed', { day: isoToRo(selected) })} ${closed.balanceWarning}`;
+  });
+
+  const print = () => accountId !== undefined && void run(async () => {
+    const file = unwrap(await api.GET('/api/finance/cash-register/pdf', { params: { query: { TreasuryAccountId: accountId, From: range.from, To: range.to } } }));
+    downloadFile({ fileName: file.fileName, contentType: file.contentType, contentBase64: file.content });
+    return t('register.printed');
   });
 
   const reopen = () => {
@@ -196,6 +204,7 @@ export function CashRegisterPage() {
           <div className="form-footer">
             <span className="muted small">{t('register.reopenHint')}</span>
             <div className="actions">
+              <button type="button" className="btn ghost" disabled={busy} onClick={print}>{t('register.print')}</button>
               {canReopen && day?.isClosed === true && (
                 <button type="button" className="btn danger" disabled={busy} onClick={reopen}>{t('register.reopen')}</button>
               )}

@@ -1,6 +1,7 @@
 using Erp.Core.Contracts;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Treasury;
+using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Domain.Treasury;
 using Erp.Finance.Infrastructure.Treasury;
@@ -119,6 +120,14 @@ public sealed class CashRegisterIntegrationTests : FinanceTestBase, IClassFixtur
         var register = await Send(new GetCashRegister(account, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)), Database.CashierId);
         Assert.Equal(["1500.00", "1300.00"], register.Entries.Select(e => e.Balance));
         Assert.True(Assert.Single(register.Days).IsClosed);
+
+        // Registrul tiparit (F1 3.4, 7): PDF pe acelasi interval si aceleasi reguli ca ecranul (cel mult 62 de zile).
+        Erp.Pdf.PdfSetup.Configure(null);
+        var pdf = await Send(new PrintCashRegister(account, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)), Database.CashierId);
+        Assert.Equal("application/pdf", pdf.ContentType);
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdf.Content, 0, 4), StringComparison.Ordinal);
+        var tooLong = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new PrintCashRegister(account, new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 30)), Database.CashierId));
+        Assert.Contains("to", tooLong.Errors.Keys);
     }
 
     [Fact]

@@ -1869,6 +1869,8 @@ export const ro = {
   'register.col.balance': 'Sold',
   'register.carried': 'Sold reportat',
   'register.total': 'Total zi',
+  'register.print': 'Tipărește registrul lunii',
+  'register.printed': 'Registrul de casă a fost generat.',
   'register.reopenHint': 'Redeschiderea cere un motiv și intră în audit; se redeschid și zilele ulterioare închise.',
   'register.close': 'Închide ziua',
   'register.reopen': 'Redeschide ziua',

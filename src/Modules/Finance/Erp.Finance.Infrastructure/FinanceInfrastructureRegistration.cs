@@ -83,6 +83,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<ICompensationStore, CompensationStore>();
         services.AddSingleton<ICompensationPrinter, CompensationPrinter>();
         services.AddSingleton<IPaperDepositSlipPrinter, PaperDepositSlipPrinter>();
+        services.AddSingleton<Application.Treasury.ICashRegisterPrinter, Treasury.CashRegisterPrinter>();
         services.AddScoped<IBalanceConfirmationStore, BalanceConfirmationStore>();
         services.AddSingleton<IBalanceConfirmationPrinter, BalanceConfirmationPrinter>();
         services.AddScoped<IPenaltyStore, PenaltyStore>();
