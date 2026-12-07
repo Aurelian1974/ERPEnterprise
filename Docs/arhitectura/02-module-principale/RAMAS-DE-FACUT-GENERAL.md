@@ -104,7 +104,7 @@ Modulul nu are încă specificație detaliată. Din punctele altor module reiese
 | Cerință | Puncte care o așteaptă |
 | --- | --- |
 | Transmiterea e-Factura în SPV și starea ei (portul `IEInvoiceGateway` există, fără transmitere) | `Vz` V5.3; `Ach` A5 (inbox din SPV, acum încărcare manuală) |
-| Validarea XML-ului cu DUKIntegrator, PDF cu XML atașat | `Fin` 2.12 (51953); `Vz` validarea UBL 381; criteriile C4-A6, C5-A6 |
+| Validarea XML-ului cu DUKIntegrator, PDF cu XML atașat | `Fin` 2.12 (51953), 2.15 (situațiile financiare); `Vz` validarea UBL 381; criteriile C4-A6, C5-A6 |
 | Descărcarea P300 și facturile din e-Factura care explică diferențele | `Fin` 2.12 (C4.3) |
 | e-Transport (UIT) | `Ach` A4.3 (`53322`); `Vz` V4 §3.7 (datele sunt în Vânzări, declararea la ANAF e a Integrărilor) |
 | Nomenclatoare și verificări oficiale (XSD-uri în vigoare, praguri RO e-TVA) | `Fin` 4.3 |
@@ -131,7 +131,7 @@ Recepția din Achiziții (NIR) și inventarele din Stocuri sunt puncte de legăt
 | `Vz` vederile `vw_*` | Raportare (Nivel F) și CRM | Se fac odată cu consumatorul lor, ca să nu rămână neverificate |
 | `Ach` A2 `NecesarCalculat` | Producție/MRP (Nivel G) | Până atunci rămâne `RecordMrpRun` |
 | `Fin` 2.3 raportul Z, criteriul F1-A14 | POS (Nivel G) | |
-| `Fin` 2.9 sumele planificate de salarii | HR (Nivel G) | |
+| `Fin` 2.9 sumele planificate de salarii; 2.16 numărul mediu de salariați din F30 | HR (Nivel G) | |
 | `Fin` 2.10 API-urile băncilor | Integrare ulterioară | Nu are specificație |
 
 ## 8. Nivel F · Raportare și BI, CRM
@@ -147,7 +147,7 @@ Recepția din Achiziții (NIR) și inventarele din Stocuri sunt puncte de legăt
 | 2 | 02.06 WMS | Stocuri | API-ul de numărare pentru terminale (S6.4), carantina prin zonă (S4) |
 | 3 | 02.07 TMS | Vânzări, Stocuri, Integrări (e-Transport) | Datele și regula „cere UIT” (V4) |
 | 4 | 02.08 Producție/MRP | Stocuri | `ConsumMateriale`, `PredareProduseFinite`, `NecesarCalculat` către Achiziții |
-| 5 | 02.09 HR | Nucleu, Finanțe | Sumele planificate de salarii și taxe (`Fin` 2.9), D112 prin Integrări |
+| 5 | 02.09 HR | Nucleu, Finanțe | Sumele planificate de salarii și taxe (`Fin` 2.9), salariații din F30 (`Fin` 2.16), D112 prin Integrări |
 | 6 | 02.11 Construcții | Finanțe, Stocuri, Achiziții | Dimensiunea „șantier”, bugetul vs realizat |
 
 Fiecare începe cu o specificație în folderul lui (skill-ul `erp-module-spec`), validată de Aurelian înainte de cod. Ordinea de mai sus urmărește ce reduce restanțele: POS închide `Fin` 2.3 / F1-A14; Producția închide `Ach` A2; HR închide `Fin` 2.9.
@@ -159,7 +159,7 @@ Fiecare începe cu o specificație în folderul lui (skill-ul `erp-module-spec`)
 | Testele de collation (`TST-09`): F3-A15, F4-A13, F5-A14, A2-A15, A7-A10, plus cele din C1–C5; acum rulează pe serverul de dezvoltare | `Fin` 3.5; `Ach` |
 | Testele de performanță: F3-A14, F4-A11, F5-A13, C4-A9, C1-A10, V7-A12, V2-A16 (timp) | `Fin` 3.2–3.4, 3.10; `Vz` |
 | Test de proprietate F3-A1; concurență F5-A2; integrare F4-A3 | `Fin` 3.1, 3.9, 3.6 |
-| Verificări externe: Legea 70/2015 (plafoane de numerar), fișiere reale MT940/CAMT.053, XSD-urile ANAF în vigoare și pragurile RO e-TVA | `Fin` 4.1–4.3 |
+| Verificări externe: Legea 70/2015 (plafoane de numerar), fișiere reale MT940/CAMT.053, XSD-urile ANAF în vigoare (inclusiv situațiile financiare) și pragurile RO e-TVA | `Fin` 4.1–4.4 |
 | Validarea XML-ului UBL 381 și a celorlalte cu validatorul ANAF actual | `Vz` V6; `Fin` 4.3 |
 | Kituri semnate cu cheile de livrare (cele de acum sunt de test); kit și tag la zi pentru pașii nelivrați (`GIT-06`) | `Vz` Livrare; `Ach` Transversal |
 | Documentația: bifarea listei Finanțelor după C1–C5; actualizarea S7.7 | §7 |
@@ -363,7 +363,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - [ ] Specificația modulului 02.14, cu verificarea surselor ANAF în vigoare
 - [ ] e-Factura: transmiterea în SPV și starea ei (`IEInvoiceGateway`; `Vz` V5.3)
 - [ ] e-Factura primită din SPV (`Ach` A5, acum încărcare manuală)
-- [ ] Validarea XML cu DUKIntegrator, PDF cu XML atașat (`Fin` 2.12; C4-A6, C5-A6)
+- [ ] Validarea XML cu DUKIntegrator, PDF cu XML atașat (`Fin` 2.12, 2.15; C4-A6, C5-A6)
 - [ ] Validarea XML-ului UBL 381 al notei de credit (`Vz` V6)
 - [ ] Descărcarea P300 și facturile care explică diferențele (`Fin` 2.12)
 - [ ] e-Transport: declararea la ANAF și UIT (`Vz` V4; `Ach` A4.3)
@@ -380,6 +380,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - [ ] M7 Inventariere și rapoarte
 - [ ] `Fin` 2.13 D406 active (`ISaftAssetsSource`)
 - [ ] `Fin` 2.14 Registrul inventar: valori din Stocuri, Mijloace fixe și confirmările de sold, arhivarea PDF
+- [ ] `Fin` 2.16 Casările din F40 din Mijloace fixe
 
 ### 12.8 Nivel E · Puncte care leagă mai multe module
 

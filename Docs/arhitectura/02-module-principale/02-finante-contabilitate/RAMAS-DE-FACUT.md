@@ -66,6 +66,8 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | 2.12 | Declarațiile prin Integrări: XML-ul validat cu DUKIntegrator (51953 la lipsă), PDF-ul cu XML-ul atașat, descărcarea P300 din SPV (`P300Descarcat`) și facturile din e-Factura care explică diferențele; criteriul C4-A6 | Modulul Integrări (02.14) | C4 nota C4.3 |
 | 2.13 | D406 active (anual) și D406 stocuri (la cerere), prin `ISaftAssetsSource` și `ISaftStockSource` | Mijloace fixe, Stocuri | C4 nota C4.5 |
 | 2.14 | Registrul inventar: valorile de inventar din listele de inventariere (Stocuri, Mijloace fixe) și din confirmările de sold (F3), elementele pe gestiune și pe mijloc fix, arhivarea PDF-ului în atașamentele Nucleului | Stocuri, Mijloace fixe, Nucleu (atașamente) | C5 nota C5.3 |
+| 2.15 | Situațiile financiare prin Integrări: antetul complet al XML-ului S1002 / S1003 / S1005 (CAEN, județul, forma de proprietate, administratorul, întocmitorul, auditul, bifa aprobării; acum se completează în PDF-ul ANAF), validarea cu validatorul ANAF, criteriul C5-A6 | Modulul Integrări (02.14) | C5 nota C5.2b |
+| 2.16 | Situațiile financiare: casările din F40 (acum zero) din Mijloace fixe; numărul mediu de salariați din F30 (acum manual cu motiv) și criteriul categoriei pe salariați din HR | Mijloace fixe, HR | C5 nota C5.2b |
 
 ## 3. Criterii de acceptare fără test
 
@@ -89,6 +91,7 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | 4.1 | Data și forma în vigoare a Legii 70/2015 (plafoanele de numerar) — de verificat pe legislatie.just.ro | F1, cerințe legale |
 | 4.2 | Fișiere reale de extras (MT940, CAMT.053) de la bănci; testele folosesc fișiere construite după specificațiile publice | F2, TBD |
 | 4.3 | Numerele de rând și spațiul de nume ale XML-ului D300 (`D300Layout`, `D300XmlGenerator`), structura XML D394 și D390 (`InformativeXmlGenerator`) față de XSD-ul ANAF în vigoare; pragurile RO e-TVA din 2026 (5.000 lei și 20%) | C4 nota C4.3 |
+| 4.4 | Situațiile financiare față de XSD-ul ANAF și ordinul anual: spațiul de nume `mfp:anaf:dgti:s100x:declaratie:v15`, eticheta rândului 33j din F20 (acum zero), împărțirea conturilor 348 / 508 / 609 / 2675* pe rânduri; numerotarea F40 (ordinul MF rd. 01–56, structura ANAF rd. 1–53) — F40 intră în XML după confirmare; împărțirea „până la / peste un an” e convenție pe grupe de conturi (decizia P1.37) | C5 nota C5.2b |
 
 ## 5. Corecturi de documentație făcute la inventar
 
