@@ -44,6 +44,8 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Declarations.IVatRegisterStore, Declarations.VatRegisterStore>();
         services.AddScoped<Application.Declarations.ITaxReturnStore, Declarations.TaxReturnStore>();
         services.AddScoped<Application.Declarations.TaxReturnService>();
+        services.AddScoped<Application.Declarations.ITaxObligationStore, Declarations.TaxObligationStore>();
+        services.AddScoped<Application.Declarations.TaxObligationService>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D300XmlGenerator>();
         services.AddScoped<Application.Declarations.IVatSettingsStore, Declarations.VatSettingsStore>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D394XmlGenerator>();
@@ -300,6 +302,7 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51942] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_CONCURRENCY_CONFLICT"),
         [51943] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_PERIOD_OPEN"),
         [51944] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_DATA_CHANGED"),
+        [51945] = (ErpErrorKind.Validation, "FIN_TAX_RETURN_ROW_NOT_EDITABLE"),
         [51946] = (ErpErrorKind.Validation, "FIN_TAX_RETURN_REASON_REQUIRED"),
         [51947] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_ALREADY_SUBMITTED"),
         [51948] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_NOT_GENERATED"),

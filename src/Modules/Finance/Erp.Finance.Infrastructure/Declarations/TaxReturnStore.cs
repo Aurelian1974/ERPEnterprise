@@ -42,7 +42,7 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
             CompanyId = companyId, FormCode = formCode, PeriodFrom = D(from), PeriodTo = D(to), DueDate = dueDate is { } d ? D(d) : (DateTime?)null,
             Lines = JsonSerializer.Serialize(computation.Lines.Select(l => new
             {
-                rowCode = l.RowCode, columnCode = l.ColumnCode, label = l.Label, sortOrder = l.SortOrder, isManual = false, calculatedValue = l.Value,
+                rowCode = l.RowCode, columnCode = l.ColumnCode, label = l.Label, sortOrder = l.SortOrder, isManual = l.IsManual, calculatedValue = l.Value,
             })),
             Hash = hash, computation.AmountDue, computation.AmountRefundable, UserId = userId, FormVersionId = formVersionId,
         }, ct));
@@ -86,15 +86,18 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false))
             .Select(l => new TaxReturnLineDto(l.RowCode, l.ColumnCode, l.Label, l.IsManual, Money.Format(l.CalculatedValue),
-                l.ManualValue is { } m ? Money.Format(m) : null, l.ManualReason)).ToList();
+                l.ManualValue is { } m ? Money.Format(m) : null, l.ManualReason, l.OriginalValue is { } o ? Money.Format(o) : null)).ToList();
         var files = (await grid.ReadAsync<TaxReturnFileDto>().ConfigureAwait(false)).ToList();
         var comparison = (await grid.ReadAsync<ComparisonRow>().ConfigureAwait(false)).Select(c => new TaxComparisonDto(c.RowCode, c.ColumnCode,
             Money.Format(c.DeclaredValue), Money.Format(c.PrecompletedValue), Money.Format(c.DeclaredValue - c.PrecompletedValue), c.IsOverThreshold, c.Explanation)).ToList();
         var partners = (await grid.ReadAsync<PartnerLine>().ConfigureAwait(false)).Select(l => new PartnerLineDto(l.Section, l.PartnerId, l.PartnerFiscalCode,
             l.PartnerCountryCode, l.PartnerName, l.VatRatePercent, l.Documents, Money.Format(l.BaseRon), Money.Format(l.VatRon), l.Issue)).ToList();
+        var obligations = (await grid.ReadAsync<ObligationRow>().ConfigureAwait(false)).Select(o => new TaxObligationDto(o.Id, o.BudgetKind, Money.Format(o.Amount),
+            DateOnly.FromDateTime(o.DueDate), Money.Format(o.PaidAmount), o.PaidAt is { } paid ? DateOnly.FromDateTime(paid) : null, o.PaymentOrderId)).ToList();
         return new TaxReturnDto(h.Id, h.FormCode, h.FormName, DateOnly.FromDateTime(h.PeriodFrom), DateOnly.FromDateTime(h.PeriodTo), h.Kind, h.Status, h.NeedsReview,
             h.DueDate is { } due ? DateOnly.FromDateTime(due) : null, h.CalculatedAt, h.GeneratedAt, h.SubmittedAt, h.RegistrationNumber, Money.Format(h.AmountDue),
-            Money.Format(h.AmountRefundable), h.PrecompletedAt, h.RowVersion, lines, files, comparison, partners, h.FormVersion, h.RefundRequested);
+            Money.Format(h.AmountRefundable), h.PrecompletedAt, h.RowVersion, lines, files, comparison, partners, h.FormVersion, h.RefundRequested,
+            h.CorrectsReturnId, h.CorrectsRegistrationNumber, obligations);
     }
 
     public Task<int?> FindAsync(int companyId, string formCode, DateOnly periodFrom, CancellationToken ct) =>
@@ -108,7 +111,8 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
             CompanyId = companyId, Id = id, RowVersion = rowVersion, Action = action, Hash = hash, RegistrationNumber = registrationNumber, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new TaxReturnState(s.Id, s.FormCode, DateOnly.FromDateTime(s.PeriodFrom), DateOnly.FromDateTime(s.PeriodTo), s.Status, s.AmountDue,
-            s.DueDate is { } due ? DateOnly.FromDateTime(due) : null, s.RowVersion);
+            s.DueDate is { } due ? DateOnly.FromDateTime(due) : null, s.RowVersion, s.Kind, s.ObligationId, s.BudgetKind, s.ObligationAmount,
+            s.ObligationDueDate is { } od ? DateOnly.FromDateTime(od) : null);
     }
 
     public Task SaveComparisonAsync(int companyId, int id, IReadOnlyList<PrecompletedDifference> rows, bool imported, int userId, CancellationToken ct) =>
@@ -162,6 +166,16 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
             .ConfigureAwait(false)).Select(r => new TaxCalendarItemDto(r.FormCode, r.FormName, DateOnly.FromDateTime(r.PeriodFrom), DateOnly.FromDateTime(r.PeriodTo),
             DateOnly.FromDateTime(r.DueDate), r.ReturnId, r.Status, r.NeedsReview ?? false, r.AmountDue is { } a ? Money.Format(a) : null)).ToList();
 
+    public Task<int> CreateCorrectiveAsync(int companyId, int id, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<int>(Command("fin.usp_TaxReturn_CreateCorrective", new { CompanyId = companyId, Id = id, UserId = userId }, ct));
+
+    public Task SetManualValueAsync(int companyId, int id, byte[] rowVersion, string rowCode, string columnCode, decimal? value, string? reason, int userId,
+        CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fin.usp_TaxReturn_SetManualValue", new
+        {
+            CompanyId = companyId, Id = id, RowVersion = rowVersion, RowCode = rowCode, ColumnCode = columnCode, Value = value, Reason = reason, UserId = userId,
+        }, ct));
+
     private static DateTime D(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
     private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
@@ -169,13 +183,18 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 
     private sealed record Header(int Id, string FormCode, string FormName, DateTime PeriodFrom, DateTime PeriodTo, byte Kind, byte Status, bool NeedsReview,
         DateTime? DueDate, DateTime? CalculatedAt, int? CalculationHash, DateTime? GeneratedAt, DateTime? SubmittedAt, string? RegistrationNumber, decimal AmountDue,
-        decimal AmountRefundable, DateTime? PrecompletedAt, byte[] RowVersion, string? FormVersion, bool RefundRequested);
+        decimal AmountRefundable, DateTime? PrecompletedAt, byte[] RowVersion, string? FormVersion, bool RefundRequested, int? CorrectsReturnId,
+        string? CorrectsRegistrationNumber);
+
+    private sealed record ObligationRow(int Id, byte BudgetKind, decimal Amount, DateTime DueDate, decimal PaidAmount, DateTime? PaidAt, int? PaymentOrderId);
 
     private sealed record ComparisonRow(string RowCode, string ColumnCode, decimal DeclaredValue, decimal PrecompletedValue, bool IsOverThreshold, string? Explanation);
 
-    private sealed record LineRow(string RowCode, string ColumnCode, string Label, bool IsManual, decimal CalculatedValue, decimal? ManualValue, string? ManualReason);
+    private sealed record LineRow(string RowCode, string ColumnCode, string Label, bool IsManual, decimal CalculatedValue, decimal? ManualValue, string? ManualReason,
+        decimal? OriginalValue);
 
-    private sealed record StateRow(int Id, string FormCode, DateTime PeriodFrom, DateTime PeriodTo, byte Status, decimal AmountDue, DateTime? DueDate, byte[] RowVersion);
+    private sealed record StateRow(int Id, string FormCode, DateTime PeriodFrom, DateTime PeriodTo, byte Status, decimal AmountDue, DateTime? DueDate, byte[] RowVersion,
+        byte Kind, int? ObligationId, byte? BudgetKind, decimal? ObligationAmount, DateTime? ObligationDueDate);
 
     private sealed record CalendarRow(string FormCode, string FormName, DateTime PeriodFrom, DateTime PeriodTo, DateTime DueDate, int? ReturnId, byte? Status,
         bool? NeedsReview, decimal? AmountDue);

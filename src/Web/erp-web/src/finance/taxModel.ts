@@ -16,15 +16,20 @@ export function previousMonth(iso: string): string {
   return d.toISOString().slice(0, 7);
 }
 
-/** Randurile D300 pe sectiuni (macheta c4-02): livrarile (colectata), achizitiile (deductibila) si totalurile. */
+/**
+ * Randurile D300 pe sectiuni (macheta c4-02): livrarile (colectata), achizitiile (deductibila), ajustarea dupa pro-rata, randurile pur
+ * declarative completate manual cu motiv (regularizarile cerute de lege, soldul reportat; C4.2b) si totalurile.
+ */
 export function d300Sections(lines: readonly TaxLine[]): {
-  readonly sales: readonly TaxLine[]; readonly purchases: readonly TaxLine[]; readonly adjustments: readonly TaxLine[]; readonly totals: readonly TaxLine[];
+  readonly sales: readonly TaxLine[]; readonly purchases: readonly TaxLine[]; readonly adjustments: readonly TaxLine[]; readonly manual: readonly TaxLine[];
+  readonly totals: readonly TaxLine[];
   readonly prorataPercent: string | undefined;
 } {
   return {
     sales: lines.filter((l) => l.rowCode.startsWith('L-')),
     purchases: lines.filter((l) => l.rowCode.startsWith('A-')),
-    adjustments: lines.filter((l) => (l.rowCode === 'PRORATA' || l.rowCode === 'CARRIED') && l.columnCode === 'VAT'),
+    adjustments: lines.filter((l) => !l.isManual && (l.rowCode === 'PRORATA' || l.rowCode === 'CARRIED') && l.columnCode === 'VAT'),
+    manual: lines.filter((l) => l.isManual),
     totals: lines.filter((l) => l.rowCode === 'TOTAL'),
     prorataPercent: lines.find((l) => l.rowCode === 'PRORATA' && l.columnCode === 'PERCENT')?.calculatedValue,
   };

@@ -631,6 +631,11 @@ public static class FinanceApiRegistration
             .WithName("ImportPrecompletedVat").Produces<IReadOnlyList<TaxComparisonDto>>().Problems();
         finance.MapPost("/tax-returns/{id:int}/explain", (int id, ExplainTaxDifference body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("ExplainTaxDifference").Produces<bool>().Problems();
+        finance.MapPost("/tax-returns/{id:int}/manual-value", (int id, SetTaxReturnManualValue body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SetTaxReturnManualValue").Produces<byte[]>().Problems();
+        finance.MapPost("/tax-returns/{id:int}/corrective", (int id, ISender sender, CancellationToken ct) => sender.Send(new CreateCorrectiveTaxReturn(id), ct))
+            .WithName("CreateCorrectiveTaxReturn").Produces<int>().Problems();
         finance.MapPost("/tax-returns/{id:int}/refund-option", (int id, SetVatRefundOption body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("SetVatRefundOption").Produces<byte[]>().Problems();
         finance.MapGet("/vat-settings", (ISender sender, CancellationToken ct) => sender.Send(new GetVatSettings(), ct))

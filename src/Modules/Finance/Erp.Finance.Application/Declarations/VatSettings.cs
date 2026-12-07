@@ -5,8 +5,11 @@ using FluentValidation;
 
 namespace Erp.Finance.Application.Declarations;
 
-/// <summary>Setarile de TVA ale firmei (C4.3b): pro-rata provizorie a anului (art. 300 Cod fiscal), null cand firma nu aplica pro-rata.</summary>
-public sealed record VatSettingsDto(string? ProrataPercent);
+/// <summary>
+/// Setarile de TVA ale firmei (C4.3b): pro-rata provizorie a anului (art. 300 Cod fiscal), null cand firma nu aplica pro-rata; pentru propunerea
+/// de OP a obligatiilor fiscale (C4.2b), contul bancar platitor si IBAN-ul contului unic al Trezoreriei (lipsind, obligatia doar se notifica).
+/// </summary>
+public sealed record VatSettingsDto(string? ProrataPercent, int? TaxPaymentAccountId = null, string? BudgetIban = null);
 
 /// <summary>Setarile de TVA prin fin.usp_CompanySetting_* (NET-06).</summary>
 public interface IVatSettingsStore
@@ -20,23 +23,38 @@ public static class VatSettings
 {
     /// <summary>Pro-rata provizorie (procent, 0-100) aplicata achizitiilor marcate Prorata; lipsind, achizitiile se deduc integral.</summary>
     public const string ProrataSetting = "Fin.Vat.ProrataPercent";
+
+    /// <summary>Contul bancar din care se propun OP-urile obligatiilor fiscale (C4.2b).</summary>
+    public const string PaymentAccountSetting = "Fin.Tax.PaymentAccountId";
+
+    /// <summary>IBAN-ul contului unic al Trezoreriei in care se platesc obligatiile la bugetul de stat (F2 regula 6, C4.2b).</summary>
+    public const string BudgetIbanSetting = "Fin.Tax.BudgetIban";
 }
 
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.TaxView)]
 public sealed record GetVatSettings : IQuery<VatSettingsDto>;
 
-/// <summary>Salveaza pro-rata firmei (C4.3b); null o sterge. Se aplica achizitiilor contate de acum incolo, marcate Prorata.</summary>
+/// <summary>
+/// Salveaza pro-rata firmei (C4.3b; null o sterge, se aplica achizitiilor contate de acum incolo, marcate Prorata), contul platitor si IBAN-ul
+/// contului unic pentru propunerea de OP a obligatiilor fiscale (C4.2b).
+/// </summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.TaxPrepare)]
 [Audited("Fin.Tax.VatSettings")]
-public sealed record SaveVatSettings(string? ProrataPercent) : ICommand<VatSettingsDto>;
+public sealed record SaveVatSettings(string? ProrataPercent, int? TaxPaymentAccountId = null, string? BudgetIban = null) : ICommand<VatSettingsDto>;
 
 internal sealed class SaveVatSettingsValidator : AbstractValidator<SaveVatSettings>
 {
-    public SaveVatSettingsValidator() => RuleFor(x => x.ProrataPercent)
-        .Must(v => string.IsNullOrWhiteSpace(v) || (Money.TryParse(v, out var p) && p is >= 0 and <= 100))
-        .WithMessage("Pro-rata este un procent între 0 și 100, cu cel mult două zecimale.");
+    public SaveVatSettingsValidator()
+    {
+        RuleFor(x => x.ProrataPercent)
+            .Must(v => string.IsNullOrWhiteSpace(v) || (Money.TryParse(v, out var p) && p is >= 0 and <= 100))
+            .WithMessage("Pro-rata este un procent între 0 și 100, cu cel mult două zecimale.");
+        RuleFor(x => x.BudgetIban)
+            .Must(v => string.IsNullOrWhiteSpace(v) || Domain.Bank.PaymentOrderRules.IsValidIban(Domain.Bank.BankStatementRules.NormalizeIban(v)))
+            .WithMessage("IBAN-ul contului unic nu este valid.");
+    }
 }
 
 /// <summary>
@@ -51,16 +69,26 @@ public sealed record SetVatRefundOption(int Id, byte[] RowVersion, bool RequestR
 internal sealed class VatSettingsHandlers(IVatSettingsStore settings, ITaxReturnStore returns, ICurrentContext context, IAuditScope audit) :
     IQueryHandler<GetVatSettings, VatSettingsDto>, ICommandHandler<SaveVatSettings, VatSettingsDto>, ICommandHandler<SetVatRefundOption, byte[]>
 {
-    public async Task<VatSettingsDto> Handle(GetVatSettings request, CancellationToken cancellationToken) =>
-        new(Money.ParseOptional(await settings.GetAsync(context.CompanyId, VatSettings.ProrataSetting, cancellationToken).ConfigureAwait(false)) is { } p
-            ? Money.Format(p) : null);
+    public async Task<VatSettingsDto> Handle(GetVatSettings request, CancellationToken cancellationToken)
+    {
+        var prorata = Money.ParseOptional(await settings.GetAsync(context.CompanyId, VatSettings.ProrataSetting, cancellationToken).ConfigureAwait(false));
+        var account = await settings.GetAsync(context.CompanyId, VatSettings.PaymentAccountSetting, cancellationToken).ConfigureAwait(false);
+        var iban = await settings.GetAsync(context.CompanyId, VatSettings.BudgetIbanSetting, cancellationToken).ConfigureAwait(false);
+        return new VatSettingsDto(prorata is { } p ? Money.Format(p) : null,
+            int.TryParse(account, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var a) ? a : null,
+            string.IsNullOrEmpty(iban) ? null : iban);
+    }
 
     public async Task<VatSettingsDto> Handle(SaveVatSettings request, CancellationToken cancellationToken)
     {
         var value = string.IsNullOrWhiteSpace(request.ProrataPercent) ? null : Money.Format(Money.ParseOptional(request.ProrataPercent)!.Value);
+        var iban = Domain.Bank.BankStatementRules.NormalizeIban(request.BudgetIban);
         await settings.SaveAsync(context.CompanyId, VatSettings.ProrataSetting, value, context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Fin.VatSettings", context.CompanyId, new { ProrataPercent = value });
-        return new VatSettingsDto(value);
+        await settings.SaveAsync(context.CompanyId, VatSettings.PaymentAccountSetting,
+            request.TaxPaymentAccountId?.ToString(System.Globalization.CultureInfo.InvariantCulture), context.UserId, cancellationToken).ConfigureAwait(false);
+        await settings.SaveAsync(context.CompanyId, VatSettings.BudgetIbanSetting, iban, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Fin.VatSettings", context.CompanyId, new { ProrataPercent = value, request.TaxPaymentAccountId, BudgetIban = iban });
+        return new VatSettingsDto(value, request.TaxPaymentAccountId, iban);
     }
 
     public async Task<byte[]> Handle(SetVatRefundOption request, CancellationToken cancellationToken)

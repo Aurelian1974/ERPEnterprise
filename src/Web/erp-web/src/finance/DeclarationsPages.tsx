@@ -11,12 +11,14 @@ import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
+import { useTreasuryAccounts } from './treasuryApi';
 import { calendarSummary, d300Sections, monthRange, pairRows, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
 
 type TaxReturn = components['schemas']['TaxReturnDto'];
+type TaxLine = components['schemas']['TaxReturnLineDto'];
 
 const today = () => todayIso();
 const statusKey = (status: number | null | undefined) => `tax.status.${String(status ?? 0)}` as TextKey;
@@ -69,6 +71,7 @@ function ReturnPanel({ id }: { readonly id: number }) {
       <h2>{r.formCode} {isoToRo(r.periodFrom)}–{isoToRo(r.periodTo)} <span className={statusClass(r.status)}>{t(statusKey(r.status))}</span></h2>
       <p className="muted small">{r.formName}{r.dueDate != null ? ` · ${t('tax.due', { date: isoToRo(r.dueDate) })}` : ''}
         {r.formVersion != null ? ` · ${t('tax.formVersion', { version: r.formVersion })}` : ''}</p>
+      {r.kind === 2 && <p className="pill info">{t('tax.corrective', { number: r.correctsRegistrationNumber ?? '—' })}</p>}
       {r.needsReview && <p className="pill warn">{t('tax.needsReview')}</p>}
       <p>{t('tax.amountDue', { amount: formatAmount(r.amountDue) })}{r.amountRefundable !== '0.00' ? ` · ${t('tax.amountRefundable', { amount: formatAmount(r.amountRefundable) })}` : ''}</p>
       {r.formCode === 'D300' && r.amountRefundable !== '0.00' && (r.status < 4 && can('Fin.Tax.Prepare') ? (
@@ -93,6 +96,19 @@ function ReturnPanel({ id }: { readonly id: number }) {
         </ul>
       )}
       {r.registrationNumber != null && <p className="small">{t('tax.registration', { number: r.registrationNumber })}</p>}
+      {(r.obligations ?? []).length > 0 && (
+        <>
+          <h3>{t('tax.obligations')}</h3>
+          <ul className="plain-list">{(r.obligations ?? []).map((o) => (
+            <li key={o.id} className="small">
+              {t('tax.obligation', { amount: formatAmount(o.amount), date: isoToRo(o.dueDate) })}
+              {' · '}{o.paidAt != null ? <span className="pill ok">{t('tax.obligationPaid', { date: isoToRo(o.paidAt) })}</span>
+                : t('tax.obligationPaidAmount', { amount: formatAmount(o.paidAmount) })}
+              {o.paymentOrderId != null && <span className="muted"> · {t('tax.obligationOrder')}</span>}
+            </li>))}
+          </ul>
+        </>
+      )}
       <div className="row-between">
         {r.status === 1 && can('Fin.Tax.Prepare') && (
           <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/verify',
@@ -103,6 +119,13 @@ function ReturnPanel({ id }: { readonly id: number }) {
             { params: { path: { id: r.id } }, body })), 'tax.generated')}>{t('tax.generate')}</button>
         )}
       </div>
+      {r.status === 4 && can('Fin.Tax.Submit') && (
+        <div className="row-between">
+          <span className="muted small">{t('tax.correctiveHint')}</span>
+          <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/corrective',
+            { params: { path: { id: r.id } } })), 'tax.correctiveCreated')}>{t('tax.createCorrective')}</button>
+        </div>
+      )}
       {r.status === 3 && can('Fin.Tax.Submit') && (
         <div className="row-between">
           <label>{t('tax.registrationNumber')}<input className="cell-input" maxLength={50} value={registration} onChange={(e) => setRegistration(e.target.value)} /></label>
@@ -212,7 +235,7 @@ export function VatReturnPage() {
       <div className="split">
         <section className="card" aria-label={t('menu.vatReturn')}>
           <div className="chips-row"><MonthInput value={month} onChange={setMonth} /></div>
-          {ret === undefined ? <p className="muted">{t('tax.notCalculated')}</p> : <D300Lines ret={ret} />}
+          {ret === undefined ? <p className="muted">{t('tax.notCalculated')}</p> : <D300Lines ret={ret} canEdit={ret.status < 4 && can('Fin.Tax.Prepare')} />}
           <p className="muted small">{t('tax.readOnlyRows')}</p>
         </section>
         <div>
@@ -225,32 +248,90 @@ export function VatReturnPage() {
   );
 }
 
-/** Setarile de TVA ale firmei (C4.3b): pro-rata provizorie aplicata achizitiilor marcate Pro-rata. */
+/**
+ * Setarile de TVA ale firmei (C4.3b): pro-rata provizorie aplicata achizitiilor marcate Pro-rata; contul platitor si IBAN-ul contului unic al
+ * Trezoreriei pentru propunerea de OP a obligatiilor fiscale (C4.2b).
+ */
 function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
   const { act, error } = useAct();
   const data = useQuery({ queryKey: ['finance', 'vat-settings'], queryFn: async () => unwrap(await api.GET('/api/finance/vat-settings')) });
+  const accounts = useTreasuryAccounts('');
   const [draft, setDraft] = useState<string | undefined>();
+  const [account, setAccount] = useState<string | undefined>();
+  const [iban, setIban] = useState<string | undefined>();
   if (data.data === undefined) {
     return null;
   }
   const value = draft ?? data.data.prorataPercent ?? '';
+  const accountValue = account ?? (data.data.taxPaymentAccountId == null ? '' : String(data.data.taxPaymentAccountId));
+  const ibanValue = iban ?? data.data.budgetIban ?? '';
+  const banks = (accounts.data?.accounts ?? []).filter((a) => a.kind === 1 && a.isActive);
   return (
     <section className="card" aria-label={t('tax.vatSettings')}>
       <h3>{t('tax.vatSettings')}</h3>
       <div className="row-between">
         <label>{t('tax.prorata')}<input className="cell-input num" inputMode="decimal" maxLength={6} value={value} disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} /></label>
-        {canEdit && <button type="button" className="btn" onClick={() => void act(async () => {
-          unwrap(await api.PUT('/api/finance/vat-settings', { body: { prorataPercent: value.trim() === '' ? null : value.trim().replace(',', '.') } }));
-          setDraft(undefined);
-        }, 'tax.vatSettingsSaved')}>{t('common.save')}</button>}
       </div>
       <p className="muted small">{t('tax.prorataHint')}</p>
+      <div className="row-between">
+        <label>{t('tax.paymentAccount')}
+          <select className="cell-input" value={accountValue} disabled={!canEdit} onChange={(e) => setAccount(e.target.value)}>
+            <option value="">{t('tax.noPaymentAccount')}</option>
+            {banks.map((a) => <option key={a.id} value={String(a.id)}>{a.code} · {a.name}</option>)}
+          </select>
+        </label>
+        <label>{t('tax.budgetIban')}<input className="cell-input" maxLength={34} value={ibanValue} disabled={!canEdit} onChange={(e) => setIban(e.target.value)} /></label>
+      </div>
+      <p className="muted small">{t('tax.paymentHint')}</p>
+      {canEdit && <button type="button" className="btn" onClick={() => void act(async () => {
+        unwrap(await api.PUT('/api/finance/vat-settings', { body: {
+          prorataPercent: value.trim() === '' ? null : value.trim().replace(',', '.'),
+          taxPaymentAccountId: accountValue === '' ? null : Number(accountValue),
+          budgetIban: ibanValue.trim() === '' ? null : ibanValue.trim(),
+        } }));
+        setDraft(undefined);
+        setAccount(undefined);
+        setIban(undefined);
+      }, 'tax.vatSettingsSaved')}>{t('common.save')}</button>}
       <ErrorBanner message={error} />
     </section>
   );
 }
 
-function D300Lines({ ret }: { readonly ret: TaxReturn }) {
+/**
+ * Un rand pur declarativ (C4 regula 5, C4.2b): valoarea si motivul, editabile pana la depunere; fara valoare, ramane propunerea calculata.
+ */
+function ManualRow({ ret, line, canEdit }: { readonly ret: TaxReturn; readonly line: TaxLine; readonly canEdit: boolean }) {
+  const { act, error } = useAct();
+  const [value, setValue] = useState(line.manualValue ?? '');
+  const [reason, setReason] = useState(line.manualReason ?? '');
+  const effective = line.manualValue ?? line.calculatedValue;
+  return (
+    <tr>
+      <td>{line.label}
+        <div className="muted small">{line.manualValue != null ? t('tax.manualReasonShown', { reason: line.manualReason ?? '' }) : t('tax.manualProposed', { amount: formatAmount(line.calculatedValue) })}</div>
+        {line.originalValue != null && <div className="muted small">{t('tax.originalValue', { amount: formatAmount(line.originalValue) })}</div>}
+        {canEdit && (
+          <div className="row-between">
+            <input className="cell-input num" inputMode="decimal" aria-label={t('tax.manualValue')} placeholder={t('tax.manualValue')} maxLength={20} value={value}
+              onChange={(e) => setValue(e.target.value)} />
+            <input className="cell-input" aria-label={t('tax.manualReason')} placeholder={t('tax.manualReason')} maxLength={500} value={reason}
+              onChange={(e) => setReason(e.target.value)} />
+            <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/manual-value', {
+              params: { path: { id: ret.id } },
+              body: { id: ret.id, rowVersion: ret.rowVersion, rowCode: line.rowCode, columnCode: line.columnCode,
+                value: value.trim() === '' ? null : value.trim().replace(',', '.'), reason: reason.trim() === '' ? null : reason.trim() },
+            })), 'tax.manualSaved')}>{t('common.save')}</button>
+          </div>
+        )}
+        <ErrorBanner message={error} />
+      </td>
+      <td /><td className="num">{formatAmount(effective)}</td>
+    </tr>
+  );
+}
+
+function D300Lines({ ret, canEdit }: { readonly ret: TaxReturn; readonly canEdit: boolean }) {
   const s = d300Sections(ret.lines);
   const section = (title: TextKey, rows: ReturnType<typeof pairRows>) => (
     <>
@@ -268,7 +349,11 @@ function D300Lines({ ret }: { readonly ret: TaxReturn }) {
         {s.adjustments.map((l) => (
           <tr key={l.rowCode}><td>{l.label}{l.rowCode === 'PRORATA' && s.prorataPercent !== undefined
             && <div className="muted small">{t('tax.prorataPercent', { percent: formatAmount(s.prorataPercent) })}</div>}</td><td /><td className="num">{formatAmount(l.manualValue ?? l.calculatedValue)}</td></tr>))}
-        {s.totals.map((l) => <tr key={l.columnCode} className="strong"><td>{l.label}</td><td /><td className="num">{formatAmount(l.calculatedValue)}</td></tr>)}
+        {s.manual.length > 0 && <tr><th colSpan={3}>{t('tax.manualRows')}</th></tr>}
+        {s.manual.map((l) => <ManualRow key={`${l.rowCode}|${l.columnCode}|${ret.id}`} ret={ret} line={l} canEdit={canEdit} />)}
+        {s.totals.map((l) => (
+          <tr key={l.columnCode} className="strong"><td>{l.label}{l.originalValue != null
+            && <div className="muted small">{t('tax.originalValue', { amount: formatAmount(l.originalValue) })}</div>}</td><td /><td className="num">{formatAmount(l.calculatedValue)}</td></tr>))}
       </tbody>
     </table>
   );

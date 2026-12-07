@@ -147,6 +147,11 @@ builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.Perioa
 // Declaratiile (02.02, C4 4.1): redeschiderea lunii marcheaza declaratiile depuse „De verificat”; reinchiderea fara schimbari sterge marcajul.
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaRedeschisa, Erp.Finance.Infrastructure.Declarations.MarkTaxReturnsOnReopen>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaInchisa, Erp.Finance.Infrastructure.Declarations.RecheckTaxReturnsOnClose>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Declarations.DeclaratieGenerata, Erp.Finance.Infrastructure.Events.NotifyTaxReturnGenerated>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Declarations.DeclaratieDeVerificat, Erp.Finance.Infrastructure.Events.NotifyTaxReturnReview>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Declarations.ObligatieFiscalaCreata, Erp.Finance.Infrastructure.Declarations.ProposeTaxPayment>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.PlataInregistrata, Erp.Finance.Infrastructure.Declarations.SettleTaxObligations>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.DocumentTrezorerieStornat, Erp.Finance.Infrastructure.Declarations.SettleTaxObligations>();
 // Soldurile lunare ale stocurilor (02.05, S7 3.2): inchiderea operativa le construieste, redeschiderea le marcheaza de refacut.
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaInchisaOperativ, Erp.Inventory.Infrastructure.Events.StockMonthlyBalanceEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaRedeschisa, Erp.Inventory.Infrastructure.Events.StockMonthlyBalanceEvents>();

@@ -6,8 +6,11 @@ namespace Erp.Finance.Domain.Declarations;
 /// </summary>
 public sealed record VatSummaryRow(byte Direction, string OperationTypeCode, string Name, decimal BaseRon, decimal VatRon, decimal DeductibleRon, decimal ProrataRon = 0);
 
-/// <summary>Un rand al declaratiei: codul randului, coloana, eticheta, ordinea si valoarea calculata.</summary>
-public sealed record TaxLine(string RowCode, string ColumnCode, string Label, int SortOrder, decimal Value);
+/// <summary>
+/// Un rand al declaratiei: codul randului, coloana, eticheta, ordinea si valoarea calculata. IsManual: rand pur declarativ (C4 regula 5),
+/// completat manual cu motiv; valoarea calculata e doar propunerea.
+/// </summary>
+public sealed record TaxLine(string RowCode, string ColumnCode, string Label, int SortOrder, decimal Value, bool IsManual = false);
 
 public sealed record TaxComputation(IReadOnlyList<TaxLine> Lines, decimal AmountDue, decimal AmountRefundable);
 
@@ -16,15 +19,22 @@ public sealed record TaxComputation(IReadOnlyList<TaxLine> Lines, decimal Amount
 /// A-REG, C4.3b), TVA colectata (livrarile si taxarea inversa la achizitii), TVA deductibila (achizitiile cu drept de deducere, dupa procentul de
 /// deducere al randului), partea nedeductibila dupa pro-rata (randul PRORATA, cu procentul firmei), soldul de rambursat reportat din decontul
 /// anterior (CARRIED, cand nu s-a cerut rambursarea), de plata sau de rambursat. Randurile sunt pe codurile interne; maparea pe randurile
-/// formularului ANAF e in tabelul versionat (D300Layout, C4.3b).
+/// formularului ANAF e in tabelul versionat (D300Layout, C4.3b). Randurile pur declarative (C4.2b, decizia 4) se completeaza manual, cu motiv:
+/// soldul reportat (CARRIED, propus din decontul anterior) si regularizarile cerute de lege la colectata si deductibila (ADJUST); valoarea
+/// manuala inlocuieste propunerea in totaluri.
 /// </summary>
 public static class D300
 {
     private static readonly string[] ReverseChargePurchases = ["A-IC-B", "A-IC-S", "A-AE"];
 
-    public static TaxComputation Compute(IReadOnlyList<VatSummaryRow> rows, decimal carriedRefund = 0, decimal? prorataPercent = null)
+    public const string Carried = "CARRIED";
+    public const string Adjust = "ADJUST";
+
+    public static TaxComputation Compute(IReadOnlyList<VatSummaryRow> rows, decimal carriedRefund = 0, decimal? prorataPercent = null,
+        IReadOnlyDictionary<(string Row, string Column), decimal>? manual = null)
     {
         ArgumentNullException.ThrowIfNull(rows);
+        decimal Manual(string row, string column, decimal proposed) => manual is not null && manual.TryGetValue((row, column), out var v) ? v : proposed;
         var lines = new List<TaxLine>();
         var order = 0;
         foreach (var r in rows.OrderBy(r => r.Direction).ThenBy(r => r.OperationTypeCode, StringComparer.Ordinal))
@@ -43,11 +53,13 @@ public static class D300
             lines.Add(new TaxLine("PRORATA", "VAT", "TVA nedeductibilă după pro-rata", 901, prorata));
         }
 
-        var carried = Math.Max(0, carriedRefund);
-        if (carried != 0)
-        {
-            lines.Add(new TaxLine("CARRIED", "VAT", "Soldul de rambursat reportat din decontul anterior", 999, carried));
-        }
+        var proposedCarried = Math.Max(0, carriedRefund);
+        lines.Add(new TaxLine(Adjust, "COLLECTED", "Regularizări ale TVA colectate cerute de lege", 950, 0, IsManual: true));
+        lines.Add(new TaxLine(Adjust, "DEDUCTIBLE", "Regularizări ale TVA deductibile cerute de lege", 951, 0, IsManual: true));
+        lines.Add(new TaxLine(Carried, "VAT", "Soldul de rambursat reportat din decontul anterior", 999, proposedCarried, IsManual: true));
+        collected += Manual(Adjust, "COLLECTED", 0);
+        deductible += Manual(Adjust, "DEDUCTIBLE", 0);
+        var carried = Math.Max(0, Manual(Carried, "VAT", proposedCarried));
 
         var due = Math.Max(0, collected - deductible - carried);
         var refundable = Math.Max(0, deductible + carried - collected);

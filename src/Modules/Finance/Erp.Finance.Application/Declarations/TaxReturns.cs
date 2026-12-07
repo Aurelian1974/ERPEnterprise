@@ -7,7 +7,12 @@ using FluentValidation;
 
 namespace Erp.Finance.Application.Declarations;
 
-public sealed record TaxReturnLineDto(string RowCode, string ColumnCode, string Label, bool IsManual, string CalculatedValue, string? ManualValue, string? ManualReason);
+/// <summary>Un rand al declaratiei; la rectificativa, OriginalValue e valoarea din declaratia corectata (diferentele afisate, C4 regula 6).</summary>
+public sealed record TaxReturnLineDto(string RowCode, string ColumnCode, string Label, bool IsManual, string CalculatedValue, string? ManualValue, string? ManualReason,
+    string? OriginalValue = null);
+
+/// <summary>Obligatia de plata a unei declaratii depuse (C4 3.7, C4.2b): suma, scadenta, cat s-a platit, cand s-a stins, OP-ul propus.</summary>
+public sealed record TaxObligationDto(int Id, byte BudgetKind, string Amount, DateOnly DueDate, string PaidAmount, DateOnly? PaidAt, int? PaymentOrderId);
 
 /// <summary>Un rand al comparatiei cu P300 (macheta c4-02): valoarea declarata, cea precompletata, diferenta, marcajul peste prag, explicatia.</summary>
 public sealed record TaxComparisonDto(string RowCode, string ColumnCode, string Declared, string Precompleted, string Difference, bool IsOverThreshold,
@@ -34,13 +39,16 @@ public sealed record TaxReturnFileDto(int Id, byte Kind, string FileName, long S
 public sealed record TaxReturnDto(int Id, string FormCode, string FormName, DateOnly PeriodFrom, DateOnly PeriodTo, byte Kind, byte Status, bool NeedsReview,
     DateOnly? DueDate, DateTime? CalculatedAt, DateTime? GeneratedAt, DateTime? SubmittedAt, string? RegistrationNumber, string AmountDue, string AmountRefundable,
     DateTime? PrecompletedAt, byte[] RowVersion, IReadOnlyList<TaxReturnLineDto> Lines, IReadOnlyList<TaxReturnFileDto> Files,
-    IReadOnlyList<TaxComparisonDto> Comparison, IReadOnlyList<PartnerLineDto> PartnerLines, string? FormVersion = null, bool RefundRequested = false);
+    IReadOnlyList<TaxComparisonDto> Comparison, IReadOnlyList<PartnerLineDto> PartnerLines, string? FormVersion = null, bool RefundRequested = false,
+    int? CorrectsReturnId = null, string? CorrectsRegistrationNumber = null, IReadOnlyList<TaxObligationDto>? Obligations = null);
 
 /// <summary>Un termen al calendarului fiscal (macheta c4-01), cu declaratia perioadei si starea ei.</summary>
 public sealed record TaxCalendarItemDto(string FormCode, string FormName, DateOnly PeriodFrom, DateOnly PeriodTo, DateOnly DueDate, int? ReturnId, byte? Status,
     bool NeedsReview, string? AmountDue);
 
-public sealed record TaxReturnState(int Id, string FormCode, DateOnly PeriodFrom, DateOnly PeriodTo, byte Status, decimal AmountDue, DateOnly? DueDate, byte[] RowVersion);
+/// <summary>Starea dupa un pas al declaratiei; la depunerea cu suma de plata, obligatia creata (pentru ObligatieFiscalaCreata).</summary>
+public sealed record TaxReturnState(int Id, string FormCode, DateOnly PeriodFrom, DateOnly PeriodTo, byte Status, decimal AmountDue, DateOnly? DueDate, byte[] RowVersion,
+    byte Kind = 1, int? ObligationId = null, byte? BudgetKind = null, decimal? ObligationAmount = null, DateOnly? ObligationDueDate = null);
 
 public sealed record TaxFile(string FileName, byte[] Content);
 
@@ -90,6 +98,13 @@ public interface ITaxReturnStore
 
     Task SaveCalendarAsync(int companyId, IReadOnlyList<TaxDeadline> items, CancellationToken ct);
 
+    /// <summary>Rectificativa declaratiei depuse (fin.usp_TaxReturn_CreateCorrective; 51948 daca nu e depusa in vigoare); intoarce Id-ul ei.</summary>
+    Task<int> CreateCorrectiveAsync(int companyId, int id, int userId, CancellationToken ct);
+
+    /// <summary>Valoarea unui rand manual, cu motiv (fin.usp_TaxReturn_SetManualValue; 51945 rand calculat, 51946 fara motiv).</summary>
+    Task SetManualValueAsync(int companyId, int id, byte[] rowVersion, string rowCode, string columnCode, decimal? value, string? reason, int userId,
+        CancellationToken ct);
+
     Task<IReadOnlyList<TaxCalendarItemDto>> CalendarAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
 }
 
@@ -111,7 +126,16 @@ public sealed class TaxReturnService(ITaxReturnStore store, ISaftStore saft, IPr
 {
     public static readonly string[] SupportedForms = ["D300", "D394", "D390", "D406", "D100", "D101"];
 
-    public async Task<TaxReturnCalculation> ComputeAsync(int companyId, string formCode, DateOnly from, DateOnly to, CancellationToken ct)
+    public Task<TaxReturnCalculation> ComputeAsync(int companyId, string formCode, DateOnly from, DateOnly to, CancellationToken ct) =>
+        ComputeAsync(companyId, formCode, from, to, null, ct);
+
+    /// <summary>Valorile manuale ale unei declaratii in lucru (randurile pur declarative, C4.2b), pentru recalcularea ei.</summary>
+    public static IReadOnlyDictionary<(string Row, string Column), decimal>? Manual(TaxReturnDto? taxReturn) =>
+        taxReturn?.Lines.Where(l => l.IsManual && l.ManualValue is not null)
+            .ToDictionary(l => (l.RowCode, l.ColumnCode), l => Money.ParseOptional(l.ManualValue) ?? 0) is { Count: > 0 } manual ? manual : null;
+
+    public async Task<TaxReturnCalculation> ComputeAsync(int companyId, string formCode, DateOnly from, DateOnly to,
+        IReadOnlyDictionary<(string Row, string Column), decimal>? manual, CancellationToken ct)
     {
         if (!SupportedForms.Contains(formCode))
         {
@@ -141,7 +165,14 @@ public sealed class TaxReturnService(ITaxReturnStore store, ISaftStore saft, IPr
             var prorata = Money.ParseOptional(await store.SettingAsync(companyId, VatSettings.ProrataSetting, ct).ConfigureAwait(false));
             var fingerprint = carried == 0 && prorata is null ? hash
                 : unchecked((hash * 31) + decimal.ToInt32(decimal.Remainder(carried * 100, int.MaxValue)) + (prorata is { } p ? decimal.ToInt32(p * 100) * 17 : 0));
-            return new TaxReturnCalculation(D300.Compute(rows, carried, prorata), fingerprint, null, mapping.VersionId);
+            foreach (var m in (manual ?? new Dictionary<(string Row, string Column), decimal>()).OrderBy(m => m.Key.Row, StringComparer.Ordinal)
+                .ThenBy(m => m.Key.Column, StringComparer.Ordinal))
+            {
+                fingerprint = unchecked((fingerprint * 31) + StringComparer.Ordinal.GetHashCode(m.Key.Row + "/" + m.Key.Column)
+                    + decimal.ToInt32(decimal.Remainder(m.Value * 100, int.MaxValue)));
+            }
+
+            return new TaxReturnCalculation(D300.Compute(rows, carried, prorata, manual), fingerprint, null, mapping.VersionId);
         }
 
         var byPartner = await store.VatByPartnerAsync(companyId, from, to, ct).ConfigureAwait(false);
@@ -194,12 +225,20 @@ public sealed class TaxReturnService(ITaxReturnStore store, ISaftStore saft, IPr
         var marked = await store.MarkReviewAsync(companyId, from, to, reopened, ct).ConfigureAwait(false);
         if (reopened)
         {
+            // C4 5.1: fiecare declaratie depusa a lunii redeschise anunta Contabilul sef (DeclaratieDeVerificat).
+            foreach (var r in marked)
+            {
+                await outbox.EnqueueAsync(new Contracts.Declarations.DeclaratieDeVerificat(r.Id, r.FormCode, r.From, r.To,
+                    $"Luna {from:MM.yyyy} a fost redeschisă după depunere.") { CompanyId = companyId }, ct).ConfigureAwait(false);
+            }
+
             return;
         }
 
         foreach (var r in marked.Where(m => SupportedForms.Contains(m.FormCode)))
         {
-            var calculation = await ComputeAsync(companyId, r.FormCode, r.From, r.To, ct).ConfigureAwait(false);
+            var submitted = await store.GetAsync(companyId, r.Id, ct).ConfigureAwait(false);
+            var calculation = await ComputeAsync(companyId, r.FormCode, r.From, r.To, Manual(submitted), ct).ConfigureAwait(false);
             if (calculation.Hash == r.Hash)
             {
                 await store.ClearReviewAsync(companyId, r.Id, ct).ConfigureAwait(false);
@@ -207,14 +246,26 @@ public sealed class TaxReturnService(ITaxReturnStore store, ISaftStore saft, IPr
         }
     }
 
-    public Task PublishSubmittedAsync(int companyId, TaxReturnState state, string registrationNumber, CancellationToken ct)
+    public async Task PublishSubmittedAsync(int companyId, TaxReturnState state, string registrationNumber, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return outbox.EnqueueAsync(new Contracts.Declarations.DeclaratieDepusa(state.Id, state.FormCode, state.PeriodFrom, state.PeriodTo, registrationNumber,
+        await outbox.EnqueueAsync(new Contracts.Declarations.DeclaratieDepusa(state.Id, state.FormCode, state.PeriodFrom, state.PeriodTo, registrationNumber,
             state.AmountDue, state.DueDate)
         {
             CompanyId = companyId,
-        }, ct);
+        }, ct).ConfigureAwait(false);
+        if (state is { ObligationId: { } obligation, BudgetKind: { } budget, ObligationAmount: { } amount, ObligationDueDate: { } due })
+        {
+            await outbox.EnqueueAsync(new Contracts.Declarations.ObligatieFiscalaCreata(obligation, state.Id, state.FormCode, state.PeriodFrom, budget, amount, due,
+                registrationNumber) { CompanyId = companyId }, ct).ConfigureAwait(false);
+        }
+    }
+
+    public Task PublishGeneratedAsync(int companyId, TaxReturnDto taxReturn, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(taxReturn);
+        return outbox.EnqueueAsync(new Contracts.Declarations.DeclaratieGenerata(taxReturn.Id, taxReturn.FormCode, taxReturn.PeriodFrom, taxReturn.PeriodTo,
+            taxReturn.Kind, taxReturn.DueDate) { CompanyId = companyId }, ct);
     }
 }
 
@@ -301,12 +352,62 @@ internal sealed class ExplainTaxDifferenceValidator : AbstractValidator<ExplainT
     public ExplainTaxDifferenceValidator() => RuleFor(x => x.Explanation).NotEmpty().WithMessage("Scrieți explicația diferenței.").MaximumLength(1000);
 }
 
+/// <summary>
+/// Valoarea unui rand pur declarativ (C4 regula 5, decizia 4; C4.2b): regularizarile cerute de lege, soldul reportat. Randurile calculate nu se
+/// editeaza (51945); valoarea cere motiv (51946); fara valoare, randul revine la propunerea calculata. Declaratia se recalculeaza (Ciorna).
+/// </summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.TaxPrepare)]
+[Audited("Fin.Tax.ManualRow")]
+public sealed record SetTaxReturnManualValue(int Id, byte[] RowVersion, string RowCode, string ColumnCode, string? Value, string? Reason) : ICommand<byte[]>;
+
+internal sealed class SetTaxReturnManualValueValidator : AbstractValidator<SetTaxReturnManualValue>
+{
+    public SetTaxReturnManualValueValidator()
+    {
+        RuleFor(x => x.Value).Must(v => string.IsNullOrWhiteSpace(v) || Money.TryParse(v, out _))
+            .WithMessage("Valoarea are cel mult două zecimale.");
+        RuleFor(x => x.Reason).NotEmpty().When(x => !string.IsNullOrWhiteSpace(x.Value)).WithMessage("Scrieți motivul valorii introduse manual.")
+            .MaximumLength(500);
+    }
+}
+
+/// <summary>
+/// Rectificativa unei declaratii depuse (C4 4.5, regula 6; C4.2b): Kind 2, legata de cea corectata, recalculata din datele de acum, cu
+/// diferentele fata de cea depusa. La depunere, declaratia corectata devine Inlocuita.
+/// </summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.TaxSubmit)]
+[Audited("Fin.Tax.Corrective")]
+public sealed record CreateCorrectiveTaxReturn(int Id) : ICommand<int>;
+
 internal sealed class TaxReturnHandlers(TaxReturnService service, ITaxReturnStore store, IAccountingPeriodStore periods, ICurrentContext context, IAuditScope audit) :
     IQueryHandler<GetTaxReturn, TaxReturnDto>, IQueryHandler<FindTaxReturn, int?>, IQueryHandler<GetTaxCalendar, IReadOnlyList<TaxCalendarItemDto>>, IQueryHandler<DownloadTaxReturnFile, Settlement.DownloadedFile>,
     ICommandHandler<GenerateTaxCalendar, int>, ICommandHandler<CalculateTaxReturn, int>, ICommandHandler<VerifyTaxReturn, byte[]>,
     ICommandHandler<GenerateTaxReturn, byte[]>, ICommandHandler<SubmitTaxReturn, byte[]>,
-    ICommandHandler<ImportPrecompletedVat, IReadOnlyList<TaxComparisonDto>>, ICommandHandler<ExplainTaxDifference, bool>
+    ICommandHandler<ImportPrecompletedVat, IReadOnlyList<TaxComparisonDto>>, ICommandHandler<ExplainTaxDifference, bool>,
+    ICommandHandler<SetTaxReturnManualValue, byte[]>, ICommandHandler<CreateCorrectiveTaxReturn, int>
 {
+    public async Task<byte[]> Handle(SetTaxReturnManualValue request, CancellationToken cancellationToken)
+    {
+        var value = string.IsNullOrWhiteSpace(request.Value) ? (decimal?)null : Money.ParseOptional(request.Value);
+        await store.SetManualValueAsync(context.CompanyId, request.Id, request.RowVersion, request.RowCode, request.ColumnCode, value, request.Reason?.Trim(),
+            context.UserId, cancellationToken).ConfigureAwait(false);
+        var current = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw NotFound();
+        await RecalculateAsync(current.FormCode, current.PeriodFrom, current.PeriodTo, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Fin.TaxReturn", request.Id, new { request.RowCode, request.ColumnCode, Value = value, request.Reason });
+        return (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false))!.RowVersion;
+    }
+
+    public async Task<int> Handle(CreateCorrectiveTaxReturn request, CancellationToken cancellationToken)
+    {
+        var id = await store.CreateCorrectiveAsync(context.CompanyId, request.Id, context.UserId, cancellationToken).ConfigureAwait(false);
+        var corrective = await store.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false) ?? throw NotFound();
+        await RecalculateAsync(corrective.FormCode, corrective.PeriodFrom, corrective.PeriodTo, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Fin.TaxReturn", id, new { CorrectsReturnId = request.Id });
+        return id;
+    }
+
     public async Task<IReadOnlyList<TaxComparisonDto>> Handle(ImportPrecompletedVat request, CancellationToken cancellationToken)
     {
         var current = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw NotFound();
@@ -355,12 +456,25 @@ internal sealed class TaxReturnHandlers(TaxReturnService service, ITaxReturnStor
 
     public async Task<int> Handle(CalculateTaxReturn request, CancellationToken cancellationToken)
     {
-        var calculation = await service.ComputeAsync(context.CompanyId, request.FormCode, request.PeriodFrom, request.PeriodTo, cancellationToken)
-            .ConfigureAwait(false);
+        var (id, computation) = await RecalculateAsync(request.FormCode, request.PeriodFrom, request.PeriodTo, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Fin.TaxReturn", id, new { request.FormCode, request.PeriodFrom, computation.AmountDue, computation.AmountRefundable });
+        return id;
+    }
+
+    /// <summary>
+    /// Calculul declaratiei in lucru a perioadei (initiala sau rectificativa, C4.2b), cu valorile manuale ale randurilor declarative, apoi
+    /// comparatia cu P300 refacuta. Fara declaratie in lucru, o perioada depusa cere rectificativa (51947).
+    /// </summary>
+    private async Task<(int Id, TaxComputation Computation)> RecalculateAsync(string formCode, DateOnly periodFrom, DateOnly periodTo, CancellationToken cancellationToken)
+    {
+        var existing = await store.FindAsync(context.CompanyId, formCode, periodFrom, cancellationToken).ConfigureAwait(false) is { } existingId
+            ? await store.GetAsync(context.CompanyId, existingId, cancellationToken).ConfigureAwait(false) : null;
+        var manual = existing is { Status: < 4 } ? TaxReturnService.Manual(existing) : null;
+        var calculation = await service.ComputeAsync(context.CompanyId, formCode, periodFrom, periodTo, manual, cancellationToken).ConfigureAwait(false);
         var (computation, hash) = (calculation.Computation, calculation.Hash);
-        var due = (await store.CalendarAsync(context.CompanyId, request.PeriodTo, request.PeriodTo.AddYears(1), cancellationToken).ConfigureAwait(false))
-            .FirstOrDefault(c => c.FormCode == request.FormCode && c.PeriodFrom == request.PeriodFrom)?.DueDate;
-        var id = await store.SaveAsync(context.CompanyId, request.FormCode, request.PeriodFrom, request.PeriodTo, due, computation, hash, context.UserId,
+        var due = (await store.CalendarAsync(context.CompanyId, periodTo, periodTo.AddYears(1), cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(c => c.FormCode == formCode && c.PeriodFrom == periodFrom)?.DueDate;
+        var id = await store.SaveAsync(context.CompanyId, formCode, periodFrom, periodTo, due, computation, hash, context.UserId,
             calculation.FormVersionId, cancellationToken).ConfigureAwait(false);
         if (calculation.PartnerLines is { } partnerLines)
         {
@@ -376,8 +490,7 @@ internal sealed class TaxReturnHandlers(TaxReturnService service, ITaxReturnStor
                 .ToList(), false, context.UserId, cancellationToken).ConfigureAwait(false);
         }
 
-        audit.Describe("Fin.TaxReturn", id, new { request.FormCode, request.PeriodFrom, computation.AmountDue, computation.AmountRefundable });
-        return id;
+        return (id, computation);
     }
 
     public async Task<byte[]> Handle(VerifyTaxReturn request, CancellationToken cancellationToken) =>
@@ -387,10 +500,12 @@ internal sealed class TaxReturnHandlers(TaxReturnService service, ITaxReturnStor
     public async Task<byte[]> Handle(GenerateTaxReturn request, CancellationToken cancellationToken)
     {
         var current = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw NotFound();
-        var hash = (await service.ComputeAsync(context.CompanyId, current.FormCode, current.PeriodFrom, current.PeriodTo, cancellationToken).ConfigureAwait(false)).Hash;
+        var hash = (await service.ComputeAsync(context.CompanyId, current.FormCode, current.PeriodFrom, current.PeriodTo, TaxReturnService.Manual(current),
+            cancellationToken).ConfigureAwait(false)).Hash;
         var state = await store.TransitionAsync(context.CompanyId, request.Id, request.RowVersion, "Generate", hash, null, context.UserId, cancellationToken)
             .ConfigureAwait(false);
         var fileName = await service.WriteFileAsync(context.CompanyId, current, context.UserId, cancellationToken).ConfigureAwait(false);
+        await service.PublishGeneratedAsync(context.CompanyId, current, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.TaxReturn", request.Id, new { FileName = fileName });
         return state.RowVersion;
     }

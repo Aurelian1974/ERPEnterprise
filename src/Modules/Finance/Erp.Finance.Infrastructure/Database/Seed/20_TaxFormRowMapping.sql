@@ -1,6 +1,6 @@
 -- Versiunile formularelor si maparea randurilor D300 (02.02, C4 3.2; MIG-06), livrate cu produsul. Numerele de rand si spatiul de nume se
 -- confirma pe XSD-ul ANAF al versiunii (RAMAS 4); o versiune noua a formularului vine ca rand nou aici, cu ValidTo pe cea veche.
--- OperationTypeCode: tipul de operatiune al registrului sau un rand calculat (TOTAL, CARRIED, PRORATA); Column: coloana randului calculat;
+-- OperationTypeCode: tipul de operatiune al registrului sau un rand calculat (TOTAL, CARRIED, PRORATA, ADJUST); Column: coloana randului calculat;
 -- FormField: 1 baza (R{rand}_1), 2 taxa (R{rand}_2).
 SET NOCOUNT ON;
 
@@ -24,8 +24,10 @@ INSERT INTO @Rows VALUES
 
 DECLARE @Source TABLE (OperationTypeCode varchar(30), RowCode varchar(10), [Column] varchar(20), FormField tinyint);
 INSERT INTO @Source SELECT OperationTypeCode, RowCode, 'BASE', 1 FROM @Rows UNION ALL SELECT OperationTypeCode, RowCode, 'VAT', 2 FROM @Rows;
--- Randurile calculate: totalurile, ajustarea dupa pro-rata, soldul de rambursat reportat din decontul anterior, de plata si de rambursat.
+-- Randurile calculate: totalurile, ajustarea dupa pro-rata, soldul de rambursat reportat din decontul anterior, de plata si de rambursat;
+-- regularizarile introduse manual, cu motiv (ADJUST, C4.2b), pe randurile regularizarilor.
 INSERT INTO @Source VALUES
+    ('ADJUST', '16', 'COLLECTED', 2), ('ADJUST', '29', 'DEDUCTIBLE', 2),
     ('TOTAL', '17', 'COLLECTED', 2), ('TOTAL', '31', 'DEDUCTIBLE', 2), ('PRORATA', '32', 'VAT', 2), ('CARRIED', '42', 'VAT', 2),
     ('TOTAL', '40', 'DUE', 2), ('TOTAL', '41', 'REFUND', 2);
 

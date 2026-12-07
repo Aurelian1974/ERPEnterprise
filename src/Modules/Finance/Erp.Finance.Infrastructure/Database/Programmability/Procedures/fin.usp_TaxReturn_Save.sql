@@ -15,15 +15,17 @@ BEGIN
     -- Calculul unei declaratii (C4 4.1 pasul 1): ciorna initiala a perioadei, creata sau recalculata. Randurile calculate se rescriu (decizia 4),
     -- valorile manuale ale randurilor manuale raman; amprenta datelor si sumele se actualizeaza; declaratia depusa nu se mai recalculeaza (51947),
     -- versiunea formularului dupa care s-a calculat (C4.3b) se retine; fara sold de rambursat, optiunea de rambursare se sterge;
-    -- iar recalcularea readuce o declaratie verificata sau generata in Ciorna. Intoarce Id-ul.
+    -- iar recalcularea readuce o declaratie verificata sau generata in Ciorna. Se recalculeaza declaratia in lucru a perioadei (initiala sau
+    -- rectificativa, C4.2b); fara ea, o perioada cu declaratie depusa cere rectificativa (51947), altfel se creeaza initiala. Intoarce Id-ul.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     BEGIN TRANSACTION;
     DECLARE @Id int, @Status tinyint;
     SELECT @Id = Id, @Status = Status FROM fin.TaxReturn WITH (UPDLOCK, HOLDLOCK)
-    WHERE CompanyId = @CompanyId AND FormCode = @FormCode AND PeriodFrom = @PeriodFrom AND Kind = 1 AND Status <> 5;
-    IF @Status = 4
+    WHERE CompanyId = @CompanyId AND FormCode = @FormCode AND PeriodFrom = @PeriodFrom AND Status < 4;
+    IF @Id IS NULL AND EXISTS (SELECT 1 FROM fin.TaxReturn WITH (UPDLOCK, HOLDLOCK)
+                               WHERE CompanyId = @CompanyId AND FormCode = @FormCode AND PeriodFrom = @PeriodFrom AND Status >= 4)
         THROW 51947, N'Declarația e depusă; o corecție se face prin rectificativă.', 1;
 
     IF @Id IS NULL

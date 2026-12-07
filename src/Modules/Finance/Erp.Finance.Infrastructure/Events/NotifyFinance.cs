@@ -1,6 +1,7 @@
 using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounting;
+using Erp.Finance.Contracts.Declarations;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Contracts.Planning;
 
@@ -74,5 +75,37 @@ public sealed class NotifyCashDayLeftOpen(INotificationService notifications) : 
             $"cash-open:{evt.TreasuryAccountId}:{evt.Day:yyyyMMdd}");
         await notifications.NotifyRoleAsync(evt.CompanyId, FinanceNotificationRoles.Cashier, notification, ct).ConfigureAwait(false);
         await notifications.NotifyRoleAsync(evt.CompanyId, FinanceNotificationRoles.Accountant, notification, ct).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
+/// Fisierul unei declaratii a fost generat (DeclaratieGenerata, C4 5.1): Contabilul sef (Administratorul, fara Contabil sef activ) e anuntat ca
+/// declaratia e gata de semnat si depus, cu termenul; o data pe declaratie generata.
+/// </summary>
+public sealed class NotifyTaxReturnGenerated(INotificationService notifications) : IIntegrationEventHandler<DeclaratieGenerata>
+{
+    public Task HandleAsync(DeclaratieGenerata evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        var kind = evt.Kind == 2 ? "rectificativă " : string.Empty;
+        var body = string.Create(CultureInfo.InvariantCulture, $"{evt.FormCode} {kind}pentru {evt.PeriodFrom:dd.MM.yyyy}–{evt.PeriodTo:dd.MM.yyyy} e generată; semnați-o și depuneți-o")
+            + (evt.DueDate is { } due ? string.Create(CultureInfo.InvariantCulture, $" până la {due:dd.MM.yyyy}.") : ".");
+        var notification = new NotificationDto("Fin.TaxReturnGenerated", $"Declarația {evt.FormCode} e generată", body, "/finante/declaratii/calendar", "TaxReturn",
+            evt.ReturnId, $"tax-generated:{evt.EventId}");
+        return notifications.NotifyRoleOrFallbackAsync(evt.CompanyId, FinanceNotificationRoles.ChiefAccountant, FinanceNotificationRoles.Administrator, notification, ct);
+    }
+}
+
+/// <summary>Luna unei declaratii depuse s-a redeschis (DeclaratieDeVerificat, C4 4.5, 5.1): Contabilul sef verifica, dupa reinchidere, daca e nevoie de rectificativa.</summary>
+public sealed class NotifyTaxReturnReview(INotificationService notifications) : IIntegrationEventHandler<DeclaratieDeVerificat>
+{
+    public Task HandleAsync(DeclaratieDeVerificat evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        var body = string.Create(CultureInfo.InvariantCulture, $"{evt.FormCode} pentru {evt.PeriodFrom:dd.MM.yyyy}–{evt.PeriodTo:dd.MM.yyyy}: {evt.Reason} ")
+            + "După reînchidere, declarația se recalculează; dacă cifrele s-au schimbat, creați rectificativa.";
+        var notification = new NotificationDto("Fin.TaxReturnReview", $"Declarația {evt.FormCode} e de verificat", body, "/finante/declaratii/calendar", "TaxReturn",
+            evt.ReturnId, $"tax-review:{evt.EventId}");
+        return notifications.NotifyRoleOrFallbackAsync(evt.CompanyId, FinanceNotificationRoles.ChiefAccountant, FinanceNotificationRoles.Administrator, notification, ct);
     }
 }
