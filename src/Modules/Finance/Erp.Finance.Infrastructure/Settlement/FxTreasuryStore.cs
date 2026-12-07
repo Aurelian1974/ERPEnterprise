@@ -34,11 +34,11 @@ public sealed class FxTreasuryStore(IDbSession session) : IFxTreasuryStore
 
     private static List<FxDifferenceMade> Map(IEnumerable<FxRow> rows) =>
         rows.Select(x => new FxDifferenceMade(x.Id, DateOnly.FromDateTime(x.DifferenceDate), x.Source, x.AllocationId, x.PartnerId, (PartnerRole?)x.Role, x.OpenItemId,
-            x.CurrencyCode.Trim(), x.ForeignAmount, x.DifferenceRon, x.IsIndexed, x.GlAccountCode, x.IsReversal)).ToList();
+            x.CurrencyCode.Trim(), x.ForeignAmount, x.DifferenceRon, x.IsIndexed, x.GlAccountCode, x.IsReversal, x.CounterGlAccountCode)).ToList();
 
     private CommandDefinition Command(string name, object parameters, CancellationToken ct) =>
         new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record FxRow(long Id, DateTime DifferenceDate, byte Source, long? AllocationId, int? PartnerId, byte? Role, long? OpenItemId, string CurrencyCode,
-        decimal ForeignAmount, decimal DifferenceRon, bool IsIndexed, string GlAccountCode, bool IsReversal);
+        decimal ForeignAmount, decimal DifferenceRon, bool IsIndexed, string GlAccountCode, bool IsReversal, string? CounterGlAccountCode);
 }

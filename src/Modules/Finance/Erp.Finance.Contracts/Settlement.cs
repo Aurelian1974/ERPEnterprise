@@ -123,7 +123,11 @@ public sealed record PenalitatiCalculate(int PenaltyCalculationId, string Number
 /// DifferenceRon pozitiv = castig (765 / 768), negativ = pierdere (665 / 668). Consumatori: partea contabila, Raportare.
 /// </summary>
 public sealed record DiferentaCursInregistrata(long FxDifferenceId, byte Source, DateOnly DifferenceDate, int? PartnerId, PartnerRole? Role, long? OpenItemId,
-    long? AllocationId, string CurrencyCode, decimal ForeignAmount, decimal DifferenceRon, bool IsIndexed, string GlAccountCode, bool IsReversal) : IntegrationEvent;
+    long? AllocationId, string CurrencyCode, decimal ForeignAmount, decimal DifferenceRon, bool IsIndexed, string GlAccountCode, bool IsReversal) : IntegrationEvent
+{
+    /// <summary>Contrapartida diferentei fara partener: contul de virament intern la schimbul valutar (Source 2), contul de trezorerie la iesire (Source 3).</summary>
+    public string? CounterGlAccountCode { get; init; }
+}
 
 /// <summary>Totalul unei reevaluari pe cont de diferenta (765 / 665), contul elementului reevaluat (4111, 401...) si moneda (F4 5.1).</summary>
 public sealed record ReevaluareTotal(string GlAccountCode, string? CounterGlAccountCode, string CurrencyCode, decimal DifferenceRon, int? PartnerId = null,

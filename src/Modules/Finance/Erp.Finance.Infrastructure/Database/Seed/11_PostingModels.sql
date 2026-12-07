@@ -128,3 +128,17 @@ JOIN @New AS n ON n.EventType = l.EventType
 JOIN fin.PostingModel AS pm ON pm.EventType = l.EventType
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = l.Priority
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = l.DefaultCode;
+
+-- Diferentele de curs fara partener (schimb valutar, iesire din cont in valuta; F4 3.4, 3.5) au varianta lor, adaugata si modelelor deja instalate:
+-- debit / credit pe conturile din eveniment (contrapartida si 765 / 665).
+DECLARE @NoPartner TABLE (VariantId int);
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+OUTPUT inserted.Id INTO @NoPartner (VariantId)
+SELECT pm.Id, 50, N'Fără partener', N'NoPartner', NULL, '20000101', 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'DiferentaCursInregistrata' AND NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 50);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT n.VariantId, l.LineNumber, l.Component, l.Side, 'EventAccount', NULL, 60, N'Diferență de curs {DocumentNumber}'
+FROM @NoPartner AS n
+CROSS JOIN (VALUES (1, 'Debit', 1), (2, 'Credit', 2)) AS l (LineNumber, Component, Side);

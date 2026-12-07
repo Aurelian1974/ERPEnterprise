@@ -66,7 +66,7 @@ public static class PostingAdapters
         ArgumentNullException.ThrowIfNull(e);
         if (e.PartnerId is null || e.Role is null)
         {
-            return null;
+            return FxDifferenceWithoutPartner(e);
         }
 
         var gain = e.GlAccountCode.StartsWith('7');
@@ -177,6 +177,28 @@ public static class PostingAdapters
 
     private static AccountingComponent Event(string component, decimal amountRon, string account, int? partnerId) =>
         new(component, amountRon, amountRon) { GlAccountOverride = account, PartnerId = partnerId };
+
+    /// <summary>
+    /// Diferenta de curs fara partener (F4 3.4, 3.5): la schimbul valutar regularizeaza contul de virament intern (581), la iesirea din cont in valuta
+    /// contul de trezorerie. Castig: debit contrapartida, credit 765; pierdere: debit 665, credit contrapartida. Stornarea vine cu suma negata.
+    /// Fara contrapartida in eveniment (evenimente vechi) nu produce nota.
+    /// </summary>
+    private static PostingRequest? FxDifferenceWithoutPartner(DiferentaCursInregistrata e)
+    {
+        if (e.Source is not (2 or 3) || string.IsNullOrEmpty(e.CounterGlAccountCode) || e.DifferenceRon == 0)
+        {
+            return null;
+        }
+
+        var amount = Math.Abs(e.DifferenceRon) * (e.IsReversal ? -1 : 1);
+        var gain = e.DifferenceRon > 0;
+        var payload = new AccountingPayload("Finance.FxDifference", $"DC {e.FxDifferenceId}", e.DifferenceDate, e.DifferenceDate, "RON", 1m, ["NoPartner"],
+            [Event(gain ? "Debit" : "Credit", amount, e.CounterGlAccountCode, null), Event(gain ? "Credit" : "Debit", amount, PostableFxAccount(e.GlAccountCode), null)])
+        {
+            DocumentId = e.FxDifferenceId, IsReversal = e.IsReversal,
+        };
+        return Request(e.EventId, nameof(DiferentaCursInregistrata), e.CompanyId, payload);
+    }
 
     /// <summary>Compensarea (F3 3.5): datoria stinsa (401 debit) si creanta stinsa (4111 credit), fiecare pe partenerul ei.</summary>
     public static PostingRequest Compensation(CompensareValidata e)

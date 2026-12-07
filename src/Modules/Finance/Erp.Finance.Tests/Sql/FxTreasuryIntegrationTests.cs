@@ -50,6 +50,9 @@ public sealed class FxTreasuryIntegrationTests : BankTestBase, IClassFixture<Fin
         Assert.Equal((-50m, "665", 5020m, 4970m), await Query<(decimal, string, decimal, decimal)>(
             "SELECT DifferenceRon, GlAccountCode, CarryingAmountRon, SettlementAmountRon FROM fin.FxDifference WHERE CompanyId = @Company AND Source = 2",
             new { Company = company }));
+        // 1.17: evenimentul poarta contrapartida (581, virament intern), ca nota sa regularizeze contul.
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE CompanyId = @Company AND EventType LIKE '%DiferentaCursInregistrata' AND Payload LIKE @Like",
+            new { Company = company, Like = "%\"source\":2,%\"counterGlAccountCode\":\"581\"%" }));
 
         // A10: contul in euro valoreaza 4.970 lei; dupa reevaluarea lunii la 5,00 valoreaza exact 1.000 × 5,00.
         var before = Assert.Single(await Send(new GetTreasuryFxValues(monthEnd, eur), companyId: company));

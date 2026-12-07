@@ -66,6 +66,12 @@ BEGIN
     END;
 
     SELECT x.Id, x.DifferenceDate, x.Source, x.AllocationId, x.PartnerId, x.Role, x.OpenItemId, x.CurrencyCode, x.ForeignAmount, x.DifferenceRon, x.IsIndexed,
-        x.GlAccountCode, x.IsReversal
+        x.GlAccountCode, x.IsReversal,
+        CASE x.Source
+            WHEN 2 THEN (SELECT t.CounterGlAccountCode FROM fin.BankStatementLinePart AS p JOIN fin.TreasuryOperationType AS t ON t.Id = p.TreasuryOperationTypeId
+                         WHERE p.Id = x.BankStatementLinePartId)
+            WHEN 3 THEN (SELECT a.GlAccountCode FROM fin.BankStatementLinePart AS p JOIN fin.BankStatementLine AS l ON l.Id = p.BankStatementLineId
+                         JOIN fin.TreasuryAccount AS a ON a.Id = l.TreasuryAccountId WHERE p.Id = x.BankStatementLinePartId)
+        END AS CounterGlAccountCode
     FROM fin.FxDifference AS x JOIN @FxOut AS f ON f.Id = x.Id;
 END;

@@ -208,6 +208,30 @@ public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Null(PostingAdapters.TreasuryReversal(new DocumentTrezorerieStornat(1, 2, Day) { CompanyId = Database.CompanyId }));
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C2-3.1")]
+    public async Task Exchange_and_outflow_differences_without_a_partner_post_against_their_counter_account()
+    {
+        var center = await CostCenter();
+        await Setting(PostingService.DefaultCostCenterSetting, center.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var id = Interlocked.Increment(ref sequence);
+
+        // Schimb valutar cu pierdere de 50: 665 (analiticul 6651) = 581; castig la iesirea din cont: contul de trezorerie = 765 (7651).
+        var loss = await Post(PostingAdapters.FxDifference(Difference(id, 2, -50m, "665", "581"))!);
+        Assert.True(loss.Posted, loss.Details);
+        Assert.Equal([("6651", (byte)1, 50m, (int?)null, (int?)center), ("581", (byte)2, 50m, null, null)], await Lines(loss.EntryId!.Value));
+        var gain = await Post(PostingAdapters.FxDifference(Difference(id + 1, 3, 30m, "765", "5311"))!);
+        Assert.Equal([("5311", (byte)1, 30m, (int?)null, (int?)null), ("7651", (byte)2, 30m, null, center)], await Lines(gain.EntryId!.Value));
+
+        // Stornarea (desfacerea validarii liniei) vine cu suma negata, pe aceleasi conturi; fara contrapartida in eveniment nu se produce nota.
+        var undone = await Post(PostingAdapters.FxDifference(Difference(id + 2, 2, -50m, "665", "581") with { IsReversal = true })!);
+        Assert.True(undone.Posted, undone.Details);
+        Assert.Null(PostingAdapters.FxDifference(Difference(id + 3, 2, -50m, "665", null)));
+    }
+
+    private DiferentaCursInregistrata Difference(long id, byte source, decimal difference, string account, string? counter) =>
+        new(id, source, Day, null, null, null, null, "EUR", 1000m, difference, false, account, false) { CompanyId = Database.CompanyId, CounterGlAccountCode = counter };
+
     private EfectComercialModificat Paper(int id, byte direction, byte status, decimal amount, int partner) =>
         new(id, direction, 1, status, amount, partner, new DateOnly(2026, 11, 13)) { CompanyId = Database.CompanyId, AmountRon = amount };
 

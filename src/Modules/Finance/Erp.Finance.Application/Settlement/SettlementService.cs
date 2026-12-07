@@ -86,7 +86,8 @@ public sealed record FxLockedItem(FxItem Item, int PartnerId, DateOnly DocumentD
 
 /// <summary>O diferenta de curs scrisa (sau inversata, IsReversal), pentru DiferentaCursInregistrata (F4 5.1).</summary>
 public sealed record FxDifferenceMade(long Id, DateOnly DifferenceDate, byte Source, long? AllocationId, int? PartnerId, PartnerRole? Role, long? OpenItemId,
-    string CurrencyCode, decimal ForeignAmount, decimal DifferenceRon, bool IsIndexed, string GlAccountCode, bool IsReversal);
+    string CurrencyCode, decimal ForeignAmount, decimal DifferenceRon, bool IsIndexed, string GlAccountCode, bool IsReversal,
+    string? CounterGlAccountCode = null);
 
 public sealed record AllocationMade(long AllocationId, int PartnerId, PartnerRole Role, AllocatedOpenItem Debit, AllocatedOpenItem Credit, decimal Amount,
     decimal AmountRonDebit, decimal AmountRonCredit, DateOnly AllocationDate, AllocationSource Source)
@@ -245,7 +246,8 @@ internal static class SettlementEvents
         foreach (var x in outcome.FxDifferences)
         {
             await outbox.EnqueueAsync(new DiferentaCursInregistrata(x.Id, x.Source, x.DifferenceDate, x.PartnerId, x.Role, x.OpenItemId, x.AllocationId,
-                x.CurrencyCode, x.ForeignAmount, x.DifferenceRon, x.IsIndexed, x.GlAccountCode, x.IsReversal), ct).ConfigureAwait(false);
+                x.CurrencyCode, x.ForeignAmount, x.DifferenceRon, x.IsIndexed, x.GlAccountCode, x.IsReversal) { CounterGlAccountCode = x.CounterGlAccountCode }, ct)
+                .ConfigureAwait(false);
         }
     }
 }
