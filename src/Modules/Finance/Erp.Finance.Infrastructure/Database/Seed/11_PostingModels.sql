@@ -142,3 +142,12 @@ INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, Side, Accoun
 SELECT n.VariantId, l.LineNumber, l.Component, l.Side, 'EventAccount', NULL, 60, N'Diferență de curs {DocumentNumber}'
 FROM @NoPartner AS n
 CROSS JOIN (VALUES (1, 'Debit', 1), (2, 'Credit', 2)) AS l (LineNumber, Component, Side);
+
+-- Facturile de furnizor platite de angajat prin decont (F1 4.4): 401 pe furnizor = 542; linia se adauga si modelelor deja instalate.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, 4, 'SupplierPaid', 1, 'PartnerPayable', a.Id, 1, N'Decont {DocumentNumber}'
+FROM fin.PostingModel AS pm
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = (SELECT Id FROM fin.ChartOfAccounts WHERE Kind = 1) AND a.Code = N'401'
+WHERE pm.EventType = 'DecontCheltuieliValidat'
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'SupplierPaid');

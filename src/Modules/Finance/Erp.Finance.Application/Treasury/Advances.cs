@@ -76,6 +76,9 @@ public interface IAdvanceStore
 
     Task<int> GetOperationTypeIdAsync(string code, CancellationToken ct);
 
+    /// <summary>Furnizorii facturilor din Achizitii indicate pe liniile decontului (dupa partida facturii).</summary>
+    Task<IReadOnlyDictionary<int, int>> SupplierPartnersAsync(int companyId, IReadOnlyCollection<int> invoiceIds, CancellationToken ct);
+
     Task<FinanceSaved> SaveReportAsync(ExpenseReportRecord report, int userId, CancellationToken ct);
 
     Task<ExpenseReportDetailDto?> GetReportAsync(int companyId, int id, CancellationToken ct);
@@ -393,9 +396,15 @@ internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraf
         }
 
         var taxable = report.Lines.Sum(l => Money.ParseOptional(l.TaxableAmount) ?? 0);
+        var invoiceIds = report.Lines.Where(l => l.SupplierInvoiceId is not null).Select(l => l.SupplierInvoiceId!.Value).Distinct().ToList();
+        var suppliers = invoiceIds.Count == 0 ? new Dictionary<int, int>()
+            : await store.SupplierPartnersAsync(context.CompanyId, invoiceIds, cancellationToken).ConfigureAwait(false);
         await outbox.EnqueueAsync(new DecontCheltuieliValidat(report.Id, report.EmployeeId, report.CashAdvanceId, Money.ParseOptional(report.TotalJustified) ?? 0,
             step.Difference, taxable, report.Lines.Select(l => new DecontLinie(l.ExpenseTypeCode, Money.ParseOptional(l.Amount) ?? 0,
-                Money.ParseOptional(l.VatAmount) ?? 0, l.SupplierInvoiceId)).ToList()) { CompanyId = context.CompanyId }, cancellationToken).ConfigureAwait(false);
+                Money.ParseOptional(l.VatAmount) ?? 0, l.SupplierInvoiceId)
+            {
+                SupplierPartnerId = l.SupplierInvoiceId is { } invoice && suppliers.TryGetValue(invoice, out var partner) ? partner : null,
+            }).ToList()) { CompanyId = context.CompanyId }, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.ExpenseReport", report.Id, new { Number = number, step.Difference, SettlementCashDocumentId = settlementId });
         return new ExpenseReportValidatedDto(report.Id, number, Money.Format(step.Difference), settlementId, step.RowVersion);
     }

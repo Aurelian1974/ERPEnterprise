@@ -7,7 +7,7 @@ namespace Erp.Finance.Application.Accounting;
 /// <summary>
 /// Adaptoarele evenimentelor Finantelor (F1–F4) la contractul de contare (C2 3.1, decizia din C2.2): F1–F4 nu poarta bloc de contare, iar
 /// adaptorul traduce evenimentul in componente. Facturile modulelor externe pot trimite blocul (IAccountable); lipsa lui, se conteaza pe
-/// totaluri. Intoarce null pentru evenimentele care nu produc nota (diferentele de curs fara partener, amanate in RAMAS-DE-FACUT).
+/// totaluri. Intoarce null pentru evenimentele care nu produc nota (diferenta de curs fara contrapartida, depunerea efectului).
 /// </summary>
 public static class PostingAdapters
 {
@@ -214,15 +214,22 @@ public static class PostingAdapters
 
     /// <summary>
     /// Decontul de cheltuieli (F1 3.6): cheltuiala pe tipul ei (net), TVA deductibila, totalul pe 542 al angajatului. Liniile platite pe o factura
-    /// de furnizor (contata la Achizitii) nu intra aici; stingerea datoriei fata de furnizor e in RAMAS-DE-FACUT.
+    /// de furnizor (contata la Achizitii) sting datoria fata de furnizor: 401 (pe furnizor) = 542, cu suma lor in totalul de pe 542.
     /// </summary>
     public static PostingRequest ExpenseReport(DecontCheltuieliValidat e, DateOnly accountingDate)
     {
         ArgumentNullException.ThrowIfNull(e);
-        var lines = e.Lines.Where(l => l.SupplierInvoiceId is null).ToList();
+        var lines = e.Lines.ToList();
         var components = new List<AccountingComponent>();
         foreach (var l in lines)
         {
+            if (l.SupplierInvoiceId is not null)
+            {
+                // Factura de furnizor platita de angajat: datoria (401, pe furnizor) se stinge pe 542; cheltuiala si TVA vin din factura (Achizitii).
+                components.Add(new AccountingComponent("SupplierPaid", l.Amount, l.Amount) { PartnerId = l.SupplierPartnerId });
+                continue;
+            }
+
             components.Add(new AccountingComponent("Net", l.Amount - l.VatAmount, l.Amount - l.VatAmount) { ExpenseTypeCode = l.ExpenseTypeCode });
             if (l.VatAmount != 0)
             {

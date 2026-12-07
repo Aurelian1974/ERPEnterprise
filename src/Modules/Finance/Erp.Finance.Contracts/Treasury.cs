@@ -73,7 +73,11 @@ public sealed record AvansDecontareAcordat(int CashAdvanceId, int EmployeeId, de
     : IntegrationEvent;
 
 /// <summary>Linia unui decont validat (F1 5.1).</summary>
-public sealed record DecontLinie(string ExpenseTypeCode, decimal Amount, decimal VatAmount, int? SupplierInvoiceId);
+public sealed record DecontLinie(string ExpenseTypeCode, decimal Amount, decimal VatAmount, int? SupplierInvoiceId)
+{
+    /// <summary>Furnizorul facturii din Achizitii (partida facturii in F3), pentru nota 401 = 542; lipseste cand factura nu are inca partida.</summary>
+    public int? SupplierPartnerId { get; init; }
+}
 
 /// <summary>Validarea unui decont de cheltuieli (F1 5.1). Consumatori: HR (diurna impozabila), F3, partea contabila.</summary>
 public sealed record DecontCheltuieliValidat(int ExpenseReportId, int EmployeeId, int? CashAdvanceId, decimal TotalJustified, decimal Difference,

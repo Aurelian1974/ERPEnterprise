@@ -54,6 +54,11 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
         session.Connection.QuerySingleAsync<int>(new CommandDefinition("SELECT Id FROM fin.TreasuryOperationType WHERE CodeKey = UPPER(@Code)",
             new { Code = code }, session.Transaction, cancellationToken: ct));
 
+    public async Task<IReadOnlyDictionary<int, int>> SupplierPartnersAsync(int companyId, IReadOnlyCollection<int> invoiceIds, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(int InvoiceId, int PartnerId)>(new CommandDefinition("fin.usp_ExpenseReport_SupplierPartners",
+            new { CompanyId = companyId, InvoiceIds = System.Text.Json.JsonSerializer.Serialize(invoiceIds) }, session.Transaction,
+            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).GroupBy(r => r.InvoiceId).ToDictionary(g => g.Key, g => g.First().PartnerId);
+
     public Task<FinanceSaved> SaveReportAsync(ExpenseReportRecord report, int userId, CancellationToken ct)
     {
         var lines = new DataTable();

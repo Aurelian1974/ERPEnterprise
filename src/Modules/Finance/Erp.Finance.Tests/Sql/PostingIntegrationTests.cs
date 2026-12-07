@@ -232,6 +232,29 @@ public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<Fin
     private DiferentaCursInregistrata Difference(long id, byte source, decimal difference, string account, string? counter) =>
         new(id, source, Day, null, null, null, null, "EUR", 1000m, difference, false, account, false) { CompanyId = Database.CompanyId, CounterGlAccountCode = counter };
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C2-3.1")]
+    public async Task An_expense_report_line_paid_on_a_supplier_invoice_settles_the_supplier_payable_against_the_employee_advance()
+    {
+        var supplier = await NewPartner();
+        var employee = await Query<int>("""
+            INSERT INTO core.Employee (CompanyId, EmployeeNo, FirstName, LastName, IsActive, CreatedBy) VALUES (@CompanyId, @No, N'Ion', N'Test', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Database.CompanyId, No = Unique("ANG-") });
+        var id = (int)Interlocked.Increment(ref sequence);
+
+        // 401 (pe furnizor) = 542 (pe angajat); cheltuiala si TVA au venit deja din factura de la Achizitii, deci decontul nu le dubleaza.
+        var posted = await Post(PostingAdapters.ExpenseReport(new DecontCheltuieliValidat(id, employee, null, 238m, 0m, 0m,
+            [new DecontLinie("CAZARE", 238m, 38m, 77) { SupplierPartnerId = supplier }]) { CompanyId = Database.CompanyId }, Day));
+
+        Assert.True(posted.Posted, posted.Details);
+        var lines = await Lines(posted.EntryId!.Value);
+        Assert.Equal(2, lines.Count);
+        Assert.Contains(("401", (byte)1, 238m, (int?)supplier, (int?)null), lines);
+        Assert.Contains(("542", (byte)2, 238m, (int?)null, (int?)null), lines);
+        Assert.Equal(employee, await Query<int>("SELECT EmployeeId FROM fin.JournalLine WHERE EntryId = @Id AND Side = 2", new { Id = posted.EntryId }));
+    }
+
     private EfectComercialModificat Paper(int id, byte direction, byte status, decimal amount, int partner) =>
         new(id, direction, 1, status, amount, partner, new DateOnly(2026, 11, 13)) { CompanyId = Database.CompanyId, AmountRon = amount };
 
