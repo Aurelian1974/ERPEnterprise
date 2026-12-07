@@ -59,7 +59,7 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | 2.5 | ~~Trecerea calculului de penalități în „Facturat”~~ (făcut 07.12.2026, nota F3.4e; V5 5.2) | Factura de penalități din Vânzări | README F3.4f |
 | 2.6 | ~~Rolul livrat „Agent de vânzări”~~ (făcut 07.12.2026, nota F3.1; F3 8) | Modulul Vânzări | Nota F3.1 |
 | 2.7 | ~~Exportul Excel din Reevaluare valutară, Diferențe de curs, Poziția valutară (f4-01…f4-03)~~ (făcut 07.12.2026, nota F4.4b) | Exporturile din Raportare | F4 „Rămân de făcut” 1 |
-| 2.8 | Comparația automată a soldurilor inițiale importate cu balanța de pornire | Partea contabilă (C1–C5) | README F3 |
+| 2.8 | ~~Comparația automată a soldurilor inițiale importate cu balanța de pornire~~ (făcut 07.12.2026, nota F3.4f) | Partea contabilă (C1–C5) | README F3 |
 | 2.9 | Sumele planificate de salarii și taxe înlocuite de partide reale | HR și partea contabilă | F5 3.5 |
 | 2.10 | Conectarea directă la API-urile băncilor (PSD2 / corporate) | Integrare 02.xx, ulterior | F2 |
 | 2.11 | Partea contabilă a modulului: C1 Planuri de conturi, C2 Modele de contare și note, C3 Închideri, C4 Declarații, C5 Rapoarte | Fazele C1–C5 | [C1](C1-PLANURI-DE-CONTURI.md)…[C5](C5-RAPOARTE.md) |

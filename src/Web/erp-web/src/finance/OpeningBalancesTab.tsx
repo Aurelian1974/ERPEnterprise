@@ -11,6 +11,7 @@ import { t, type TextKey } from '../i18n';
 import { fileToBase64 } from './bankApi';
 import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
+import { isoToRo } from '../partners/partnerModel';
 import { useExclusive } from '../components/useExclusive';
 
 type OpeningImport = components['schemas']['OpeningImportDto'];
@@ -124,6 +125,33 @@ function Report({ job, busy, run }: {
                 <tr key={`${x.role}-${x.currencyCode}`}>
                   <td>{t(x.role === 1 ? 'settle.role.customer' : 'settle.role.supplier')}</td><td>{x.currencyCode}</td>
                   <td className="num">{x.rows.toLocaleString('ro-RO')}</td><td className="num">{formatAmount(x.total)}</td><td className="num">{formatAmount(x.totalRon)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {job.checks.length > 0 && (
+        <>
+          <h3 className="section-title">{t('open.check.title')}</h3>
+          {job.checks.some((c) => c.balanceRon == null)
+            ? <p className="muted small">{t('open.check.noBalance')}</p>
+            : <p className="muted small">{t('open.check.hint', { date: isoToRo(job.checks[0]?.startDate ?? '') })}</p>}
+          <table className="partner-list cash-list">
+            <thead>
+              <tr>
+                <th scope="col">{t('open.col.role')}</th><th scope="col" className="num">{t('open.check.imported')}</th>
+                <th scope="col" className="num">{t('open.check.balance')}</th><th scope="col" className="num">{t('open.check.difference')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {job.checks.map((c) => (
+                <tr key={c.role}>
+                  <td>{t(c.role === 1 ? 'settle.role.customer' : 'settle.role.supplier')}</td><td className="num">{formatAmount(c.importedRon)}</td>
+                  <td className="num">{c.balanceRon == null ? '—' : formatAmount(c.balanceRon)}</td>
+                  <td className={c.balanceRon == null ? 'num' : c.matches ? 'num pos' : 'num neg'}>
+                    {c.differenceRon == null ? '—' : `${formatAmount(c.differenceRon)}${c.matches ? '' : ` · ${t('open.check.mismatch')}`}`}
+                  </td>
                 </tr>
               ))}
             </tbody>

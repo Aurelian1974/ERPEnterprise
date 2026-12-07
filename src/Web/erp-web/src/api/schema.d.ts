@@ -24586,6 +24586,15 @@ export interface components {
             closingDebit: string;
             closingCredit: string;
         };
+        OpeningCheckDto: {
+            role: components["schemas"]["PartnerRole"];
+            /** Format: date */
+            startDate: null | string;
+            importedRon: string;
+            balanceRon: null | string;
+            differenceRon: null | string;
+            matches: boolean;
+        };
         OpeningImportDto: {
             /** Format: int32 */
             jobId: number;
@@ -24610,6 +24619,7 @@ export interface components {
             errors: components["schemas"]["OpeningIssueDto"][];
             warnings: components["schemas"]["OpeningIssueDto"][];
             totals: components["schemas"]["OpeningTotalDto"][];
+            checks: components["schemas"]["OpeningCheckDto"][];
         };
         OpeningIssueDto: {
             /** Format: int32 */

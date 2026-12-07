@@ -109,13 +109,23 @@ public sealed record OpeningErrorRow(int RowNumber, IReadOnlyList<string?> Value
 /// <summary>Totalul importat pe rol si moneda (soldul cu semnul conventiei), de comparat cu balanta de pornire (F3 4.9 pasul 3).</summary>
 public sealed record OpeningTotalDto(PartnerRole Role, string CurrencyCode, int Rows, string Total, string TotalRon);
 
-/// <summary>Raportul salvat pe job (compatibil cu raportul importurilor din Nucleu, plus totalurile).</summary>
+/// <summary>
+/// Comparatia cu balanta de pornire pe rol (F3 4.9 pasul 3; RAMAS 2.8): partidele initiale in lei (cele deja importate plus randurile valide ale
+/// fisierului) fata de soldul conturilor de clienti / furnizori din balanta de pornire, la ziua dinaintea startului. Fara balanta de pornire,
+/// StartDate, BalanceRon si DifferenceRon sunt null; Matches = diferenta zero.
+/// </summary>
+public sealed record OpeningCheckDto(PartnerRole Role, DateOnly? StartDate, string ImportedRon, string? BalanceRon, string? DifferenceRon, bool Matches);
+
+/// <summary>Soldurile de comparat pe rol, din fin.usp_OpeningBalance_Compare.</summary>
+public sealed record OpeningCompareRow(PartnerRole Role, DateOnly? StartDate, decimal? BalanceRon, decimal ExistingRon);
+
+/// <summary>Raportul salvat pe job (compatibil cu raportul importurilor din Nucleu, plus totalurile si comparatia cu balanta de pornire).</summary>
 public sealed record OpeningReport(IReadOnlyList<OpeningIssueDto> Errors, IReadOnlyList<OpeningIssueDto> Warnings, IReadOnlyList<OpeningErrorRow> ErrorRows,
-    IReadOnlyList<OpeningTotalDto> Totals);
+    IReadOnlyList<OpeningTotalDto> Totals, IReadOnlyList<OpeningCheckDto>? Checks = null);
 
 public sealed record OpeningImportDto(int JobId, string FileName, byte Status, int TotalRows, int ValidRows, int ErrorRows, int ExistingRows, int ImportedRows,
     string? LastError, DateTime CreatedAt, DateTime? CompletedAt, IReadOnlyList<OpeningIssueDto> Errors, IReadOnlyList<OpeningIssueDto> Warnings,
-    IReadOnlyList<OpeningTotalDto> Totals);
+    IReadOnlyList<OpeningTotalDto> Totals, IReadOnlyList<OpeningCheckDto> Checks);
 
 public sealed record OpeningBatchResult(int ImportedRows, bool Done);
 
@@ -126,6 +136,8 @@ public interface IOpeningBalanceStore
         IReadOnlyList<(int Row, string Partner, PartnerRole Role, string LineKey)> keys, CancellationToken ct);
 
     Task<int> ImportAsync(int companyId, IReadOnlyList<OpeningItemRow> rows, int userId, CancellationToken ct);
+
+    Task<IReadOnlyList<OpeningCompareRow>> CompareAsync(int companyId, CancellationToken ct);
 }
 
 internal static class OpeningJson
@@ -147,7 +159,8 @@ internal static class OpeningJson
         var report = job.ReportJson is null ? null : JsonSerializer.Deserialize<OpeningReport>(job.ReportJson, Options);
         var existing = report?.Warnings.Select(w => w.Row).Distinct().Count() ?? 0;
         return new OpeningImportDto(job.Id, job.FileName, job.Status, job.TotalRows, job.ValidRows, job.ErrorRows, existing, job.ImportedRows, job.LastError,
-            DateTime.SpecifyKind(job.CreatedAt, DateTimeKind.Utc), job.CompletedAt, report?.Errors ?? [], report?.Warnings ?? [], report?.Totals ?? []);
+            DateTime.SpecifyKind(job.CreatedAt, DateTimeKind.Utc), job.CompletedAt, report?.Errors ?? [], report?.Warnings ?? [], report?.Totals ?? [],
+            report?.Checks ?? []);
     }
 }
 
@@ -249,7 +262,14 @@ internal sealed class UploadOpeningBalancesHandler(ISpreadsheetFiles files, IOpe
             .ThenBy(g => g.Key.CurrencyCode, StringComparer.Ordinal)
             .Select(g => new OpeningTotalDto(g.Key.Role, g.Key.CurrencyCode, g.Count(), Money.Format(g.Sum(v => v.Amount)), Money.Format(g.Sum(v => v.AmountRon))))
             .ToList();
-        var report = new OpeningReport(errors, warnings, errorRows, totals);
+        var checks = (await store.CompareAsync(context.CompanyId, cancellationToken).ConfigureAwait(false)).Select(c =>
+        {
+            var imported = c.ExistingRon + valid.Where(v => v.Role == c.Role).Sum(v => v.AmountRon);
+            var difference = imported - c.BalanceRon;
+            return new OpeningCheckDto(c.Role, c.StartDate, Money.Format(imported), c.BalanceRon is { } b ? Money.Format(b) : null,
+                difference is { } d ? Money.Format(d) : null, difference == 0m);
+        }).Where(c => c.BalanceRon is not null || c.ImportedRon != Money.Format(0m)).ToList();
+        var report = new OpeningReport(errors, warnings, errorRows, totals, checks);
         var fileName = Path.GetFileName(request.FileName);
         var jobId = await jobs.CreateAsync(new ImportJobDraft(OpeningSheet.EntityType, fileName.Length > 200 ? fileName[..200] : fileName, rows.Count, valid.Count,
             errorRows.Count, warnings.Count, JsonSerializer.Serialize(report, OpeningJson.Options), JsonSerializer.Serialize(valid, OpeningJson.Options)),

@@ -3,6 +3,9 @@ using Erp.Core.Contracts;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Periods;
 using Erp.Finance.Application.Reporting;
+using Erp.Finance.Application.Settlement;
+using Erp.Finance.Contracts.Settlement;
+using Microsoft.Extensions.DependencyInjection;
 using Erp.Finance.Contracts.Periods;
 using Microsoft.Data.SqlClient;
 
@@ -21,6 +24,40 @@ public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, ICla
     public OpeningBalanceImportIntegrationTests(FinanceDatabase database) : base(database) =>
         Permissions.UnionWith([FinancePermissions.OpeningBalanceImport, FinancePermissions.PeriodView, FinancePermissions.FiscalYearClose,
             FinancePermissions.ReportTrialBalance]);
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-4.9")]
+    public async Task The_open_item_import_report_compares_each_role_with_the_starting_trial_balance()
+    {
+        await Send(new CreateFiscalYear(2026));
+        var supplier = await Scalar("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, N'Furnizor Comparat SRL', 1, N'55667799', 0, 1, 1, N'Str. Mare 2', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = Unique("FC-") });
+        var code = await Text("SELECT Code FROM core.Partner WHERE Id = @Id", new { Id = supplier });
+
+        // Balanta de pornire: 401 are 595 lei credit la furnizor; fisierul de partide aduce doar 500.
+        await Send(new ImportOpeningBalances(April, "balanta.xlsx", [Row(1, "628", td: "595", cd: "595"), Row(2, "401", tc: "595", cc: "595", partner: supplier)]));
+        async Task<OpeningImportDto> Upload(string number, string open)
+        {
+            var file = await InTransaction(sp => Task.FromResult(sp.GetRequiredService<ISpreadsheetFiles>().Write(OpeningSheet.SheetName, OpeningSheet.Columns,
+                [[code, "Furnizor", "Factură", number, "2026-03-20", "2026-04-20", "RON", null, open, open, "Nu", null]], OpeningSheet.Lists)));
+            return await Send(new UploadOpeningBalances("partide.xlsx", Convert.ToBase64String(file)));
+        }
+
+        var first = (await Upload("FF-1", "500")).Checks.Single(c => c.Role == PartnerRole.Supplier);
+        Assert.Equal((April, "-500.00", "-595.00", "95.00", false), (first.StartDate, first.ImportedRon, first.BalanceRon, first.DifferenceRon, first.Matches));
+
+        // Dupa import, al doilea fisier cu restul de 95 aduce totalul (partidele existente + fisierul) la soldul balantei.
+        var job = await Upload("FF-1", "500");
+        while (!(await Send(new ImportOpeningOpenItems(job.JobId))).Done)
+        {
+        }
+
+        var second = (await Upload("FF-2", "95")).Checks.Single(c => c.Role == PartnerRole.Supplier);
+        Assert.Equal(("-595.00", "0.00", true), (second.ImportedRon, second.DifferenceRon, second.Matches));
+    }
 
     [Fact]
     [Trait("Criteriu", "02.02-C3-A11")]
@@ -66,6 +103,12 @@ public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, ICla
 
     private static OpeningBalanceRowInput Row(int n, string code, string od = "0", string oc = "0", string td = "0", string tc = "0", string cd = "0", string cc = "0",
         int? partner = null) => new(n, code, partner, null, null, od, oc, td, tc, cd, cc);
+
+    private async Task<string> Text(string sql, object parameters)
+    {
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        return await connection.ExecuteScalarAsync<string>(sql, parameters) ?? "";
+    }
 
     private async Task<int> Scalar(string sql, object parameters)
     {

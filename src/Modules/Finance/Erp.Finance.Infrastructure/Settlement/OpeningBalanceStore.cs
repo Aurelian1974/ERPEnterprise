@@ -49,4 +49,10 @@ public sealed class OpeningBalanceStore(IDbSession session) : IOpeningBalanceSto
             new { CompanyId = companyId, Rows = table.AsTableValuedParameter("fin.OpeningItemList"), UserId = userId }, session.Transaction, commandTimeout: 300,
             commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
     }
+
+    public async Task<IReadOnlyList<OpeningCompareRow>> CompareAsync(int companyId, CancellationToken ct) =>
+        [.. (await session.Connection.QueryAsync<(byte Role, DateTime? StartDate, decimal? BalanceRon, decimal ExistingRon)>(new CommandDefinition(
+            "fin.usp_OpeningBalance_Compare", new { CompanyId = companyId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))
+            .ConfigureAwait(false)).Select(r => new OpeningCompareRow((PartnerRole)r.Role, r.StartDate is { } s ? DateOnly.FromDateTime(s) : null, r.BalanceRon,
+            r.ExistingRon))];
 }

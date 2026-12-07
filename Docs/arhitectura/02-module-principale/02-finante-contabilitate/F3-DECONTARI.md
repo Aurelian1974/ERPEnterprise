@@ -261,7 +261,7 @@ Blocările se verifică înainte de alocare: factură de furnizor blocată la pl
 
 1. Se importă din Excel (mecanismul din 02.01, fluxul 4.8) câte un rând pe factură deschisă la data pornirii: partener, rol, număr, dată, scadență, monedă, valoare, rest, TVA la încasare și TVA-ul neexigibil rămas.
 2. Plățile nealocate (avansuri) se importă ca partide de credit (client) sau de debit (furnizor).
-3. Totalul importat pe rol trebuie să egaleze soldul conturilor `4111`, `401` etc. din balanța de pornire (verificare în raportul de import).
+3. Totalul importat pe rol trebuie să egaleze soldul conturilor `4111`, `401` etc. din balanța de pornire (verificare în raportul de import: comparația pe rol, cu diferența; blocarea rămâne la validarea balanței de pornire, 51915).
 
 ### 4.10 Cazuri limită
 

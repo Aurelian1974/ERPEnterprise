@@ -111937,6 +111937,47 @@
           }
         }
       },
+      "OpeningCheckDto": {
+        "required": [
+          "role",
+          "startDate",
+          "importedRon",
+          "balanceRon",
+          "differenceRon",
+          "matches"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/PartnerRole"
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "importedRon": {
+            "type": "string"
+          },
+          "balanceRon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "differenceRon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "matches": {
+            "type": "boolean"
+          }
+        }
+      },
       "OpeningImportDto": {
         "required": [
           "jobId",
@@ -111952,7 +111993,8 @@
           "completedAt",
           "errors",
           "warnings",
-          "totals"
+          "totals",
+          "checks"
         ],
         "type": "object",
         "properties": {
@@ -112020,6 +112062,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OpeningTotalDto"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpeningCheckDto"
             }
           }
         }
