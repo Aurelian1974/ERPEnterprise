@@ -121,6 +121,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'journal-entries', label: 'menu.journalEntries', path: '/finante/contabilitate/note', section: 'menu.entriesSection', module: 'Finance', permission: 'Fin.JournalEntry.View' },
       { id: 'posting-models', label: 'menu.postingModels', path: '/finante/contabilitate/modele-contare', section: 'menu.entriesSection', module: 'Finance', permission: 'Fin.PostingModel.View' },
       { id: 'posting-queue', label: 'menu.postingQueue', path: '/finante/contabilitate/de-contat', section: 'menu.entriesSection', module: 'Finance', permission: 'Fin.JournalEntry.View' },
+      { id: 'recurring-entries', label: 'menu.recurringEntries', path: '/finante/contabilitate/note-recurente', section: 'menu.entriesSection', module: 'Finance', permission: 'Fin.JournalEntry.View' },
       { id: 'default-accounts', label: 'menu.defaultAccounts', path: '/finante/contabilitate/conturi-implicite', section: 'menu.entriesSection', module: 'Finance', permission: 'Fin.Account.View' },
       { id: 'periods', label: 'menu.periods', path: '/finante/contabilitate/perioade', section: 'menu.closing', module: 'Finance', permission: 'Fin.Period.View' },
       { id: 'month-close', label: 'menu.monthClose', path: '/finante/inchideri/luna', section: 'menu.closing', module: 'Finance', permission: 'Fin.Period.View' },

@@ -27380,6 +27380,32 @@ export interface components {
             codes: string[];
         };
         Recurrence: number;
+        RecurringLineInput: {
+            /** Format: int32 */
+            accountId: number;
+            /** Format: uint8 */
+            side: number;
+            amountRon?: null | string;
+            /** Format: int32 */
+            balanceAccountId?: null | number;
+            /** Format: int32 */
+            numerator?: null | number;
+            /** Format: int32 */
+            denominator?: null | number;
+            /** Format: int32 */
+            partnerId?: null | number;
+            /** Format: int32 */
+            employeeId?: null | number;
+            /** Format: int32 */
+            costCenterId?: null | number;
+            /** Format: int32 */
+            projectId?: null | number;
+            /** Format: int32 */
+            warehouseId?: null | number;
+            /** Format: int32 */
+            siteId?: null | number;
+            description?: null | string;
+        };
         RecurringTemplateDto: {
             /** Format: int32 */
             id: number;
@@ -27394,7 +27420,7 @@ export interface components {
             /** Format: date */
             endDate: null | string;
             description: null | string;
-            lines: components["schemas"]["JournalLineInput"][];
+            lines: components["schemas"]["RecurringLineInput"][];
             isActive: boolean;
             /** Format: int64 */
             lastEntryId: null | number;
@@ -31998,7 +32024,7 @@ export interface components {
             /** Format: date */
             endDate: null | string;
             description: null | string;
-            lines: components["schemas"]["JournalLineInput"][];
+            lines: components["schemas"]["RecurringLineInput"][];
             /** Format: byte */
             rowVersion?: null | string;
         };

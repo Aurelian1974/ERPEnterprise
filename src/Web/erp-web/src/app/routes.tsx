@@ -60,6 +60,7 @@ import { MappingRulesPage } from '../finance/MappingRulesPage';
 import { MappingCheckPage } from '../finance/MappingCheckPage';
 import { JournalEntriesPage } from '../finance/JournalEntriesPage';
 import { ManualEntryPage } from '../finance/ManualEntryPage';
+import { RecurringEntriesPage } from '../finance/RecurringEntriesPage';
 import { PostingQueuePage } from '../finance/PostingQueuePage';
 import { PostingModelsPage } from '../finance/PostingModelsPage';
 import { DefaultAccountsPage } from '../finance/DefaultAccountsPage';
@@ -220,6 +221,7 @@ export const routes = [
       { path: 'finante/contabilitate/note/noua', element: <ManualEntryPage /> },
       { path: 'finante/contabilitate/note/:id', element: <ManualEntryPage /> },
       { path: 'finante/contabilitate/de-contat', element: <PostingQueuePage /> },
+      { path: 'finante/contabilitate/note-recurente', element: <RecurringEntriesPage /> },
       { path: 'finante/contabilitate/modele-contare', element: <PostingModelsPage /> },
       { path: 'finante/contabilitate/conturi-implicite', element: <DefaultAccountsPage /> },
       { path: 'finante/contabilitate/plan-de-conturi', element: <ChartOfAccountsPage /> },
