@@ -154,8 +154,8 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         var decided = await Send(new RecordReturnDisposition(saved.Id, [new ReturnDispositionInput(detail.Lines[0].Id, ReturnDisposition.Scrap, "Ambalaj rupt")],
             received.RowVersion));
         Assert.Equal(CustomerReturnStatus.Verified, decided.Status);
-        var scrap = FakeStockLedger.Log.Last(p => p.SourceDocumentType == SalesDocumentTypes.CustomerReturn && p.SourceDocumentId == saved.Id).Lines.Single();
-        Assert.Equal((ReturnProcessing.ScrapMovement, returns, -12m), (scrap.MovementTypeCode, scrap.WarehouseId, scrap.QtyBase));
+        var scrap = FakeStockLedger.Log.Single(p => p.SourceDocumentType == ReturnProcessing.DecisionDocumentType && p.SourceDocumentId == saved.Id).Lines.Single();
+        Assert.Equal((ReturnProcessing.ScrapMovement, returns, -12m, (byte)1), (scrap.MovementTypeCode, scrap.WarehouseId, scrap.QtyBase, scrap.SourceRole));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ReturClientDecizie%' AND Payload LIKE '%' + @N + '%'",
             new { N = detail.Header.Number }));
 
@@ -197,9 +197,12 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         // Fara verificare de calitate marfa se repune direct in gestiunea de livrare, iar returul se inchide fara nota de credit.
         var state = await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
         Assert.Equal((CustomerReturnStatus.Closed, (long?)null), (state.Status, state.CreditNoteId));
-        var moves = FakeStockLedger.Log.Where(p => p.SourceDocumentType == SalesDocumentTypes.CustomerReturn && p.SourceDocumentId == saved.Id)
-            .SelectMany(p => p.Lines).Select(l => (l.MovementTypeCode, l.WarehouseId, l.QtyBase)).ToList();
-        Assert.Equal([(ReturnProcessing.ReturnMovement, returns, 10m), ("TRANSFER_OUT", returns, -10m), ("TRANSFER_IN", note.Header.WarehouseId, 10m)], moves);
+        var moves = FakeStockLedger.Log.Where(p => p.SourceDocumentType is SalesDocumentTypes.CustomerReturn or ReturnProcessing.DecisionDocumentType
+                && p.SourceDocumentId == saved.Id)
+            .SelectMany(p => p.Lines).Select(l => (l.MovementTypeCode, l.WarehouseId, l.QtyBase, l.SourceRole)).ToList();
+        // Rolurile sursei raman 1 (principal) si 2 (contrapartida), cum cere CK_StockMovement_SourceRole (S2 regula 6).
+        Assert.Equal([(ReturnProcessing.ReturnMovement, returns, 10m, (byte)1), ("TRANSFER_OUT", returns, -10m, (byte)1),
+            ("TRANSFER_IN", note.Header.WarehouseId, 10m, (byte)2)], moves);
         var detail = await Send(new GetReturn(saved.Id));
         Assert.Equal((0m, 10m, (long?)null), (detail.Lines[0].CreditQty, detail.Lines[0].UninvoicedQty, detail.Header.CreditNoteId));
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM sales.SalesInvoice WHERE CustomerReturnId = @Id", new { saved.Id }));

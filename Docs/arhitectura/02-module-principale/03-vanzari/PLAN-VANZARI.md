@@ -217,7 +217,7 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V6.1 | Reducerea pe perioadă în valută se acordă doar pe facturi | Baza pe cote a perioadei se calculează în lei |
 | V6.1 | Structura UBL `CreditNote` (381) nu a fost verificată cu validatorul oficial ANAF | Verificarea cere validatorul extern; de făcut înainte de producție |
 | V6.2 | Ecranul v6-06 (decontul de rabat) se face la V2.2 | Decontul nu există fără rabatul pe rulaj (vezi V6.1) |
-| V6.2 | Returul nou din interfață pornește doar din aviz (`RC-AV`); `RC-MAN` rămâne doar prin API | Returul fără sursă cere costul introdus manual; ecranul lui nu e în machete |
+| V6.2 | ~~Returul nou din interfață pornește doar din aviz (`RC-AV`); `RC-MAN` rămâne doar prin API~~ Înlocuit 07.12.2026: ecranul RC-MAN există (fără machetă, formular simplu) | Returul fără sursă cere costul introdus manual |
 | V6.2 | Nota de credit ia seria implicită a tranzacției; fără selector de serie în ecrane | La fel ca facturile create din alte documente |
 | V6.2 | Plafoanele de aprobare a notelor sunt doar afișate în tabul „Retururi”; se editează în regulile de aprobare existente | O singură sursă pentru regulile de aprobare |
 | V6.2 | Fluxul complet de retur (recepție, decizii, notă) e acoperit de testele SQL, nu de e2e; e2e acoperă notele din factură, listele și configurarea | Scenariul cere un aviz livrat și stoc pregătit; e deja verificat în `ReturnCreditIntegrationTests` |
@@ -260,8 +260,8 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 
 - [ ] SGR (V6-A11): garanția de ambalaj pe retur și pe nota de credit
 - [ ] Validarea XML-ului UBL 381 al notei de credit cu validatorul ANAF actual
-- [ ] Ecran pentru RC-MAN (acum doar prin API)
-- [ ] Test e2e pentru fluxul de retur
+- [x] Ecran pentru RC-MAN (07.12.2026: din „Retur nou”, după client, cu dreptul `Sales.Return.WithoutSource`)
+- [x] Test e2e pentru fluxul de retur (`e2e/sales-return-flow.spec.ts`: RC-AV cu nota de credit, RC-MAN cu costul introdus)
 
 ### V2 Prețuri și discounturi
 

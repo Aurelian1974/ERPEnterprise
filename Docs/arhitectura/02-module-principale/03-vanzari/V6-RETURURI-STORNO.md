@@ -132,7 +132,7 @@ Convențiile comune tabelelor `sales` sunt cele din V1 §3. Seriile:
    - loturile sunt cele livrate (`52705`);
    - returul e în termenul politicii clientului (`ReturnPolicy.MaxDays`, `52703`), cu excepție pe drept;
    - `RC-MAN` cere drept și motiv (`52702`).
-2. **Mișcarea de stoc:** `IStockLedger.PostAsync` cu `RETURN_FROM_CUSTOMER` în gestiunea de retur, cu `SourceLineId` = linia avizului. S2 preia costul ieșirii inițiale.
+2. **Mișcarea de stoc:** `IStockLedger.PostAsync` cu `RETURN_FROM_CUSTOMER` în gestiunea de retur, cu `SourceLineId` = linia avizului. S2 preia costul ieșirii inițiale. Motivul returului (nomenclatorul Vânzărilor) rămâne pe document, nu pe mișcare. Mișcările deciziei de calitate (transferul în gestiunea țintă, casarea) au tipul sursă propriu `Sales.CustomerReturnDecision`, cu `SourceRole` 1 (ieșire) și 2 (intrarea transferului), ca să nu se lovească de cheia unică a recepției (S2 regula 6).
 3. **Carantina:** cu `ReturnQualityCheck` = 1, marfa rămâne în gestiunea de retur, exclusă din disponibil, până la decizie. Altfel, cu decizia „repune în stoc” luată la recepție, se face transferul în gestiunea vandabilă în aceeași tranzacție.
 4. **Legăturile și starea:** legătura `RETURN`, istoricul și starea Recepționat.
 5. **Evenimentul** `ReturClientReceptionat` în outbox.

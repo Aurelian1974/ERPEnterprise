@@ -273,6 +273,12 @@ public sealed class ReturnProcessing(ICustomerReturnStore store, IDeliveryNoteSt
     public const string ReturnMovement = "RETURN_FROM_CUSTOMER";
     public const string ScrapMovement = "UNLOAD";
 
+    /// <summary>
+    /// Tipul sursei pentru miscarile deciziei de calitate (transfer in gestiunea tinta, casare). Separat de receptie (Sales.CustomerReturn, rol 1):
+    /// cheia sursei e unica pe (tip document, linie, rol) si rolul are doar 1 principal / 2 contrapartida (S2 regula 6).
+    /// </summary>
+    public const string DecisionDocumentType = "Sales.CustomerReturnDecision";
+
     public async Task<ReturnState> ReceiveAsync(CustomerReturnDetail detail, IReadOnlyList<ReturnReceiptInput>? inputs, byte[] rowVersion, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(detail);
@@ -328,10 +334,11 @@ public sealed class ReturnProcessing(ICustomerReturnStore store, IDeliveryNoteSt
         if (ledger.IsEnabled && received.Lots.Count > 0)
         {
             // Marfa intra in gestiunea de retur, pe lotul livrat, la costul iesirii initiale (V6 regula 1, 3.2 pasul 2).
+            // Motivul returului e din nomenclatorul Vanzarilor (sales.ReasonCode) si ramane pe document; miscarea nu primeste motiv de stoc (inv.MovementReason).
             var posted = await ledger.PostAsync(new StockPostingRequest(companyId, SalesDocumentTypes.Module, SalesDocumentTypes.CustomerReturn, h.Id, h.Number,
                 today, today, h.PartnerId, false,
                 [.. received.Lots.Select(t => new StockMovementRequest(t.Id, 1, ReturnMovement, null, h.WarehouseId, variantOf[t.LineId], t.QtyBase,
-                    t.UnitCostRon, t.LotId, null, null, t.SerialId, null, null, h.ReasonId))]), ct).ConfigureAwait(false);
+                    t.UnitCostRon, t.LotId, null, null, t.SerialId, null, null, null))]), ct).ConfigureAwait(false);
             movements.AddRange(posted.Movements.Select(m => new ReturnMovement(m.SourceLineId, m.MovementId,
                 m.QtyBase == 0m ? 0m : Math.Round(Math.Abs(m.CostAmount) / Math.Abs(m.QtyBase), 6))));
         }
@@ -372,22 +379,22 @@ public sealed class ReturnProcessing(ICustomerReturnStore store, IDeliveryNoteSt
             {
                 if (d.Disposition == ReturnDisposition.Restock && h.TargetWarehouseId is { } target)
                 {
-                    requests.Add(new StockMovementRequest(lot.Id, 2, "TRANSFER_OUT", null, h.WarehouseId, line.ItemVariantId, -lot.QtyBase, null, lot.LotId, null,
+                    requests.Add(new StockMovementRequest(lot.Id, 1, "TRANSFER_OUT", null, h.WarehouseId, line.ItemVariantId, -lot.QtyBase, null, lot.LotId, null,
                         null, lot.SerialId, null, null, null));
-                    requests.Add(new StockMovementRequest(lot.Id, 3, "TRANSFER_IN", h.DepotId, target, line.ItemVariantId, lot.QtyBase, null, lot.LotId, null, null,
+                    requests.Add(new StockMovementRequest(lot.Id, 2, "TRANSFER_IN", h.DepotId, target, line.ItemVariantId, lot.QtyBase, null, lot.LotId, null, null,
                         lot.SerialId, null, null, null));
                 }
                 else if (d.Disposition == ReturnDisposition.Scrap)
                 {
-                    requests.Add(new StockMovementRequest(lot.Id, 4, ScrapMovement, null, h.WarehouseId, line.ItemVariantId, -lot.QtyBase, null, lot.LotId, null,
-                        null, lot.SerialId, null, null, line.ReasonId ?? h.ReasonId));
+                    requests.Add(new StockMovementRequest(lot.Id, 1, ScrapMovement, null, h.WarehouseId, line.ItemVariantId, -lot.QtyBase, null, lot.LotId, null,
+                        null, lot.SerialId, null, null, null));
                 }
             }
         }
 
         if (ledger.IsEnabled && requests.Count > 0)
         {
-            await ledger.PostAsync(new StockPostingRequest(companyId, SalesDocumentTypes.Module, SalesDocumentTypes.CustomerReturn, h.Id, h.Number, today, today,
+            await ledger.PostAsync(new StockPostingRequest(companyId, SalesDocumentTypes.Module, DecisionDocumentType, h.Id, h.Number, today, today,
                 h.PartnerId, false, requests), ct).ConfigureAwait(false);
         }
 
