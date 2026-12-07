@@ -154,6 +154,44 @@ public static class ReportFormula
         return parsed;
     }
 
+    /// <summary>
+    /// Functiile pe conturi la care ajunge un rand (C5.1b, detalierea celulei): ale formulei lui si ale randurilor referite, fiecare o data.
+    /// </summary>
+    public static IReadOnlyList<AccountNode> AccountNodes(IReadOnlyDictionary<string, FormulaNode> rows, string rowCode)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var nodes = new List<AccountNode>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        void Walk(FormulaNode n)
+        {
+            switch (n)
+            {
+                case RowNode r when seen.Add(r.RowCode) && rows.TryGetValue(r.RowCode, out var f): Walk(f); break;
+                case AccountNode a when !nodes.Contains(a): nodes.Add(a); break;
+                case NegateNode g: Walk(g.Operand); break;
+                case BinaryNode b: Walk(b.Left); Walk(b.Right); break;
+                case FunctionNode fn: fn.Arguments.ToList().ForEach(Walk); break;
+            }
+        }
+
+        if (seen.Add(rowCode) && rows.TryGetValue(rowCode, out var root))
+        {
+            Walk(root);
+        }
+
+        return nodes;
+    }
+
+    /// <summary>Codul functiei pe conturi, ca in formule: SD, SC, SN, RD, RC.</summary>
+    public static string MeasureCode(AccountMeasure measure) => measure switch
+    {
+        AccountMeasure.ClosingDebit => "SD",
+        AccountMeasure.ClosingCredit => "SC",
+        AccountMeasure.ClosingNet => "SN",
+        AccountMeasure.TurnoverDebit => "RD",
+        _ => "RC",
+    };
+
     /// <summary>Calculeaza randurile (validate) cu valorile pe conturi date de <paramref name="measure"/>; randurile referite se calculeaza o data.</summary>
     public static IReadOnlyDictionary<string, decimal> Evaluate(IReadOnlyDictionary<string, FormulaNode> rows, Func<AccountNode, decimal> measure)
     {

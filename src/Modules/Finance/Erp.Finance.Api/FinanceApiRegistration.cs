@@ -703,6 +703,15 @@ public static class FinanceApiRegistration
         finance.MapGet("/report-definitions/{id:int}/run", (int id, DateOnly from, DateOnly to, DateOnly? previousFrom, DateOnly? previousTo, ISender sender,
                 CancellationToken ct) => sender.Send(new RunReport(id, from, to, previousFrom, previousTo), ct))
             .WithName("RunReport").Produces<ReportResultDto>().Problems();
+        // Detalierea celulei si exportul raportului definit (C5.1b).
+        finance.MapGet("/report-definitions/{id:int}/cell", (int id, string rowCode, string? columnCode, DateOnly from, DateOnly to, DateOnly? previousFrom,
+                DateOnly? previousTo, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetReportCellAccounts(id, rowCode, columnCode, from, to, previousFrom, previousTo), ct))
+            .WithName("GetReportCellAccounts").Produces<IReadOnlyList<ReportCellAccountDto>>().Problems();
+        finance.MapGet("/report-definitions/{id:int}/export", async (int id, DateOnly from, DateOnly to, ReportFormat? format, DateOnly? previousFrom,
+                DateOnly? previousTo, ISender sender, CancellationToken ct) =>
+                File(await sender.Send(new ExportReport(id, from, to, format ?? ReportFormat.Excel, previousFrom, previousTo), ct)))
+            .WithName("ExportReport").Produces(StatusCodes.Status200OK).Problems();
         // Situatiile financiare (C5 3.6, 4.2; macheta c5-04).
         finance.MapGet("/financial-statements/{year:int}", (int year, byte? kind, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetFinancialStatements(year, kind ?? 1), ct))

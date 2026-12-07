@@ -47,6 +47,54 @@ public sealed class ReportDefinitionIntegrationTests : FinanceTestBase, IClassFi
         Assert.Contains(await Send(new GetReportDefinitions()), d => d.Id == id && d.Kind == 2);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C5-A8")]
+    public async Task Configured_columns_split_the_report_by_month_dimension_and_company_and_a_cell_drills_down_to_accounts()
+    {
+        // 2027: anul de proba al coloanelor, separat de testul de mai sus.
+        await Send(new CreateFiscalYear(2027));
+        var a = (await Send(new GetGlAccounts())).ToDictionary(x => x.Code, x => x.Id);
+        var journal = (await Send(new GetJournals())).Single(j => j.Code == "DV").Id;
+        var code = Unique("COL");
+        var center = await CostCenter(code);
+        await Entry(journal, new DateOnly(2027, 1, 10), [new(a["5121"], 1, "1000"), new(a["707"], 2, "1000", CostCenterId: center)]);
+        await Entry(journal, new DateOnly(2027, 1, 12), [new(a["628"], 1, "250", CostCenterId: center), new(a["5121"], 2, "250")]);
+        await Entry(journal, new DateOnly(2027, 2, 8), [new(a["5121"], 1, "500"), new(a["707"], 2, "500", CostCenterId: await CostCenter(Unique("ALT")))]);
+
+        // Coloanele: lunile 1 si 2, perioada aleasa, comparatia, centrul de cost si firma.
+        var invalid = await Assert.ThrowsAnyAsync<ErpException>(() => Send(Report("BAD", [Row("V", "RC(707)")]) with
+        {
+            Columns = [new ReportColumnDto("M13", "Luna 13", 3, 13)],
+        }));
+        Assert.Equal(CoreErrorCodes.Validation, invalid.Code);
+        var id = await Send(Report("COLS", [Row("V", "RC(707)"), Row("C", "RD(628)"), Row("M", "[V] - [C]")]) with
+        {
+            Columns =
+            [
+                new ReportColumnDto("IAN", "Ianuarie", 3, 1), new ReportColumnDto("FEB", "Februarie", 3, 2), new ReportColumnDto("CUR", "Ian–feb", 1),
+                new ReportColumnDto("PREV", "Anul trecut", 2), new ReportColumnDto("CC", "Centrul", 4, DimensionKind: "CC", DimensionCode: code),
+                new ReportColumnDto("FIRMA", "Firma", 5, CompanyId: Database.CompanyId),
+            ],
+        });
+        Assert.Equal(6, (await Send(new GetReportDefinition(id))).Columns!.Count);
+        var result = await Send(new RunReport(id, new DateOnly(2027, 1, 1), new DateOnly(2027, 2, 28)));
+        var margin = result.Rows.Single(r => r.RowCode == "M");
+        // Comparatia (anul precedent) depinde de celalalt test al clasei; se verifica doar ca e coloana Previous.
+        Assert.Equal(["750.00", "500.00", "1250.00", "750.00", "1250.00"], margin.Values!.Where((_, i) => i != 3).ToArray());
+        Assert.Equal(("1250.00", margin.Values![3]), (margin.Current, margin.Previous));
+        Assert.Equal((new DateOnly(2026, 1, 1), new DateOnly(2026, 2, 28)), (result.Columns![3].From, result.Columns[3].To));
+        Assert.Equal((new DateOnly(2027, 2, 1), new DateOnly(2027, 2, 28)), (result.Columns![1].From, result.Columns[1].To));
+
+        // Detalierea celulei pana la conturi: marja pe centrul de cost vine din 707 (RC) si 628 (RD).
+        var cell = await Send(new GetReportCellAccounts(id, "M", "CC", new DateOnly(2027, 1, 1), new DateOnly(2027, 2, 28)));
+        Assert.Equal([("628", "RD", "250.00"), ("707", "RC", "1000.00")], cell.Select(c => (c.AccountCode, c.Measure, c.Amount)).ToArray());
+        await Assert.ThrowsAnyAsync<ErpException>(() => Send(new GetReportCellAccounts(id, "M", "NU", new DateOnly(2027, 1, 1), new DateOnly(2027, 2, 28))));
+
+        // Exportul cu aceleasi coloane.
+        var file = await Send(new ExportReport(id, new DateOnly(2027, 1, 1), new DateOnly(2027, 2, 28), ReportFormat.Excel));
+        Assert.True(file.Content.Length > 0);
+    }
+
     private static ReportRowDto Row(string code, string formula) => new(code, $"Rândul {code}", formula, false, 0);
 
     private static SaveReportDefinition Report(string code, ReportRowDto[] rows) => new(null, null, code, $"Raport {code}", null, rows);

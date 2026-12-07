@@ -5861,6 +5861,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/report-definitions/{id}/cell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReportCellAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/report-definitions/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExportReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/financial-statements/{year}": {
         parameters: {
             query?: never;
@@ -28484,6 +28516,30 @@ export interface components {
             conclusion: null | string;
             members: components["schemas"]["ReceiptReportMemberDto"][];
         };
+        ReportCellAccountDto: {
+            accountCode: string;
+            accountName: string;
+            measure: string;
+            amount: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            companyId: number;
+        };
+        ReportColumnDto: {
+            columnCode: string;
+            label: string;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: uint8 */
+            monthNumber?: null | number;
+            dimensionKind?: null | string;
+            dimensionCode?: null | string;
+            /** Format: int32 */
+            companyId?: null | number;
+        };
         ReportDefinitionDto: {
             /** Format: int32 */
             id: number;
@@ -28502,6 +28558,7 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             rows: components["schemas"]["ReportRowDto"][];
+            columns?: null | components["schemas"]["ReportColumnDto"][];
         };
         ReportDefinitionItemDto: {
             /** Format: int32 */
@@ -28526,6 +28583,18 @@ export interface components {
             displayName: string;
             email: null | string;
         };
+        ReportResultColumnDto: {
+            columnCode: string;
+            label: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            companyId: number;
+            dimensionKind: null | string;
+            dimensionCode: null | string;
+        };
         ReportResultDto: {
             /** Format: int32 */
             definitionId: number;
@@ -28540,6 +28609,7 @@ export interface components {
             /** Format: date */
             previousTo: null | string;
             rows: components["schemas"]["ReportResultRowDto"][];
+            columns?: null | components["schemas"]["ReportResultColumnDto"][];
         };
         ReportResultRowDto: {
             rowCode: string;
@@ -28549,6 +28619,7 @@ export interface components {
             indent: number;
             current: null | string;
             previous: null | string;
+            values?: null | string[];
         };
         ReportRowDto: {
             rowCode: string;
@@ -32987,6 +33058,7 @@ export interface components {
             /** Format: int32 */
             chartId: null | number;
             rows: components["schemas"]["ReportRowDto"][];
+            columns?: null | components["schemas"]["ReportColumnDto"][];
         };
         SaveReportSchedule: {
             /** Format: int32 */
@@ -60911,6 +60983,133 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReportResultDto"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReportCellAccounts: {
+        parameters: {
+            query: {
+                rowCode: string;
+                columnCode?: string;
+                from: string;
+                to: string;
+                previousFrom?: string;
+                previousTo?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCellAccountDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                format?: components["schemas"]["ReportFormat"];
+                previousFrom?: string;
+                previousTo?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

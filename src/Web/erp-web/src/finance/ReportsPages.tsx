@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useOutletContext } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
@@ -13,9 +13,11 @@ import { downloadFile } from './paymentOrderApi';
 import { monthRange, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { ReportExport } from './reportExport';
 import { useExclusive } from '../components/useExclusive';
 
 type ReportRow = components['schemas']['ReportRowDto'];
+type ReportColumnDef = components['schemas']['ReportColumnDto'];
 
 const thisYear = () => new Date().getFullYear();
 const today = () => todayIso();
@@ -271,6 +273,7 @@ function ReportDetail({ id, act, canDefine }: { readonly id: number; readonly ac
   const def = useQuery({ queryKey: ['finance', 'report-definition', id], queryFn: async () => unwrap(await api.GET('/api/finance/report-definitions/{id}', { params: { path: { id } } })) });
   const [month, setMonth] = useState(previousMonth(today()));
   const [edit, setEdit] = useState(false);
+  const [cell, setCell] = useState<{ row: string; column: string | null } | undefined>();
   const { from, to } = monthRange(month);
   const result = useQuery({
     queryKey: ['finance', 'report-run', id, month],
@@ -283,23 +286,33 @@ function ReportDetail({ id, act, canDefine }: { readonly id: number; readonly ac
   if (edit) {
     return <ReportEditor initial={d} act={act} onSaved={() => setEdit(false)} />;
   }
-  const values = new Map((result.data?.rows ?? []).map((r) => [r.rowCode, r.current]));
+  const columns = result.data?.columns ?? [];
+  const values = new Map((result.data?.rows ?? []).map((r) => [r.rowCode, r.values ?? [r.current]]));
   return (
     <section className="card" aria-label={d.name}>
       <h2>{d.name} <span className="pill">{t(d.kind === 1 ? 'rep.readOnly' : 'rep.ownShort')}</span></h2>
       <div className="chips-row">
         <input type="month" className="cell-input" aria-label={t('tax.month')} value={month} onChange={(e) => { if (e.target.value !== '') setMonth(e.target.value); }} />
         {d.kind === 2 && canDefine && <button type="button" className="btn" onClick={() => setEdit(true)}>{t('rep.edit')}</button>}
+        <ReportExport path={`/api/finance/report-definitions/${String(id)}/export`} query={{ from, to }} fileName={`${d.code}_${month}`} />
       </div>
       {result.isError && <LoadError message={result.error.message} onRetry={() => void result.refetch()} />}
       <table className="partner-list cash-list">
-        <thead><tr><th>{t('rep.row')}</th><th>{t('rep.formula')}</th><th className="num">{t('rep.value')}</th></tr></thead>
+        <thead><tr><th>{t('rep.row')}</th><th>{t('rep.formula')}</th>
+          {columns.length === 0 ? <th className="num">{t('rep.value')}</th> : columns.map((c) => <th key={c.columnCode} className="num">{c.label}</th>)}</tr></thead>
         <tbody>{d.rows.map((r) => (
           <tr key={r.rowCode} className={r.isTotal ? 'strong' : undefined}>
             <td>{r.label}<div className="muted small">{r.rowCode}</div></td><td className="mono small">{r.formula ?? ''}</td>
-            <td className="num">{amount(values.get(r.rowCode))}</td>
+            {(values.get(r.rowCode) ?? [undefined]).map((v, i) => (
+              <td key={columns[i]?.columnCode ?? i} className="num">
+                {r.formula != null && v != null ? (
+                  <button type="button" className="link" aria-label={t('rep.cellDetail', { row: r.rowCode, column: columns[i]?.label ?? '' })}
+                    onClick={() => setCell({ row: r.rowCode, column: columns[i]?.columnCode ?? null })}>{amount(v)}</button>
+                ) : amount(v)}
+              </td>))}
           </tr>))}</tbody>
       </table>
+      {cell !== undefined && <CellAccounts id={id} from={from} to={to} rowCode={cell.row} columnCode={cell.column} onClose={() => setCell(undefined)} />}
     </section>
   );
 }
@@ -310,10 +323,18 @@ function ReportEditor({ initial, act, onSaved }: {
   const [code, setCode] = useState(initial?.code ?? '');
   const [name, setName] = useState(initial?.name ?? '');
   const [rows, setRows] = useState<ReportRow[]>(initial?.rows.map((r) => ({ ...r })) ?? [emptyRow(1)]);
+  const [columns, setColumns] = useState<ReportColumnDef[]>(initial?.columns?.map((c) => ({ ...c })) ?? []);
+  const companies = useOutletContext<CurrentUser>().companies;
   const update = (i: number, patch: Partial<ReportRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const updateColumn = (i: number, patch: Partial<ReportColumnDef>) => setColumns(columns.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const setKind = (i: number, kind: number) => updateColumn(i, {
+    kind, monthNumber: kind === 3 ? 1 : null, dimensionKind: kind === 4 ? 'CC' : null, dimensionCode: kind === 4 ? '' : null,
+    companyId: kind === 5 ? (companies[0]?.id ?? null) : null,
+  });
   const save = () => void act(async () => {
     const body = { id: initial?.id ?? null, rowVersion: initial?.rowVersion ?? null, code: code.trim(), name: name.trim(), chartId: initial?.chartId ?? null,
-      rows: rows.map((r) => ({ ...r, formula: r.formula?.trim() === '' ? null : r.formula })) };
+      rows: rows.map((r) => ({ ...r, formula: r.formula?.trim() === '' ? null : r.formula })),
+      columns: columns.map((c) => ({ ...c, dimensionCode: c.dimensionCode?.trim() ?? null })) };
     const id = initial === undefined ? unwrap(await api.POST('/api/finance/report-definitions', { body }))
       : unwrap(await api.PUT('/api/finance/report-definitions/{id}', { params: { path: { id: initial.id } }, body }));
     onSaved(id);
@@ -335,10 +356,59 @@ function ReportEditor({ initial, act, onSaved }: {
           </tr>))}</tbody>
       </table>
       <p className="muted small">{t('rep.grammar')}</p>
+      <h3>{t('rep.columns')}</h3>
+      {columns.length === 0 && <p className="muted small">{t('rep.columnsDefault')}</p>}
+      <table className="partner-list cash-list"><tbody>{columns.map((c, i) => (
+        <tr key={i}>
+          <td><input className="cell-input" aria-label={t('rep.columnCode')} maxLength={30} value={c.columnCode} onChange={(e) => updateColumn(i, { columnCode: e.target.value })} /></td>
+          <td><input className="cell-input" aria-label={t('rep.columnLabel')} maxLength={100} value={c.label} onChange={(e) => updateColumn(i, { label: e.target.value })} /></td>
+          <td><select className="cell-input" aria-label={t('rep.columnKind')} value={c.kind} onChange={(e) => setKind(i, Number(e.target.value))}>
+            {[1, 2, 3, 4, 5].map((k) => <option key={k} value={k}>{t(`rep.columnKind.${String(k)}` as TextKey)}</option>)}
+          </select></td>
+          <td>
+            {c.kind === 3 && <select className="cell-input" aria-label={t('rep.columnMonth')} value={c.monthNumber ?? 1} onChange={(e) => updateColumn(i, { monthNumber: Number(e.target.value) })}>
+              {Array.from({ length: 12 }, (_, m) => m + 1).map((m) => <option key={m} value={m}>{m}</option>)}</select>}
+            {c.kind === 4 && (
+              <>
+                <select className="cell-input" aria-label={t('rep.columnDimension')} value={c.dimensionKind ?? 'CC'} onChange={(e) => updateColumn(i, { dimensionKind: e.target.value })}>
+                  <option value="CC">{t('rep.dimensionCC')}</option><option value="PR">{t('rep.dimensionPR')}</option></select>
+                <input className="cell-input" aria-label={t('rep.columnDimensionCode')} maxLength={30} value={c.dimensionCode ?? ''} onChange={(e) => updateColumn(i, { dimensionCode: e.target.value })} />
+              </>
+            )}
+            {c.kind === 5 && <select className="cell-input" aria-label={t('rep.columnCompany')} value={c.companyId ?? ''} onChange={(e) => updateColumn(i, { companyId: Number(e.target.value) })}>
+              {companies.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
+          </td>
+          <td><button type="button" className="link" onClick={() => setColumns(columns.filter((_, j) => j !== i))}>{t('rep.removeColumn')}</button></td>
+        </tr>))}</tbody></table>
       <div className="row-between">
+        <button type="button" className="btn" onClick={() => setColumns([...columns, { columnCode: `C${String(columns.length + 1)}`, label: '', kind: 1, monthNumber: null,
+          dimensionKind: null, dimensionCode: null, companyId: null }])}>{t('rep.addColumn')}</button>
         <button type="button" className="btn" onClick={() => setRows([...rows, emptyRow(rows.length + 1)])}>{t('rep.addRow')}</button>
         <button type="button" className="btn primary" disabled={code.trim() === '' || name.trim() === ''} onClick={save}>{t('rep.save')}</button>
       </div>
+    </section>
+  );
+}
+
+/** Detalierea unei celule pana la conturile care au contribuit (C5.1b), cu legatura spre fisa contului in ultima luna a coloanei. */
+function CellAccounts({ id, from, to, rowCode, columnCode, onClose }: {
+  readonly id: number; readonly from: string; readonly to: string; readonly rowCode: string; readonly columnCode: string | null; readonly onClose: () => void;
+}) {
+  const accounts = useQuery({
+    queryKey: ['finance', 'report-cell', id, from, rowCode, columnCode],
+    queryFn: async () => unwrap(await api.GET('/api/finance/report-definitions/{id}/cell', { params: { path: { id }, query: { rowCode, ...(columnCode === null ? {} : { columnCode }), from, to } } })),
+  });
+  return (
+    <section className="card" aria-label={t('rep.cellTitle', { row: rowCode })}>
+      <div className="row-between"><h3>{t('rep.cellTitle', { row: rowCode })}</h3><button type="button" className="link" onClick={onClose}>{t('rep.close')}</button></div>
+      {accounts.isError && <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />}
+      {accounts.data !== undefined && (accounts.data.length === 0 ? <p className="muted small">{t('rep.cellEmpty')}</p> : (
+        <table className="partner-list small"><tbody>{accounts.data.map((a) => (
+          <tr key={`${a.accountCode}|${a.measure}`}>
+            <td><Link className="mono" to={`/finante/rapoarte/fisa-contului?cont=${encodeURIComponent(a.accountCode)}&luna=${a.to.slice(0, 7)}`}>{a.accountCode}</Link> {a.accountName}</td>
+            <td className="mono small">{a.measure}</td><td className="num">{formatAmount(a.amount)}</td>
+          </tr>))}</tbody></table>
+      ))}
     </section>
   );
 }

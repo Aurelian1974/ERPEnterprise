@@ -6,7 +6,7 @@ CREATE OR ALTER PROCEDURE fin.usp_ReportDefinition_Get
 AS
 BEGIN
     -- Un raport (dupa Id sau, pentru cele livrate, dupa cod si versiunea in vigoare la data), cu randurile lui; apoi codurile conturilor planului
-    -- (pentru validarea formulelor) si dimensiunile firmei (filtrele CC=, PR=).
+    -- (pentru validarea formulelor), dimensiunile firmei (filtrele CC=, PR=) si coloanele raportului (C5.1b).
     SET NOCOUNT ON;
     IF @Id IS NULL
         SELECT TOP (1) @Id = Id FROM fin.ReportDefinition
@@ -19,4 +19,5 @@ BEGIN
     SELECT RowCode, Label, Formula, IsTotal, Indent FROM fin.ReportRow WHERE DefinitionId = @Id ORDER BY SortOrder;
     SELECT Code FROM fin.GlAccount WHERE ChartId = ISNULL(@Chart, (SELECT Id FROM fin.ChartOfAccounts WHERE Kind = 1)) AND (CompanyId IS NULL OR CompanyId = @CompanyId);
     SELECT Id, DimensionType, Code FROM core.DimensionValue WHERE CompanyId = @CompanyId AND DimensionType IN ('COST_CENTER', 'PROJECT');
+    SELECT ColumnCode, Label, Kind, MonthNumber, DimensionKind, DimensionCode, CompanyId FROM fin.ReportColumn WHERE DefinitionId = @Id ORDER BY SortOrder;
 END;

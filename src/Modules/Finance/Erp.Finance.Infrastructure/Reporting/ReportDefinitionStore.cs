@@ -6,7 +6,7 @@ using Erp.Finance.Application.Reporting;
 
 namespace Erp.Finance.Infrastructure.Reporting;
 
-/// <summary>Rapoartele definite prin fin.usp_ReportDefinition_List, _Get, _Save, _AccountCodes.</summary>
+/// <summary>Rapoartele definite prin fin.usp_ReportDefinition_List, _Get, _Save, _AccountCodes si firmele coloanelor prin fin.usp_Report_CompanyDimensions.</summary>
 public sealed class ReportDefinitionStore(IDbSession session) : IReportDefinitionStore
 {
     public async Task<IReadOnlyList<ReportDefinitionItemDto>> ListAsync(int companyId, CancellationToken ct) =>
@@ -23,21 +23,37 @@ public sealed class ReportDefinitionStore(IDbSession session) : IReportDefinitio
         var rows = (await grid.ReadAsync<ReportRowDto>().ConfigureAwait(false)).ToList();
         var codes = (await grid.ReadAsync<string>().ConfigureAwait(false)).ToList();
         var dims = (await grid.ReadAsync<ReportDimension>().ConfigureAwait(false)).ToList();
+        var columns = (await grid.ReadAsync<ReportColumnDto>().ConfigureAwait(false)).ToList();
         return h is null ? null : new ReportDefinitionData(new ReportDefinitionDto(h.Id, h.Code, h.Name, h.Kind, h.ChartId, h.Version, D(h.ValidFrom), D(h.ValidTo),
-            h.RowVersion, rows), codes, dims);
+            h.RowVersion, rows, columns), codes, dims);
     }
 
     public async Task<IReadOnlyList<string>> AccountCodesAsync(int companyId, int? chartId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<string>(Command("fin.usp_ReportDefinition_AccountCodes", new { CompanyId = companyId, ChartId = chartId }, ct))
             .ConfigureAwait(false)).ToList();
 
-    public Task<int> SaveAsync(int companyId, int? id, byte[]? rowVersion, string code, string name, int? chartId, IReadOnlyList<ReportRowDto> rows, int userId,
-        CancellationToken ct) =>
+    public Task<int> SaveAsync(int companyId, int? id, byte[]? rowVersion, string code, string name, int? chartId, IReadOnlyList<ReportRowDto> rows,
+        IReadOnlyList<ReportColumnDto> columns, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(Command("fin.usp_ReportDefinition_Save", new
         {
             CompanyId = companyId, Id = id, RowVersion = rowVersion, Code = code, Name = name, ChartId = chartId, UserId = userId,
             Rows = JsonSerializer.Serialize(rows.Select(r => new { rowCode = r.RowCode, label = r.Label, formula = r.Formula, isTotal = r.IsTotal, indent = r.Indent })),
+            Columns = JsonSerializer.Serialize(columns.Select(c => new
+            {
+                columnCode = c.ColumnCode, label = c.Label, kind = c.Kind, monthNumber = c.MonthNumber, dimensionKind = c.DimensionKind,
+                dimensionCode = c.DimensionCode, companyId = c.CompanyId,
+            })),
         }, ct));
+
+    public async Task<IReadOnlyList<ReportCompany>> CompaniesAsync(int userId, string permission, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_Report_CompanyDimensions", new { UserId = userId, Permission = permission }, ct))
+            .ConfigureAwait(false);
+        var companies = (await grid.ReadAsync<(int Id, string Code, string Name)>().ConfigureAwait(false)).ToList();
+        var dims = (await grid.ReadAsync<(int CompanyId, int Id, string DimensionType, string Code)>().ConfigureAwait(false)).ToLookup(d => d.CompanyId);
+        return companies.Select(c => new ReportCompany(c.Id, c.Code, c.Name, dims[c.Id].Select(d => new ReportDimension(d.Id, d.DimensionType, d.Code)).ToList()))
+            .ToList();
+    }
 
     private static DateOnly? D(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
 
