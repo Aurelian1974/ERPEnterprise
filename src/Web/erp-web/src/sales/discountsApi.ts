@@ -46,6 +46,7 @@ export const discountKeys = {
   settings: ['sales', 'discounts', 'settings'] as const,
   orderPricing: (id: number) => ['sales', 'docs', 'order-pricing', id] as const,
   quotePricing: (id: number) => ['sales', 'docs', 'quote-pricing', id] as const,
+  draftPricing: (kind: DraftPricingKind, id: number) => ['sales', 'docs', `${kind}-pricing`, id] as const,
   agreements: (status: number | undefined) => ['sales', 'discounts', 'agreements', status ?? 0] as const,
   agreement: (id: number) => ['sales', 'discounts', 'agreement', id] as const,
   settlements: (agreementId: number | undefined) => ['sales', 'discounts', 'settlements', agreementId ?? 0] as const,
@@ -85,6 +86,19 @@ export function useOrderPricing(id: number | undefined) {
     queryKey: discountKeys.orderPricing(id ?? 0),
     enabled: id !== undefined,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/orders/{id}/pricing', { params: { path: { id: id ?? 0 } }, signal })),
+  });
+}
+
+/** Proforma scrisă de mână și factura fără sursă (V2 3.9): excepțiile de preț se aprobă înainte de emitere / validare. */
+export type DraftPricingKind = 'proforma' | 'invoice';
+
+export function useDraftPricing(kind: DraftPricingKind, id: number | undefined) {
+  return useQuery({
+    queryKey: discountKeys.draftPricing(kind, id ?? 0),
+    enabled: id !== undefined,
+    queryFn: async ({ signal }) => (kind === 'proforma'
+      ? unwrap(await api.GET('/api/sales/proformas/{id}/pricing', { params: { path: { id: id ?? 0 } }, signal }))
+      : unwrap(await api.GET('/api/sales/invoices/{id}/pricing', { params: { path: { id: id ?? 0 } }, signal }))),
   });
 }
 
@@ -144,6 +158,17 @@ export const discountsApi = {
   },
   async justify(id: number, reasonId: number | null, note: string | null, rowVersion: string) {
     return unwrap(await api.POST('/api/sales/orders/{id}/price-justify', { params: { path: { id } }, body: { id, reasonId, note, rowVersion } }));
+  },
+  async justifyDraft(kind: DraftPricingKind, id: number, reasonId: number | null, note: string | null, rowVersion: string) {
+    const body = { id, reasonId, note, rowVersion };
+    return kind === 'proforma'
+      ? unwrap(await api.POST('/api/sales/proformas/{id}/price-justify', { params: { path: { id } }, body }))
+      : unwrap(await api.POST('/api/sales/invoices/{id}/price-justify', { params: { path: { id } }, body }));
+  },
+  async requestPriceApproval(kind: DraftPricingKind, id: number) {
+    return kind === 'proforma'
+      ? unwrap(await api.POST('/api/sales/proformas/{id}/price-approval', { params: { path: { id } } }))
+      : unwrap(await api.POST('/api/sales/invoices/{id}/price-approval', { params: { path: { id } } }));
   },
   async justifyQuote(id: number, reasonId: number | null, note: string | null, rowVersion: string) {
     return unwrap(await api.POST('/api/sales/quotes/{id}/price-justify', { params: { path: { id } }, body: { id, reasonId, note, rowVersion } }));

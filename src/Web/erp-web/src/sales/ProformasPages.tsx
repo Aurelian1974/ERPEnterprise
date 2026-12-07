@@ -11,6 +11,7 @@ import { t, type TextKey } from '../i18n';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
 import { SendForm, TextForm, TotalsRow, useRunner } from './DocumentParts';
+import { DraftPriceApproval } from './OrderPricingPanel';
 import {
   PROFORMA_PILL, PROFORMA_STATUSES, ProformaKind, ProformaStatus, docLabel, docsApi, proformaStatusKey, useProforma, useProformas, useQuote, useSalesOrder,
   type ProformaDetail, type SaveProforma,
@@ -315,6 +316,9 @@ function ProformaBody({ pf }: { readonly pf: ProformaDetail }) {
             onSubmit={(note) => void run(() => docsApi.cancelProforma(h.id, note.trim() === '' ? null : note.trim(), h.rowVersion), t('sales.doc.cancelledDone'), () => { done(); void navigate(`/vanzari/proforme/${h.id}`); })} />
         )}
       </section>
+      {h.salesOrderId == null && h.salesQuoteId == null && (
+        <DraftPriceApproval kind="proforma" id={h.id} partnerId={h.partnerId} isDraft={s === ProformaStatus.draft} canEdit={can('Sales.Proforma.Edit')} />
+      )}
       <section className="card">
         <h2>{t('sales.doc.lines')} ({pf.lines.length})</h2>
         <table className="simple">

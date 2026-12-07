@@ -9,6 +9,8 @@ AS
 BEGIN
     -- Cererea de aprobare (V3 3.8): oferta in ciorna trece in De aprobat (2); comanda in ciorna trece in De aprobat (2), iar cea confirmata revizuita peste
     -- valoarea aprobata ramane confirmata cu ApprovalHold. Valoarea din jurnal: maxima a ofertei, neta a comenzii (in lei). Nivelul cerut se scrie pe document si in jurnal. Lipsa (52020).
+    -- Proforma (3) si factura fara sursa (6) cer doar aprobarea exceptiilor de pret (V2 3.9): raman in ciorna, cu nivelul de pret deja scris; fara
+    -- exceptii de aprobat sau dupa ciorna (52201).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
@@ -21,6 +23,25 @@ BEGIN
         UPDATE sales.SalesQuote SET [Status] = 2, RequiredApprovalLevel = @Level, ApprovedAt = NULL, ApprovedBy = NULL, ModifiedAt = SYSUTCDATETIME(),
             ModifiedBy = @UserId
         WHERE Id = @Id;
+    END
+    ELSE IF @DocumentType IN (3, 6)
+    BEGIN
+        DECLARE @DraftStatus tinyint, @PriceLevel tinyint;
+        IF @DocumentType = 3
+            SELECT @DraftStatus = [Status], @PriceLevel = PriceApprovalLevel,
+                   @Net = CASE WHEN TotalAmount = 0 THEN 0 ELSE ROUND(NetAmount * TotalAmountRon / TotalAmount, 2) END
+            FROM sales.SalesProforma WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
+        ELSE
+            SELECT @DraftStatus = [Status], @PriceLevel = PriceApprovalLevel, @Net = NetAmountRon
+            FROM sales.SalesInvoice WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
+        IF @DraftStatus IS NULL THROW 52020, N'Documentul nu există în firmă.', 1;
+        IF @DraftStatus <> 1 OR @PriceLevel IS NULL
+            THROW 52201, N'Documentul nu are excepții de preț de aprobat sau nu mai este în ciornă.', 1;
+        SELECT @Revision = 0, @Level = @PriceLevel;
+        IF @DocumentType = 3
+            UPDATE sales.SalesProforma SET ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;
+        ELSE
+            UPDATE sales.SalesInvoice SET ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;
     END
     ELSE
     BEGIN

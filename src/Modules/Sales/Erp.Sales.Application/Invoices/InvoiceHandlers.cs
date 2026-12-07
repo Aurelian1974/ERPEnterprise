@@ -152,7 +152,8 @@ internal sealed class GenerateInvoiceHandler(IInvoiceStore store, InvoiceBuilder
 }
 
 internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder builder, IDeliveryNoteStore noteStore, DeliveryNoteBuilder noteBuilder,
-    ICustomerTermsProvider terms, ITransactionTypeService transactions, IDocumentLinkService links, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    ICustomerTermsProvider terms, ITransactionTypeService transactions, IDocumentLinkService links, ICurrentContext context, IAuditScope audit, TimeProvider time,
+    Orders.DraftPriceCheck? priceCheck = null)
     : ICommandHandler<SaveInvoice, SalesDocumentSaved>
 {
     public async Task<SalesDocumentSaved> Handle(SaveInvoice request, CancellationToken cancellationToken)
@@ -249,8 +250,19 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
         var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
         await InvoiceLinks.ReplaceAsync(links, companyId, written.Id, transaction.Id,
             InvoiceLinks.Build(save.Lines, written.LineIds, noteOfLine, kind == SalesInvoiceKind.WithDelivery), cancellationToken).ConfigureAwait(false);
+        var rowVersion = written.RowVersion;
+        if (priceCheck is not null && transaction.Behavior == InvoiceBuilder.ManualBehavior && request.Lines is not null)
+        {
+            // FV-MAN (V2 3.9): pretul scris si discountul manual al liniilor de articol, comparate cu lista, costul si plafoanele.
+            var inputs = request.Lines.Where(l => l.ItemVariantId is not null).ToList();
+            var saved = save.Lines.Where(l => l.SourceKind == SalesInvoiceLineSource.Manual && l.ItemVariantId is not null).ToList();
+            rowVersion = await priceCheck.WriteAsync(SalesDocumentType.SalesInvoice, written.Id, request.PartnerId, deliveryPointId, transaction.Id, save.CurrencyCode,
+                request.DocDate, [.. saved.Zip(inputs).Select(x => new Orders.DraftPriceCheck.Line(x.First.LineNo, x.First.ItemVariantId!.Value, x.First.UomId, x.First.Qty,
+                    x.Second.DiscountPct, x.Second.UnitPrice))], cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("Sales.Invoice", written.Id, new { transaction.Code, save.PartnerId, Lines = save.Lines.Count, save.TotalAmountRon, InternalNote = noteId });
-        return new SalesDocumentSaved(written.Id, written.RowVersion, []);
+        return new SalesDocumentSaved(written.Id, rowVersion, []);
     }
 
     private async Task<TransactionTypeDto> ChooseAsync(int companyId, SaveInvoice request, CancellationToken ct)
@@ -378,7 +390,8 @@ internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IBillingPlanStor
 internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteStore noteStore, DeliveryNoteValidation noteValidation,
     ConsignmentIssue consignment, IBillingPlanStore plans, ICustomerTermsProvider terms, IPeriodLock periods, INumberSeriesService numbers,
     IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IWorkingCalendar calendar,
-    InvoiceSender sender, Credits.CreditNoteValidation credits, IPenaltyInvoiceStore penalties) : ICommandHandler<ValidateInvoice, InvoiceState>
+    InvoiceSender sender, Credits.CreditNoteValidation credits, IPenaltyInvoiceStore penalties, Orders.DraftPriceCheck? priceCheck = null)
+    : ICommandHandler<ValidateInvoice, InvoiceState>
 {
     public async Task<InvoiceState> Handle(ValidateInvoice request, CancellationToken cancellationToken)
     {
@@ -407,6 +420,12 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         if (effective.IsBlocked)
         {
             throw new ErpException(ErpErrorKind.Conflict, "SALES_CUSTOMER_BLOCKED", $"Clientul este blocat: {effective.BlockReason}.");
+        }
+
+        if (priceCheck is not null && invoice.Lines.Any(l => l.SourceKind == SalesInvoiceLineSource.Manual && l.ItemVariantId is not null))
+        {
+            // Factura fara sursa nu se valideaza cu exceptii de pret neaprobate (V2 3.9, 52115).
+            await priceCheck.EnsureApprovedAsync(SalesDocumentType.SalesInvoice, h.Id, cancellationToken).ConfigureAwait(false);
         }
 
         var variantIds = invoice.Lines.Where(l => l.ItemVariantId is not null).Select(l => l.ItemVariantId!.Value).Distinct().ToList();

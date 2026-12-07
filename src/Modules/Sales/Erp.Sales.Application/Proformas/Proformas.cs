@@ -445,7 +445,8 @@ public sealed class ProformaService(ISalesProformaStore store, ISalesOrderStore 
         [.. lines.GroupBy(l => l.VatPercent).Select(g => new VatGroup(g.First().VatRateId, g.Key, g.Sum(x => x.Net), g.Sum(x => x.Vat)))];
 }
 
-internal sealed class SaveProformaHandler(ProformaService service, ISalesProformaStore store, ICurrentContext context, IAuditScope audit, TimeProvider time)
+internal sealed class SaveProformaHandler(ProformaService service, ISalesProformaStore store, ICurrentContext context, IAuditScope audit, TimeProvider time,
+    Orders.DraftPriceCheck? priceCheck = null)
     : ICommandHandler<SaveProforma, SalesDocumentSaved>
 {
     public async Task<SalesDocumentSaved> Handle(SaveProforma request, CancellationToken cancellationToken)
@@ -463,15 +464,30 @@ internal sealed class SaveProformaHandler(ProformaService service, ISalesProform
 
         var build = await service.BuildAsync(request, previous, cancellationToken).ConfigureAwait(false);
         var (proformaId, rowVersion) = await store.SaveAsync(context.CompanyId, build, context.UserId, cancellationToken).ConfigureAwait(false);
+        if (priceCheck is not null && build.SalesOrderId is null && build.SalesQuoteId is null)
+        {
+            // PF-MAN (V2 3.9): preturile scrise se compara cu lista, costul si marja; comanda si oferta sursa au trecut deja prin aprobare.
+            rowVersion = await priceCheck.WriteAsync(SalesDocumentType.SalesProforma, proformaId, build.PartnerId, null, build.TransactionTypeId, build.CurrencyCode,
+                build.DocDate, [.. build.Lines.Where(l => l.ItemVariantId is not null && l.Qty is > 0 && l.UnitPrice is not null)
+                    .Select(l => new Orders.DraftPriceCheck.Line(l.LineNo, l.ItemVariantId!.Value, l.UomId, l.Qty!.Value, null, l.UnitPrice))],
+                cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("Sales.Proforma", proformaId, new { build.Kind, build.PartnerId, build.SalesOrderId, build.SalesQuoteId, build.TotalAmount });
         return new SalesDocumentSaved(proformaId, rowVersion, []);
     }
 }
 
-internal sealed class IssueProformaHandler(ProformaService service, IAuditScope audit) : ICommandHandler<IssueProforma, ProformaState>
+internal sealed class IssueProformaHandler(ProformaService service, IAuditScope audit, Orders.DraftPriceCheck? priceCheck = null)
+    : ICommandHandler<IssueProforma, ProformaState>
 {
     public async Task<ProformaState> Handle(IssueProforma request, CancellationToken cancellationToken)
     {
+        if (priceCheck is not null)
+        {
+            await priceCheck.EnsureApprovedAsync(SalesDocumentType.SalesProforma, request.Id, cancellationToken).ConfigureAwait(false);
+        }
+
         var state = await service.IssueAsync(request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
         audit.Describe("Sales.Proforma", request.Id, new { Issued = state.Number });
         return state;

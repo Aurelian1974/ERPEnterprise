@@ -8795,6 +8795,8 @@ export const ro = {
   'sales.px.justifyHelp': 'Motivul și nota ajung la cel care aprobă comanda.',
   'sales.px.saveJustify': 'Salvează justificarea',
   'sales.px.justified': 'Justificarea a fost salvată.',
+  'sales.px.request': 'Cere aprobarea prețurilor',
+  'sales.px.requested': 'Cererea de aprobare a prețurilor a fost trimisă.',
   'sales.pcfg.title': 'Prețuri și discounturi',
   'sales.pcfg.subtitle': 'Cum se combină discounturile, limitele politicii de preț și ce se întâmplă la depășirea lor.',
   'sales.pcfg.priceDateBasis': 'Data prețului',

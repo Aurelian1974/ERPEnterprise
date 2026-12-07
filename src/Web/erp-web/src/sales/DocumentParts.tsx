@@ -294,9 +294,9 @@ const ACTION_LABEL: Record<number, TextKey> = {
 };
 
 /** Aprobarea pe valoare a documentului (v3-11): nivelul cerut, jurnalul si decizia celui cu nivel suficient (serverul verifica nivelul, 52227). */
-export function ApprovalPanel({ documentType, id, partnerId, rowVersion, pending, requiredLevel, canDecide }: {
+export function ApprovalPanel({ documentType, id, partnerId, rowVersion, pending, requiredLevel, canDecide, showContext = true }: {
   readonly documentType: number; readonly id: number; readonly partnerId: number; readonly rowVersion: string; readonly pending: boolean;
-  readonly requiredLevel: number | null; readonly canDecide: boolean;
+  readonly requiredLevel: number | null; readonly canDecide: boolean; readonly showContext?: boolean;
 }) {
   const history = useApprovalHistory(documentType, id);
   const { busy, error, run } = useRunner();
@@ -307,7 +307,7 @@ export function ApprovalPanel({ documentType, id, partnerId, rowVersion, pending
     <section className="card" aria-labelledby={`appr-${id}`}>
       <h2 id={`appr-${id}`}>{t('sales.appr.title')}</h2>
       {pending && <p className="banner warn">{t('sales.appr.waiting', { level: requiredLevel ?? 1 })}</p>}
-      {pending && <ApprovalContextBlock documentType={documentType} id={id} partnerId={partnerId} />}
+      {pending && showContext && <ApprovalContextBlock documentType={documentType} id={id} partnerId={partnerId} />}
       {history.isError && <LoadError message={errorText(history.error)} onRetry={() => void history.refetch()} />}
       {rows.length > 0 && (
         <table className="simple">

@@ -266,7 +266,7 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 
 ### V2 Prețuri și discounturi
 
-- [ ] Regulile de discount și excepțiile de preț pe ofertă, proformă și factura fără sursă (acum doar pe comandă)
+- [x] Regulile de discount și excepțiile de preț pe ofertă, proformă și factura fără sursă (acum doar pe comandă)
 - [ ] Discounturile de nivel document aplicate pe documente și prezentarea 3 (V2-A13)
 - [ ] Documentul MP (V2-A14)
 - [ ] Măsurarea timpului din V2-A16 (300 ms) pe un mediu stabil; acum e verificat doar numărul de apeluri

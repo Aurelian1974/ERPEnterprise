@@ -68,6 +68,7 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<IQuoteStore, QuoteStore>();
         services.AddSingleton<IQuotePrinter, QuotePrinter>();
         services.AddScoped<QuoteBuilder>();
+        services.AddScoped<Application.Orders.DraftPriceCheck>();
         services.AddScoped<QuoteReservations>();
         services.AddScoped<QuoteSender>();
         services.AddTransient<QuoteExpiryJob>();

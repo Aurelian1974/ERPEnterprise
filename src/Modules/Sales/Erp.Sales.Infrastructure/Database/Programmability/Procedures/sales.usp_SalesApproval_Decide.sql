@@ -12,12 +12,15 @@ BEGIN
     -- regula de nivel cel putin egal cu cel cerut (52227). Oferta aprobata trece in Aprobata (5) cu valoarea aprobata = valoarea maxima; respinsa revine
     -- in ciorna; exceptiile ei de pret aprobate (V2 3.9) devin pragurile aprobate. La comanda, aprobarea doar se jurnalizeaza si se marcheaza aici (ApprovedAt/By): confirmarea o face aplicatia; comanda confirmata cu
     -- ApprovalHold se elibereaza cu valoarea noua. Respinsa: ciorna revine in ciorna, cea confirmata ramane oprita pana la o revizie noua.
-    -- Lipsa (52020); versiune diferita (52017).
+    -- Proforma (3) si factura fara sursa (6), in ciorna, asteapta doar aprobarea exceptiilor de pret: aprobata, nivelul se goleste si exceptiile devin
+    -- pragurile aprobate; respinsa, ramane in ciorna cu exceptiile (se schimba preturile sau se cere din nou). Lipsa (52020); versiune diferita (52017).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     DECLARE @Plan TABLE (RequiredLevel tinyint NULL, OrderValueApproval bit, ReapprovalTolerancePct decimal(9,4), ApproverLevel tinyint NULL, PriceApproverLevel tinyint NULL);
-    INSERT INTO @Plan EXEC sales.usp_SalesApproval_Plan @CompanyId = @CompanyId, @UserId = @UserId, @DocumentType = @DocumentType, @NetAmountRon = 0, @ExtraDays = 0;
+    -- Regulile aprobarii se definesc pentru oferte si comenzi; proforma si factura folosesc regulile comenzilor.
+    DECLARE @PlanType tinyint = CASE WHEN @DocumentType IN (3, 6) THEN 2 ELSE @DocumentType END;
+    INSERT INTO @Plan EXEC sales.usp_SalesApproval_Plan @CompanyId = @CompanyId, @UserId = @UserId, @DocumentType = @PlanType, @NetAmountRon = 0, @ExtraDays = 0;
     DECLARE @ApproverLevel tinyint = (SELECT ApproverLevel FROM @Plan), @PriceApproverLevel tinyint = (SELECT PriceApproverLevel FROM @Plan);
 
     BEGIN TRANSACTION;
@@ -27,6 +30,13 @@ BEGIN
         SELECT @Status = [Status], @Current = RowVersion, @Required = RequiredApprovalLevel, @Revision = Revision, @Net = MaxNetAmountRon,
                @PriceLevel = PriceApprovalLevel
         FROM sales.SalesQuote WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
+    ELSE IF @DocumentType = 3
+        SELECT @Status = [Status], @Current = RowVersion, @Revision = 0, @PriceLevel = PriceApprovalLevel,
+               @Net = CASE WHEN TotalAmount = 0 THEN 0 ELSE ROUND(NetAmount * TotalAmountRon / TotalAmount, 2) END
+        FROM sales.SalesProforma WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
+    ELSE IF @DocumentType = 6
+        SELECT @Status = [Status], @Current = RowVersion, @Revision = 0, @PriceLevel = PriceApprovalLevel, @Net = NetAmountRon
+        FROM sales.SalesInvoice WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     ELSE
         SELECT @Status = [Status], @Current = RowVersion, @Required = RequiredApprovalLevel, @Revision = Revision, @Net = NetAmountRon, @Hold = ApprovalHold,
                @PriceLevel = PriceApprovalLevel
@@ -35,7 +45,14 @@ BEGIN
         THROW 52020, N'Documentul nu există în firmă.', 1;
     IF @Current <> @RowVersion
         THROW 52017, N'Documentul a fost schimbat de alt utilizator; reîncărcați datele.', 1;
-    IF NOT (@Status = 2 OR (@DocumentType = 2 AND @Status = 3 AND @Hold = 1))
+    IF @DocumentType IN (3, 6)
+    BEGIN
+        IF @Status <> 1 OR @PriceLevel IS NULL
+           OR ISNULL((SELECT TOP (1) [Action] FROM sales.SalesApproval WHERE DocumentType = @DocumentType AND DocumentId = @Id ORDER BY Id DESC), 0) <> 1
+            THROW 52201, N'Documentul nu așteaptă aprobarea.', 1;
+        SET @Required = @PriceLevel;
+    END
+    ELSE IF NOT (@Status = 2 OR (@DocumentType = 2 AND @Status = 3 AND @Hold = 1))
         THROW 52201, N'Documentul nu așteaptă aprobarea.', 1;
 
     DECLARE @Requester int = (SELECT TOP (1) ActorId FROM sales.SalesApproval WHERE DocumentType = @DocumentType AND DocumentId = @Id AND [Action] = 1 ORDER BY Id DESC);
@@ -64,6 +81,24 @@ BEGIN
             ApprovedBelowCost = CASE WHEN @Approve = 0 OR @PriceLevel IS NULL THEN ApprovedBelowCost WHEN PxBelowCost = 1 THEN 1 ELSE ApprovedBelowCost END,
             ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
+    ELSE IF @DocumentType = 3
+        UPDATE sales.SalesProforma
+        SET PriceApprovalLevel = CASE WHEN @Approve = 1 THEN NULL ELSE PriceApprovalLevel END,
+            ApprovedManualPct = CASE WHEN @Approve = 1 THEN ISNULL(PxManualPct, ApprovedManualPct) ELSE ApprovedManualPct END,
+            ApprovedTotalPct = CASE WHEN @Approve = 1 THEN ISNULL(PxTotalPct, ApprovedTotalPct) ELSE ApprovedTotalPct END,
+            ApprovedMarginPct = CASE WHEN @Approve = 1 THEN ISNULL(PxMinMarginPct, ApprovedMarginPct) ELSE ApprovedMarginPct END,
+            ApprovedBelowCost = CASE WHEN @Approve = 1 AND PxBelowCost = 1 THEN 1 ELSE ApprovedBelowCost END,
+            ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id;
+    ELSE IF @DocumentType = 6
+        UPDATE sales.SalesInvoice
+        SET PriceApprovalLevel = CASE WHEN @Approve = 1 THEN NULL ELSE PriceApprovalLevel END,
+            ApprovedManualPct = CASE WHEN @Approve = 1 THEN ISNULL(PxManualPct, ApprovedManualPct) ELSE ApprovedManualPct END,
+            ApprovedTotalPct = CASE WHEN @Approve = 1 THEN ISNULL(PxTotalPct, ApprovedTotalPct) ELSE ApprovedTotalPct END,
+            ApprovedMarginPct = CASE WHEN @Approve = 1 THEN ISNULL(PxMinMarginPct, ApprovedMarginPct) ELSE ApprovedMarginPct END,
+            ApprovedBelowCost = CASE WHEN @Approve = 1 AND PxBelowCost = 1 THEN 1 ELSE ApprovedBelowCost END,
+            ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id;
     ELSE IF @Approve = 1
         UPDATE sales.SalesOrder
         SET ApprovedAt = SYSUTCDATETIME(), ApprovedBy = @UserId, ApprovalHold = 0, PriceApprovalLevel = NULL,
@@ -81,6 +116,10 @@ BEGIN
 
     IF @DocumentType = 1
         SELECT Id, Number, [Status], Revision, RowVersion FROM sales.SalesQuote WHERE Id = @Id;
+    ELSE IF @DocumentType = 3
+        SELECT Id, Number, [Status], CAST(0 AS smallint) AS Revision, RowVersion FROM sales.SalesProforma WHERE Id = @Id;
+    ELSE IF @DocumentType = 6
+        SELECT Id, Number, [Status], CAST(0 AS smallint) AS Revision, RowVersion FROM sales.SalesInvoice WHERE Id = @Id;
     ELSE
         SELECT Id, Number, [Status], Revision, RowVersion FROM sales.SalesOrder WHERE Id = @Id;
 END;

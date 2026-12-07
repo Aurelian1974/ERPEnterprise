@@ -1,8 +1,10 @@
 using Erp.Core.Contracts;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Approvals;
+using Erp.Sales.Application.Invoices;
 using Erp.Sales.Application.Orders;
 using Erp.Sales.Application.Pricing;
+using Erp.Sales.Application.Proformas;
 using Erp.Sales.Application.Quotes;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
@@ -44,6 +46,7 @@ public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : Sale
     {
         services.AddSingleton<IStockLedger, FakeStockLedger>();
         services.AddSingleton<IStockValuationQuery, FakeStockValuation>();
+        services.AddSingleton<IViesClient, FakeVies>();
     }
 
     private async Task Ensure()
@@ -321,6 +324,73 @@ public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal(QuoteStatus.PendingApproval, waiting.Status);
         await Send(new DecideSalesApproval(SalesDocumentType.SalesQuote, below.Id, true, null, waiting.RowVersion), director);
         Assert.True((await Send(new GetQuotePricing(below.Id))).State.ApprovedBelowCost);
+        FakeStockValuation.Costs.Clear();
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A10")]
+    public async Task A_manual_invoice_and_a_written_proforma_with_price_exceptions_wait_for_approval_before_validation_and_issue()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Hotel Factura Manuala SRL");
+        var c = await Catalog(100m);
+        // Lista catalogului e lista clientului (FV-MAN si PF-MAN nu aleg lista); articolul facturii fara sursa nu e stocabil.
+        await Query<int>("UPDATE core.Item SET IsStockable = 0 WHERE Id = @Id; UPDATE sales.PriceList SET PartnerId = @P WHERE Id = @L; SELECT 1;",
+            new { Id = c.ItemId, P = partner, L = c.ListId });
+        var keyAccount = await Database.CreateUser("Key account", "KEY_ACCOUNT", "OPERATOR_COMENZI");
+        var director = await Database.CreateUser("Director", "DIRECTOR_COMERCIAL");
+        var reason = await Query<int>("""
+            IF NOT EXISTS (SELECT 1 FROM sales.ReasonCode WHERE Kind = 6)
+                INSERT INTO sales.ReasonCode (Kind, Code, Name, CreatedBy) VALUES (6, N'LICHIDARE', N'Lichidare de stoc', 1);
+            SELECT TOP (1) Id FROM sales.ReasonCode WHERE Kind = 6 AND IsActive = 1 ORDER BY Id;
+            """);
+
+        // FV-MAN: discountul manual de 9 % peste plafonul de 7 % al key account-ului; factura nu se valideaza (52115) pana la aprobare.
+        var draft = await Send(new SaveInvoice(null, null, Today, partner, "RON", null, null, null, null, null, null, null, null, null,
+            [new SalesInvoiceLineInput(null, c.Variants[0], null, null, 10m, null, 9m, null, null, null)], null, null), keyAccount);
+        var pricing = await Send(new GetInvoicePricing(draft.Id));
+        var exception = Assert.Single(pricing.Exceptions);
+        Assert.Equal((PriceExceptionKind.ManualDiscountCap, 9m, (byte)1), (exception.Kind, exception.Value, exception.RequiredLevel));
+        Assert.Equal("SALES_PRICE_APPROVAL_PENDING", await Error(() => Send(new ValidateInvoice(draft.Id, pricing.State.RowVersion), keyAccount)));
+
+        // Fara cerere nu se decide; cererea lasa factura in ciorna; autorul nu-si aproba, seful de vanzari aproba si factura se valideaza.
+        Assert.Equal("SALES_DOCUMENT_LOCKED", await Error(() => Send(new DecideSalesApproval(SalesDocumentType.SalesInvoice, draft.Id, true, null,
+            pricing.State.RowVersion), Database.ChiefUserId)));
+        var requested = await Send(new RequestInvoicePriceApproval(draft.Id), keyAccount);
+        Assert.Equal("SALES_APPROVAL_SELF", await Error(() => Send(new DecideSalesApproval(SalesDocumentType.SalesInvoice, draft.Id, true, null,
+            requested.RowVersion), keyAccount)));
+        var decided = await Send(new DecideSalesApproval(SalesDocumentType.SalesInvoice, draft.Id, true, "Client nou", requested.RowVersion), Database.ChiefUserId);
+        Assert.Equal((byte)SalesInvoiceStatus.Draft, decided.Status);
+        var approved = await Send(new GetInvoicePricing(draft.Id));
+        Assert.Equal(((byte?)null, (decimal?)9m), (approved.State.PriceApprovalLevel, approved.State.ApprovedManualPct));
+        Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new ValidateInvoice(draft.Id, approved.State.RowVersion), keyAccount)).Status);
+
+        // Proforma are un articol stocabil, pe lista lui (lista clientului de acum); costul e al gestiunii implicite a clientului.
+        var stock = await Catalog(1.85m);
+        FakeStockValuation.Costs[stock.Variants[0]] = 1.21m;
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        await Query<int>("""
+            UPDATE sales.PriceList SET PartnerId = NULL WHERE Id = @Old; UPDATE sales.PriceList SET PartnerId = @P WHERE Id = @L;
+            INSERT INTO sales.CustomerTerms (CompanyId, PartnerId, CustomerGroupId, CurrencyCode, DefaultWarehouseId, CreatedBy)
+            SELECT @C, @P, (SELECT TOP (1) Id FROM sales.CustomerGroup ORDER BY Id), 'RON', @W, 1; SELECT 1;
+            """, new { Old = c.ListId, P = partner, L = stock.ListId, C = Database.CompanyId, W = warehouse });
+
+        // PF-MAN cu pretul scris 1,00 sub costul 1,21: nu se emite; cererea fara motiv e refuzata (52114); cu motiv, directorul aproba si proforma se emite.
+        var proforma = await Send(new SaveProforma(null, null, Today, ProformaKind.Full, partner, null, null, null, null, "RON", null, null, null,
+            [new ProformaLineInput(stock.Variants[0], null, 100m, 1.00m, null)], null), keyAccount);
+        var px = await Send(new GetProformaPricing(proforma.Id));
+        Assert.Contains(px.Exceptions, e => e.Kind == PriceExceptionKind.BelowCost && e.Limit == 1.21m);
+        Assert.Equal("SALES_PRICE_APPROVAL_PENDING", await Error(() => Send(new IssueProforma(proforma.Id, px.State.RowVersion), keyAccount)));
+        Assert.Equal("SALES_PRICE_BELOW_COST", await Error(() => Send(new RequestProformaPriceApproval(proforma.Id), keyAccount)));
+        await Send(new JustifyProformaPrice(proforma.Id, reason, "Lot aproape de expirare", px.State.RowVersion), keyAccount);
+        var waiting = await Send(new RequestProformaPriceApproval(proforma.Id), keyAccount);
+        await Send(new DecideSalesApproval(SalesDocumentType.SalesProforma, proforma.Id, true, null, waiting.RowVersion), director);
+        var issued = await Send(new IssueProforma(proforma.Id, (await Send(new GetProformaPricing(proforma.Id))).State.RowVersion), keyAccount);
+        Assert.Equal(ProformaStatus.Issued, issued.Status);
+        Assert.Equal(1, await Query<int>("""
+            SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ExceptiePretAprobata%' AND JSON_VALUE(Payload, '$.documentId') = @Id
+                AND JSON_VALUE(Payload, '$.documentType') IN (N'3', N'SalesProforma')
+            """, new { Id = proforma.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
         FakeStockValuation.Costs.Clear();
     }
 }

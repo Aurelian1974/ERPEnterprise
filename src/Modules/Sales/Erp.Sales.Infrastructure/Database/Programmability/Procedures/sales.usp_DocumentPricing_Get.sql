@@ -4,8 +4,9 @@ CREATE OR ALTER PROCEDURE sales.usp_DocumentPricing_Get
     @DocumentId   bigint
 AS
 BEGIN
-    -- Preturile unei comenzi sau oferte (02.03, V2 3.7–3.9, macheta v2-05): starea de aprobare a exceptiilor, liniile cu discountul regulilor, costul si
-    -- marja, discounturile aplicate (LineNo gol = pe document) si exceptiile. Comanda (DocumentType 2) si oferta (1).
+    -- Preturile unui document (02.03, V2 3.7–3.9, macheta v2-05): starea de aprobare a exceptiilor, liniile cu discountul regulilor, costul si
+    -- marja, discounturile aplicate (LineNo gol = pe document) si exceptiile. Oferta (DocumentType 1), comanda (2), proforma (3) si factura (6); pe
+    -- proforma si factura, liniile de articol sunt cele cu varianta.
     SET NOCOUNT ON;
 
     DECLARE @Lines TABLE ([LineNo] smallint PRIMARY KEY, Id bigint NOT NULL, LineKind tinyint NOT NULL, RuleDiscountPct decimal(9,4) NOT NULL,
@@ -21,6 +22,30 @@ BEGIN
         SELECT l.[LineNo], l.Id, l.LineKind, l.RuleDiscountPct, l.UnitCostRon, l.MarginPct
         FROM sales.SalesOrderLine AS l JOIN sales.SalesOrder AS o ON o.Id = l.SalesOrderId
         WHERE l.SalesOrderId = @DocumentId AND o.CompanyId = @CompanyId;
+    END
+    ELSE IF @DocumentType = 3
+    BEGIN
+        SELECT p.PriceApprovalLevel, p.PriceBlockKind, p.PxManualPct, p.PxTotalPct, p.PxMinMarginPct, p.PxBelowCost, p.ApprovedManualPct, p.ApprovedTotalPct,
+               p.ApprovedMarginPct, p.ApprovedBelowCost, p.PriceReasonId, rc.Name AS PriceReasonName, p.PriceNote, p.[Status], p.RowVersion
+        FROM sales.SalesProforma AS p
+        LEFT JOIN sales.ReasonCode AS rc ON rc.Id = p.PriceReasonId
+        WHERE p.Id = @DocumentId AND p.CompanyId = @CompanyId;
+        INSERT INTO @Lines
+        SELECT l.[LineNo], l.Id, CASE WHEN l.ItemVariantId IS NULL THEN 2 ELSE 1 END, l.RuleDiscountPct, l.UnitCostRon, l.MarginPct
+        FROM sales.SalesProformaLine AS l JOIN sales.SalesProforma AS p ON p.Id = l.ProformaId
+        WHERE l.ProformaId = @DocumentId AND p.CompanyId = @CompanyId;
+    END
+    ELSE IF @DocumentType = 6
+    BEGIN
+        SELECT i.PriceApprovalLevel, i.PriceBlockKind, i.PxManualPct, i.PxTotalPct, i.PxMinMarginPct, i.PxBelowCost, i.ApprovedManualPct, i.ApprovedTotalPct,
+               i.ApprovedMarginPct, i.ApprovedBelowCost, i.PriceReasonId, rc.Name AS PriceReasonName, i.PriceNote, i.[Status], i.RowVersion
+        FROM sales.SalesInvoice AS i
+        LEFT JOIN sales.ReasonCode AS rc ON rc.Id = i.PriceReasonId
+        WHERE i.Id = @DocumentId AND i.CompanyId = @CompanyId;
+        INSERT INTO @Lines
+        SELECT l.[LineNo], l.Id, CASE WHEN l.ItemVariantId IS NULL THEN 2 ELSE 1 END, l.RuleDiscountPct, l.UnitCostRon, l.MarginPct
+        FROM sales.SalesInvoiceLine AS l JOIN sales.SalesInvoice AS i ON i.Id = l.InvoiceId
+        WHERE l.InvoiceId = @DocumentId AND i.CompanyId = @CompanyId;
     END
     ELSE
     BEGIN

@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { t, type TextKey } from '../i18n';
-import { ExceptionKind, REASON_PRICE_EXCEPTION, discountsApi, isBlocked, useOrderPricing, useQuotePricing, type OrderPricing } from './discountsApi';
-import { useReasons, useRunner } from './DocumentParts';
+import { ExceptionKind, REASON_PRICE_EXCEPTION, discountsApi, isBlocked, useDraftPricing, useOrderPricing, useQuotePricing, type DraftPricingKind, type OrderPricing } from './discountsApi';
+import { ApprovalPanel, useReasons, useRunner } from './DocumentParts';
+import { useApprovalHistory } from './documentsApi';
 import { errorText, moneyText, numberText } from './salesApi';
 
 const exceptionValue = (kind: number, value: number) =>
@@ -21,11 +23,71 @@ export function OrderPricingPanel({ orderId, rowVersion, canJustify, quote = fal
   const pricing = quote ? quotePricing : orderPricing;
   if (pricing.isError) return <LoadError message={errorText(pricing.error)} onRetry={() => void pricing.refetch()} />;
   if (pricing.data === undefined) return <p className="muted">{t('app.loading')}</p>;
-  return <PricingBody p={pricing.data} orderId={orderId} rowVersion={rowVersion} canJustify={canJustify} quote={quote} />;
+  const justify = (reasonId: number | null, note: string | null) =>
+    (quote ? discountsApi.justifyQuote : discountsApi.justify)(orderId, reasonId, note, rowVersion);
+  return <PricingBody p={pricing.data} canJustify={canJustify} justify={justify} />;
 }
 
-function PricingBody({ p, orderId, rowVersion, canJustify, quote }: {
-  readonly p: OrderPricing; readonly orderId: number; readonly rowVersion: string; readonly canJustify: boolean; readonly quote: boolean;
+/**
+ * Proforma scrisă de mână și factura fără sursă › Prețuri (V2 3.9): excepțiile prețurilor scrise, motivul și cererea de aprobare; documentul se
+ * emite / validează după aprobare. Fără excepții, panoul nu apare.
+ */
+export function DraftPricingPanel({ kind, id, isDraft, canEdit, pendingApproval }: {
+  readonly kind: DraftPricingKind; readonly id: number; readonly isDraft: boolean; readonly canEdit: boolean; readonly pendingApproval: boolean;
+}) {
+  const pricing = useDraftPricing(kind, id);
+  const { busy, error, run } = useRunner();
+  if (pricing.isError) return <LoadError message={errorText(pricing.error)} onRetry={() => void pricing.refetch()} />;
+  const p = pricing.data;
+  if (p === undefined || (p.exceptions.length === 0 && p.discounts.length === 0)) return null;
+  const level = p.state.priceApprovalLevel;
+  const canRequest = isDraft && canEdit && level != null && !pendingApproval && !p.exceptions.some(isBlocked);
+  return (
+    <section className="card" aria-labelledby={`px-${kind}-${id}`}>
+      <h2 id={`px-${kind}-${id}`}>{t('sales.doc.tab.pricing')}</h2>
+      <PricingBody p={p} canJustify={isDraft && canEdit}
+        justify={(reasonId, note) => discountsApi.justifyDraft(kind, id, reasonId, note, p.state.rowVersion)} />
+      {canRequest && (
+        <>
+          <ErrorBanner message={error} />
+          <div className="actions">
+            <button type="button" className="btn primary" disabled={busy}
+              onClick={() => void run(() => discountsApi.requestPriceApproval(kind, id), t('sales.px.requested'))}>{t('sales.px.request')}</button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Excepțiile de preț ale proformei sau facturii fără sursă cu circuitul lor (V2 3.9): prețurile și cererea, apoi decizia aprobatorului (nu autorul).
+ * Aprobarea privește doar prețurile; documentul rămâne în ciornă.
+ */
+export function DraftPriceApproval({ kind, id, partnerId, isDraft, canEdit }: {
+  readonly kind: DraftPricingKind; readonly id: number; readonly partnerId: number; readonly isDraft: boolean; readonly canEdit: boolean;
+}) {
+  const documentType = kind === 'proforma' ? 3 : 6;
+  const history = useApprovalHistory(documentType, id);
+  const pricing = useDraftPricing(kind, id);
+  const user = useCurrentUser();
+  const last = history.data?.[0];
+  const pending = isDraft && pricing.data?.state.priceApprovalLevel != null && last?.action === 1;
+  return (
+    <>
+      <DraftPricingPanel kind={kind} id={id} isDraft={isDraft} canEdit={canEdit} pendingApproval={pending} />
+      {pricing.data !== undefined && (
+        <ApprovalPanel documentType={documentType} id={id} partnerId={partnerId} rowVersion={pricing.data.state.rowVersion} pending={pending}
+          requiredLevel={pricing.data.state.priceApprovalLevel ?? null} showContext={false}
+          canDecide={(user.data?.permissions.includes('Sales.Approval.Value') ?? false) && last?.actorId !== user.data?.userId} />
+      )}
+    </>
+  );
+}
+
+function PricingBody({ p, canJustify, justify }: {
+  readonly p: OrderPricing; readonly canJustify: boolean;
+  readonly justify: (reasonId: number | null, note: string | null) => Promise<unknown>;
 }) {
   const reasons = useReasons(REASON_PRICE_EXCEPTION);
   const { busy, error, run } = useRunner();
@@ -102,7 +164,7 @@ function PricingBody({ p, orderId, rowVersion, canJustify, quote }: {
           <ErrorBanner message={error} />
           <div className="actions">
             <button type="button" className="btn primary" disabled={busy || (reasonId === undefined && note.trim() === '')}
-              onClick={() => void run(() => (quote ? discountsApi.justifyQuote : discountsApi.justify)(orderId, reasonId ?? null, note.trim() === '' ? null : note.trim(), rowVersion), t('sales.px.justified'), () => setNote(''))}>
+              onClick={() => void run(() => justify(reasonId ?? null, note.trim() === '' ? null : note.trim()), t('sales.px.justified'), () => setNote(''))}>
               {t('sales.px.saveJustify')}</button>
           </div>
         </div>

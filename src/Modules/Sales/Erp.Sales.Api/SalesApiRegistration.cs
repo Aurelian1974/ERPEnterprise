@@ -333,6 +333,22 @@ public static class SalesApiRegistration
         sales.MapGet("/orders/{id:long}/lines/{lineId:long}/promise", (long id, long lineId, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetSalesOrderLinePromise(id, lineId), ct))
             .WithName("GetSalesOrderLinePromise").Produces<SalesOrderLinePromiseDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/proformas/{id:long}/pricing", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetProformaPricing(id), ct))
+            .WithName("GetProformaPricing").Produces<OrderPricingDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/proformas/{id:long}/price-justify", (long id, JustifyProformaPrice body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("JustifyProformaPrice").Saves<SalesDocumentSaved>();
+        sales.MapPost("/proformas/{id:long}/price-approval", (long id, ISender sender, CancellationToken ct) =>
+                sender.Send(new RequestProformaPriceApproval(id), ct))
+            .WithName("RequestProformaPriceApproval").Saves<SalesDocumentSaved>();
+        sales.MapGet("/invoices/{id:long}/pricing", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetInvoicePricing(id), ct))
+            .WithName("GetInvoicePricing").Produces<OrderPricingDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/invoices/{id:long}/price-justify", (long id, JustifyInvoicePrice body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("JustifyInvoicePrice").Saves<SalesDocumentSaved>();
+        sales.MapPost("/invoices/{id:long}/price-approval", (long id, ISender sender, CancellationToken ct) =>
+                sender.Send(new RequestInvoicePriceApproval(id), ct))
+            .WithName("RequestInvoicePriceApproval").Saves<SalesDocumentSaved>();
         sales.MapGet("/quotes/{id:long}/pricing", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetQuotePricing(id), ct))
             .WithName("GetQuotePricing").Produces<OrderPricingDto>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapPost("/quotes/{id:long}/price-justify", (long id, JustifyQuotePrice body, ISender sender, CancellationToken ct) =>

@@ -14,8 +14,9 @@ import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
 import { GenerationWizard } from '../transactions/GenerationWizard';
 import { CreditCard } from './CreditNotesPages';
 import { SendForm, TotalsRow, useRunner } from './DocumentParts';
+import { DraftPriceApproval } from './OrderPricingPanel';
 import {
-  EINV_PILL, EInvStatus, INVOICE_KINDS, INVOICE_PILL, INVOICE_STATUSES, LineSource, cashReceiptPath, eInvStatusKey, invoiceActions, invoiceKindKey, invoiceLabel,
+  EINV_PILL, EInvStatus, INVOICE_KINDS, INVOICE_PILL, INVOICE_STATUSES, InvoiceStatus, LineSource, cashReceiptPath, eInvStatusKey, invoiceActions, invoiceKindKey, invoiceLabel,
   invoiceStatusKey, invoicesApi, useInvoice, useInvoices, useOpenAdvances, useSubmissions, vatSummary, type InvoiceDetail, type SaveInvoice,
 } from './invoicesApi';
 import { dateText, errorText, moneyText, numberText, optionalNumber, parseNumber } from './salesApi';
@@ -317,6 +318,9 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
         {settle && <SettleForm invoice={invoice} busy={busy} onCancel={() => setSettle(false)}
           onSettle={(ids) => void run(() => invoicesApi.settleAdvances(h.id, ids, h.rowVersion), t('sales.inv.settled'), () => setSettle(false))} />}
       </section>
+      {!h.isReversal && invoice.lines.some((l) => l.sourceKind === LineSource.manual && l.itemVariantId != null) && (
+        <DraftPriceApproval kind="invoice" id={h.id} partnerId={h.partnerId} isDraft={h.status === InvoiceStatus.draft} canEdit={can('Sales.Invoice.Edit')} />
+      )}
       <section className="card">
         <h2>{t('sales.doc.lines')} ({invoice.lines.length})</h2>
         <table className="simple">

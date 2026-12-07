@@ -17,6 +17,11 @@ internal sealed class DecideSalesApprovalHandler(ISalesApprovalStore store, IQuo
     {
         var companyId = context.CompanyId;
         var today = SalesDays.Today(time);
+        if (request.DocumentType is SalesDocumentType.SalesProforma or SalesDocumentType.SalesInvoice)
+        {
+            return await DecidePriceOnlyAsync(request, companyId, cancellationToken).ConfigureAwait(false);
+        }
+
         if (request.DocumentType == SalesDocumentType.SalesQuote)
         {
             var quote = await quotes.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw QuoteErrors.NotFound();
@@ -91,6 +96,36 @@ internal sealed class DecideSalesApprovalHandler(ISalesApprovalStore store, IQuo
 
         var released = await orders.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
         await OrderEvents.ModifiedAsync(outbox, context, released, "ApprovalReleased", cancellationToken).ConfigureAwait(false);
+        return decided;
+    }
+
+    /// <summary>
+    /// Proforma si factura fara sursa (V2 3.9): se aproba doar exceptiile de pret; documentul ramane in ciorna si se emite / valideaza separat.
+    /// </summary>
+    private async Task<ApprovalDecisionState> DecidePriceOnlyAsync(DecideSalesApproval request, int companyId, CancellationToken ct)
+    {
+        var px = pricing is null ? null : await pricing.GetAsync(companyId, request.DocumentType, request.Id, ct).ConfigureAwait(false);
+        var history = await store.HistoryAsync(companyId, request.DocumentType, request.Id, ct).ConfigureAwait(false);
+        var requester = history.Where(e => e.Action == ApprovalAction.Requested).OrderByDescending(e => e.Id).FirstOrDefault();
+        var decided = await store.DecideAsync(companyId, request, context.UserId, ct).ConfigureAwait(false);
+        var entity = request.DocumentType == SalesDocumentType.SalesProforma ? "Sales.Proforma" : "Sales.Invoice";
+        audit.Describe(entity, request.Id, new { request.Approve, request.Comment, PriceLevel = px?.State.PriceApprovalLevel });
+        if (px?.State.PriceApprovalLevel is { } level)
+        {
+            await outbox.EnqueueAsync(new ExceptiePretAprobata(request.DocumentType, request.Id, decided.Number, request.Approve, level, context.UserId,
+                [.. px.Exceptions.Select(e => new PriceExceptionDto(e.LineNo ?? 0, e.Kind, e.Value, e.Limit, e.RequiredLevel))])
+            {
+                CompanyId = companyId, CorrelationId = context.CorrelationId,
+            }, ct).ConfigureAwait(false);
+            if (request.Approve && exceptions is not null)
+            {
+                await exceptions.WriteAsync(new SalesExceptionDto(companyId, SalesExceptionCodes.PriceException,
+                    request.DocumentType == SalesDocumentType.SalesProforma ? SalesDocumentTypes.Proforma : SalesDocumentTypes.Invoice, request.Id, null, null, null,
+                    requester?.NetAmountRon, null, requester?.ActorId ?? context.UserId, context.UserId,
+                    string.IsNullOrWhiteSpace(request.Comment) ? "Excepție de preț aprobată" : request.Comment.Trim()), ct).ConfigureAwait(false);
+            }
+        }
+
         return decided;
     }
 }

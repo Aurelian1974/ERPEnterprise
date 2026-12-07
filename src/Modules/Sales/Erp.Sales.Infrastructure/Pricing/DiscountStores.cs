@@ -265,6 +265,16 @@ public sealed class DocumentPricingStore(IDbSession session) : IDocumentPricingS
     public async Task<SalesDocumentSaved> JustifyAsync(int companyId, SalesDocumentType documentType, long id, int? reasonId, string? note, byte[] rowVersion,
         int userId, CancellationToken ct)
     {
+        if (documentType is SalesDocumentType.SalesProforma or SalesDocumentType.SalesInvoice)
+        {
+            var d = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_DraftDocument_PriceJustify", new
+            {
+                CompanyId = companyId, DocumentType = (byte)documentType, Id = id, ReasonId = reasonId, Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
+                RowVersion = rowVersion, UserId = userId,
+            }, ct)).ConfigureAwait(false);
+            return new SalesDocumentSaved(d.Id, d.RowVersion, []);
+        }
+
         var procedure = documentType == SalesDocumentType.SalesQuote ? "sales.usp_Quote_PriceJustify" : "sales.usp_SalesOrder_PriceJustify";
         var r = await session.Connection.QuerySingleAsync<SavedRow>(Command(procedure, new
         {

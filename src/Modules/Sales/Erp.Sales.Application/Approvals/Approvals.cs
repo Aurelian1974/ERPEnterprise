@@ -119,8 +119,9 @@ public sealed class DecideSalesApprovalValidator : AbstractValidator<DecideSales
 {
     public DecideSalesApprovalValidator()
     {
-        RuleFor(x => x.DocumentType).Must(t => t is SalesDocumentType.SalesQuote or SalesDocumentType.SalesOrder)
-            .WithMessage("Aprobarea pe valoare este pentru oferte și comenzi.");
+        RuleFor(x => x.DocumentType)
+            .Must(t => t is SalesDocumentType.SalesQuote or SalesDocumentType.SalesOrder or SalesDocumentType.SalesProforma or SalesDocumentType.SalesInvoice)
+            .WithMessage("Aprobarea este pentru oferte, comenzi și, la excepțiile de preț, pentru proforme și facturi fără sursă.");
         RuleFor(x => x.Comment).MaximumLength(500);
         RuleFor(x => x.Comment).NotEmpty().When(x => !x.Approve).WithMessage("Respingerea cere un motiv.");
         RuleFor(x => x.RowVersion).NotEmpty();
