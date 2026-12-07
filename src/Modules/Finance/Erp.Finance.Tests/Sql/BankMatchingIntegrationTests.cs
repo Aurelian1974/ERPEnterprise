@@ -312,6 +312,7 @@ public sealed class BankMatchingIntegrationTests : BankTestBase, IClassFixture<F
         var notDeposited = await Assert.ThrowsAsync<Erp.Core.Contracts.ErpException>(() => Send(new PrintPaperDepositSlip(early.Id)));
         Assert.Equal("FIN_COMMERCIAL_PAPER_NOT_DEPOSITED", notDeposited.Code);
         await Send(new ChangeCommercialPaperStatus(early.Id, PaperStatus.Deposited, Day, account, null, null, null, null, early.RowVersion));
+        Erp.Pdf.PdfSetup.Configure(null);
         var slip = await Send(new PrintPaperDepositSlip(early.Id));
         Assert.Equal("application/pdf", slip.ContentType);
         Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(slip.Content.AsSpan(0, 4)), StringComparison.Ordinal);

@@ -32,6 +32,8 @@ public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<Fin
     public async Task Events_become_validated_entries_once_or_wait_in_the_queue_with_the_reason()
     {
         var partner = await NewPartner();
+        // Centrul de cost implicit se pastreaza intre testele clasei (aceeasi baza): aici lipseste, ca factura fara centru sa intre in coada.
+        await Setting(PostingService.DefaultCostCenterSetting, "0");
 
         // A6: factura de furnizor fara centru de cost pe 628 (clasa 6 il cere) intra in coada cu motivul „dimensiune lipsa”; tranzactia
         // consumatorului ramane valida, iar randul din coada e scris.
