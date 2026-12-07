@@ -59,6 +59,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Contracts.Periods.IPeriodCloseCheck, Periods.ReconciliationCheck>();
         services.AddScoped<Application.Periods.ICloseChecklistStore, Periods.CloseChecklistStore>();
         services.AddScoped<Application.Periods.IProfitAppropriationStore, Periods.ProfitAppropriationStore>();
+        services.AddScoped<Application.Periods.IYearStepStore, Periods.YearStepStore>();
         services.AddTransient<Periods.AutoSoftCloseJob>();
 
         services.AddScoped<IBankStatementStore, BankStatementStore>();

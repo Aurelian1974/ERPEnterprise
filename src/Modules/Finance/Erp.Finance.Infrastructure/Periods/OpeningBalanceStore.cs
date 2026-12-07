@@ -10,6 +10,11 @@ namespace Erp.Finance.Infrastructure.Periods;
 /// <summary>Soldurile initiale prin fin.usp_OpeningBalanceImport_* (NET-06).</summary>
 public sealed class OpeningBalanceStore(IDbSession session) : IOpeningBalanceStore
 {
+    public async Task<IReadOnlyDictionary<string, (int? Id, bool Ambiguous)>> ResolvePartnersAsync(IReadOnlyList<string> keys, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(string Key, int? PartnerId, bool Ambiguous)>(Command("fin.usp_PartnerKey_Resolve",
+            new { Keys = JsonSerializer.Serialize(keys) }, ct)).ConfigureAwait(false))
+        .ToDictionary(r => r.Key, r => (r.PartnerId, r.Ambiguous), StringComparer.Ordinal);
+
     public async Task<int> SaveAsync(int companyId, DateOnly startDate, string? fileName, IReadOnlyList<OpeningBalanceRowInput> rows, int userId, CancellationToken ct) =>
         await session.Connection.QuerySingleAsync<int>(Command("fin.usp_OpeningBalanceImport_Save", new
         {

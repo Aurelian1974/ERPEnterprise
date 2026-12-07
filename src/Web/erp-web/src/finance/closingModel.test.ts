@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { components } from '../api/schema';
-import { blocks, defaultPeriod, previousMonthEnd, runSummary } from './closingModel';
+import { blocks, closeStepLink, defaultPeriod, previousMonthEnd, runSummary } from './closingModel';
 
 type Step = components['schemas']['CloseStepDto'];
 const step = (severity: number, outcome: number, overrideReason: string | null = null): Step => ({
@@ -23,5 +23,17 @@ describe('closingModel', () => {
     expect(defaultPeriod(years)?.id).toBe(2);
     expect(previousMonthEnd('2026-11-24')).toBe('2026-10-31');
     expect(previousMonthEnd('2026-03-05')).toBe('2026-02-28');
+  });
+});
+
+describe('closeStepLink', () => {
+  it('opens the screen that fixes a shipped step, with the month where the screen uses it', () => {
+    expect(closeStepLink('POSTING_QUEUE', '2026-03-01')).toBe('/finante/contabilitate/de-contat');
+    expect(closeStepLink('DRAFT_ENTRIES', '2026-03-01')).toBe('/finante/contabilitate/note?luna=2026-03');
+    expect(closeStepLink('PROFIT_TAX', '2026-12-01')).toBe('/finante/declaratii/impozit-profit');
+  });
+
+  it('has no link for the custom steps of the client', () => {
+    expect(closeStepLink('INVENTAR_CASA', '2026-03-01')).toBeUndefined();
   });
 });

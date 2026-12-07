@@ -25,6 +25,9 @@ public interface IOpeningBalanceStore
     Task CancelAsync(int companyId, int id, int userId, CancellationToken ct);
 
     Task<OpeningBalanceImportDto?> GetAsync(int companyId, CancellationToken ct);
+
+    /// <summary>Partenerii activi dupa cod sau cod fiscal (fin.usp_PartnerKey_Resolve), pentru importul din Excel.</summary>
+    Task<IReadOnlyDictionary<string, (int? Id, bool Ambiguous)>> ResolvePartnersAsync(IReadOnlyList<string> keys, CancellationToken ct);
 }
 
 [Module(FinanceModule.Code)]

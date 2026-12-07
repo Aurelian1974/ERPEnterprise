@@ -69,6 +69,8 @@ public sealed class FiscalYearCloseIntegrationTests : FinanceTestBase, IClassFix
         await Send(new PostLegalReserve(2026, state.ProposedReserve));
         await Close(12);
         await Send(new CloseFiscalYear(2026));
+        var steps = await Send(new GetYearCloseSteps(2026));
+        Assert.True(steps is { ReservePostedAt: not null, LastMonthClosedAt: not null, ClosedAt: not null, ProfitTaxPostedAt: null, LockedAt: null });
 
         // C3-A9: soldurile de deschidere ale lui 2027 = soldurile finale ale lui decembrie 2026, pe cont si partener (fara conturile rezultatului).
         await AssertCarried();
@@ -90,6 +92,7 @@ public sealed class FiscalYearCloseIntegrationTests : FinanceTestBase, IClassFix
 
         // Blocarea anului blocheaza lunile; deblocarea cere motiv si le readuce in Inchisa.
         await Send(new LockFiscalYear(2026));
+        Assert.NotNull((await Send(new GetYearCloseSteps(2026))).LockedAt);
         Assert.Equal(PeriodState.Locked, (await Period(6)).Status);
         await Assert.ThrowsAnyAsync<Exception>(() => Send(new UnlockFiscalYear(2026, "")));
         await Send(new UnlockFiscalYear(2026, "Corecție după control"));

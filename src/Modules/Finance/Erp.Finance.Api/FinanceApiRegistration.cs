@@ -586,6 +586,8 @@ public static class FinanceApiRegistration
         finance.MapPost("/fiscal-years/{year:int}/legal-reserve", (int year, PostLegalReserve body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Year = year }, ct))
             .WithName("PostLegalReserve").Produces<bool>().Problems();
+        finance.MapGet("/fiscal-years/{year:int}/close-steps", (int year, ISender sender, CancellationToken ct) => sender.Send(new GetYearCloseSteps(year), ct))
+            .WithName("GetYearCloseSteps").Produces<YearCloseStepsDto>().Problems();
         // Repartizarea profitului dupa hotararea AGA (C3 3.6 pasul 6; Fin 1.27).
         finance.MapGet("/fiscal-years/{year:int}/profit-appropriations", (int year, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetProfitAppropriations(year), ct))
@@ -696,6 +698,10 @@ public static class FinanceApiRegistration
             .WithName("GetOpeningBalances").Produces<OpeningBalanceImportDto>().Problems();
         finance.MapPost("/gl-opening-balances", (ImportOpeningBalances body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("ImportOpeningBalances").Produces<int>().Problems();
+        finance.MapGet("/gl-opening-balances/template", (ISender sender, CancellationToken ct) => sender.Send(new GetGlOpeningBalanceTemplate(), ct))
+            .WithName("GetGlOpeningBalanceTemplate").Produces<DownloadedFile>().Problems();
+        finance.MapPost("/gl-opening-balances/excel", (ImportOpeningBalancesFromExcel body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ImportOpeningBalancesFromExcel").Produces<int>().Problems();
         finance.MapPost("/gl-opening-balances/{id:int}/validate", (int id, ISender sender, CancellationToken ct) => sender.Send(new ValidateOpeningBalances(id), ct))
             .WithName("ValidateOpeningBalances").Produces<bool>().Problems();
         finance.MapPost("/gl-opening-balances/{id:int}/cancel", (int id, ISender sender, CancellationToken ct) => sender.Send(new CancelOpeningBalances(id), ct))
@@ -704,6 +710,9 @@ public static class FinanceApiRegistration
             .WithName("PreviewClosingEntries").Produces<ClosingPreviewDto>().Problems();
         finance.MapGet("/periods/{id:int}/close-run", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetPeriodCloseRun(id), ct))
             .WithName("GetPeriodCloseRun").Produces<CloseRunDto>().Problems();
+        finance.MapGet("/periods/{id:int}/close-report", async (int id, ReportFormat? format, ISender sender, CancellationToken ct) =>
+                File(await sender.Send(new ExportCloseRun(id, format ?? ReportFormat.Pdf), ct)))
+            .WithName("ExportCloseRun").Produces(StatusCodes.Status200OK, contentType: "application/octet-stream").Problems();
         finance.MapPost("/periods/{id:int}/close-run", (int id, ISender sender, CancellationToken ct) => sender.Send(new RunPeriodClose(id), ct))
             .WithName("RunPeriodClose").Produces<CloseRunDto>().Problems();
         finance.MapPost("/period-close-runs/{id:long}/override", (long id, OverrideCloseStep body, ISender sender, CancellationToken ct) =>

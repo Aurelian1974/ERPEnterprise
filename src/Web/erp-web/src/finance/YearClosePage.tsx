@@ -12,6 +12,7 @@ import { formatAmount } from './cashApi';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
 import { ProfitAppropriationStep } from './ProfitAppropriationStep';
+import { OpeningBalancesSection } from './OpeningBalancesSection';
 
 /**
  * Inchideri › Inchiderea anului (02.02, C3 3.6, 4.3; macheta c3-05): anii firmei cu starea lor; pentru anul ales, cifrele rezervei legale si
@@ -58,6 +59,9 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
   const [error, setError] = useState<string | undefined>();
   const state = useQuery({ queryKey: ['finance', 'year-close', year], queryFn: async () => unwrap(await api.GET('/api/finance/fiscal-years/{year}/close', { params: { path: { year } } })) });
   const s = state.data;
+  const dates = useQuery({ queryKey: ['finance', 'year-close-steps', year],
+    queryFn: async () => unwrap(await api.GET('/api/finance/fiscal-years/{year}/close-steps', { params: { path: { year } } })) }).data;
+  const done = (at: string | null | undefined) => (at == null ? null : <div className="small check-ok">{t('year.doneAt', { date: isoToRo(at.slice(0, 10)) })}</div>);
   const act = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
@@ -80,6 +84,7 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
       <ol className="year-steps">
         <li>
           <span className="strong">{t('year.step.reserve')}</span>
+          {done(dates?.reservePostedAt)}
           <div className="small">{t('year.reserveHint', { proposed: formatAmount(s.proposedReserve) })}</div>
           {s.status === 1 && can('Fin.FiscalYear.Close') && (
             <div className="row-between">
@@ -92,10 +97,13 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
         </li>
         <li>
           <span className="strong">{t('year.step.months')}</span>
+          {dates?.profitTaxPostedAt != null && <div className="small">{t('year.profitTaxAt', { date: isoToRo(dates.profitTaxPostedAt.slice(0, 10)) })}</div>}
+          {done(dates?.lastMonthClosedAt)}
           <div className={s.openMonths === 0 ? 'small check-ok' : 'small check-bad'}>{s.openMonths === 0 ? t('year.allClosed') : t('year.openMonths', { count: s.openMonths })}</div>
         </li>
         <li>
           <span className="strong">{t('year.step.close')}</span>
+          {done(dates?.closedAt)}
           <div className="small">{s.nextYearExists ? t('year.closeHint') : t('year.noNextYear')}</div>
           {s.status === 1 && can('Fin.FiscalYear.Close') && (
             <button type="button" className="btn primary" disabled={s.openMonths > 0 || !s.nextYearExists} onClick={() => void act(async () => unwrap(await api.POST(
@@ -105,11 +113,13 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
         {s.status >= 2 && (
           <li>
             <span className="strong">{t('year.step.appropriation')}</span>
+            {done(dates?.appropriatedAt)}
             <ProfitAppropriationStep year={year} canDraft={s.status === 2 && can('Fin.FiscalYear.Close')} />
           </li>
         )}
         <li>
           <span className="strong">{t('year.step.lock')}</span>
+          {done(dates?.lockedAt)}
           <div className="small">{s.status === 3 ? t('year.lockedHint') : t('year.lockHint')}</div>
           {s.status === 2 && can('Fin.FiscalYear.Lock') && (
             <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/fiscal-years/{year}/lock',
@@ -125,18 +135,7 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
         </li>
       </ol>
       <ErrorBanner message={error} />
-      <OpeningBalancesInfo />
+      <OpeningBalancesSection canImport={can('Fin.OpeningBalance.Import')} />
     </section>
-  );
-}
-
-function OpeningBalancesInfo() {
-  const data = useQuery({ queryKey: ['finance', 'opening-balances'], queryFn: async () => unwrap(await api.GET('/api/finance/gl-opening-balances')) });
-  const o = data.data;
-  if (o == null) {
-    return null;
-  }
-  return (
-    <p className="muted small">{t('year.openingImport', { start: isoToRo(o.startDate), state: t(`year.import.${String(o.status)}` as TextKey), rows: o.rows.length })}</p>
   );
 }

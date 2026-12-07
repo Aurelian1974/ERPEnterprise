@@ -31,3 +31,29 @@ export function previousMonthEnd(iso: string): string {
   d.setUTCDate(0);
   return d.toISOString().slice(0, 10);
 }
+
+/**
+ * Ecranul care rezolva problemele unui pas al listei de verificari (macheta c3-02; Fin 1.28): pasii livrati de Finante si Stocuri; pasii
+ * proprii ai clientului si pasii fara ecran dedicat nu au legatura. Luna ii da perioada ecranelor care o folosesc.
+ */
+export function closeStepLink(stepCode: string, monthStart: string): string | undefined {
+  const month = monthStart.slice(0, 7);
+  const links: Readonly<Record<string, string>> = {
+    PREV_PERIOD: '/finante/inchideri/luna',
+    EVENTS_IN_TRANSIT: '/finante/contabilitate/de-contat',
+    CASH_DAYS: '/finante/trezorerie/casa',
+    BANK_STATEMENTS: '/finante/banca/extrase',
+    POSTING_QUEUE: '/finante/contabilitate/de-contat',
+    DRAFT_ENTRIES: `/finante/contabilitate/note?luna=${month}`,
+    COST_RECALC_PENDING: '/stocuri/evaluare/recalculare',
+    NEGATIVE_STOCK: '/stocuri/rapoarte/stoc-la-data',
+    RETAIL_DISCHARGE: '/stocuri/evaluare/descarcare-amanunt',
+    UNIDENTIFIED_LOT: '/stocuri/loturi',
+    FX_REVALUATION: '/finante/valuta/reevaluare',
+    PROFIT_TAX: '/finante/declaratii/impozit-profit',
+    RECONCILIATION: '/finante/inchideri/concordante',
+    ALT_MAPPING: '/finante/contabilitate/verificare-mapare',
+    ABNORMAL_BALANCES: '/finante/rapoarte/balanta',
+  };
+  return links[stepCode];
+}

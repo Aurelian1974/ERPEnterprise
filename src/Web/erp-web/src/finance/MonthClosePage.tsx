@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CircleAlert, CircleCheck, CircleX, Ellipsis, Redo2 } from 'lucide-react';
-import { useOutletContext } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
@@ -10,7 +10,8 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { formatAmount } from './cashApi';
-import { blocks, defaultPeriod, runSummary } from './closingModel';
+import { blocks, closeStepLink, defaultPeriod, runSummary } from './closingModel';
+import { downloadFile } from '../api/download';
 import { monthName, periodStateKey } from './AccountingPeriodsPage';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
@@ -86,6 +87,10 @@ export function MonthClosePage() {
         <div><h1>{t('close.title')}</h1><div className="sub2">{p === undefined ? t('period.noYears') : t(`period.means.${String(p.status)}` as TextKey)}</div></div>
         <div className="actions">
           {picker}
+          {p !== undefined && r != null && (
+            <button type="button" className="btn ghost" onClick={() => void act(async () => downloadFile(`/api/finance/periods/${String(p.id)}/close-report`, { format: 'Pdf' },
+              `Inchiderea_${p.startDate.slice(0, 7)}.pdf`), 'close.reportDone')}>{t('close.report')}</button>
+          )}
           {p !== undefined && p.status === 1 && can('Fin.Period.SoftClose') && (
             <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/periods/{id}/soft-close',
               { params: { path: { id: p.id } }, body: { id: p.id, rowVersion: p.rowVersion } })), 'period.softClosed')}>{t('period.softClose')}</button>
@@ -127,6 +132,7 @@ export function MonthClosePage() {
             </section>
             {current !== undefined && (
               <StepDetail key={`${String(r.id)}-${current.stepCode}`} runId={r.id} step={current} canOverride={can('Fin.Period.CloseOverride')}
+                link={p === undefined ? undefined : closeStepLink(current.stepCode, p.startDate)}
                 onOverride={(reason) => act(async () => unwrap(await api.POST('/api/finance/period-close-runs/{id}/override',
                   { params: { path: { id: r.id } }, body: { runId: r.id, stepCode: current.stepCode, reason } })), 'close.overriddenDone')}
                 canConfirm={manual.has(current.stepCode) && p !== undefined && p.status < 3 && can('Fin.Period.SoftClose')}
@@ -145,13 +151,15 @@ export function MonthClosePage() {
   );
 }
 
-function StepDetail({ step, canOverride, onOverride, canConfirm, onConfirm }: { readonly runId: number; readonly step: Step; readonly canOverride: boolean;
+function StepDetail({ step, link, canOverride, onOverride, canConfirm, onConfirm }: { readonly runId: number; readonly step: Step; readonly link: string | undefined;
+  readonly canOverride: boolean;
   readonly onOverride: (reason: string) => Promise<void>; readonly canConfirm: boolean; readonly onConfirm: (confirm: boolean, note: string | null) => Promise<void> }) {
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   return (
     <section className="card" aria-label={step.name}>
       <h2>{step.name} <span className={blocks(step) ? 'pill bad' : step.outcome === 1 ? 'pill ok' : 'pill warn'}>{step.summary}</span></h2>
+      {link !== undefined && step.outcome !== 1 && <p className="small"><Link to={link}>{t('close.openScreen')}</Link></p>}
       {step.overrideReason != null && <p className="small">{t('close.overriddenBy', { reason: step.overrideReason, who: step.overriddenByName ?? '' })}</p>}
       {step.issues.length > 0 && (
         <table className="partner-list cash-list">
