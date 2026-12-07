@@ -10,6 +10,7 @@ import { formatAmount } from './cashApi';
 import { signClass, signed } from './fxModel';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
+import { ReportExport } from './reportExport';
 
 type Difference = components['schemas']['FxDifferenceDto'];
 const sources: readonly { readonly value: number | undefined; readonly label: TextKey }[] = [
@@ -51,7 +52,11 @@ export function FxDifferencesPage() {
   return (
     <div className="page wide">
       <div className="crumb">{t('menu.finance')} › {t('menu.fx')} › {t('menu.fxDifferences')}</div>
-      <div className="head"><div><h1>{t('fx.diff.title')}</h1><div className="sub2">{t('fx.diff.subtitle')}</div></div></div>
+      <div className="head">
+        <div><h1>{t('fx.diff.title')}</h1><div className="sub2">{t('fx.diff.subtitle')}</div></div>
+        <ReportExport path="/api/finance/fx/differences/export" fileName={`Diferente_curs_${from}_${to}`} query={{
+          from, to, ...(source === undefined ? {} : { source }), ...(currency === '' ? {} : { currencyCode: currency }), ...(search.trim() === '' ? {} : { search }) }} />
+      </div>
       {d !== undefined && (
         <div className="kpi-row">
           <div className="kpi"><div className="kpi-label">{t('fx.diff.gain')}</div><div className="kpi-value">{formatAmount(d.gainRon)} <span className="muted small">RON</span></div>

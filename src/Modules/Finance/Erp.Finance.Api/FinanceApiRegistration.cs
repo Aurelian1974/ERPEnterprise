@@ -817,6 +817,17 @@ public static class FinanceApiRegistration
         finance.MapGet("/fx/exposure", (DateOnly? asOf, bool? includeAdvances, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetFxExposure(asOf, includeAdvances), ct))
             .WithName("GetFxExposure").Produces<FxExposureDto>().Problems();
+        // Exporturile f4-01…f4-03 (RAMAS 2.7): Excel / CSV / PDF prin motorul comun.
+        finance.MapGet("/fx/revaluations/{id:int}/export", async (int id, ReportFormat? format, ISender sender, CancellationToken ct) =>
+                File(await sender.Send(new ExportFxRevaluation(id, format ?? ReportFormat.Excel), ct)))
+            .WithName("ExportFxRevaluation").Produces(StatusCodes.Status200OK).Problems();
+        finance.MapGet("/fx/differences/export", async (ReportFormat? format, DateOnly? from, DateOnly? to, byte? source, string? currencyCode, int? partnerId,
+                string? search, ISender sender, CancellationToken ct) =>
+                File(await sender.Send(new ExportFxDifferences(format ?? ReportFormat.Excel, from, to, source, currencyCode, partnerId, search), ct)))
+            .WithName("ExportFxDifferences").Produces(StatusCodes.Status200OK).Problems();
+        finance.MapGet("/fx/exposure/export", async (ReportFormat? format, DateOnly? asOf, bool? includeAdvances, ISender sender, CancellationToken ct) =>
+                File(await sender.Send(new ExportFxExposure(format ?? ReportFormat.Excel, asOf, includeAdvances), ct)))
+            .WithName("ExportFxExposure").Produces(StatusCodes.Status200OK).Problems();
         finance.MapGet("/fx/settings", (ISender sender, CancellationToken ct) => sender.Send(new GetFxSettings(), ct))
             .WithName("GetFxSettings").Produces<FxSettingsDto>().Problems();
         finance.MapPut("/fx/settings", (SaveFxSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))

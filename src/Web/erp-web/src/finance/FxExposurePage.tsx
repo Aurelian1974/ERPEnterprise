@@ -10,6 +10,7 @@ import { formatAmount } from './cashApi';
 import { rateText, signClass, signed } from './fxModel';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
+import { ReportExport } from './reportExport';
 
 /**
  * Valută › Poziția valutară (02.02, F4 10; macheta f4-03): pe monedă conturile și casele, creanțele, efectele, datoriile, poziția netă,
@@ -37,6 +38,7 @@ export function FxExposurePage() {
           <label className="inline">{t('fx.exp.asOf')} <DateInput value={asOf} onChange={setAsOf} /></label>
           <label className="check"><input type="checkbox" checked={advances} onChange={(e) => setAdvances(e.target.checked)} />{t('fx.exp.advances')}</label>
         </div>
+        <ReportExport path="/api/finance/fx/exposure/export" fileName={`Pozitie_valutara_${asOf}`} query={{ asOf, includeAdvances: advances }} />
       </div>
       {report.isError && <LoadError message={report.error.message} onRetry={() => void report.refetch()} />}
       <section className="card" aria-label={t('fx.exp.title')}>

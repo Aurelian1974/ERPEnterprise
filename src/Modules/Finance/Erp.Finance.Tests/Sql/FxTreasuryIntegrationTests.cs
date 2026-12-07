@@ -1,3 +1,4 @@
+using Erp.Core.Contracts;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Bank;
 using Erp.Finance.Application.Fx;
@@ -61,6 +62,21 @@ public sealed class FxTreasuryIntegrationTests : BankTestBase, IClassFixture<Fin
         var run = await Send(new GetFxRevaluation(runId), companyId: company);
         var line = Assert.Single(run.Lines, l => l.ElementKind == 2);
         Assert.Equal(("1000.00", "4970.00", "5000.00", "30.00"), (line.ForeignAmount, line.CarryingAmountRon, line.RevaluedAmountRon, line.DifferenceRon));
+
+        // RAMAS 2.7: cele trei rapoarte (f4-01…f4-03) se descarca prin motorul comun, cu valorile ecranelor.
+        var revaluationCsv = await Send(new ExportFxRevaluation(runId, ReportFormat.Csv), companyId: company);
+        Assert.Contains("Cont de trezorerie;;BANCA-", Csv(revaluationCsv), StringComparison.Ordinal);
+        Assert.Contains(";EUR;1000.00;5;4970.00;5000.00;30.00;765;5124", Csv(revaluationCsv), StringComparison.Ordinal);
+        Assert.Contains("Total monedă (câștig 30.00, pierdere 0.00)", Csv(revaluationCsv), StringComparison.Ordinal);
+        Assert.StartsWith("Reevaluare_", revaluationCsv.FileName, StringComparison.Ordinal);
+        var differencesCsv = Csv(await Send(new ExportFxDifferences(ReportFormat.Csv, day, monthEnd), companyId: company));
+        Assert.Contains("Schimb valutar", differencesCsv, StringComparison.Ordinal);
+        Assert.Contains(";EUR;1000.00;5020.00;4970.00;-50.00;665;", differencesCsv, StringComparison.Ordinal);
+        var exposureCsv = Csv(await Send(new ExportFxExposure(ReportFormat.Csv, monthEnd), companyId: company));
+        Assert.Contains("Poziție netă", exposureCsv, StringComparison.Ordinal);
+        var excel = await Send(new ExportFxExposure(ReportFormat.Excel, monthEnd), companyId: company);
+        Assert.EndsWith(".xlsx", excel.FileName, StringComparison.Ordinal);
+        Assert.True(excel.Content.Length > 0);
         await Send(new ValidateFxRevaluation(runId, run.RowVersion), companyId: company);
         var after = Assert.Single(await Send(new GetTreasuryFxValues(monthEnd, eur), companyId: company));
         Assert.Equal(("5000.00", "0.00"), (after.CarryingAmountRon, after.UnrealizedRon));
@@ -132,4 +148,6 @@ public sealed class FxTreasuryIntegrationTests : BankTestBase, IClassFixture<Fin
         var imported = Assert.Single((await Import(account, StatementFiles.Camt053(iban, currency, opening, [entry], "1"), companyId: company)).Statements);
         return Assert.Single((await Send(new GetBankStatement(imported.BankStatementId), companyId: company)).Lines);
     }
+
+    private static string Csv(ExportedFile file) => System.Text.Encoding.UTF8.GetString(file.Content);
 }

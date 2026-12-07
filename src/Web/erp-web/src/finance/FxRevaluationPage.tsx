@@ -15,6 +15,7 @@ import { formatAmount } from './cashApi';
 import { monthLabel, previousMonth, rateText, signClass, signed } from './fxModel';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { ReportExport } from './reportExport';
 
 type Run = components['schemas']['FxRunDto'];
 const keys = { all: ['finance', 'fx', 'runs'] as const };
@@ -197,6 +198,7 @@ function Detail({ id, stale, canRevalue, canReverse, onRegenerate, onDeleted }: 
         </tbody>
       </table>
       <p className="muted small">{t('fx.run.note')}</p>
+      <ReportExport path={`/api/finance/fx/revaluations/${id}/export`} fileName={`Reevaluare_${r.number.replace(/[^A-Za-z0-9-]/g, '_')}`} query={{}} />
       <ErrorBanner message={error} />
       <div className="actions">
         {canRevalue && r.status === 1 && (
