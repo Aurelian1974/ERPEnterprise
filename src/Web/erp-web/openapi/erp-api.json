@@ -31490,6 +31490,169 @@
         }
       }
     },
+    "/api/finance/financial-statements/{year}/category": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "ConfirmEntityCategory",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEntityCategory"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/finance/financial-statements/{year}/manual-values": {
+      "put": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "SetStatementManualValue",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetStatementManualValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/finance/financial-statements/{year}/generate": {
       "post": {
         "tags": [
@@ -87216,6 +87379,33 @@
           }
         }
       },
+      "ConfirmEntityCategory": {
+        "required": [
+          "year",
+          "kind",
+          "category",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "category": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "ConfirmLineInput": {
         "required": [
           "lineId",
@@ -98340,6 +98530,9 @@
           "year",
           "kind",
           "entityCategory",
+          "categoryConfirmed",
+          "variant",
+          "failedChecks",
           "status",
           "isBalanced",
           "calculatedAt",
@@ -98348,7 +98541,9 @@
           "registrationNumber",
           "fileName",
           "rowVersion",
-          "lines"
+          "lines",
+          "checks",
+          "manualValues"
         ],
         "type": "object",
         "properties": {
@@ -98367,6 +98562,19 @@
           "entityCategory": {
             "type": "integer",
             "format": "uint8"
+          },
+          "categoryConfirmed": {
+            "type": "boolean"
+          },
+          "variant": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failedChecks": {
+            "type": "integer",
+            "format": "int32"
           },
           "status": {
             "type": "integer",
@@ -98413,6 +98621,18 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StatementLineDto"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementCheckDto"
+            }
+          },
+          "manualValues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementManualValueDto"
             }
           }
         }
@@ -147481,6 +147701,41 @@
           }
         }
       },
+      "SetStatementManualValue": {
+        "required": [
+          "year",
+          "kind",
+          "elementCode",
+          "amount",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "elementCode": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SetStockLevel": {
         "required": [
           "branchId",
@@ -148657,6 +148912,33 @@
           }
         }
       },
+      "StatementCheckDto": {
+        "required": [
+          "code",
+          "description",
+          "leftValue",
+          "rightValue",
+          "passed"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "leftValue": {
+            "type": "string"
+          },
+          "rightValue": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        }
+      },
       "StatementFormat": {
         "type": "integer"
       },
@@ -148694,6 +148976,25 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "StatementManualValueDto": {
+        "required": [
+          "elementCode",
+          "amount",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "elementCode": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },

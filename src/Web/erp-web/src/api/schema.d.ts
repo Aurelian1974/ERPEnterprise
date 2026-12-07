@@ -5925,6 +5925,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/financial-statements/{year}/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmEntityCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/financial-statements/{year}/manual-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetStatementManualValue"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/financial-statements/{year}/generate": {
         parameters: {
             query?: never;
@@ -17952,6 +17984,16 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ConfirmEntityCategory: {
+            /** Format: int32 */
+            year: number;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: uint8 */
+            category: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ConfirmLineInput: {
             /** Format: int64 */
             lineId: number;
@@ -21028,6 +21070,10 @@ export interface components {
             kind: number;
             /** Format: uint8 */
             entityCategory: number;
+            categoryConfirmed: boolean;
+            variant: null | string;
+            /** Format: int32 */
+            failedChecks: number;
             /** Format: uint8 */
             status: number;
             isBalanced: boolean;
@@ -21042,6 +21088,8 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             lines: components["schemas"]["StatementLineDto"][];
+            checks: components["schemas"]["StatementCheckDto"][];
+            manualValues: components["schemas"]["StatementManualValueDto"][];
         };
         FiscalYearDto: {
             /** Format: int32 */
@@ -34369,6 +34417,15 @@ export interface components {
             /** Format: uint8 */
             method: null | number;
         };
+        SetStatementManualValue: {
+            /** Format: int32 */
+            year: number;
+            /** Format: uint8 */
+            kind: number;
+            elementCode: string;
+            amount: null | string;
+            reason: null | string;
+        };
         SetStockLevel: {
             /** Format: int32 */
             branchId: null | number;
@@ -34687,6 +34744,13 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        StatementCheckDto: {
+            code: string;
+            description: string;
+            leftValue: string;
+            rightValue: string;
+            passed: boolean;
+        };
         StatementFormat: number;
         StatementLineDto: {
             formCode: string;
@@ -34695,6 +34759,11 @@ export interface components {
             isTotal: boolean;
             currentYear: null | string;
             priorYear: null | string;
+        };
+        StatementManualValueDto: {
+            elementCode: string;
+            amount: string;
+            reason: string;
         };
         StatementSource: number;
         StateRefresh: {
@@ -61229,6 +61298,130 @@ export interface operations {
                 };
                 content: {
                     "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ConfirmEntityCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmEntityCategory"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetStatementManualValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetStatementManualValue"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
                 };
             };
             /** @description Bad Request */

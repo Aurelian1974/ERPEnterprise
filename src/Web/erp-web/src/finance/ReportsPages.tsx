@@ -63,7 +63,8 @@ export function FinancialStatementsPage() {
     queryFn: async () => unwrap(await api.GET('/api/finance/financial-statements/{year}', { params: { path: { year }, query: { kind } } })),
   });
   const s = data.data ?? null;
-  const lines = (s?.lines ?? []).filter((l) => l.formCode === form && !l.rowCode.endsWith('.90') && !l.rowCode.endsWith('.91'));
+  const lines = (s?.lines ?? []).filter((l) => l.formCode === form && !/\.(90|91|C1|C2)$/.test(l.rowCode));
+  const forms = [...new Set((s?.lines ?? []).map((l) => l.formCode)), ...(s?.variant != null ? ['F30'] : [])];
   const path = { params: { path: { year }, query: { kind } } };
   return (
     <div className="page wide">
@@ -85,10 +86,11 @@ export function FinancialStatementsPage() {
               {t(k === 1 ? 'stmt.annual' : 'stmt.semiannual')}</button>)}
           </div>
           <div className="chips-row">
-            {['F10', 'F20'].map((f) => <button key={f} type="button" className={form === f ? 'chip on' : 'chip'} aria-pressed={form === f} onClick={() => setForm(f)}>
+            {(forms.length === 0 ? ['F10', 'F20'] : forms).map((f) => <button key={f} type="button" className={form === f ? 'chip on' : 'chip'} aria-pressed={form === f} onClick={() => setForm(f)}>
               {t(`stmt.form.${f}` as TextKey)}</button>)}
           </div>
-          {s === null ? <p className="muted">{t('stmt.notCalculated')}</p> : (
+          {s === null ? <p className="muted">{t('stmt.notCalculated')}</p> : form === 'F40' ? <FixedAssetsForm lines={lines} />
+            : form === 'F30' ? <ManualValues year={year} kind={kind} values={s.manualValues} readOnly={s.status === 4 || !can('Fin.Report.Statements')} /> : (
             <table className="partner-list cash-list">
               <thead><tr><th>{t('stmt.row')}</th><th className="num">{year - 1}</th><th className="num">{year}</th></tr></thead>
               <tbody>{lines.map((l) => (
@@ -103,8 +105,17 @@ export function FinancialStatementsPage() {
           {s !== null && (
             <section className="card" aria-label={t('stmt.state')}>
               <h2>{t('stmt.title', { year })} <span className={s.status === 4 ? 'pill ok' : 'pill info'}>{t(`stmt.status.${String(s.status)}` as TextKey)}</span></h2>
-              <p className="muted small">{t(`stmt.category.${String(s.entityCategory)}` as TextKey)}{s.registrationNumber != null ? ` · ${t('stmt.registration', { number: s.registrationNumber })}` : ''}</p>
+              <p className="muted small">{t(`stmt.category.${String(s.entityCategory)}` as TextKey)} · {t(s.categoryConfirmed ? 'stmt.categoryConfirmed' : 'stmt.categoryProposed')}
+                {s.variant != null ? ` · ${t(`stmt.variant.${s.variant}` as TextKey)}` : ''}{s.registrationNumber != null ? ` · ${t('stmt.registration', { number: s.registrationNumber })}` : ''}</p>
+              {s.status < 4 && can('Fin.Report.Statements') && <ConfirmCategory key={`${String(s.id)}-${String(s.entityCategory)}`} year={year} kind={kind} statement={s} />}
               <p className={s.isBalanced ? 'check-ok' : 'check-bad'}>{s.isBalanced ? t('stmt.balanced') : t('stmt.unbalanced')}</p>
+              {s.checks.length > 0 && (
+                <details open={s.failedChecks > 0}>
+                  <summary className={s.failedChecks > 0 ? 'check-bad' : 'check-ok'}>{s.failedChecks > 0 ? t('stmt.checksFailed', { count: s.failedChecks }) : t('stmt.checksOk')}</summary>
+                  <ul className="small">{s.checks.map((c) => (
+                    <li key={c.code} className={c.passed ? undefined : 'check-bad'}>{c.description}: {amount(c.leftValue)} / {amount(c.rightValue)}</li>))}</ul>
+                </details>
+              )}
               <div className="row-between">
                 {s.status < 3 && can('Fin.Report.Statements') && (
                   <button type="button" className="btn primary" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/financial-statements/{year}/generate',
@@ -410,5 +421,90 @@ function CellAccounts({ id, from, to, rowCode, columnCode, onClose }: {
           </tr>))}</tbody></table>
       ))}
     </section>
+  );
+}
+
+type Statement = components['schemas']['FinancialStatementDto'];
+type StatementLine = components['schemas']['StatementLineDto'];
+type ManualValue = components['schemas']['StatementManualValueDto'];
+
+/** Confirmarea categoriei entitatii (C5.2b): propunerea sau alta categorie; formularele se recalculeaza pe ea. */
+function ConfirmCategory({ year, kind, statement }: { readonly year: number; readonly kind: number; readonly statement: Statement }) {
+  const { act, error } = useAct();
+  const [category, setCategory] = useState(statement.entityCategory);
+  return (
+    <div className="row-between">
+      <label>{t('stmt.categoryLabel')}
+        <select className="cell-input" value={category} onChange={(e) => setCategory(Number(e.target.value))}>
+          {[1, 2, 3, 4].map((c) => <option key={c} value={c}>{t(`stmt.category.${String(c)}` as TextKey)}</option>)}
+        </select>
+      </label>
+      <button type="button" className="btn" disabled={statement.categoryConfirmed && category === statement.entityCategory}
+        onClick={() => void act(async () => unwrap(await api.POST('/api/finance/financial-statements/{year}/category',
+          { params: { path: { year } }, body: { year, kind, category, rowVersion: statement.rowVersion } })), 'stmt.categorySaved')}>{t('stmt.confirmCategory')}</button>
+      <ErrorBanner message={error} />
+    </div>
+  );
+}
+
+const fixedAssetColumns = ['1', '2', '3', '4', '5'] as const;
+
+/** F40, situatia activelor imobilizate: randul cu coloanele lui (sold initial, cresteri, reduceri, din care casari, sold final), anul curent. */
+function FixedAssetsForm({ lines }: { readonly lines: readonly StatementLine[] }) {
+  const rows = new Map<string, Map<string, StatementLine>>();
+  for (const l of lines) {
+    const [form = '', row = '', column = ''] = l.rowCode.split('.');
+    const key = `${form}.${row}`;
+    const cells = rows.get(key) ?? new Map<string, StatementLine>();
+    cells.set(column, l);
+    rows.set(key, cells);
+  }
+  return (
+    <table className="partner-list cash-list">
+      <thead><tr><th>{t('stmt.row')}</th>{fixedAssetColumns.map((c) => <th key={c} className="num">{t(`stmt.f40.${c}` as TextKey)}</th>)}</tr></thead>
+      <tbody>{[...rows].map(([key, cells]) => {
+        const first = cells.values().next().value;
+        return (
+          <tr key={key} className={first?.isTotal === true ? 'strong' : undefined}>
+            <td>{first?.label.split(' – ')[0]}<div className="muted small">{key}</div></td>
+            {fixedAssetColumns.map((c) => <td key={c} className="num">{cells.has(c) ? amount(cells.get(c)?.currentYear) : ''}</td>)}
+          </tr>
+        );
+      })}</tbody>
+    </table>
+  );
+}
+
+/** F30: datele informative fara sursa contabila, pe elementul formularului ANAF, cu motiv (decizia 2); rezultatul se completeaza automat. */
+function ManualValues({ year, kind, values, readOnly }: { readonly year: number; readonly kind: number; readonly values: readonly ManualValue[]; readonly readOnly: boolean }) {
+  const { act, error } = useAct();
+  const [element, setElement] = useState('');
+  const [value, setValue] = useState('');
+  const [reason, setReason] = useState('');
+  const save = (elementCode: string, amountValue: string | null, why: string | null) => void act(async () => unwrap(await api.PUT(
+    '/api/finance/financial-statements/{year}/manual-values', { params: { path: { year } }, body: { year, kind, elementCode, amount: amountValue, reason: why } })),
+  amountValue === null ? 'stmt.manualRemoved' : 'stmt.manualSaved');
+  return (
+    <div>
+      <p className="muted small">{t('stmt.f30Hint')}</p>
+      <ErrorBanner message={error} />
+      <table className="partner-list cash-list">
+        <thead><tr><th>{t('stmt.element')}</th><th className="num">{t('stmt.amount')}</th><th>{t('stmt.reason')}</th><th /></tr></thead>
+        <tbody>{values.map((v) => (
+          <tr key={v.elementCode}>
+            <td className="mono">{v.elementCode}</td><td className="num">{amount(v.amount)}</td><td>{v.reason}</td>
+            <td>{!readOnly && <button type="button" className="link" onClick={() => save(v.elementCode, null, null)}>{t('stmt.remove')}</button>}</td>
+          </tr>))}</tbody>
+      </table>
+      {!readOnly && (
+        <div className="chips-row">
+          <input className="cell-input mono" aria-label={t('stmt.element')} placeholder="F30_0171" maxLength={8} value={element} onChange={(e) => setElement(e.target.value.toUpperCase())} />
+          <input className="cell-input num" aria-label={t('stmt.amount')} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+          <input className="cell-input" aria-label={t('stmt.reason')} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button type="button" className="btn" disabled={element === '' || value.trim() === '' || reason.trim() === ''}
+            onClick={() => { save(element, value.trim().replace(',', '.'), reason.trim()); setElement(''); setValue(''); setReason(''); }}>{t('stmt.addManual')}</button>
+        </div>
+      )}
+    </div>
   );
 }

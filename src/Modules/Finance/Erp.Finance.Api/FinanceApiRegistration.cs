@@ -719,6 +719,12 @@ public static class FinanceApiRegistration
         finance.MapPost("/financial-statements/{year:int}/calculate", (int year, byte? kind, ISender sender, CancellationToken ct) =>
                 sender.Send(new CalculateFinancialStatements(year, kind ?? 1), ct))
             .WithName("CalculateFinancialStatements").Produces<int>().Problems();
+        finance.MapPost("/financial-statements/{year:int}/category", (int year, ConfirmEntityCategory body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Year = year }, ct))
+            .WithName("ConfirmEntityCategory").Produces<int>().Problems();
+        finance.MapPut("/financial-statements/{year:int}/manual-values", (int year, SetStatementManualValue body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Year = year }, ct))
+            .WithName("SetStatementManualValue").Produces<bool>().Problems();
         finance.MapPost("/financial-statements/{year:int}/generate", (int year, GenerateFinancialStatements body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Year = year }, ct))
             .WithName("GenerateFinancialStatements").Produces<byte[]>().Problems();

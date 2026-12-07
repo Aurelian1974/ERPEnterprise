@@ -69,18 +69,26 @@ public sealed record ReportColumnFilter(string Kind, string Code);
 /// </summary>
 public sealed class ReportEngine(IBalanceQuery balances)
 {
-    public static IReadOnlyDictionary<string, FormulaNode> Validate(IReadOnlyList<ReportRowDto> rows, IReadOnlyCollection<string> accountCodes)
+    public static IReadOnlyDictionary<string, FormulaNode> Validate(IReadOnlyList<ReportRowDto> rows, IReadOnlyCollection<string> accountCodes,
+        bool requireAccounts = true)
     {
         ArgumentNullException.ThrowIfNull(rows);
         try
         {
             return ReportFormula.Validate(rows.Where(r => !string.IsNullOrWhiteSpace(r.Formula)).ToDictionary(r => r.RowCode, r => r.Formula!, StringComparer.Ordinal),
-                accountCodes);
+                accountCodes, requireAccounts);
         }
         catch (ReportFormulaException e)
         {
             throw new ErpException(ErpErrorKind.Validation, "FIN_REPORT_FORMULA_INVALID", e.Message);
         }
+    }
+
+    /// <summary>Formulele unei definitii de rulat: cele livrate (Kind 1) nu cer ca toate conturile legale sa existe in planul firmei.</summary>
+    public static IReadOnlyDictionary<string, FormulaNode> Formulas(ReportDefinitionData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return Validate(data.Definition.Rows, data.AccountCodes, data.Definition.Kind != 1);
     }
 
     public Task<IReadOnlyDictionary<string, decimal>> RunAsync(int companyId, ReportDefinitionData data, DateOnly from, DateOnly to, CancellationToken ct) =>
@@ -91,7 +99,7 @@ public sealed class ReportEngine(IBalanceQuery balances)
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var formulas = Validate(data.Definition.Rows, data.AccountCodes);
+        var formulas = Formulas(data);
         var measure = await MeasureAsync(companyId, data, formulas.Values, from, to, filter, ct).ConfigureAwait(false);
         return ReportFormula.Evaluate(formulas, a => measure(a).Sum(m => m.Amount));
     }
@@ -104,7 +112,7 @@ public sealed class ReportEngine(IBalanceQuery balances)
         ReportDefinitionData data, string rowCode, DateOnly from, DateOnly to, ReportColumnFilter? filter, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var formulas = Validate(data.Definition.Rows, data.AccountCodes);
+        var formulas = Formulas(data);
         var nodes = ReportFormula.AccountNodes(formulas, rowCode);
         var measure = await MeasureAsync(companyId, data, nodes, from, to, filter, ct).ConfigureAwait(false);
         return nodes.SelectMany(n => measure(n).Select(m => (m.AccountCode, m.AccountName, n.Measure, m.Amount)))

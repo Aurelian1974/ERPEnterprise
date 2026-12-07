@@ -149,6 +149,8 @@ builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.Perioa
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaInchisa, Erp.Finance.Infrastructure.Declarations.RecheckTaxReturnsOnClose>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Declarations.DeclaratieGenerata, Erp.Finance.Infrastructure.Events.NotifyTaxReturnGenerated>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Declarations.DeclaratieDeVerificat, Erp.Finance.Infrastructure.Events.NotifyTaxReturnReview>();
+// Situatiile financiare depuse (02.02, C5 5.1): C3 propune Contabilului sef blocarea anului.
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Reporting.SituatiiFinanciareDepuse, Erp.Finance.Infrastructure.Events.ProposeYearLockOnStatementsSubmitted>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Declarations.ObligatieFiscalaCreata, Erp.Finance.Infrastructure.Declarations.ProposeTaxPayment>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.PlataInregistrata, Erp.Finance.Infrastructure.Declarations.SettleTaxObligations>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.DocumentTrezorerieStornat, Erp.Finance.Infrastructure.Declarations.SettleTaxObligations>();

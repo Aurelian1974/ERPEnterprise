@@ -109,3 +109,26 @@ public sealed class NotifyTaxReturnReview(INotificationService notifications) : 
         return notifications.NotifyRoleOrFallbackAsync(evt.CompanyId, FinanceNotificationRoles.ChiefAccountant, FinanceNotificationRoles.Administrator, notification, ct);
     }
 }
+
+/// <summary>
+/// Situatiile financiare anuale au fost depuse (SituatiiFinanciareDepuse, C5 5.1; consumatorul C3, C5.2b): Contabilul sef primeste propunerea de
+/// blocare a anului, cu numarul recipisei; blocarea ramane actiunea lui (drept separat, C3), nu se face automat. Raportarea semestriala nu
+/// propune nimic. O data pe eveniment.
+/// </summary>
+public sealed class ProposeYearLockOnStatementsSubmitted(INotificationService notifications) : IIntegrationEventHandler<Erp.Finance.Contracts.Reporting.SituatiiFinanciareDepuse>
+{
+    public Task HandleAsync(Erp.Finance.Contracts.Reporting.SituatiiFinanciareDepuse evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        if (evt.Kind != 1)
+        {
+            return Task.CompletedTask;
+        }
+
+        var body = string.Create(CultureInfo.InvariantCulture,
+            $"Situațiile financiare {evt.Year} sunt depuse (recipisa {evt.RegistrationNumber}). Propunere: blocați anul {evt.Year}, ca nicio notă să nu-l mai modifice.");
+        var notification = new NotificationDto("Fin.StatementsSubmitted", string.Create(CultureInfo.InvariantCulture, $"Blocați anul {evt.Year}?"), body,
+            "/finante/inchideri/anul", "FiscalYear", evt.Year, $"statements-submitted:{evt.EventId}");
+        return notifications.NotifyRoleOrFallbackAsync(evt.CompanyId, FinanceNotificationRoles.ChiefAccountant, FinanceNotificationRoles.Administrator, notification, ct);
+    }
+}

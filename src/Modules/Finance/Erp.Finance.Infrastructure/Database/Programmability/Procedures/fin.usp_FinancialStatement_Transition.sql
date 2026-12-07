@@ -11,12 +11,12 @@ CREATE OR ALTER PROCEDURE fin.usp_FinancialStatement_Transition
 AS
 BEGIN
     -- Generarea fisierului (decizia 5: doar pe anul inchis; raportarea semestriala doar cu iunie inchisa; 51976) si a bilantului echilibrat (51977),
-    -- apoi depunerea cu numarul din recipisa. Intoarce RowVersion-ul nou.
+    -- cu categoria entitatii confirmata (51982) si fara corelatii nerespectate (51983), apoi depunerea cu numarul din recipisa. Intoarce RowVersion-ul nou.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
-    DECLARE @Id int, @Status tinyint, @Version binary(8), @Balanced bit;
-    SELECT @Id = Id, @Status = Status, @Version = RowVersion, @Balanced = IsBalanced
+    DECLARE @Id int, @Status tinyint, @Version binary(8), @Balanced bit, @Confirmed bit, @Failed int;
+    SELECT @Id = Id, @Status = Status, @Version = RowVersion, @Balanced = IsBalanced, @Confirmed = CategoryConfirmed, @Failed = FailedChecks
     FROM fin.FinancialStatement WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = @CompanyId AND Year = @Year AND Kind = @Kind;
     IF @Id IS NULL
         THROW 51971, N'Situațiile financiare nu sunt calculate.', 1;
@@ -33,6 +33,10 @@ BEGIN
             THROW 51976, N'Fișierul se generează doar pe anul închis (raportarea semestrială, cu iunie închisă).', 1;
         IF @Balanced = 0
             THROW 51977, N'Bilanțul nu e echilibrat: totalul activelor diferă de capitaluri și datorii.', 1;
+        IF @Confirmed = 0
+            THROW 51982, N'Confirmați întâi categoria entității (formularele depind de ea).', 1;
+        IF @Failed > 0
+            THROW 51983, N'Corelațiile dintre formulare nu sunt respectate; corectați prin note contabile și recalculați.', 1;
         UPDATE fin.FinancialStatement SET Status = 3, GeneratedAt = SYSUTCDATETIME(), FileName = @FileName, FileContent = @FileContent WHERE Id = @Id;
     END
     ELSE IF @Action = 'Submit'

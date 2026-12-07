@@ -101,9 +101,11 @@ public static class ReportFormula
 
     /// <summary>
     /// Validarea definitiei la salvare (C5-A8): fiecare formula se parseaza, fiecare interval de conturi are cel putin un cont in plan, fiecare
-    /// rand referit exista, iar randurile nu formeaza un ciclu. Intoarce formulele parsate, pe cod de rand.
+    /// rand referit exista, iar randurile nu formeaza un ciclu. Intoarce formulele parsate, pe cod de rand. Formularele livrate (situatiile financiare)
+    /// refera tot planul legal: contul care lipseste din planul firmei conteaza zero (<paramref name="requireAccounts"/> fals).
     /// </summary>
-    public static IReadOnlyDictionary<string, FormulaNode> Validate(IReadOnlyDictionary<string, string> formulas, IReadOnlyCollection<string> accountCodes)
+    public static IReadOnlyDictionary<string, FormulaNode> Validate(IReadOnlyDictionary<string, string> formulas, IReadOnlyCollection<string> accountCodes,
+        bool requireAccounts = true)
     {
         ArgumentNullException.ThrowIfNull(formulas);
         ArgumentNullException.ThrowIfNull(accountCodes);
@@ -111,7 +113,7 @@ public static class ReportFormula
         foreach (var (row, node) in parsed)
         {
             var (rows, accounts) = References(node);
-            if (accounts.FirstOrDefault(a => !accountCodes.Any(a.Matches)) is { } missing)
+            if (requireAccounts && accounts.FirstOrDefault(a => !accountCodes.Any(a.Matches)) is { } missing)
             {
                 throw new ReportFormulaException($"Rândul {row}: contul {missing.From}{(missing.To != missing.From ? ".." + missing.To : string.Empty)} nu există în plan.");
             }

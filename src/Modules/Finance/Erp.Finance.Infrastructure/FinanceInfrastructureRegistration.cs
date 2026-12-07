@@ -136,6 +136,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Reporting.IReportDefinitionStore, Reporting.ReportDefinitionStore>();
         services.AddScoped<Application.Reporting.ReportEngine>();
         services.AddScoped<Application.Reporting.IFinancialStatementStore, Reporting.FinancialStatementStore>();
+        services.AddScoped<Application.Reporting.IFinancialStatementFileGenerator, Reporting.FinancialStatementXmlGenerator>();
         services.AddScoped<Application.Reporting.IInventoryRegisterStore, Reporting.InventoryRegisterStore>();
         services.AddScoped<Application.Reporting.IGroupBalanceStore, Reporting.GroupBalanceStore>();
         services.AddSingleton<Application.Reporting.IInventoryRegisterPrinter, Reporting.InventoryRegisterPrinter>();
@@ -301,6 +302,8 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51977] = (ErpErrorKind.Conflict, "FIN_STATEMENTS_UNBALANCED"),
         [51978] = (ErpErrorKind.Conflict, "FIN_STATEMENTS_ALREADY_SUBMITTED"),
         [51981] = (ErpErrorKind.Conflict, "FIN_STATEMENTS_NOT_GENERATED"),
+        [51982] = (ErpErrorKind.Conflict, "FIN_STATEMENTS_CATEGORY_NOT_CONFIRMED"),
+        [51983] = (ErpErrorKind.Conflict, "FIN_STATEMENTS_CORRELATIONS_FAILED"),
         [51979] = (ErpErrorKind.Conflict, "FIN_GROUP_BALANCE_PERIOD_OPEN"),
         [51980] = (ErpErrorKind.Conflict, "FIN_GROUP_BALANCE_MAPPING_INCOMPLETE"),
         [51941] = (ErpErrorKind.NotFound, "FIN_TAX_RETURN_NOT_FOUND"),
