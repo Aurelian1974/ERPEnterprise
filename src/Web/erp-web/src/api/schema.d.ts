@@ -3013,22 +3013,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/finance/cash-register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetCashRegister"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/finance/cash-register/pdf": {
         parameters: {
             query?: never;
@@ -3037,6 +3021,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["PrintCashRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/cash-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCashRegister"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3589,22 +3589,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/finance/commercial-papers/{id}/deposit-slip": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["PrintPaperDepositSlip"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/finance/balance-confirmations": {
         parameters: {
             query?: never;
@@ -4101,6 +4085,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/cash-flow/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetForecastSettings"];
+        put: operations["SaveForecastSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/cash-flow/payment-behavior/recalculate": {
         parameters: {
             query?: never;
@@ -4142,22 +4142,6 @@ export interface paths {
         };
         get: operations["GetCashFlowForecastVsActual"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/finance/cash-flow/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetForecastSettings"];
-        put: operations["SaveForecastSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4389,22 +4373,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/finance/charts/{id}/rules/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ImportMappingRules"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/finance/charts/rules/import-template": {
         parameters: {
             query?: never;
@@ -4415,6 +4383,22 @@ export interface paths {
         get: operations["GetMappingRuleImportTemplate"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/charts/{id}/rules/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ImportMappingRulesFromExcel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5877,6 +5861,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/commercial-papers/{id}/deposit-slip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrintPaperDepositSlip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/commercial-papers/{id}/status": {
         parameters: {
             query?: never;
@@ -5901,6 +5901,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetDueSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/due-schedule/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExportDueSchedule"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14658,6 +14674,15 @@ export interface components {
             /** Format: date */
             validTo: null | string;
         };
+        AccountSplitResult: {
+            /** Format: int64 */
+            entryId: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            lineCount: number;
+            movedRon: string;
+        };
         ActivateBillingPlan: {
             /** Format: int64 */
             id: number;
@@ -14666,6 +14691,30 @@ export interface components {
         };
         ActiveBody: {
             isActive: boolean;
+        };
+        ActualDocumentDto: {
+            /** Format: uint8 */
+            source: number;
+            /** Format: int64 */
+            documentId: number;
+            /** Format: int32 */
+            parentId: null | number;
+            reference: null | string;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            accountId: number;
+            accountCode: string;
+            currencyCode: string;
+            amount: string;
+            amountRon: string;
+        };
+        ActualPartnerGroupDto: {
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            totalRon: string;
+            documents: components["schemas"]["ActualDocumentDto"][];
         };
         AddressTypeDto: {
             /** Format: int32 */
@@ -16206,30 +16255,6 @@ export interface components {
             currencyCode: string;
             balance: string;
             balanceRon: string;
-        };
-        ActualDocumentDto: {
-            /** Format: uint8 */
-            source: number;
-            /** Format: int64 */
-            documentId: number;
-            /** Format: int32 */
-            parentId: null | number;
-            reference: null | string;
-            /** Format: date */
-            date: string;
-            /** Format: int32 */
-            accountId: number;
-            accountCode: string;
-            currencyCode: string;
-            amount: string;
-            amountRon: string;
-        };
-        ActualPartnerGroupDto: {
-            /** Format: int32 */
-            partnerId: null | number;
-            partnerName: null | string;
-            totalRon: string;
-            documents: components["schemas"]["ActualDocumentDto"][];
         };
         CashFlowActualDocumentsDto: {
             /** Format: int32 */
@@ -20206,9 +20231,13 @@ export interface components {
             /** Format: int32 */
             requireSpvInvoice: number;
             writeOffMaxAmountRon: string;
-            /** Format: int32 */
-            advanceSettlementWorkingDays?: number;
-            separateExpenseReportDuties?: boolean;
+            /**
+             * Format: int32
+             * @default 3
+             */
+            advanceSettlementWorkingDays: number;
+            /** @default true */
+            separateExpenseReportDuties: boolean;
         };
         FinancialStatementDto: {
             /** Format: int32 */
@@ -20255,6 +20284,15 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             periods: components["schemas"]["AccountingPeriodDto"][];
+        };
+        ForecastSettingsDto: {
+            /** Format: uint8 */
+            collectionMode: number;
+            /** Format: int32 */
+            minSampleInvoices: number;
+            /** Format: int32 */
+            historyMonths: number;
+            autoSnapshot: boolean;
         };
         FxAccountTotalDto: {
             glAccountCode: string;
@@ -20433,21 +20471,13 @@ export interface components {
             source: string;
         };
         FxRunStatus: number;
-        ForecastSettingsDto: {
-            /** Format: uint8 */
-            collectionMode: number;
-            /** Format: int32 */
-            minSampleInvoices: number;
-            /** Format: int32 */
-            historyMonths: number;
-            autoSnapshot: boolean;
-        };
         FxSettingsDto: {
             crossCurrencyRule: components["schemas"]["CrossRateRule"];
             crossCurrencyMarkupPercent: string;
             revalueAdvances: boolean;
             blockAllocationsInRevaluedMonth: boolean;
-            realizeOnTreasuryOutflow?: boolean;
+            /** @default false */
+            realizeOnTreasuryOutflow: boolean;
         };
         GeneralLedgerAccountDto: {
             accountCode: string;
@@ -21093,13 +21123,6 @@ export interface components {
             fileBase64: string;
             confirm: boolean;
         };
-        ImportMappingRules: {
-            /** Format: int32 */
-            chartId: number;
-            fileName: string;
-            fileBase64: string;
-            confirm: boolean;
-        };
         ImportBankStatement: {
             /** Format: int32 */
             treasuryAccountId: null | number;
@@ -21172,6 +21195,13 @@ export interface components {
             warnings: components["schemas"]["ImportIssueDto"][];
         };
         ImportLineStatus: number;
+        ImportMappingRulesFromExcel: {
+            /** Format: int32 */
+            chartId: number;
+            fileName: string;
+            fileBase64: string;
+            confirm: boolean;
+        };
         ImportMessageStatus: number;
         ImportOpeningBalances: {
             /** Format: date */
@@ -27405,6 +27435,7 @@ export interface components {
             /** Format: int32 */
             siteId?: null | number;
             description?: null | string;
+            isFormula?: boolean;
         };
         RecurringTemplateDto: {
             /** Format: int32 */
@@ -30666,16 +30697,13 @@ export interface components {
             /** Format: int32 */
             requireSpvInvoice: number;
             writeOffMaxAmountRon: string;
-            /** Format: int32 */
-            advanceSettlementWorkingDays?: number;
-            separateExpenseReportDuties?: boolean;
-        };
-        SaveFxSettings: {
-            crossCurrencyRule: components["schemas"]["CrossRateRule"];
-            crossCurrencyMarkupPercent: string;
-            revalueAdvances: boolean;
-            blockAllocationsInRevaluedMonth: boolean;
-            realizeOnTreasuryOutflow?: boolean;
+            /**
+             * Format: int32
+             * @default 3
+             */
+            advanceSettlementWorkingDays: number;
+            /** @default true */
+            separateExpenseReportDuties: boolean;
         };
         SaveForecastSettings: {
             /** Format: uint8 */
@@ -30685,6 +30713,14 @@ export interface components {
             /** Format: int32 */
             historyMonths: number;
             autoSnapshot: boolean;
+        };
+        SaveFxSettings: {
+            crossCurrencyRule: components["schemas"]["CrossRateRule"];
+            crossCurrencyMarkupPercent: string;
+            revalueAdvances: boolean;
+            blockAllocationsInRevaluedMonth: boolean;
+            /** @default false */
+            realizeOnTreasuryOutflow: boolean;
         };
         SaveGlAccount: {
             /** Format: int32 */
@@ -30714,30 +30750,6 @@ export interface components {
             validTo?: null | string;
             /** Format: byte */
             rowVersion?: null | string;
-        };
-        SplitAccount: {
-            /** Format: int32 */
-            accountId: number;
-            /** Format: date */
-            splitDate: string;
-            /** Format: int32 */
-            journalId: number;
-            targets: components["schemas"]["SplitTargetInput"][];
-            description?: null | string;
-        };
-        SplitTargetInput: {
-            /** Format: int32 */
-            accountId: number;
-            percent: string;
-        };
-        AccountSplitResult: {
-            /** Format: int64 */
-            entryId: number;
-            /** Format: byte */
-            rowVersion: string;
-            /** Format: int32 */
-            lineCount: number;
-            movedRon: string;
         };
         SaveGlAccountDimensionRules: {
             /** Format: int32 */
@@ -33592,6 +33604,21 @@ export interface components {
             score: null | number;
             /** Format: double */
             otifPct: null | number;
+        };
+        SplitAccount: {
+            /** Format: int32 */
+            accountId: number;
+            /** Format: date */
+            splitDate: string;
+            /** Format: int32 */
+            journalId: number;
+            targets: components["schemas"]["SplitTargetInput"][];
+            description?: null | string;
+        };
+        SplitTargetInput: {
+            /** Format: int32 */
+            accountId: number;
+            percent: string;
         };
         StartHandover: {
             /** Format: int32 */
@@ -46603,7 +46630,7 @@ export interface operations {
             };
         };
     };
-    GetCashRegister: {
+    PrintCashRegister: {
         parameters: {
             query: {
                 TreasuryAccountId: number;
@@ -46622,7 +46649,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CashRegisterDto"];
+                    "application/json": components["schemas"]["DownloadedFile"];
                 };
             };
             /** @description Bad Request */
@@ -46662,7 +46689,8 @@ export interface operations {
                 };
             };
         };
-    };    PrintCashRegister: {
+    };
+    GetCashRegister: {
         parameters: {
             query: {
                 TreasuryAccountId: number;
@@ -46681,7 +46709,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DownloadedFile"];
+                    "application/json": components["schemas"]["CashRegisterDto"];
                 };
             };
             /** @description Bad Request */
@@ -49355,63 +49383,6 @@ export interface operations {
                 };
             };
         };
-    };    PrintPaperDepositSlip: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DownloadedFile"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
     };
     GetBalanceConfirmations: {
         parameters: {
@@ -51795,6 +51766,122 @@ export interface operations {
             };
         };
     };
+    GetForecastSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastSettingsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveForecastSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveForecastSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastSettingsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     RecalculatePaymentBehavior: {
         parameters: {
             query?: never;
@@ -52202,122 +52289,6 @@ export interface operations {
             };
         };
     };
-    GetForecastSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ForecastSettingsDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    SaveForecastSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveForecastSettings"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ForecastSettingsDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     GetCharts: {
         parameters: {
             query?: never;
@@ -52554,62 +52525,6 @@ export interface operations {
         };
     };
     GetGlAccountImportTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DownloadedFile"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetMappingRuleImportTemplate: {
         parameters: {
             query?: never;
             header?: never;
@@ -52942,6 +52857,24 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53320,7 +53253,63 @@ export interface operations {
             };
         };
     };
-    ImportMappingRules: {
+    GetMappingRuleImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadedFile"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportMappingRulesFromExcel: {
         parameters: {
             query?: never;
             header?: never;
@@ -53331,7 +53320,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ImportMappingRules"];
+                "application/json": components["schemas"]["ImportMappingRulesFromExcel"];
             };
         };
         responses: {
@@ -60035,6 +60024,64 @@ export interface operations {
             };
         };
     };
+    PrintPaperDepositSlip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadedFile"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ChangeCommercialPaperStatus: {
         parameters: {
             query?: never;
@@ -60116,6 +60163,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DueScheduleDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportDueSchedule: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadedFile"];
                 };
             };
             /** @description Bad Request */

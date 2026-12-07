@@ -14143,6 +14143,93 @@
         }
       }
     },
+    "/api/finance/cash-register/pdf": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "PrintCashRegister",
+        "parameters": [
+          {
+            "name": "TreasuryAccountId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadedFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/finance/cash-register": {
       "get": {
         "tags": [
@@ -20476,6 +20563,134 @@
         }
       }
     },
+    "/api/finance/cash-flow/settings": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "GetForecastSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "SaveForecastSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveForecastSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/finance/cash-flow/payment-behavior/recalculate": {
       "post": {
         "tags": [
@@ -20693,6 +20908,94 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CashFlowVsActualDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/finance/cash-flow/snapshots/{id}/vs-actual/documents": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "GetCashFlowActualDocuments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "periodStart",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashFlowActualDocumentsDto"
                 }
               }
             }
@@ -21514,6 +21817,87 @@
         }
       }
     },
+    "/api/finance/gl-accounts/{id}/split": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "SplitGlAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSplitResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/finance/gl-accounts/{id}/dimension-rules": {
       "put": {
         "tags": [
@@ -21938,6 +22322,147 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ImportAltGlAccounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlAccountImportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/finance/charts/rules/import-template": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "GetMappingRuleImportTemplate",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadedFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/finance/charts/{id}/rules/import": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "ImportMappingRulesFromExcel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportMappingRulesFromExcel"
               }
             }
           },
@@ -30679,6 +31204,77 @@
         }
       }
     },
+    "/api/finance/commercial-papers/{id}/deposit-slip": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "PrintPaperDepositSlip",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadedFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/finance/commercial-papers/{id}/status": {
       "post": {
         "tags": [
@@ -30791,6 +31387,84 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DueScheduleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/finance/due-schedule/export": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "ExportDueSchedule",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadedFile"
                 }
               }
             }
@@ -73412,6 +74086,32 @@
           }
         }
       },
+      "AccountSplitResult": {
+        "required": [
+          "entryId",
+          "rowVersion",
+          "lineCount",
+          "movedRon"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "lineCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "movedRon": {
+            "type": "string"
+          }
+        }
+      },
       "ActivateBillingPlan": {
         "required": [
           "id",
@@ -73437,6 +74137,97 @@
         "properties": {
           "isActive": {
             "type": "boolean"
+          }
+        }
+      },
+      "ActualDocumentDto": {
+        "required": [
+          "source",
+          "documentId",
+          "parentId",
+          "reference",
+          "date",
+          "accountId",
+          "accountCode",
+          "currencyCode",
+          "amount",
+          "amountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "accountId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accountCode": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "amountRon": {
+            "type": "string"
+          }
+        }
+      },
+      "ActualPartnerGroupDto": {
+        "required": [
+          "partnerId",
+          "partnerName",
+          "totalRon",
+          "documents"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalRon": {
+            "type": "string"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActualDocumentDto"
+            }
           }
         }
       },
@@ -77652,6 +78443,16 @@
           "limitToAvailableFunds": {
             "type": "boolean",
             "default": false
+          },
+          "openItemIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         }
       },
@@ -79065,6 +79866,39 @@
           },
           "balanceRon": {
             "type": "string"
+          }
+        }
+      },
+      "CashFlowActualDocumentsDto": {
+        "required": [
+          "snapshotId",
+          "from",
+          "to",
+          "totalRon",
+          "partners"
+        ],
+        "type": "object",
+        "properties": {
+          "snapshotId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "totalRon": {
+            "type": "string"
+          },
+          "partners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActualPartnerGroupDto"
+            }
           }
         }
       },
@@ -93509,6 +94343,15 @@
           },
           "writeOffMaxAmountRon": {
             "type": "string"
+          },
+          "advanceSettlementWorkingDays": {
+            "type": "integer",
+            "format": "int32",
+            "default": 3
+          },
+          "separateExpenseReportDuties": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -93664,6 +94507,32 @@
             "items": {
               "$ref": "#/components/schemas/AccountingPeriodDto"
             }
+          }
+        }
+      },
+      "ForecastSettingsDto": {
+        "required": [
+          "collectionMode",
+          "minSampleInvoices",
+          "historyMonths",
+          "autoSnapshot"
+        ],
+        "type": "object",
+        "properties": {
+          "collectionMode": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "minSampleInvoices": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "historyMonths": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "autoSnapshot": {
+            "type": "boolean"
           }
         }
       },
@@ -94380,6 +95249,10 @@
           },
           "blockAllocationsInRevaluedMonth": {
             "type": "boolean"
+          },
+          "realizeOnTreasuryOutflow": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -96947,6 +97820,30 @@
       },
       "ImportLineStatus": {
         "type": "integer"
+      },
+      "ImportMappingRulesFromExcel": {
+        "required": [
+          "chartId",
+          "fileName",
+          "fileBase64",
+          "confirm"
+        ],
+        "type": "object",
+        "properties": {
+          "chartId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "fileBase64": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        }
       },
       "ImportMessageStatus": {
         "type": "integer"
@@ -106430,6 +107327,13 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "cashFlowCategoryId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -119454,6 +120358,101 @@
       "Recurrence": {
         "type": "integer"
       },
+      "RecurringLineInput": {
+        "required": [
+          "accountId",
+          "side"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "side": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "amountRon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "balanceAccountId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "numerator": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "denominator": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "costCenterId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "warehouseId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "siteId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isFormula": {
+            "type": "boolean"
+          }
+        }
+      },
       "RecurringTemplateDto": {
         "required": [
           "id",
@@ -119509,7 +120508,7 @@
           "lines": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/JournalLineInput"
+              "$ref": "#/components/schemas/RecurringLineInput"
             }
           },
           "isActive": {
@@ -131528,6 +132527,41 @@
           },
           "writeOffMaxAmountRon": {
             "type": "string"
+          },
+          "advanceSettlementWorkingDays": {
+            "type": "integer",
+            "format": "int32",
+            "default": 3
+          },
+          "separateExpenseReportDuties": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "SaveForecastSettings": {
+        "required": [
+          "collectionMode",
+          "minSampleInvoices",
+          "historyMonths",
+          "autoSnapshot"
+        ],
+        "type": "object",
+        "properties": {
+          "collectionMode": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "minSampleInvoices": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "historyMonths": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "autoSnapshot": {
+            "type": "boolean"
           }
         }
       },
@@ -131551,6 +132585,10 @@
           },
           "blockAllocationsInRevaluedMonth": {
             "type": "boolean"
+          },
+          "realizeOnTreasuryOutflow": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -133910,6 +134948,13 @@
               "string"
             ],
             "format": "byte"
+          },
+          "cashFlowCategoryId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -136554,7 +137599,7 @@
           "lines": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/JournalLineInput"
+              "$ref": "#/components/schemas/RecurringLineInput"
             }
           },
           "rowVersion": {
@@ -142554,6 +143599,57 @@
               "number"
             ],
             "format": "double"
+          }
+        }
+      },
+      "SplitAccount": {
+        "required": [
+          "accountId",
+          "splitDate",
+          "journalId",
+          "targets"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "splitDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "journalId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SplitTargetInput"
+            }
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SplitTargetInput": {
+        "required": [
+          "accountId",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "percent": {
+            "type": "string"
           }
         }
       },
