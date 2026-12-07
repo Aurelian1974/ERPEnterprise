@@ -19,6 +19,11 @@ public interface IFxTreasuryStore
     Task<IReadOnlyList<FxDifferenceMade>> RecordExchangeAsync(int companyId, IReadOnlyCollection<long> lineIds, int userId, CancellationToken ct);
 
     Task<IReadOnlyList<FxDifferenceMade>> ReverseExchangeAsync(int companyId, long lineId, DateOnly today, int userId, CancellationToken ct);
+
+    /// <summary>Diferentele de iesire din conturile in valuta ale liniilor validate (Fin.Fx.RealizeOnTreasuryOutflow, F4 3.4).</summary>
+    Task<IReadOnlyList<FxDifferenceMade>> RecordOutflowAsync(int companyId, IReadOnlyCollection<long> lineIds, int userId, CancellationToken ct);
+
+    Task<IReadOnlyList<FxDifferenceMade>> ReverseOutflowAsync(int companyId, long lineId, DateOnly today, int userId, CancellationToken ct);
 }
 
 /// <summary>Valoarea in lei a conturilor de trezorerie in valuta la o data (raportul „Conturi de trezorerie in valuta”, F4 10).</summary>

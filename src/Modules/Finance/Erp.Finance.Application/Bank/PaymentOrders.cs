@@ -93,6 +93,9 @@ public interface IFinanceSettings
     /// <summary>Fin.Fx.RevalueAdvances (F4 2, regula 1): reevaluarea avansurilor in valuta (implicit oprita, decizia din 15.11.2026).</summary>
     Task<bool> RevalueAdvancesAsync(int companyId, CancellationToken ct);
 
+    /// <summary>Fin.Fx.RealizeOnTreasuryOutflow (F4 3.4): diferenta realizata la iesirea din contul in valuta, la valoarea medie ponderata (implicit oprita).</summary>
+    Task<bool> RealizeOnTreasuryOutflowAsync(int companyId, CancellationToken ct);
+
     /// <summary>Fin.Fx.CrossCurrencyRule (F4 3.3, cf-08): regula implicita de curs incrucisat a firmei (implicit BNR din ziua platii).</summary>
     Task<CrossRateRule> FxCrossCurrencyRuleAsync(int companyId, CancellationToken ct);
 

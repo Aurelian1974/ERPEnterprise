@@ -10,7 +10,8 @@ namespace Erp.Finance.Application.Fx;
 /// Setarile multivaluta ale firmei (02.02, F4 2–4; macheta cf-08): regula implicita de curs incrucisat (1 BNR din ziua platii, 2 BNR + marja,
 /// 3 cursul facturii) si marja implicita, reevaluarea avansurilor, blocarea alocarilor cu data intr-o luna reevaluata.
 /// </summary>
-public sealed record FxSettingsDto(CrossRateRule CrossCurrencyRule, string CrossCurrencyMarkupPercent, bool RevalueAdvances, bool BlockAllocationsInRevaluedMonth);
+public sealed record FxSettingsDto(CrossRateRule CrossCurrencyRule, string CrossCurrencyMarkupPercent, bool RevalueAdvances, bool BlockAllocationsInRevaluedMonth,
+    bool RealizeOnTreasuryOutflow = false);
 
 public static class FxSettingCodes
 {
@@ -18,6 +19,7 @@ public static class FxSettingCodes
     public const string CrossCurrencyMarkupPercent = "Fin.Fx.CrossCurrencyMarkupPercent";
     public const string RevalueAdvances = "Fin.Fx.RevalueAdvances";
     public const string BlockAllocationsInRevaluedMonth = "Fin.Fx.BlockAllocationsInRevaluedMonth";
+    public const string RealizeOnTreasuryOutflow = "Fin.Fx.RealizeOnTreasuryOutflow";
 }
 
 [Module(FinanceModule.Code)]
@@ -32,7 +34,8 @@ internal sealed class GetFxSettingsHandler(IFinanceSettings settings, ICurrentCo
         return new FxSettingsDto(await settings.FxCrossCurrencyRuleAsync(company, cancellationToken).ConfigureAwait(false),
             (await settings.FxCrossCurrencyMarkupPercentAsync(company, cancellationToken).ConfigureAwait(false)).ToString("0.00##", System.Globalization.CultureInfo.InvariantCulture),
             await settings.RevalueAdvancesAsync(company, cancellationToken).ConfigureAwait(false),
-            await settings.BlockAllocationsInRevaluedMonthAsync(company, cancellationToken).ConfigureAwait(false));
+            await settings.BlockAllocationsInRevaluedMonthAsync(company, cancellationToken).ConfigureAwait(false),
+            await settings.RealizeOnTreasuryOutflowAsync(company, cancellationToken).ConfigureAwait(false));
     }
 }
 
@@ -40,8 +43,8 @@ internal sealed class GetFxSettingsHandler(IFinanceSettings settings, ICurrentCo
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.FxSettings)]
 [Audited("Fin.Fx.Settings.Save")]
-public sealed record SaveFxSettings(CrossRateRule CrossCurrencyRule, string CrossCurrencyMarkupPercent, bool RevalueAdvances, bool BlockAllocationsInRevaluedMonth)
-    : ICommand<FxSettingsDto>;
+public sealed record SaveFxSettings(CrossRateRule CrossCurrencyRule, string CrossCurrencyMarkupPercent, bool RevalueAdvances, bool BlockAllocationsInRevaluedMonth,
+    bool RealizeOnTreasuryOutflow = false) : ICommand<FxSettingsDto>;
 
 internal sealed class SaveFxSettingsValidator : AbstractValidator<SaveFxSettings>
 {
@@ -69,7 +72,10 @@ internal sealed class SaveFxSettingsHandler(IFinanceSettings settings, ICurrentC
             .ConfigureAwait(false);
         await settings.SaveAsync(company, FxSettingCodes.BlockAllocationsInRevaluedMonth, request.BlockAllocationsInRevaluedMonth ? "true" : "false", context.UserId,
             cancellationToken).ConfigureAwait(false);
+        await settings.SaveAsync(company, FxSettingCodes.RealizeOnTreasuryOutflow, request.RealizeOnTreasuryOutflow ? "true" : "false", context.UserId,
+            cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.Settings", company, request);
-        return new FxSettingsDto(request.CrossCurrencyRule, markup.ToString("0.00##", invariant), request.RevalueAdvances, request.BlockAllocationsInRevaluedMonth);
+        return new FxSettingsDto(request.CrossCurrencyRule, markup.ToString("0.00##", invariant), request.RevalueAdvances, request.BlockAllocationsInRevaluedMonth,
+            request.RealizeOnTreasuryOutflow);
     }
 }

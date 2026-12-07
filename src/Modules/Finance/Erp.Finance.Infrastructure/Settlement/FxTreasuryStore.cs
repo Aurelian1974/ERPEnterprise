@@ -24,6 +24,14 @@ public sealed class FxTreasuryStore(IDbSession session) : IFxTreasuryStore
         Map(await session.Connection.QueryAsync<FxRow>(Command("fin.usp_FxExchange_Reverse",
             new { CompanyId = companyId, LineId = lineId, Today = today.ToDateTime(TimeOnly.MinValue), UserId = userId }, ct)).ConfigureAwait(false));
 
+    public async Task<IReadOnlyList<FxDifferenceMade>> RecordOutflowAsync(int companyId, IReadOnlyCollection<long> lineIds, int userId, CancellationToken ct) =>
+        Map(await session.Connection.QueryAsync<FxRow>(Command("fin.usp_FxOutflow_Record",
+            new { CompanyId = companyId, LineIds = System.Text.Json.JsonSerializer.Serialize(lineIds), UserId = userId }, ct)).ConfigureAwait(false));
+
+    public async Task<IReadOnlyList<FxDifferenceMade>> ReverseOutflowAsync(int companyId, long lineId, DateOnly today, int userId, CancellationToken ct) =>
+        Map(await session.Connection.QueryAsync<FxRow>(Command("fin.usp_FxOutflow_Reverse",
+            new { CompanyId = companyId, LineId = lineId, Today = today.ToDateTime(TimeOnly.MinValue), UserId = userId }, ct)).ConfigureAwait(false));
+
     private static List<FxDifferenceMade> Map(IEnumerable<FxRow> rows) =>
         rows.Select(x => new FxDifferenceMade(x.Id, DateOnly.FromDateTime(x.DifferenceDate), x.Source, x.AllocationId, x.PartnerId, (PartnerRole?)x.Role, x.OpenItemId,
             x.CurrencyCode.Trim(), x.ForeignAmount, x.DifferenceRon, x.IsIndexed, x.GlAccountCode, x.IsReversal)).ToList();

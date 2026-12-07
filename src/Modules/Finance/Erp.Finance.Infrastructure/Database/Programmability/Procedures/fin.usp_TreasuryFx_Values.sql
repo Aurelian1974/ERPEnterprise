@@ -6,13 +6,13 @@ AS
 BEGIN
     -- Valoarea contabila in lei a conturilor de trezorerie in valuta la o data (F4 3.4): soldul in valuta si valoarea lui in lei = soldul de
     -- deschidere si fiecare miscare la cursul BNR folosit in ziua ei, adica ultimul cu data strict anterioara (02.01, 4.3): liniile de
-    -- extras; documentele de casa validate si stornate, cu valoarea lor in lei; plus diferentele reevaluarilor validate pana la data. MissingRates = cate miscari nu au curs (valoarea in lei nu e completa).
+    -- extras; documentele de casa validate si stornate, cu valoarea lor in lei; plus diferentele reevaluarilor validate pana la data si diferentele de iesire din cont (Source = 3, F4 3.4, scrise numai cu Fin.Fx.RealizeOnTreasuryOutflow) pana la data. MissingRates = cate miscari nu au curs (valoarea in lei nu e completa).
     SET NOCOUNT ON;
 
     SELECT a.Id AS TreasuryAccountId, a.Code, a.Kind, a.CurrencyCode,
         ISNULL(a.GlAccountCode, CASE WHEN a.Kind = 2 THEN N'5314' ELSE N'5124' END) AS GlAccountCode,
         ISNULL(bo.Opening, 0) + ISNULL(bl.Amount, 0) + ISNULL(co.Opening, 0) + ISNULL(cd.Amount, 0) AS Balance,
-        ISNULL(bo.OpeningRon, 0) + ISNULL(bl.AmountRon, 0) + ISNULL(co.OpeningRon, 0) + ISNULL(cd.AmountRon, 0) + ISNULL(rv.Ron, 0) AS CarryingAmountRon,
+        ISNULL(bo.OpeningRon, 0) + ISNULL(bl.AmountRon, 0) + ISNULL(co.OpeningRon, 0) + ISNULL(cd.AmountRon, 0) + ISNULL(rv.Ron, 0) + ISNULL(ro.Ron, 0) AS CarryingAmountRon,
         ISNULL(bl.Missing, 0) + CASE WHEN bo.Opening <> 0 AND bo.OpeningRon IS NULL THEN 1 ELSE 0 END
             + CASE WHEN co.Opening <> 0 AND co.OpeningRon IS NULL THEN 1 ELSE 0 END AS MissingRates
     FROM fin.TreasuryAccount AS a
@@ -41,6 +41,10 @@ BEGIN
     OUTER APPLY (SELECT SUM(l.DifferenceRon) AS Ron FROM fin.FxRevaluationLine AS l
                  JOIN fin.FxRevaluationRun AS r ON r.Id = l.RunId AND r.Status = 2 AND r.RevaluationDate <= @AsOf
                  WHERE l.TreasuryAccountId = a.Id) AS rv
+    OUTER APPLY (SELECT SUM(x.DifferenceRon) AS Ron FROM fin.FxDifference AS x
+                 JOIN fin.BankStatementLinePart AS p ON p.Id = x.BankStatementLinePartId
+                 JOIN fin.BankStatementLine AS l ON l.Id = p.BankStatementLineId
+                 WHERE x.CompanyId = @CompanyId AND x.Source = 3 AND x.DifferenceDate <= @AsOf AND l.TreasuryAccountId = a.Id) AS ro
     WHERE a.CompanyId = @CompanyId AND a.CurrencyCode <> 'RON' AND (@AccountId IS NULL OR a.Id = @AccountId)
     ORDER BY a.Code;
 END;

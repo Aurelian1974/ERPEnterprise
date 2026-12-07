@@ -20380,6 +20380,7 @@ export interface components {
             crossCurrencyMarkupPercent: string;
             revalueAdvances: boolean;
             blockAllocationsInRevaluedMonth: boolean;
+            realizeOnTreasuryOutflow?: boolean;
         };
         GeneralLedgerAccountDto: {
             accountCode: string;
@@ -30571,6 +30572,7 @@ export interface components {
             crossCurrencyMarkupPercent: string;
             revalueAdvances: boolean;
             blockAllocationsInRevaluedMonth: boolean;
+            realizeOnTreasuryOutflow?: boolean;
         };
         SaveForecastSettings: {
             /** Format: uint8 */

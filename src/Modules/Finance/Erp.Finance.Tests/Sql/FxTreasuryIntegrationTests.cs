@@ -2,6 +2,7 @@ using Erp.Finance.Application;
 using Erp.Finance.Application.Bank;
 using Erp.Finance.Application.Fx;
 using Erp.Finance.Tests.Bank;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Finance.Tests.Sql;
 
@@ -65,6 +66,59 @@ public sealed class FxTreasuryIntegrationTests : BankTestBase, IClassFixture<Fin
         await Send(new UnvalidateBankStatementLine(eurLine.Id, "Test", (await Send(new GetBankStatementLine(eurLine.Id), companyId: company)).RowVersion),
             companyId: company);
         Assert.Equal(0m, await Query<decimal>("SELECT SUM(DifferenceRon) FROM fin.FxDifference WHERE CompanyId = @Company AND Source = 2", new { Company = company }));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F4-3.4")]
+    public async Task An_outflow_from_a_currency_account_realizes_the_difference_at_the_weighted_average_only_when_the_option_is_on()
+    {
+        var company = Database.FxBankCompanyId;
+        var (buy, spend) = (new DateOnly(2023, 11, 6), new DateOnly(2023, 11, 13));
+        foreach (var (date, rate) in new[] { (buy.AddDays(-3), 4.90m), (spend.AddDays(-3), 4.97m) })
+        {
+            await Query<int>("""
+                MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
+                WHEN MATCHED THEN UPDATE SET Rate = @Rate
+                WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, @Rate, 1, 'BNR', 1);
+                SELECT @@ROWCOUNT
+                """, new { Day = date.ToDateTime(TimeOnly.MinValue), Rate = rate });
+        }
+
+        var (eur, eurIban) = await NewBank("EUR", company);
+        await SingleLine(eur, eurIban, "EUR", 0m, new TestEntry(buy, 1000m, Unique("IN"), null, null, "Incasare EUR"), company);
+        var outflow = await SingleLine(eur, eurIban, "EUR", 1000m, new TestEntry(spend, -400m, Unique("OUT"), null, null, "Comision"), company);
+        var fee = await OperationType("BANK-COMISION");
+        var explained = await Send(new ExplainBankStatementLine(outflow.Id, [new BankLinePartInput(fee, "-400", null, null, null, null, null, null, null, null, null)], outflow.RowVersion),
+            companyId: company);
+        async Task Option(string value) => await InTransaction(sp => sp.GetRequiredService<IFinanceSettings>().SaveAsync(company, "Fin.Fx.RealizeOnTreasuryOutflow", value,
+            Database.AdminId, Ct).ContinueWith(_ => 0, TaskScheduler.Default), company);
+
+        await Option("true");
+        try
+        {
+            await Send(new ValidateBankStatementLines([new BankLineVersion(outflow.Id, explained.RowVersion)]), companyId: company);
+            // 1.000 EUR la 4,90 = 4.900; 400 EUR ies la valoarea medie 1.960, iar la cursul zilei (4,97) valoreaza 1.988: castig realizat 28.
+            Assert.Equal((28m, "765", 1960m, 1988m), await Query<(decimal, string, decimal, decimal)>(
+                "SELECT DifferenceRon, GlAccountCode, CarryingAmountRon, SettlementAmountRon FROM fin.FxDifference WHERE CompanyId = @Company AND Source = 3 AND IsReversal = 0 AND CurrencyCode = 'EUR' AND BankStatementLinePartId IN (SELECT Id FROM fin.BankStatementLinePart WHERE BankStatementLineId = @Line)",
+                new { Company = company, Line = outflow.Id }));
+            var after = Assert.Single(await Send(new GetTreasuryFxValues(spend, eur), companyId: company));
+            Assert.Equal(("600.00", "2940.00"), (after.Balance, after.CarryingAmountRon));
+
+            await Send(new UnvalidateBankStatementLine(outflow.Id, "Test", (await Send(new GetBankStatementLine(outflow.Id), companyId: company)).RowVersion), companyId: company);
+            Assert.Equal(0m, await Query<decimal>("SELECT SUM(x.DifferenceRon) FROM fin.FxDifference AS x JOIN fin.BankStatementLinePart AS p ON p.Id = x.BankStatementLinePartId WHERE x.Source = 3 AND p.BankStatementLineId = @Line",
+                new { Line = outflow.Id }));
+
+            // Oprita, nu se scrie nicio diferenta de iesire: totul se regularizeaza la reevaluarea lunara.
+            await Option("false");
+            var again = await Send(new GetBankStatementLine(outflow.Id), companyId: company);
+            await Send(new ValidateBankStatementLines([new BankLineVersion(outflow.Id, again.RowVersion)]), companyId: company);
+            Assert.Equal(2, await Query<int>("SELECT COUNT(*) FROM fin.FxDifference AS x JOIN fin.BankStatementLinePart AS p ON p.Id = x.BankStatementLinePartId WHERE x.Source = 3 AND p.BankStatementLineId = @Line",
+                new { Line = outflow.Id }));
+        }
+        finally
+        {
+            await Option("false");
+        }
     }
 
     private static BankLinePartInput Part(int operationType, string amount, int counterAccount) =>

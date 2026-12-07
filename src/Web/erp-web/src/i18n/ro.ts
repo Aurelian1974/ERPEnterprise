@@ -3062,6 +3062,7 @@ export const ro = {
   'fx.set.rule.3': 'BNR din ziua facturii',
   'fx.set.markup': 'Marjă implicită peste BNR (%)',
   'fx.set.revalueAdvances': 'Reevaluarea avansurilor (avansurile nu sunt elemente monetare; implicit oprită)',
+  'fx.set.realizeOutflow': 'Diferența realizată la ieșirea din contul în valută, la valoarea medie ponderată a soldului (oprită: totul se regularizează la reevaluarea lunară)',
   'fx.set.block': 'Blochează alocările cu dată într-o lună reevaluată (oprit: se acceptă și se corectează în luna următoare)',
   'fx.set.fixed': 'Cursul de reevaluare e cel din ultima zi bancară a lunii, iar diferențele de curs nu se facturează (768 / 668). Schimbarea unei setări se aplică de la salvare; rulările validate nu se recalculează.',
   'fx.set.saved': 'Setările multivalută au fost salvate.',

@@ -65,6 +65,8 @@ function Form({ initial, canSave }: { readonly initial: Settings; readonly canSa
           {t('fx.set.revalueAdvances')}</label>
         <label className="check"><input type="checkbox" checked={draft.blockAllocationsInRevaluedMonth}
           onChange={(e) => setDraft({ ...draft, blockAllocationsInRevaluedMonth: e.target.checked })} />{t('fx.set.block')}</label>
+        <label className="check"><input type="checkbox" checked={draft.realizeOnTreasuryOutflow ?? false}
+          onChange={(e) => setDraft({ ...draft, realizeOnTreasuryOutflow: e.target.checked })} />{t('fx.set.realizeOutflow')}</label>
       </fieldset>
       <p className="muted small">{t('fx.set.fixed')}</p>
       <ErrorBanner message={error} />

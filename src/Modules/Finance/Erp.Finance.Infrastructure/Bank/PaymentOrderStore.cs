@@ -142,6 +142,7 @@ public sealed class FinanceSettings(IDbSession session) : IFinanceSettings
     public const string RequireSpvInvoice = "Fin.Payment.RequireSpvInvoice";
     public const string WriteOffMaxAmountRon = "Fin.WriteOff.MaxAmountRon";
     public const string RevalueAdvances = "Fin.Fx.RevalueAdvances";
+    public const string RealizeOnTreasuryOutflow = "Fin.Fx.RealizeOnTreasuryOutflow";
     public const string FxCrossCurrencyRule = "Fin.Fx.CrossCurrencyRule";
     public const string FxCrossCurrencyMarkupPercent = "Fin.Fx.CrossCurrencyMarkupPercent";
     public const string BlockAllocationsInRevaluedMonth = "Fin.Fx.BlockAllocationsInRevaluedMonth";
@@ -157,6 +158,9 @@ public sealed class FinanceSettings(IDbSession session) : IFinanceSettings
 
     public async Task<bool> BlockAllocationsInRevaluedMonthAsync(int companyId, CancellationToken ct) =>
         string.Equals(await GetAsync(companyId, BlockAllocationsInRevaluedMonth, ct).ConfigureAwait(false), "true", StringComparison.OrdinalIgnoreCase);
+
+    public async Task<bool> RealizeOnTreasuryOutflowAsync(int companyId, CancellationToken ct) =>
+        string.Equals(await GetAsync(companyId, RealizeOnTreasuryOutflow, ct).ConfigureAwait(false), "true", StringComparison.OrdinalIgnoreCase);
 
     public async Task<bool> RevalueAdvancesAsync(int companyId, CancellationToken ct) =>
         string.Equals(await GetAsync(companyId, RevalueAdvances, ct).ConfigureAwait(false), "true", StringComparison.OrdinalIgnoreCase);

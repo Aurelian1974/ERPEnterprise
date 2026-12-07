@@ -299,6 +299,12 @@ public sealed class BankLineValidation(IBankStatementLineStore store, IPeriodLoc
             .ConfigureAwait(false);
         // Schimbul valutar intre conturi proprii: diferenta perechii, cand ambele linii sunt validate (F4 4.3).
         var exchange = await fx.RecordExchangeAsync(context.CompanyId, versions.Select(v => v.Id).ToList(), context.UserId, cancellationToken).ConfigureAwait(false);
+        if (await settings.RealizeOnTreasuryOutflowAsync(context.CompanyId, cancellationToken).ConfigureAwait(false))
+        {
+            // Iesirile din conturile in valuta se evalueaza la valoarea medie ponderata a soldului (F4 3.4, Source = 3).
+            exchange = [.. exchange, .. await fx.RecordOutflowAsync(context.CompanyId, versions.Select(v => v.Id).ToList(), context.UserId, cancellationToken).ConfigureAwait(false)];
+        }
+
         await Settlement.SettlementEvents.PublishAsync(outbox, new Settlement.AllocationOutcome([], [], [], exchange), false, cancellationToken).ConfigureAwait(false);
 
         foreach (var c in confirmed)
@@ -397,6 +403,7 @@ internal sealed class UnvalidateBankStatementLineHandler(IBankStatementLineStore
         // Facturile stinse de linie redevin deschise (F3 4.2 pasul 6).
         await settlement.ReversePaymentAsync(context.CompanyId, BankLineRules.DocumentType, line.Id, null, line.BookingDate, cancellationToken).ConfigureAwait(false);
         var exchange = await fx.ReverseExchangeAsync(context.CompanyId, line.Id, BusinessDay.Today(time), context.UserId, cancellationToken).ConfigureAwait(false);
+        exchange = [.. exchange, .. await fx.ReverseOutflowAsync(context.CompanyId, line.Id, BusinessDay.Today(time), context.UserId, cancellationToken).ConfigureAwait(false)];
         await Settlement.SettlementEvents.PublishAsync(outbox, new Settlement.AllocationOutcome([], [], [], exchange), true, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.BankStatementLine", request.Id, new { Reason = request.Reason.Trim(), line.BookingDate, line.Amount });
         return new BankLineSaved(request.Id, version);
