@@ -52,6 +52,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Declarations.IVatSettingsStore, Declarations.VatSettingsStore>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D394XmlGenerator>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D390XmlGenerator>();
+        services.AddScoped<Application.Declarations.ITaxWorkbenchStore, Declarations.TaxWorkbenchStore>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D100XmlGenerator>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D101XmlGenerator>();
         services.AddScoped<Application.Declarations.ISaftStore, Declarations.SaftStore>();

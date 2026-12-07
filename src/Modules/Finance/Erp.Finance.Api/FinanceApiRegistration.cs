@@ -612,6 +612,23 @@ public static class FinanceApiRegistration
         // Declaratiile si calendarul fiscal (C4 3.3, 3.7, 4.1; machetele c4-01, c4-02).
         finance.MapGet("/tax-calendar", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) => sender.Send(new GetTaxCalendar(from, to), ct))
             .WithName("GetTaxCalendar").Produces<IReadOnlyList<TaxCalendarItemDto>>().Problems();
+        // Calendarul pe firmele grupului, exportul Excel, documentele randurilor, documentele care asteapta redeschiderea lunii si conturile cu
+        // tratament fiscal special (C4.7b; machetele c4-01, c4-02, c4-03, c4-05).
+        finance.MapGet("/tax-calendar/group", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) => sender.Send(new GetGroupTaxCalendar(from, to), ct))
+            .WithName("GetGroupTaxCalendar").Produces<IReadOnlyList<GroupTaxCalendarItemDto>>().Problems();
+        finance.MapGet("/tax-calendar/export", (DateOnly from, DateOnly to, bool? group, ISender sender, CancellationToken ct) =>
+                sender.Send(new ExportTaxCalendar(from, to, group ?? false), ct))
+            .WithName("ExportTaxCalendar").Produces<DownloadedFile>().Problems();
+        finance.MapGet("/tax-returns/{id:int}/rows/{rowCode}/documents", (int id, string rowCode, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetTaxReturnRowDocuments(id, rowCode), ct))
+            .WithName("GetTaxReturnRowDocuments").Produces<IReadOnlyList<TaxRowDocumentDto>>().Problems();
+        finance.MapGet("/tax-waiting-documents", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) => sender.Send(new GetWaitingTaxDocuments(from, to), ct))
+            .WithName("GetWaitingTaxDocuments").Produces<IReadOnlyList<WaitingDocumentDto>>().Problems();
+        finance.MapGet("/tax-treatment-accounts", (ISender sender, CancellationToken ct) => sender.Send(new GetTaxTreatmentAccounts(), ct))
+            .WithName("GetTaxTreatmentAccounts").Produces<IReadOnlyList<TaxTreatmentAccountDto>>().Problems();
+        finance.MapPut("/tax-treatment-accounts/{id:int}", (int id, SetAccountTaxTreatment body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { AccountId = id }, ct))
+            .WithName("SetAccountTaxTreatment").Produces<byte[]>().Problems();
         finance.MapPost("/tax-calendar", (GenerateTaxCalendar body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("GenerateTaxCalendar").Produces<int>().Problems();
         finance.MapPost("/tax-returns", (CalculateTaxReturn body, ISender sender, CancellationToken ct) => sender.Send(body, ct))

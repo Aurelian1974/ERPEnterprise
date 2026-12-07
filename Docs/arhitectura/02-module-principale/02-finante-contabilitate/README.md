@@ -115,7 +115,8 @@ Ce a rămas de făcut (ecrane, funcționalități amânate, dependențe de alte 
 | C4.5b | D406: generarea în fundal cu progres, segmentele, articolele facturilor, plățile (casă și bancă), descărcarea în flux | Implementat |
 | C4.6 | Impozitul pe profit: fișa trimestrială cumulată din tratamentul fiscal al conturilor (nedeductibile, protocol peste 2%, neimpozabile), rândurile manuale cu motiv, nota 691 = 4411 după închiderea operativă, D100 și D101 din fișă; regimul microîntreprinderii; testul C4-A8 | Implementat (XML D100/D101, regimul și limitele în C4.6b) |
 | C4.6b | Impozitul pe profit: regulile versionate (protocol, cheltuieli sociale, sponsorizare, pierdere fiscală, microîntreprindere), regimul pe perioade, pierderea din fișele anuale anterioare, detalierea rândurilor pe conturi, XML-ul D100 și D101 | Implementat |
-| C4.7 | Ecranele declarațiilor: calendarul, decontul TVA cu comparația P300, jurnalele de TVA, SAF-T, impozitul pe profit (c4-01…c4-05) | Implementat (grup, Excel, recipisă din ecran, detalieri în RAMAS 1.35) |
+| C4.7 | Ecranele declarațiilor: calendarul, decontul TVA cu comparația P300, jurnalele de TVA, SAF-T, impozitul pe profit (c4-01…c4-05) | Implementat (grup, Excel, recipisă din ecran, detalieri în C4.7b) |
+| C4.7b | Ecranele declarațiilor: calendarul pe firmele grupului și exportul Excel, recipisa PDF din ecran, documentele rândurilor D300 și P300, documentele care așteaptă redeschiderea lunii, conturile cu tratament fiscal special | Implementat |
 
 ## Machete de ecran (`ecrane/`)
 

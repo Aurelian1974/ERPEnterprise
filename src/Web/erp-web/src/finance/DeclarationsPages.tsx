@@ -10,6 +10,7 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
+import { downloadFile, fileToBase64 } from '../api/download';
 import { useTreasuryAccounts } from './treasuryApi';
 import { calendarSummary, d300Sections, monthRange, pairRows, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
@@ -61,6 +62,7 @@ function ReturnPanel({ id }: { readonly id: number }) {
   const can = useCan();
   const { act, error } = useAct();
   const [registration, setRegistration] = useState('');
+  const [receipt, setReceipt] = useState<File | undefined>();
   const data = useQuery({
     queryKey: ['finance', 'tax-return', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/tax-returns/{id}', { params: { path: { id } } })),
@@ -161,9 +163,13 @@ function ReturnPanel({ id }: { readonly id: number }) {
       {r.status === 3 && can('Fin.Tax.Submit') && (
         <div className="row-between">
           <label>{t('tax.registrationNumber')}<input className="cell-input" maxLength={50} value={registration} onChange={(e) => setRegistration(e.target.value)} /></label>
-          <button type="button" className="btn primary" disabled={registration.trim() === ''} onClick={() => void act(async () => unwrap(await api.POST(
-            '/api/finance/tax-returns/{id}/submit', { params: { path: { id: r.id } }, body: { ...body, registrationNumber: registration.trim(), receiptFileName: null, receiptBase64: null } })),
-          'tax.submitted')}>{t('tax.submit')}</button>
+          <label>{t('tax.receipt')}<input type="file" accept="application/pdf,.pdf" onChange={(e) => setReceipt(e.target.files?.[0])} /></label>
+          <button type="button" className="btn primary" disabled={registration.trim() === ''} onClick={() => void act(async () => {
+            const receiptBase64 = receipt === undefined ? null : await fileToBase64(receipt);
+            unwrap(await api.POST('/api/finance/tax-returns/{id}/submit', { params: { path: { id: r.id } },
+              body: { ...body, registrationNumber: registration.trim(), receiptFileName: receipt?.name ?? null, receiptBase64 } }));
+            setReceipt(undefined);
+          }, 'tax.submitted')}>{t('tax.submit')}</button>
         </div>
       )}
       <ErrorBanner message={error} />
@@ -194,8 +200,14 @@ export function TaxCalendarPage() {
   const { act, error } = useAct();
   const [month, setMonth] = useState(today().slice(0, 7));
   const [picked, setPicked] = useState<string | undefined>();
+  const [group, setGroup] = useState(false);
   const { from, to } = monthRange(month);
   const items = useQuery({ queryKey: ['finance', 'tax-calendar', from], queryFn: async () => unwrap(await api.GET('/api/finance/tax-calendar', { params: { query: { from, to } } })) });
+  const groupItems = useQuery({
+    queryKey: ['finance', 'tax-calendar-group', from],
+    enabled: group,
+    queryFn: async () => unwrap(await api.GET('/api/finance/tax-calendar/group', { params: { query: { from, to } } })),
+  });
   const list = items.data ?? [];
   const key = (i: (typeof list)[number]) => `${i.formCode}|${i.periodFrom}`;
   const current = list.find((i) => key(i) === picked) ?? list[0];
@@ -205,10 +217,14 @@ export function TaxCalendarPage() {
       <div className="crumb">{t('menu.accounting')} › {t('menu.declarations')} › {t('menu.taxCalendar')}</div>
       <div className="head">
         <div><h1>{t('menu.taxCalendar')}</h1><div className="sub2">{t('tax.calendarSubtitle')}</div></div>
-        {can('Fin.Tax.Prepare') && (
-          <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/tax-calendar',
-            { body: { year: Number(month.slice(0, 4)) } })), 'tax.calendarGenerated')}>{t('tax.generateCalendar', { year: month.slice(0, 4) })}</button>
-        )}
+        <div className="row-between">
+          <button type="button" className="btn" onClick={() => void act(async () => downloadFile('/api/finance/tax-calendar/export', { from, to, group },
+            'calendar-declaratii.xlsx'), 'tax.exported')}>{t('tax.exportExcel')}</button>
+          {can('Fin.Tax.Prepare') && (
+            <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/tax-calendar',
+              { body: { year: Number(month.slice(0, 4)) } })), 'tax.calendarGenerated')}>{t('tax.generateCalendar', { year: month.slice(0, 4) })}</button>
+          )}
+        </div>
       </div>
       <div className="kpi-row">
         <div className="kpi"><div className="kpi-label">{t('tax.toFile')}</div><div className="kpi-value">{s.toFile}</div></div>
@@ -220,8 +236,13 @@ export function TaxCalendarPage() {
       {items.isError && <LoadError message={items.error.message} onRetry={() => void items.refetch()} />}
       <div className="split">
         <section className="card" aria-label={t('menu.taxCalendar')}>
-          <div className="chips-row"><MonthInput value={month} onChange={setMonth} /></div>
-          {list.length === 0 ? <p className="muted">{t('tax.noDeadlines')}</p> : (
+          <div className="chips-row">
+            <MonthInput value={month} onChange={setMonth} />
+            <button type="button" className={group ? 'chip' : 'chip on'} aria-pressed={!group} onClick={() => setGroup(false)}>{t('tax.currentCompany')}</button>
+            <button type="button" className={group ? 'chip on' : 'chip'} aria-pressed={group} onClick={() => setGroup(true)}>{t('tax.allCompanies')}</button>
+          </div>
+          {group ? <GroupCalendar items={groupItems.data} error={groupItems.isError ? groupItems.error.message : undefined} onRetry={() => void groupItems.refetch()} />
+            : list.length === 0 ? <p className="muted">{t('tax.noDeadlines')}</p> : (
             <table className="partner-list cash-list">
               <thead><tr><th>{t('tax.form')}</th><th>{t('tax.period')}</th><th>{t('tax.deadline')}</th><th>{t('tax.state')}</th><th className="num">{t('tax.amount')}</th></tr></thead>
               <tbody>{list.map((i) => (
@@ -267,6 +288,7 @@ export function VatReturnPage() {
       <div className="split">
         <section className="card" aria-label={t('menu.vatReturn')}>
           <div className="chips-row"><MonthInput value={month} onChange={setMonth} /></div>
+          <WaitingDocuments month={month} />
           {ret === undefined ? <p className="muted">{t('tax.notCalculated')}</p> : <D300Lines ret={ret} canEdit={ret.status < 4 && can('Fin.Tax.Prepare')} />}
           <p className="muted small">{t('tax.readOnlyRows')}</p>
         </section>
@@ -365,10 +387,19 @@ function ManualRow({ ret, line, canEdit }: { readonly ret: TaxReturn; readonly l
 
 function D300Lines({ ret, canEdit }: { readonly ret: TaxReturn; readonly canEdit: boolean }) {
   const s = d300Sections(ret.lines);
+  const [open, setOpen] = useState<string | undefined>();
   const section = (title: TextKey, rows: ReturnType<typeof pairRows>) => (
     <>
       <tr><th colSpan={3}>{t(title)}</th></tr>
-      {rows.map((r) => <tr key={r.rowCode}><td>{r.label}<div className="muted small">{r.rowCode}</div></td><td className="num">{formatAmount(r.base)}</td><td className="num">{formatAmount(r.vat)}</td></tr>)}
+      {rows.map((r) => (
+        <tr key={r.rowCode}>
+          <td>{r.label}<div className="muted small">{r.rowCode}{' '}
+            <button type="button" className="link" aria-expanded={open === r.rowCode} onClick={() => setOpen(open === r.rowCode ? undefined : r.rowCode)}>
+              {open === r.rowCode ? t('tax.hideDocuments') : t('tax.showDocuments')}</button></div>
+            {open === r.rowCode && <RowDocuments returnId={ret.id} rowCode={r.rowCode} />}
+          </td>
+          <td className="num">{formatAmount(r.base)}</td><td className="num">{formatAmount(r.vat)}</td>
+        </tr>))}
     </>
   );
   return (
@@ -396,6 +427,7 @@ function Comparison({ ret }: { readonly ret: TaxReturn }) {
   const can = useCan();
   const { act, error } = useAct();
   const [texts, setTexts] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<string | undefined>();
   return (
     <section className="card" aria-label={t('tax.p300')}>
       <h2>{t('tax.p300')}</h2>
@@ -416,6 +448,11 @@ function Comparison({ ret }: { readonly ret: TaxReturn }) {
                   </div>
                 )}
                 {c.explanation != null && <div className="muted small">{c.explanation}</div>}
+                {c.isOverThreshold && (
+                  <button type="button" className="link" aria-expanded={open === c.rowCode} onClick={() => setOpen(open === c.rowCode ? undefined : c.rowCode)}>
+                    {open === c.rowCode ? t('tax.hideDocuments') : t('tax.explainingDocuments')}</button>
+                )}
+                {open === c.rowCode && <RowDocuments returnId={ret.id} rowCode={c.rowCode} />}
               </td>
               <td className="num">{formatAmount(c.declared)}</td><td className="num">{formatAmount(c.precompleted)}</td><td className="num">{formatAmount(c.difference)}</td>
             </tr>
@@ -451,6 +488,7 @@ export function VatJournalPage() {
               {t(d === 1 ? 'tax.salesJournal' : 'tax.purchaseJournal')}</button>
           ))}
         </div>
+        <WaitingDocuments month={month} />
         {j !== undefined && (
           <>
             <div className="kpi-row">{j.totals.map((x) => (
@@ -590,6 +628,7 @@ export function ProfitTaxPage() {
           <p className="muted small">{t('tax.treatmentHint')}</p>
         </section>
         <ProfitTaxRegimeCard manage={manage} />
+        <TaxTreatmentCard canEdit={can('Fin.Account.Manage')} />
       </div>
     </div>
   );
@@ -659,6 +698,96 @@ function ProfitTaxRegimeCard({ manage }: { readonly manage: boolean }) {
             <tr key={r.code}><td>{r.description}</td><td className="num">{String(r.value)}</td><td className="muted">{isoToRo(r.validFrom)}</td></tr>))}</tbody></table>
         </details>
       )}
+    </section>
+  );
+}
+
+/** Calendarul pe firmele grupului (macheta c4-01, C4.7b): termenele firmelor la care utilizatorul are dreptul; panoul ramane pe firma curenta. */
+function GroupCalendar({ items, error, onRetry }: { readonly items: readonly components['schemas']['GroupTaxCalendarItemDto'][] | undefined; readonly error: string | undefined; readonly onRetry: () => void }) {
+  if (error !== undefined) return <LoadError message={error} onRetry={onRetry} />;
+  if (items === undefined) return null;
+  if (items.length === 0) return <p className="muted">{t('tax.noDeadlines')}</p>;
+  return (
+    <table className="partner-list cash-list">
+      <thead><tr><th>{t('tax.company')}</th><th>{t('tax.form')}</th><th>{t('tax.period')}</th><th>{t('tax.deadline')}</th><th>{t('tax.state')}</th><th className="num">{t('tax.amount')}</th></tr></thead>
+      <tbody>{items.map((i) => (
+        <tr key={`${String(i.companyId)}|${i.formCode}|${i.periodFrom}`}>
+          <td>{i.companyName}<div className="muted small">{i.companyCode}</div></td>
+          <td><span className="strong">{i.formCode}</span><div className="muted small">{i.formName}</div></td>
+          <td>{isoToRo(i.periodFrom)}–{isoToRo(i.periodTo)}</td>
+          <td>{isoToRo(i.dueDate)}</td>
+          <td><span className={statusClass(i.status)}>{t(statusKey(i.status))}</span>{i.needsReview && <span className="pill warn">{t('tax.needsReviewShort')}</span>}</td>
+          <td className="num">{i.amountDue != null ? formatAmount(i.amountDue) : '—'}</td>
+        </tr>))}</tbody>
+    </table>
+  );
+}
+
+/** Documentele unui rand al decontului (C4.7b), cu legatura spre nota contabila; cele mai mari intai, pentru explicarea diferentelor P300. */
+function RowDocuments({ returnId, rowCode }: { readonly returnId: number; readonly rowCode: string }) {
+  const docs = useQuery({
+    queryKey: ['finance', 'tax-return', returnId, 'rows', rowCode],
+    queryFn: async () => unwrap(await api.GET('/api/finance/tax-returns/{id}/rows/{rowCode}/documents', { params: { path: { id: returnId, rowCode } } })),
+  });
+  if (docs.isError) return <LoadError message={docs.error.message} onRetry={() => void docs.refetch()} />;
+  if (docs.data === undefined) return null;
+  if (docs.data.length === 0) return <p className="muted small">{t('tax.noDocuments')}</p>;
+  return (
+    <table className="partner-list small">
+      <tbody>{docs.data.map((d) => (
+        <tr key={`${String(d.entryId)}|${d.documentNumber}|${d.operationTypeCode}`}>
+          <td><Link to={`/finante/contabilitate/note/${String(d.entryId)}`}>{d.entryNumber}</Link> · {d.documentNumber}<div className="muted small">{isoToRo(d.documentDate)} · {d.partnerName ?? '—'}</div></td>
+          <td className="num">{formatAmount(d.baseRon)}</td><td className="num">{formatAmount(d.vatRon)}</td>
+        </tr>))}</tbody>
+    </table>
+  );
+}
+
+/** Avertismentul documentelor care asteapta in „De contat” redeschiderea lunii (macheta c4-03, C4.7b): nu sunt inca in registrul de TVA. */
+function WaitingDocuments({ month }: { readonly month: string }) {
+  const { from, to } = monthRange(month);
+  const waiting = useQuery({
+    queryKey: ['finance', 'tax-waiting', from],
+    queryFn: async () => unwrap(await api.GET('/api/finance/tax-waiting-documents', { params: { query: { from, to } } })),
+  });
+  const list = waiting.data ?? [];
+  if (list.length === 0) return null;
+  return (
+    <div className="pill warn" role="status">
+      {t('tax.waitingDocuments', { count: list.length })}
+      <ul className="plain-list small">{list.map((w) => <li key={w.queueId}>{w.sourceDocumentNumber ?? w.eventType} · {isoToRo(w.accountingDate)}</li>)}</ul>
+      <Link to="/finante/contabilitate/de-contat">{t('tax.waitingOpenQueue')}</Link>
+    </div>
+  );
+}
+
+/** Conturile cu tratament fiscal special (macheta c4-05, C4.7b), cu schimbarea tratamentului pentru cine administreaza planul de conturi. */
+function TaxTreatmentCard({ canEdit }: { readonly canEdit: boolean }) {
+  const { act, error } = useAct();
+  const accounts = useQuery({ queryKey: ['finance', 'tax-treatment-accounts'], queryFn: async () => unwrap(await api.GET('/api/finance/tax-treatment-accounts')) });
+  return (
+    <section className="card" aria-label={t('tax.treatmentAccounts')}>
+      <h2>{t('tax.treatmentAccounts')}</h2>
+      <ErrorBanner message={error} />
+      {accounts.isError && <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />}
+      {accounts.data !== undefined && (
+        <table className="partner-list small">
+          <tbody>{accounts.data.map((a) => (
+            <tr key={a.id}>
+              <td><Link className="mono" to={`/finante/rapoarte/fisa-contului?cont=${encodeURIComponent(a.code)}`}>{a.code}</Link> {a.name}</td>
+              <td>{canEdit ? (
+                <select className="cell-input" aria-label={t('tax.treatment')} value={a.taxTreatment} onChange={(e) => {
+                  const taxTreatment = Number(e.target.value);
+                  void act(async () => unwrap(await api.PUT('/api/finance/tax-treatment-accounts/{id}', { params: { path: { id: a.id } },
+                    body: { accountId: a.id, taxTreatment, rowVersion: a.rowVersion } })), 'tax.saved');
+                }}>
+                  {[1, 2, 3, 4, 5, 6].map((x) => <option key={x} value={x}>{t(`tax.treatmentKind.${String(x)}` as TextKey)}</option>)}
+                </select>
+              ) : t(`tax.treatmentKind.${String(a.taxTreatment)}` as TextKey)}</td>
+            </tr>))}</tbody>
+        </table>
+      )}
+      <p className="muted small">{t('tax.treatmentAccountsHint')}</p>
     </section>
   );
 }

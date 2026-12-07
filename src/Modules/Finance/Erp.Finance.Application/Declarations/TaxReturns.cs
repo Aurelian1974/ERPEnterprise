@@ -353,7 +353,15 @@ public sealed record SubmitTaxReturn(int Id, byte[] RowVersion, string Registrat
 
 internal sealed class SubmitTaxReturnValidator : AbstractValidator<SubmitTaxReturn>
 {
-    public SubmitTaxReturnValidator() => RuleFor(x => x.RegistrationNumber).NotEmpty().WithMessage("Scrieți numărul de înregistrare din recipisă.").MaximumLength(50);
+    public SubmitTaxReturnValidator()
+    {
+        RuleFor(x => x.RegistrationNumber).NotEmpty().WithMessage("Scrieți numărul de înregistrare din recipisă.").MaximumLength(50);
+        // C4.7b: recipisa incarcata din ecran e un PDF de cel mult 10 MB.
+        RuleFor(x => x.ReceiptFileName).Must(n => n is not null && n.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            .When(x => !string.IsNullOrEmpty(x.ReceiptBase64)).WithMessage("Recipisa se încarcă în format PDF.");
+        RuleFor(x => x.ReceiptBase64).Must(b => b!.Length <= 14_000_000).When(x => x.ReceiptBase64 is not null)
+            .WithMessage("Recipisa are cel mult 10 MB.");
+    }
 }
 
 /// <summary>Preia decontul precompletat P300 (C4 3.4): valorile pe randurile formularului, din SPV prin Integrari sau incarcate de contabil.</summary>

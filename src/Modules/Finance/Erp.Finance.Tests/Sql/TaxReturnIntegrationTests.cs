@@ -26,7 +26,7 @@ public sealed class TaxReturnIntegrationTests : FinanceTestBase, IClassFixture<F
 
     public TaxReturnIntegrationTests(FinanceDatabase database) : base(database) =>
         Permissions.UnionWith([FinancePermissions.TaxView, FinancePermissions.TaxPrepare, FinancePermissions.TaxGenerate, FinancePermissions.TaxSubmit,
-            FinancePermissions.PeriodView, FinancePermissions.FiscalYearClose, FinancePermissions.ReportTrialBalance]);
+            FinancePermissions.PeriodView, FinancePermissions.FiscalYearClose, FinancePermissions.ReportTrialBalance, FinancePermissions.AccountManage]);
 
     [Fact]
     [Trait("Criteriu", "02.02-C4-3.7")]
@@ -150,6 +150,34 @@ public sealed class TaxReturnIntegrationTests : FinanceTestBase, IClassFixture<F
         var unexplained = await Assert.ThrowsAnyAsync<ErpException>(async () => await Send(new VerifyTaxReturn(id, (await Send(new GetTaxReturn(id))).RowVersion)));
         Assert.Equal("FIN_TAX_RETURN_REASON_REQUIRED", unexplained.Code);
         await Send(new ExplainTaxDifference(id, "R9", "BASE", "Factura FV-2 a fost anulată în e-Factura și reemisă în aprilie."));
+
+        // C4.7b: documentele randului R9 (din maparea versiunii) explica diferenta P300, cu nota lor; aceleasi pe randul intern.
+        var documents = await Send(new GetTaxReturnRowDocuments(id, "R9"));
+        Assert.NotEmpty(documents);
+        Assert.Equal(documents.Max(d => decimal.Parse(d.BaseRon, System.Globalization.CultureInfo.InvariantCulture)),
+            decimal.Parse(documents[0].BaseRon, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Contains(await Send(new GetTaxReturnRowDocuments(id, documents[0].OperationTypeCode)), d => d.EntryId == documents[0].EntryId);
+
+        // C4.7b: un document respins pe luna inchisa asteapta in „De contat”; calendarul pe firmele grupului si exportul Excel.
+        await Scalar("""
+            INSERT INTO fin.PostingQueue (EventId, EventType, CompanyId, SourceDocumentType, SourceDocumentId, SourceDocumentNumber, AccountingDate, Reason, Payload)
+            VALUES (NEWID(), 'FacturaEmisa', @Company, 'Sales.Invoice', 1, N'FV-ASTEAPTA', '2026-03-28', 4, N'{}');
+            SELECT 0;
+            """, new { Company = Database.CompanyId });
+        Assert.Contains(await Send(new GetWaitingTaxDocuments(from, to)), w => w.SourceDocumentNumber == "FV-ASTEAPTA");
+        await Send(new GenerateTaxCalendar(2026));
+        Assert.Contains(await Send(new GetGroupTaxCalendar(new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 30))),
+            c => c.CompanyId == Database.CompanyId && c.FormCode == "D300" && c.ReturnId == id);
+        var excel = await Send(new ExportTaxCalendar(new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 30), true));
+        Assert.True(excel.Content.Length > 0 && excel.FileName.EndsWith(".xlsx", StringComparison.Ordinal));
+
+        // C4.7b: conturile cu tratament fiscal special si schimbarea tratamentului (cu RowVersion).
+        var fines = (await Send(new GetTaxTreatmentAccounts())).Single(a => a.Code == "6581");
+        Assert.Equal(2, fines.TaxTreatment);
+        var changed = await Send(new SetAccountTaxTreatment(fines.Id, 1, fines.RowVersion));
+        Assert.DoesNotContain(await Send(new GetTaxTreatmentAccounts()), a => a.Code == "6581");
+        await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SetAccountTaxTreatment(fines.Id, 2, fines.RowVersion)));
+        await Send(new SetAccountTaxTreatment(fines.Id, 2, changed));
 
         // Recalcularea pastreaza explicatia; decizia 5: diferentele nu blocheaza generarea.
         await Send(new CalculateTaxReturn("D300", from, to));
