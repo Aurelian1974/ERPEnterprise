@@ -11,6 +11,7 @@ import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { fileToBase64 } from './bankApi';
+import { fromCents, toCents } from './entryModel';
 import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
 import { Role } from './settlementApi';
@@ -35,6 +36,32 @@ const keys = { all: ['finance', 'compensations'] as const };
 /** Suma liniilor unui PV, in centi (echilibrul: 0). */
 export function balanceOf(lines: readonly { readonly amount: string }[]): number {
   return lines.reduce((sum, l) => sum + Math.round(Number(l.amount) * 100), 0);
+}
+
+/**
+ * Suma editata a unei linii de ciorna, cu semnul liniei (creanta +, datorie −): pozitiva, cu cel mult doua zecimale si cel mult restul deschis al partidei.
+ * Intoarce undefined cand textul nu e valid.
+ */
+export function parseLineAmount(text: string, line: { readonly amount: string; readonly openAmount: string }): string | undefined {
+  const cents = toCents(text);
+  const open = toCents(line.openAmount);
+  if (cents === null || open === null || cents <= 0 || cents > Math.abs(open)) return undefined;
+  return fromCents(toCents(line.amount) !== null && (toCents(line.amount) ?? 0) < 0 ? -cents : cents);
+}
+
+/** Liniile de trimis la salvare: cele ramase (nestersa), cu suma editata acolo unde exista; undefined daca vreo suma editata e invalida sau nu ramane nicio linie. */
+export function draftInputs(lines: Compensation['lines'], edits: Readonly<Record<number, string>>, removed: ReadonlySet<number>):
+  { openItemId: number; amount: string }[] | undefined {
+  const kept = lines.filter((l) => !removed.has(l.lineNumber));
+  if (kept.length === 0) return undefined;
+  const result: { openItemId: number; amount: string }[] = [];
+  for (const l of kept) {
+    const text = edits[l.lineNumber];
+    const amount = text === undefined ? l.amount : parseLineAmount(text, l);
+    if (amount === undefined) return undefined;
+    result.push({ openItemId: l.openItemId, amount });
+  }
+  return result;
 }
 
 /** Fisierul descarcat (PDF tiparit sau scanul semnat), din raspunsul API (continut Base64). */
@@ -174,6 +201,8 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
   const { notify } = useNotifier();
   const file = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | undefined>();
+  const [edits, setEdits] = useState<Readonly<Record<number, string>>>({});
+  const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set());
   const detail = useQuery({
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/compensations/{id}', { params: { path: { id } } })),
@@ -182,9 +211,15 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
   const c = detail.data;
   if (c === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
   const can = (permission: string) => user.permissions.includes(permission);
-  const receivables = c.lines.filter((l) => l.role === Role.Customer);
-  const payables = c.lines.filter((l) => l.role === Role.Supplier);
-  const balance = balanceOf(c.lines);
+  const editable = c.status === 1 && can('Fin.Compensation.Create');
+  const dirty = removed.size > 0 || Object.keys(edits).length > 0;
+  const inputs = draftInputs(c.lines, edits, removed);
+  const shown = editable && dirty && inputs !== undefined
+    ? c.lines.filter((l) => !removed.has(l.lineNumber)).map((l, i) => ({ ...l, amount: inputs[i]?.amount ?? l.amount }))
+    : c.lines;
+  const receivables = shown.filter((l) => l.role === Role.Customer);
+  const payables = shown.filter((l) => l.role === Role.Supplier);
+  const balance = balanceOf(shown);
   const vatOnCollection = c.lines.some((l) => l.isVatOnCollection);
 
   const run = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
@@ -199,6 +234,16 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
     }
   });
 
+  const saveLines = async () => {
+    if (inputs === undefined) return;
+    await run(async () => {
+      unwrap(await api.POST('/api/finance/compensations', { body: { id, documentDate: c.documentDate, kind: c.kind, externalRef: c.externalRef, currencyCode: c.currencyCode,
+        note: c.note, lines: inputs, rowVersion: c.rowVersion } }));
+      setEdits({});
+      setRemoved(new Set());
+    }, 'comp.linesSaved');
+  };
+
   const attach = async (picked: File | undefined) => {
     if (picked === undefined) return;
     await run(async () => unwrap(await api.POST('/api/finance/compensations/{id}/signed', { params: { path: { id } },
@@ -212,8 +257,15 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
       <div className="kpi-row">
         <div className="kpi"><div className="kpi-label">{t('comp.amount')}</div><div className="kpi-value">{formatAmount(c.totalAmount)}</div></div>
       </div>
-      <LinesTable title={t('comp.receivables')} lines={receivables} />
-      <LinesTable title={t('comp.payables')} lines={payables} />
+      <LinesTable title={t('comp.receivables')} lines={receivables} editor={editable ? { edits, setEdits, removed, setRemoved } : undefined} />
+      <LinesTable title={t('comp.payables')} lines={payables} editor={editable ? { edits, setEdits, removed, setRemoved } : undefined} />
+      {editable && dirty && (
+        <div className="banner warn">
+          {inputs === undefined ? t('comp.linesInvalid') : t('comp.linesUnsaved')}
+          <button type="button" className="btn primary small" disabled={inputs === undefined} onClick={() => void saveLines()}>{t('comp.saveLines')}</button>
+          <button type="button" className="btn ghost small" onClick={() => { setEdits({}); setRemoved(new Set()); }}>{t('comp.discardLines')}</button>
+        </div>
+      )}
       {balance === 0
         ? <div className="banner info">{t('comp.balanced')}</div>
         : <div className="banner warn">{t('comp.unbalanced', { amount: formatAmount((balance / 100).toFixed(2)) })}</div>}
@@ -241,7 +293,7 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
         <button type="button" className="btn ghost" onClick={() => void run(async () =>
           download(unwrap(await api.GET('/api/finance/compensations/{id}/pdf', { params: { path: { id } } }))), 'comp.printed')}>{t('comp.print')}</button>
         {c.status === 1 && can('Fin.Compensation.Validate') && (
-          <button type="button" className="btn primary" disabled={balance !== 0} onClick={() => void run(async () =>
+          <button type="button" className="btn primary" disabled={balance !== 0 || dirty} onClick={() => void run(async () =>
             unwrap(await api.POST('/api/finance/compensations/{id}/validate', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } })), 'comp.validated')}>
             {t('comp.validate')}</button>
         )}
@@ -255,7 +307,14 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
   );
 }
 
-function LinesTable({ title, lines }: { readonly title: string; readonly lines: Compensation['lines'] }) {
+interface LineEditor {
+  readonly edits: Readonly<Record<number, string>>;
+  readonly setEdits: (value: Readonly<Record<number, string>>) => void;
+  readonly removed: ReadonlySet<number>;
+  readonly setRemoved: (value: ReadonlySet<number>) => void;
+}
+
+function LinesTable({ title, lines, editor }: { readonly title: string; readonly lines: Compensation['lines']; readonly editor?: LineEditor | undefined }) {
   if (lines.length === 0) return null;
   const total = lines.reduce((sum, l) => sum + Math.abs(Number(l.amount)), 0);
   return (
@@ -267,6 +326,7 @@ function LinesTable({ title, lines }: { readonly title: string; readonly lines: 
             <th scope="col">{t('comp.col.invoice')}</th>
             <th scope="col" className="num">{t('settle.col.open')}</th>
             <th scope="col" className="num">{t('comp.col.settled')}</th>
+            {editor !== undefined && <th scope="col"><span className="sr-only">{t('comp.col.remove')}</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -274,11 +334,21 @@ function LinesTable({ title, lines }: { readonly title: string; readonly lines: 
             <tr key={l.lineNumber}>
               <td><div className="strong">{l.documentNo}</div><div className="muted small">{l.partnerName}</div></td>
               <td className="num">{formatAmount(Math.abs(Number(l.openAmount)).toFixed(2))}</td>
-              <td className="num strong">{formatAmount(Math.abs(Number(l.amount)).toFixed(2))}</td>
+              {editor === undefined ? <td className="num strong">{formatAmount(Math.abs(Number(l.amount)).toFixed(2))}</td> : (
+                <td className="num">
+                  <input className="cell-input num" inputMode="decimal" aria-label={t('comp.col.settled')} aria-invalid={editor.edits[l.lineNumber] !== undefined && parseLineAmount(editor.edits[l.lineNumber] ?? '', l) === undefined}
+                    value={editor.edits[l.lineNumber] ?? Math.abs(Number(l.amount)).toFixed(2)}
+                    onChange={(e) => editor.setEdits({ ...editor.edits, [l.lineNumber]: e.target.value })} />
+                </td>
+              )}
+              {editor !== undefined && (
+                <td><button type="button" className="btn ghost small" aria-label={t('comp.removeLine', { document: l.documentNo })}
+                  onClick={() => editor.setRemoved(new Set([...editor.removed, l.lineNumber]))}>×</button></td>
+              )}
             </tr>
           ))}
         </tbody>
-        <tfoot><tr><td colSpan={2} className="strong">{t('settle.total')}</td><td className="num strong">{formatAmount(total.toFixed(2))}</td></tr></tfoot>
+        <tfoot><tr><td colSpan={2} className="strong">{t('settle.total')}</td><td className="num strong">{formatAmount(total.toFixed(2))}</td>{editor !== undefined && <td />}</tr></tfoot>
       </table>
     </div>
   );

@@ -17,7 +17,7 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | 1.6 | ~~Alocare (f3-03): propunerile pe combinații de facturi care dau suma plății (cel mult 5 facturi)~~ (făcut 06.12.2026) | F3 4.3 pasul 3; F3 „Rămân de făcut” 3 | — |
 | 1.7 | ~~Potrivirea pe facturi a liniilor de extras: factura pe părțile liniei (alegerea din lista facturilor deschise), pasul 4 al potrivirii automate și validarea automată a încasărilor potrivite exact pe factură (`Fin.Bank.AutoValidateLevel = 2`)~~ (făcut 06.12.2026; testul de integrare trecut în Docker 07.12.2026) | F2 4.3 pasul 4; F3 „Rămân de făcut” 4 | Criteriul F2-A21 nu are încă test |
 | 1.8 | ~~Potrivirea încasării unui efect comercial din extras (F2 pasul 3a) și borderoul de depunere tipărit (opțional)~~ (făcut 07.12.2026, test de integrare trecut) | F2 4.3 pasul 3a; README F3.4b | — |
-| 1.9 | Compensări: modificarea liniilor ciornei din ecran (acum PV-ul se reface din propunere) | README F3.4c | — |
+| 1.9 | ~~Compensări: modificarea liniilor ciornei din ecran (acum PV-ul se reface din propunere)~~ (făcut 07.12.2026, test de integrare trecut) | README F3.4c | — |
 | 1.10 | `Fin.Fx.RealizeOnTreasuryOutflow`: diferența realizată la ieșirea din contul în valută, la cursul mediu ponderat (`Source = 3`) | F4 3.4; F4 „Rămân de făcut” 2 | Oprită implicit; acum totul se regularizează la reevaluarea lunară |
 | 1.11 | Setarea `Fin.Advance.SettlementWorkingDays` (termenul de decontare a avansului) din ecran; acum valoarea e fixă, 3 zile lucrătoare | Nota F1.5 | — |
 | 1.12 | Setarea configurabilă a separării sarcinilor la aprobarea decontului; acum e mereu activă (51019) | F1 3.4 regula 5 | — |

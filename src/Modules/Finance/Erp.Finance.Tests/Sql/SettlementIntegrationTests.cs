@@ -477,7 +477,15 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
             [new CompensationLineInput(sale2, "300"), new CompensationLineInput(purchase, "-250")], null));
         var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateCompensation(unbalanced.Id, unbalanced.RowVersion)));
         Assert.Equal("FIN_COMPENSATION_NOT_BALANCED", refused.Code);
-        await Send(new DeleteCompensation(unbalanced.Id, unbalanced.RowVersion));
+        // Ciorna se modifica din ecran (1.9): o suma peste restul partidei e refuzata, corectia echilibreaza PV-ul, iar o versiune veche e refuzata.
+        await Assert.ThrowsAsync<ErpException>(() => Send(new SaveCompensation(unbalanced.Id, Day.AddDays(5), CompensationKind.SamePartner, null, "RON", null,
+            [new CompensationLineInput(sale2, "300"), new CompensationLineInput(purchase, "-1001")], unbalanced.RowVersion)));
+        var corrected = await Send(new SaveCompensation(unbalanced.Id, Day.AddDays(5), CompensationKind.SamePartner, null, "RON", null,
+            [new CompensationLineInput(sale2, "300"), new CompensationLineInput(purchase, "-300")], unbalanced.RowVersion));
+        Assert.Equal(("300.00", 2), ((await Send(new GetCompensation(unbalanced.Id))).TotalAmount, (await Send(new GetCompensation(unbalanced.Id))).Lines.Count));
+        await Assert.ThrowsAsync<ErpException>(() => Send(new SaveCompensation(unbalanced.Id, Day.AddDays(5), CompensationKind.SamePartner, null, "RON", null,
+            [new CompensationLineInput(sale2, "100"), new CompensationLineInput(purchase, "-100")], unbalanced.RowVersion)));
+        await Send(new DeleteCompensation(unbalanced.Id, corrected.RowVersion));
 
         var draft = await Send(new SaveCompensation(null, Day.AddDays(5), CompensationKind.SamePartner, null, "RON", "Compensare lunară", proposed, null));
         var pdf = await Send(new PrintCompensation(draft.Id));
