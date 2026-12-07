@@ -4,7 +4,8 @@ CREATE OR ALTER PROCEDURE fin.usp_TaxReturn_Get
 AS
 BEGIN
     -- O declaratie (machetele c4-01, c4-02): antetul (cu versiunea formularului si optiunea de rambursare, C4.3b; declaratia corectata, C4.2b),
-    -- randurile (la rectificativa, cu valoarea din declaratia corectata), fisierele (fara continut), comparatia, liniile pe partener si obligatiile.
+    -- randurile (la rectificativa, cu valoarea din declaratia corectata), fisierele (fara continut), comparatia, liniile pe partener si obligatiile;
+    -- la D394, seriile facturilor emise (C4.4b).
     SET NOCOUNT ON;
 
     SELECT r.Id, r.FormCode, f.Name AS FormName, r.PeriodFrom, r.PeriodTo, r.Kind, r.Status, r.NeedsReview, r.DueDate, r.CalculatedAt, r.CalculationHash, r.GeneratedAt,
@@ -25,8 +26,11 @@ BEGIN
     SELECT RowCode, ColumnCode, DeclaredValue, PrecompletedValue, IsOverThreshold, Explanation
     FROM fin.TaxReturnComparison WHERE ReturnId = @Id ORDER BY LEN(RowCode), RowCode, ColumnCode;
 
-    SELECT Section, PartnerId, PartnerFiscalCode, PartnerCountryCode, PartnerName, VatRatePercent, Documents, BaseRon, VatRon, Issue
+    SELECT Section, PartnerId, PartnerFiscalCode, PartnerCountryCode, PartnerName, VatRatePercent, Documents, BaseRon, VatRon, Issue, PartnerKind, CorrectionPeriod
     FROM fin.TaxReturnPartnerLine WHERE ReturnId = @Id ORDER BY Section, PartnerFiscalCode, VatRatePercent;
 
     SELECT Id, BudgetKind, Amount, DueDate, PaidAmount, PaidAt, PaymentOrderId FROM fin.TaxObligation WHERE ReturnId = @Id AND CompanyId = @CompanyId ORDER BY Id;
+
+    SELECT Series, FirstNumber, LastNumber, Issued, Cancelled, CancelledNumbers, Missing, MissingNumbers
+    FROM fin.TaxReturnInvoiceSeries WHERE ReturnId = @Id ORDER BY Series;
 END;

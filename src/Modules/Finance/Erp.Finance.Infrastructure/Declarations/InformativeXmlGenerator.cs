@@ -10,7 +10,8 @@ namespace Erp.Finance.Infrastructure.Declarations;
 /// <summary>
 /// Fisierele XML ale declaratiilor informative (C4 4.2): antetul firmei si cate un element pe linia de partener (sectiunea sau codul operatiunii,
 /// codul fiscal, tara, denumirea, cota, numarul de documente, baza si TVA-ul in lei intregi). Structura exacta se confirma pe XSD-ul ANAF al
-/// versiunii; validarea cu DUKIntegrator vine de la Integrari (02.14).
+/// versiunii; validarea cu DUKIntegrator vine de la Integrari (02.14). C4.4b: tipul partenerului (2 persoane fizice, 3 bonuri fiscale), luna
+/// corectata a liniilor de corectie (D390) si seriile facturilor emise (D394), cu numele atributelor de confirmat pe XSD (RAMAS 4.3).
 /// </summary>
 public abstract class InformativeXmlGenerator(ICompanyDirectory companies, string formCode, string root, string ns) : ITaxReturnFileGenerator
 {
@@ -41,6 +42,29 @@ public abstract class InformativeXmlGenerator(ICompanyDirectory companies, strin
                 xml.WriteAttributeString("nrFact", line.Documents.ToString(CultureInfo.InvariantCulture));
                 xml.WriteAttributeString("baza", Lei(line.BaseRon));
                 xml.WriteAttributeString("tva", Lei(line.VatRon));
+                if (line.PartnerKind != 1)
+                {
+                    xml.WriteAttributeString("tip_partener", line.PartnerKind.ToString(CultureInfo.InvariantCulture));
+                }
+
+                if (line.CorrectionPeriod is { Length: 7 } corrected)
+                {
+                    xml.WriteAttributeString("an_rect", corrected[..4]);
+                    xml.WriteAttributeString("luna_rect", int.Parse(corrected[5..], CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture));
+                }
+
+                xml.WriteEndElement();
+            }
+
+            foreach (var series in taxReturn.InvoiceSeries ?? [])
+            {
+                xml.WriteStartElement("serieFacturi", ns);
+                xml.WriteAttributeString("serie", series.Series);
+                xml.WriteAttributeString("nrI", series.FirstNumber.ToString(CultureInfo.InvariantCulture));
+                xml.WriteAttributeString("nrF", series.LastNumber.ToString(CultureInfo.InvariantCulture));
+                xml.WriteAttributeString("emise", series.Issued.ToString(CultureInfo.InvariantCulture));
+                xml.WriteAttributeString("anulate", series.Cancelled.ToString(CultureInfo.InvariantCulture));
+                xml.WriteAttributeString("lipsa", series.Missing.ToString(CultureInfo.InvariantCulture));
                 xml.WriteEndElement();
             }
 

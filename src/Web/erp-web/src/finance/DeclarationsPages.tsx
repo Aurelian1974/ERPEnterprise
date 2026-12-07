@@ -109,6 +109,24 @@ function ReturnPanel({ id }: { readonly id: number }) {
           </ul>
         </>
       )}
+      {(r.invoiceSeries ?? []).length > 0 && (
+        <>
+          <h3>{t('tax.invoiceSeries')}</h3>
+          <table className="partner-list cash-list">
+            <thead><tr><th>{t('tax.series')}</th><th className="num">{t('tax.seriesRange')}</th><th className="num">{t('tax.seriesIssued')}</th>
+              <th>{t('tax.seriesCancelled')}</th><th>{t('tax.seriesMissing')}</th></tr></thead>
+            <tbody>{(r.invoiceSeries ?? []).map((x) => (
+              <tr key={x.series}>
+                <td>{x.series}</td>
+                <td className="num">{x.firstNumber} – {x.lastNumber}</td>
+                <td className="num">{x.issued}</td>
+                <td>{x.cancelled > 0 ? `${String(x.cancelled)}: ${x.cancelledNumbers ?? ''}` : '—'}</td>
+                <td>{x.missing > 0 ? <span className="pill warn">{`${String(x.missing)}: ${x.missingNumbers ?? ''}`}</span> : '—'}</td>
+              </tr>))}
+            </tbody>
+          </table>
+        </>
+      )}
       <div className="row-between">
         {r.status === 1 && can('Fin.Tax.Prepare') && (
           <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/verify',

@@ -129,6 +129,51 @@ public sealed class TaxReturnCorrectiveIntegrationTests : BankTestBase, IClassFi
             .Single(c => c.FormCode == "D300" && c.PeriodFrom == from).ReturnId);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C4.4b")]
+    public async Task D394_has_the_natural_persons_special_regime_and_invoice_series_and_d390_the_corrections_of_previous_months()
+    {
+        var partner = await Setup();
+        var person = await Query<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, N'Ion Popescu', 4, 1, 0, 0, N'Str. Mică 1', N'Iași', N'IS', 'RO', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = Unique("PF-") });
+        var eu = await Query<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, N'Kunde GmbH', 2, @Fiscal, 1, 0, 1, N'Hauptstraße 1', N'Berlin', 'DE', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = Unique("EU-"), Fiscal = Unique("DE9") });
+        var october = new DateOnly(2026, 10, 15);
+        var november = new DateOnly(2026, 11, 5);
+        var intra = Sale(eu, 1000m, 0m, october, "IC-1");
+        Assert.True((await Post(PostingAdapters.SalesInvoice(intra))).Posted);
+        Assert.True((await Post(PostingAdapters.SalesInvoice(Sale(eu, -1000m, 0m, november, "IC-2", intra.InvoiceId)))).Posted);
+        Assert.True((await Post(PostingAdapters.SalesInvoice(Sale(partner, 1210m, 210m, november, "SR-1")))).Posted);
+        Assert.True((await Post(PostingAdapters.SalesInvoice(Sale(person, 121m, 21m, november, "SR-2")))).Posted);
+        var special = PostingAdapters.SalesInvoice(Sale(partner, 605m, 105m, november, "SR-4"));
+        Assert.True((await Post(special with { Payload = special.Payload with { Flags = [.. special.Payload.Flags, "SpecialRegime"] } })).Posted);
+        var cancelled = Sale(partner, 242m, 42m, november, "SR-5");
+        Assert.True((await Post(PostingAdapters.SalesInvoice(cancelled))).Posted);
+        Assert.True((await Post(PostingAdapters.SalesInvoice(Sale(partner, -242m, -42m, november, "SR-6", cancelled.InvoiceId)))).Posted);
+
+        // D394: persoana fizica pe linia cumulata, regimul special in sectiunea R, seria SR cu numarul 3 lipsa si factura 5 anulata.
+        var d394 = await Send(new GetTaxReturn(await Send(new CalculateTaxReturn("D394", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)))));
+        var persons = d394.PartnerLines.Single(l => l.PartnerKind == 2);
+        Assert.Equal(("L", "100.00", "21.00"), (persons.Section, persons.BaseRon, persons.VatRon));
+        Assert.Equal("500.00", d394.PartnerLines.Single(l => l.Section == "R").BaseRon);
+        var sr = d394.InvoiceSeries!.Single(x => x.Series == "SR-");
+        Assert.Equal((1L, 6L, 5, 1, "5", 1, "3"), (sr.FirstNumber, sr.LastNumber, sr.Issued, sr.Cancelled, sr.CancelledNumbers, sr.Missing, sr.MissingNumbers));
+        var ic = d394.InvoiceSeries!.Single(x => x.Series == "IC-");
+        Assert.Equal((2L, 2L, 0), (ic.FirstNumber, ic.LastNumber, ic.Missing));
+        Assert.Equal("1", d394.Lines.Single(l => l is { RowCode: "SERIES", ColumnCode: "MISSING" }).CalculatedValue[..1]);
+
+        // D390: stornarea din noiembrie a livrarii intracomunitare din octombrie e corectia lunii 2026-10.
+        var d390 = await Send(new GetTaxReturn(await Send(new CalculateTaxReturn("D390", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)))));
+        var correction = d390.PartnerLines.Single();
+        Assert.Equal(("L", "2026-10", "-1000.00"), (correction.Section, correction.CorrectionPeriod, correction.BaseRon));
+    }
+
     private Task Consume(Func<TaxObligationService, Task> action) => InTransaction(async sp =>
     {
         await action(sp.GetRequiredService<TaxObligationService>());
@@ -177,10 +222,10 @@ public sealed class TaxReturnCorrectiveIntegrationTests : BankTestBase, IClassFi
         "UPDATE fin.AccountingPeriod SET Status = @Status WHERE CompanyId = @Company AND StartDate = @Start; SELECT @@ROWCOUNT;",
         new { Company = Database.CompanyId, Status = status, Start = new DateTime(2026, month, 1) });
 
-    private FacturaEmisa Sale(int partner, decimal total, decimal vat, DateOnly date)
+    private FacturaEmisa Sale(int partner, decimal total, decimal vat, DateOnly date, string? number = null, long? reversed = null)
     {
         var id = Interlocked.Increment(ref sequence);
-        return new FacturaEmisa(id, partner, $"FV-{id}", date, date, "RON", 1m, total, total, vat, vat, false, false, null, false,
+        return new FacturaEmisa(id, partner, number ?? $"FV-{id}", date, date, "RON", 1m, total, total, vat, vat, false, reversed is not null, reversed, false,
             [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.Accepted, null) { CompanyId = Database.CompanyId };
     }
 }

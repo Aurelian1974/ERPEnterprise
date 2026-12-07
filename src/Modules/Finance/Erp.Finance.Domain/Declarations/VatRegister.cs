@@ -17,6 +17,9 @@ public sealed record VatRow(string OperationTypeCode, string VatRateCode, decima
     public string? PartnerFiscalCode { get; init; }
     public string? DocumentNumber { get; init; }
     public DateOnly? DocumentDate { get; init; }
+
+    /// <summary>Operatiune in regim special (art. 311-312 Cod fiscal, documentul marcat SpecialRegime): sectiunea R din D394 (C4.4b).</summary>
+    public bool IsSpecialRegime { get; init; }
 }
 
 /// <summary>
@@ -49,6 +52,7 @@ public static class VatRegister
             || relevant.Any(c => string.Equals(c.ItemType, "Service", StringComparison.OrdinalIgnoreCase));
         var reverse = flags.Contains("ReverseCharge", StringComparer.OrdinalIgnoreCase);
         var regularization = flags.Contains("Regularization", StringComparer.OrdinalIgnoreCase);
+        var special = flags.Contains("SpecialRegime", StringComparer.OrdinalIgnoreCase);
         return relevant
             .GroupBy(c => c.VatRateCode)
             .Select(g =>
@@ -57,7 +61,7 @@ public static class VatRegister
                 var vat = g.Where(c => c.Component == "Vat").Sum(c => c.AmountRon);
                 var rate = g.Key is { } code ? Find(rates, code, date) : Derive(direction, partnerKind, reverse, net, vat, date, rates);
                 var type = regularization ? (direction == Sales ? "L-REG" : "A-REG") : OperationType(direction, rate, partnerKind, reverse, services);
-                return new VatRow(type, rate.Code, rate.Percent, net, vat);
+                return new VatRow(type, rate.Code, rate.Percent, net, vat) { IsSpecialRegime = special };
             })
             .Where(r => r.BaseRon != 0 || r.VatRon != 0)
             .ToList();

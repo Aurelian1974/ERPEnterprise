@@ -27,10 +27,10 @@ BEGIN
 
     INSERT INTO fin.VatEntry (CompanyId, EntryId, SourceDocumentType, SourceDocumentId, DocumentNumber, DocumentDate, Direction, PartnerId, PartnerFiscalCode,
         PartnerCountryCode, PartnerName, OperationTypeCode, VatRateCode, VatRatePercent, BaseRon, VatRon, ExigibilityDate, PeriodYear, PeriodMonth, IsVatOnCollection,
-        ParentVatEntryId, DeductionPercent, IsReversal, IsProrata, EInvoiceStatus)
+        ParentVatEntryId, DeductionPercent, IsReversal, IsProrata, EInvoiceStatus, IsSpecialRegime)
     SELECT p.CompanyId, @EntryId, p.SourceDocumentType, p.SourceDocumentId, p.DocumentNumber, p.DocumentDate, p.Direction, p.PartnerId, p.PartnerFiscalCode,
         p.PartnerCountryCode, p.PartnerName, p.OperationTypeCode, p.VatRateCode, p.VatRatePercent, r.BaseRon, r.VatRon, @ExigibilityDate, YEAR(@ExigibilityDate),
         MONTH(@ExigibilityDate), 1, p.Id, p.DeductionPercent, CASE WHEN r.VatRon < 0 THEN 1 ELSE 0 END,
-        p.IsProrata, p.EInvoiceStatus
+        p.IsProrata, p.EInvoiceStatus, p.IsSpecialRegime
     FROM @Rows AS r JOIN fin.VatEntry AS p ON p.Id = r.ParentId;
 END;

@@ -24,7 +24,11 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
         (await session.Connection.QueryAsync<PartnerVatRow>(Command("fin.usp_VatRegister_ByPartner", new { CompanyId = companyId, From = D(from), To = D(to) }, ct))
             .ConfigureAwait(false)).ToList();
 
-    public Task SavePartnerLinesAsync(int companyId, int id, IReadOnlyList<PartnerLine> lines, CancellationToken ct) =>
+    public async Task<IReadOnlyList<InvoiceNumber>> InvoiceNumbersAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<InvoiceNumber>(Command("fin.usp_VatRegister_InvoiceNumbers", new { CompanyId = companyId, From = D(from), To = D(to) }, ct))
+            .ConfigureAwait(false)).ToList();
+
+    public Task SavePartnerLinesAsync(int companyId, int id, IReadOnlyList<PartnerLine> lines, IReadOnlyList<InvoiceSeriesLine>? series, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("fin.usp_TaxReturn_SavePartnerLines", new
         {
             CompanyId = companyId, Id = id,
@@ -32,6 +36,12 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
             {
                 section = l.Section, partnerId = l.PartnerId, partnerFiscalCode = l.PartnerFiscalCode, partnerCountryCode = l.PartnerCountryCode,
                 partnerName = l.PartnerName, vatRatePercent = l.VatRatePercent, documents = l.Documents, baseRon = l.BaseRon, vatRon = l.VatRon, issue = l.Issue,
+                partnerKind = l.PartnerKind, correctionPeriod = l.CorrectionPeriod,
+            })),
+            Series = series is null ? null : JsonSerializer.Serialize(series.Select(s => new
+            {
+                series = s.Series, firstNumber = s.FirstNumber, lastNumber = s.LastNumber, issued = s.Issued, cancelled = s.Cancelled,
+                cancelledNumbers = s.CancelledNumbers, missing = s.Missing, missingNumbers = s.MissingNumbers,
             })),
         }, ct));
 
@@ -91,13 +101,15 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
         var comparison = (await grid.ReadAsync<ComparisonRow>().ConfigureAwait(false)).Select(c => new TaxComparisonDto(c.RowCode, c.ColumnCode,
             Money.Format(c.DeclaredValue), Money.Format(c.PrecompletedValue), Money.Format(c.DeclaredValue - c.PrecompletedValue), c.IsOverThreshold, c.Explanation)).ToList();
         var partners = (await grid.ReadAsync<PartnerLine>().ConfigureAwait(false)).Select(l => new PartnerLineDto(l.Section, l.PartnerId, l.PartnerFiscalCode,
-            l.PartnerCountryCode, l.PartnerName, l.VatRatePercent, l.Documents, Money.Format(l.BaseRon), Money.Format(l.VatRon), l.Issue)).ToList();
+            l.PartnerCountryCode, l.PartnerName, l.VatRatePercent, l.Documents, Money.Format(l.BaseRon), Money.Format(l.VatRon), l.Issue, l.PartnerKind,
+            l.CorrectionPeriod)).ToList();
         var obligations = (await grid.ReadAsync<ObligationRow>().ConfigureAwait(false)).Select(o => new TaxObligationDto(o.Id, o.BudgetKind, Money.Format(o.Amount),
             DateOnly.FromDateTime(o.DueDate), Money.Format(o.PaidAmount), o.PaidAt is { } paid ? DateOnly.FromDateTime(paid) : null, o.PaymentOrderId)).ToList();
+        var invoiceSeries = (await grid.ReadAsync<InvoiceSeriesDto>().ConfigureAwait(false)).ToList();
         return new TaxReturnDto(h.Id, h.FormCode, h.FormName, DateOnly.FromDateTime(h.PeriodFrom), DateOnly.FromDateTime(h.PeriodTo), h.Kind, h.Status, h.NeedsReview,
             h.DueDate is { } due ? DateOnly.FromDateTime(due) : null, h.CalculatedAt, h.GeneratedAt, h.SubmittedAt, h.RegistrationNumber, Money.Format(h.AmountDue),
             Money.Format(h.AmountRefundable), h.PrecompletedAt, h.RowVersion, lines, files, comparison, partners, h.FormVersion, h.RefundRequested,
-            h.CorrectsReturnId, h.CorrectsRegistrationNumber, obligations);
+            h.CorrectsReturnId, h.CorrectsRegistrationNumber, obligations, invoiceSeries);
     }
 
     public Task<int?> FindAsync(int companyId, string formCode, DateOnly periodFrom, CancellationToken ct) =>

@@ -22,13 +22,18 @@ public sealed record PrecompletedValue(string RowCode, string ColumnCode, string
 
 /// <summary>O linie pe partener a D394 / D390 (macheta c4-02).</summary>
 public sealed record PartnerLineDto(string Section, int? PartnerId, string? PartnerFiscalCode, string? PartnerCountryCode, string? PartnerName, decimal VatRatePercent,
-    int Documents, string BaseRon, string VatRon, string? Issue);
+    int Documents, string BaseRon, string VatRon, string? Issue, byte PartnerKind = 1, string? CorrectionPeriod = null);
+
+/// <summary>Seria facturilor emise a unui D394 (C4.4b): plaja, emise, anulate si numerele lipsa.</summary>
+public sealed record InvoiceSeriesDto(string Series, long FirstNumber, long LastNumber, int Issued, int Cancelled, string? CancelledNumbers, int Missing,
+    string? MissingNumbers);
 
 /// <summary>
 /// Calculul unei declaratii: randurile, amprenta datelor, la declaratiile informative liniile pe partener si, la D300, versiunea formularului
 /// dupa care s-a calculat (C4.3b).
 /// </summary>
-public sealed record TaxReturnCalculation(TaxComputation Computation, int Hash, IReadOnlyList<PartnerLine>? PartnerLines, int? FormVersionId = null);
+public sealed record TaxReturnCalculation(TaxComputation Computation, int Hash, IReadOnlyList<PartnerLine>? PartnerLines, int? FormVersionId = null,
+    IReadOnlyList<InvoiceSeriesLine>? Series = null);
 
 /// <summary>Datele pasului VAT_CLOSING (C4.3b): daca luna incheie perioada de TVA, inceputul ei si soldurile 4427 / 4426 de regularizat.</summary>
 public sealed record VatClosingLedger(bool IsVatPeriodEnd, DateOnly VatFrom, decimal Collected, decimal Deductible);
@@ -40,7 +45,8 @@ public sealed record TaxReturnDto(int Id, string FormCode, string FormName, Date
     DateOnly? DueDate, DateTime? CalculatedAt, DateTime? GeneratedAt, DateTime? SubmittedAt, string? RegistrationNumber, string AmountDue, string AmountRefundable,
     DateTime? PrecompletedAt, byte[] RowVersion, IReadOnlyList<TaxReturnLineDto> Lines, IReadOnlyList<TaxReturnFileDto> Files,
     IReadOnlyList<TaxComparisonDto> Comparison, IReadOnlyList<PartnerLineDto> PartnerLines, string? FormVersion = null, bool RefundRequested = false,
-    int? CorrectsReturnId = null, string? CorrectsRegistrationNumber = null, IReadOnlyList<TaxObligationDto>? Obligations = null);
+    int? CorrectsReturnId = null, string? CorrectsRegistrationNumber = null, IReadOnlyList<TaxObligationDto>? Obligations = null,
+    IReadOnlyList<InvoiceSeriesDto>? InvoiceSeries = null);
 
 /// <summary>Un termen al calendarului fiscal (macheta c4-01), cu declaratia perioadei si starea ei.</summary>
 public sealed record TaxCalendarItemDto(string FormCode, string FormName, DateOnly PeriodFrom, DateOnly PeriodTo, DateOnly DueDate, int? ReturnId, byte? Status,
@@ -59,7 +65,10 @@ public interface ITaxReturnStore
 
     Task<IReadOnlyList<PartnerVatRow>> VatByPartnerAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
 
-    Task SavePartnerLinesAsync(int companyId, int id, IReadOnlyList<PartnerLine> lines, CancellationToken ct);
+    Task SavePartnerLinesAsync(int companyId, int id, IReadOnlyList<PartnerLine> lines, IReadOnlyList<InvoiceSeriesLine>? series, CancellationToken ct);
+
+    /// <summary>Numerele facturilor emise din registru, pentru seriile D394 (fin.usp_VatRegister_InvoiceNumbers, C4.4b).</summary>
+    Task<IReadOnlyList<InvoiceNumber>> InvoiceNumbersAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
 
     Task<int> SaveAsync(int companyId, string formCode, DateOnly from, DateOnly to, DateOnly? dueDate, TaxComputation computation, int hash, int userId,
         int? formVersionId, CancellationToken ct);
@@ -176,8 +185,15 @@ public sealed class TaxReturnService(ITaxReturnStore store, ISaftStore saft, IPr
         }
 
         var byPartner = await store.VatByPartnerAsync(companyId, from, to, ct).ConfigureAwait(false);
-        var informative = formCode == "D394" ? InformativeReturns.ComputeD394(byPartner) : InformativeReturns.ComputeD390(byPartner);
-        return new TaxReturnCalculation(informative.Summary, hash, informative.Lines);
+        if (formCode == "D394")
+        {
+            var series = InvoiceSeriesCheck.Compute(await store.InvoiceNumbersAsync(companyId, from, to, ct).ConfigureAwait(false));
+            var d394 = InformativeReturns.ComputeD394(byPartner, series);
+            return new TaxReturnCalculation(d394.Summary, hash, d394.Lines, null, series);
+        }
+
+        var d390 = InformativeReturns.ComputeD390(byPartner);
+        return new TaxReturnCalculation(d390.Summary, hash, d390.Lines);
     }
 
     /// <summary>Compara randurile calculate ale declaratiei, pe randurile versiunii formularului, cu valorile P300 (RO e-TVA, decizia 5).</summary>
@@ -478,7 +494,7 @@ internal sealed class TaxReturnHandlers(TaxReturnService service, ITaxReturnStor
             calculation.FormVersionId, cancellationToken).ConfigureAwait(false);
         if (calculation.PartnerLines is { } partnerLines)
         {
-            await store.SavePartnerLinesAsync(context.CompanyId, id, partnerLines, cancellationToken).ConfigureAwait(false);
+            await store.SavePartnerLinesAsync(context.CompanyId, id, partnerLines, calculation.Series, cancellationToken).ConfigureAwait(false);
         }
 
         var saved = await store.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false);

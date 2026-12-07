@@ -22370,6 +22370,21 @@ export interface components {
             /** Format: double */
             amount: number;
         };
+        InvoiceSeriesDto: {
+            series: string;
+            /** Format: int64 */
+            firstNumber: number;
+            /** Format: int64 */
+            lastNumber: number;
+            /** Format: int32 */
+            issued: number;
+            /** Format: int32 */
+            cancelled: number;
+            cancelledNumbers: null | string;
+            /** Format: int32 */
+            missing: number;
+            missingNumbers: null | string;
+        };
         InvoiceSplitDto: {
             /** Format: int64 */
             lineId: number;
@@ -24803,6 +24818,12 @@ export interface components {
             baseRon: string;
             vatRon: string;
             issue: null | string;
+            /**
+             * Format: uint8
+             * @default 1
+             */
+            partnerKind: number;
+            correctionPeriod?: null | string;
         };
         PartnerListItemDto: {
             /** Format: int32 */
@@ -35575,6 +35596,7 @@ export interface components {
             correctsReturnId?: null | number;
             correctsRegistrationNumber?: null | string;
             obligations?: null | components["schemas"]["TaxObligationDto"][];
+            invoiceSeries?: null | components["schemas"]["InvoiceSeriesDto"][];
         };
         TaxReturnFileDto: {
             /** Format: int32 */

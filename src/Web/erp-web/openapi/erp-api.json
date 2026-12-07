@@ -103102,6 +103102,56 @@
           }
         }
       },
+      "InvoiceSeriesDto": {
+        "required": [
+          "series",
+          "firstNumber",
+          "lastNumber",
+          "issued",
+          "cancelled",
+          "cancelledNumbers",
+          "missing",
+          "missingNumbers"
+        ],
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "string"
+          },
+          "firstNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "issued": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancelled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancelledNumbers": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missingNumbers": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "InvoiceSplitDto": {
         "required": [
           "lineId",
@@ -112319,6 +112369,17 @@
             "type": "string"
           },
           "issue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerKind": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 1
+          },
+          "correctionPeriod": {
             "type": [
               "null",
               "string"
@@ -151716,6 +151777,15 @@
             ],
             "items": {
               "$ref": "#/components/schemas/TaxObligationDto"
+            }
+          },
+          "invoiceSeries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/InvoiceSeriesDto"
             }
           }
         }
