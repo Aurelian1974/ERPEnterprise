@@ -7,7 +7,7 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT Id, EventId, EventType, SourceDocumentType, SourceDocumentId, SourceDocumentNumber, AccountingDate, Reason, Details, Status, Attempts, LastAttemptAt,
-           ResolvedEntryId, IgnoreReason, Payload, RowVersion
+           ResolvedEntryId, IgnoreReason, Payload, RowVersion, MissingRole
     FROM fin.PostingQueue
     WHERE CompanyId = @CompanyId AND (@Status IS NULL OR Status = @Status)
     ORDER BY AccountingDate, Id;

@@ -100,7 +100,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
             .ConfigureAwait(false))
         .Select(q => new PostingQueueItemDto(q.Id, q.EventId, q.EventType, q.SourceDocumentType, q.SourceDocumentId, q.SourceDocumentNumber,
             DateOnly.FromDateTime(q.AccountingDate), (PostingFailureReason)q.Reason, q.Details, q.Status, q.Attempts, q.LastAttemptAt, q.ResolvedEntryId,
-            q.IgnoreReason, q.RowVersion)).ToList();
+            q.IgnoreReason, q.RowVersion, q.MissingRole)).ToList();
 
     public Task IgnoreAsync(int companyId, long id, string reason, byte[] rowVersion, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("fin.usp_PostingQueue_Ignore", new
@@ -128,13 +128,13 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
             CompanyId = companyId, Id = entryId, RowVersion = rowVersion, VariantId = variantId, Lines = LinesJson(lines), Reason = reason, UserId = userId,
         }, ct)).ConfigureAwait(false);
 
-    public async Task<bool> QueueAsync(PostingRequest request, PostingFailureReason reason, string? details, CancellationToken ct) =>
+    public async Task<bool> QueueAsync(PostingRequest request, PostingFailureReason reason, string? details, string? missingRole, CancellationToken ct) =>
         await session.Connection.QuerySingleAsync<bool>(Command("fin.usp_PostingQueue_Upsert", new
         {
             request.EventId, request.EventType, request.CompanyId, SourceDocumentType = request.Payload.DocumentType,
             SourceDocumentId = request.Payload.DocumentId == 0 ? (long?)null : request.Payload.DocumentId, SourceDocumentNumber = request.Payload.DocumentNumber,
             AccountingDate = Day(request.Payload.AccountingDate), Reason = (byte)reason, Details = details is { Length: > 2000 } ? details[..2000] : details,
-            Payload = JsonSerializer.Serialize(request.Payload, Json),
+            Payload = JsonSerializer.Serialize(request.Payload, Json), MissingRole = missingRole,
         }, ct)).ConfigureAwait(false);
 
     public Task WriteVatAsync(int companyId, long entryId, AccountingPayload payload, byte direction, bool vatOnCollection,
@@ -193,7 +193,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
 
     private sealed record QueueRow(long Id, Guid EventId, string EventType, string? SourceDocumentType, long? SourceDocumentId, string? SourceDocumentNumber,
         DateTime AccountingDate, byte Reason, string? Details, byte Status, int Attempts, DateTime LastAttemptAt, long? ResolvedEntryId, string? IgnoreReason,
-        string Payload, byte[] RowVersion);
+        string Payload, byte[] RowVersion, string? MissingRole);
 
     private sealed record CandidateRow(long Id, string JournalCode, int Number, DateTime AccountingDate, string EventType, string Payload, byte[] RowVersion);
 

@@ -23619,6 +23619,89 @@
         }
       }
     },
+    "/api/finance/gl-account-roles/{role}": {
+      "put": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "SetGlAccountRole",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGlAccountRole"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoleAssignmentDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/finance/posting-defaults": {
       "get": {
         "tags": [
@@ -24415,6 +24498,165 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EntrySaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/finance/journal-register/export": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "ExportJournalRegister",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "journalId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadedFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/finance/journal-entries/{id}/context": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "GetJournalEntryContext",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntryContextDto"
                 }
               }
             }
@@ -92732,6 +92974,60 @@
           }
         }
       },
+      "EntryAltMappingDto": {
+        "required": [
+          "chartCode",
+          "chartName",
+          "lineNumber",
+          "sourceCode",
+          "side",
+          "targetCode",
+          "targetName",
+          "percentShare",
+          "amountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "chartCode": {
+            "type": "string"
+          },
+          "chartName": {
+            "type": "string"
+          },
+          "lineNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sourceCode": {
+            "type": "string"
+          },
+          "side": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "targetCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "percentShare": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amountRon": {
+            "type": "string"
+          }
+        }
+      },
       "EntrySaved": {
         "required": [
           "id",
@@ -92746,6 +93042,67 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "EntrySourceComponentDto": {
+        "required": [
+          "component",
+          "amount",
+          "amountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "component": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "amountRon": {
+            "type": "string"
+          }
+        }
+      },
+      "EntrySourceEventDto": {
+        "required": [
+          "eventType",
+          "sourceModule",
+          "documentType",
+          "documentNumber",
+          "documentDate",
+          "currencyCode",
+          "components"
+        ],
+        "type": "object",
+        "properties": {
+          "eventType": {
+            "type": "string"
+          },
+          "sourceModule": {
+            "type": "string"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntrySourceComponentDto"
+            }
           }
         }
       },
@@ -102308,6 +102665,38 @@
           }
         }
       },
+      "JournalEntryContextDto": {
+        "required": [
+          "source",
+          "related",
+          "altMappings"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EntrySourceEventDto"
+              }
+            ]
+          },
+          "related": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatedEntryDto"
+            }
+          },
+          "altMappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntryAltMappingDto"
+            }
+          }
+        }
+      },
       "JournalEntryDto": {
         "required": [
           "id",
@@ -111571,6 +111960,12 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "missingRole": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -120805,6 +121200,73 @@
           "newInvoiceRowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "RelatedEntryDto": {
+        "required": [
+          "id",
+          "displayNumber",
+          "journalCode",
+          "accountingDate",
+          "sourceKind",
+          "status",
+          "sourceDocumentType",
+          "sourceDocumentNumber",
+          "description",
+          "totalRon",
+          "relation"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "displayNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "journalCode": {
+            "type": "string"
+          },
+          "accountingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "sourceKind": {
+            "$ref": "#/components/schemas/EntrySourceKind"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "sourceDocumentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceDocumentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalRon": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "integer",
+            "format": "uint8"
           }
         }
       },
@@ -142399,6 +142861,22 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "SetGlAccountRole": {
+        "required": [
+          "role",
+          "accountId"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

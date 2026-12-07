@@ -258,3 +258,33 @@ internal sealed class SaveGlAccountRolesHandler(IChartOfAccountsStore store, ICu
         return await store.RolesAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
     }
 }
+
+/// <summary>
+/// Contul unui rol pe firma curenta, setat direct din coada „De contat” (macheta c2-04, „Salvează contul și reîncearcă”): atribuirea firmei fara
+/// conditie de partener sau moneda se inlocuieste (sau se adauga), celelalte atribuiri ale firmei raman. Reincercarea o face apoi ecranul.
+/// </summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.AccountManage)]
+[Audited("Fin.GlAccount.Roles")]
+public sealed record SetGlAccountRole(string Role, int AccountId) : ICommand<IReadOnlyList<RoleAssignmentDto>>;
+
+internal sealed class SetGlAccountRoleValidator : AbstractValidator<SetGlAccountRole>
+{
+    public SetGlAccountRoleValidator() => RuleFor(x => x.Role).Must(role => GlAccountRoles.All.Contains(role)).WithMessage("Rolul nu există.");
+}
+
+internal sealed class SetGlAccountRoleHandler(IChartOfAccountsStore store, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<SetGlAccountRole, IReadOnlyList<RoleAssignmentDto>>
+{
+    public async Task<IReadOnlyList<RoleAssignmentDto>> Handle(SetGlAccountRole request, CancellationToken cancellationToken)
+    {
+        var current = await store.RolesAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        var roles = current.Where(r => r.CompanyId == context.CompanyId
+                && !(string.Equals(r.Role, request.Role, StringComparison.Ordinal) && r.PartnerKind is null && r.CurrencyCode is null))
+            .Select(r => new RoleAssignmentInput(r.Role, r.AccountId, r.PartnerKind, r.CurrencyCode, r.ValidFrom, r.ValidTo))
+            .Append(new RoleAssignmentInput(request.Role, request.AccountId, null, null, null, null)).ToList();
+        await store.SaveRolesAsync(context.CompanyId, roles, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Fin.GlAccountRole", context.CompanyId, new { request.Role, request.AccountId });
+        return await store.RolesAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+    }
+}

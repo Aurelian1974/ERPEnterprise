@@ -17,6 +17,8 @@ import { DateInput } from '../components/DateInput';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { PartnerPicker } from '../inventory/LotPickers';
+import { AltEffectPanel } from './AltEffectPanel';
 
 type Entry = components['schemas']['JournalEntryDto'];
 
@@ -25,18 +27,19 @@ interface Row {
   readonly accountCode: string;
   readonly side: number;
   readonly amountRon: string;
+  readonly partner: { id: number; name: string } | undefined;
   readonly costCenterId: number | undefined;
   readonly projectId: number | undefined;
   readonly description: string;
 }
 
 let rowKey = 0;
-const emptyRow = (side: number): Row => ({ key: ++rowKey, accountCode: '', side, amountRon: '', costCenterId: undefined, projectId: undefined, description: '' });
+const emptyRow = (side: number): Row => ({ key: ++rowKey, accountCode: '', side, amountRon: '', partner: undefined, costCenterId: undefined, projectId: undefined, description: '' });
 
 /**
  * Contabilitate › Nota manuala (02.02, C2 3.8, 4.3; macheta c2-02): jurnalul, data contabila, justificativul si liniile, cu echilibrul si
- * conturile necunoscute verificate pe loc; salvarea ca ciorna si validarea (verificarile pe set, numarul din jurnal). Partenerul pe linie
- * vine cu selectorul de parteneri al notelor (RAMAS-DE-FACUT).
+ * conturile necunoscute verificate pe loc; partenerul, centrul de cost si proiectul pe linie; efectul in planurile alternative; salvarea ca
+ * ciorna si validarea (verificarile pe set, numarul din jurnal).
  */
 export function ManualEntryPage() {
   const { id } = useParams();
@@ -68,7 +71,8 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
   const [description, setDescription] = useState(entry?.description ?? '');
   const [documentRef, setDocumentRef] = useState(entry?.sourceDocumentNumber ?? '');
   const [rows, setRows] = useState<Row[]>(() => entry === undefined ? [emptyRow(1), emptyRow(2)] : entry.lines.map((l) => ({
-    key: ++rowKey, accountCode: l.accountCode, side: l.side, amountRon: l.amountRon, costCenterId: l.costCenterId ?? undefined,
+    key: ++rowKey, accountCode: l.accountCode, side: l.side, amountRon: l.amountRon,
+    partner: l.partnerId == null ? undefined : { id: l.partnerId, name: l.partnerName ?? String(l.partnerId) }, costCenterId: l.costCenterId ?? undefined,
     projectId: l.projectId ?? undefined, description: l.description ?? '',
   })));
   const [error, setError] = useState<string | undefined>();
@@ -80,7 +84,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
   const save = exclusive(async (validate: boolean) => {
     setError(undefined);
     const lines = rows.filter((r) => r.accountCode.trim() !== '' || r.amountRon.trim() !== '').map((r) => ({
-      accountId: postable.get(r.accountCode.trim())?.id ?? 0, side: r.side, amountRon: fromCents(toCents(r.amountRon) ?? 0),
+      accountId: postable.get(r.accountCode.trim())?.id ?? 0, side: r.side, amountRon: fromCents(toCents(r.amountRon) ?? 0), partnerId: r.partner?.id ?? null,
       costCenterId: r.costCenterId ?? null, projectId: r.projectId ?? null, description: r.description.trim() === '' ? null : r.description.trim(),
     }));
     if (journal === undefined || unknown.length > 0 || lines.some((l) => l.accountId === 0)) {
@@ -126,7 +130,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
         <datalist id="postable-accounts">{[...postable.values()].map((a) => <option key={a.id} value={a.code}>{a.name}</option>)}</datalist>
         <table className="partner-list cash-list">
           <thead><tr><th scope="col">{t('entry.account')}</th><th scope="col">{t('manual.side')}</th><th scope="col" className="num">{t('manual.amount')}</th>
-            <th scope="col">{t('manual.costCenter')}</th><th scope="col">{t('manual.project')}</th><th scope="col">{t('manual.lineText')}</th><th scope="col" /></tr></thead>
+            <th scope="col">{t('manual.partner')}</th><th scope="col">{t('manual.costCenter')}</th><th scope="col">{t('manual.project')}</th><th scope="col">{t('manual.lineText')}</th><th scope="col" /></tr></thead>
           <tbody>{rows.map((r) => {
             const account = postable.get(r.accountCode.trim());
             return (
@@ -138,6 +142,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
                   <option value={1}>{t('entry.debit')}</option><option value={2}>{t('entry.credit')}</option></select></td>
                 <td><input className="cell-input num" aria-label={t('manual.amount')} inputMode="decimal" value={r.amountRon}
                   onChange={(e) => update(r.key, { amountRon: e.target.value })} /></td>
+                <td><PartnerPicker value={r.partner} placeholder={t('manual.partner')} onChange={(p) => update(r.key, { partner: p })} /></td>
                 <td><select className="cell-input" aria-label={t('manual.costCenter')} value={r.costCenterId ?? ''}
                   onChange={(e) => update(r.key, { costCenterId: e.target.value === '' ? undefined : Number(e.target.value) })}>
                   <option value="" />{(centers.data?.values ?? []).map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}</select></td>
@@ -163,6 +168,11 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
         </div>
         <pre className="entry-formula">{formula(rows.filter((r) => postable.has(r.accountCode.trim())).map((r) => ({ ...r, accountCode: r.accountCode.trim() }))).join('\n')}</pre>
         <p className="muted small">{t('manual.checksHint')}</p>
+        {user.permissions.includes('Fin.Account.View') && (
+          <AltEffectPanel date={date} companyId={user.companyId} lines={rows.filter((r) => postable.has(r.accountCode.trim())).map((r) => ({
+            accountCode: r.accountCode.trim(), side: r.side, partnerId: r.partner?.id, costCenterId: r.costCenterId, projectId: r.projectId,
+          }))} />
+        )}
         <ErrorBanner message={error} />
         <div className="actions">
           <button type="button" className="btn" onClick={() => void navigate('/finante/contabilitate/note')}>{t('common.cancel')}</button>

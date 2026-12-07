@@ -4565,6 +4565,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/gl-account-roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetGlAccountRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/posting-defaults": {
         parameters: {
             query?: never;
@@ -4703,6 +4719,38 @@ export interface paths {
         get: operations["SearchJournalEntries"];
         put?: never;
         post: operations["CreateManualEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/journal-register/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExportJournalRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/journal-entries/{id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetJournalEntryContext"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -19793,11 +19841,39 @@ export interface components {
             /** Format: int32 */
             value3: null | number;
         };
+        EntryAltMappingDto: {
+            chartCode: string;
+            chartName: string;
+            /** Format: int32 */
+            lineNumber: number;
+            sourceCode: string;
+            /** Format: uint8 */
+            side: number;
+            targetCode: null | string;
+            targetName: null | string;
+            percentShare: null | string;
+            amountRon: string;
+        };
         EntrySaved: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        EntrySourceComponentDto: {
+            component: string;
+            amount: string;
+            amountRon: string;
+        };
+        EntrySourceEventDto: {
+            eventType: string;
+            sourceModule: string;
+            documentType: string;
+            documentNumber: null | string;
+            /** Format: date */
+            documentDate: string;
+            currencyCode: string;
+            components: components["schemas"]["EntrySourceComponentDto"][];
         };
         EntrySourceKind: number;
         EstimatedPriceSource: number;
@@ -22353,6 +22429,11 @@ export interface components {
             isSystem: boolean;
             isActive: boolean;
         };
+        JournalEntryContextDto: {
+            source: null | components["schemas"]["EntrySourceEventDto"];
+            related: components["schemas"]["RelatedEntryDto"][];
+            altMappings: components["schemas"]["EntryAltMappingDto"][];
+        };
         JournalEntryDto: {
             /** Format: int64 */
             id: number;
@@ -24822,6 +24903,7 @@ export interface components {
             ignoreReason: null | string;
             /** Format: byte */
             rowVersion: string;
+            missingRole?: null | string;
         };
         PostingRetryDto: {
             /** Format: int32 */
@@ -27534,6 +27616,23 @@ export interface components {
             newInvoiceId: number;
             /** Format: byte */
             newInvoiceRowVersion: string;
+        };
+        RelatedEntryDto: {
+            /** Format: int64 */
+            id: number;
+            displayNumber: null | string;
+            journalCode: string;
+            /** Format: date */
+            accountingDate: string;
+            sourceKind: components["schemas"]["EntrySourceKind"];
+            /** Format: uint8 */
+            status: number;
+            sourceDocumentType: null | string;
+            sourceDocumentNumber: null | string;
+            description: null | string;
+            totalRon: string;
+            /** Format: uint8 */
+            relation: number;
         };
         ReleaseAdvanceHold: {
             /** Format: int64 */
@@ -33276,6 +33375,11 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: string;
+        };
+        SetGlAccountRole: {
+            role: string;
+            /** Format: int32 */
+            accountId: number;
         };
         SetItemBlock: {
             /** Format: int32 */
@@ -54201,6 +54305,68 @@ export interface operations {
             };
         };
     };
+    SetGlAccountRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGlAccountRole"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAssignmentDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetPostingDefaults: {
         parameters: {
             query?: never;
@@ -54819,6 +54985,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntrySaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportJournalRegister: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                journalId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadedFile"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetJournalEntryContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryContextDto"];
                 };
             };
             /** @description Bad Request */

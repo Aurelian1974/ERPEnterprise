@@ -65,8 +65,11 @@ public sealed record PostingLine(string AccountCode, byte Side, decimal AmountRo
     int? CostCenterId, int? ProjectId, int? WarehouseId, int? SiteId, string? VatRateCode, string? VatCategory, string? Description, ResolvedFrom ResolvedFrom,
     string? SourceLineRef);
 
-/// <summary>Rezultatul contarii: liniile si varianta, sau motivul de coada cu detaliile (cheia, lantul incercat).</summary>
-public sealed record PostingResult(int? VariantId, IReadOnlyList<PostingLine> Lines, PostingFailureReason? Failure, string? Details)
+/// <summary>
+/// Rezultatul contarii: liniile si varianta, sau motivul de coada cu detaliile (cheia, lantul incercat) si, cand contul lipseste, ultimul rol
+/// incercat din lant (MissingRole), pe care ecranul De contat il poate seta direct (macheta c2-04).
+/// </summary>
+public sealed record PostingResult(int? VariantId, IReadOnlyList<PostingLine> Lines, PostingFailureReason? Failure, string? Details, string? MissingRole = null)
 {
     public bool Succeeded => Failure is null;
 }
@@ -114,7 +117,10 @@ public static class PostingEngine
                 if (code is null)
                 {
                     return Fail(PostingFailureReason.AccountNotFound,
-                        $"Cheia {line.AccountKey} pentru componenta {c.Component} nu a dat niciun cont (încercat: {string.Join(" → ", tried)}).");
+                        $"Cheia {line.AccountKey} pentru componenta {c.Component} nu a dat niciun cont (încercat: {string.Join(" → ", tried)}).") with
+                    {
+                        MissingRole = tried.Where(t => t.StartsWith(RoleStep, StringComparison.Ordinal)).Select(t => t[RoleStep.Length..]).LastOrDefault(),
+                    };
                 }
 
                 var amount = c.AmountRon * line.Sign;
@@ -146,7 +152,7 @@ public static class PostingEngine
             var account = ctx.RoleAccount(role, null, null);
             if (account is null)
             {
-                return Fail(PostingFailureReason.AccountNotFound, $"Rolul {role} nu are cont pentru diferența de rotunjire.");
+                return Fail(PostingFailureReason.AccountNotFound, $"Rolul {role} nu are cont pentru diferența de rotunjire.") with { MissingRole = role };
             }
 
             lines.Add(new PostingLine(account, difference > 0 ? (byte)2 : (byte)1, Math.Abs(difference), null, null, null, null, null, null, null, null, null, null,
@@ -168,7 +174,7 @@ public static class PostingEngine
         var kind = partnerId is { } p ? ctx.PartnerKind(p) : null;
         string? Role(string role)
         {
-            tried.Add($"rolul {role}");
+            tried.Add(RoleStep + role);
             return ctx.RoleAccount(role, kind, payload.CurrencyCode);
         }
 
@@ -238,6 +244,8 @@ public static class PostingEngine
     private static string? Describe(string? template, AccountingPayload payload) =>
         template?.Replace("{DocumentType}", payload.DocumentType, StringComparison.Ordinal)
             .Replace("{DocumentNumber}", payload.DocumentNumber ?? "", StringComparison.Ordinal).Trim();
+
+    private const string RoleStep = "rolul ";
 
     private static PostingResult Fail(PostingFailureReason reason, string details) => new(null, [], reason, details);
 }

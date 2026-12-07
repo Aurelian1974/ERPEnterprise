@@ -124,6 +124,8 @@ public sealed class PostingEngineTests
         var missing = PostingEngine.Build(Sales, unknown, Context());
         Assert.Equal(PostingFailureReason.AccountNotFound, missing.Failure);
         Assert.Contains("rolul CustomerReceivable", missing.Details, StringComparison.Ordinal);
+        // Rolul lipsa ajunge in coada, ca ecranul De contat sa-l poata seta direct (macheta c2-04).
+        Assert.Equal("CustomerReceivable", missing.MissingRole);
         Assert.Equal(PostingFailureReason.ModelMissing, PostingEngine.Build(null, Invoice(), Context()).Failure);
     }
 }

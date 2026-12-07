@@ -107,6 +107,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Periods.IAccountingPeriodStore, Periods.AccountingPeriodStore>();
         services.AddScoped<Application.Periods.AccountingPeriodGuard>();
         services.AddScoped<Application.Accounting.IJournalEntryStore, Accounting.JournalEntryStore>();
+        services.AddScoped<Application.Accounting.IJournalContextStore, Accounting.JournalContextStore>();
         services.AddScoped<Application.Accounting.IPostingStore, Accounting.PostingStore>();
         services.AddScoped<Application.Accounting.IPostingDefaultsStore, Accounting.PostingDefaultsStore>();
         services.AddScoped<Application.Accounting.PostingService>();
@@ -272,6 +273,7 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51856] = (ErpErrorKind.Conflict, "FIN_POSTING_MODEL_EXISTS"),
         [51857] = (ErpErrorKind.Validation, "FIN_JOURNAL_NOT_FOUND"),
         [51858] = (ErpErrorKind.Conflict, "FIN_POSTING_VARIANT_PRIORITY_TAKEN"),
+        [51859] = (ErpErrorKind.Validation, "FIN_JOURNAL_REGISTER_TOO_LARGE"),
         [51973] = (ErpErrorKind.Validation, "FIN_BALANCE_CROSSES_YEARS"),
         [51971] = (ErpErrorKind.NotFound, "FIN_REPORT_NOT_FOUND"),
         [51972] = (ErpErrorKind.Conflict, "FIN_REPORT_CONCURRENCY_CONFLICT"),

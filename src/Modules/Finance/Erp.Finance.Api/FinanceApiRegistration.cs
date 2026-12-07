@@ -444,6 +444,9 @@ public static class FinanceApiRegistration
             .WithName("GetGlAccountRoles").Produces<IReadOnlyList<RoleAssignmentDto>>().Problems();
         finance.MapPut("/gl-account-roles", (SaveGlAccountRoles body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveGlAccountRoles").Produces<IReadOnlyList<RoleAssignmentDto>>().Problems();
+        finance.MapPut("/gl-account-roles/{role}", (string role, SetGlAccountRole body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Role = role }, ct))
+            .WithName("SetGlAccountRole").Produces<IReadOnlyList<RoleAssignmentDto>>().Problems();
         // Valorile implicite ale contarii (C1 3.2): centrul de cost implicit al firmei.
         finance.MapGet("/posting-defaults", (ISender sender, CancellationToken ct) => sender.Send(new GetPostingDefaults(), ct))
             .WithName("GetPostingDefaults").Produces<PostingDefaultsDto>().Problems();
@@ -469,6 +472,12 @@ public static class FinanceApiRegistration
                 string? search, int? skip, int? take, ISender sender, CancellationToken ct) =>
                 sender.Send(new SearchJournalEntries(from, to, journalId, sourceKind, status, accountCode, search, skip ?? 0, take ?? 100), ct))
             .WithName("SearchJournalEntries").Produces<JournalEntryPageDto>().Problems();
+        // Registrul-jurnal in Excel si tab-urile fisei notei (macheta c2-01).
+        finance.MapGet("/journal-register/export", (DateOnly from, DateOnly to, int? journalId, ISender sender, CancellationToken ct) =>
+                sender.Send(new ExportJournalRegister(from, to, journalId), ct))
+            .WithName("ExportJournalRegister").Produces<DownloadedFile>().Problems();
+        finance.MapGet("/journal-entries/{id:long}/context", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetJournalEntryContext(id), ct))
+            .WithName("GetJournalEntryContext").Produces<JournalEntryContextDto>().Problems();
         finance.MapGet("/journal-entries/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetJournalEntry(id), ct))
             .WithName("GetJournalEntry").Produces<JournalEntryDto>().Problems();
         finance.MapPost("/journal-entries", (SaveManualEntry body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))

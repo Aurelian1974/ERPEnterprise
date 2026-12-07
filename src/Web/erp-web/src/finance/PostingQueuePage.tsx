@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Zap } from 'lucide-react';
@@ -29,7 +29,8 @@ export function groupByReason(items: readonly QueueItem[]): [number, QueueItem[]
 
 /**
  * Contabilitate › De contat (02.02, C2 3.7, 4.4; macheta c2-04): documentele care nu au putut fi contate, grupate pe motiv, cu lantul
- * incercat; reincercarea unui rand sau a tuturor, ignorarea cu motiv. Reincercarea automata ruleaza oricum la 15 minute. Deasupra, documentele
+ * incercat; contul rolului lipsa setat direct din rand („Salvează contul și reîncearcă”, apoi reincercarea tuturor randurilor cu acelasi rol);
+ * reincercarea unui rand sau a tuturor, ignorarea cu motiv. Reincercarea automata ruleaza oricum la 15 minute. Deasupra, documentele
  * validate pe care serviciul de fundal nu le-a contat inca, cu „Contează acum” (contarea pe loc, fara a astepta Worker-ul).
  */
 export function PostingQueuePage() {
@@ -117,14 +118,17 @@ export function PostingQueuePage() {
               ))}
             </table>
           </section>
-          {current !== undefined && <QueueDetail key={current.id} item={current} can={can} onRetry={() => void retry(current.id)} />}
+          {current !== undefined && <QueueDetail key={current.id} item={current} can={can} onRetry={() => void retry(current.id)}
+            sameRole={current.missingRole == null ? 0 : items.filter((i) => i.missingRole === current.missingRole).length} />}
         </div>
       )}
     </div>
   );
 }
 
-function QueueDetail({ item, can, onRetry }: { readonly item: QueueItem; readonly can: (permission: string) => boolean; readonly onRetry: () => void }) {
+function QueueDetail({ item, can, onRetry, sameRole }: {
+  readonly item: QueueItem; readonly can: (permission: string) => boolean; readonly onRetry: () => void; readonly sameRole: number;
+}) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [reason, setReason] = useState('');
@@ -146,6 +150,7 @@ function QueueDetail({ item, can, onRetry }: { readonly item: QueueItem; readonl
       <h3>{t('queue.where')}</h3>
       <p>{item.details ?? ''}</p>
       <p className="muted small">{t(`queue.hint.${item.reason}` as TextKey)}</p>
+      {item.missingRole != null && can('Fin.Account.Manage') && can('Fin.Posting.Retry') && <RoleAccountForm role={item.missingRole} count={sameRole} />}
       <ErrorBanner message={error} />
       <div className="actions">
         {can('Fin.Posting.Retry') && <button type="button" className="btn primary" onClick={onRetry}>{t('queue.retry')}</button>}
@@ -157,5 +162,49 @@ function QueueDetail({ item, can, onRetry }: { readonly item: QueueItem; readonl
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Contul rolului lipsa, setat direct din rand (macheta c2-04): atribuirea firmei pentru rol (fara conditie de partener sau moneda), apoi
+ * reincercarea tuturor randurilor cu „Cont negăsit”; cele cu acelasi rol se contează acum.
+ */
+function RoleAccountForm({ role, count }: { readonly role: string; readonly count: number }) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const accounts = useQuery({ queryKey: ['finance', 'gl-accounts'], queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts')) });
+  const postable = useMemo(() => new Map((accounts.data ?? []).filter((a) => a.isPostable && a.isActive).map((a) => [a.code, a])), [accounts.data]);
+  const account = postable.get(code.trim());
+  const save = async () => {
+    if (account === undefined) return;
+    setError(undefined);
+    setBusy(true);
+    try {
+      unwrap(await api.PUT('/api/finance/gl-account-roles/{role}', { params: { path: { role } }, body: { role, accountId: account.id } }));
+      const result = unwrap(await api.POST('/api/finance/posting-queue/retry', { body: { id: null, reason: 1 } }));
+      notify(t('queue.roleSaved', { posted: result.posted, left: result.stillQueued }));
+      await queryClient.invalidateQueries({ queryKey: queueKeys.all });
+    } catch (e) {
+      const message = e instanceof ApiError ? e.message : t('common.notSaved');
+      setError(message);
+      notify(message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="settings-form">
+      <h3>{t('queue.setRole', { role })}</h3>
+      <datalist id="queue-role-accounts">{[...postable.values()].map((a) => <option key={a.id} value={a.code}>{a.name}</option>)}</datalist>
+      <label>{t('entry.account')}<input className="cell-input mono" list="queue-role-accounts" value={code} onChange={(e) => setCode(e.target.value)} /></label>
+      <div className="muted small">{account?.name ?? (code.trim() === '' ? t('queue.roleHint') : t('manual.unknownAccount'))}</div>
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button type="button" className="btn primary" disabled={account === undefined || busy} onClick={() => void save()}>{t('queue.saveRoleRetry', { count })}</button>
+      </div>
+    </div>
   );
 }

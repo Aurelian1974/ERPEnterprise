@@ -47,7 +47,7 @@ public sealed record QueueFilter(int? CompanyId = null, long? Id = null, Posting
 /// <summary>Un rand al cozii „De contat” (macheta c2-04). Status: 1 in asteptare, 2 rezolvat, 3 ignorat.</summary>
 public sealed record PostingQueueItemDto(long Id, Guid EventId, string EventType, string? SourceDocumentType, long? SourceDocumentId,
     string? SourceDocumentNumber, DateOnly AccountingDate, PostingFailureReason Reason, string? Details, byte Status, int Attempts, DateTime LastAttemptAt,
-    long? ResolvedEntryId, string? IgnoreReason, byte[] RowVersion);
+    long? ResolvedEntryId, string? IgnoreReason, byte[] RowVersion, string? MissingRole = null);
 
 /// <summary>O linie existenta a unei note, pe cod de cont, pentru comparatia de la recontare.</summary>
 public sealed record ExistingLine(string AccountCode, byte Side, decimal AmountRon, int? PartnerId, int? EmployeeId, int? CostCenterId, int? ProjectId,
@@ -77,7 +77,7 @@ public interface IPostingStore
     Task<byte?> PendingReasonAsync(int companyId, string documentType, long documentId, CancellationToken ct);
 
     /// <summary>Pune evenimentul in coada; true la primul esec.</summary>
-    Task<bool> QueueAsync(PostingRequest request, PostingFailureReason reason, string? details, CancellationToken ct);
+    Task<bool> QueueAsync(PostingRequest request, PostingFailureReason reason, string? details, string? missingRole, CancellationToken ct);
 
     Task<IReadOnlyList<QueuedEvent>> DueAsync(QueueFilter filter, CancellationToken ct);
 
@@ -130,7 +130,7 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
 
             if (await store.PendingReasonAsync(request.CompanyId, p.DocumentType, original, ct).ConfigureAwait(false) is { } pending)
             {
-                return await QueueAsync(request, (PostingFailureReason)pending, "Documentul stornat așteaptă și el în coadă; se rezolvă împreună.", ct)
+                return await QueueAsync(request, (PostingFailureReason)pending, "Documentul stornat așteaptă și el în coadă; se rezolvă împreună.", null, ct)
                     .ConfigureAwait(false);
             }
 
@@ -144,7 +144,7 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
         var (model, result, data) = await BuildAsync(request.CompanyId, request.EventType, request.Payload, ct).ConfigureAwait(false);
         if (!result.Succeeded || model is null)
         {
-            return await QueueAsync(request, result.Failure ?? PostingFailureReason.ModelMissing, result.Details, ct).ConfigureAwait(false);
+            return await QueueAsync(request, result.Failure ?? PostingFailureReason.ModelMissing, result.Details, result.MissingRole, ct).ConfigureAwait(false);
         }
 
         var written = await store.InsertAsync(request, model.JournalId, result.VariantId, result.Lines, ct).ConfigureAwait(false);
@@ -208,7 +208,7 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
             case 51849:
                 return new PostingOutcome(written.Header?.Id, null, null);
             default:
-                return await QueueAsync(request, ReasonOf(written.ErrorCode), written.ErrorMessage, ct).ConfigureAwait(false);
+                return await QueueAsync(request, ReasonOf(written.ErrorCode), written.ErrorMessage, null, ct).ConfigureAwait(false);
         }
     }
 
@@ -246,9 +246,9 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
         return (model, result, data);
     }
 
-    private async Task<PostingOutcome> QueueAsync(PostingRequest request, PostingFailureReason reason, string? details, CancellationToken ct)
+    private async Task<PostingOutcome> QueueAsync(PostingRequest request, PostingFailureReason reason, string? details, string? missingRole, CancellationToken ct)
     {
-        if (await store.QueueAsync(request, reason, details, ct).ConfigureAwait(false))
+        if (await store.QueueAsync(request, reason, details, missingRole, ct).ConfigureAwait(false))
         {
             var p = request.Payload;
             await outbox.EnqueueAsync(new ContareEsuata(request.EventId, request.EventType, (byte)reason, p.DocumentType, p.DocumentId == 0 ? null : p.DocumentId,

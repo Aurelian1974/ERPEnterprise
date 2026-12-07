@@ -15,6 +15,8 @@ import { DateInput } from '../components/DateInput';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { downloadFile } from './paymentOrderApi';
+import { EntryContextTabs, type EntryTab } from './EntryContextTabs';
 
 type Entry = components['schemas']['JournalEntryDto'];
 
@@ -34,7 +36,8 @@ export function resolvedFromKey(value: number | null): TextKey | undefined {
 
 /**
  * Contabilitate › Note contabile (02.02, C2 4.3, 4.5; macheta c2-01): notele lunii cu filtre (jurnal, tip, cautare), fisa notei cu formula,
- * liniile si sursa contului, validarea si stergerea ciornelor, stornarea notelor manuale (si a celor automate, cu dreptul special).
+ * liniile si sursa contului, tab-urile Document sursa / Planuri alternative / Note legate, validarea si stergerea ciornelor, stornarea notelor
+ * manuale (si a celor automate, cu dreptul special); registrul-jurnal al lunii (si al jurnalului ales) in Excel.
  */
 export function JournalEntriesPage() {
   const user = useOutletContext<CurrentUser>();
@@ -45,7 +48,20 @@ export function JournalEntriesPage() {
   const [kind, setKind] = useState<number | undefined>();
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<number | undefined>();
+  const [error, setError] = useState<string | undefined>();
+  const exclusive = useExclusive();
   const range = monthRange(month);
+  const register = exclusive(async () => {
+    setError(undefined);
+    try {
+      const f = unwrap(await api.GET('/api/finance/journal-register/export', {
+        params: { query: { from: range.from, to: range.to, ...(journalId === undefined ? {} : { journalId }) } },
+      }));
+      downloadFile({ fileName: f.fileName, contentType: f.contentType, contentBase64: f.content });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('entry.registerFailed'));
+    }
+  });
   const journals = useQuery({ queryKey: ['finance', 'journals'], queryFn: async () => unwrap(await api.GET('/api/finance/journals')) });
   const page = useQuery({
     queryKey: [...entryKeys.all, 'list', month, journalId ?? 0, kind ?? 0, search],
@@ -67,12 +83,14 @@ export function JournalEntriesPage() {
       <div className="head">
         <div><h1>{t('entry.title')}</h1><div className="sub2">{t('entry.subtitle')}</div></div>
         <div className="actions">
+          <button type="button" className="btn" onClick={() => void register()}>{t('entry.register')}</button>
           {can('Fin.ManualEntry.Create') && (
             <button type="button" className="btn primary" onClick={() => void navigate('/finante/contabilitate/note/noua')}>{t('entry.new')}</button>
           )}
         </div>
       </div>
       {page.isError && <LoadError message={page.error.message} onRetry={() => void page.refetch()} />}
+      <ErrorBanner message={error} />
       <div className="split">
         <section className="card" aria-label={t('entry.title')}>
           <div className="row-between">
@@ -104,14 +122,22 @@ export function JournalEntriesPage() {
           )}
           <p className="muted small">{t('entry.count', { shown: page.data?.items.length ?? 0, total: page.data?.total ?? 0 })}</p>
         </section>
-        {selected !== undefined && <EntryDetail key={selected} id={selected} can={can} onGone={() => setSelected(undefined)} />}
+        {selected !== undefined && <EntryDetail key={selected} id={selected} can={can} onGone={() => setSelected(undefined)} onOpen={setSelected} />}
       </div>
     </div>
   );
 }
 
-function EntryDetail({ id, can, onGone }: { readonly id: number; readonly can: (permission: string) => boolean; readonly onGone: () => void }) {
+const entryTabs: readonly { readonly value: EntryTab; readonly label: TextKey }[] = [
+  { value: 'lines', label: 'entry.tab.lines' }, { value: 'source', label: 'entry.tab.source' }, { value: 'alt', label: 'entry.tab.alt' },
+  { value: 'related', label: 'entry.tab.related' },
+];
+
+function EntryDetail({ id, can, onGone, onOpen }: {
+  readonly id: number; readonly can: (permission: string) => boolean; readonly onGone: () => void; readonly onOpen: (id: number) => void;
+}) {
   const exclusive = useExclusive();
+  const [tab, setTab] = useState<EntryTab>('lines');
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
@@ -143,7 +169,14 @@ function EntryDetail({ id, can, onGone }: { readonly id: number; readonly can: (
         {e.sourceDocumentNumber != null ? ` · ${e.sourceDocumentNumber}` : ''}{e.validatedByName != null ? ` · ${t('entry.validatedBy', { name: e.validatedByName })}` : ''}</p>
       {e.reversalOfId != null && <p className="small">{t('entry.reversalOf', { id: e.reversalOfId })}</p>}
       <pre className="entry-formula">{formula(e.lines).join('\n')}</pre>
-      <table className="partner-list cash-list">
+      <div className="tabs" role="tablist">
+        {entryTabs.map((x) => (
+          <button key={x.value} type="button" role="tab" aria-selected={tab === x.value} className={tab === x.value ? 'tab on' : 'tab'}
+            onClick={() => setTab(x.value)}>{t(x.label)}</button>
+        ))}
+      </div>
+      {tab !== 'lines' && <EntryContextTabs entryId={e.id} tab={tab} onOpen={onOpen} />}
+      {tab === 'lines' && <table className="partner-list cash-list">
         <thead><tr><th scope="col">{t('entry.account')}</th><th scope="col" className="num">{t('entry.debit')}</th><th scope="col" className="num">{t('entry.credit')}</th>
           <th scope="col">{t('entry.dimensions')}</th><th scope="col">{t('entry.from')}</th></tr></thead>
         <tbody>
@@ -161,7 +194,7 @@ function EntryDetail({ id, can, onGone }: { readonly id: number; readonly can: (
           })}
           <tr className="strong"><td>{t('entry.total')}</td><td className="num">{formatAmount(e.totalDebit)}</td><td className="num">{formatAmount(e.totalCredit)}</td><td /><td /></tr>
         </tbody>
-      </table>
+      </table>}
       <ErrorBanner message={error} />
       {e.status === 1 && (
         <div className="actions">
