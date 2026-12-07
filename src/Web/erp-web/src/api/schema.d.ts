@@ -4293,6 +4293,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/gl-accounts/{id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SplitGlAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/gl-accounts/{id}/dimension-rules": {
         parameters: {
             query?: never;
@@ -30673,6 +30689,30 @@ export interface components {
             /** Format: byte */
             rowVersion?: null | string;
         };
+        SplitAccount: {
+            /** Format: int32 */
+            accountId: number;
+            /** Format: date */
+            splitDate: string;
+            /** Format: int32 */
+            journalId: number;
+            targets: components["schemas"]["SplitTargetInput"][];
+            description?: null | string;
+        };
+        SplitTargetInput: {
+            /** Format: int32 */
+            accountId: number;
+            percent: string;
+        };
+        AccountSplitResult: {
+            /** Format: int64 */
+            entryId: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            lineCount: number;
+            movedRon: string;
+        };
         SaveGlAccountDimensionRules: {
             /** Format: int32 */
             accountId: number;
@@ -52832,6 +52872,50 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SplitGlAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitAccount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSplitResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

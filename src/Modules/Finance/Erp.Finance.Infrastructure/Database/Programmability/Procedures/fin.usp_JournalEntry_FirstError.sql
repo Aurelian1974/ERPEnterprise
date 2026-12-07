@@ -11,8 +11,10 @@ BEGIN
     SET NOCOUNT ON;
     SELECT @ErrorCode = 0, @ErrorMessage = NULL;
 
-    DECLARE @Company int, @Date date, @Message nvarchar(400), @Code nvarchar(20);
-    SELECT @Company = CompanyId, @Date = AccountingDate FROM fin.JournalEntry WHERE Id = @EntryId;
+    -- Un cont cu analitice e frunza la o data cat timp niciun analitic activ nu e in vigoare la ea (C1 3.4: contul impartit ramane postabil pana la
+    -- data analiticelor); nota de reclasificare (SourceKind 3) poate atinge si un cont cu analitice, ca sa mute soldul pe ele.
+    DECLARE @Company int, @Date date, @Message nvarchar(400), @Code nvarchar(20), @IsReclass bit;
+    SELECT @Company = CompanyId, @Date = AccountingDate, @IsReclass = CASE WHEN SourceKind = 3 THEN 1 ELSE 0 END FROM fin.JournalEntry WHERE Id = @EntryId;
     DECLARE @Statutory int = (SELECT Id FROM fin.ChartOfAccounts WHERE Kind = 1);
 
     IF NOT EXISTS (SELECT 1 FROM fin.JournalLine WHERE EntryId = @EntryId)
@@ -21,7 +23,11 @@ BEGIN
 
     SELECT TOP (1) @Code = a.Code
     FROM fin.JournalLine AS l JOIN fin.GlAccount AS a ON a.Id = l.AccountId
-    WHERE l.EntryId = @EntryId AND (a.ChartId <> @Statutory OR a.IsPostable = 0 OR a.IsActive = 0 OR (a.CompanyId IS NOT NULL AND a.CompanyId <> @Company)
+    WHERE l.EntryId = @EntryId AND (a.ChartId <> @Statutory
+          OR (a.IsPostable = 0 AND NOT (a.IsActive = 1 AND a.Level > 2 AND (@IsReclass = 1 OR NOT EXISTS (
+                SELECT 1 FROM fin.GlAccount AS k WHERE k.ParentId = a.Id AND k.IsActive = 1 AND (k.ValidFrom IS NULL OR k.ValidFrom <= @Date)
+                  AND (k.ValidTo IS NULL OR k.ValidTo >= @Date)))))
+          OR a.IsActive = 0 OR (a.CompanyId IS NOT NULL AND a.CompanyId <> @Company)
           OR (a.ValidFrom IS NOT NULL AND a.ValidFrom > @Date) OR (a.ValidTo IS NOT NULL AND a.ValidTo < @Date))
     ORDER BY l.LineNumber;
     IF @Code IS NOT NULL

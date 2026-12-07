@@ -100,6 +100,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Planning.CashFlowForecaster>();
         services.AddScoped<Application.Planning.ICashFlowSnapshotStore, CashFlowSnapshotStore>();
         services.AddScoped<Application.Accounts.IChartOfAccountsStore, Accounts.ChartOfAccountsStore>();
+        services.AddScoped<Application.Accounts.IAccountSplitStore, Accounts.AccountSplitStore>();
         services.AddScoped<Application.Accounts.ChartOfAccountsQueries>();
         services.AddScoped<Application.Accounts.IAltMappingStore, Accounts.AltMappingStore>();
         services.AddScoped<Application.Accounts.IAltMappingResultStore, Accounts.AltMappingResultStore>();

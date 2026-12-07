@@ -379,6 +379,9 @@ public static class FinanceApiRegistration
         finance.MapPut("/gl-accounts/{id:int}/active", (int id, SetGlAccountActive body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("SetGlAccountActive").Produces<FinanceSaved>().Problems();
+        finance.MapPost("/gl-accounts/{id:int}/split", (int id, SplitAccount body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { AccountId = id }, ct))
+            .WithName("SplitGlAccount").Produces<AccountSplitResult>().Problems();
         finance.MapPut("/gl-accounts/{id:int}/dimension-rules", (int id, SaveGlAccountDimensionRules body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { AccountId = id }, ct))
             .WithName("SaveGlAccountDimensionRules").Produces<bool>().Problems();

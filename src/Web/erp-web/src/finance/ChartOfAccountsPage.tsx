@@ -44,7 +44,7 @@ export function ChartOfAccountsPage() {
   const [filter, setFilter] = useState<ChartFilter>('all');
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const [selected, setSelected] = useState<number | undefined>();
-  const [mode, setMode] = useState<'detail' | 'new' | 'import'>('detail');
+  const [mode, setMode] = useState<'detail' | 'new' | 'import' | 'split'>('detail');
   const list = useQuery({
     queryKey: [...keys.all, filter === 'inactive'],
     queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts', { params: { query: { includeInactive: filter === 'inactive' } } })),
@@ -68,6 +68,8 @@ export function ChartOfAccountsPage() {
         {canManage && (
           <div className="actions">
             <button type="button" className="btn" onClick={() => setMode('import')}>{t('chart.import')}</button>
+            <button type="button" className="btn" disabled={current === undefined || current.level < 3 || !current.isActive}
+              onClick={() => setMode('split')}>{t('chart.split')}</button>
             <button type="button" className="btn primary" disabled={current === undefined || current.level < 3 || !current.isActive}
               title={current === undefined || current.level < 3 ? t('chart.pickParent') : undefined} onClick={() => setMode('new')}>{t('chart.newAnalytic')}</button>
           </div>
@@ -107,7 +109,9 @@ export function ChartOfAccountsPage() {
         </section>
         <aside className="card">
           {mode === 'import' ? <ImportPanel onDone={() => setMode('detail')} />
-            : mode === 'new' && current !== undefined ? (
+            : mode === 'split' && current !== undefined ? (
+              <SplitPanel key={current.id} account={current} accounts={accounts} onDone={() => setMode('detail')} />
+            ) : mode === 'new' && current !== undefined ? (
               <NewAnalytic parent={current} code={nextAnalyticCode(current.code, accounts)}
                 onSaved={(id) => { setExpanded((old) => new Set([...old, current.id])); setSelected(id); setMode('detail'); }} />
             ) : selected === undefined ? <p className="muted">{t('chart.pick')}</p>
@@ -126,6 +130,7 @@ function NewAnalytic({ parent, code: proposed, onSaved }: { readonly parent: GlA
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState('');
   const [onlyCompany, setOnlyCompany] = useState(false);
+  const [validFrom, setValidFrom] = useState('');
   const [error, setError] = useState<string | undefined>();
 
   const save = exclusive(async () => {
@@ -135,7 +140,7 @@ function NewAnalytic({ parent, code: proposed, onSaved }: { readonly parent: GlA
         body: {
           id: null, parentId: parent.id, code: code.trim(), name: name.trim(), onlyThisCompany: onlyCompany, currencyMode: currency.trim() === '' ? 0 : 2,
           currencyCode: currency.trim() === '' ? null : currency.trim().toUpperCase(), partyRequirement: 0, statutoryReporting: true,
-          manualPosting: parent.manualPosting, taxTreatment: parent.taxTreatment, validFrom: null, validTo: null, rowVersion: null,
+          manualPosting: parent.manualPosting, taxTreatment: parent.taxTreatment, validFrom: validFrom === '' ? null : validFrom, validTo: null, rowVersion: null,
         },
       }));
       notify(t('chart.saved'));
@@ -153,10 +158,80 @@ function NewAnalytic({ parent, code: proposed, onSaved }: { readonly parent: GlA
       <label>{t('chart.name')}<input className="cell-input wide-input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></label>
       <label>{t('chart.currencyOnly')}<input className="cell-input" value={currency} maxLength={3} placeholder="EUR" onChange={(e) => setCurrency(e.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={onlyCompany} onChange={(e) => setOnlyCompany(e.target.checked)} />{t('chart.onlyCompany')}</label>
+      <label>{t('chart.validFromOptional')}<input className="cell-input" type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} /></label>
       <p className="muted small">{t('chart.inherits')}</p>
       <ErrorBanner message={error} />
       <div className="actions">
         <button type="button" className="btn primary" disabled={name.trim() === '' || code.trim() === ''} onClick={() => void save()}>{t('common.save')}</button>
+      </div>
+    </div>
+  );
+}
+
+/** „Împarte contul” (C1 3.4, C1-A4): soldul contului trece pe analitice printr-o ciornă de notă de reclasificare. */
+function SplitPanel({ account, accounts, onDone }: { readonly account: GlAccountItem; readonly accounts: readonly GlAccountItem[]; readonly onDone: () => void }) {
+  const exclusive = useExclusive();
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const children = useMemo(() => accounts.filter((a) => a.parentId === account.id && a.isActive), [accounts, account.id]);
+  const journals = useQuery({
+    queryKey: ['finance', 'journals'],
+    queryFn: async () => unwrap(await api.GET('/api/finance/journals')),
+  });
+  const [date, setDate] = useState('');
+  const [journalId, setJournalId] = useState<number | undefined>();
+  const [percents, setPercents] = useState<Readonly<Record<number, string>>>({});
+  const [error, setError] = useState<string | undefined>();
+  const journal = journalId ?? journals.data?.find((j) => j.code === 'DV')?.id;
+  const total = Math.round(children.reduce((sum, c) => sum + (Number(percents[c.id]) || 0), 0) * 10000) / 10000;
+
+  const run = exclusive(async () => {
+    setError(undefined);
+    try {
+      const targets = children.filter((c) => (Number(percents[c.id]) || 0) > 0).map((c) => ({ accountId: c.id, percent: String(percents[c.id]).trim() }));
+      const result = unwrap(await api.POST('/api/finance/gl-accounts/{id}/split', {
+        params: { path: { id: account.id } },
+        body: { accountId: account.id, splitDate: date, journalId: journal ?? 0, targets, description: null },
+      }));
+      notify(t('chart.splitDone', { lines: result.lineCount, moved: result.movedRon }));
+      await queryClient.invalidateQueries({ queryKey: keys.all });
+      onDone();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+    }
+  });
+
+  return (
+    <div className="settings-form">
+      <h2>{t('chart.splitTitle', { code: account.code })}</h2>
+      <p className="muted small">{t('chart.splitHelp')}</p>
+      {children.length === 0 ? <p className="muted">{t('chart.splitNoChildren')}</p> : (
+        <>
+          <label>{t('chart.splitDate')}<input className="cell-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          <label>{t('chart.splitJournal')}
+            <select className="cell-input" value={journal ?? ''} onChange={(e) => setJournalId(Number(e.target.value))}>
+              {(journals.data ?? []).filter((j) => j.isActive).map((j) => <option key={j.id} value={j.id}>{j.code} · {j.name}</option>)}
+            </select>
+          </label>
+          <table className="partner-list cash-list">
+            <caption className="muted small">{t('chart.splitTargets')}</caption>
+            <thead><tr><th scope="col">{t('chart.col.account')}</th><th scope="col">{t('chart.splitPercent')}</th></tr></thead>
+            <tbody>{children.map((c) => (
+              <tr key={c.id}>
+                <td><span className="mono">{c.code}</span> {c.name} <span className="muted small">{c.validFrom === null ? '' : isoToRo(c.validFrom)}</span></td>
+                <td><input className="cell-input" inputMode="decimal" aria-label={`${t('chart.splitPercent')} ${c.code}`} value={percents[c.id] ?? ''}
+                  onChange={(e) => setPercents({ ...percents, [c.id]: e.target.value })} /></td>
+              </tr>))}
+            </tbody>
+          </table>
+          <p className={total === 100 ? 'muted small' : 'small'}>{t('chart.splitTotal', { total })}</p>
+        </>
+      )}
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
+        <button type="button" className="btn primary" disabled={children.length === 0 || date === '' || journal === undefined || total !== 100}
+          onClick={() => void run()}>{t('chart.splitRun')}</button>
       </div>
     </div>
   );
