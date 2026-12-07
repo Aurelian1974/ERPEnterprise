@@ -10,7 +10,8 @@ BEGIN
     -- Schimba starea unei luni (C3 3.2, 4.1, 4.2): inchiderea (operativa sau completa) cere luna anterioara cel putin la fel de inchisa (51904);
     -- inchiderea completa cere maparea completa in planurile care o cer (51815, C1 4.3);
     -- redeschiderea cere lunile urmatoare cel mult la fel de deschise (51905) si motiv (51907); o luna blocata nu se schimba (51906).
-    -- Concurenta optimista pe RowVersion (51902), cu blocare pe rand. Intoarce starea veche si noua, pentru evenimente.
+    -- Concurenta optimista pe RowVersion (51902), cu blocare pe rand. Inchiderea construieste soldurile lunare materializate, redeschiderea le sterge.
+    -- Intoarce starea veche si noua, pentru evenimente.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -63,6 +64,12 @@ BEGIN
 
         INSERT INTO fin.PeriodStatusHistory (PeriodId, FromStatus, ToStatus, Reason, ChangedBy)
         VALUES (@Id, @Current, @Status, NULLIF(LTRIM(@Reason), N''), @UserId);
+
+        -- Soldurile lunare materializate (C5 3.1; Fin 1.26): construite la inchidere, dupa notele de inchidere, si sterse la redeschidere.
+        IF @Status = 3 AND @Current < 3
+            EXEC fin.usp_PeriodBalance_Build @CompanyId = @CompanyId, @PeriodId = @Id;
+        IF @Status < 3 AND @Current >= 3
+            EXEC fin.usp_PeriodBalance_Drop @CompanyId = @CompanyId, @PeriodId = @Id;
 
         -- Redeschiderea unei luni dintr-un an inchis redeschide anul (C3 4.3): soldurile reportate se recalculeaza la reinchidere (C3-A9).
         IF @Status < @Current

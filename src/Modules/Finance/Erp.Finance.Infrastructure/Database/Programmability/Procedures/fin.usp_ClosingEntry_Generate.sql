@@ -12,7 +12,7 @@ BEGIN
     -- perioadei de TVA): 4427 = 4426, diferenta pe 4423 (rolul VatPayable) sau 4424 (VatReceivable). Kind 2, inchiderea claselor 6 si 7 in 121:
     -- conturile cu ClosingTarget 1 lunar (in decembrie si cele anuale, 2; cu @AnnualOnly toate doar in ultima luna a anului). Cu @Preview intoarce
     -- liniile; altfel scrie nota noua (validata, numerotata) sau rescrie nota existenta a lunii (acelasi numar, istoric) si intoarce
-    -- (EntryId, IsNew, OldVersion, OldTotal). Fara solduri de inchis nu scrie nimic.
+    -- (EntryId, IsNew, OldVersion, OldTotal). Fara solduri de inchis nu scrie nimic, iar nota ramasa de la o inchidere anterioara se storneaza.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -87,7 +87,40 @@ BEGIN
 
     IF NOT EXISTS (SELECT 1 FROM @Lines)
     BEGIN
-        SELECT CAST(NULL AS bigint) AS EntryId, CAST(0 AS bit) AS IsNew, 0 AS OldVersion, CAST(0 AS decimal(19,2)) AS OldTotal;
+        -- Nimic de inchis, dar luna are nota de la o inchidere anterioara (reinchiderea dupa o redeschidere, Fin 1.26): nota veche se storneaza
+        -- (in rosu sau in negru, dupa setarea Fin.Posting.ReversalStyle a firmei, ca stornarile din C2) cu o nota de inchidere a lunii, iar
+        -- legatura ei cu luna se sterge; o inchidere ulterioara cu solduri scrie o nota noua.
+        DECLARE @Stale bigint = (SELECT pc.EntryId FROM fin.PeriodClosingEntry AS pc JOIN fin.JournalEntry AS e ON e.Id = pc.EntryId AND e.Status = 2
+                                 WHERE pc.PeriodId = @PeriodId AND pc.Kind = @Kind);
+        IF @Stale IS NULL
+        BEGIN
+            SELECT CAST(NULL AS bigint) AS EntryId, CAST(0 AS bit) AS IsNew, 0 AS OldVersion, CAST(0 AS decimal(19,2)) AS OldTotal;
+            RETURN;
+        END;
+
+        DECLARE @Black bit = CASE WHEN EXISTS (SELECT 1 FROM fin.CompanySetting WHERE CompanyId = @CompanyId AND Code = N'Fin.Posting.ReversalStyle'
+                                                AND Value = N'Black') THEN 1 ELSE 0 END;
+        DECLARE @StaleOuter int = @@TRANCOUNT;
+        IF @StaleOuter = 0 BEGIN TRANSACTION;
+        DECLARE @Reversal bigint, @ReversalNo int, @ReversalYear smallint = YEAR(@End),
+            @ReversalJournal int = (SELECT JournalId FROM fin.JournalEntry WHERE Id = @Stale);
+        EXEC fin.usp_JournalSequence_Next @CompanyId = @CompanyId, @JournalId = @ReversalJournal, @Year = @ReversalYear, @Number = @ReversalNo OUTPUT;
+        INSERT INTO fin.JournalEntry (CompanyId, JournalId, Number, EntryDate, AccountingDate, PeriodYear, PeriodMonth, SourceKind, SourceModule, SourceDocumentType,
+            SourceDocumentId, Status, ReversalOfId, Description, TotalDebit, TotalCredit, ValidatedAt, ValidatedBy, CreatedBy)
+        SELECT CompanyId, JournalId, @ReversalNo, @End, @End, YEAR(@End), MONTH(@End), 4, SourceModule, SourceDocumentType, SourceDocumentId, 2, Id,
+            CONCAT(N'Stornarea notei de închidere: ', Description),
+            CASE WHEN @Black = 1 THEN TotalCredit ELSE -TotalDebit END, CASE WHEN @Black = 1 THEN TotalDebit ELSE -TotalCredit END, SYSUTCDATETIME(), @UserId, @UserId
+        FROM fin.JournalEntry WHERE Id = @Stale;
+        SET @Reversal = SCOPE_IDENTITY();
+        INSERT INTO fin.JournalLine (EntryId, CompanyId, PeriodYear, PeriodMonth, LineNumber, AccountId, Side, AmountRon, Description)
+        SELECT @Reversal, CompanyId, YEAR(@End), MONTH(@End), LineNumber, AccountId,
+            CASE WHEN @Black = 1 THEN 3 - Side ELSE Side END, CASE WHEN @Black = 1 THEN AmountRon ELSE -AmountRon END, Description FROM fin.JournalLine WHERE EntryId = @Stale;
+        UPDATE fin.JournalEntry SET Status = 3, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Stale;
+        DELETE FROM fin.PeriodClosingEntry WHERE PeriodId = @PeriodId AND Kind = @Kind;
+        EXEC fin.usp_AltMapping_Apply @EntryId = @Reversal;
+        IF @StaleOuter = 0 COMMIT TRANSACTION;
+
+        SELECT @Reversal AS EntryId, CAST(1 AS bit) AS IsNew, 0 AS OldVersion, CAST(0 AS decimal(19,2)) AS OldTotal;
         RETURN;
     END;
 
