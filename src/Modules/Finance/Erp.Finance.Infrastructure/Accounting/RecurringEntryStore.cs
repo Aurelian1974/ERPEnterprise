@@ -36,7 +36,13 @@ public sealed class RecurringEntryStore(IDbSession session) : IRecurringEntrySto
             CompanyId = companyId, Id = id, IsActive = isActive, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
-    public async Task<bool> AdvanceAsync(int companyId, int id, DateOnly generatedFor, long entryId, CancellationToken ct) =>
+    public async Task<decimal> AccountBalanceAsync(int companyId, int accountId, DateOnly asOf, CancellationToken ct) =>
+        await session.Connection.QuerySingleAsync<decimal>(Command("fin.usp_Account_BalanceAt", new
+        {
+            CompanyId = companyId, AccountId = accountId, AsOf = Day(asOf),
+        }, ct)).ConfigureAwait(false);
+
+    public async Task<bool> AdvanceAsync(int companyId, int id, DateOnly generatedFor, long? entryId, CancellationToken ct) =>
         await session.Connection.QuerySingleAsync<int>(Command("fin.usp_RecurringEntryTemplate_Advance", new
         {
             CompanyId = companyId, Id = id, GeneratedFor = Day(generatedFor), EntryId = entryId,

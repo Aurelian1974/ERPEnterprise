@@ -5,9 +5,20 @@ using FluentValidation;
 
 namespace Erp.Finance.Application.Accounting;
 
+/// <summary>
+/// O linie a sablonului recurent (C2 3.8): suma fixa (AmountRon) sau o fractie Numerator/Denominator din soldul absolut al contului BalanceAccountId
+/// la data notei (de exemplu 1/12 din soldul 471). Pentru fractie, AmountRon ramane gol.
+/// </summary>
+public sealed record RecurringLineInput(int AccountId, byte Side, string? AmountRon = null, int? BalanceAccountId = null, int? Numerator = null,
+    int? Denominator = null, int? PartnerId = null, int? EmployeeId = null, int? CostCenterId = null, int? ProjectId = null, int? WarehouseId = null,
+    int? SiteId = null, string? Description = null)
+{
+    public bool IsFormula => BalanceAccountId is not null;
+}
+
 /// <summary>Un sablon de nota recurenta (C2 3.8). Periodicity: luni intre doua note (1, 3, 6, 12).</summary>
 public sealed record RecurringTemplateDto(int Id, string Name, int JournalId, string JournalCode, byte Periodicity, DateOnly NextDate, DateOnly? EndDate,
-    string? Description, IReadOnlyList<JournalLineInput> Lines, bool IsActive, long? LastEntryId, byte[] RowVersion);
+    string? Description, IReadOnlyList<RecurringLineInput> Lines, bool IsActive, long? LastEntryId, byte[] RowVersion);
 
 /// <summary>Sabloanele de note recurente prin fin.usp_RecurringEntryTemplate_* (NET-06).</summary>
 public interface IRecurringEntryStore
@@ -19,16 +30,20 @@ public interface IRecurringEntryStore
 
     Task SetActiveAsync(int companyId, int id, bool isActive, byte[] rowVersion, int userId, CancellationToken ct);
 
-    Task<bool> AdvanceAsync(int companyId, int id, DateOnly generatedFor, long entryId, CancellationToken ct);
+    /// <summary>EntryId gol = perioada a trecut fara ciorna (toate liniile din sold au iesit zero); ultima nota generata ramane neschimbata.</summary>
+    Task<bool> AdvanceAsync(int companyId, int id, DateOnly generatedFor, long? entryId, CancellationToken ct);
+
+    /// <summary>Soldul contului (debit - credit) la data data (notele validate), ca baza a liniilor „fractie din sold”.</summary>
+    Task<decimal> AccountBalanceAsync(int companyId, int accountId, DateOnly asOf, CancellationToken ct);
 }
 
 public static class RecurringLines
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static string Serialize(IReadOnlyList<JournalLineInput> lines) => JsonSerializer.Serialize(lines, Json);
+    public static string Serialize(IReadOnlyList<RecurringLineInput> lines) => JsonSerializer.Serialize(lines, Json);
 
-    public static IReadOnlyList<JournalLineInput> Parse(string json) => JsonSerializer.Deserialize<List<JournalLineInput>>(json, Json) ?? [];
+    public static IReadOnlyList<RecurringLineInput> Parse(string json) => JsonSerializer.Deserialize<List<RecurringLineInput>>(json, Json) ?? [];
 }
 
 [Module(FinanceModule.Code)]
@@ -47,7 +62,7 @@ internal sealed class GetRecurringTemplatesHandler(IRecurringEntryStore store, I
 [RequiresPermission(FinancePermissions.ManualEntryCreate)]
 [Audited("Fin.RecurringEntry.Save")]
 public sealed record SaveRecurringTemplate(int? Id, string Name, int JournalId, byte Periodicity, DateOnly NextDate, DateOnly? EndDate, string? Description,
-    IReadOnlyList<JournalLineInput> Lines, byte[]? RowVersion = null) : ICommand<int>;
+    IReadOnlyList<RecurringLineInput> Lines, byte[]? RowVersion = null) : ICommand<int>;
 
 internal sealed class SaveRecurringTemplateValidator : AbstractValidator<SaveRecurringTemplate>
 {
@@ -61,10 +76,18 @@ internal sealed class SaveRecurringTemplateValidator : AbstractValidator<SaveRec
         RuleForEach(x => x.Lines).ChildRules(l =>
         {
             l.RuleFor(x => x.Side).InclusiveBetween((byte)1, (byte)2);
-            l.RuleFor(x => x.AmountRon).Must(a => Domain.Money.ParseOptional(a) is { } v && v != 0).WithMessage("Suma liniei e diferită de zero.");
+            l.RuleFor(x => x.AmountRon).Must(a => Domain.Money.ParseOptional(a) is { } v && v != 0).WithMessage("Suma liniei e diferită de zero.")
+                .When(x => !x.IsFormula);
+            l.RuleFor(x => x.AmountRon).Null().WithMessage("O linie din sold nu are sumă fixă.").When(x => x.IsFormula);
+            l.RuleFor(x => x.Numerator).NotNull().GreaterThan(0).When(x => x.IsFormula);
+            l.RuleFor(x => x.Denominator).NotNull().GreaterThan(0).When(x => x.IsFormula);
+            l.RuleFor(x => x).Must(x => x.Numerator <= x.Denominator)
+                .WithMessage("Fracția din sold e între 0 și 1.").When(x => x.IsFormula && x.Numerator is > 0 && x.Denominator is > 0);
         });
+        // Fara linii din sold, totalul se verifica acum; cu linii din sold, echilibrul se vede la ciorna si la validare.
         RuleFor(x => x.Lines).Must(l => l.Where(x => x.Side == 1).Sum(x => Domain.Money.ParseOptional(x.AmountRon) ?? 0)
                 == l.Where(x => x.Side == 2).Sum(x => Domain.Money.ParseOptional(x.AmountRon) ?? 0))
+            .When(x => x.Lines.All(l => !l.IsFormula))
             .WithMessage("Șablonul nu e echilibrat: totalul debit diferă de totalul credit.");
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null);
     }
@@ -107,7 +130,8 @@ internal sealed class SetRecurringTemplateActiveHandler(IRecurringEntryStore sto
 [Audited("Fin.RecurringEntry.Generate")]
 public sealed record GenerateRecurringEntries(DateOnly? OnDate = null) : ICommand<int>;
 
-internal sealed class GenerateRecurringEntriesHandler(IRecurringEntryStore store, IJournalEntryStore entries, ICurrentContext context, TimeProvider time)
+internal sealed class GenerateRecurringEntriesHandler(IRecurringEntryStore store, IJournalEntryStore entries, IPrecisionService precision, ICurrentContext context,
+    TimeProvider time)
     : ICommandHandler<GenerateRecurringEntries, int>
 {
     public async Task<int> Handle(GenerateRecurringEntries request, CancellationToken cancellationToken)
@@ -118,24 +142,56 @@ internal sealed class GenerateRecurringEntriesHandler(IRecurringEntryStore store
         foreach (var t in await store.ListAsync(context.CompanyId, onDate, cancellationToken).ConfigureAwait(false))
         {
             var due = t.NextDate;
-            var lines = t.Lines.Select(l => new JournalLineRecord(l.AccountId, l.Side, Domain.Money.ParseOptional(l.AmountRon) ?? 0, null, null, l.PartnerId,
-                l.EmployeeId, l.CostCenterId, l.ProjectId, l.WarehouseId, l.SiteId, l.Description)).ToList();
             for (var i = 0; i < 24 && due <= onDate && (t.EndDate is null || due <= t.EndDate); i++)
             {
-                var draft = await entries.SaveDraftAsync(null, context.CompanyId, t.JournalId, today, due, EntrySourceKind.Manual, t.Description ?? t.Name,
-                    $"Șablon #{t.Id}", lines, null, context.UserId, cancellationToken).ConfigureAwait(false);
-                if (!await store.AdvanceAsync(context.CompanyId, t.Id, due, draft.Id, cancellationToken).ConfigureAwait(false))
+                var lines = await BuildLines(t, due, cancellationToken).ConfigureAwait(false);
+                long? entryId = null;
+                if (lines.Count > 0)
+                {
+                    entryId = (await entries.SaveDraftAsync(null, context.CompanyId, t.JournalId, today, due, EntrySourceKind.Manual, t.Description ?? t.Name,
+                        $"Șablon #{t.Id}", lines, null, context.UserId, cancellationToken).ConfigureAwait(false)).Id;
+                }
+
+                if (!await store.AdvanceAsync(context.CompanyId, t.Id, due, entryId, cancellationToken).ConfigureAwait(false))
                 {
                     throw new ErpException(ErpErrorKind.Conflict, "FIN_CONCURRENCY_CONFLICT", "Șablonul a fost generat între timp de altcineva.");
                 }
 
-                created++;
+                if (entryId is not null)
+                {
+                    created++;
+                }
+
                 due = due == new DateOnly(due.Year, due.Month, DateTime.DaysInMonth(due.Year, due.Month))
                     ? EndOfMonth(due.AddMonths(t.Periodicity)) : due.AddMonths(t.Periodicity);
             }
         }
 
         return created;
+    }
+
+    /// <summary>Liniile ciornei la data scadenta: sumele fixe ca atare, liniile din sold = fractia din soldul absolut al contului la data notei, rotunjita prin politica firmei; liniile cu suma zero se omit.</summary>
+    private async Task<List<JournalLineRecord>> BuildLines(RecurringTemplateDto t, DateOnly due, CancellationToken ct)
+    {
+        var policy = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
+        var lines = new List<JournalLineRecord>();
+        foreach (var l in t.Lines)
+        {
+            var amount = Domain.Money.ParseOptional(l.AmountRon) ?? 0;
+            if (l.IsFormula)
+            {
+                var balance = Math.Abs(await store.AccountBalanceAsync(context.CompanyId, l.BalanceAccountId!.Value, due, ct).ConfigureAwait(false));
+                amount = precision.RoundAmount(balance * l.Numerator!.Value / l.Denominator!.Value, policy);
+            }
+
+            if (amount != 0)
+            {
+                lines.Add(new JournalLineRecord(l.AccountId, l.Side, amount, null, null, l.PartnerId, l.EmployeeId, l.CostCenterId, l.ProjectId, l.WarehouseId,
+                    l.SiteId, l.Description));
+            }
+        }
+
+        return lines;
     }
 
     private static DateOnly EndOfMonth(DateOnly d) => new(d.Year, d.Month, DateTime.DaysInMonth(d.Year, d.Month));
