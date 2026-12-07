@@ -206,7 +206,9 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'OPERATOR_FACTURARE', N'Sales.Return.View'),
         (N'OPERATOR_FACTURARE', N'Sales.Credit.Edit'),
         (N'OPERATOR_FACTURARE', N'Sales.Credit.Validate'),
-        (N'CONTABIL_CLIENTI',   N'Sales.Return.View')
+        (N'CONTABIL_CLIENTI',   N'Sales.Return.View'),
+        -- Soldurile clientilor din portofoliu (F3 8; Finantele restrang lista la portofoliu, IPartnerVisibility).
+        (N'AGENT_VANZARI',      N'Fin.PartnerBalance.View')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

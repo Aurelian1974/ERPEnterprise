@@ -147,6 +147,9 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<Application.BillingPlans.IBillingPlanStore, BillingPlans.BillingPlanStore>();
         services.AddScoped<Application.Invoices.IPenaltyInvoiceStore, Invoices.PenaltyInvoiceStore>();
         services.AddScoped<Application.Invoices.PenaltyInvoices>();
+        // Soldurile F3 pe portofoliul agentului (F3 8): inlocuieste implementarea implicita a Finantelor, indiferent de ordinea inregistrarii.
+        services.RemoveAll<Erp.Finance.Contracts.Settlement.IPartnerVisibility>();
+        services.AddScoped<Erp.Finance.Contracts.Settlement.IPartnerVisibility, Customers.SalesPartnerVisibility>();
         services.AddScoped<Application.BillingPlans.BillingPlansRunner>();
         services.AddScoped<Application.BillingPlans.IConsumerPriceIndexStore, BillingPlans.ConsumerPriceIndexStore>();
         services.AddScoped<IBillingPlanForecast, Application.BillingPlans.BillingPlanForecastService>();

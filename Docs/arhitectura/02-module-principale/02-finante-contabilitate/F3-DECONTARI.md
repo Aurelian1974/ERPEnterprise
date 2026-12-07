@@ -575,7 +575,7 @@ Roluri livrate:
 | Contabil clienți / furnizori | `PartnerBalance.View`, `Allocation.Manage`, `OpenItem.SetDispute`, `Compensation.Create`, `CommercialPaper.Manage`, `WriteOff.Create`, `BalanceConfirmation.Manage`, `Penalty.Calculate` |
 | Contabil șef | Toate permisiunile F3 |
 | Director financiar | `PartnerBalance.View`, `OpenItem.BlockPayment`, `Compensation.Validate`, `Penalty.Approve` |
-| Agent de vânzări | `PartnerBalance.View` (doar pe partenerii lui, prin scope-ul din Vânzări) |
+| Agent de vânzări | `PartnerBalance.View` (doar pe partenerii lui, prin scope-ul din Vânzări: soldul, partidele, alocările, profilul și lista soldurilor numai pe clienții din scope, pe rolul de client; scadențarul și celelalte liste ale firmei sunt refuzate) |
 | Auditor | `PartnerBalance.View` și rapoartele |
 
 ## 9. Cerințe legale și integrări

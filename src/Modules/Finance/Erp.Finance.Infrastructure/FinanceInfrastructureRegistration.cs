@@ -92,6 +92,10 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<SettlementService>();
         services.AddScoped<ISettlementService>(sp => sp.GetRequiredService<SettlementService>());
         services.AddScoped<InvoiceOpenItems>();
+        // Vizibilitatea soldurilor (F3 8): implicit fara restrictie; Vanzari o inlocuieste cu portofoliul agentului.
+        services.TryAddScoped<IPartnerVisibility, AllPartnersVisible>();
+        services.AddScoped<PartnerBalanceScope>();
+        services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(PartnerBalanceScopeBehavior<,>));
         services.AddScoped<TreasurySettlement>();
         services.AddScoped<ICompensationStore, CompensationStore>();
         services.AddSingleton<ICompensationPrinter, CompensationPrinter>();

@@ -170,3 +170,12 @@ public interface IOpenItemAllocationQuery
 {
     Task<decimal> GetAllocatedAmountAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct);
 }
+
+/// <summary>
+/// Partenerii pe care ii vede utilizatorul in soldurile F3 (F3 8, rolul „Agent de vanzari”: doar partenerii lui, prin scopul din Vanzari). Implementat de
+/// Vanzari (portofoliul agentului); null = fara restrictie (utilizatorul vede toti partenerii firmei; fara Vanzari, implicit).
+/// </summary>
+public interface IPartnerVisibility
+{
+    Task<IReadOnlyCollection<int>?> VisibleCustomersAsync(int companyId, int userId, DateOnly onDate, CancellationToken ct);
+}

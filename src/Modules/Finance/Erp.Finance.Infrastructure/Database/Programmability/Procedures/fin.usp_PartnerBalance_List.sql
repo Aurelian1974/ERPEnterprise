@@ -5,14 +5,20 @@ CREATE OR ALTER PROCEDURE fin.usp_PartnerBalance_List
     @Search          nvarchar(100) = NULL,
     @OnlyOverdue     bit = 0,
     @OnlyUnallocated bit = 0,
-    @BothRoles       bit = 0
+    @BothRoles       bit = 0,
+    @PartnerIds      nvarchar(max) = NULL
 AS
 BEGIN
     -- Soldurile partenerilor la o data (02.02, F3 10 „Solduri parteneri”, macheta f3-01): partidele cu data documentului pana la @AsOf,
     -- refacute din alocarile de pana atunci. Pe partener si rol, in lei (cursul partidei): soldul, restanta (partidele de sensul rolului cu
     -- scadenta trecuta), vechimea pe intervale (in termen, 1–30, 31–60, peste 60 de zile), intarzierea maxima, platile nealocate. Intoarce
     -- 1) primele 500 de randuri (dupa sold, filtrate); 2) totalurile firmei (nefiltrate): creante, restante, datorii, nealocate, TVA neexigibil.
+    -- @PartnerIds (JSON cu Id-uri, utilizatorul restrictionat, F3 8): doar acesti parteneri pe rolul de client, si in randuri, si in totaluri.
     SET NOCOUNT ON;
+
+    DECLARE @Visible TABLE (PartnerId int PRIMARY KEY);
+    IF @PartnerIds IS NOT NULL
+        INSERT INTO @Visible (PartnerId) SELECT DISTINCT CAST(j.value AS int) FROM OPENJSON(@PartnerIds) AS j;
 
     DECLARE @Items TABLE (Id bigint PRIMARY KEY, PartnerId int, Role tinyint, Kind tinyint, DueDate date, OpenRon decimal(19,2), Natural bit);
     INSERT INTO @Items (Id, PartnerId, Role, Kind, DueDate, OpenRon, Natural)
@@ -24,7 +30,8 @@ BEGIN
     OUTER APPLY (SELECT SUM(a.CreditAmount) AS Allocated FROM fin.Allocation AS a
                  WHERE a.CreditOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS c
     CROSS APPLY (SELECT ROUND((o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0)) * o.ExchangeRate, 2) AS OpenRon) AS x
-    WHERE o.CompanyId = @CompanyId AND o.DocumentDate <= @AsOf AND x.OpenRon <> 0;
+    WHERE o.CompanyId = @CompanyId AND o.DocumentDate <= @AsOf AND x.OpenRon <> 0
+      AND (@PartnerIds IS NULL OR (o.Role = 1 AND o.PartnerId IN (SELECT PartnerId FROM @Visible)));
 
     DECLARE @Rows TABLE (PartnerId int, Role tinyint, BalanceRon decimal(19,2), OverdueRon decimal(19,2), CurrentRon decimal(19,2), Days30Ron decimal(19,2),
                          Days60Ron decimal(19,2), Over60Ron decimal(19,2), MaxOverdueDays int, UnallocatedRon decimal(19,2), UnallocatedCount int,
@@ -60,7 +67,8 @@ BEGIN
     FROM fin.OpenItem AS o
     CROSS APPLY (SELECT ABS(o.VatAmountRon) - ISNULL((SELECT SUM(e.VatAmountRon) FROM fin.VatCashEntry AS e
                                                       WHERE e.OpenItemId = o.Id AND e.ExigibilityDate <= @AsOf), 0) AS Remaining) AS v
-    WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 3, 4, 6) AND o.DocumentDate <= @AsOf;
+    WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 3, 4, 6) AND o.DocumentDate <= @AsOf
+      AND (@PartnerIds IS NULL OR (o.Role = 1 AND o.PartnerId IN (SELECT PartnerId FROM @Visible)));
 
     SELECT ISNULL(SUM(CASE WHEN Role = 1 AND BalanceRon > 0 THEN BalanceRon END), 0) AS ReceivablesRon,
         SUM(CASE WHEN Role = 1 AND BalanceRon > 0 THEN 1 ELSE 0 END) AS CustomersWithBalance,

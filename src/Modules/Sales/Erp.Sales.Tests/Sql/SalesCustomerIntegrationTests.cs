@@ -243,6 +243,30 @@ public sealed class SalesCustomerIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal(CustomerItemSource.Learned, items.Single(i => i.ItemVariantId == other).Source);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-8")]
+    public async Task The_finance_balances_of_a_field_agent_are_limited_to_the_customers_of_the_portfolio()
+    {
+        var agentUser = await Database.CreateUser("Agent solduri", "AGENT_VANZARI");
+        var agent = await Send(Agent(Unique("A"), agentUser));
+        var (mine, other) = (await Database.CreatePartner("Client portofoliu SRL"), await Database.CreatePartner("Client străin SRL"));
+        await Send(Portfolio(agent.Id, partnerId: mine));
+
+        var visible = await InScope<Erp.Finance.Contracts.Settlement.IPartnerVisibility, IReadOnlyCollection<int>?>(v =>
+            v.VisibleCustomersAsync(Database.CompanyId, agentUser, Today, Ct));
+        Assert.NotNull(visible);
+        Assert.Contains(mine, visible);
+        Assert.DoesNotContain(other, visible);
+
+        // Seful de vanzari (toti clientii) nu e restrictionat; rolul livrat al agentului vede soldurile (F3 8).
+        Assert.Null(await InScope<Erp.Finance.Contracts.Settlement.IPartnerVisibility, IReadOnlyCollection<int>?>(v =>
+            v.VisibleCustomersAsync(Database.CompanyId, Database.ChiefUserId, Today, Ct)));
+        Assert.Equal(1, await Query<int>("""
+            SELECT COUNT(*) FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
+            WHERE r.Code = N'AGENT_VANZARI' AND p.Code = N'Fin.PartnerBalance.View'
+            """));
+    }
+
     private static SaveSalesAgent Agent(string code, int userId) =>
         new(null, code, "Agent " + code, userId, null, null, AgentKind.Field, null, null, 10m, null, new DateOnly(2026, 1, 1), null, true, null);
 

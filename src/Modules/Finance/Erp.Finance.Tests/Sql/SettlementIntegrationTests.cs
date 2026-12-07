@@ -11,7 +11,9 @@ using Erp.Finance.Domain.Settlement;
 using Erp.Finance.Infrastructure;
 using Erp.Finance.Infrastructure.Events;
 using Microsoft.Data.SqlClient;
+using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Erp.Finance.Tests.Sql;
 
@@ -614,6 +616,48 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         Assert.Equal((1, 1, 0), (list.Batches[0].Total, (await Send(new GetBalanceConfirmations(batchId))).Batches.Single(b => b.Id == batchId).Contested, 0));
         // Confirmarile cu raspuns nu se mai retrimit.
         Assert.Equal(0, (await Send(new SendBalanceConfirmations(batchId, true))).Sent);
+    }
+
+    private sealed class OnlyPartners(params int[] partners) : IPartnerVisibility
+    {
+        public Task<IReadOnlyCollection<int>?> VisibleCustomersAsync(int companyId, int userId, DateOnly onDate, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyCollection<int>?>(partners);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-8")]
+    public async Task A_sales_agent_sees_only_the_customer_balances_of_the_portfolio_and_no_company_wide_list()
+    {
+        Permissions.Add(FinancePermissions.PartnerBalanceView);
+        var (mine, other) = (await NewPartner(), await NewPartner());
+        await Register(Sale(mine, 300m, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 20)));
+        await Register(Sale(other, 700m, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 20)));
+        await Register(Purchase(mine, 50m, new DateOnly(2026, 11, 2)));
+
+        await using var provider = CreateServices(s =>
+        {
+            s.RemoveAll<IPartnerVisibility>();
+            s.AddScoped<IPartnerVisibility>(_ => new OnlyPartners(mine));
+        });
+        async Task<T> AsAgent<T>(IRequest<T> request)
+        {
+            using var scope = provider.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<ISender>().Send(request, Ct);
+        }
+
+        // Clientul din portofoliu: doar rolul de client (furnizorul aceluiasi partener nu apare).
+        var balance = await AsAgent(new GetPartnerBalance(mine));
+        Assert.All(balance, b => Assert.Equal(PartnerRole.Customer, b.Role));
+        Assert.Equal("FIN_PARTNER_SCOPE_DENIED", (await Assert.ThrowsAsync<ErpException>(() => AsAgent(new GetPartnerBalance(other)))).Code);
+        Assert.Equal("FIN_PARTNER_SCOPE_DENIED", (await Assert.ThrowsAsync<ErpException>(() => AsAgent(new GetOpenItems(mine, PartnerRole.Supplier)))).Code);
+
+        // Lista soldurilor: doar clientii lui, inclusiv in totaluri; listele firmei (scadentarul) sunt refuzate.
+        var list = await AsAgent(new GetPartnerBalances(BothRoles: true));
+        Assert.Equal([(mine, PartnerRole.Customer)], list.Rows.Select(r => (r.PartnerId, r.Role)).Distinct());
+        Assert.Equal("FIN_PARTNER_SCOPE_DENIED", (await Assert.ThrowsAsync<ErpException>(() => AsAgent(new GetDueSchedule()))).Code);
+
+        // Fara restrictie (contabilul), aceeasi lista are si celalalt partener.
+        Assert.Contains((await Send(new GetPartnerBalances())).Rows, r => r.PartnerId == other);
     }
 
     [Fact]

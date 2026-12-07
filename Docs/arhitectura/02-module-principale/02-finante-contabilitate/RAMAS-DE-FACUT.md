@@ -57,7 +57,7 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | 2.3 | Raportul Z din POS: o singură dispoziție de încasare la evenimentul livrat de două ori (`ICashDocumentWriter`), criteriul F1-A14 | Modulul POS | Nota F1.3 |
 | 2.4 | ~~Plata prin angajat (partida de tip 10, din decont)~~ (făcut 07.12.2026, nota F3.2) | Facturile de furnizor din Achiziții | Nota F3 |
 | 2.5 | ~~Trecerea calculului de penalități în „Facturat”~~ (făcut 07.12.2026, nota F3.4e; V5 5.2) | Factura de penalități din Vânzări | README F3.4f |
-| 2.6 | Rolul livrat „Agent de vânzări” | Modulul Vânzări | Nota F3.1 |
+| 2.6 | ~~Rolul livrat „Agent de vânzări”~~ (făcut 07.12.2026, nota F3.1; F3 8) | Modulul Vânzări | Nota F3.1 |
 | 2.7 | Exportul Excel din Reevaluare valutară, Diferențe de curs, Poziția valutară (f4-01…f4-03) | Exporturile din Raportare | F4 „Rămân de făcut” 1 |
 | 2.8 | Comparația automată a soldurilor inițiale importate cu balanța de pornire | Partea contabilă (C1–C5) | README F3 |
 | 2.9 | Sumele planificate de salarii și taxe înlocuite de partide reale | HR și partea contabilă | F5 3.5 |

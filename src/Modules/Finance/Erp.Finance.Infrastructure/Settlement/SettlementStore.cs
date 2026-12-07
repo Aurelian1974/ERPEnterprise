@@ -155,6 +155,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
         using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_PartnerBalance_List", new
         {
             CompanyId = companyId, AsOf = Day(filter.AsOf), Role = (byte?)filter.Role, filter.Search, filter.OnlyOverdue, filter.OnlyUnallocated, filter.BothRoles,
+            PartnerIds = filter.PartnerIds is null ? null : System.Text.Json.JsonSerializer.Serialize(filter.PartnerIds),
         }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<BalanceListRow>().ConfigureAwait(false))
             .Select(r => new PartnerBalanceRowDto(r.PartnerId, r.PartnerCode, r.PartnerName, r.FiscalCode, (PartnerRole)r.Role, r.HasOtherRole, Money.Format(r.BalanceRon),

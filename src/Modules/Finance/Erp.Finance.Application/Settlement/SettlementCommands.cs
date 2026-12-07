@@ -78,39 +78,48 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
 
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.PartnerBalanceView)]
+[PartnerScoped]
 public sealed record GetPartnerBalance(int PartnerId, PartnerRole? Role = null, DateOnly? AsOf = null) : IQuery<IReadOnlyList<PartnerBalanceDto>>;
 
-internal sealed class GetPartnerBalanceHandler(ISettlementStore store, ICurrentContext context, TimeProvider time)
+internal sealed class GetPartnerBalanceHandler(ISettlementStore store, ICurrentContext context, TimeProvider time, PartnerBalanceScope scope)
     : IQueryHandler<GetPartnerBalance, IReadOnlyList<PartnerBalanceDto>>
 {
-    public Task<IReadOnlyList<PartnerBalanceDto>> Handle(GetPartnerBalance request, CancellationToken cancellationToken) =>
-        store.BalanceAsync(context.CompanyId, request.PartnerId, request.Role, request.AsOf ?? BusinessDay.Today(time), cancellationToken);
+    public async Task<IReadOnlyList<PartnerBalanceDto>> Handle(GetPartnerBalance request, CancellationToken cancellationToken) =>
+        await store.BalanceAsync(context.CompanyId, request.PartnerId, await scope.RoleAsync(request.PartnerId, request.Role, cancellationToken).ConfigureAwait(false),
+            request.AsOf ?? BusinessDay.Today(time), cancellationToken).ConfigureAwait(false);
 }
 
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.PartnerBalanceView)]
+[PartnerScoped]
 public sealed record GetOpenItems(int PartnerId, PartnerRole? Role = null, bool OnlyOpen = true, DateOnly? From = null, DateOnly? To = null)
     : IQuery<IReadOnlyList<OpenItemListDto>>;
 
-internal sealed class GetOpenItemsHandler(ISettlementStore store, ICurrentContext context) : IQueryHandler<GetOpenItems, IReadOnlyList<OpenItemListDto>>
+internal sealed class GetOpenItemsHandler(ISettlementStore store, ICurrentContext context, PartnerBalanceScope scope) : IQueryHandler<GetOpenItems, IReadOnlyList<OpenItemListDto>>
 {
-    public Task<IReadOnlyList<OpenItemListDto>> Handle(GetOpenItems request, CancellationToken cancellationToken) =>
-        store.ListOpenAsync(context.CompanyId, request.PartnerId, request.Role, cancellationToken, request.OnlyOpen, request.From, request.To);
+    public async Task<IReadOnlyList<OpenItemListDto>> Handle(GetOpenItems request, CancellationToken cancellationToken) =>
+        await store.ListOpenAsync(context.CompanyId, request.PartnerId, await scope.RoleAsync(request.PartnerId, request.Role, cancellationToken).ConfigureAwait(false),
+            cancellationToken, request.OnlyOpen, request.From, request.To).ConfigureAwait(false);
 }
 
 /// <summary>Soldurile partenerilor la o data, cu restantele, vechimea si totalurile firmei (F3 10, macheta f3-01).</summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.PartnerBalanceView)]
+[PartnerScoped]
 public sealed record GetPartnerBalances(DateOnly? AsOf = null, PartnerRole? Role = null, string? Search = null, bool OnlyOverdue = false,
     bool OnlyUnallocated = false, bool BothRoles = false) : IQuery<PartnerBalanceListDto>;
 
-internal sealed class GetPartnerBalancesHandler(ISettlementStore store, ICurrentContext context, TimeProvider time)
+internal sealed class GetPartnerBalancesHandler(ISettlementStore store, ICurrentContext context, TimeProvider time, PartnerBalanceScope scope)
     : IQueryHandler<GetPartnerBalances, PartnerBalanceListDto>
 {
-    public Task<PartnerBalanceListDto> Handle(GetPartnerBalances request, CancellationToken cancellationToken) =>
-        store.ListBalancesAsync(context.CompanyId, new PartnerBalanceFilter(request.AsOf ?? BusinessDay.Today(time), request.Role,
-            string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim(), request.OnlyOverdue, request.OnlyUnallocated, request.BothRoles),
-            cancellationToken);
+    public async Task<PartnerBalanceListDto> Handle(GetPartnerBalances request, CancellationToken cancellationToken)
+    {
+        // Utilizatorul restrictionat (agentul de vanzari, F3 8): doar clientii lui, pe rolul de client, iar totalurile tot pe ei.
+        var visible = await scope.RestrictionAsync(cancellationToken).ConfigureAwait(false);
+        return await store.ListBalancesAsync(context.CompanyId, new PartnerBalanceFilter(request.AsOf ?? BusinessDay.Today(time),
+            visible is null ? request.Role : PartnerRole.Customer, string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim(), request.OnlyOverdue,
+            request.OnlyUnallocated, visible is null && request.BothRoles) { PartnerIds = visible }, cancellationToken).ConfigureAwait(false);
+    }
 }
 
 /// <summary>Scadentarul pe zile, cu restantele (F3 10, macheta f3-04); implicit urmatoarele 14 zile, cel mult 92.</summary>
@@ -207,13 +216,15 @@ internal sealed class GetDueItemsHandler(ISettlementStore store, ICurrentContext
 /// <summary>Alocarile unui partener, cele mai noi intai (F3 3.3; tab-ul Alocari din f3-02).</summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.PartnerBalanceView)]
+[PartnerScoped]
 public sealed record GetPartnerAllocations(int PartnerId, PartnerRole? Role = null) : IQuery<IReadOnlyList<PartnerAllocationDto>>;
 
-internal sealed class GetPartnerAllocationsHandler(ISettlementStore store, ICurrentContext context)
+internal sealed class GetPartnerAllocationsHandler(ISettlementStore store, ICurrentContext context, PartnerBalanceScope scope)
     : IQueryHandler<GetPartnerAllocations, IReadOnlyList<PartnerAllocationDto>>
 {
-    public Task<IReadOnlyList<PartnerAllocationDto>> Handle(GetPartnerAllocations request, CancellationToken cancellationToken) =>
-        store.ListAllocationsAsync(context.CompanyId, request.PartnerId, request.Role, cancellationToken);
+    public async Task<IReadOnlyList<PartnerAllocationDto>> Handle(GetPartnerAllocations request, CancellationToken cancellationToken) =>
+        await store.ListAllocationsAsync(context.CompanyId, request.PartnerId, await scope.RoleAsync(request.PartnerId, request.Role, cancellationToken)
+            .ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
 }
 
 // ---------- Alocarea manuala si desfacerea (F3 3.3, 4.3) ----------
@@ -340,12 +351,17 @@ internal sealed class SetOpenItemPaymentBlockHandler(ISettlementStore store, ICu
 
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.PartnerBalanceView)]
+[PartnerScoped]
 public sealed record GetPartnerFinanceProfile(int PartnerId, PartnerRole Role) : IQuery<PartnerFinanceProfileDto>;
 
-internal sealed class GetPartnerFinanceProfileHandler(ISettlementStore store, ICurrentContext context) : IQueryHandler<GetPartnerFinanceProfile, PartnerFinanceProfileDto>
+internal sealed class GetPartnerFinanceProfileHandler(ISettlementStore store, ICurrentContext context, PartnerBalanceScope scope)
+    : IQueryHandler<GetPartnerFinanceProfile, PartnerFinanceProfileDto>
 {
-    public Task<PartnerFinanceProfileDto> Handle(GetPartnerFinanceProfile request, CancellationToken cancellationToken) =>
-        store.GetProfileAsync(context.CompanyId, request.PartnerId, request.Role, cancellationToken);
+    public async Task<PartnerFinanceProfileDto> Handle(GetPartnerFinanceProfile request, CancellationToken cancellationToken)
+    {
+        await scope.RoleAsync(request.PartnerId, request.Role, cancellationToken).ConfigureAwait(false);
+        return await store.GetProfileAsync(context.CompanyId, request.PartnerId, request.Role, cancellationToken).ConfigureAwait(false);
+    }
 }
 
 /// <summary>Profilul financiar (F3 3.2): modul de alocare, penalitatile din contract, blocarea furnizorului la plata (cere Fin.OpenItem.BlockPayment).</summary>

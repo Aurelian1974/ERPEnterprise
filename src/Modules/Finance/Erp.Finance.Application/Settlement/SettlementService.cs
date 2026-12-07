@@ -130,7 +130,11 @@ public sealed record PartnerBalanceTotalsDto(string ReceivablesRon, int Customer
 
 public sealed record PartnerBalanceListDto(DateOnly AsOf, PartnerBalanceTotalsDto Totals, IReadOnlyList<PartnerBalanceRowDto> Rows);
 
-public sealed record PartnerBalanceFilter(DateOnly AsOf, PartnerRole? Role, string? Search, bool OnlyOverdue, bool OnlyUnallocated, bool BothRoles);
+public sealed record PartnerBalanceFilter(DateOnly AsOf, PartnerRole? Role, string? Search, bool OnlyOverdue, bool OnlyUnallocated, bool BothRoles)
+{
+    /// <summary>Doar acesti parteneri, inclusiv in totaluri (utilizatorul restrictionat, F3 8); null = toti.</summary>
+    public IReadOnlyCollection<int>? PartnerIds { get; init; }
+}
 
 /// <summary>O zi din scadentar (macheta f3-04); Day null = restantele de dinaintea intervalului. Sumele in lei, pozitive.</summary>
 public sealed record DueScheduleDayDto(DateOnly? Day, int ReceivableCount, string ReceivableRon, int PayableCount, string PayableRon);
