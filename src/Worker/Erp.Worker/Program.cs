@@ -88,6 +88,7 @@ builder.Services.AddOutboxDispatcher(connectionString);
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.EmailCerut, Erp.Core.Infrastructure.Data.SendEmail>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorBlocat, Erp.Core.Infrastructure.Notifications.NotifyAccountLocked>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezactivat, Erp.Finance.Infrastructure.Events.CloseCashierAssignments>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.RegistruCasaInchis, Erp.Finance.Infrastructure.Treasury.AttachCashRegisterPdf>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezactivat, Erp.Purchasing.Infrastructure.Events.ApprovalsOnUserDeactivated>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Inventory.Infrastructure.Events.InitializeCompanyStock>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing>();

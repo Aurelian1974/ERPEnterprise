@@ -10,7 +10,7 @@ namespace Erp.Finance.Application.Treasury;
 /// <summary>O zi a registrului de casa (macheta f1-04): soldurile, starea, paginile, inchiderea si redeschiderea.</summary>
 public sealed record CashRegisterDayDto(DateOnly Day, string OpeningBalance, string TotalIn, string TotalOut, string ClosingBalance, bool IsClosed,
     int? FirstPageNo, int? LastPageNo, DateTime? ClosedAt, string? ClosedByName, DateTime? ReopenedAt, string? ReopenedByName, string? ReopenReason,
-    int DraftCount);
+    int DraftCount, int? RegisterAttachmentId = null);
 
 /// <summary>Un rand al registrului: documentul validat, in ordinea validarii, cu soldul dupa el.</summary>
 public sealed record CashRegisterEntryDto(int Id, DateOnly Day, CashDocumentKind Kind, string? Number, string? PersonName, string? Description,
@@ -27,7 +27,10 @@ public sealed record CashDayClosing(int CashRegisterDayId, DateOnly Day, decimal
 
 public sealed record CashRegisterDayRow(DateOnly Day, decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance, bool IsClosed,
     int? FirstPageNo, int? LastPageNo, DateTime? ClosedAt, string? ClosedByName, DateTime? ReopenedAt, string? ReopenedByName, string? ReopenReason,
-    int DraftCount);
+    int DraftCount, int? RegisterAttachmentId = null);
+
+/// <summary>Ziua pentru PDF-ul registrului (fin.usp_CashRegisterDay_PdfTarget).</summary>
+public sealed record CashRegisterPdfTarget(int Id, bool IsClosed, int? RegisterAttachmentId);
 
 public sealed record CashRegisterDocumentRow(int Id, DateOnly Day, CashDocumentKind Kind, string? Number, string? PersonName, string? Description,
     decimal TotalAmount, CashDocumentStatus Status, bool IsReversal, DateTime? ValidatedAt);
@@ -41,6 +44,10 @@ public interface ICashRegisterStore
 
     Task<(IReadOnlyList<CashRegisterDayRow> Days, IReadOnlyList<CashRegisterDocumentRow> Documents)?> GetAsync(int companyId, int treasuryAccountId,
         DateOnly from, DateOnly to, CancellationToken ct);
+
+    Task<CashRegisterPdfTarget?> PdfTargetAsync(int companyId, int treasuryAccountId, DateOnly day, CancellationToken ct);
+
+    Task<bool> SetPdfAsync(int cashRegisterDayId, int attachmentId, int userId, CancellationToken ct);
 }
 
 /// <summary>Regulile registrului de casa (F1 3.4 si 4.2), fara acces la date.</summary>
@@ -113,8 +120,62 @@ internal static class CashRegisterLoader
             ?? throw ErpException.NotFound(FinanceErrorCodes.TreasuryAccountNotFound, "Casa nu există în firma curentă.");
         var days = data.Days.Select(d => new CashRegisterDayDto(d.Day, Money.Format(d.OpeningBalance), Money.Format(d.TotalIn), Money.Format(d.TotalOut),
             Money.Format(d.ClosingBalance), d.IsClosed, d.FirstPageNo, d.LastPageNo, d.ClosedAt, d.ClosedByName, d.ReopenedAt, d.ReopenedByName,
-            d.ReopenReason, d.DraftCount)).ToList();
+            d.ReopenReason, d.DraftCount, d.RegisterAttachmentId)).ToList();
         return new CashRegisterDto(request.TreasuryAccountId, from, to, days, CashRegisterRules.Entries(data.Days, data.Documents));
+    }
+}
+
+/// <summary>
+/// PDF-ul registrului atasat zilei inchise (F1 4.2 pasul 3, RAMAS 2.2): registrul zilei (OMFP 2634/2015, cu semnaturile casierului si contabilului)
+/// salvat ca atasament al zilei (core.Attachment, cu hash SHA-256) si legat de ea. Il apeleaza consumatorul RegistruCasaInchis, deci acopera si
+/// inchiderea la cerere, si jobul de la miezul noptii; o zi redeschisa intre timp sau cu PDF-ul deja legat se sare (reluarea nu dubleaza).
+/// </summary>
+public sealed class CashRegisterPdf(ICashRegisterStore store, ITreasuryAccountStore accounts, ICashRegisterPrinter printer, ICompanyDirectory companies,
+    IAttachmentStore attachments, ICurrentContext context)
+{
+    public const string EntityType = "Finance.CashRegisterDay";
+
+    public async Task<int?> AttachAsync(int treasuryAccountId, DateOnly day, CancellationToken ct)
+    {
+        var target = await store.PdfTargetAsync(context.CompanyId, treasuryAccountId, day, ct).ConfigureAwait(false);
+        if (target is not { IsClosed: true, RegisterAttachmentId: null })
+        {
+            return null;
+        }
+
+        var data = await store.GetAsync(context.CompanyId, treasuryAccountId, day, day, ct).ConfigureAwait(false);
+        var account = await accounts.GetAsync(context.CompanyId, treasuryAccountId, ct).ConfigureAwait(false);
+        if (data is null || account is null)
+        {
+            return null;
+        }
+
+        var days = data.Value.Days.Select(d => new CashRegisterDayDto(d.Day, Money.Format(d.OpeningBalance), Money.Format(d.TotalIn), Money.Format(d.TotalOut),
+            Money.Format(d.ClosingBalance), d.IsClosed, d.FirstPageNo, d.LastPageNo, d.ClosedAt, d.ClosedByName, d.ReopenedAt, d.ReopenedByName, d.ReopenReason,
+            d.DraftCount)).ToList();
+        var register = new CashRegisterDto(treasuryAccountId, day, day, days, CashRegisterRules.Entries(data.Value.Days, data.Value.Documents));
+        var company = await PrintCompensationHandler.CompanyAtAsync(companies, context.CompanyId, day, ct).ConfigureAwait(false);
+        using var pdf = new MemoryStream(printer.Print(register, account, company), writable: false);
+        var attachment = await attachments.SaveAsync(EntityType, target.Id, $"Registru de casa {account.Code} {day:yyyy-MM-dd}.pdf", "application/pdf", pdf, ct)
+            .ConfigureAwait(false);
+        return await store.SetPdfAsync(target.Id, attachment, context.UserId, ct).ConfigureAwait(false) ? attachment : null;
+    }
+}
+
+/// <summary>PDF-ul registrului atasat zilei inchise (F1 4.2 pasul 3); 404 cat timp ziua nu e inchisa sau PDF-ul nu e inca generat.</summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.CashView)]
+public sealed record DownloadCashDayRegister(int TreasuryAccountId, DateOnly Day) : IQuery<DownloadedFile>;
+
+internal sealed class DownloadCashDayRegisterHandler(ICashRegisterStore store, ICashDocumentStore documents, IAttachmentStore attachments, ICurrentContext context,
+    TimeProvider time) : IQueryHandler<DownloadCashDayRegister, DownloadedFile>
+{
+    public async Task<DownloadedFile> Handle(DownloadCashDayRegister request, CancellationToken cancellationToken)
+    {
+        var register = await CashRegisterLoader.LoadAsync(store, documents, context, time, new GetCashRegister(request.TreasuryAccountId, request.Day, request.Day),
+            cancellationToken).ConfigureAwait(false);
+        return await ConfirmationRules.DownloadAsync(attachments, register.Days.FirstOrDefault()?.RegisterAttachmentId,
+            "Registrul zilei nu are PDF (ziua nu e închisă sau PDF-ul e încă în curs de generare).", cancellationToken).ConfigureAwait(false);
     }
 }
 

@@ -26,6 +26,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<ICashDocumentStore, CashDocumentStore>();
         services.AddScoped<ICashLimitLog, CashLimitLog>();
         services.AddScoped<ICashRegisterStore, CashRegisterStore>();
+        services.AddScoped<Application.Treasury.CashRegisterPdf>();
         services.AddTransient<CashDayAutoClose>();
         services.AddTransient<Declarations.TaxReturnGenerationJob>();
         services.AddScoped<IAdvanceStore, AdvanceStore>();

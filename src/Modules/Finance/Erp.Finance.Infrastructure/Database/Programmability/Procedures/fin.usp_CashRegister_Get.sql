@@ -16,7 +16,8 @@ BEGIN
     SELECT r.[Day], r.OpeningBalance, r.TotalIn, r.TotalOut, r.ClosingBalance, r.Status, r.FirstPageNo, r.LastPageNo, r.ClosedAt,
            c.DisplayName AS ClosedByName, r.ReopenedAt, o.DisplayName AS ReopenedByName, r.ReopenReason,
            (SELECT COUNT(*) FROM fin.CashDocument AS d WHERE d.TreasuryAccountId = r.TreasuryAccountId AND d.DocumentDate = r.[Day] AND d.Status = 1)
-               AS DraftCount
+               AS DraftCount,
+           r.RegisterAttachmentId
     FROM fin.CashRegisterDay AS r
     LEFT JOIN core.[User] AS c ON c.Id = r.ClosedBy
     LEFT JOIN core.[User] AS o ON o.Id = r.ReopenedBy

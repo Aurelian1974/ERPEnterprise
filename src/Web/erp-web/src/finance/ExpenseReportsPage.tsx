@@ -19,6 +19,7 @@ import { cashKeys, formatAmount } from './cashApi';
 import { documentPath } from './CashDeskPage';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { ExpenseReceipts } from './ExpenseReceipts';
 
 const amount = z.string().trim().refine((v) => v === '' || /^\d{1,15}([.,]\d{1,2})?$/.test(v), t('validation.money')).transform((v) => v.replace(',', '.'));
 const lineSchema = z.object({
@@ -67,6 +68,7 @@ export function toReportBody(values: Values, report: ExpenseReportDetail | undef
  * care l-a întocmit) și Validează, cu dispoziția (ciornă) care închide diferența față de avans.
  */
 export function ExpenseReportsPage() {
+  const user = useOutletContext<CurrentUser>();
   const [params, setParams] = useSearchParams();
   const idParam = Number(params.get('id'));
   const id = Number.isInteger(idParam) && idParam > 0 ? idParam : undefined;
@@ -123,7 +125,13 @@ export function ExpenseReportsPage() {
           {creating ? <ReportForm key="new" report={undefined} page={data} onSaved={(saved) => setParams({ id: String(saved) })} />
             : id === undefined ? <p className="muted empty-detail">{t('report.select')}</p>
               : report.data === undefined ? (report.isError ? <LoadError message={report.error.message} onRetry={() => void report.refetch()} /> : <p role="status">{t('app.loading')}</p>)
-                : <ReportForm key={`${id}-${report.data.rowVersion}`} report={report.data} page={data} onSaved={() => undefined} />}
+                : (
+                  <>
+                    <ReportForm key={`${id}-${report.data.rowVersion}`} report={report.data} page={data} onSaved={() => undefined} />
+                    <ExpenseReceipts reportId={report.data.id} canAttach={user.permissions.includes('Fin.ExpenseReport.Create')
+                      && report.data.status !== ReportStatus.Validated && report.data.status !== ReportStatus.Reversed} />
+                  </>
+                )}
         </section>
       </div>
     </div>

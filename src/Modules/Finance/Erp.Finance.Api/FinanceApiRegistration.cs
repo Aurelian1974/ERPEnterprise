@@ -90,6 +90,8 @@ public static class FinanceApiRegistration
     {
         finance.MapGet("/cash-register/pdf", ([AsParameters] PrintCashRegister query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("PrintCashRegister").Produces<DownloadedFile>().Problems();
+        finance.MapGet("/cash-register/day-pdf", ([AsParameters] DownloadCashDayRegister query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("DownloadCashDayRegister").Produces<DownloadedFile>().Problems();
         finance.MapGet("/cash-register", ([AsParameters] GetCashRegister query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("GetCashRegister").Produces<CashRegisterDto>().Problems();
         finance.MapPost("/cash-days/close", (CloseCashDay body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
@@ -114,6 +116,15 @@ public static class FinanceApiRegistration
         finance.MapPut("/expense-reports/{id:int}", (int id, SaveExpenseReport body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("UpdateExpenseReport").Saves();
+        // Bonurile atasate decontului (F1 7; RAMAS 2.2).
+        finance.MapGet("/expense-reports/{id:int}/receipts", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetExpenseReportReceipts(id), ct))
+            .WithName("GetExpenseReportReceipts").Produces<IReadOnlyList<ExpenseReportReceiptDto>>().Problems();
+        finance.MapPost("/expense-reports/{id:int}/receipts", (int id, AttachExpenseReportReceipt body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("AttachExpenseReportReceipt").Produces<int>().Problems();
+        finance.MapGet("/expense-reports/{id:int}/receipts/{attachmentId:int}", (int id, int attachmentId, ISender sender, CancellationToken ct) =>
+                sender.Send(new DownloadExpenseReportReceipt(id, attachmentId), ct))
+            .WithName("DownloadExpenseReportReceipt").Produces<DownloadedFile>().Problems();
         finance.MapPost("/expense-reports/{id:int}/submit", (int id, RowVersionBody body, ISender sender, CancellationToken ct) =>
                 sender.Send(new SubmitExpenseReport(id, body.RowVersion), ct))
             .WithName("SubmitExpenseReport").Saves();

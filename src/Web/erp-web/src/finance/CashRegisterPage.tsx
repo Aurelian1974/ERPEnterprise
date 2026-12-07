@@ -74,6 +74,12 @@ export function CashRegisterPage() {
     return t('register.printed');
   });
 
+  const dayPdf = () => accountId !== undefined && void run(async () => {
+    const file = unwrap(await api.GET('/api/finance/cash-register/day-pdf', { params: { query: { TreasuryAccountId: accountId, Day: selected } } }));
+    downloadFile({ fileName: file.fileName, contentType: file.contentType, contentBase64: file.content });
+    return t('register.printed');
+  });
+
   const reopen = () => {
     const reason = accountId === undefined ? null : window.prompt(t('register.reopenReason'));
     if (accountId === undefined || reason === null || reason.trim() === '') return;
@@ -205,6 +211,9 @@ export function CashRegisterPage() {
             <span className="muted small">{t('register.reopenHint')}</span>
             <div className="actions">
               <button type="button" className="btn ghost" disabled={busy} onClick={print}>{t('register.print')}</button>
+              {day?.isClosed === true && day.registerAttachmentId != null && (
+                <button type="button" className="btn ghost" disabled={busy} onClick={dayPdf} title={t('register.dayPdfHint')}>{t('register.dayPdf')}</button>
+              )}
               {canReopen && day?.isClosed === true && (
                 <button type="button" className="btn danger" disabled={busy} onClick={reopen}>{t('register.reopen')}</button>
               )}

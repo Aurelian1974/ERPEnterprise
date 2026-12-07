@@ -434,3 +434,72 @@ internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraf
         return new ExpenseReportValidatedDto(report.Id, number, Money.Format(step.Difference), settlementId, step.RowVersion);
     }
 }
+
+// ---------- Bonurile atasate decontului (F1 7, macheta f1-06; RAMAS 2.2) ----------
+
+/// <summary>Un justificativ scanat (bon, factura) atasat decontului, din core.Attachment (cu hash SHA-256).</summary>
+public sealed record ExpenseReportReceiptDto(int Id, string FileName, string ContentType, long Size, string Sha256, DateTime CreatedAt, string? CreatedByName);
+
+/// <summary>
+/// Ataseaza la decont scanarea unui bon sau a unei facturi (PDF, PNG, JPG, TIFF; cel mult 10 MB), cat timp decontul nu e validat: dupa validare
+/// documentul si justificativele lui raman neschimbate (FIN_EXPENSE_REPORT_LOCKED). Atasamentele nu se sterg (istoric).
+/// </summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.ExpenseReportCreate)]
+[Audited("Fin.ExpenseReport.Receipt")]
+public sealed record AttachExpenseReportReceipt(int Id, string FileName, byte[] Content) : ICommand<int>;
+
+internal sealed class AttachExpenseReportReceiptValidator : AbstractValidator<AttachExpenseReportReceipt>
+{
+    public AttachExpenseReportReceiptValidator()
+    {
+        RuleFor(x => x.FileName).NotEmpty().MaximumLength(255);
+        RuleFor(x => x.Content).NotEmpty().WithMessage("Fișierul este gol.");
+    }
+}
+
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.ExpenseReportCreate)]
+public sealed record GetExpenseReportReceipts(int Id) : IQuery<IReadOnlyList<ExpenseReportReceiptDto>>;
+
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.ExpenseReportCreate)]
+public sealed record DownloadExpenseReportReceipt(int Id, int AttachmentId) : IQuery<Settlement.DownloadedFile>;
+
+internal sealed class ExpenseReportReceiptHandlers(IAdvanceStore store, IAttachmentStore attachments, ICurrentContext context, IAuditScope audit) :
+    ICommandHandler<AttachExpenseReportReceipt, int>, IQueryHandler<GetExpenseReportReceipts, IReadOnlyList<ExpenseReportReceiptDto>>,
+    IQueryHandler<DownloadExpenseReportReceipt, Settlement.DownloadedFile>
+{
+    public async Task<int> Handle(AttachExpenseReportReceipt request, CancellationToken cancellationToken)
+    {
+        var report = await store.GetReportAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ExpenseReports.NotFound();
+        if (report.Status is ExpenseReportStatus.Validated or ExpenseReportStatus.Reversed)
+        {
+            throw ErpException.Conflict("FIN_EXPENSE_REPORT_LOCKED", "Decontul validat nu se mai modifică; justificativele se atașează înainte de validare.");
+        }
+
+        using var content = new MemoryStream(request.Content, writable: false);
+        var id = await attachments.SaveAsync(ExpenseReports.DocumentType, request.Id, request.FileName, "application/octet-stream", content, cancellationToken)
+            .ConfigureAwait(false);
+        audit.Describe("Fin.ExpenseReport", request.Id, new { Attachment = id, request.FileName, Size = request.Content.Length });
+        return id;
+    }
+
+    public async Task<IReadOnlyList<ExpenseReportReceiptDto>> Handle(GetExpenseReportReceipts request, CancellationToken cancellationToken)
+    {
+        _ = await store.GetReportAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ExpenseReports.NotFound();
+        return [.. (await attachments.ListAsync(ExpenseReports.DocumentType, request.Id, cancellationToken).ConfigureAwait(false))
+            .Select(a => new ExpenseReportReceiptDto(a.Id, a.FileName, a.ContentType, a.Size, a.Sha256, DateTime.SpecifyKind(a.CreatedAt, DateTimeKind.Utc), a.CreatedByName))];
+    }
+
+    public async Task<Settlement.DownloadedFile> Handle(DownloadExpenseReportReceipt request, CancellationToken cancellationToken)
+    {
+        var info = await attachments.GetInfoAsync(request.AttachmentId, cancellationToken).ConfigureAwait(false);
+        if (info is null || info.EntityType != ExpenseReports.DocumentType || info.EntityId != request.Id)
+        {
+            throw ErpException.NotFound("CORE_ATTACHMENT_NOT_FOUND", "Atașamentul nu există.");
+        }
+
+        return await Settlement.ConfirmationRules.DownloadAsync(attachments, info.Id, "Atașamentul nu există.", cancellationToken).ConfigureAwait(false);
+    }
+}

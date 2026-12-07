@@ -192,10 +192,22 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Equal("FIN_EXPENSE_REPORT_SELF_APPROVAL", self.Code);
         var approved = await Send(new ApproveExpenseReport(saved.Id, submitted.RowVersion), Database.CashierId);
 
+        // RAMAS 2.2: bonul scanat se ataseaza decontului inainte de validare si se descarca de pe el; tipul fisierului e verificat.
+        var receipt = "%PDF-1.4 bon fiscal scanat"u8.ToArray();
+        var receiptId = await Send(new AttachExpenseReportReceipt(saved.Id, "bon 12.pdf", receipt), Database.AccountantId);
+        var listed = Assert.Single(await Send(new GetExpenseReportReceipts(saved.Id)));
+        Assert.Equal((receiptId, "bon 12.pdf", "application/pdf"), (listed.Id, listed.FileName, listed.ContentType));
+        Assert.Equal(receipt, (await Send(new DownloadExpenseReportReceipt(saved.Id, receiptId))).Content);
+        Assert.Equal("CORE_ATTACHMENT_NOT_FOUND", (await Assert.ThrowsAsync<ErpException>(() => Send(new DownloadExpenseReportReceipt(saved.Id + 1000, receiptId)))).Code);
+        Assert.Equal("CORE_ATTACHMENT_INVALID", (await Assert.ThrowsAsync<ErpException>(() =>
+            Send(new AttachExpenseReportReceipt(saved.Id, "bon.png", receipt), Database.AccountantId))).Code);
+
         var noCash = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new ValidateExpenseReport(saved.Id, approved.RowVersion, null)));
         Assert.Contains("settlementTreasuryAccountId", noCash.Errors.Keys);
         var validated = await Send(new ValidateExpenseReport(saved.Id, approved.RowVersion, cash));
         Assert.Equal("-160.00", validated.Difference);
+        Assert.Equal("FIN_EXPENSE_REPORT_LOCKED", (await Assert.ThrowsAsync<ErpException>(() =>
+            Send(new AttachExpenseReportReceipt(saved.Id, "bon 13.pdf", receipt), Database.AccountantId))).Code);
         Assert.Equal((byte)2, await AdvanceStatus(advance.CashAdvanceId));
 
         var refund = await Send(new GetCashDocument(validated.SettlementCashDocumentId!.Value), Database.CashierId);

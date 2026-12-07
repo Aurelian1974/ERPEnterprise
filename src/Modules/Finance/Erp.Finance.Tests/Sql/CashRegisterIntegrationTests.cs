@@ -5,6 +5,7 @@ using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Domain.Treasury;
 using Erp.Finance.Infrastructure.Treasury;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Erp.Finance.Tests.Sql;
@@ -83,6 +84,18 @@ public sealed class CashRegisterIntegrationTests : FinanceTestBase, IClassFixtur
         await Close(account, new DateOnly(2026, 11, 9));
         await Close(account, new DateOnly(2026, 11, 10));
 
+        // RAMAS 2.2: consumatorul RegistruCasaInchis ataseaza zilei PDF-ul registrului (o singura data, cu hash SHA-256), descarcabil din ecran.
+        var nov9 = new DateOnly(2026, 11, 9);
+        Erp.Pdf.PdfSetup.Configure(null);
+        Task<int?> AttachPdf() => InTransaction(sp => sp.GetRequiredService<CashRegisterPdf>().AttachAsync(account, nov9, Ct));
+        var pdfId = await AttachPdf();
+        Assert.NotNull(pdfId);
+        Assert.Null(await AttachPdf());
+        var pdf = await Send(new DownloadCashDayRegister(account, nov9), Database.CashierId);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf.Content, 0, 4));
+        Assert.Equal((CashRegisterPdf.EntityType, 32), await Query<(string, int)>("SELECT EntityType, DATALENGTH(Sha256) FROM core.Attachment WHERE Id = @Id",
+            new { Id = pdfId }));
+
         var forbidden = await Assert.ThrowsAsync<ErpException>(() => Send(new ReopenCashDay(account, new DateOnly(2026, 11, 9), "Chitanță omisă"),
             Database.CashierId));
         Assert.Equal(ErpErrorKind.Forbidden, forbidden.Kind);
@@ -103,6 +116,13 @@ public sealed class CashRegisterIntegrationTests : FinanceTestBase, IClassFixtur
         await Validated(account, new DateOnly(2026, 11, 9), CashDocumentKind.CashIn, "INC-DIVERSE", "5");
         var reclosed = await Close(account, new DateOnly(2026, 11, 9));
         Assert.Equal((1, "105.00"), (reclosed.FirstPageNo, reclosed.ClosingBalance));
+
+        // Redeschiderea desprinde PDF-ul (ramane in istoric); noua inchidere primeste un PDF nou.
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Attachment WHERE Id = @Id", new { Id = pdfId }));
+        var renewed = await AttachPdf();
+        Assert.NotNull(renewed);
+        Assert.NotEqual(pdfId, renewed);
+        Assert.Equal(renewed, (await Send(new GetCashRegister(account, nov9, nov9), Database.CashierId)).Days.Single().RegisterAttachmentId);
     }
 
     [Fact]

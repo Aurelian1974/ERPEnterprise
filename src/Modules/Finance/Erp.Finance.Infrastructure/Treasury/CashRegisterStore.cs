@@ -49,21 +49,43 @@ public sealed class CashRegisterStore(IDbSession session) : ICashRegisterStore
 
         var days = (await grid.ReadAsync<DayRow>().ConfigureAwait(false)).Select(d => new CashRegisterDayRow(DateOnly.FromDateTime(d.Day), d.OpeningBalance,
             d.TotalIn, d.TotalOut, d.ClosingBalance, d.Status == 2, d.FirstPageNo, d.LastPageNo, d.ClosedAt, d.ClosedByName, d.ReopenedAt, d.ReopenedByName,
-            d.ReopenReason, d.DraftCount)).ToList();
+            d.ReopenReason, d.DraftCount, d.RegisterAttachmentId)).ToList();
         var documents = (await grid.ReadAsync<DocumentRow>().ConfigureAwait(false)).Select(d => new CashRegisterDocumentRow(d.Id,
             DateOnly.FromDateTime(d.DocumentDate), (CashDocumentKind)d.Kind, d.Number, d.PersonName, d.Description, d.TotalAmount, (CashDocumentStatus)d.Status,
             d.ReversalOfId is not null, d.ValidatedAt)).ToList();
         return (days, documents);
     }
 
+    public async Task<CashRegisterPdfTarget?> PdfTargetAsync(int companyId, int treasuryAccountId, DateOnly day, CancellationToken ct) =>
+        await session.Connection.QuerySingleOrDefaultAsync<CashRegisterPdfTarget>(new CommandDefinition("fin.usp_CashRegisterDay_PdfTarget", new
+        {
+            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = day.ToDateTime(TimeOnly.MinValue),
+        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+
+    public async Task<bool> SetPdfAsync(int cashRegisterDayId, int attachmentId, int userId, CancellationToken ct) =>
+        await session.Connection.ExecuteScalarAsync<int>(new CommandDefinition("fin.usp_CashRegisterDay_SetPdf",
+            new { Id = cashRegisterDayId, AttachmentId = attachmentId, UserId = userId }, session.Transaction, commandType: CommandType.StoredProcedure,
+            cancellationToken: ct)).ConfigureAwait(false) == 1;
+
     private sealed record ClosingRow(int CashRegisterDayId, DateTime Day, decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance,
         int? FirstPageNo, int? LastPageNo, decimal? MaxClosingBalance, decimal? LegalLimit, string CurrencyCode);
 
     private sealed record DayRow(DateTime Day, decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance, byte Status, int? FirstPageNo,
-        int? LastPageNo, DateTime? ClosedAt, string? ClosedByName, DateTime? ReopenedAt, string? ReopenedByName, string? ReopenReason, int DraftCount);
+        int? LastPageNo, DateTime? ClosedAt, string? ClosedByName, DateTime? ReopenedAt, string? ReopenedByName, string? ReopenReason, int DraftCount,
+        int? RegisterAttachmentId);
 
     private sealed record DocumentRow(int Id, DateTime DocumentDate, byte Kind, string? Number, string? PersonName, string? Description, decimal TotalAmount,
         byte Status, int? ReversalOfId, DateTime? ValidatedAt);
+}
+
+/// <summary>PDF-ul registrului atasat zilei la inchidere (F1 4.2 pasul 3; RAMAS 2.2), si la cerere, si din jobul de la miezul noptii.</summary>
+public sealed class AttachCashRegisterPdf(CashRegisterPdf pdf) : IIntegrationEventHandler<RegistruCasaInchis>
+{
+    public Task HandleAsync(RegistruCasaInchis evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        return pdf.AttachAsync(evt.TreasuryAccountId, evt.Day, ct);
+    }
 }
 
 /// <summary>Rezultatul jobului: zilele inchise si cele lasate deschise, cu motivul (codul de eroare).</summary>

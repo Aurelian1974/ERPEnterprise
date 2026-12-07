@@ -53,7 +53,7 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | # | Ce | Așteaptă | Unde e descris |
 | --- | --- | --- | --- |
 | 2.1 | ~~Notificările: casierul și contabilul la ziua de casă lăsată deschisă, aprobatorii propunerilor (și reamintirea după 24 de ore), rolul din regula de alertă la `AlertaCashFlow`, Administratorul când rolul aprobator e gol~~ (făcut 06.12.2026: `ProposalApprovalNotifier` + `ProposalReminderJob`) | Notificările din Nucleu (00) | F1 4.2; F5 4.2, 4.6; nota F5.2b |
-| 2.2 | PDF-ul semnat al registrului atașat zilei de casă; atașarea bonurilor la decont | Folosirea `IAttachmentStore` din Nucleu (există) | README F1.4, F1.5 |
+| 2.2 | ~~PDF-ul semnat al registrului atașat zilei de casă; atașarea bonurilor la decont~~ (făcut 07.12.2026, notele F1.4, F1.5) | Folosirea `IAttachmentStore` din Nucleu (există) | README F1.4, F1.5 |
 | 2.3 | Raportul Z din POS: o singură dispoziție de încasare la evenimentul livrat de două ori (`ICashDocumentWriter`), criteriul F1-A14 | Modulul POS | Nota F1.3 |
 | 2.4 | ~~Plata prin angajat (partida de tip 10, din decont)~~ (făcut 07.12.2026, nota F3.2) | Facturile de furnizor din Achiziții | Nota F3 |
 | 2.5 | ~~Trecerea calculului de penalități în „Facturat”~~ (făcut 07.12.2026, nota F3.4e; V5 5.2) | Factura de penalități din Vânzări | README F3.4f |

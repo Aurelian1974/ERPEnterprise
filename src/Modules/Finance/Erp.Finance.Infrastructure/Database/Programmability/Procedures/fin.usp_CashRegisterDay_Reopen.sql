@@ -23,7 +23,7 @@ BEGIN
 
     DECLARE @Reopened TABLE ([Day] date);
     UPDATE fin.CashRegisterDay
-    SET Status = 1, ReopenedAt = SYSUTCDATETIME(), ReopenedBy = @UserId, ReopenReason = @Reason, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    SET Status = 1, RegisterAttachmentId = NULL, ReopenedAt = SYSUTCDATETIME(), ReopenedBy = @UserId, ReopenReason = @Reason, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     OUTPUT inserted.[Day] INTO @Reopened
     WHERE TreasuryAccountId = @TreasuryAccountId AND [Day] >= @Day AND Status = 2;
 
