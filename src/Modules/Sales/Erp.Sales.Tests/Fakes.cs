@@ -82,6 +82,15 @@ public sealed class FakeWarehouseLookup : IWarehouseLookup
         return (id, returns);
     }
 
+    /// <summary>O gestiune de ambalaje SGR (S1, destinatia 3), in care intra returul de ambalaje goale (V6 3.7).</summary>
+    public static int AddPackaging(int companyId)
+    {
+        var id = Interlocked.Increment(ref next);
+        Warehouses[id] = new WarehouseDto(id, companyId, "G" + id, "Ambalaje SGR " + id, WarehouseKind.Depot, ValuationBasis.Cost, null, null, id,
+            NegativeStockPolicy.Blocked, false, true, Purpose: (byte)WarehousePurpose.DepositPackaging);
+        return id;
+    }
+
     /// <summary>O gestiune cu tipul, tertul (gestiunea la client) si modul dispozitiei de livrare date.</summary>
     public static int Add(int companyId, WarehouseKind kind, int? thirdPartyId = null, byte deliveryOrderMode = 1)
     {

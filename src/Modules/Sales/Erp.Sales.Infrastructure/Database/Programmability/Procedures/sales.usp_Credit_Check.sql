@@ -4,14 +4,16 @@ CREATE OR ALTER PROCEDURE sales.usp_Credit_Check
 AS
 BEGIN
     -- Verificarile notei de credit (02.03, V6 3.3, regulile 3 si 4), in tranzactia apelantului, la salvarea ciornei si la validare, sub blocarea facturilor
-    -- initiale (doua note concurente pe aceeasi linie se asteapta, V6-A5). Nota are o factura sau o perioada de referinta (52725); facturile creditate
+    -- initiale (doua note concurente pe aceeasi linie se asteapta, V6-A5). Nota are o factura sau o perioada de referinta (52725), iar nota garantiei SGR
+    -- (CreditKind 7) returul de ambalaje din care s-a facut; facturile creditate
     -- sunt facturi validate ale aceluiasi client, in moneda notei (52721); linia pastreaza cota si categoria de TVA a liniei initiale (52722); cantitatea
     -- creditata pe o linie (storno si retur, CreditKind 1–3) si valoarea creditata pe linie si pe factura, cu ciornele altor note, nu trec de cele
     -- facturate (52720).
     SET NOCOUNT ON;
 
-    DECLARE @PartnerId int, @Currency char(3), @Reversed bigint, @PeriodFrom date;
-    SELECT @PartnerId = PartnerId, @Currency = CurrencyCode, @Reversed = ReversedInvoiceId, @PeriodFrom = CreditPeriodFrom
+    DECLARE @PartnerId int, @Currency char(3), @Reversed bigint, @PeriodFrom date, @Kind tinyint, @ReturnId bigint;
+    SELECT @PartnerId = PartnerId, @Currency = CurrencyCode, @Reversed = ReversedInvoiceId, @PeriodFrom = CreditPeriodFrom, @Kind = CreditKind,
+        @ReturnId = CustomerReturnId
     FROM sales.SalesInvoice WHERE Id = @Id AND CompanyId = @CompanyId AND IsReversal = 1;
     IF @PartnerId IS NULL
         RETURN;
@@ -21,7 +23,7 @@ BEGIN
     SELECT OriginalInvoiceId FROM sales.SalesInvoiceLine WHERE InvoiceId = @Id AND OriginalInvoiceId IS NOT NULL
     UNION SELECT @Reversed WHERE @Reversed IS NOT NULL;
 
-    IF NOT EXISTS (SELECT 1 FROM @Originals) AND @PeriodFrom IS NULL
+    IF NOT EXISTS (SELECT 1 FROM @Originals) AND @PeriodFrom IS NULL AND NOT (@Kind = 7 AND @ReturnId IS NOT NULL)
         THROW 52725, N'Nota de credit are o factură sau o perioadă de referință.', 1;
     IF EXISTS (SELECT 1 FROM sales.SalesInvoiceLine WHERE InvoiceId = @Id AND SourceKind NOT IN (7, 8, 9))
         THROW 52725, N'Liniile notei de credit creditează o linie de factură, o linie de retur sau o valoare.', 1;

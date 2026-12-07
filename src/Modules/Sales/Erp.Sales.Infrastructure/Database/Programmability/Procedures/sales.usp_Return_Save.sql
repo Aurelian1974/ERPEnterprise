@@ -10,7 +10,11 @@ BEGIN
     -- Returul de la client in ciorna sau autorizat (02.03, V6 3.1), rescris integral: antetul, liniile si loturile calculate de aplicatie. Avizul sursa e al
     -- firmei si al clientului, validat si nestornat (52700); linia e a avizului, o singura data pe retur; cantitatea nu trece de ce a ramas nestornat si
     -- nereturnat pe linia avizului (52701, verificat sub blocarea avizului; grupul RETURN din Nucleu limiteaza si el, 50045); lotul e unul livrat pe linia
-    -- sursa si nu se returneaza peste ce a iesit din el (52705). Returul receptionat nu se mai modifica (52710). Lipsa (52020); versiune diferita (52017).
+    -- sursa si nu se returneaza peste ce a iesit din el (52705). Ambalajele SGR (RC-SGR, comportamentul Return.Deposit, V6 3.7): liniile sunt articole de
+    -- garantie (Item.DepositItemId al altui articol, 52018) si, pe fiecare, ce s-a returnat in fereastra SgrReturnLookbackDays nu trece de ambalajele
+    -- livrate clientului in aceeasi fereastra (52740): liniile avizelor validate (stornarile au cantitate negativa) ale articolelor cu acel ambalaj, minus
+    -- marfa plina returnata din aviz. Verificarea e serializata pe client (sp_getapplock). Returul receptionat nu se mai modifica (52710). Lipsa (52020);
+    -- versiune diferita (52017).
     -- Intoarce antetul (Id, RowVersion), liniile (LineNo, Id) si loturile (Id, LineId, DeliveryNoteLotId).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -131,6 +135,53 @@ BEGIN
                                    FROM sales.CustomerReturnLine AS l JOIN sales.CustomerReturn AS r ON r.Id = l.ReturnId
                                    WHERE l.DeliveryNoteLineId = dl.Id AND r.[Status] <> 9), 0) < 0)
             THROW 52701, N'Cantitatea returnată depășește ce a rămas de returnat pe linia avizului.', 1;
+    END;
+
+    IF EXISTS (SELECT 1 FROM sales.CustomerReturn AS r JOIN core.TransactionType AS tt ON tt.Id = r.TransactionTypeId
+               WHERE r.Id = @Id AND tt.Behavior = 'Return.Deposit')
+    BEGIN
+        IF @NoteId IS NOT NULL OR EXISTS (SELECT 1 FROM sales.CustomerReturnLine AS l JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+                                          WHERE l.ReturnId = @Id AND NOT EXISTS (SELECT 1 FROM core.Item AS i WHERE i.DepositItemId = v.ItemId))
+            THROW 52018, N'Returul SGR are doar ambalaje cu garanție, fără aviz sursă.', 1;
+
+        DECLARE @Resource nvarchar(255) = CONCAT(N'sales.sgr.', @CompanyId, N'.', @PartnerId), @Lock int;
+        EXEC @Lock = sp_getapplock @Resource = @Resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 30000;
+        IF @Lock < 0
+            THROW 52017, N'Alt retur SGR al clientului se salvează acum; reîncercați.', 1;
+
+        DECLARE @DocDate date = (SELECT DocDate FROM sales.CustomerReturn WHERE Id = @Id);
+        DECLARE @From date = DATEADD(DAY, -ISNULL((SELECT SgrReturnLookbackDays FROM sales.SalesSettings WHERE CompanyId = @CompanyId), 365), @DocDate);
+
+        DECLARE @Packages TABLE (ItemId int PRIMARY KEY);
+        INSERT INTO @Packages (ItemId)
+        SELECT DISTINCT v.ItemId FROM sales.CustomerReturnLine AS l JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId WHERE l.ReturnId = @Id;
+
+        IF EXISTS (
+            SELECT 1
+            FROM @Packages AS p
+            CROSS APPLY (SELECT ISNULL(SUM(dl.QtyBase), 0) AS Qty
+                         FROM sales.SalesDeliveryNoteLine AS dl
+                         JOIN sales.SalesDeliveryNote AS d ON d.Id = dl.DeliveryNoteId
+                         JOIN core.ItemVariant AS v ON v.Id = dl.ItemVariantId
+                         JOIN core.Item AS i ON i.Id = v.ItemId
+                         WHERE d.CompanyId = @CompanyId AND d.PartnerId = @PartnerId AND d.[Status] IN (3, 4, 6, 7)
+                           AND d.DocDate BETWEEN @From AND @DocDate AND i.DepositItemId = p.ItemId) AS delivered
+            CROSS APPLY (SELECT ISNULL(SUM(CASE WHEN r.[Status] IN (1, 2) THEN l.QtyAnnounced ELSE l.QtyReceived END), 0) AS Qty
+                         FROM sales.CustomerReturnLine AS l
+                         JOIN sales.CustomerReturn AS r ON r.Id = l.ReturnId
+                         JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+                         JOIN core.Item AS i ON i.Id = v.ItemId
+                         WHERE r.CompanyId = @CompanyId AND r.PartnerId = @PartnerId AND r.[Status] <> 9 AND r.DeliveryNoteId IS NOT NULL
+                           AND r.DocDate BETWEEN @From AND @DocDate AND i.DepositItemId = p.ItemId) AS full_returned
+            CROSS APPLY (SELECT ISNULL(SUM(CASE WHEN r.[Status] IN (1, 2) THEN l.QtyAnnounced ELSE l.QtyReceived END), 0) AS Qty
+                         FROM sales.CustomerReturnLine AS l
+                         JOIN sales.CustomerReturn AS r ON r.Id = l.ReturnId
+                         JOIN core.TransactionType AS tt ON tt.Id = r.TransactionTypeId
+                         JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+                         WHERE r.CompanyId = @CompanyId AND r.PartnerId = @PartnerId AND r.[Status] <> 9 AND tt.Behavior = 'Return.Deposit'
+                           AND r.DocDate BETWEEN @From AND @DocDate AND v.ItemId = p.ItemId) AS packages
+            WHERE packages.Qty > delivered.Qty - full_returned.Qty)
+            THROW 52740, N'Ambalajele SGR returnate depășesc ambalajele livrate clientului în fereastra de verificare.', 1;
     END;
 
     COMMIT;

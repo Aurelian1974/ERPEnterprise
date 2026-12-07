@@ -17,7 +17,7 @@ public sealed record CustomerReturnHeaderDto(long Id, string Number, DateOnly Do
     string? ReasonNote, string? ComplaintRef, bool RequiresPickup, int? ReturnPolicyId, bool PolicyOverride, string CurrencyCode, bool QualityCheck,
     CustomerReturnStatus Status, DateTime? ApprovedAt, DateOnly? ApprovalValidUntil, DateTime? ReceivedAt, DateTime? VerifiedAt, DateTime? ClosedAt,
     long? CreditNoteId, string? CreditNoteNumber, SalesInvoiceStatus? CreditNoteStatus, decimal CostAmountRon, string? Notes, DateTime CreatedAt, int CreatedBy,
-    string CreatedByName, byte[] RowVersion);
+    string CreatedByName, byte[] RowVersion, bool IsDeposit = false);
 
 /// <summary>Linia returului: cantitatile sunt in UM de baza; UninvoicedQty = partea din restul nefacturat al avizului, CreditQty = ce se crediteaza.</summary>
 public sealed record CustomerReturnLineDto(long Id, short LineNo, long? DeliveryNoteLineId, int ItemVariantId, string VariantCode, string VariantName,
@@ -186,15 +186,17 @@ public sealed record ReturnLineInput(long? DeliveryNoteLineId, int? ItemVariantI
 /// <summary>
 /// Salveaza returul in ciorna (V6 3.1). Din aviz (RC-AV): avizul validat al clientului (52700), cantitatea in restul de returnat (52701), loturile livrate
 /// (52705), politica de retur a clientului — termenul (52703) si motivele (52704), cu exceptie pe dreptul Sales.Return.PolicyOverride. Fara sursa
-/// (RC-MAN): dreptul Sales.Return.WithoutSource si motivul scris (52702). Marfa intra in gestiunea de retur a gestiunii de livrare. Numarul se aloca la
-/// prima salvare. Returul receptionat nu se mai modifica (52710).
+/// (RC-MAN): dreptul Sales.Return.WithoutSource si motivul scris (52702). Marfa intra in gestiunea de retur a gestiunii de livrare. Ambalajele SGR
+/// (RC-SGR, IsDeposit, V6 3.7): articole de garantie (Item.DepositItemId), fara TVA, la pretul de lista al clientului, in gestiunea de ambalaje SGR aleasa;
+/// cel mult cate i s-au livrat clientului in ultimele SgrReturnLookbackDays zile (52740). Numarul se aloca la prima salvare. Returul receptionat nu se mai
+/// modifica (52710).
 /// </summary>
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.ReturnEdit)]
 [Audited("Sales.Return.Save")]
 public sealed record SaveReturn(long? Id, DateOnly DocDate, int PartnerId, long? DeliveryNoteId, int ReasonId, string? ReasonNote, string? CustomerDocRef,
     DateOnly? CustomerDocDate, string? ComplaintRef, bool RequiresPickup, int? WarehouseId, string? Notes, IReadOnlyList<ReturnLineInput> Lines,
-    byte[]? RowVersion) : ICommand<SalesDocumentSaved>;
+    byte[]? RowVersion, bool IsDeposit = false) : ICommand<SalesDocumentSaved>;
 
 /// <summary>Autorizeaza returul (Ciorna -> Aprobat), valabil cat spune politica clientului (V6 3.1, 3.6).</summary>
 [Module(SalesModule.Code)]
@@ -290,6 +292,7 @@ internal static class ReturnErrors
 {
     public const string FromDeliveryNoteBehavior = "Return.FromDeliveryNote";
     public const string ManualBehavior = "Return.Manual";
+    public const string DepositBehavior = "Return.Deposit";
 
     public static ErpException NotFound() => new(ErpErrorKind.NotFound, "SALES_NOT_FOUND", "Returul nu există sau nu este în portofoliul dumneavoastră.");
 

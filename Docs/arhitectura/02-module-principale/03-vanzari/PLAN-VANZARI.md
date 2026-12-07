@@ -107,7 +107,7 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
   - Teste: `BillingPlanV57Tests`, `BillingPlanV57IntegrationTests`, `invoicing.test.ts`.
 - **V6.1 (05.12.2026)**: implementat. Returul de la client (`RC-AV`, `RC-MAN`) cu recepția în gestiunea de retur și deciziile de calitate, notele de credit (`FS-FV`, `FS-RC`, `FS-RED`), storno integral cu refacturarea, aprobarea notelor, nota în UBL (381/380), contarea reducerilor pe `709`.
   - Detaliile sunt în [V6 › Note de implementare](V6-RETURURI-STORNO.md#v61-05122026--returul-de-la-client-notele-de-credit-storno-și-refacturarea).
-  - Rămas: decontul de rabat (V6-A7) trece la V2.2; SGR (V6-A11) nu e implementat.
+  - Rămas: decontul de rabat (V6-A7) trece la V2.2. SGR (V6-A11): returul `RC-SGR` și nota de garanție sunt implementate (07.12.2026); linia automată de garanție pe documentele V3–V5 nu.
   - Teste: `CreditNoteTests`, `ReturnCreditIntegrationTests`.
 - **V6.2 (05.12.2026)**: implementat. Ecranele v6-01…v6-05, v6-07 și v6-08: lista și fișa returului (recepția, deciziile de calitate, nota de credit), cardul de stornare și de aprobare de pe factură, diferența de preț, reducerea pe valoare, lista notelor de credit, tabul de configurare „Retururi” (setările și politicile de retur; `GET/PUT /api/sales/return-settings`).
   - Detaliile sunt în [V6 › Note de implementare](V6-RETURURI-STORNO.md#v62-05122026--ecranele-v6-01v6-08).
@@ -201,7 +201,7 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V5.7 | Rândul prognozei se numește `BillingPlanForecastRow`, nu `ForecastRowDto` | Numele generic s-ar ciocni cu prognozele altor părți în `Erp.Sales.Contracts` |
 | V5.7 | Planul care începe într-un an fără serie `PR` nu se poate activa (comportament existent, păstrat) | Numerotarea cere seria anului; seria se adaugă din Nucleu |
 | V6.1 | Decontul de rabat pe rulaj (V6-A7, `52730`/`52731`) se face la V2.2 | Rabatul pe rulaj nu există până la V2.2; un decont fără regulile lui ar fi inventat |
-| V6.1 | Ambalajele SGR (`RC-SGR`, V6-A11, `52740`) nu se implementează în acest pas | Linia de garanție de pe documentele de livrare și facturare (V3–V5) nu există încă; rămâne nerezolvat |
+| V6.1 | ~~Ambalajele SGR (`RC-SGR`, V6-A11, `52740`) nu se implementează în acest pas~~ Returul și nota de garanție implementate la 07.12.2026; linia automată de garanție pe V3–V5 rămâne deschisă | Ambalajele livrate se socotesc din articolele cu `DepositItemId` de pe avize, fără linia de garanție |
 | V6.1 | Limita creditării se ține în SQL-ul modulului, pe `OriginalInvoiceLineId`, nu prin legături `CREDIT` în Nucleu | O singură verificare, sub blocarea facturii; legăturile nu acoperă creditarea pe valoare |
 | V6.1 | Nota de credit e `Sales.Invoice` cu `IsReversal`; ciorna ei nu se editează, se șterge și se reface | Liniile vin din factura inițială; editarea liberă ar ocoli limita și cota |
 | V6.1 | La storno integral factura inițială devine „Stornată”, avizele se redeschid; avizul intern al facturii cu livrare rămâne închis | Marfa a plecat; restul se rezolvă prin retur |
@@ -258,7 +258,8 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 
 ### V6 Retururi și storno
 
-- [ ] SGR (V6-A11): garanția de ambalaj pe retur și pe nota de credit
+- [x] SGR (V6-A11): garanția de ambalaj pe retur și pe nota de credit (07.12.2026: `RC-SGR` și `FS-RC` de garanție; liniile automate de garanție pe V3–V5 rămân deschise, vezi decizia din RAMAS)
+- [ ] Linia automată de garanție SGR pe aviz, factură și bon (V3–V5), după verificarea tratării categoriei `O` în e-Factura (BR-O-11, „de confirmat”) și a contării cu contabilul
 - [ ] Validarea XML-ului UBL 381 al notei de credit cu validatorul ANAF actual
 - [x] Ecran pentru RC-MAN (07.12.2026: din „Retur nou”, după client, cu dreptul `Sales.Return.WithoutSource`)
 - [x] Test e2e pentru fluxul de retur (`e2e/sales-return-flow.spec.ts`: RC-AV cu nota de credit, RC-MAN cu costul introdus)

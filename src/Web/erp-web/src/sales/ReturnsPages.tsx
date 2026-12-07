@@ -70,6 +70,10 @@ function SourcePicker({ onClose, canManual }: { readonly onClose: () => void; re
           <button type="button" className="btn ghost" title={t('sales.ret.manualHelp')}
             onClick={() => void navigate(`/vanzari/retururi/nou?manual=1&client=${partner.id}&nume=${encodeURIComponent(partner.name)}`)}>{t('sales.ret.manual')}</button>
         )}
+        {partner !== undefined && (
+          <button type="button" className="btn ghost" title={t('sales.ret.depositHelp')}
+            onClick={() => void navigate(`/vanzari/retururi/nou?sgr=1&client=${partner.id}&nume=${encodeURIComponent(partner.name)}`)}>{t('sales.ret.deposit')}</button>
+        )}
       </div>
     </section>
   );
@@ -150,9 +154,11 @@ export function NewReturnPage() {
   const note = useDeliveryNote(noteId);
   const title = t('sales.ret.new');
   const customerId = Number(params.get('client')) || undefined;
-  if (params.get('manual') === '1' && customerId !== undefined) {
-    return <Shell title={t('sales.ret.manual')} crumb={t('sales.ret.manual')} sub={t('sales.ret.manualSub', { customer: params.get('nume') ?? `#${customerId}` })}>
-      <ManualReturnForm partnerId={customerId} /></Shell>;
+  const deposit = params.get('sgr') === '1';
+  if ((params.get('manual') === '1' || deposit) && customerId !== undefined) {
+    const heading = deposit ? t('sales.ret.deposit') : t('sales.ret.manual');
+    return <Shell title={heading} crumb={heading} sub={t('sales.ret.manualSub', { customer: params.get('nume') ?? `#${customerId}` })}>
+      <ManualReturnForm key={deposit ? 'sgr' : 'man'} partnerId={customerId} deposit={deposit} /></Shell>;
   }
   if (noteId === undefined) return <Shell title={title}><p className="banner warn">{t('sales.ret.noSource')}</p></Shell>;
   if (note.data === undefined) return <Shell title={title}><Loading query={note} /></Shell>;
@@ -181,7 +187,7 @@ function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof 
     setShow(true);
     if (reasonId === undefined || errors.none || errors.bad.length > 0) return;
     void run(() => returnsApi.save({
-      id: null, docDate, partnerId: h.partnerId, deliveryNoteId: h.id, reasonId, reasonNote: reasonNote.trim() === '' ? null : reasonNote.trim(),
+      id: null, docDate, partnerId: h.partnerId, deliveryNoteId: h.id, isDeposit: false, reasonId, reasonNote: reasonNote.trim() === '' ? null : reasonNote.trim(),
       customerDocRef: customerDocRef.trim() === '' ? null : customerDocRef.trim(), customerDocDate: null, complaintRef: null, requiresPickup, warehouseId: null, notes: null,
       lines: lines.filter((l) => (drafts[l.id]?.qty ?? '').trim() !== '').map((l) => ({ deliveryNoteLineId: l.id, itemVariantId: null, qty: parseNumber(drafts[l.id]?.qty ?? '') })),
       rowVersion: null,
@@ -242,7 +248,11 @@ interface ManualLine { readonly key: number; readonly variant?: { id: number; la
  * cu articolul stocabil, cantitatea si, optional, costul unitar in lei (gol = costul curent al articolului). Nu se crediteaza pe retur: nota de credit se
  * face pe valoare (decizia V6.1).
  */
-function ManualReturnForm({ partnerId }: { readonly partnerId: number }) {
+/**
+ * Returul fara aviz (RC-MAN: gestiunea de livrare, explicatia scrisa, costul optional) sau returul ambalajelor SGR goale (RC-SGR, V6 3.7: gestiunea de
+ * ambalaje SGR, garantia din lista de preturi a clientului, fara cost introdus; serverul refuza ce trece de ambalajele livrate).
+ */
+function ManualReturnForm({ partnerId, deposit }: { readonly partnerId: number; readonly deposit: boolean }) {
   const navigate = useNavigate();
   const reasons = useReasons(ReasonKind.customerReturn);
   const [docDate, setDocDate] = useState(todayIso());
@@ -261,19 +271,20 @@ function ManualReturnForm({ partnerId }: { readonly partnerId: number }) {
   const update = (key: number, patch: Partial<ManualLine>) => setLines(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const save = () => {
     setShow(true);
-    if (reasonId === undefined || reasonNote.trim() === '' || warehouseId === undefined || filled.length === 0 || filled.some((l) => badQty(l) || badCost(l))) return;
+    if (reasonId === undefined || (!deposit && reasonNote.trim() === '') || warehouseId === undefined || filled.length === 0
+      || filled.some((l) => badQty(l) || badCost(l))) return;
     void run(() => returnsApi.save({
-      id: null, docDate, partnerId, deliveryNoteId: null, reasonId, reasonNote: reasonNote.trim(),
+      id: null, docDate, partnerId, deliveryNoteId: null, reasonId, reasonNote: reasonNote.trim() === '' ? null : reasonNote.trim(), isDeposit: deposit,
       customerDocRef: customerDocRef.trim() === '' ? null : customerDocRef.trim(), customerDocDate: null, complaintRef: null, requiresPickup: false, warehouseId, notes: null,
       lines: filled.map((l) => ({ deliveryNoteLineId: null, itemVariantId: l.variant?.id ?? null, qty: parseNumber(l.qty),
-        ...(l.cost.trim() === '' ? {} : { unitCostRon: parseNumber(l.cost) }) })),
+        ...(deposit || l.cost.trim() === '' ? {} : { unitCostRon: parseNumber(l.cost) }) })),
       rowVersion: null,
     }), (r) => (r.warnings.length > 0 ? `${t('common.saved')} ${r.warnings.join(' ')}` : t('common.saved')), (r) => { markClean(); void navigate(`/vanzari/retururi/${r.id}`); });
   };
   return (
     <>
       <section className="card">
-        <p className="banner info">{t('sales.ret.manualHelp')}</p>
+        <p className="banner info">{deposit ? t('sales.ret.depositHelp') : t('sales.ret.manualHelp')}</p>
         <div className="form-grid">
           <label>{t('sales.doc.docDate')}<DateInput value={docDate} required onChange={setDocDate} aria-label={t('sales.doc.docDate')} /></label>
           <label>{t('sales.ret.reason')} *
@@ -283,20 +294,20 @@ function ManualReturnForm({ partnerId }: { readonly partnerId: number }) {
             </select>
             {show && reasonId === undefined && <span className="field-error" role="alert">{t('common.required')}</span>}
           </label>
-          <label>{t('sales.ret.warehouse')} *
+          <label>{deposit ? t('sales.ret.depositWarehouse') : t('sales.ret.warehouse')} *
             <WarehouseSelect value={warehouseId} allowAll={false} onChange={setWarehouseId} />
             {show && warehouseId === undefined && <span className="field-error" role="alert">{t('common.required')}</span>}
           </label>
           <label>{t('sales.ret.customerDocRef')}<input className="cell-input" value={customerDocRef} maxLength={50} onChange={(e) => setCustomerDocRef(e.target.value)} /></label>
         </div>
-        <label className="stacked">{t('sales.ret.reasonNote')} *<textarea className="cell-input" rows={2} maxLength={500} value={reasonNote} onChange={(e) => setReasonNote(e.target.value)} /></label>
-        {show && reasonNote.trim() === '' && <span className="field-error" role="alert">{t('sales.ret.err.manualReason')}</span>}
+        <label className="stacked">{t('sales.ret.reasonNote')}{deposit ? '' : ' *'}<textarea className="cell-input" rows={2} maxLength={500} value={reasonNote} onChange={(e) => setReasonNote(e.target.value)} /></label>
+        {show && !deposit && reasonNote.trim() === '' && <span className="field-error" role="alert">{t('sales.ret.err.manualReason')}</span>}
       </section>
       <section className="card">
         <h2>{t('sales.doc.lines')}</h2>
         <table className="simple">
           <thead><tr><th scope="col">#</th><th scope="col">{t('sales.doc.col.item')}</th><th scope="col" className="num">{t('sales.ret.col.qty')}</th>
-            <th scope="col" className="num">{t('sales.ret.col.unitCost')}</th><th scope="col" /></tr></thead>
+            {!deposit && <th scope="col" className="num">{t('sales.ret.col.unitCost')}</th>}<th scope="col" /></tr></thead>
           <tbody>{lines.map((l, i) => (
             <tr key={l.key}>
               <td>{i + 1}</td>
@@ -306,10 +317,12 @@ function ManualReturnForm({ partnerId }: { readonly partnerId: number }) {
                   aria-invalid={show && l.variant !== undefined && badQty(l)} onChange={(e) => update(l.key, { qty: e.target.value })} />
                 {show && l.variant !== undefined && badQty(l) && <span className="field-error" role="alert">{t('sales.ret.err.positive')}</span>}
               </td>
-              <td className="num">
-                <input className="cell-input num" inputMode="decimal" value={l.cost} placeholder={t('sales.ret.currentCost')} aria-label={`${t('sales.ret.col.unitCost')} ${i + 1}`}
-                  aria-invalid={show && badCost(l)} onChange={(e) => update(l.key, { cost: e.target.value })} />
-              </td>
+              {!deposit && (
+                <td className="num">
+                  <input className="cell-input num" inputMode="decimal" value={l.cost} placeholder={t('sales.ret.currentCost')} aria-label={`${t('sales.ret.col.unitCost')} ${i + 1}`}
+                    aria-invalid={show && badCost(l)} onChange={(e) => update(l.key, { cost: e.target.value })} />
+                </td>
+              )}
               <td className="num">{lines.length > 1 && (
                 <button type="button" className="btn ghost" aria-label={t('common.remove')} onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>×</button>)}</td>
             </tr>
@@ -377,7 +390,7 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
       <section className="card">
         <dl className="facts">
           <dt>{t('sales.ret.col.note')}</dt>
-          <dd>{h.deliveryNoteId == null ? t('sales.ret.withoutSource') : <><Link to={`/vanzari/avize/${h.deliveryNoteId}`}>{h.deliveryNoteNumber ?? `#${h.deliveryNoteId}`}</Link> · {dateText(h.deliveryNoteDate)}</>}</dd>
+          <dd>{h.deliveryNoteId == null ? (h.isDeposit ? t('sales.ret.depositSource') : t('sales.ret.withoutSource')) : <><Link to={`/vanzari/avize/${h.deliveryNoteId}`}>{h.deliveryNoteNumber ?? `#${h.deliveryNoteId}`}</Link> · {dateText(h.deliveryNoteDate)}</>}</dd>
           <dt>{t('sales.doc.docDate')}</dt><dd>{dateText(h.docDate)} · {h.createdByName}</dd>
           <dt>{t('sales.ret.reason')}</dt><dd>{h.reasonCode} · {h.reasonName}{h.reasonNote != null && <span className="muted small"> · {h.reasonNote}</span>}</dd>
           <dt>{t('sales.ret.customerDocRef')}</dt><dd>{h.customerDocRef ?? '—'}</dd>

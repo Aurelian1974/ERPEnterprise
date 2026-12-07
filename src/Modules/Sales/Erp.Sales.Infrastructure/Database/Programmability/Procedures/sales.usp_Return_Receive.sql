@@ -12,7 +12,8 @@ BEGIN
     -- primita pe linie (@Lines: LineId, QtyReceived; lipsa = cea anuntata) nu trece de cea anuntata (52701), iar loturile primite (@Lots: Id, QtyBase) o
     -- acopera exact (52705). Autorizarea expirata opreste receptia (52706). Partea acoperita din restul nefacturat al avizului (V6 regula 6: intai partea
     -- nefacturata) devine UninvoicedQty si scade restul de facturat; restul primit e cantitatea de creditat. Avizul ramas fara rest de facturat trece in
-    -- Inchis. Doar returul in ciorna sau autorizat (52710). Lipsa (52020); versiune diferita (52017). Intoarce versiunea si liniile.
+    -- Inchis. Returul de ambalaje SGR (Return.Deposit) nu are aviz: tot ce s-a primit se crediteaza (garantia, V6 3.7). Doar returul in ciorna sau
+    -- autorizat (52710). Lipsa (52020); versiune diferita (52017). Intoarce versiunea si liniile.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
@@ -85,6 +86,10 @@ BEGIN
                                             AND k.State = 2), 0)
                                 - ISNULL((SELECT SUM(rl.UninvoicedQty) FROM sales.CustomerReturnLine AS rl WHERE rl.DeliveryNoteLineId = l.Id), 0) > 0);
     END;
+
+    IF @NoteId IS NULL AND EXISTS (SELECT 1 FROM sales.CustomerReturn AS r JOIN core.TransactionType AS tt ON tt.Id = r.TransactionTypeId
+                                   WHERE r.Id = @Id AND tt.Behavior = 'Return.Deposit')
+        UPDATE sales.CustomerReturnLine SET CreditQty = QtyReceived WHERE ReturnId = @Id;
 
     UPDATE sales.CustomerReturn SET [Status] = 3, ReceivedAt = SYSUTCDATETIME(), ReceivedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @Id;

@@ -18921,6 +18921,8 @@ export interface components {
             createdByName: string;
             /** Format: byte */
             rowVersion: string;
+            /** @default false */
+            isDeposit: boolean;
         };
         CustomerReturnLineDto: {
             /** Format: int64 */
@@ -33368,6 +33370,8 @@ export interface components {
             lines: components["schemas"]["ReturnLineInput"][];
             /** Format: byte */
             rowVersion: null | string;
+            /** @default false */
+            isDeposit: boolean;
         };
         SaveReturnPolicy: {
             /** Format: int32 */

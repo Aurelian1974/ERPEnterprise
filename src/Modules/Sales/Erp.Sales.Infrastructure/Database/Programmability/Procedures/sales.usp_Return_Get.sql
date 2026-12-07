@@ -19,7 +19,7 @@ BEGIN
            r.TargetWarehouseId, r.DepotId, r.ReasonId, rc.Code AS ReasonCode, rc.Name AS ReasonName, r.ReasonNote, r.ComplaintRef, r.RequiresPickup,
            r.ReturnPolicyId, r.PolicyOverride, r.CurrencyCode, r.QualityCheck, r.[Status], r.ApprovedAt, r.ApprovalValidUntil, r.ReceivedAt, r.VerifiedAt,
            r.ClosedAt, r.CreditNoteId, c.Number AS CreditNoteNumber, c.[Status] AS CreditNoteStatus, r.CostAmountRon, r.Notes, r.CreatedAt, r.CreatedBy,
-           u.DisplayName AS CreatedByName, r.RowVersion
+           u.DisplayName AS CreatedByName, r.RowVersion, CAST(CASE WHEN tt.Behavior = 'Return.Deposit' THEN 1 ELSE 0 END AS bit) AS IsDeposit
     FROM sales.CustomerReturn AS r
     JOIN core.TransactionType AS tt ON tt.Id = r.TransactionTypeId
     JOIN core.Partner AS pa ON pa.Id = r.PartnerId

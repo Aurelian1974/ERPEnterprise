@@ -40,7 +40,7 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
             h.WarehouseId, h.TargetWarehouseId, h.DepotId, h.ReasonId, h.ReasonCode, h.ReasonName, h.ReasonNote, h.ComplaintRef, h.RequiresPickup, h.ReturnPolicyId,
             h.PolicyOverride, h.CurrencyCode.Trim(), h.QualityCheck, (CustomerReturnStatus)h.Status, h.ApprovedAt, OfN(h.ApprovalValidUntil), h.ReceivedAt,
             h.VerifiedAt, h.ClosedAt, h.CreditNoteId, h.CreditNoteNumber, (SalesInvoiceStatus?)h.CreditNoteStatus, h.CostAmountRon, h.Notes, h.CreatedAt,
-            h.CreatedBy, h.CreatedByName, h.RowVersion);
+            h.CreatedBy, h.CreatedByName, h.RowVersion, h.IsDeposit);
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new CustomerReturnLineDto(l.Id, l.LineNo, l.DeliveryNoteLineId,
             l.ItemVariantId, l.VariantCode, l.VariantName, l.IsStockable, l.UomId, l.UomCode, l.QtyAnnounced, l.QtyReceived, l.ReasonId,
             (ReturnDisposition)l.Disposition, l.DispositionQty, l.DispositionByName, l.DispositionAt, l.DispositionNote, l.CreditQty, l.UninvoicedQty, l.UnitPrice,
@@ -178,7 +178,7 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
         string? ComplaintRef, bool RequiresPickup, int? ReturnPolicyId, bool PolicyOverride, string CurrencyCode, bool QualityCheck, byte Status,
         DateTime? ApprovedAt, DateTime? ApprovalValidUntil, DateTime? ReceivedAt, DateTime? VerifiedAt, DateTime? ClosedAt, long? CreditNoteId,
         string? CreditNoteNumber, byte? CreditNoteStatus, decimal CostAmountRon, string? Notes, DateTime CreatedAt, int CreatedBy, string CreatedByName,
-        byte[] RowVersion);
+        byte[] RowVersion, bool IsDeposit);
 
     private sealed record LineRow(long Id, short LineNo, long? DeliveryNoteLineId, int ItemVariantId, string VariantCode, string VariantName, bool IsStockable,
         int UomId, string UomCode, decimal QtyAnnounced, decimal QtyReceived, int? ReasonId, byte Disposition, decimal? DispositionQty,

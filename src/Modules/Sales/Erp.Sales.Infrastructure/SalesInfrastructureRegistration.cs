@@ -321,6 +321,7 @@ public sealed class SalesSqlErrors : ISqlErrorMap
         [52725] = (ErpErrorKind.Validation, "SALES_CREDIT_REFERENCE_MISSING"),
         [52730] = (ErpErrorKind.Conflict, "SALES_REBATE_PERIOD_OPEN"),
         [52731] = (ErpErrorKind.Conflict, "SALES_REBATE_ALREADY_SETTLED"),
+        [52740] = (ErpErrorKind.Conflict, "SALES_SGR_OVER_DELIVERED"),
         [52800] = (ErpErrorKind.Conflict, "SALES_FACT_ALREADY_WRITTEN"),
         [52801] = (ErpErrorKind.Conflict, "SALES_FACT_PERIOD_FINAL"),
         [52802] = (ErpErrorKind.Forbidden, "SALES_REASSIGN_RIGHT"),

@@ -58,9 +58,12 @@ public static class ReturnPolicyRules
 }
 
 internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNoteStore notes, ITransactionTypeService transactions, IWarehouseLookup warehouses,
-    ICustomerTermsProvider terms, Quotes.IQuoteStore quotes, INumberSeriesService numbers, IDocumentLinkService links, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    ICustomerTermsProvider terms, Quotes.IQuoteStore quotes, INumberSeriesService numbers, IDocumentLinkService links, ICurrentContext context, IAuditScope audit, TimeProvider time,
+    IPriceEngine prices)
     : ICommandHandler<SaveReturn, SalesDocumentSaved>
 {
+    private const byte DepositPackagingPurpose = (byte)WarehousePurpose.DepositPackaging;
+
     public async Task<SalesDocumentSaved> Handle(SaveReturn request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
@@ -74,7 +77,13 @@ internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNot
         }
 
         var noteId = existing?.Header.DeliveryNoteId ?? request.DeliveryNoteId;
-        var behavior = noteId is null ? ReturnErrors.ManualBehavior : ReturnErrors.FromDeliveryNoteBehavior;
+        var deposit = existing?.Header.IsDeposit ?? request.IsDeposit;
+        if (deposit && noteId is not null)
+        {
+            throw SalesErrors.InvalidReference("Returul de ambalaje SGR nu are aviz sursă.");
+        }
+
+        var behavior = deposit ? ReturnErrors.DepositBehavior : noteId is null ? ReturnErrors.ManualBehavior : ReturnErrors.FromDeliveryNoteBehavior;
         var transaction = (await transactions.ListForUserAsync(companyId, SalesDocumentTypes.CustomerReturn, cancellationToken).ConfigureAwait(false))
             .FirstOrDefault(t => t.Behavior == behavior)
             ?? throw SalesErrors.InvalidReference("Nu aveți o tranzacție activă de retur de acest fel.");
@@ -185,6 +194,51 @@ internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNot
 
             (targetWarehouseId, depotId, deliveryPointId, currency) = (h.WarehouseId, h.DepotId, h.DeliveryPointId, h.CurrencyCode.Trim());
         }
+        else if (deposit)
+        {
+            // Ambalajele SGR goale (V6 3.7): garantia e pretul de lista al ambalajului pe lista clientului, fara TVA; ambalajele intra in gestiunea de ambalaje
+            // SGR aleasa (S1, destinatia 3). Limita fata de ambalajele livrate (52740) o verifica sales.usp_Return_Save, in aceeasi tranzactie.
+            var packaging = await warehouses.GetAsync(request.WarehouseId ?? 0, cancellationToken).ConfigureAwait(false);
+            if (packaging is null || packaging.CompanyId != companyId || !packaging.IsActive || packaging.Purpose != DepositPackagingPurpose)
+            {
+                throw SalesErrors.InvalidReference("Ambalajele SGR intră într-o gestiune activă de ambalaje SGR a firmei.");
+            }
+
+            var data = await quotes.LoadLineDataAsync(companyId, request.PartnerId, request.DocDate,
+                [.. request.Lines.Where(l => l.ItemVariantId is not null).Select(l => (l.ItemVariantId!.Value, (int?)null)).Distinct()], cancellationToken)
+                .ConfigureAwait(false);
+            var items = data.Items.ToDictionary(i => i.ItemVariantId);
+            var listId = await prices.ResolvePriceListAsync(companyId, request.PartnerId, "RON", cancellationToken).ConfigureAwait(false)
+                ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_LIST_MISSING", "Clientul nu are o listă de prețuri în lei pentru garanția SGR.");
+            var priced = (await prices.PriceAsync(new PriceRequest(companyId, request.PartnerId, null, SalesDocumentType.CustomerReturn, 0, listId, request.DocDate,
+                "RON", null, null, context.UserId, null, [],
+                [.. request.Lines.Select((l, i) => new PriceRequestLine(i + 1, l.ItemVariantId ?? 0, null, l.Qty, packaging.Id, request.DocDate, null, null, []))]),
+                cancellationToken).ConfigureAwait(false)).Lines.ToDictionary(l => l.LineKey);
+            foreach (var input in request.Lines)
+            {
+                if (input.ItemVariantId is not { } variantId || !items.TryGetValue(variantId, out var item) || !item.IsStockable)
+                {
+                    throw SalesErrors.InvalidReference("Linia returului SGR are un ambalaj cu garanție al firmei.");
+                }
+
+                if (item.VatPercent != 0m)
+                {
+                    throw SalesErrors.InvalidReference($"Ambalajul {item.VariantCode} are TVA {item.VatPercent:0.##} %; garanția SGR e fără TVA (categoria O).");
+                }
+
+                var lineNo = (short)(lines.Count + 1);
+                var price = priced.TryGetValue(lineNo, out var p) ? p.ListPrice : null;
+                if (price is not { } unitPrice || unitPrice <= 0m)
+                {
+                    throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_MISSING", $"Ambalajul {item.VariantCode} nu are garanția în lista de prețuri a clientului.");
+                }
+
+                lines.Add(new ReturnLineSave(lineNo, null, variantId, item.UomId, input.Qty, input.ReasonId, unitPrice, 0m, item.VatRateId, item.VatPercent, null));
+                lots.Add(new ReturnLotSave(lineNo, null, null, null, input.Qty, null));
+            }
+
+            (targetWarehouseId, depotId, deliveryPointId, currency) = (packaging.Id, null, null, "RON");
+        }
         else
         {
             // Returul fara sursa (V6 regula 2): drept separat si motiv scris; se crediteaza separat, pe valoare.
@@ -228,7 +282,7 @@ internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNot
             throw SalesErrors.InvalidReference("Gestiunea în care revine marfa nu există în firmă sau este inactivă.");
         }
 
-        if (target.ReturnWarehouseId is not { } returnWarehouseId)
+        if ((deposit ? target.Id : target.ReturnWarehouseId) is not { } returnWarehouseId)
         {
             throw new ErpException(ErpErrorKind.Conflict, "SALES_RET_WAREHOUSE_MISSING",
                 $"Gestiunea {target.Code} nu are o gestiune de retur asociată; alegeți-o în fișa gestiunii (Stocuri).");
@@ -377,7 +431,7 @@ public sealed class ReturnProcessing(ICustomerReturnStore store, IDeliveryNoteSt
             var line = lines[d.LineId];
             foreach (var lot in detail.Lots.Where(t => t.LineId == line.Id && t.QtyBase > 0m))
             {
-                if (d.Disposition == ReturnDisposition.Restock && h.TargetWarehouseId is { } target)
+                if (d.Disposition == ReturnDisposition.Restock && h.TargetWarehouseId is { } target && target != h.WarehouseId)
                 {
                     requests.Add(new StockMovementRequest(lot.Id, 1, "TRANSFER_OUT", null, h.WarehouseId, line.ItemVariantId, -lot.QtyBase, null, lot.LotId, null,
                         null, lot.SerialId, null, null, null));

@@ -74,6 +74,11 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
             throw new ErpException(ErpErrorKind.Conflict, "SALES_CREDIT_OVER_INVOICED", $"Returul {h.Number} are deja nota de credit {h.CreditNoteNumber ?? "în ciornă"}.");
         }
 
+        if (h.IsDeposit)
+        {
+            return await DepositAsync(detail, docDate, ct).ConfigureAwait(false);
+        }
+
         var toCredit = detail.Lines.Where(l => l.CreditQty > 0m && l.DeliveryNoteLineId is not null).ToList();
         if (toCredit.Count == 0)
         {
@@ -116,6 +121,46 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
         await returns.SetCreditAsync(companyId, returnId, written.Id, false, context.UserId, ct).ConfigureAwait(false);
         return written;
     }
+
+    /// <summary>
+    /// Nota garantiei SGR (V6 3.7 pasul 2, CreditKind 7): pe returul de ambalaje primit, cate o linie negativa pe ambalaj, cantitatea primita × garantia
+    /// din retur, fara TVA (categoria O, motivul de scutire implicit al categoriei), in lei; referinta notei e returul, nu o factura.
+    /// </summary>
+    private async Task<InvoiceWritten> DepositAsync(CustomerReturnDetail detail, DateOnly? docDate, CancellationToken ct)
+    {
+        var h = detail.Header;
+        var date = docDate ?? SalesDays.Today(time);
+        var ctx = await invoices.GetContextAsync(context.CompanyId, h.PartnerId, date, [], null, ct).ConfigureAwait(false);
+        var rates = ctx.VatRates.ToDictionary(r => r.Id);
+        var exemption = ctx.Exemptions.Where(e => e.Category == DepositVatCategory).OrderByDescending(e => e.IsDefault).FirstOrDefault();
+        var lines = new List<CreditLineDraft>();
+        foreach (var line in detail.Lines.Where(l => l.CreditQty > 0m))
+        {
+            if (!rates.TryGetValue(line.VatRateId, out var rate) || rate.Category != DepositVatCategory)
+            {
+                throw SalesErrors.InvalidReference($"Garanția ambalajului {line.VariantCode} se creditează fără TVA, în categoria O; schimbați cota ambalajului.");
+            }
+
+            var net = InvoiceCalculator.Money(line.CreditQty * line.UnitPrice);
+            lines.Add(new CreditLineDraft(SalesInvoiceLineSource.ReturnLine, null, null, line.Id, line.ItemVariantId, null, line.UomId, -line.CreditQty,
+                -line.CreditQty, line.UnitPrice, line.UnitPrice, 0m, line.VatRateId, 0m, DepositVatCategory, exemption?.Id, -net, 1m, line.UnitCostRon,
+                line.UnitCostRon is { } unit ? -InvoiceCalculator.Money(unit * line.CreditQty) : null, null, null));
+        }
+
+        if (lines.Count == 0)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "SALES_CREDIT_REFERENCE_MISSING", "Returul SGR nu are ambalaje primite de creditat.");
+        }
+
+        var transaction = await TransactionAsync(CreditErrors.FromReturnBehavior, ct).ConfigureAwait(false);
+        var header = new CreditHeader(h.PartnerId, null, h.DeliveryPointId, "RON", 1m, null, false, ctx.DefaultPaymentMethodId, null, null, null);
+        var written = await ComposeAsync(transaction.Id, SalesCreditKind.Deposit, header, lines, h.ReasonId, h.ReasonNote, date, null, h.Id, null, null, ctx, ct)
+            .ConfigureAwait(false);
+        await returns.SetCreditAsync(context.CompanyId, h.Id, written.Id, false, context.UserId, ct).ConfigureAwait(false);
+        return written;
+    }
+
+    private const string DepositVatCategory = "O";
 
     public async Task<InvoiceWritten> PriceDifferenceAsync(CreatePriceDifferenceCredit request, CancellationToken ct)
     {

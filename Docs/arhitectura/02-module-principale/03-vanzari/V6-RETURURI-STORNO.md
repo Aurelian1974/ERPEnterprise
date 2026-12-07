@@ -221,6 +221,8 @@ Clientul HoReCa sau magazinul returnează ambalajele goale distribuitorului:
 1. **Returul `RC-SGR`** are cantitatea de ambalaje pe tip (PET, metal, sticlă). Nu are aviz sursă, ci se verifică față de ambalajele livrate clientului în ultimele `SgrReturnLookbackDays`. Ambalajele intră într-o gestiune de ambalaje SGR (S1), predate apoi administratorului sistemului.
 2. **Nota de credit `FS-RC`** are liniile de garanție negative, tot în categoria `O`.
 
+**Implementare (07.12.2026):** `SaveReturn` cu `IsDeposit` (comportamentul `Return.Deposit`); garanția = prețul de listă al ambalajului pe lista clientului; ambalajele livrate = liniile avizelor validate ale articolelor cu acel `DepositItemId` (un ambalaj pe unitatea de bază), minus marfa plină returnată din aviz; verificarea `52740` în `sales.usp_Return_Save`, serializată pe client. Recepția creditează tot ce s-a primit; nota (CreditKind 7) are returul ca referință (`usp_Credit_Check`). Linia automată de garanție pe V3–V5 nu e încă implementată.
+
 **Notă:** pentru simplitate, exemplele numerice din V2–V5 nu au afișat liniile de garanție SGR. În produs, ele apar automat pe documentele cu articole SGR și nu modifică valorile cu TVA ale exemplelor.
 
 ### 3.8 Setările V6 (completare la `SalesSettings`, V1 §3.9)

@@ -70,12 +70,35 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         return (list.Id, variant);
     }
 
+    /// <summary>
+    /// Ambalajul SGR (articol de tip 7, cota O0, garantia in lista) si o bautura care il poarta (Item.DepositItemId), in aceeasi lista de preturi.
+    /// </summary>
+    private async Task<(int ListId, int Variant, int DepositVariant)> DepositCatalog(decimal price, decimal deposit)
+    {
+        var c = await Catalog(price);
+        var code = Unique("SGR");
+        var depositVariant = await Query<int>("""
+            DECLARE @Base int, @Set int;
+            SELECT TOP (1) @Set = l.UomSetId, @Base = l.UomId FROM core.UomSetLine AS l WHERE l.IsBase = 1 ORDER BY l.UomSetId;
+            INSERT INTO core.Item (Code, Name, ItemType, UomSetId, BaseUomId, DefaultVatRateId, IsStockable, CreatedBy)
+            VALUES (@Code, N'Garanție SGR PET ' + @Code, 7, @Set, @Base, (SELECT TOP (1) Id FROM core.VatRate WHERE Code = N'O0' ORDER BY ValidFrom DESC), 1, 1);
+            DECLARE @ItemId int = SCOPE_IDENTITY();
+            INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@ItemId, @Base, 1);
+            UPDATE core.Item SET DepositItemId = @ItemId WHERE Id = (SELECT ItemId FROM core.ItemVariant WHERE Id = @Variant);
+            INSERT INTO core.ItemVariant (ItemId, Code, Name, CreatedBy) VALUES (@ItemId, @Code, N'Garanție SGR PET', 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = code, c.Variant });
+        await Send(new SavePriceListLine(null, c.ListId, depositVariant, null, 0m, deposit, null, Today, null, false, null, null));
+        return (c.ListId, c.Variant, depositVariant);
+    }
+
     /// <summary>Un aviz validat de qty bucati la pretul dat, din gestiunea cu gestiune de retur; costul iesirii = cost.</summary>
-    private async Task<(SalesDeliveryNoteDetail Note, int Partner, int ReturnWarehouse, int Variant)> Delivered(decimal qty, decimal price, decimal cost)
+    private async Task<(SalesDeliveryNoteDetail Note, int Partner, int ReturnWarehouse, int Variant)> Delivered(decimal qty, decimal price, decimal cost,
+        (int ListId, int Variant)? catalog = null)
     {
         var partner = await Database.CreatePartner("Market Retur SRL");
         var (warehouse, returns) = FakeWarehouseLookup.AddWithReturn(Database.CompanyId);
-        var c = await Catalog(price);
+        var c = catalog ?? await Catalog(price);
         FakeStockLedger.Costs[c.Variant] = cost;
         var saved = await Send(new SaveSalesOrder(Id: null, TransactionTypeId: null, DocDate: Today, PartnerId: partner, DeliveryPointId: null, SalesAgentId: null,
             SalesChannelId: null, CustomerOrderRef: Unique("PO-"), CustomerOrderDate: Today, CurrencyCode: "RON", PriceListId: c.ListId, PaymentTermDays: null,
@@ -183,6 +206,47 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         // Ce s-a creditat nu se mai crediteaza: storno integral al facturii e refuzat de limita liniei.
         Assert.Equal("SALES_CREDIT_OVER_INVOICED", await Error(() => Send(new CreateInvoiceReversal(invoice.Header.Id, 0, null,
             [new CreditLineInput(invoice.Lines[0].Id, 100m)]) with { ReasonId = credit.Header.ReasonId ?? 0 })));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V6-A11")]
+    public async Task An_sgr_packaging_return_credits_the_deposit_without_vat_and_is_refused_over_the_packages_delivered()
+    {
+        await Ensure();
+        var c = await DepositCatalog(2.90m, 0.50m);
+        var (note, partner, _, _) = await Delivered(500m, 2.90m, 1.94m, (c.ListId, c.Variant));
+        await Query<int>("UPDATE sales.PriceList SET PartnerId = @P WHERE Id = @L; SELECT 1;", new { P = partner, L = c.ListId });
+        FakeStockLedger.Costs[c.DepositVariant] = 0.10m;
+        var packaging = FakeWarehouseLookup.AddPackaging(Database.CompanyId);
+        var reason = await Reason("DETERIORAT");
+        Task<SalesDocumentSaved> Sgr(decimal qty, int warehouse) => Send(new SaveReturn(null, Today, partner, null, reason, null, null, null, null, false,
+            warehouse, null, [new ReturnLineInput(null, c.DepositVariant, qty)], null, IsDeposit: true));
+
+        // Ambalajele intra doar intr-o gestiune de ambalaje SGR; peste cele 500 livrate clientului in fereastra e refuzat (52740).
+        Assert.Equal("SALES_INVALID_REFERENCE", await Error(() => Sgr(480m, note.Header.WarehouseId)));
+        Assert.Equal("SALES_SGR_OVER_DELIVERED", await Error(() => Sgr(501m, packaging)));
+
+        var saved = await Sgr(480m, packaging);
+        var draft = await Send(new GetReturn(saved.Id));
+        Assert.Equal((true, packaging, (long?)null, 0.50m), (draft.Header.IsDeposit, draft.Header.WarehouseId, draft.Header.DeliveryNoteId, draft.Lines[0].UnitPrice));
+
+        // Ce s-a anuntat deja tine locul: inca 21 ar trece de cele 500 livrate.
+        Assert.Equal("SALES_SGR_OVER_DELIVERED", await Error(() => Sgr(21m, packaging)));
+
+        var received = await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
+        var detail = await Send(new GetReturn(saved.Id));
+        Assert.Equal((480m, 480m), (detail.Lines[0].QtyReceived, detail.Lines[0].CreditQty));
+        var decided = await Send(new RecordReturnDisposition(saved.Id, [new ReturnDispositionInput(detail.Lines[0].Id, ReturnDisposition.Restock)],
+            received.RowVersion));
+        Assert.DoesNotContain(FakeStockLedger.Log, p => p.SourceDocumentType == ReturnProcessing.DecisionDocumentType && p.SourceDocumentId == saved.Id);
+
+        // FS-RC de garantie: 480 × 0,50 = −240,00 lei, categoria O, fara TVA, cu returul ca referinta.
+        var credit = await Send(new GetInvoice(decided.CreditNoteId!.Value));
+        Assert.Equal((SalesCreditKind.Deposit, -240.00m, 0m, -240.00m, saved.Id), (credit.Header.CreditKind, credit.Header.NetAmount, credit.Header.VatAmount,
+            credit.Header.TotalAmount, credit.Header.CustomerReturnId));
+        var line = Assert.Single(credit.Lines);
+        Assert.Equal(("O", 0m, -480m, 0.50m), (line.VatCategoryCode, line.VatPercent, line.QtyBase, line.UnitPrice));
+        Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new ValidateInvoice(credit.Header.Id, credit.Header.RowVersion))).Status);
     }
 
     [Fact]

@@ -91048,6 +91048,10 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "isDeposit": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -143944,6 +143948,10 @@
               "string"
             ],
             "format": "byte"
+          },
+          "isDeposit": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
