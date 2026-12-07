@@ -36,7 +36,7 @@ BEGIN
     IF @MinutesFileId IS NULL
         THROW 54663, N'Atașați procesul-verbal de inventariere semnat înainte de finalizare.', 1;
 
-    SELECT c.Id, c.Number, c.WarehouseId, w.Kind AS WarehouseKind, c.DepotId, CAST(c.ReferenceAt AS date) AS ReferenceDate, c.CountType, c.HandoverId
+    SELECT c.Id, c.Number, c.WarehouseId, w.Kind AS WarehouseKind, c.DepotId, CAST(CAST(c.ReferenceAt AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'E. Europe Standard Time' AS date) AS ReferenceDate, c.CountType, c.HandoverId
     FROM inv.InventoryCount AS c JOIN inv.Warehouse AS w ON w.Id = c.WarehouseId
     WHERE c.Id = @Id;
 

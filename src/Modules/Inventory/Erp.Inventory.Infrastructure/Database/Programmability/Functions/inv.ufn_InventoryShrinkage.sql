@@ -7,8 +7,8 @@ RETURN
     -- data de referinta: 1 iesirile cantitative (fara minusurile de inventar si iesirile corectiilor de lot), 2 stocul mediu (media soldului de
     -- la inceputul si de la sfarsitul perioadei). Admis = procent × baza; aplicat = perisabilitatea stabilita pe diferentele articolului.
     WITH c AS (
-        SELECT c.Id, c.WarehouseId, w.Kind AS WarehouseKind, w.CompanyId, CAST(c.ReferenceAt AS date) AS RefDate,
-            (SELECT CAST(MAX(p.ReferenceAt) AS date) FROM inv.InventoryCount AS p
+        SELECT c.Id, c.WarehouseId, w.Kind AS WarehouseKind, w.CompanyId, CAST(CAST(c.ReferenceAt AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'E. Europe Standard Time' AS date) AS RefDate,
+            (SELECT CAST(CAST(MAX(p.ReferenceAt) AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'E. Europe Standard Time' AS date) FROM inv.InventoryCount AS p
              WHERE p.WarehouseId = c.WarehouseId AND p.Status = 5 AND p.Id <> c.Id AND p.ReferenceAt < c.ReferenceAt
                AND (c.PreviousCountId IS NULL OR p.Id = c.PreviousCountId)) AS FromDate
         FROM inv.InventoryCount AS c

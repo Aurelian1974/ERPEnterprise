@@ -15,7 +15,8 @@ namespace Erp.Purchasing.Tests.Sql;
 [Trait("Category", "Integration")]
 public sealed class PurchaseOrderLifecycleIntegrationTests(PurchasingDatabase database) : PurchasingTestBase(database), IClassFixture<PurchasingDatabase>, IAsyncLifetime
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Now);
+    // Ziua din Romania, ca aplicatia (OrderDays): pe runner-ul CI (UTC), DateTime.Now ramane in urma intre 22:00 si 24:00 UTC.
+    private static readonly DateOnly Today = OrderDays.Today(TimeProvider.System);
 
     public async ValueTask InitializeAsync()
     {

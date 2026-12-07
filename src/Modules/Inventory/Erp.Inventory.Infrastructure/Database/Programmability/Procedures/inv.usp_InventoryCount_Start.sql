@@ -31,7 +31,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM inv.Warehouse WITH (UPDLOCK, ROWLOCK) WHERE Id = @WarehouseId AND IsActive = 1 AND Kind <> 3)
         THROW 54652, N'Inventarul se face pe o gestiune activă a firmei, nu pe tranzit.', 1;
 
-    DECLARE @Today date = CAST(SYSDATETIME() AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
     IF NOT EXISTS (SELECT 1 FROM inv.InventoryCommissionMember WHERE InventoryCountId = @Id AND Role = 1)
        OR NOT EXISTS (SELECT 1 FROM inv.InventoryCommissionMember WHERE InventoryCountId = @Id AND Role = 2)
         THROW 54659, N'Comisia are un președinte și cel puțin un membru.', 1;

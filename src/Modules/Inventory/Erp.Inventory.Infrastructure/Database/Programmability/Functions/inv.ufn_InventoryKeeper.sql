@@ -12,6 +12,6 @@ RETURN
         UNION ALL
         SELECT k.EmployeeId, 1
         FROM inv.InventoryCount AS c JOIN inv.WarehouseKeeper AS k ON k.WarehouseId = c.WarehouseId AND k.Role = 1
-        WHERE c.Id = @InventoryCountId AND k.ValidFrom <= CAST(c.ReferenceAt AS date) AND (k.ValidTo IS NULL OR k.ValidTo >= CAST(c.ReferenceAt AS date))
+        WHERE c.Id = @InventoryCountId AND k.ValidFrom <= CAST(CAST(c.ReferenceAt AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'E. Europe Standard Time' AS date) AND (k.ValidTo IS NULL OR k.ValidTo >= CAST(CAST(c.ReferenceAt AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'E. Europe Standard Time' AS date))
     ) AS x
     ORDER BY x.Priority;

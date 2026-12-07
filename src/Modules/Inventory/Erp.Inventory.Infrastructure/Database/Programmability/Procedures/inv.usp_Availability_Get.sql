@@ -13,7 +13,7 @@ BEGIN
         Unavailable decimal(19,6), Waiting decimal(19,6), InTransitIn decimal(19,6));
     DECLARE @Variants inv.IdList;
     INSERT INTO @Variants (Id) VALUES (@ItemVariantId);
-    DECLARE @Today date = CAST(SYSDATETIME() AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
     INSERT INTO #Availability
     EXEC inv.usp_Stock_Availability @CompanyId = @CompanyId, @DepotId = @DepotId, @WarehouseId = NULL, @Variants = @Variants, @OnDate = @Today;
 

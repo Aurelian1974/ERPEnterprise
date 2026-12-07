@@ -17,7 +17,7 @@ BEGIN
     SET XACT_ABORT ON;
 
     DECLARE @Status tinyint, @RefDate date;
-    SELECT @Status = Status, @RefDate = CAST(ReferenceAt AS date)
+    SELECT @Status = Status, @RefDate = CAST(CAST(ReferenceAt AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'E. Europe Standard Time' AS date)
     FROM inv.InventoryCount WITH (UPDLOCK, ROWLOCK) WHERE Id = @InventoryCountId AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 54018, N'Inventarul nu există în firma curentă.', 1;

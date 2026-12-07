@@ -17,7 +17,7 @@ BEGIN
     FROM inv.InventoryCount AS c
     JOIN inv.Warehouse AS w ON w.Id = c.WarehouseId
     JOIN inv.InventoryDifference AS d ON d.InventoryCountId = c.Id AND d.IsForeignSerial = 0
-    WHERE c.CompanyId = @CompanyId AND c.Status = 5 AND CAST(c.ReferenceAt AS date) BETWEEN @From AND @To
+    WHERE c.CompanyId = @CompanyId AND c.Status = 5 AND CAST(CAST(c.ReferenceAt AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'E. Europe Standard Time' AS date) BETWEEN @From AND @To
       AND (@WarehouseId IS NULL OR c.WarehouseId = @WarehouseId)
     GROUP BY w.Id, w.Code, w.DimensionValueId, DATEFROMPARTS(YEAR(c.ReferenceAt), MONTH(c.ReferenceAt), 1)
     ORDER BY w.Code, Month;

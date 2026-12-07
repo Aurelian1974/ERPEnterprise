@@ -9,7 +9,7 @@ BEGIN
 
     SELECT s.Id, s.NpDocumentId, d.Number AS NpNumber, s.FromWarehouseId, fw.Code AS FromWarehouseCode, fw.DimensionValueId AS FromWarehouseDimensionId,
         s.ToWarehouseId, tw.Code AS ToWarehouseCode, tw.DimensionValueId AS ToWarehouseDimensionId, s.ShippedDate, s.Status,
-        DATEDIFF(DAY, s.ShippedDate, CAST(SYSDATETIME() AS date)) AS AgeDays
+        DATEDIFF(DAY, s.ShippedDate, CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date)) AS AgeDays
     FROM inv.TransitShipment AS s
     JOIN inv.StockDocument AS d ON d.Id = s.NpDocumentId
     JOIN inv.Warehouse AS fw ON fw.Id = s.FromWarehouseId

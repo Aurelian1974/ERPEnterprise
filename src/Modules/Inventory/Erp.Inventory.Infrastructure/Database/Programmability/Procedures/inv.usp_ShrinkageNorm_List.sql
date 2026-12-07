@@ -11,5 +11,5 @@ BEGIN
     LEFT JOIN core.ItemGroup AS g ON g.Id = n.ItemGroupId
     LEFT JOIN core.Item AS i ON i.Id = n.ItemId
     WHERE n.CompanyId = @CompanyId
-    ORDER BY CASE WHEN n.ValidTo IS NULL OR n.ValidTo >= CAST(SYSUTCDATETIME() AS date) THEN 0 ELSE 1 END, ISNULL(i.Code, g.Name), n.ValidFrom DESC;
+    ORDER BY CASE WHEN n.ValidTo IS NULL OR n.ValidTo >= CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date) THEN 0 ELSE 1 END, ISNULL(i.Code, g.Name), n.ValidFrom DESC;
 END;
