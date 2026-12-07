@@ -116,7 +116,7 @@ Notele pașilor se adaugă aici, pe măsură ce pașii se termină.
   - Teste: `returns.test.ts`, `e2e/sales-returns.spec.ts`.
 - **V2.2 (05.12.2026)**: implementat. Regulile de discount și bonusul în marfă, discountul manual cu plafoanele pe roluri, verificările de marjă și de cost, aprobarea excepțiilor prin circuitul V3.3, rabatul pe rulaj cu estimarea zilnică, decontul și nota de reducere (V6-A7), ecranele v2-03…v2-05, v2-07…v2-09 și v6-06.
   - Detaliile sunt în [V2 › Note de implementare](V2-PRETURI-DISCOUNTURI.md#v22-05122026--discounturile-excepțiile-de-preț-și-rabatul-pe-rulaj) și în [V6](V6-RETURURI-STORNO.md#v22-05122026--decontul-de-rabat-v6-a7).
-  - Rămas: discounturile și excepțiile pe ofertă, proformă și factura fără sursă; discounturile de nivel document pe documente și prezentarea 3 (V2-A13); documentul MP (V2-A14); timpul din V2-A16.
+  - Rămas: discounturile și excepțiile pe ofertă, proformă și factura fără sursă; documentul MP (V2-A14); timpul din V2-A16.
   - Teste: `DiscountCalculatorTests`, `PricingTests`, `SalesDiscountIntegrationTests`, `InvoiceIntegrationTests` (V2-A12), `ReturnCreditIntegrationTests` (V6-A7), `discounts.test.ts`, `e2e/sales-discounts.spec.ts`.
 - **V7.1 (05.12.2026)**: implementat. Faptul de vânzare scris la validarea facturii, marja provizorie și definitivă, țintele, comisioanele cu extrasul `CMS`, nivelul de servire, jurnalul de excepții, drumul documentului, tabloul de bord și ecranele de rapoarte, cu tabul de configurare.
   - Detaliile sunt în [V7 › Note de implementare](V7-RAPOARTE.md#v71-05122026--faptul-de-vânzare-marja-țintele-comisioanele-nivelul-de-servire-jurnalul-drumul-și-ecranele).
@@ -224,7 +224,6 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V6.2 | Factura inițială a notei se afișează din antet sau, în lipsa lui, de pe linii | Diferența de preț și returul țin referința pe linie (V6.1), nu în `ReversedInvoiceId` |
 | V6.2 | La validare, setările de vânzări ale firmei se creează dacă lipsesc (`EnsureAsync`) | Eroare 500 pe o firmă al cărei eveniment `FirmaModificata` nu fusese consumat; varianta fără efecte asupra firmelor existente |
 | V2.2 | Regulile de discount și excepțiile de preț se aplică doar pe comanda de vânzare; oferta, proforma și factura fără sursă rămân cu prețul de listă și discountul manual | Comanda e documentul care fixează prețul (V2-A12); celelalte cer câte o schemă de păstrare proprie |
-| V2.2 | Discounturile de nivel document sunt calculate de motor, dar nu se aplică pe documente; la fel prezentarea 3 (V2-A13) | Documentele nu au încă linii de reducere pe cote; o aplicare parțială ar strica totalurile de TVA |
 | V2.2 | Linia de bonus în marfă nu se adaugă automat pe comandă; cantitatea gratuită e doar propusă și păstrată | Adăugarea automată schimbă rezervarea și livrarea; cere o decizie pe tratamentul fiscal al fiecărei reguli |
 | V2.2 | Comanda cu excepții neaprobate trece în „De aprobat” prin circuitul V3.3, la confirmare, și sub o ofertă aprobată | Un singur circuit de aprobare; aprobarea ofertei nu acoperă excepții apărute după ea |
 | V2.2 | Aprobarea excepțiilor folosește `Sales.Approval.Value` și nivelurile regulilor de tip 1; rolurile fără regulă de nivel 0 au plafonul 0 | Fără permisiune nouă; fără regulă nu există drept de discount manual |
@@ -267,7 +266,7 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 ### V2 Prețuri și discounturi
 
 - [x] Regulile de discount și excepțiile de preț pe ofertă, proformă și factura fără sursă (acum doar pe comandă)
-- [ ] Discounturile de nivel document aplicate pe documente și prezentarea 3 (V2-A13)
+- [x] Discounturile de nivel document aplicate pe documente și prezentarea 3 (V2-A13)
 - [ ] Documentul MP (V2-A14)
 - [ ] Măsurarea timpului din V2-A16 (300 ms) pe un mediu stabil; acum e verificat doar numărul de apeluri
 - [ ] Adăugarea automată a liniei de bonus în marfă pe comandă (cere decizia pe tratamentul fiscal)

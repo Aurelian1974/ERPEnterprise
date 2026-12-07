@@ -97,6 +97,35 @@ public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : Sale
             null, 100, null, 31, null, null, null, null, null, null, null, Today, null, null, targets, null, null, null);
 
     [Fact]
+    [Trait("Criteriu", "02.03-V2-A13")]
+    public async Task A_document_level_rule_is_spread_over_the_lines_and_kept_on_the_header()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Hotel Discount Document SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(3.30m, 1.85m);
+
+        // 10 % pe document pentru client, de la 500 lei: 330 + 185 = 515 -> 51,50 repartizat 33,00 / 18,50.
+        var rule = await Send(Rule(Unique("DOC-"), DiscountCalc.Percent, 10m, new DiscountTargetDto(1, partner, false))
+            with { Level = DiscountLevel.Document, MinDocumentAmount = 500m });
+        await Send(new SetDiscountRuleStatus(rule.Id, DiscountRuleStatus.Active, rule.RowVersion));
+
+        var saved = await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 100m), Line(c.Variants[1], 100m)));
+        var order = await Send(new GetSalesOrder(saved.Id));
+        Assert.Equal([2.97m, 1.665m], order.Lines.Select(l => l.UnitPrice!.Value));
+        Assert.Equal(463.50m, order.Header.NetAmount);
+        var pricing = await Send(new GetOrderPricing(saved.Id));
+        var header = Assert.Single(pricing.Discounts, d => d.DiscountRuleId == rule.Id);
+        Assert.Equal(((short?)null, DiscountLevel.Document, 51.50m), (header.LineNo, header.Level, header.Amount));
+        Assert.Equal([10m, 10m], pricing.Lines.Select(l => l.RuleDiscountPct));
+        Assert.Empty(pricing.Exceptions);
+
+        // Sub prag regula nu se aplica.
+        var small = await Send(new GetSalesOrder((await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 100m)))).Id));
+        Assert.Equal(3.30m, small.Lines[0].UnitPrice);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.03-V2-A18")]
     public async Task A_discount_rule_is_unique_without_case_and_goes_from_draft_to_active_and_suspended()
     {

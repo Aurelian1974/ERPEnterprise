@@ -322,8 +322,7 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
                 listId, priceDate, currency, request.PaymentMethodId ?? effective.PaymentMethodId, agentId, context.UserId, null, [],
                 [.. itemLines.Select(p => new PriceRequestLine(p.LineNo, p.Item!.ItemVariantId, p.Item.UomId, p.Input.Qty!.Value, p.Input.WarehouseId ?? warehouseId,
                     p.Schedules[0].RequestedDate, frozen.ContainsKey(p.LineNo) ? null : p.Input.ManualDiscountPct,
-                    frozen.TryGetValue(p.LineNo, out var f) ? f.UnitPrice : p.Input.UnitPrice, []))])
-            { LineDiscountsOnly = true }, ct).ConfigureAwait(false);
+                    frozen.TryGetValue(p.LineNo, out var f) ? f.UnitPrice : p.Input.UnitPrice, []))]), ct).ConfigureAwait(false);
             var unpriced = toPrice.Select(p => p.LineNo).ToHashSet();
             foreach (var l in pricing.Lines.Where(l => l.ParentLineKey is null && unpriced.Contains((short)l.LineKey)))
             {
@@ -355,9 +354,10 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
                 discount = kf.ManualDiscountPct;
                 overridden = kf.Overridden;
             }
-            else if (engine.TryGetValue(p.LineNo, out var e) && e.ListPrice is not null && e.Discounts.Any(d => !d.IsManual))
+            else if (engine.TryGetValue(p.LineNo, out var e) && Pricing.EnginePrice.HasRules(e))
             {
-                // Discounturile regulilor (V2 3.7): pretul unitar calculat de motor; pretul scris de mana ramane al utilizatorului.
+                // Discounturile regulilor (V2 3.7), si cele pe document repartizate pe linie: pretul unitar calculat de motor; pretul scris de mana ramane al
+                // utilizatorului.
                 overridden = e.IsPriceOverridden;
                 if (overridden && !context.HasPermission(SalesPermissions.PriceOverride))
                 {
@@ -366,8 +366,8 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
 
                 list = e.ListPrice;
                 listPrices[p.LineNo] = (e.ListPrice, e.Source?.PriceListId, e.Source?.PriceListLineId);
-                overridePrice = e.UnitPrice;
                 discount = overridden ? 0m : p.Input.ManualDiscountPct;
+                overridePrice = Pricing.EnginePrice.UnitPrice(e, discount, p.PriceDecimals, company.Rounding);
             }
             else
             {

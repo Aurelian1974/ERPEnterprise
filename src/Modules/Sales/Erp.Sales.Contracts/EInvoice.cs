@@ -14,7 +14,13 @@ public sealed record EInvoicePartyDto(string Name, string? VatId, string? LegalI
 /// si codul CPV al articolului (BT-158, V5.5).
 /// </summary>
 public sealed record EInvoiceLineDto(short LineNo, string Name, string? SellerItemCode, string? BuyerItemCode, string UneceCode, decimal Qty, decimal UnitPrice,
-    decimal AllowanceAmount, decimal NetAmount, string VatCategoryCode, decimal VatPercent, string? CnCode = null, string? CpvCode = null);
+    decimal AllowanceAmount, decimal NetAmount, string VatCategoryCode, decimal VatPercent, string? CnCode = null, string? CpvCode = null,
+    decimal? GrossPrice = null);
+
+/// <summary>
+/// Reducerea la nivel de document (BG-20, V2 3.7 prezentarea 3): discounturile regulilor, pe categorie si cota de TVA, cu motivul (BT-97) si codul 95.
+/// </summary>
+public sealed record EInvoiceAllowanceDto(string Reason, decimal Amount, string VatCategoryCode, decimal VatPercent);
 
 /// <summary>Rezumatul TVA pe categorie si cota (BG-23), cu motivul de scutire (BT-121) pe categoriile scutite.</summary>
 public sealed record EInvoiceVatBreakdownDto(string VatCategoryCode, decimal VatPercent, decimal TaxableAmount, decimal VatAmount, string? ExemptionReasonCode,
@@ -31,7 +37,7 @@ public sealed record EInvoiceDocumentDto(int CompanyId, string SourceModule, lon
     DateOnly? TaxPointDate, DateOnly? DueDate, string CurrencyCode, decimal? ExchangeRate, decimal VatAmountRon, EInvoicePartyDto Seller, EInvoicePartyDto Buyer,
     string? BuyerReference, string? OrderReference, string? ContractReference, DateOnly? PeriodFrom, DateOnly? PeriodTo, IReadOnlyList<EInvoiceLineDto> Lines,
     IReadOnlyList<EInvoiceVatBreakdownDto> VatBreakdown, IReadOnlyList<EInvoicePrepaidDto> Prepaid, string PaymentMeansCode, string? PayeeIban,
-    IReadOnlyList<string> Notes, EInvoiceAttachmentDto? Pdf = null);
+    IReadOnlyList<string> Notes, EInvoiceAttachmentDto? Pdf = null, IReadOnlyList<EInvoiceAllowanceDto>? Allowances = null);
 
 /// <summary>Documentul atasat in UBL (BG-24, AdditionalDocumentReference): PDF-ul facturii cand EInvoiceAttachPdf e pornit (V5 3.10, V5.6).</summary>
 public sealed record EInvoiceAttachmentDto(string FileName, string MimeCode, byte[] Content);

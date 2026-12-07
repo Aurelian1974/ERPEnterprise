@@ -26,7 +26,7 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
         var s = await grid.ReadSingleAsync<SellerRow>().ConfigureAwait(false);
         var b = await grid.ReadSingleAsync<BuyerRow>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new EInvoiceLineRow(l.LineNo, l.Name, l.SellerItemCode, l.CustomerItemCode,
-            l.UneceCode.Trim(), l.Qty, l.UnitPrice, l.NetAmount, l.VatCategoryCode.Trim(), l.VatPercent, l.CnCode?.Trim(), l.CpvCode, l.UneceKnown)).ToList();
+            l.UneceCode.Trim(), l.Qty, l.UnitPrice, l.NetAmount, l.VatCategoryCode.Trim(), l.VatPercent, l.CnCode?.Trim(), l.CpvCode, l.UneceKnown, l.ListPrice)).ToList();
         var vat = (await grid.ReadAsync<VatRow>().ConfigureAwait(false)).Select(v => new EInvoiceVatRow(v.VatCategoryCode.Trim(), v.VatRate, v.TaxableAmount,
             v.VatAmount, v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
         var prepaid = (await grid.ReadAsync<PrepaidRow>().ConfigureAwait(false)).Select(p => new EInvoicePrepaidRow(p.Number, DateOnly.FromDateTime(p.DocDate)))
@@ -35,7 +35,7 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
             new EInvoiceHeaderRow(h.Id, (SalesInvoiceKind)h.InvoiceKind, h.Number, Of(h.DocDate), OfN(h.TaxPointDate), Of(h.DueDate), h.CurrencyCode.Trim(),
                 h.ExchangeRate, h.VatAmountRon, h.BuyerReference, h.CustomerOrderRef, h.ContractRef, OfN(h.BillingPeriodFrom), OfN(h.BillingPeriodTo), h.Notes,
                 h.LegalMentions, h.PaymentMeansCode, h.PayeeIban, (SalesInvoiceStatus)h.Status, (SalesEInvoiceStatus)h.EInvoiceStatus, h.PartnerId, h.RowVersion,
-                h.IsReversal, h.CreditNoteFormat, OfN(h.CreditPeriodFrom), OfN(h.CreditPeriodTo)),
+                h.IsReversal, h.CreditNoteFormat, OfN(h.CreditPeriodFrom), OfN(h.CreditPeriodTo), (DiscountPresentation)h.DiscountPresentation),
             new EInvoiceSellerRow(s.Name, s.FiscalCode, s.VatPayer, s.TradeRegisterNo, s.Address, s.City, s.PostalCode, s.CountyCode, s.CountryCode.Trim()),
             new EInvoiceBuyerRow(b.Name, b.FiscalCode, b.VatPayer, b.PartnerType, b.Address, b.City, b.PostalCode, b.CountyCode, b.CountryCode.Trim(), b.Email, b.Phone),
             lines, vat, prepaid);
@@ -87,7 +87,7 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
     private sealed record HeaderRow(long Id, byte InvoiceKind, string? Number, DateTime DocDate, DateTime? TaxPointDate, DateTime DueDate, string CurrencyCode,
         decimal ExchangeRate, decimal VatAmountRon, string? BuyerReference, string? CustomerOrderRef, string? ContractRef, DateTime? BillingPeriodFrom,
         DateTime? BillingPeriodTo, string? Notes, string? LegalMentions, string PaymentMeansCode, string? PayeeIban, byte Status, byte EInvoiceStatus,
-        int PartnerId, byte[] RowVersion, bool IsReversal, short CreditNoteFormat, DateTime? CreditPeriodFrom, DateTime? CreditPeriodTo);
+        int PartnerId, byte[] RowVersion, bool IsReversal, short CreditNoteFormat, DateTime? CreditPeriodFrom, DateTime? CreditPeriodTo, byte DiscountPresentation);
 
     private sealed record SellerRow(string Name, string FiscalCode, bool VatPayer, string? TradeRegisterNo, string Address, string City, string? PostalCode,
         string? CountyCode, string CountryCode);
@@ -96,7 +96,7 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
         string? CountyCode, string CountryCode, string? Email, string? Phone);
 
     private sealed record LineRow(short LineNo, string? Name, string? SellerItemCode, string? CustomerItemCode, string UneceCode, decimal Qty, decimal UnitPrice,
-        decimal NetAmount, string VatCategoryCode, decimal VatPercent, string? CnCode, string? CpvCode, bool UneceKnown);
+        decimal NetAmount, string VatCategoryCode, decimal VatPercent, string? CnCode, string? CpvCode, bool UneceKnown, decimal? ListPrice);
 
     private sealed record VatRow(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, string? ExemptionReasonCode,
         string? ExemptionReasonText);

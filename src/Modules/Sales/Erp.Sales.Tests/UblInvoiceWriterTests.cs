@@ -121,4 +121,42 @@ public sealed class UblInvoiceWriterTests
             vat: [new EInvoiceVatRow("S", 21m, 100m, 21m, null, null)]));
         Assert.Contains(errors, e => e.Contains("XYZ", StringComparison.Ordinal));
     }
+
+    private static EInvoiceSource Discounted(DiscountPresentation presentation)
+    {
+        var source = Source(lines:
+            [new EInvoiceLineRow(1, "Apă minerală 0,5 l", "APA05", null, "H87", 100m, 1.70m, 170m, "S", 21m, ListPrice: 1.85m),
+             new EInvoiceLineRow(2, "Ceai verde", "CEAI", null, "H87", 10m, 9m, 90m, "S", 9m, ListPrice: 10m)],
+            vat: [new EInvoiceVatRow("S", 21m, 170m, 35.70m, null, null), new EInvoiceVatRow("S", 9m, 90m, 8.10m, null, null)]);
+        return source with { Header = source.Header with { VatAmountRon = 43.80m, DiscountPresentation = presentation } };
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A13")]
+    public void Presentation_on_line_writes_the_gross_price_the_price_discount_and_the_net_price()
+    {
+        var root = Root(Discounted(DiscountPresentation.ShownOnLine));
+        var price = root.Elements(Cac + "InvoiceLine").First().Element(Cac + "Price")!;
+        var discount = price.Element(Cac + "AllowanceCharge")!;
+        Assert.Equal(("1.7", "false", "0.15", "1.85"), (price.Element(Cbc + "PriceAmount")!.Value, discount.Element(Cbc + "ChargeIndicator")!.Value,
+            discount.Element(Cbc + "Amount")!.Value, discount.Element(Cbc + "BaseAmount")!.Value));
+        Assert.Empty(root.Elements(Cac + "AllowanceCharge"));
+        Assert.Equal("260.00", root.Element(Cac + "LegalMonetaryTotal")!.Element(Cbc + "TaxExclusiveAmount")!.Value);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A13")]
+    public void Presentation_as_separate_line_writes_one_document_allowance_per_vat_rate()
+    {
+        var root = Root(Discounted(DiscountPresentation.SeparateLine));
+        var allowances = root.Elements(Cac + "AllowanceCharge").Select(a => (a.Element(Cbc + "Amount")!.Value,
+            a.Element(Cac + "TaxCategory")!.Element(Cbc + "Percent")!.Value, a.Element(Cbc + "AllowanceChargeReasonCode")!.Value)).ToList();
+        Assert.Equal([("15.00", "21", "95"), ("10.00", "9", "95")], allowances);
+        var first = root.Elements(Cac + "InvoiceLine").First();
+        Assert.Equal(("185.00", "1.85"), (first.Element(Cbc + "LineExtensionAmount")!.Value, first.Element(Cac + "Price")!.Element(Cbc + "PriceAmount")!.Value));
+        Assert.Null(first.Element(Cac + "Price")!.Element(Cac + "AllowanceCharge"));
+        var totals = root.Element(Cac + "LegalMonetaryTotal")!;
+        Assert.Equal(("285.00", "25.00", "260.00", "303.80"), (totals.Element(Cbc + "LineExtensionAmount")!.Value, totals.Element(Cbc + "AllowanceTotalAmount")!.Value,
+            totals.Element(Cbc + "TaxExclusiveAmount")!.Value, totals.Element(Cbc + "PayableAmount")!.Value));
+    }
 }

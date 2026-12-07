@@ -15,7 +15,7 @@ public sealed record EInvoiceHeaderRow(long Id, SalesInvoiceKind InvoiceKind, st
     string CurrencyCode, decimal ExchangeRate, decimal VatAmountRon, string? BuyerReference, string? CustomerOrderRef, string? ContractRef,
     DateOnly? BillingPeriodFrom, DateOnly? BillingPeriodTo, string? Notes, string? LegalMentions, string PaymentMeansCode, string? PayeeIban,
     SalesInvoiceStatus Status, SalesEInvoiceStatus EInvoiceStatus, int PartnerId, byte[] RowVersion, bool IsReversal = false, short CreditNoteFormat = 381,
-    DateOnly? CreditPeriodFrom = null, DateOnly? CreditPeriodTo = null);
+    DateOnly? CreditPeriodFrom = null, DateOnly? CreditPeriodTo = null, DiscountPresentation DiscountPresentation = DiscountPresentation.ShownOnLine);
 
 public sealed record EInvoiceSellerRow(string Name, string FiscalCode, bool VatPayer, string? TradeRegisterNo, string Address, string City, string? PostalCode,
     string? CountyCode, string CountryCode);
@@ -24,7 +24,8 @@ public sealed record EInvoiceBuyerRow(string Name, string? FiscalCode, bool VatP
     string? CountyCode, string CountryCode, string? Email, string? Phone);
 
 public sealed record EInvoiceLineRow(short LineNo, string? Name, string? SellerItemCode, string? CustomerItemCode, string UneceCode, decimal Qty,
-    decimal UnitPrice, decimal NetAmount, string VatCategoryCode, decimal VatPercent, string? CnCode = null, string? CpvCode = null, bool UneceKnown = true);
+    decimal UnitPrice, decimal NetAmount, string VatCategoryCode, decimal VatPercent, string? CnCode = null, string? CpvCode = null, bool UneceKnown = true,
+    decimal? ListPrice = null);
 
 public sealed record EInvoiceVatRow(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, string? ExemptionReasonCode,
     string? ExemptionReasonText);
@@ -58,6 +59,7 @@ public static partial class EInvoiceDocuments
 
         var seller = Seller(source.Seller, errors);
         var buyer = Buyer(source.Buyer, errors);
+        var allowances = new List<(string Category, decimal Percent, decimal Amount)>();
         var lines = source.Lines.Select(l =>
         {
             var name = (l.Name ?? string.Empty).Trim();
@@ -74,14 +76,28 @@ public static partial class EInvoiceDocuments
             var (qty, net) = (sign * l.Qty, sign * l.NetAmount);
             var gross = Money(qty * l.UnitPrice);
             var allowance = qty > 0m && gross > net ? gross - Money(net) : 0m;
-            return new EInvoiceLineDto(l.LineNo, Cut(name, 100), l.SellerItemCode, l.CustomerItemCode, l.UneceCode, qty, l.UnitPrice, allowance,
-                Money(net), l.VatCategoryCode, l.VatPercent, string.IsNullOrWhiteSpace(l.CnCode) ? null : l.CnCode.Replace(" ", "", StringComparison.Ordinal),
-                string.IsNullOrWhiteSpace(l.CpvCode) ? null : l.CpvCode);
+            // Prezentarea discounturilor regulilor (V2 3.7): 2 = pretul brut (BT-148) si reducerea de pret (BT-147) pe linie; 3 = linia la pretul de lista,
+            // iar diferenta trece in reducerile la nivel de document (BG-20). Discountul manual ramane reducere pe linie (BG-27).
+            var ruled = qty > 0m && l.ListPrice is { } list && list > l.UnitPrice;
+            decimal? grossPrice = ruled && h.DiscountPresentation == DiscountPresentation.ShownOnLine ? l.ListPrice : null;
+            var (unit, lineNet) = (l.UnitPrice, Money(net));
+            if (ruled && h.DiscountPresentation == DiscountPresentation.SeparateLine)
+            {
+                var documentPart = Money(qty * (l.ListPrice!.Value - l.UnitPrice));
+                (unit, lineNet) = (l.ListPrice!.Value, lineNet + documentPart);
+                allowances.Add((l.VatCategoryCode, l.VatPercent, documentPart));
+            }
+
+            return new EInvoiceLineDto(l.LineNo, Cut(name, 100), l.SellerItemCode, l.CustomerItemCode, l.UneceCode, qty, unit, allowance,
+                lineNet, l.VatCategoryCode, l.VatPercent, string.IsNullOrWhiteSpace(l.CnCode) ? null : l.CnCode.Replace(" ", "", StringComparison.Ordinal),
+                string.IsNullOrWhiteSpace(l.CpvCode) ? null : l.CpvCode, grossPrice);
         }).ToList();
+        var documentAllowances = allowances.GroupBy(a => (a.Category, a.Percent))
+            .Select(g => new EInvoiceAllowanceDto("Discount comercial", g.Sum(a => a.Amount), g.Key.Category, g.Key.Percent)).Where(a => a.Amount > 0m).ToList();
         var vat = source.Vat.Select(v => new EInvoiceVatBreakdownDto(v.VatCategoryCode, v.VatRate, Money(sign * v.TaxableAmount),
             Money(sign * v.VatAmount),
             v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
-        if (lines.Sum(l => l.NetAmount) != vat.Sum(v => v.TaxableAmount))
+        if (lines.Sum(l => l.NetAmount) - documentAllowances.Sum(a => a.Amount) != vat.Sum(v => v.TaxableAmount))
         {
             errors.Add("Suma liniilor nu este egală cu baza din rezumatul TVA.");
         }
@@ -96,7 +112,8 @@ public static partial class EInvoiceDocuments
             h.TaxPointDate is { } tp && tp != h.DocDate ? tp : null, h.DueDate, h.CurrencyCode.Trim(), h.CurrencyCode.Trim() == "RON" ? null : h.ExchangeRate,
             Money(sign * h.VatAmountRon), seller, buyer, h.BuyerReference, h.CustomerOrderRef, h.ContractRef, h.BillingPeriodFrom ?? h.CreditPeriodFrom,
             h.BillingPeriodTo ?? h.CreditPeriodTo, lines, vat,
-            [.. source.Prepaid.Select(p => new EInvoicePrepaidDto(p.Number, p.DocDate))], h.PaymentMeansCode.Trim(), h.PayeeIban, notes);
+            [.. source.Prepaid.Select(p => new EInvoicePrepaidDto(p.Number, p.DocDate))], h.PaymentMeansCode.Trim(), h.PayeeIban, notes,
+            Allowances: documentAllowances.Count == 0 ? null : documentAllowances);
         return (document, errors);
     }
 
@@ -217,6 +234,8 @@ public static class UblInvoiceWriter
         ArgumentNullException.ThrowIfNull(d);
         var currency = d.CurrencyCode;
         var lineTotal = d.Lines.Sum(l => l.NetAmount);
+        var allowanceTotal = d.Allowances?.Sum(a => a.Amount) ?? 0m;
+        var taxExclusive = lineTotal - allowanceTotal;
         var tax = d.VatBreakdown.Sum(v => v.VatAmount);
         var credit = d.InvoiceTypeCode == CreditNoteTypeCode;
         var root = new XElement(credit ? Credit + "CreditNote" : Inv + "Invoice",
@@ -243,12 +262,16 @@ public static class UblInvoiceWriter
             A("AccountingCustomerParty", Party(d.Buyer)),
             A("PaymentMeans", B("PaymentMeansCode", d.PaymentMeansCode),
                 string.IsNullOrWhiteSpace(d.PayeeIban) ? null : A("PayeeFinancialAccount", B("ID", d.PayeeIban!))),
+            (d.Allowances ?? []).Select(a => A("AllowanceCharge", B("ChargeIndicator", "false"), B("AllowanceChargeReasonCode", "95"),
+                B("AllowanceChargeReason", a.Reason), Amount("Amount", a.Amount, currency), Category("TaxCategory", a.VatCategoryCode, a.VatPercent, null, null))),
             A("TaxTotal", Amount("TaxAmount", tax, currency),
                 d.VatBreakdown.Select(v => A("TaxSubtotal", Amount("TaxableAmount", v.TaxableAmount, currency), Amount("TaxAmount", v.VatAmount, currency),
                     Category("TaxCategory", v.VatCategoryCode, v.VatPercent, v.ExemptionReasonCode, v.ExemptionReason)))),
             currency == "RON" ? null : A("TaxTotal", Amount("TaxAmount", d.VatAmountRon, "RON")),
-            A("LegalMonetaryTotal", Amount("LineExtensionAmount", lineTotal, currency), Amount("TaxExclusiveAmount", lineTotal, currency),
-                Amount("TaxInclusiveAmount", lineTotal + tax, currency), Amount("PayableAmount", lineTotal + tax, currency)),
+            A("LegalMonetaryTotal", Amount("LineExtensionAmount", lineTotal, currency), Amount("TaxExclusiveAmount", taxExclusive, currency),
+                Amount("TaxInclusiveAmount", taxExclusive + tax, currency),
+                allowanceTotal == 0m ? null : Amount("AllowanceTotalAmount", allowanceTotal, currency),
+                Amount("PayableAmount", taxExclusive + tax, currency)),
             d.Lines.Select(l => Line(l, currency, credit)));
         var settings = new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true, OmitXmlDeclaration = false };
         var builder = new StringBuilder();
@@ -279,7 +302,11 @@ public static class UblInvoiceWriter
             string.IsNullOrWhiteSpace(l.SellerItemCode) ? null : A("SellersItemIdentification", B("ID", l.SellerItemCode!)),
             Classification(l.CnCode, "TSP"), Classification(l.CpvCode, "STI"),
             Category("ClassifiedTaxCategory", l.VatCategoryCode, l.VatPercent, null, null)),
-        A("Price", Amount("PriceAmount", l.UnitPrice, currency, money: false)));
+        A("Price", Amount("PriceAmount", l.UnitPrice, currency, money: false),
+            l.GrossPrice is { } grossPrice && grossPrice > l.UnitPrice
+                ? A("AllowanceCharge", B("ChargeIndicator", "false"), Amount("Amount", grossPrice - l.UnitPrice, currency, money: false),
+                    Amount("BaseAmount", grossPrice, currency, money: false))
+                : null));
 
     /// <summary>Clasificarea articolului (BT-158): codul NC cu schema TSP, codul CPV cu schema STI (UNTDID 7143), daca exista.</summary>
     private static XElement? Classification(string? code, string scheme) => string.IsNullOrWhiteSpace(code) ? null

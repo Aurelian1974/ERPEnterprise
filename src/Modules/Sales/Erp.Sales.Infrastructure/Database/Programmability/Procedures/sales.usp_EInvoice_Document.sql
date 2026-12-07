@@ -13,7 +13,7 @@ BEGIN
            (SELECT TOP (1) b.Iban FROM core.CompanyBankAccount AS b WHERE b.CompanyId = i.CompanyId AND b.IsActive = 1
             ORDER BY CASE WHEN b.Currency = i.CurrencyCode THEN 0 ELSE 1 END, b.IsDefault DESC, CASE WHEN b.Currency = 'RON' THEN 0 ELSE 1 END, b.Id) AS PayeeIban,
            i.[Status], i.EInvoiceStatus, i.PartnerId, i.RowVersion, i.IsReversal, ISNULL(st.EInvoiceCreditNoteFormat, 381) AS CreditNoteFormat,
-           i.CreditPeriodFrom, i.CreditPeriodTo
+           i.CreditPeriodFrom, i.CreditPeriodTo, ISNULL(st.DefaultDiscountPresentation, 2) AS DiscountPresentation
     FROM sales.SalesInvoice AS i
     LEFT JOIN core.PaymentMethod AS pm ON pm.Id = i.PaymentMethodId
     LEFT JOIN sales.SalesSettings AS st ON st.CompanyId = i.CompanyId
@@ -34,7 +34,9 @@ BEGIN
     -- Liniile, cu codul NC (BT-158, schema TSP) si codul CPV al articolului (BT-158, schema STI) si daca UM-ul e in lista EN 16931 (V5.5).
     SELECT l.[LineNo], COALESCE(l.ServiceText, v.Name) AS Name, v.Code AS SellerItemCode, l.CustomerItemCode, uom.UneceCode, l.Qty, l.UnitPrice, l.NetAmount,
            l.VatCategoryCode, l.VatPercent, l.CnCode, it.CpvCode,
-           CAST(CASE WHEN EXISTS (SELECT 1 FROM core.UneceUnit AS u WHERE u.Code = uom.UneceCode) THEN 1 ELSE 0 END AS bit) AS UneceKnown
+           CAST(CASE WHEN EXISTS (SELECT 1 FROM core.UneceUnit AS u WHERE u.Code = uom.UneceCode) THEN 1 ELSE 0 END AS bit) AS UneceKnown,
+           -- Pretul de lista, pentru prezentarea discounturilor regulilor (V2 3.7): pretul brut pe linie (2) sau reducerile pe document (3).
+           l.ListPrice
     FROM sales.SalesInvoiceLine AS l
     JOIN sales.SalesInvoice AS i ON i.Id = l.InvoiceId
     JOIN core.UnitOfMeasure AS uom ON uom.Id = l.UomId

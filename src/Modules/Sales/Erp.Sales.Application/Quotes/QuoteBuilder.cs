@@ -309,7 +309,7 @@ public sealed class QuoteBuilder(IQuoteStore store, ICustomerTermsProvider terms
             var list = listPrices.TryGetValue(p.LineNo, out var lp) ? lp.Price : null;
             var fromList = list is { } value ? Math.Round(value * (1m - (p.Input.ManualDiscountPct / 100m)), p.PriceDecimals, company.Rounding) : (decimal?)null;
             var overridden = p.Input.UnitPrice is { } written && written != fromList;
-            var ruled = engine.TryGetValue(p.LineNo, out var e) && e.ListPrice is not null && e.Discounts.Any(d => !d.IsManual);
+            var ruled = engine.TryGetValue(p.LineNo, out var e) && Pricing.EnginePrice.HasRules(e);
             if (ruled)
             {
                 // Discounturile regulilor: pretul unitar calculat de motor; pretul scris de mana ramane al utilizatorului.
@@ -328,7 +328,9 @@ public sealed class QuoteBuilder(IQuoteStore store, ICustomerTermsProvider terms
             }
 
             var group = string.IsNullOrWhiteSpace(p.Input.AlternativeGroup) ? null : p.Input.AlternativeGroup.Trim().ToUpperInvariant();
-            calc.Add(new QuoteCalcLine(true, p.Input.Qty!.Value, list, ruled ? e!.UnitPrice : overridden ? p.Input.UnitPrice : null,
+            calc.Add(new QuoteCalcLine(true, p.Input.Qty!.Value, list,
+                ruled ? Pricing.EnginePrice.UnitPrice(e!, overridden ? 0m : p.Input.ManualDiscountPct, p.PriceDecimals, company.Rounding)
+                    : overridden ? p.Input.UnitPrice : null,
                 overridden ? 0m : p.Input.ManualDiscountPct, p.Item.VatPercent, group, group is null || p.Input.IsPrincipal, p.Input.IsOptional, p.PriceDecimals));
         }
 

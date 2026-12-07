@@ -48,7 +48,8 @@ public sealed record DocumentPricingWrite(IReadOnlyList<DocumentDiscountDto> Dis
 
             discounts.AddRange(l.Discounts.Select(d => new DocumentDiscountDto((short)l.LineKey, d.DiscountRuleId, d.Code, null, d.IsManual, d.Level, d.Calc,
                 d.Sequence, Math.Min(100m, d.Pct), d.AmountPerUnit, d.Amount, d.IsPromotion, null, null, null)));
-            var rules = l.Discounts.Where(d => !d.IsManual).Sum(d => d.AmountPerUnit);
+            // Partea liniei din discounturile pe document (V2-A13) intra in pretul ei, deci si in procentul din reguli.
+            var rules = l.Discounts.Where(d => !d.IsManual).Sum(d => d.AmountPerUnit) + (l.Qty is > 0m ? l.HeaderDiscountAmount / l.Qty.Value : 0m);
             lines.Add(new DocumentPricedLineDto((short)l.LineKey, l.ListPrice is { } list and > 0m ? Math.Round(Math.Min(100m, rules / list * 100m), 4) : 0m,
                 l.UnitCostRon, l.MarginPct));
         }
