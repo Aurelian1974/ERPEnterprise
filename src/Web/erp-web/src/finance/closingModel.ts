@@ -52,6 +52,7 @@ export function closeStepLink(stepCode: string, monthStart: string): string | un
     FX_REVALUATION: '/finante/valuta/reevaluare',
     PROFIT_TAX: '/finante/declaratii/impozit-profit',
     RECONCILIATION: '/finante/inchideri/concordante',
+    VAT_CLOSING: '/finante/declaratii/decont-tva',
     ALT_MAPPING: '/finante/contabilitate/verificare-mapare',
     ABNORMAL_BALANCES: '/finante/rapoarte/balanta',
   };

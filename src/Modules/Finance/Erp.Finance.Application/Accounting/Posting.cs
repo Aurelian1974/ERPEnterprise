@@ -223,6 +223,13 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
 
         var kind = p.PartnerId is { } partner && data.PartnerKinds.TryGetValue(partner, out var k) ? k : (byte?)null;
         var rows = Domain.Declarations.VatRegister.Build(direction, p.Flags, kind, p.Components, p.AccountingDate, data.VatRates);
+        if (direction == Domain.Declarations.VatRegister.Purchases && rows.Count > 0 && p.Flags.Contains("Prorata", StringComparer.OrdinalIgnoreCase)
+            && Money.ParseOptional(await store.SettingAsync(request.CompanyId, Declarations.VatSettings.ProrataSetting, ct).ConfigureAwait(false)) is { } prorata)
+        {
+            // Achizitia folosita si pentru operatiuni scutite fara drept de deducere: se deduce dupa pro-rata firmei (art. 300 Cod fiscal, C4.3b).
+            rows = [.. rows.Select(r => r with { DeductionPercent = prorata, IsProrata = true })];
+        }
+
         if (rows.Count > 0)
         {
             await store.WriteVatAsync(request.CompanyId, entryId, p, direction, p.Flags.Contains("VatOnCollection", StringComparer.OrdinalIgnoreCase), rows, ct)

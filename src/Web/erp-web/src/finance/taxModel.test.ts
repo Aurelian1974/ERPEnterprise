@@ -16,6 +16,14 @@ describe('taxModel', () => {
     expect(pairRows(s.sales)).toEqual([{ rowCode: 'L-S21', label: 'L-S21', base: '1000.00', vat: '210.00' }]);
     expect(pairRows(s.purchases)[0]?.base).toBe('0.00');
     expect(s.totals).toHaveLength(1);
+    expect(s.prorataPercent).toBeUndefined();
+  });
+
+  it('separates the prorata adjustment and the carried refund (C4.3b)', () => {
+    const s = d300Sections([line('L-REG', 'VAT', '50.00'), line('PRORATA', 'PERCENT', '60.00'), line('PRORATA', 'VAT', '40.00'), line('CARRIED', 'VAT', '500.00')]);
+    expect(s.sales.map((l) => l.rowCode)).toEqual(['L-REG']);
+    expect(s.adjustments.map((l) => l.rowCode)).toEqual(['PRORATA', 'CARRIED']);
+    expect(s.prorataPercent).toBe('60.00');
   });
 
   it('counts the calendar items', () => {

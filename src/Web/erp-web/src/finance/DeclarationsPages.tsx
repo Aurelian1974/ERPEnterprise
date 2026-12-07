@@ -67,9 +67,19 @@ function ReturnPanel({ id }: { readonly id: number }) {
   return (
     <section className="card" aria-label={r.formCode}>
       <h2>{r.formCode} {isoToRo(r.periodFrom)}–{isoToRo(r.periodTo)} <span className={statusClass(r.status)}>{t(statusKey(r.status))}</span></h2>
-      <p className="muted small">{r.formName}{r.dueDate != null ? ` · ${t('tax.due', { date: isoToRo(r.dueDate) })}` : ''}</p>
+      <p className="muted small">{r.formName}{r.dueDate != null ? ` · ${t('tax.due', { date: isoToRo(r.dueDate) })}` : ''}
+        {r.formVersion != null ? ` · ${t('tax.formVersion', { version: r.formVersion })}` : ''}</p>
       {r.needsReview && <p className="pill warn">{t('tax.needsReview')}</p>}
       <p>{t('tax.amountDue', { amount: formatAmount(r.amountDue) })}{r.amountRefundable !== '0.00' ? ` · ${t('tax.amountRefundable', { amount: formatAmount(r.amountRefundable) })}` : ''}</p>
+      {r.formCode === 'D300' && r.amountRefundable !== '0.00' && (r.status < 4 && can('Fin.Tax.Prepare') ? (
+        <label className="check">
+          <input type="checkbox" checked={r.refundRequested} onChange={(e) => {
+            const requestRefund = e.target.checked;
+            void act(async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/refund-option', { params: { path: { id: r.id } }, body: { ...body, requestRefund } })),
+              'tax.refundOptionSaved');
+          }} /> {t('tax.requestRefund')}
+        </label>
+      ) : <p className="small">{r.refundRequested ? t('tax.refundRequested') : t('tax.refundCarried')}</p>)}
       <h3>{t('tax.files')}</h3>
       {r.files.length === 0 ? <p className="muted small">{t('tax.noFiles')}</p> : (
         <ul className="plain-list">{r.files.map((f) => (
@@ -205,9 +215,38 @@ export function VatReturnPage() {
           {ret === undefined ? <p className="muted">{t('tax.notCalculated')}</p> : <D300Lines ret={ret} />}
           <p className="muted small">{t('tax.readOnlyRows')}</p>
         </section>
-        {id !== null && <div><ReturnPanel key={id} id={id} />{ret !== undefined && ret.comparison.length > 0 && <Comparison ret={ret} />}</div>}
+        <div>
+          {id !== null && <ReturnPanel key={id} id={id} />}
+          {ret !== undefined && ret.comparison.length > 0 && <Comparison ret={ret} />}
+          <VatSettingsCard canEdit={can('Fin.Tax.Prepare')} />
+        </div>
       </div>
     </div>
+  );
+}
+
+/** Setarile de TVA ale firmei (C4.3b): pro-rata provizorie aplicata achizitiilor marcate Pro-rata. */
+function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
+  const { act, error } = useAct();
+  const data = useQuery({ queryKey: ['finance', 'vat-settings'], queryFn: async () => unwrap(await api.GET('/api/finance/vat-settings')) });
+  const [draft, setDraft] = useState<string | undefined>();
+  if (data.data === undefined) {
+    return null;
+  }
+  const value = draft ?? data.data.prorataPercent ?? '';
+  return (
+    <section className="card" aria-label={t('tax.vatSettings')}>
+      <h3>{t('tax.vatSettings')}</h3>
+      <div className="row-between">
+        <label>{t('tax.prorata')}<input className="cell-input num" inputMode="decimal" maxLength={6} value={value} disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} /></label>
+        {canEdit && <button type="button" className="btn" onClick={() => void act(async () => {
+          unwrap(await api.PUT('/api/finance/vat-settings', { body: { prorataPercent: value.trim() === '' ? null : value.trim().replace(',', '.') } }));
+          setDraft(undefined);
+        }, 'tax.vatSettingsSaved')}>{t('common.save')}</button>}
+      </div>
+      <p className="muted small">{t('tax.prorataHint')}</p>
+      <ErrorBanner message={error} />
+    </section>
   );
 }
 
@@ -225,6 +264,10 @@ function D300Lines({ ret }: { readonly ret: TaxReturn }) {
       <tbody>
         {section('tax.collected', pairRows(s.sales))}
         {section('tax.deductible', pairRows(s.purchases))}
+        {s.adjustments.length > 0 && <tr><th colSpan={3}>{t('tax.adjustments')}</th></tr>}
+        {s.adjustments.map((l) => (
+          <tr key={l.rowCode}><td>{l.label}{l.rowCode === 'PRORATA' && s.prorataPercent !== undefined
+            && <div className="muted small">{t('tax.prorataPercent', { percent: formatAmount(s.prorataPercent) })}</div>}</td><td /><td className="num">{formatAmount(l.manualValue ?? l.calculatedValue)}</td></tr>))}
         {s.totals.map((l) => <tr key={l.columnCode} className="strong"><td>{l.label}</td><td /><td className="num">{formatAmount(l.calculatedValue)}</td></tr>)}
       </tbody>
     </table>

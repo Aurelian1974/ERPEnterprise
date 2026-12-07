@@ -8,7 +8,7 @@ using Erp.Finance.Domain.Declarations;
 
 namespace Erp.Finance.Infrastructure.Declarations;
 
-/// <summary>Declaratiile prin fin.usp_TaxReturn_*, fin.usp_TaxCalendar_*, fin.usp_VatRegister_Summary.</summary>
+/// <summary>Declaratiile prin fin.usp_TaxReturn_*, fin.usp_TaxCalendar_*, fin.usp_VatRegister_Summary, fin.usp_TaxFormMapping_Get, fin.usp_VatClosing_Balances.</summary>
 public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 {
     public async Task<(IReadOnlyList<VatSummaryRow> Rows, int Hash)> VatSummaryAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct)
@@ -36,7 +36,7 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
         }, ct));
 
     public Task<int> SaveAsync(int companyId, string formCode, DateOnly from, DateOnly to, DateOnly? dueDate, TaxComputation computation, int hash, int userId,
-        CancellationToken ct) =>
+        int? formVersionId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(Command("fin.usp_TaxReturn_Save", new
         {
             CompanyId = companyId, FormCode = formCode, PeriodFrom = D(from), PeriodTo = D(to), DueDate = dueDate is { } d ? D(d) : (DateTime?)null,
@@ -44,8 +44,36 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
             {
                 rowCode = l.RowCode, columnCode = l.ColumnCode, label = l.Label, sortOrder = l.SortOrder, isManual = false, calculatedValue = l.Value,
             })),
-            Hash = hash, computation.AmountDue, computation.AmountRefundable, UserId = userId,
+            Hash = hash, computation.AmountDue, computation.AmountRefundable, UserId = userId, FormVersionId = formVersionId,
         }, ct));
+
+    public async Task<TaxFormMapping> FormMappingAsync(string formCode, DateOnly date, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_TaxFormMapping_Get", new { FormCode = formCode, Date = D(date) }, ct))
+            .ConfigureAwait(false);
+        var version = await grid.ReadSingleAsync<(int Id, string Version, string? XmlNamespace)>().ConfigureAwait(false);
+        var rows = (await grid.ReadAsync<TaxFormRow>().ConfigureAwait(false)).ToList();
+        return new TaxFormMapping(version.Id, version.Version, version.XmlNamespace, rows);
+    }
+
+    public Task<decimal> CarriedRefundAsync(int companyId, DateOnly before, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<decimal>(Command("fin.usp_TaxReturn_CarriedRefund", new { CompanyId = companyId, Before = D(before) }, ct));
+
+    public Task<string?> SettingAsync(int companyId, string code, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
+
+    public Task<byte[]> SetRefundOptionAsync(int companyId, int id, byte[] rowVersion, bool requestRefund, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_TaxReturn_SetRefundOption", new
+        {
+            CompanyId = companyId, Id = id, RowVersion = rowVersion, RequestRefund = requestRefund, UserId = userId,
+        }, ct));
+
+    public async Task<VatClosingLedger> VatClosingAsync(int companyId, DateOnly start, DateOnly end, CancellationToken ct)
+    {
+        var row = await session.Connection.QuerySingleAsync<(bool IsVatPeriodEnd, DateTime VatFrom, decimal Collected, decimal Deductible)>(
+            Command("fin.usp_VatClosing_Balances", new { CompanyId = companyId, Start = D(start), End = D(end) }, ct)).ConfigureAwait(false);
+        return new VatClosingLedger(row.IsVatPeriodEnd, DateOnly.FromDateTime(row.VatFrom), row.Collected, row.Deductible);
+    }
 
     public async Task<TaxReturnDto?> GetAsync(int companyId, int id, CancellationToken ct)
     {
@@ -66,7 +94,7 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
             l.PartnerCountryCode, l.PartnerName, l.VatRatePercent, l.Documents, Money.Format(l.BaseRon), Money.Format(l.VatRon), l.Issue)).ToList();
         return new TaxReturnDto(h.Id, h.FormCode, h.FormName, DateOnly.FromDateTime(h.PeriodFrom), DateOnly.FromDateTime(h.PeriodTo), h.Kind, h.Status, h.NeedsReview,
             h.DueDate is { } due ? DateOnly.FromDateTime(due) : null, h.CalculatedAt, h.GeneratedAt, h.SubmittedAt, h.RegistrationNumber, Money.Format(h.AmountDue),
-            Money.Format(h.AmountRefundable), h.PrecompletedAt, h.RowVersion, lines, files, comparison, partners);
+            Money.Format(h.AmountRefundable), h.PrecompletedAt, h.RowVersion, lines, files, comparison, partners, h.FormVersion, h.RefundRequested);
     }
 
     public Task<int?> FindAsync(int companyId, string formCode, DateOnly periodFrom, CancellationToken ct) =>
@@ -141,7 +169,7 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 
     private sealed record Header(int Id, string FormCode, string FormName, DateTime PeriodFrom, DateTime PeriodTo, byte Kind, byte Status, bool NeedsReview,
         DateTime? DueDate, DateTime? CalculatedAt, int? CalculationHash, DateTime? GeneratedAt, DateTime? SubmittedAt, string? RegistrationNumber, decimal AmountDue,
-        decimal AmountRefundable, DateTime? PrecompletedAt, byte[] RowVersion);
+        decimal AmountRefundable, DateTime? PrecompletedAt, byte[] RowVersion, string? FormVersion, bool RefundRequested);
 
     private sealed record ComparisonRow(string RowCode, string ColumnCode, decimal DeclaredValue, decimal PrecompletedValue, bool IsOverThreshold, string? Explanation);
 

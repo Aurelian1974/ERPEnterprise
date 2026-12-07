@@ -160,6 +160,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
             Rows = JsonSerializer.Serialize(rows.Select(r => new
             {
                 operationTypeCode = r.OperationTypeCode, vatRateCode = r.VatRateCode, vatRatePercent = r.VatRatePercent, baseRon = r.BaseRon, vatRon = r.VatRon,
+                deductionPercent = r.DeductionPercent, isProrata = r.IsProrata,
             })),
         }, ct));
 

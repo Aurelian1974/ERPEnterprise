@@ -17,6 +17,7 @@ USING (VALUES
     ('FX_REVALUATION',    N'Reevaluarea valutară a lunii e validată (firmele cu solduri în valută)', 100),
     ('PROFIT_TAX',        N'Impozitul pe profit al anului e contat (ultima lună a anului financiar)', 105),
     ('RECONCILIATION',    N'Concordanțele cu evidența operativă (clienți, furnizori, casă, bănci, avansuri, TVA neexigibilă, stocuri) nu au diferențe', 110),
+    ('VAT_CLOSING',       N'Nota de regularizare a TVA e egală cu D300 calculat (ultima lună a perioadei de TVA)', 115),
     ('ALT_MAPPING',       N'Liniile lunii sunt mapate în planurile alternative cu mapare completă', 120),
     ('ABNORMAL_BALANCES', N'Conturi cu sold pe partea greșită', 130)
 ) AS source (Code, Name, SortOrder)

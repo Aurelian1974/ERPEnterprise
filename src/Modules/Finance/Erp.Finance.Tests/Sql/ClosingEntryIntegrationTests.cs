@@ -23,6 +23,7 @@ public sealed class ClosingEntryIntegrationTests : FinanceTestBase, IClassFixtur
     public ClosingEntryIntegrationTests(FinanceDatabase database) : base(database) =>
         Permissions.UnionWith([FinancePermissions.AccountView, FinancePermissions.JournalEntryView, FinancePermissions.ManualEntryCreate,
             FinancePermissions.ManualEntryValidate, FinancePermissions.ManualEntryControlledAccounts, FinancePermissions.PeriodView, FinancePermissions.PeriodClose,
+            FinancePermissions.PeriodSoftClose, FinancePermissions.PeriodCloseOverride,
             FinancePermissions.PeriodReopen, FinancePermissions.FiscalYearClose, FinancePermissions.ReportTrialBalance]);
 
     [Fact]
@@ -44,7 +45,7 @@ public sealed class ClosingEntryIntegrationTests : FinanceTestBase, IClassFixtur
         Assert.Contains(preview.VatSettlement, l => l is { AccountCode: "4423", Side: 2, AmountRon: "95.00" });
         Assert.Contains(preview.ProfitAndLoss, l => l is { AccountCode: "121", Side: 2, AmountRon: "1000.00" });
 
-        await Send(new ClosePeriod(january.Id, january.RowVersion));
+        await Close(january);
 
         // C3-A5 si C3-A6: 628 si 707 la zero, 121 = rezultatul lunii (500 credit), 4427 si 4426 la zero, 4423 = 95.
         var balance = (await Send(new RunTrialBalance(Start, End))).Rows.ToDictionary(r => r.AccountCode);
@@ -59,7 +60,7 @@ public sealed class ClosingEntryIntegrationTests : FinanceTestBase, IClassFixtur
         await Send(new ReopenPeriod(january.Id, "Factură uitată", false, january.RowVersion));
         await Entry(journal, new DateOnly(2026, 1, 28), [new(a["628"], 1, "100", CostCenterId: center), new(a["5121"], 2, "100")]);
         january = await Period(1);
-        await Send(new ClosePeriod(january.Id, january.RowVersion));
+        await Close(january);
         Assert.Equal(numbers, await Numbers(january.Id));
         Assert.Equal("400.00", (await Send(new RunTrialBalance(Start, End))).Rows.Single(r => r.AccountCode == "121").ClosingCredit);
         Assert.Equal(1, await Query<int>("""
@@ -83,6 +84,21 @@ public sealed class ClosingEntryIntegrationTests : FinanceTestBase, IClassFixtur
     {
         var draft = await Send(new SaveManualEntry(null, journal, day, "Test închidere", null, lines));
         await Send(new ValidateManualEntry(draft.Id, (await Send(new GetJournalEntry(draft.Id))).RowVersion));
+    }
+
+    /// <summary>
+    /// Inchide luna trecand, cu motiv, peste VAT_CLOSING (Fin 1.31): notele manuale pe 4427 / 4426 nu au registru de TVA, deci D300 e zero;
+    /// comparatia cu D300 se testeaza in VatReturnRowsIntegrationTests, aici doar notele de inchidere.
+    /// </summary>
+    private async Task Close(AccountingPeriodDto period)
+    {
+        var run = await Send(new RunPeriodClose(period.Id));
+        if (run.Steps.Any(s => s.StepCode == "VAT_CLOSING" && s.Outcome == CloseCheckOutcome.Failed))
+        {
+            await Send(new OverrideCloseStep(run.Id, "VAT_CLOSING", "Note manuale pe conturile de TVA, fără registru"));
+        }
+
+        await Send(new ClosePeriod(period.Id, period.RowVersion));
     }
 
     private async Task<int> CostCenter()

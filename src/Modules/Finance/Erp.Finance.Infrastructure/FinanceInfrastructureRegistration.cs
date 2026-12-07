@@ -45,6 +45,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Declarations.ITaxReturnStore, Declarations.TaxReturnStore>();
         services.AddScoped<Application.Declarations.TaxReturnService>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D300XmlGenerator>();
+        services.AddScoped<Application.Declarations.IVatSettingsStore, Declarations.VatSettingsStore>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D394XmlGenerator>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D390XmlGenerator>();
         services.AddScoped<Application.Declarations.ISaftStore, Declarations.SaftStore>();
@@ -57,6 +58,7 @@ public static class FinanceInfrastructureRegistration
         }
 
         services.AddScoped<Contracts.Periods.IPeriodCloseCheck, Periods.ReconciliationCheck>();
+        services.AddScoped<Contracts.Periods.IPeriodCloseCheck, Application.Declarations.VatClosingCheck>();
         services.AddScoped<Application.Periods.ICloseChecklistStore, Periods.CloseChecklistStore>();
         services.AddScoped<Application.Periods.IProfitAppropriationStore, Periods.ProfitAppropriationStore>();
         services.AddScoped<Application.Periods.IYearStepStore, Periods.YearStepStore>();
@@ -301,6 +303,7 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51946] = (ErpErrorKind.Validation, "FIN_TAX_RETURN_REASON_REQUIRED"),
         [51947] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_ALREADY_SUBMITTED"),
         [51948] = (ErpErrorKind.Conflict, "FIN_TAX_RETURN_NOT_GENERATED"),
+        [51949] = (ErpErrorKind.Conflict, "FIN_TAX_FORM_VERSION_MISSING"),
         [51951] = (ErpErrorKind.Validation, "FIN_SAFT_ACCOUNT_CODE_MISSING"),
         [51952] = (ErpErrorKind.Validation, "FIN_SAFT_PARTNER_INVALID"),
         [51901] = (ErpErrorKind.NotFound, "FIN_PERIOD_NOT_FOUND"),

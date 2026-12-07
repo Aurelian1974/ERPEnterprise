@@ -7,14 +7,17 @@ namespace Erp.Finance.Domain.Declarations;
 public sealed record VatRateInfo(string Code, decimal Percent, string Category, DateOnly ValidFrom, DateOnly? ValidTo);
 
 /// <summary>Un rand al registrului de TVA (C4 3.1), inainte de datele partenerului si de perioada.</summary>
-public sealed record VatRow(string OperationTypeCode, string VatRateCode, decimal VatRatePercent, decimal BaseRon, decimal VatRon);
+/// <remarks>DeductionPercent si IsProrata: deducerea dupa pro-rata a achizitiilor marcate Prorata (art. 300 Cod fiscal, C4.3b).</remarks>
+public sealed record VatRow(string OperationTypeCode, string VatRateCode, decimal VatRatePercent, decimal BaseRon, decimal VatRon, decimal DeductionPercent = 100,
+    bool IsProrata = false);
 
 /// <summary>
 /// Registrul de TVA al unui document (C4 3.1, 3.2), ca functie pura: componentele Net (si DeliveredNet, baza facturata din avize, V5; Advance, baza
 /// facturii de avans si a regularizarii ei, A5 4.9 si V5 3.3) si Vat ale
 /// contractului de contare (C2 3.1) se grupeaza pe
 /// cota; tipul de operatiune vine din sensul documentului, categoria cotei, tipul partenerului (1 RO, 2 UE, 3 non-UE, 4 persoana fizica),
-/// articolul (bunuri sau servicii) si marcaje (ReverseCharge, Services). Documentele fara cota pe componente (facturile pe totaluri) primesc
+/// articolul (bunuri sau servicii) si marcaje (ReverseCharge, Services; Regularization: corectia unei perioade anterioare, pe randurile de
+/// regularizari L-REG / A-REG, C4.3b). Documentele fara cota pe componente (facturile pe totaluri) primesc
 /// cota standard cea mai apropiata de raportul TVA / baza la data documentului; fara TVA, regimul dupa partener.
 /// </summary>
 public static class VatRegister
@@ -37,6 +40,7 @@ public static class VatRegister
         var services = flags.Contains("Services", StringComparer.OrdinalIgnoreCase)
             || relevant.Any(c => string.Equals(c.ItemType, "Service", StringComparison.OrdinalIgnoreCase));
         var reverse = flags.Contains("ReverseCharge", StringComparer.OrdinalIgnoreCase);
+        var regularization = flags.Contains("Regularization", StringComparer.OrdinalIgnoreCase);
         return relevant
             .GroupBy(c => c.VatRateCode)
             .Select(g =>
@@ -44,7 +48,8 @@ public static class VatRegister
                 var net = g.Where(c => c.Component is "Net" or "DeliveredNet" or "Advance" or "Discount").Sum(c => c.AmountRon);
                 var vat = g.Where(c => c.Component == "Vat").Sum(c => c.AmountRon);
                 var rate = g.Key is { } code ? Find(rates, code, date) : Derive(direction, partnerKind, reverse, net, vat, date, rates);
-                return new VatRow(OperationType(direction, rate, partnerKind, reverse, services), rate.Code, rate.Percent, net, vat);
+                var type = regularization ? (direction == Sales ? "L-REG" : "A-REG") : OperationType(direction, rate, partnerKind, reverse, services);
+                return new VatRow(type, rate.Code, rate.Percent, net, vat);
             })
             .Where(r => r.BaseRon != 0 || r.VatRon != 0)
             .ToList();

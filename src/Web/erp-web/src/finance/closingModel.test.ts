@@ -31,6 +31,7 @@ describe('closeStepLink', () => {
     expect(closeStepLink('POSTING_QUEUE', '2026-03-01')).toBe('/finante/contabilitate/de-contat');
     expect(closeStepLink('DRAFT_ENTRIES', '2026-03-01')).toBe('/finante/contabilitate/note?luna=2026-03');
     expect(closeStepLink('PROFIT_TAX', '2026-12-01')).toBe('/finante/declaratii/impozit-profit');
+    expect(closeStepLink('VAT_CLOSING', '2026-12-01')).toBe('/finante/declaratii/decont-tva');
   });
 
   it('has no link for the custom steps of the client', () => {

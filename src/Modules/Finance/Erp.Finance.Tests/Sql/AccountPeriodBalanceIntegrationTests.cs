@@ -24,7 +24,8 @@ public sealed class AccountPeriodBalanceIntegrationTests : FinanceTestBase, ICla
     public AccountPeriodBalanceIntegrationTests(FinanceDatabase database) : base(database) =>
         Permissions.UnionWith([FinancePermissions.AccountView, FinancePermissions.JournalEntryView, FinancePermissions.ManualEntryCreate,
             FinancePermissions.ManualEntryValidate, FinancePermissions.ManualEntryControlledAccounts, FinancePermissions.JournalEntryReverse,
-            FinancePermissions.PeriodView, FinancePermissions.PeriodClose, FinancePermissions.PeriodReopen, FinancePermissions.FiscalYearClose, FinancePermissions.ReportTrialBalance]);
+            FinancePermissions.PeriodView, FinancePermissions.PeriodClose, FinancePermissions.PeriodReopen,
+            FinancePermissions.PeriodSoftClose, FinancePermissions.PeriodCloseOverride, FinancePermissions.FiscalYearClose, FinancePermissions.ReportTrialBalance]);
 
     [Fact]
     [Trait("Criteriu", "02.02-C3-A7")]
@@ -41,7 +42,7 @@ public sealed class AccountPeriodBalanceIntegrationTests : FinanceTestBase, ICla
         await Entry(journal, new DateOnly(2026, 2, 5), [new(a["628"], 1, "40", CostCenterId: center), new(a["5121"], 2, "40")]);
 
         var january = await Period(1);
-        await Send(new ClosePeriod(january.Id, january.RowVersion));
+        await Close(january);
         Assert.True(await Query<int>("SELECT COUNT(*) FROM fin.AccountPeriodBalance WHERE CompanyId = @Company AND PeriodYear = 2026 AND PeriodMonth = 1",
             new { Company = Database.CompanyId }) > 0);
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM fin.AccountingPeriod WHERE Id = @Id AND BalancesBuiltAt IS NOT NULL", new { january.Id }));
@@ -78,7 +79,7 @@ public sealed class AccountPeriodBalanceIntegrationTests : FinanceTestBase, ICla
         await Send(new ReverseJournalEntry(sale, new DateOnly(2026, 1, 31), "Anulare"));
         await Send(new ReverseJournalEntry(cost, new DateOnly(2026, 1, 31), "Anulare"));
         january = await Period(1);
-        await Send(new ClosePeriod(january.Id, january.RowVersion));
+        await Close(january);
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fin.PeriodClosingEntry WHERE PeriodId = @Id", new { january.Id }));
         Assert.Equal(2, await Query<int>("SELECT COUNT(*) FROM fin.JournalEntry WHERE Id IN @Old AND Status = 3", new { Old = old }));
         Assert.Equal(2, await Query<int>("""
@@ -126,6 +127,18 @@ public sealed class AccountPeriodBalanceIntegrationTests : FinanceTestBase, ICla
     }
 
     private SqlConnection Connection() => new(Database.ConnectionString);
+
+    /// <summary>Inchide luna trecand, cu motiv, peste VAT_CLOSING (Fin 1.31): notele manuale pe 4427 / 4426 ale testului nu au registru de TVA.</summary>
+    private async Task Close(AccountingPeriodDto period)
+    {
+        var run = await Send(new RunPeriodClose(period.Id));
+        if (run.Steps.Any(s => s.StepCode == "VAT_CLOSING" && s.Outcome == CloseCheckOutcome.Failed))
+        {
+            await Send(new OverrideCloseStep(run.Id, "VAT_CLOSING", "Note manuale pe conturile de TVA, fără registru"));
+        }
+
+        await Send(new ClosePeriod(period.Id, period.RowVersion));
+    }
 
     private async Task Execute(string sql, object args)
     {

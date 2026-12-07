@@ -8,11 +8,13 @@ CREATE OR ALTER PROCEDURE fin.usp_TaxReturn_Save
     @Hash              int,
     @AmountDue         decimal(19,2),
     @AmountRefundable  decimal(19,2),
-    @UserId            int
+    @UserId            int,
+    @FormVersionId     int = NULL
 AS
 BEGIN
     -- Calculul unei declaratii (C4 4.1 pasul 1): ciorna initiala a perioadei, creata sau recalculata. Randurile calculate se rescriu (decizia 4),
     -- valorile manuale ale randurilor manuale raman; amprenta datelor si sumele se actualizeaza; declaratia depusa nu se mai recalculeaza (51947),
+    -- versiunea formularului dupa care s-a calculat (C4.3b) se retine; fara sold de rambursat, optiunea de rambursare se sterge;
     -- iar recalcularea readuce o declaratie verificata sau generata in Ciorna. Intoarce Id-ul.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -26,14 +28,16 @@ BEGIN
 
     IF @Id IS NULL
     BEGIN
-        INSERT INTO fin.TaxReturn (CompanyId, FormCode, PeriodFrom, PeriodTo, DueDate, CalculatedAt, CalculatedBy, CalculationHash, AmountDue, AmountRefundable, CreatedBy)
-        VALUES (@CompanyId, @FormCode, @PeriodFrom, @PeriodTo, @DueDate, SYSUTCDATETIME(), @UserId, @Hash, @AmountDue, @AmountRefundable, @UserId);
+        INSERT INTO fin.TaxReturn (CompanyId, FormCode, PeriodFrom, PeriodTo, DueDate, CalculatedAt, CalculatedBy, CalculationHash, AmountDue, AmountRefundable,
+            FormVersionId, CreatedBy)
+        VALUES (@CompanyId, @FormCode, @PeriodFrom, @PeriodTo, @DueDate, SYSUTCDATETIME(), @UserId, @Hash, @AmountDue, @AmountRefundable, @FormVersionId, @UserId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
         UPDATE fin.TaxReturn
         SET Status = 1, PeriodTo = @PeriodTo, DueDate = ISNULL(@DueDate, DueDate), CalculatedAt = SYSUTCDATETIME(), CalculatedBy = @UserId, CalculationHash = @Hash,
-            AmountDue = @AmountDue, AmountRefundable = @AmountRefundable, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+            AmountDue = @AmountDue, AmountRefundable = @AmountRefundable, FormVersionId = @FormVersionId,
+            RefundRequested = CASE WHEN @AmountRefundable = 0 THEN 0 ELSE RefundRequested END, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
 
     DECLARE @New TABLE (RowCode varchar(30), ColumnCode varchar(20), Label nvarchar(200), SortOrder int, IsManual bit, CalculatedValue decimal(19,2));

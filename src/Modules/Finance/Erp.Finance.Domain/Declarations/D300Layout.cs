@@ -1,51 +1,45 @@
 namespace Erp.Finance.Domain.Declarations;
 
+/// <summary>Un rand al maparii formularului (fin.TaxFormRowMapping, C4.3b): randul calculat si coloana lui, randul formularului si campul (1 baza, 2 taxa).</summary>
+public sealed record TaxFormRow(string OperationTypeCode, string ColumnCode, string RowCode, byte FormField);
+
+/// <summary>Versiunea formularului in vigoare pentru perioada (fin.TaxFormVersion) si maparea randurilor ei.</summary>
+public sealed record TaxFormMapping(int VersionId, string Version, string? XmlNamespace, IReadOnlyList<TaxFormRow> Rows);
+
+/// <summary>Valorile unui rand al formularului: campul 1 (baza), campul 2 (taxa) si daca randul se scrie si cand e zero (totalurile).</summary>
+public sealed record FormRowValue(string RowCode, decimal Base, decimal Vat, bool Always);
+
 /// <summary>
-/// Randurile formularului D300 (versiunea livrata, C4 3.4) pe tipurile de operatiuni ale registrului: livrarile pe randurile colectate, achizitiile
-/// pe cele deductibile, iar achizitiile cu taxare inversa si pe un rand colectat. Numerele de rand se verifica la fiecare versiune noua a
-/// formularului ANAF (RAMAS-DE-FACUT, verificari externe); XML-ul scrie baza pe atributul R{rand}_1 si TVA-ul pe R{rand}_2.
+/// Randurile formularului D300 (C4 3.2, 3.4) din maparea versionata a versiunii in vigoare (fin.TaxFormRowMapping, C4.3b), nu din cod: fiecare
+/// rand calculat (tipul de operatiune, TOTAL, PRORATA, CARRIED) si coloana lui merg pe randul si campul formularului; taxarea inversa la
+/// achizitii are un rand colectat si unul deductibil. Un rand calculat fara mapare nu ajunge in formular. Numerele de rand se confirma pe XSD-ul
+/// ANAF al versiunii (RAMAS 4); XML-ul scrie campul 1 pe R{rand}_1 si campul 2 pe R{rand}_2.
 /// </summary>
 public static class D300Layout
 {
-    public const int TotalCollectedRow = 17;
-    public const int TotalDeductibleRow = 31;
-    public const int DueRow = 40;
-    public const int RefundRow = 41;
-
-    private static readonly Dictionary<string, int[]> Rows = new(StringComparer.Ordinal)
-    {
-        ["L-IC"] = [1], ["L-O"] = [3], ["L-S21"] = [9], ["L-S19"] = [9], ["L-S11"] = [10], ["L-S9"] = [10], ["L-S5"] = [11], ["L-AE"] = [13],
-        ["L-EXP"] = [14], ["L-Z"] = [14], ["L-E"] = [15],
-        ["A-IC-B"] = [5, 20], ["A-IC-S"] = [7, 21], ["A-AE"] = [12, 27], ["A-IMP"] = [22], ["A-S21"] = [24], ["A-S19"] = [24], ["A-S11"] = [25],
-        ["A-S9"] = [25], ["A-S5"] = [26], ["A-NOD"] = [30],
-    };
-
-    /// <summary>Randurile formularului pentru un tip de operatiune; un tip necunoscut nu are rand (si se semnaleaza la verificare).</summary>
-    public static IReadOnlyList<int> RowsOf(string operationTypeCode) => Rows.TryGetValue(operationTypeCode, out var r) ? r : [];
-
-    /// <summary>Valorile pe randurile formularului (baza, TVA), adunate din randurile calculate ale declaratiei si din totaluri.</summary>
-    public static IReadOnlyDictionary<int, (decimal Base, decimal Vat)> Aggregate(IEnumerable<TaxLine> lines)
+    public static IReadOnlyList<FormRowValue> Aggregate(IEnumerable<TaxLine> lines, TaxFormMapping mapping)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var result = new SortedDictionary<int, (decimal Base, decimal Vat)>();
+        ArgumentNullException.ThrowIfNull(mapping);
+        var targets = mapping.Rows.ToLookup(r => (r.OperationTypeCode, r.ColumnCode));
+        var result = new Dictionary<string, (decimal Base, decimal Vat, bool Always)>(StringComparer.Ordinal);
         foreach (var line in lines)
         {
-            if (line.RowCode == "TOTAL")
+            foreach (var target in targets[(line.RowCode, line.ColumnCode)])
             {
-                var row = line.ColumnCode switch { "COLLECTED" => TotalCollectedRow, "DEDUCTIBLE" => TotalDeductibleRow, "DUE" => DueRow, _ => RefundRow };
-                result[row] = (0, line.Value);
-                continue;
-            }
-
-            foreach (var row in RowsOf(line.RowCode))
-            {
-                var current = result.GetValueOrDefault(row);
-                result[row] = line.ColumnCode == "BASE" ? (current.Base + line.Value, current.Vat) : (current.Base, current.Vat + line.Value);
+                var current = result.GetValueOrDefault(target.RowCode);
+                var always = current.Always || line.RowCode == "TOTAL";
+                result[target.RowCode] = target.FormField == 1 ? (current.Base + line.Value, current.Vat, always) : (current.Base, current.Vat + line.Value, always);
             }
         }
 
-        return result;
+        return result.OrderBy(r => RowKey(r.Key)).ThenBy(r => r.Key, StringComparer.Ordinal)
+            .Select(r => new FormRowValue(r.Key, r.Value.Base, r.Value.Vat, r.Value.Always)).ToList();
     }
+
+    /// <summary>Ordinea numerica a randurilor (5, 5.1, 10), nu cea alfabetica.</summary>
+    private static decimal RowKey(string row) =>
+        decimal.TryParse(row, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : decimal.MaxValue;
 }
 
 /// <summary>Un rand al comparatiei cu decontul precompletat P300 (RO e-TVA, C4 3.4).</summary>
@@ -75,10 +69,10 @@ public static class PrecompletedVatComparison
         }).ToList();
     }
 
-    /// <summary>Valorile D300 pe randurile formularului, in cheile comparatiei (R{rand}, BASE/VAT).</summary>
-    public static IReadOnlyDictionary<(string Row, string Column), decimal> Declared(IEnumerable<TaxLine> lines) =>
-        D300Layout.Aggregate(lines).SelectMany(r => new[]
+    /// <summary>Valorile D300 pe randurile formularului versiunii, in cheile comparatiei (R{rand}, BASE/VAT).</summary>
+    public static IReadOnlyDictionary<(string Row, string Column), decimal> Declared(IEnumerable<TaxLine> lines, TaxFormMapping mapping) =>
+        D300Layout.Aggregate(lines, mapping).SelectMany(r => new[]
         {
-            ((Row: $"R{r.Key}", Column: "BASE"), r.Value.Base), ((Row: $"R{r.Key}", Column: "VAT"), r.Value.Vat),
+            ((Row: $"R{r.RowCode}", Column: "BASE"), r.Base), ((Row: $"R{r.RowCode}", Column: "VAT"), r.Vat),
         }).Where(x => x.Item2 != 0).ToDictionary(x => x.Item1, x => x.Item2);
 }

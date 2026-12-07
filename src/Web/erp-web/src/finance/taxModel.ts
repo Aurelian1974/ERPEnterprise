@@ -18,12 +18,15 @@ export function previousMonth(iso: string): string {
 
 /** Randurile D300 pe sectiuni (macheta c4-02): livrarile (colectata), achizitiile (deductibila) si totalurile. */
 export function d300Sections(lines: readonly TaxLine[]): {
-  readonly sales: readonly TaxLine[]; readonly purchases: readonly TaxLine[]; readonly totals: readonly TaxLine[];
+  readonly sales: readonly TaxLine[]; readonly purchases: readonly TaxLine[]; readonly adjustments: readonly TaxLine[]; readonly totals: readonly TaxLine[];
+  readonly prorataPercent: string | undefined;
 } {
   return {
     sales: lines.filter((l) => l.rowCode.startsWith('L-')),
     purchases: lines.filter((l) => l.rowCode.startsWith('A-')),
+    adjustments: lines.filter((l) => (l.rowCode === 'PRORATA' || l.rowCode === 'CARRIED') && l.columnCode === 'VAT'),
     totals: lines.filter((l) => l.rowCode === 'TOTAL'),
+    prorataPercent: lines.find((l) => l.rowCode === 'PRORATA' && l.columnCode === 'PERCENT')?.calculatedValue,
   };
 }
 

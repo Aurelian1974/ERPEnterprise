@@ -1,4 +1,5 @@
 -- Tipurile de operatiuni fiscale livrate (02.02, C4 3.2; MIG-06), needitabile de client: livrarile (L-) si achizitiile (A-) pe cote si regimuri.
+-- Regularizarile (L-REG, A-REG) vin din documentele marcate Regularization (corectii ale perioadelor anterioare, C4.3b).
 -- Cotele vechi (19%, 9%, 5%) raman pentru documentele pana la 31.07.2025 (Legea 141/2025).
 SET NOCOUNT ON;
 
@@ -14,7 +15,8 @@ USING (VALUES
     (N'A-S19', '2017-01-01', '2025-07-31', N'Achiziție în țară, cota 19%', 2, 1), (N'A-S9', '2017-01-01', '2025-07-31', N'Achiziție în țară, cota 9%', 2, 1),
     (N'A-S5', '2017-01-01', '2025-07-31', N'Achiziție în țară, cota 5%', 2, 1), (N'A-IC-B', '2017-01-01', NULL, N'Achiziție intracomunitară de bunuri (taxare inversă)', 2, 1),
     (N'A-IC-S', '2017-01-01', NULL, N'Achiziție intracomunitară de servicii (taxare inversă)', 2, 1), (N'A-AE', '2017-01-01', NULL, N'Achiziție în țară cu taxare inversă', 2, 1),
-    (N'A-IMP', '2017-01-01', NULL, N'Import', 2, 1), (N'A-NOD', '2017-01-01', NULL, N'Achiziție fără drept de deducere', 2, 0)
+    (N'A-IMP', '2017-01-01', NULL, N'Import', 2, 1), (N'A-NOD', '2017-01-01', NULL, N'Achiziție fără drept de deducere', 2, 0),
+    (N'L-REG', '2017-01-01', NULL, N'Regularizări taxă colectată', 1, 1), (N'A-REG', '2017-01-01', NULL, N'Regularizări taxă dedusă', 2, 1)
 ) AS source (Code, ValidFrom, ValidTo, Name, Direction, IsDeductible)
 ON target.Code = source.Code AND target.ValidFrom = source.ValidFrom
 WHEN MATCHED AND (target.Name <> source.Name OR ISNULL(target.ValidTo, '9999-12-31') <> ISNULL(source.ValidTo, '9999-12-31')) THEN
