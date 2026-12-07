@@ -77,6 +77,14 @@ public sealed record DecontLinie(string ExpenseTypeCode, decimal Amount, decimal
 {
     /// <summary>Furnizorul facturii din Achizitii (partida facturii in F3), pentru nota 401 = 542; lipseste cand factura nu are inca partida.</summary>
     public int? SupplierPartnerId { get; init; }
+
+    /// <summary>Furnizorul (codul fiscal) si documentul justificativ al liniei, pentru registrul de TVA (C4.1b).</summary>
+    public string? SupplierFiscalCode { get; init; }
+    public string? DocumentNo { get; init; }
+    public DateOnly? DocumentDate { get; init; }
+
+    /// <summary>Cota de deducere a TVA a tipului de cheltuiala (de exemplu 50% la autoturisme, art. 298 Cod fiscal, C4.1b).</summary>
+    public decimal VatDeductionPercent { get; init; } = 100;
 }
 
 /// <summary>Validarea unui decont de cheltuieli (F1 5.1). Consumatori: HR (diurna impozabila), F3, partea contabila.</summary>

@@ -18,18 +18,28 @@ public static class PostingAdapters
     public static PostingRequest SalesInvoice(FacturaEmisa e)
     {
         ArgumentNullException.ThrowIfNull(e);
-        return Request(e.EventId, nameof(FacturaEmisa), e.CompanyId, e.Accounting ?? Invoice(FacturaEmisa.DocumentType, e.InvoiceId, e.PartnerId, e.Number,
+        var payload = e.Accounting ?? Invoice(FacturaEmisa.DocumentType, e.InvoiceId, e.PartnerId, e.Number,
             e.DocumentDate, e.AccountingDate, e.CurrencyCode, e.ExchangeRate, e.TotalAmount, e.TotalAmountRon, e.VatAmount, e.VatAmountRon, e.IsVatOnCollection,
-            e.IsReversal, e.ReversedInvoiceId, e.CostCenterId, e.ProjectId, "Sales"));
+            e.IsReversal, e.ReversedInvoiceId, e.CostCenterId, e.ProjectId, "Sales");
+        return Request(e.EventId, nameof(FacturaEmisa), e.CompanyId, payload with { EInvoiceStatus = payload.EInvoiceStatus ?? EInvoice(e.EInvoiceStatus) });
     }
 
     public static PostingRequest SupplierInvoice(FacturaFurnizorValidata e)
     {
         ArgumentNullException.ThrowIfNull(e);
-        return Request(e.EventId, nameof(FacturaFurnizorValidata), e.CompanyId, e.Accounting ?? Invoice(FacturaFurnizorValidata.DocumentType, e.InvoiceId,
+        var payload = e.Accounting ?? Invoice(FacturaFurnizorValidata.DocumentType, e.InvoiceId,
             e.PartnerId, e.Number, e.DocumentDate, e.AccountingDate, e.CurrencyCode, e.ExchangeRate, e.TotalAmount, e.TotalAmountRon, e.VatAmount, e.VatAmountRon,
-            e.IsVatOnCollection, e.IsReversal, e.ReversedInvoiceId, e.CostCenterId, e.ProjectId, "Purchasing"));
+            e.IsVatOnCollection, e.IsReversal, e.ReversedInvoiceId, e.CostCenterId, e.ProjectId, "Purchasing");
+        return Request(e.EventId, nameof(FacturaFurnizorValidata), e.CompanyId, payload with { EInvoiceStatus = payload.EInvoiceStatus ?? EInvoice(e.EInvoiceStatus) });
     }
+
+    /// <summary>Statusul e-Factura pentru registrul de TVA (C4.1b): trimisa, acceptata sau primita din SPV = in e-Factura; respinsa sau neprimita = lipsa.</summary>
+    public static byte? EInvoice(EInvoiceStatus status) => status switch
+    {
+        EInvoiceStatus.Sent or EInvoiceStatus.Accepted or EInvoiceStatus.ReceivedFromSpv => 1,
+        EInvoiceStatus.Rejected or EInvoiceStatus.NotReceivedFromSpv => 2,
+        _ => null,
+    };
 
     public static PostingRequest Receipt(IncasareInregistrata e)
     {
@@ -213,7 +223,8 @@ public static class PostingAdapters
     }
 
     /// <summary>
-    /// Decontul de cheltuieli (F1 3.6): cheltuiala pe tipul ei (net), TVA deductibila, totalul pe 542 al angajatului. Liniile platite pe o factura
+    /// Decontul de cheltuieli (F1 3.6): cheltuiala pe tipul ei (net, cu partea nedeductibila a TVA-ului la deducerea limitata), TVA deductibila,
+    /// totalul pe 542 al angajatului; liniile cu TVA (bonuri, facturi fara partida) intra in registrul de TVA cu furnizorul lor (C4.1b). Liniile platite pe o factura
     /// de furnizor (contata la Achizitii) sting datoria fata de furnizor: 401 (pe furnizor) = 542, cu suma lor in totalul de pe 542.
     /// </summary>
     public static PostingRequest ExpenseReport(DecontCheltuieliValidat e, DateOnly accountingDate)
@@ -230,10 +241,13 @@ public static class PostingAdapters
                 continue;
             }
 
-            components.Add(new AccountingComponent("Net", l.Amount - l.VatAmount, l.Amount - l.VatAmount) { ExpenseTypeCode = l.ExpenseTypeCode });
-            if (l.VatAmount != 0)
+            // Deducerea limitata (C4.1b): partea nedeductibila a TVA-ului ramane in cheltuiala tipului, doar partea deductibila merge pe 4426.
+            var deductible = Math.Round(l.VatAmount * l.VatDeductionPercent / 100m, 2, MidpointRounding.AwayFromZero);
+            var expense = l.Amount - deductible;
+            components.Add(new AccountingComponent("Net", expense, expense) { ExpenseTypeCode = l.ExpenseTypeCode });
+            if (deductible != 0)
             {
-                components.Add(new AccountingComponent("Vat", l.VatAmount, l.VatAmount));
+                components.Add(new AccountingComponent("Vat", deductible, deductible));
             }
         }
 
@@ -242,6 +256,8 @@ public static class PostingAdapters
         var payload = new AccountingPayload("Finance.ExpenseReport", $"DC {e.ExpenseReportId}", accountingDate, accountingDate, "RON", 1m, [], components)
         {
             DocumentId = e.ExpenseReportId, EmployeeId = e.EmployeeId,
+            VatLines = [.. lines.Where(l => l.SupplierInvoiceId is null && l.VatAmount != 0)
+                .Select(l => new VatDocumentLine(l.SupplierFiscalCode, l.DocumentNo, l.DocumentDate, l.Amount - l.VatAmount, l.VatAmount, l.VatDeductionPercent))],
         };
         return Request(e.EventId, nameof(DecontCheltuieliValidat), e.CompanyId, payload);
     }

@@ -215,12 +215,13 @@ function OperationTypes() {
 function ExpenseTypes() {
   const exclusive = useExclusive();
   const list = useQuery({ queryKey: keys.expenses, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/expense-types', { signal })) });
-  const [draft, setDraft] = useState<(ExpenseType & { readonly fromText: string; readonly daily: string; readonly limit: string }) | undefined>();
+  const [draft, setDraft] = useState<(ExpenseType & { readonly fromText: string; readonly daily: string; readonly limit: string; readonly deduction: string }) | undefined>();
   const save = useSave();
   const startNew = (base?: ExpenseType) => setDraft({
     id: 0, code: base?.code ?? '', name: base?.name ?? '', isPerDiem: base?.isPerDiem ?? false, dailyAmount: null, nonTaxableDailyLimit: null,
     vatDeductibleOnReceipt: base?.vatDeductibleOnReceipt ?? false, validFrom: '', validTo: null, counterGlAccountCode: base?.counterGlAccountCode ?? null,
     isSystem: false, isActive: true, rowVersion: '', fromText: '', daily: base?.dailyAmount?.replace('.', ',') ?? '', limit: base?.nonTaxableDailyLimit?.replace('.', ',') ?? '',
+    vatDeductionPercent: base?.vatDeductionPercent ?? '100.00', deduction: (base?.vatDeductionPercent ?? '100.00').replace('.', ','),
   });
   const submit = exclusive(async () => {
     if (draft === undefined) return;
@@ -228,7 +229,8 @@ function ExpenseTypes() {
     const body = { id: isNew ? null : draft.id, code: draft.code, name: draft.name, isPerDiem: draft.isPerDiem,
       dailyAmount: draft.isPerDiem ? parseAmount(draft.daily) : null, nonTaxableDailyLimit: draft.isPerDiem ? parseAmount(draft.limit) : null,
       vatDeductibleOnReceipt: draft.vatDeductibleOnReceipt, validFrom: isNew ? roToIso(draft.fromText) ?? '' : draft.validFrom, validTo: draft.validTo ?? null,
-      counterGlAccountCode: draft.counterGlAccountCode === '' ? null : draft.counterGlAccountCode, isActive: draft.isActive, rowVersion: isNew ? null : draft.rowVersion };
+      counterGlAccountCode: draft.counterGlAccountCode === '' ? null : draft.counterGlAccountCode, isActive: draft.isActive, rowVersion: isNew ? null : draft.rowVersion,
+      vatDeductionPercent: parseAmount(draft.deduction) ?? '100' };
     const ok = await save(async () => isNew
       ? unwrap(await api.POST('/api/finance/expense-types', { body }))
       : unwrap(await api.PUT('/api/finance/expense-types/{id}', { params: { path: { id: draft.id } }, body })), keys.expenses);
@@ -247,6 +249,7 @@ function ExpenseTypes() {
             <th scope="col">{t('treasury.field.name')}</th>
             <th scope="col" className="num">{t('settings.daily')}</th>
             <th scope="col" className="num">{t('settings.nonTaxable')}</th>
+            <th scope="col" className="num">{t('settings.vatDeduction')}</th>
             <th scope="col">{t('settings.validFrom')}</th>
             <th scope="col">{t('settings.account')}</th>
             <th scope="col" />
@@ -259,11 +262,13 @@ function ExpenseTypes() {
               <td>{e.name}</td>
               <td className="num">{formatAmount(e.dailyAmount)}</td>
               <td className="num">{formatAmount(e.nonTaxableDailyLimit)}</td>
+              <td className="num">{formatAmount(e.vatDeductionPercent)}</td>
               <td className="small">{isoToRo(e.validFrom)}{e.validTo == null ? '' : ` – ${isoToRo(e.validTo)}`}</td>
               <td className="small">{e.counterGlAccountCode ?? t('common.none')}</td>
               <td>
                 <button type="button" className="btn ghost small" onClick={() => setDraft({ ...e, fromText: isoToRo(e.validFrom),
-                  daily: e.dailyAmount?.replace('.', ',') ?? '', limit: e.nonTaxableDailyLimit?.replace('.', ',') ?? '' })}>{t('settings.edit')}</button>{' '}
+                  daily: e.dailyAmount?.replace('.', ',') ?? '', limit: e.nonTaxableDailyLimit?.replace('.', ',') ?? '',
+                  deduction: e.vatDeductionPercent.replace('.', ',') })}>{t('settings.edit')}</button>{' '}
                 <button type="button" className="btn ghost small" onClick={() => startNew(e)}>{t('settings.newVersion')}</button>
               </td>
             </tr>
@@ -288,6 +293,10 @@ function ExpenseTypes() {
               <label>{t('settings.nonTaxable')}<input className="cell-input" value={draft.limit} disabled={draft.id !== 0 && draft.isSystem}
                 onChange={(e) => setDraft({ ...draft, limit: e.target.value })} /></label>
             </>
+          )}
+          {!draft.isPerDiem && (
+            <label>{t('settings.vatDeduction')}<input className="cell-input num" inputMode="decimal" maxLength={6} value={draft.deduction}
+              onChange={(e) => setDraft({ ...draft, deduction: e.target.value })} /></label>
           )}
           <label>{t('settings.account')}<input className="cell-input" value={draft.counterGlAccountCode ?? ''}
             onChange={(e) => setDraft({ ...draft, counterGlAccountCode: e.target.value })} /></label>

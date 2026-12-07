@@ -58,7 +58,23 @@ public sealed record AccountingPayload(string DocumentType, string? DocumentNumb
     public int? EmployeeId { get; init; }
     public bool IsReversal { get; init; }
     public long? ReversedDocumentId { get; init; }
+
+    /// <summary>Statusul e-Factura al facturii pentru registrul de TVA (C4 3.1, C4.1b): 1 in e-Factura, 2 lipsa din e-Factura, null nu se aplica.</summary>
+    public byte? EInvoiceStatus { get; init; }
+
+    /// <summary>Cota de deducere a TVA a achizitiei (deducerea limitata, art. 298 Cod fiscal, C4.1b); lipsind, 100%.</summary>
+    public decimal? VatDeductionPercent { get; init; }
+
+    /// <summary>
+    /// Randurile registrului de TVA cu furnizorul si documentul pe linie (deconturile de cheltuieli, C4.1b): baza, TVA-ul integral si cota de
+    /// deducere; inlocuiesc gruparea pe cota din componente.
+    /// </summary>
+    public IReadOnlyList<VatDocumentLine>? VatLines { get; init; }
 }
+
+/// <summary>Un rand de registru de TVA cu furnizorul si documentul lui (bonul sau factura din decont, C4.1b).</summary>
+public sealed record VatDocumentLine(string? PartnerFiscalCode, string? DocumentNumber, DateOnly? DocumentDate, decimal BaseRon, decimal VatRon,
+    decimal DeductionPercent);
 
 /// <summary>Un eveniment care poarta blocul de contare (modulele Vanzari, Achizitii, Stocuri, HR, Mijloace fixe).</summary>
 public interface IAccountable

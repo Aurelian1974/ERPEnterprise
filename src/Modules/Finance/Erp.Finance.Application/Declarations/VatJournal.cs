@@ -5,7 +5,7 @@ namespace Erp.Finance.Application.Declarations;
 
 public sealed record VatJournalRowDto(long Id, string DocumentNumber, DateOnly DocumentDate, DateOnly? ExigibilityDate, string? PartnerName, string? PartnerFiscalCode,
     string? PartnerCountryCode, string OperationTypeCode, string VatRateCode, decimal VatRatePercent, string BaseRon, string VatRon, bool IsVatOnCollection,
-    bool IsReversal, long EntryId);
+    bool IsReversal, long EntryId, byte? EInvoiceStatus = null, string DeductionPercent = "100.00");
 
 public sealed record VatJournalTotalDto(string OperationTypeCode, string Name, string BaseRon, string VatRon, int Rows);
 

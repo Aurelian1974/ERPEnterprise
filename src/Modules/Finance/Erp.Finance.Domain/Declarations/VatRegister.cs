@@ -7,9 +7,17 @@ namespace Erp.Finance.Domain.Declarations;
 public sealed record VatRateInfo(string Code, decimal Percent, string Category, DateOnly ValidFrom, DateOnly? ValidTo);
 
 /// <summary>Un rand al registrului de TVA (C4 3.1), inainte de datele partenerului si de perioada.</summary>
-/// <remarks>DeductionPercent si IsProrata: deducerea dupa pro-rata a achizitiilor marcate Prorata (art. 300 Cod fiscal, C4.3b).</remarks>
+/// <remarks>
+/// DeductionPercent: deducerea limitata (art. 298 Cod fiscal, C4.1b) sau dupa pro-rata a achizitiilor marcate Prorata (IsProrata, art. 300, C4.3b).
+/// </remarks>
 public sealed record VatRow(string OperationTypeCode, string VatRateCode, decimal VatRatePercent, decimal BaseRon, decimal VatRon, decimal DeductionPercent = 100,
-    bool IsProrata = false);
+    bool IsProrata = false)
+{
+    /// <summary>Furnizorul si documentul liniei, cand difera de antetul documentului (randurile deconturilor de cheltuieli, C4.1b).</summary>
+    public string? PartnerFiscalCode { get; init; }
+    public string? DocumentNumber { get; init; }
+    public DateOnly? DocumentDate { get; init; }
+}
 
 /// <summary>
 /// Registrul de TVA al unui document (C4 3.1, 3.2), ca functie pura: componentele Net (si DeliveredNet, baza facturata din avize, V5; Advance, baza

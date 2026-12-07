@@ -96566,6 +96566,10 @@
               "null",
               "string"
             ]
+          },
+          "vatDeductionPercent": {
+            "type": "string",
+            "default": "100.00"
           }
         }
       },
@@ -96795,6 +96799,10 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "vatDeductionPercent": {
+            "type": "string",
+            "default": "100.00"
           }
         }
       },
@@ -135645,6 +135653,12 @@
               "string"
             ],
             "format": "byte"
+          },
+          "vatDeductionPercent": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -155422,6 +155436,17 @@
           "entryId": {
             "type": "integer",
             "format": "int64"
+          },
+          "eInvoiceStatus": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "deductionPercent": {
+            "type": "string",
+            "default": "100.00"
           }
         }
       },

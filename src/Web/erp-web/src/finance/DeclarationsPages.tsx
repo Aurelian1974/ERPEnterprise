@@ -342,13 +342,15 @@ export function VatJournalPage() {
             ))}</div>
             {j.rows.length === 0 ? <p className="muted">{t('tax.noRows')}</p> : (
               <table className="partner-list cash-list">
-                <thead><tr><th>{t('tax.document')}</th><th>{t('tax.partner')}</th><th>{t('tax.operation')}</th><th className="num">{t('tax.base')}</th><th className="num">{t('tax.vat')}</th></tr></thead>
+                <thead><tr><th>{t('tax.document')}</th><th>{t('tax.partner')}</th><th>{t('tax.operation')}</th><th className="num">{t('tax.base')}</th><th className="num">{t('tax.vat')}</th><th>{t('tax.eInvoice')}</th></tr></thead>
                 <tbody>{j.rows.map((r) => (
                   <tr key={r.id}>
                     <td><span className="strong">{r.documentNumber}</span><div className="muted small">{isoToRo(r.documentDate)}{r.isVatOnCollection ? ` · ${t('tax.onCollection')}` : ''}</div></td>
                     <td>{r.partnerName ?? '—'}<div className="muted small">{r.partnerFiscalCode ?? ''}</div></td>
-                    <td>{r.operationTypeCode}<div className="muted small">{r.vatRateCode}</div></td>
+                    <td>{r.operationTypeCode}<div className="muted small">{r.vatRateCode}
+                      {r.deductionPercent !== '100.00' ? ` · ${t('tax.deductionPercent', { percent: formatAmount(r.deductionPercent) })}` : ''}</div></td>
                     <td className="num">{formatAmount(r.baseRon)}</td><td className="num">{formatAmount(r.vatRon)}</td>
+                    <td>{r.eInvoiceStatus == null ? '—' : <span className={r.eInvoiceStatus === 1 ? 'pill ok' : 'pill warn'}>{t(`tax.eInvoice.${String(r.eInvoiceStatus)}` as TextKey)}</span>}</td>
                   </tr>))}</tbody>
               </table>
             )}

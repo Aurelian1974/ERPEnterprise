@@ -5,7 +5,7 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT Id, Code, Name, IsPerDiem, DailyAmount, NonTaxableDailyLimit, CurrencyCode, CountryCode, VatDeductibleOnReceipt, ValidFrom, ValidTo,
-           CounterGlAccountCode, IsSystem, IsActive, RowVersion
+           CounterGlAccountCode, IsSystem, IsActive, RowVersion, VatDeductionPercent
     FROM fin.ExpenseType
     ORDER BY IsActive DESC, IsPerDiem, CodeKey, ValidFrom DESC;
 END;

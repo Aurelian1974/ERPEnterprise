@@ -213,16 +213,38 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
         byte direction = request.EventType switch
         {
             "FacturaEmisa" => Domain.Declarations.VatRegister.Sales,
-            "FacturaFurnizorValidata" => Domain.Declarations.VatRegister.Purchases,
+            "FacturaFurnizorValidata" or "DecontCheltuieliValidat" => Domain.Declarations.VatRegister.Purchases,
             _ => 0,
         };
-        if (direction == 0)
+        if (direction == 0 || (request.EventType == "DecontCheltuieliValidat" && p.VatLines is null))
         {
+            // Un decont contat inainte de C4.1b (fara randurile de TVA in contract) nu primeste randuri ghicite din componente.
             return;
         }
 
         var kind = p.PartnerId is { } partner && data.PartnerKinds.TryGetValue(partner, out var k) ? k : (byte?)null;
-        var rows = Domain.Declarations.VatRegister.Build(direction, p.Flags, kind, p.Components, p.AccountingDate, data.VatRates);
+        IReadOnlyList<Domain.Declarations.VatRow> rows;
+        if (p.VatLines is { } vatLines)
+        {
+            // Decontul de cheltuieli (C4.1b): un rand pe linie, cu furnizorul si bonul ei; cota dupa raportul TVA / baza, ca la facturile pe totaluri.
+            rows = [.. vatLines.SelectMany(l => Domain.Declarations.VatRegister.Build(direction, p.Flags, 1,
+                    [new AccountingComponent("Net", l.BaseRon, l.BaseRon), new AccountingComponent("Vat", l.VatRon, l.VatRon)], l.DocumentDate ?? p.AccountingDate,
+                    data.VatRates)
+                .Select(r => r with
+                {
+                    DeductionPercent = l.DeductionPercent, PartnerFiscalCode = l.PartnerFiscalCode, DocumentNumber = l.DocumentNumber, DocumentDate = l.DocumentDate,
+                }))];
+        }
+        else
+        {
+            rows = Domain.Declarations.VatRegister.Build(direction, p.Flags, kind, p.Components, p.AccountingDate, data.VatRates);
+            if (direction == Domain.Declarations.VatRegister.Purchases && p.VatDeductionPercent is { } limited and < 100)
+            {
+                // Deducerea limitata a achizitiei (art. 298 Cod fiscal, C4.1b), trimisa de modulul documentului.
+                rows = [.. rows.Select(r => r with { DeductionPercent = limited })];
+            }
+        }
+
         if (direction == Domain.Declarations.VatRegister.Purchases && rows.Count > 0 && p.Flags.Contains("Prorata", StringComparer.OrdinalIgnoreCase)
             && Money.ParseOptional(await store.SettingAsync(request.CompanyId, Declarations.VatSettings.ProrataSetting, ct).ConfigureAwait(false)) is { } prorata)
         {

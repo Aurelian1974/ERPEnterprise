@@ -5,11 +5,13 @@ CREATE OR ALTER PROCEDURE fin.usp_VatJournal_Get
     @Direction  tinyint
 AS
 BEGIN
-    -- Jurnalul de vanzari (1) sau de cumparari (2) al unei luni (C4 3.1, 10): randurile exigibile in luna, apoi totalurile pe tip de operatiune.
+    -- Jurnalul de vanzari (1) sau de cumparari (2) al unei luni (C4 3.1, 10): randurile exigibile in luna (cu statusul e-Factura si cota de
+    -- deducere, C4.1b), apoi totalurile pe tip de operatiune.
     SET NOCOUNT ON;
 
     SELECT v.Id, v.DocumentNumber, v.DocumentDate, v.ExigibilityDate, v.PartnerName, v.PartnerFiscalCode, v.PartnerCountryCode, v.OperationTypeCode,
-        v.VatRateCode, v.VatRatePercent, v.BaseRon, v.VatRon, v.IsVatOnCollection, v.IsReversal, v.EntryId
+        v.VatRateCode, v.VatRatePercent, v.BaseRon, v.VatRon, v.IsVatOnCollection, v.IsReversal, v.EntryId,
+        v.EInvoiceStatus, v.DeductionPercent
     FROM fin.VatEntry AS v
     WHERE v.CompanyId = @CompanyId AND v.PeriodYear = @Year AND v.PeriodMonth = @Month AND v.Direction = @Direction
     ORDER BY v.DocumentDate, v.DocumentNumber, v.Id;

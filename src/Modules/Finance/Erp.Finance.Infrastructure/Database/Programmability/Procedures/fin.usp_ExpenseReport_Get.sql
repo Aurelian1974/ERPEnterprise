@@ -21,7 +21,7 @@ BEGIN
 
     SELECT l.Id, l.LineNumber, l.ExpenseTypeId, t.Code AS ExpenseTypeCode, t.Name AS ExpenseTypeName, t.IsPerDiem, l.JustificationKind, l.DocumentNo,
            l.DocumentDate, l.SupplierFiscalCode, l.SupplierInvoiceId, l.Amount, l.VatAmount, l.CostCenterId, l.ProjectId, l.Days, l.DailyAmount,
-           l.NonTaxableAmount, l.TaxableAmount, l.Note
+           l.NonTaxableAmount, l.TaxableAmount, l.Note, t.VatDeductionPercent
     FROM fin.ExpenseReportLine AS l
     JOIN fin.ExpenseReport AS r ON r.Id = l.ExpenseReportId
     JOIN fin.ExpenseType AS t ON t.Id = l.ExpenseTypeId

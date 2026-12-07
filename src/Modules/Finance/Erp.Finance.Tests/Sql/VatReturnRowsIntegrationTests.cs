@@ -7,6 +7,7 @@ using Erp.Finance.Application.Periods;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Periods;
 using Erp.Finance.Contracts.Settlement;
+using Erp.Finance.Contracts.Treasury;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -93,12 +94,66 @@ public sealed class VatReturnRowsIntegrationTests : FinanceTestBase, IClassFixtu
         Assert.Equal("FIN_TAX_FORM_VERSION_MISSING", missing.Code);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A1")]
+    [Trait("Criteriu", "02.02-C4.1b")]
+    public async Task Expense_report_receipts_enter_the_register_with_their_supplier_and_limited_deduction_and_invoices_carry_the_e_invoice_status()
+    {
+        var partner = await Setup();
+        var fiscal = await Single<string>("SELECT FiscalCode FROM core.Partner WHERE Id = @Id", new { Id = partner });
+        var employee = await Single<int>("""
+            INSERT INTO core.Employee (CompanyId, EmployeeNo, FirstName, LastName, IsActive, CreatedBy) VALUES (@Company, @No, N'Ana', N'Test', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Company = Database.CompanyId, No = Unique("ANG-") });
+        var august = new DateOnly(2026, 8, 5);
+
+        // Bonul de cazare cu TVA 190 lei si deducere limitata 50%: 95 lei pe 4426, restul in cheltuiala; linia fara TVA nu intra in registru.
+        var report = (int)Interlocked.Increment(ref sequence);
+        var posted = await Post(PostingAdapters.ExpenseReport(new DecontCheltuieliValidat(report, employee, null, 1240m, 0m, 0m,
+        [
+            new DecontLinie("CAZARE", 1190m, 190m, null) { SupplierFiscalCode = fiscal, DocumentNo = "BON-81", DocumentDate = august, VatDeductionPercent = 50m },
+            new DecontLinie("CAZARE", 50m, 0m, null) { DocumentNo = "BON-82", DocumentDate = august },
+        ]) { CompanyId = Database.CompanyId }, august));
+        Assert.True(posted.Posted, posted.Details);
+        var accounts = await Single<(decimal Vat, decimal Expense)>("""
+            SELECT SUM(CASE WHEN a.Code = '4426' THEN l.DebitRon ELSE 0 END), SUM(CASE WHEN a.Code LIKE '625%' THEN l.DebitRon ELSE 0 END)
+            FROM fin.JournalLine AS l JOIN fin.GlAccount AS a ON a.Id = l.AccountId WHERE l.EntryId = @Id
+            """, new { Id = posted.EntryId });
+        Assert.Equal((95m, 1145m), accounts);
+
+        // Facturile poarta statusul e-Factura: acceptata / primita din SPV = 1, neprimita din SPV = 2.
+        Assert.True((await Post(PostingAdapters.SalesInvoice(Sale(partner, 1210m, 210m, august)))).Posted);
+        Assert.True((await Post(PostingAdapters.SupplierInvoice(Purchase(partner, 121m, 21m, august)))).Posted);
+        Assert.True((await Post(PostingAdapters.SupplierInvoice(Purchase(partner, 242m, 42m, august) with { EInvoiceStatus = EInvoiceStatus.NotReceivedFromSpv }))).Posted);
+
+        var purchases = (await Send(new GetVatJournal(2026, 8, 2))).Rows;
+        var receipt = purchases.Single(r => r.DocumentNumber == "BON-81");
+        Assert.Equal((fiscal, "RO", "A-S21", "1000.00", "190.00", "50.00", (byte?)null), (receipt.PartnerFiscalCode, receipt.PartnerCountryCode,
+            receipt.OperationTypeCode, receipt.BaseRon, receipt.VatRon, receipt.DeductionPercent, receipt.EInvoiceStatus));
+        Assert.DoesNotContain(purchases, r => r.DocumentNumber == "BON-82");
+        Assert.Equal([(byte?)1, 2], purchases.Where(r => r.DocumentNumber.StartsWith("FF-", StringComparison.Ordinal)).OrderBy(r => r.VatRon).Select(r => r.EInvoiceStatus));
+        Assert.Equal((byte?)1, (await Send(new GetVatJournal(2026, 8, 1))).Rows.Single().EInvoiceStatus);
+
+        // C4-A1: TVA deductibila din D300 = rulajul debitor 4426 al lunii (95 + 21 + 42).
+        var id = await Send(new CalculateTaxReturn("D300", new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31)));
+        var deductible = (await Send(new GetTaxReturn(id))).Lines.Single(l => l is { RowCode: "TOTAL", ColumnCode: "DEDUCTIBLE" }).CalculatedValue;
+        var ledger = await Single<decimal>("""
+            SELECT SUM(l.DebitRon - l.CreditRon) FROM fin.JournalLine AS l JOIN fin.JournalEntry AS e ON e.Id = l.EntryId JOIN fin.GlAccount AS a ON a.Id = l.AccountId
+            WHERE e.CompanyId = @Company AND a.Code LIKE '4426%' AND e.AccountingDate BETWEEN '2026-08-01' AND '2026-08-31'
+            """, new { Company = Database.CompanyId });
+        Assert.Equal(("158.00", 158m), (deductible, ledger));
+    }
+
     private static PostingRequest Flagged(PostingRequest request, string flag) =>
         request with { Payload = request.Payload with { Flags = [.. request.Payload.Flags, flag] } };
 
     private async Task<int> Setup()
     {
-        await Send(new CreateFiscalYear(2026));
+        if (await Single<int>("SELECT COUNT(*) FROM fin.FiscalYear WHERE CompanyId = @Company AND Year = 2026", new { Company = Database.CompanyId }) == 0)
+        {
+            await Send(new CreateFiscalYear(2026));
+        }
+
         var center = await Single<int>("""
             INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@Company, 'COST_CENTER', @Code, N'Vânzări', 1, 1);
             SELECT CAST(SCOPE_IDENTITY() AS int);

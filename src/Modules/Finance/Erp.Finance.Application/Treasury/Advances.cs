@@ -34,7 +34,8 @@ public sealed record ExpenseReportPageDto(IReadOnlyList<ExpenseReportItemDto> Re
 /// <summary>O linie a decontului (macheta f1-06).</summary>
 public sealed record ExpenseReportLineDto(long Id, short LineNumber, int ExpenseTypeId, string ExpenseTypeCode, string ExpenseTypeName, bool IsPerDiem,
     JustificationKind JustificationKind, string? DocumentNo, DateOnly? DocumentDate, string? SupplierFiscalCode, int? SupplierInvoiceId, string Amount,
-    string VatAmount, int? CostCenterId, int? ProjectId, string? Days, string? DailyAmount, string? NonTaxableAmount, string? TaxableAmount, string? Note);
+    string VatAmount, int? CostCenterId, int? ProjectId, string? Days, string? DailyAmount, string? NonTaxableAmount, string? TaxableAmount, string? Note,
+    string VatDeductionPercent = "100.00");
 
 /// <summary>Decontul de cheltuieli (macheta f1-06): avansul, totalul justificat, diferenta, aprobarea si dispozitia diferentei.</summary>
 public sealed record ExpenseReportDetailDto(int Id, int EmployeeId, string EmployeeName, int? CashAdvanceId, string? AdvanceGranted, string? Number,
@@ -404,6 +405,8 @@ internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraf
                 Money.ParseOptional(l.VatAmount) ?? 0, l.SupplierInvoiceId)
             {
                 SupplierPartnerId = l.SupplierInvoiceId is { } invoice && suppliers.TryGetValue(invoice, out var partner) ? partner : null,
+                SupplierFiscalCode = l.SupplierFiscalCode, DocumentNo = l.DocumentNo, DocumentDate = l.DocumentDate,
+                VatDeductionPercent = Money.ParseOptional(l.VatDeductionPercent) ?? 100m,
             }).ToList()) { CompanyId = context.CompanyId }, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.ExpenseReport", report.Id, new { Number = number, step.Difference, SettlementCashDocumentId = settlementId });
         return new ExpenseReportValidatedDto(report.Id, number, Money.Format(step.Difference), settlementId, step.RowVersion);

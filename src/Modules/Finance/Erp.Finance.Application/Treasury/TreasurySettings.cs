@@ -14,7 +14,8 @@ public sealed record OperationTypeDto(int Id, string Code, string Name, CashDire
 
 /// <summary>O versiune a unui tip de cheltuiala (macheta cf-02).</summary>
 public sealed record ExpenseTypeDto(int Id, string Code, string Name, bool IsPerDiem, string? DailyAmount, string? NonTaxableDailyLimit,
-    bool VatDeductibleOnReceipt, DateOnly ValidFrom, DateOnly? ValidTo, string? CounterGlAccountCode, bool IsSystem, bool IsActive, byte[] RowVersion);
+    bool VatDeductibleOnReceipt, DateOnly ValidFrom, DateOnly? ValidTo, string? CounterGlAccountCode, bool IsSystem, bool IsActive, byte[] RowVersion,
+    string VatDeductionPercent = "100.00");
 
 /// <summary>Un plafon de numerar (macheta cf-03): legal (doar citire) sau propriu al firmei.</summary>
 public sealed record CashLimitRuleDto(int Id, string Category, string Amount, CashLimitAction Action, DateOnly ValidFrom, DateOnly? ValidTo,
@@ -81,13 +82,16 @@ internal sealed class SaveOperationTypeValidator : AbstractValidator<SaveOperati
 [RequiresPermission(FinancePermissions.TreasuryConfigure)]
 public sealed record GetExpenseTypes : IQuery<IReadOnlyList<ExpenseTypeDto>>;
 
-/// <summary>Un tip de cheltuiala sau o versiune noua (alt ValidFrom) a lui (F1 3.7, P6).</summary>
+/// <summary>
+/// Un tip de cheltuiala sau o versiune noua (alt ValidFrom) a lui (F1 3.7, P6); VatDeductionPercent: cota de deducere a TVA (deducerea limitata,
+/// C4.1b), implicit 100.
+/// </summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.TreasuryConfigure)]
 [Audited("Fin.Treasury.ExpenseType.Save")]
 public sealed record SaveExpenseType(int? Id, string Code, string Name, bool IsPerDiem, string? DailyAmount, string? NonTaxableDailyLimit,
-    bool VatDeductibleOnReceipt, DateOnly ValidFrom, DateOnly? ValidTo, string? CounterGlAccountCode, bool IsActive, byte[]? RowVersion)
-    : ICommand<FinanceSaved>;
+    bool VatDeductibleOnReceipt, DateOnly ValidFrom, DateOnly? ValidTo, string? CounterGlAccountCode, bool IsActive, byte[]? RowVersion,
+    string? VatDeductionPercent = null) : ICommand<FinanceSaved>;
 
 internal sealed class SaveExpenseTypeValidator : AbstractValidator<SaveExpenseType>
 {
@@ -105,6 +109,8 @@ internal sealed class SaveExpenseTypeValidator : AbstractValidator<SaveExpenseTy
         RuleFor(x => x.CounterGlAccountCode).Matches(SettingsRules.GlPattern).When(x => !string.IsNullOrWhiteSpace(x.CounterGlAccountCode))
             .WithMessage("Simbolul contului are 3–6 cifre, opțional cu analitic.");
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
+        RuleFor(x => x.VatDeductionPercent).Must(v => Money.TryParse(v, out var p) && p is >= 0 and <= 100).When(x => !string.IsNullOrWhiteSpace(x.VatDeductionPercent))
+            .WithMessage("Cota de deducere a TVA este un procent între 0 și 100.");
     }
 }
 

@@ -20615,6 +20615,8 @@ export interface components {
             nonTaxableAmount: null | string;
             taxableAmount: null | string;
             note: null | string;
+            /** @default 100.00 */
+            vatDeductionPercent: string;
         };
         ExpenseReportLineInput: {
             /** Format: int32 */
@@ -20669,6 +20671,8 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: string;
+            /** @default 100.00 */
+            vatDeductionPercent: string;
         };
         ExpenseTypeOptionDto: {
             /** Format: int32 */
@@ -31330,6 +31334,7 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: null | string;
+            vatDeductionPercent?: null | string;
         };
         SaveFinanceSettings: {
             requireApproval: boolean;
@@ -36545,6 +36550,10 @@ export interface components {
             isReversal: boolean;
             /** Format: int64 */
             entryId: number;
+            /** Format: uint8 */
+            eInvoiceStatus?: null | number;
+            /** @default 100.00 */
+            deductionPercent: string;
         };
         VatJournalTotalDto: {
             operationTypeCode: string;

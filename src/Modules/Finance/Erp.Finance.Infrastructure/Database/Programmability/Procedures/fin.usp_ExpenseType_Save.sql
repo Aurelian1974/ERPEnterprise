@@ -11,17 +11,20 @@ CREATE OR ALTER PROCEDURE fin.usp_ExpenseType_Save
     @CounterGlAccountCode   nvarchar(20) = NULL,
     @IsActive               bit,
     @RowVersion             binary(8) = NULL,
-    @UserId                 int
+    @UserId                 int,
+    @VatDeductionPercent    decimal(5,2) = 100
 AS
 BEGIN
     -- Un tip de cheltuiala sau o versiune noua a lui (02.02, F1 3.7; macheta cf-02; P6): o schimbare de suma se face ca rand nou cu
     -- alt ValidFrom (acelasi cod), ca deconturile vechi sa pastreze sumele lor. Pe un rand existent se schimba doar denumirea, contul,
-    -- deductibilitatea, sfarsitul valabilitatii si activarea; sumele unui rand livrat raman ale versiunii (51021). Cod + data existente: 51022.
+    -- deductibilitatea si cota de deducere a TVA (C4.1b), sfarsitul valabilitatii si activarea; sumele unui rand livrat raman ale versiunii (51021). Cod + data existente: 51022.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     IF @IsPerDiem = 1 AND (@DailyAmount IS NULL OR @NonTaxableDailyLimit IS NULL)
         THROW 51021, N'Diurna cere suma pe zi și plafonul neimpozabil.', 1;
+    IF @VatDeductionPercent < 0 OR @VatDeductionPercent > 100
+        THROW 51021, N'Cota de deducere a TVA este între 0 și 100%.', 1;
 
     IF @Id IS NOT NULL
     BEGIN
@@ -47,14 +50,14 @@ BEGIN
     IF @Id IS NULL
     BEGIN
         INSERT INTO fin.ExpenseType (Code, Name, IsPerDiem, DailyAmount, NonTaxableDailyLimit, CurrencyCode, CountryCode, VatDeductibleOnReceipt, ValidFrom,
-            ValidTo, CounterGlAccountCode, IsSystem, IsActive, CreatedBy)
+            ValidTo, CounterGlAccountCode, IsSystem, IsActive, VatDeductionPercent, CreatedBy)
         VALUES (@Code, @Name, @IsPerDiem, @DailyAmount, @NonTaxableDailyLimit, CASE WHEN @IsPerDiem = 1 THEN 'RON' END, CASE WHEN @IsPerDiem = 1 THEN 'RO' END,
-            @VatDeductibleOnReceipt, @ValidFrom, @ValidTo, @CounterGlAccountCode, 0, @IsActive, @UserId);
+            @VatDeductibleOnReceipt, @ValidFrom, @ValidTo, @CounterGlAccountCode, 0, @IsActive, @VatDeductionPercent, @UserId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
         UPDATE fin.ExpenseType
-        SET Name = @Name, DailyAmount = @DailyAmount, NonTaxableDailyLimit = @NonTaxableDailyLimit, VatDeductibleOnReceipt = @VatDeductibleOnReceipt,
+        SET Name = @Name, DailyAmount = @DailyAmount, NonTaxableDailyLimit = @NonTaxableDailyLimit, VatDeductibleOnReceipt = @VatDeductibleOnReceipt, VatDeductionPercent = @VatDeductionPercent,
             ValidTo = @ValidTo, CounterGlAccountCode = @CounterGlAccountCode, IsActive = @IsActive, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
 

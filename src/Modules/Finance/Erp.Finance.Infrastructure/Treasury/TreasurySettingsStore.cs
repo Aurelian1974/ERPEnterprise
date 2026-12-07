@@ -29,14 +29,14 @@ public sealed class TreasurySettingsStore(IDbSession session) : ITreasurySetting
         (await session.Connection.QueryAsync<ExpenseRow>(Proc("fin.usp_ExpenseType_List", new { }, ct)).ConfigureAwait(false))
         .Select(r => new ExpenseTypeDto(r.Id, r.Code, r.Name, r.IsPerDiem, Money.Format(r.DailyAmount), Money.Format(r.NonTaxableDailyLimit),
             r.VatDeductibleOnReceipt, DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.CounterGlAccountCode,
-            r.IsSystem, r.IsActive, r.RowVersion)).ToList();
+            r.IsSystem, r.IsActive, r.RowVersion, Money.Format(r.VatDeductionPercent))).ToList();
 
     public Task<FinanceSaved> SaveExpenseTypeAsync(SaveExpenseType type, decimal? dailyAmount, decimal? nonTaxableLimit, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<FinanceSaved>(Proc("fin.usp_ExpenseType_Save", new
         {
             type.Id, type.Code, type.Name, type.IsPerDiem, DailyAmount = dailyAmount, NonTaxableDailyLimit = nonTaxableLimit, type.VatDeductibleOnReceipt,
             ValidFrom = type.ValidFrom.ToDateTime(TimeOnly.MinValue), ValidTo = type.ValidTo?.ToDateTime(TimeOnly.MinValue), type.CounterGlAccountCode,
-            type.IsActive, type.RowVersion, UserId = userId,
+            type.IsActive, type.RowVersion, UserId = userId, VatDeductionPercent = Money.ParseOptional(type.VatDeductionPercent) ?? 100m,
         }, ct));
 
     public async Task<IReadOnlyList<CashLimitRuleDto>> ListCashLimitsAsync(int companyId, CancellationToken ct) =>
@@ -61,7 +61,7 @@ public sealed class TreasurySettingsStore(IDbSession session) : ITreasurySetting
 
     private sealed record ExpenseRow(int Id, string Code, string Name, bool IsPerDiem, decimal? DailyAmount, decimal? NonTaxableDailyLimit, string? CurrencyCode,
         string? CountryCode, bool VatDeductibleOnReceipt, DateTime ValidFrom, DateTime? ValidTo, string? CounterGlAccountCode, bool IsSystem, bool IsActive,
-        byte[] RowVersion);
+        byte[] RowVersion, decimal VatDeductionPercent);
 
     private sealed record LimitRow(int Id, int? CompanyId, string Category, string CurrencyCode, decimal Amount, byte Action, DateTime ValidFrom,
         DateTime? ValidTo, string? LegalReference, bool IsLegal, byte[] RowVersion);
