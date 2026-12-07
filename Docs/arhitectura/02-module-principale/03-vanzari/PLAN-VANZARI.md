@@ -249,7 +249,7 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V7.1 | Amânate: vederile `vw_*`; trimiterea programată a rapoartelor; V7-A12; importul țintelor din Excel; exportul în alt format decât CSV | Pasul V7.1 acoperă nucleul din plan; restul cere decizii de format și un mediu de volum |
 | V7.1 | În ecrane, ținta nouă se pune doar pe agent, iar pragurile și grupele excluse ale schemei se dau doar prin API; drumul documentului se cere după tip și identificator; ecranele nu au fost comparate cu machetele `v7-01…v7-08` | Ecrane minime, funcționale; restul nu schimbă datele |
 | V7.1 | Setările Vânzărilor se creează la prima citire a tabului de rapoarte; calculul de comision folosește ziua 3 când firma nu are încă setări | Aceeași regulă ca la celelalte taburi; eroare 500 găsită de `e2e/sales-reports.spec.ts` |
-| V7.1 | Stornarea parțială a avizului nu e acoperită în testul V7-A9 | Scenariul cere un flux de livrare mai lung decât pasul; de adăugat |
+| V7.1 | ~~Stornarea parțială a avizului nu e acoperită în testul V7-A9~~ | Rezolvat: testul stornează 10 din 100 înainte de facturare și verifică avizul de stornare în drum și cantitățile liniei |
 
 ## 7. Rămas de făcut
 
@@ -283,7 +283,7 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 - [x] Ecrane: ținte pe alte dimensiuni decât agentul; pragurile și grupele excluse ale schemei de comision (acum doar prin API)
 - [x] Drumul documentului: căutare după numărul documentului (acum după tip și identificator) și drumul pe lot
 - [ ] Compararea ecranelor cu machetele `v7-01…v7-08`
-- [ ] Stornarea parțială a avizului în testul V7-A9
+- [x] Stornarea parțială a avizului în testul V7-A9
 - [ ] Ajustarea manuală a extrasului de comision (`AdjustmentRon`), după specificarea fluxului
 - [ ] Celelalte tipuri de excepții din V7 3.7 în jurnal, pe măsură ce apar fluxurile lor
 

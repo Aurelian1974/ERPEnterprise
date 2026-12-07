@@ -342,7 +342,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - [x] `Vz` V7 Importul țintelor din Excel; export în alt format decât CSV
 - [x] `Vz` V7 Drumul documentului: căutare după număr și drum pe lot
 - [ ] `Vz` V7 Compararea ecranelor cu machetele `v7-01…v7-08`
-- [ ] `Vz` V7 Stornarea parțială a avizului în testul V7-A9
+- [x] `Vz` V7 Stornarea parțială a avizului în testul V7-A9
 - [ ] `Vz` V7 Ajustarea manuală a extrasului de comision (cere specificația fluxului)
 - [ ] `Vz` V7 Celelalte tipuri de excepții din 3.7 în jurnal
 - [ ] `Vz` V7 Testul de volum V7-A12

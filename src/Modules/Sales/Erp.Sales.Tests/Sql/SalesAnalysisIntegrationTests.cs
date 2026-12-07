@@ -431,7 +431,11 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
     {
         await Ensure();
         var d = await Delivered(100m, 2.90m, 1.94m);
-        var invoice = await Invoiced(d, 100m);
+        // Stornarea partiala a avizului (refuz la livrare): 10 din 100 se intorc inainte de facturare.
+        var reversal = await Send(new ReverseDeliveryNote(await Transaction("AV-STO"),
+            [new GenerationPick(SalesDocumentTypes.DeliveryNote, d.Note.Header.Id, d.Note.Lines[0].Id, 10m, null, null)],
+            await Query<int>("SELECT TOP (1) Id FROM sales.ReasonCode WHERE Kind = 8 AND IsActive = 1 ORDER BY Id"), "Refuz la livrare"));
+        var invoice = await Invoiced(d, 90m);
         var saved = await Send(new SaveReturn(null, Today, d.Partner, d.Note.Header.Id, await Reason("DETERIORAT"), null, null, null, null, false, null, null,
             [new ReturnLineInput(d.Note.Lines[0].Id, null, 12m)], null));
         var received = await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
@@ -444,6 +448,8 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal(0, trail.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.Order && n.DocumentId == d.OrderId).Depth);
         var note = trail.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.DeliveryNote && n.DocumentId == d.Note.Header.Id);
         Assert.Equal((1, d.Note.Header.Number), (note.Depth, note.Number));
+        var storno = trail.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.DeliveryNote && n.DocumentId == reversal.Id);
+        Assert.True(storno.Depth >= 1);
         var billed = trail.Nodes.Single(n => n.DocumentId == invoice.Header.Id && n.Number == invoice.Header.Number);
         Assert.True(billed.Depth >= 1);
         Assert.Equal(150m, billed.CollectedRon);
@@ -454,10 +460,10 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         var up = await Send(new GetSalesDocumentTrace(SalesDocumentTypes.Invoice, invoice.Header.Id));
         Assert.Contains(up.Nodes, n => n.DocumentType == SalesDocumentTypes.Order && n.DocumentId == d.OrderId && n.Depth < 0);
 
-        // Drumul liniei de comanda: 100 comandate, 100 livrate, 12 returnate, 100 facturate, 12 creditate.
+        // Drumul liniei de comanda: 100 comandate, 90 livrate (100 minus stornarea), 12 returnate, 90 facturate, 12 creditate.
         var line = await Send(new GetSalesOrderLineTrace(d.OrderLineId));
-        Assert.Equal((100m, 100m, 12m, 100m, 12m), (line.OrderedQty, line.DeliveredQty, line.ReturnedQty, line.InvoicedQty, line.CreditedQty));
-        Assert.Equal(255.20m, line.InvoicedRon);
+        Assert.Equal((100m, 90m, 12m, 90m, 12m), (line.OrderedQty, line.DeliveredQty, line.ReturnedQty, line.InvoicedQty, line.CreditedQty));
+        Assert.Equal(226.20m, line.InvoicedRon);
         Assert.True(line.CollectedRon > 0m);
     }
 
