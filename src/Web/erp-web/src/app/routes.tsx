@@ -66,6 +66,7 @@ import { PostingModelsPage } from '../finance/PostingModelsPage';
 import { DefaultAccountsPage } from '../finance/DefaultAccountsPage';
 import { TrialBalancePage } from '../finance/TrialBalancePage';
 import { AccountLedgerPage } from '../finance/AccountLedgerPage';
+import { GeneralLedgerPage } from '../finance/GeneralLedgerPage';
 import { MonthClosePage } from '../finance/MonthClosePage';
 import { ClosingEntriesPage, ReconciliationPage } from '../finance/ClosingReportsPages';
 import { YearClosePage } from '../finance/YearClosePage';
@@ -235,6 +236,7 @@ export const routes = [
       { path: 'finante/inchideri/anul', element: <YearClosePage /> },
       { path: 'finante/rapoarte/balanta', element: <TrialBalancePage /> },
       { path: 'finante/rapoarte/fisa-contului', element: <AccountLedgerPage /> },
+      { path: 'finante/rapoarte/cartea-mare', element: <GeneralLedgerPage /> },
       { path: 'finante/rapoarte/situatii-financiare', element: <FinancialStatementsPage /> },
       { path: 'finante/rapoarte/balanta-de-grup', element: <GroupBalancePage /> },
       { path: 'finante/rapoarte/rapoarte-definite', element: <DefinedReportsPage /> },

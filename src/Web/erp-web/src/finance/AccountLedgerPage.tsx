@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useOutletContext, useSearchParams } from 'react-router';
+import { Link, useOutletContext, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -10,6 +10,8 @@ import { isoToRo } from '../partners/partnerModel';
 import { formatAmount, monthRange } from './cashApi';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { ReportExport } from './reportExport';
+import { entryPath, sourceDocumentPath } from './sourceDocument';
 
 /** Soldul (debit − credit) afisat cu partea lui: „1.200,00 D” sau „300,00 C”, zero fara parte. */
 export function sideBalance(value: string): string {
@@ -22,7 +24,8 @@ export function sideBalance(value: string): string {
 
 /**
  * Rapoarte › Fisa contului (02.02, C5 3.3; macheta c5-02): soldul initial al lunii, rulajele, soldul final si fiecare linie de nota cu soldul
- * dupa ea; filtrele pe centrul de cost si pe notele de inchidere. Contul si luna vin si din balanta (parametrii cont si luna).
+ * dupa ea; filtrele pe centrul de cost si pe notele de inchidere. Contul si luna vin si din balanta (parametrii cont si luna). Numarul notei
+ * deschide nota, documentul deschide ecranul documentului sursa; exportul Excel, CSV, PDF are toate liniile lunii.
  */
 export function AccountLedgerPage() {
   const user = useOutletContext<CurrentUser>();
@@ -52,7 +55,10 @@ export function AccountLedgerPage() {
   return (
     <div className="page wide">
       <div className="crumb">{t('menu.accounting')} › {t('menu.reports')} › {t('menu.accountLedger')}</div>
-      <div className="head"><div><h1>{t('ledger.title')}{account === '' ? '' : ` ${account}`}</h1><div className="sub2">{l?.accountName ?? t('ledger.subtitle')}</div></div></div>
+      <div className="head"><div><h1>{t('ledger.title')}{account === '' ? '' : ` ${account}`}</h1><div className="sub2">{l?.accountName ?? t('ledger.subtitle')}</div></div>
+        {account !== '' && <ReportExport path="/api/finance/reports/account-ledger/export" fileName={`Fisa_${account}_${month}`}
+          query={{ accountCode: account, from: range.from, to: range.to, includeClosingEntries: withClosing, ...(costCenterId === undefined ? {} : { costCenterId }) }} />}
+      </div>
       <section className="card">
         <div className="chips filter-row" role="group" aria-label={t('balance.filters')}>
           <datalist id="ledger-accounts">{codes.map((a) => <option key={a.id} value={a.code}>{a.name}</option>)}</datalist>
@@ -84,8 +90,8 @@ export function AccountLedgerPage() {
                 <tbody>{l.lines.map((x) => (
                   <tr key={x.lineId} className={x.sourceKind === 4 ? 'strong' : undefined}>
                     <td>{isoToRo(x.accountingDate)}</td>
-                    <td className="mono strong">{x.displayNumber ?? ''}</td>
-                    <td>{x.sourceDocumentNumber ?? x.sourceDocumentType ?? ''}{x.accountCode !== account ? <span className="muted mono"> · {x.accountCode}</span> : null}
+                    <td className="mono strong"><Link to={entryPath(x.entryId, x.accountingDate)}>{x.displayNumber ?? t('ledger.openEntry')}</Link></td>
+                    <td><SourceDocument type={x.sourceDocumentType} id={x.sourceDocumentId} number={x.sourceDocumentNumber} />{x.accountCode !== account ? <span className="muted mono"> · {x.accountCode}</span> : null}
                       <div className="muted small">{x.description ?? ''}</div></td>
                     <td className="small">{[x.partnerName, x.costCenterCode, x.projectCode].filter((v) => v != null).join(' · ')}</td>
                     <td className="num">{Number(x.debit) === 0 ? '' : formatAmount(x.debit)}</td>
@@ -100,4 +106,10 @@ export function AccountLedgerPage() {
       )}
     </div>
   );
+}
+
+function SourceDocument({ type, id, number }: { readonly type: string | null | undefined; readonly id: number | null | undefined; readonly number: string | null | undefined }) {
+  const path = sourceDocumentPath(type, id);
+  const text = number ?? type ?? '';
+  return path === undefined ? <>{text}</> : <Link to={path}>{text}</Link>;
 }

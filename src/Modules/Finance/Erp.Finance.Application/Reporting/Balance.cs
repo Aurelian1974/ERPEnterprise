@@ -11,7 +11,7 @@ public sealed record BalanceData(DateOnly YearStart, DateOnly YearEnd, bool IsAl
 
 public sealed record LedgerLineDto(long LineId, long EntryId, string? DisplayNumber, DateOnly AccountingDate, string AccountCode, byte SourceKind,
     string? SourceDocumentType, string? SourceDocumentNumber, string? Description, string? PartnerName, string? CostCenterCode, string? ProjectCode, string Debit,
-    string Credit, string Balance);
+    string Credit, string Balance, long? SourceDocumentId = null);
 
 /// <summary>Fisa contului (C5 3.3, macheta c5-02): soldul initial al perioadei, rulajele, soldul final si liniile cu soldul curent (debit − credit).</summary>
 public sealed record AccountLedgerDto(string AccountCode, string? AccountName, byte? AccountType, string Opening, string PeriodDebit, string PeriodCredit,
@@ -21,7 +21,7 @@ public sealed record LedgerHeader(decimal Opening, decimal PeriodDebit, decimal 
 
 public sealed record LedgerLineRecord(long LineId, long EntryId, string JournalCode, int? Number, DateOnly AccountingDate, string AccountCode, byte SourceKind,
     string? SourceDocumentType, string? SourceDocumentNumber, string? Description, string? PartnerName, string? CostCenterCode, string? ProjectCode, decimal Debit,
-    decimal Credit, decimal Balance);
+    decimal Credit, decimal Balance, long? SourceDocumentId = null);
 
 public sealed record LedgerFilter(string AccountCode, DateOnly From, DateOnly To, int? PartnerId, int? CostCenterId, int? ProjectId, bool IncludeClosing, int Skip,
     int Take);
@@ -51,6 +51,8 @@ public interface IBalanceStore
 
     Task<IReadOnlyList<(string AccountCode, string CounterAccount, decimal Debit, decimal Credit)>> GeneralLedgerAsync(int companyId, DateOnly from, DateOnly to,
         CancellationToken ct);
+
+    Task<IReadOnlyList<CurrencyBalanceRecord>> CurrencyBalanceAsync(int companyId, DateOnly from, DateOnly to, string? accountFilter, CancellationToken ct);
 }
 
 /// <summary>Balanta (C5 regula 1): un singur calcul de sold, folosit de ecrane, de cartea mare si de Raportare (IBalanceQuery).</summary>
@@ -116,10 +118,71 @@ internal sealed class GetGeneralLedgerValidator : AbstractValidator<GetGeneralLe
     }
 }
 
-internal sealed class ReportingHandlers(BalanceService balance, IBalanceStore store, ICurrentContext context) :
+internal sealed class ReportingHandlers(BalanceService balance, IBalanceStore store, ICurrentContext context, IReportExporter exporter) :
     IQueryHandler<RunTrialBalance, TrialBalanceDto>, IQueryHandler<GetAccountLedger, AccountLedgerDto>,
-    IQueryHandler<GetGeneralLedger, IReadOnlyList<GeneralLedgerAccountDto>>
+    IQueryHandler<GetGeneralLedger, IReadOnlyList<GeneralLedgerAccountDto>>, IQueryHandler<ExportTrialBalance, ExportedFile>,
+    IQueryHandler<ExportAccountLedger, ExportedFile>, IQueryHandler<ExportGeneralLedger, ExportedFile>,
+    IQueryHandler<GetCurrencyBalance, IReadOnlyList<CurrencyBalanceRowDto>>, IQueryHandler<ExportCurrencyBalance, ExportedFile>
 {
+    private const int LedgerPage = 2000;
+
+    public async Task<ExportedFile> Handle(ExportTrialBalance request, CancellationToken cancellationToken)
+    {
+        var dto = await Handle(new RunTrialBalance(request.From, request.To, request.Level, request.ChartId, request.IncludeClosingEntries, request.AccountFilter,
+            request.ByPartner, request.ByCostCenter, request.ByProject), cancellationToken).ConfigureAwait(false);
+        return await exporter.ExportAsync(ReportTables.TrialBalance(dto, request.ByPartner || request.ByCostCenter || request.ByProject, request.ChartId is not null),
+            request.Format, $"Balanta_{request.From:yyyy-MM-dd}_{request.To:yyyy-MM-dd}", request.To, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ExportedFile> Handle(ExportAccountLedger request, CancellationToken cancellationToken)
+    {
+        // Toate liniile, pe pagini de cate 2.000 ca ecranul; peste plafon raportul se cere pe o perioada mai scurta.
+        var query = new GetAccountLedger(request.AccountCode, request.From, request.To, request.PartnerId, request.CostCenterId, request.ProjectId,
+            request.IncludeClosingEntries, 0, LedgerPage);
+        var first = await Handle(query, cancellationToken).ConfigureAwait(false);
+        if (first.LineCount > ExportAccountLedger.MaxLines)
+        {
+            throw ErpException.Conflict("FIN_REPORT_TOO_LARGE",
+                $"Fișa are {first.LineCount} linii, peste {ExportAccountLedger.MaxLines} cât se descarcă o dată. Alegeți o perioadă mai scurtă.");
+        }
+
+        var lines = new List<LedgerLineDto>(first.LineCount);
+        lines.AddRange(first.Lines);
+        while (lines.Count < first.LineCount)
+        {
+            var page = await Handle(query with { Skip = lines.Count }, cancellationToken).ConfigureAwait(false);
+            if (page.Lines.Count == 0)
+            {
+                break;
+            }
+
+            lines.AddRange(page.Lines);
+        }
+
+        return await exporter.ExportAsync(ReportTables.AccountLedger(first with { Lines = lines }, request.From, request.To), request.Format,
+            $"Fisa_{first.AccountCode}_{request.From:yyyy-MM-dd}_{request.To:yyyy-MM-dd}", request.To, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ExportedFile> Handle(ExportGeneralLedger request, CancellationToken cancellationToken)
+    {
+        var accounts = await Handle(new GetGeneralLedger(request.Year, request.Month), cancellationToken).ConfigureAwait(false);
+        return await exporter.ExportAsync(ReportTables.GeneralLedger(accounts, request.Year, request.Month), request.Format,
+            $"Cartea_mare_{request.Year}_{request.Month:00}", new DateOnly(request.Year, request.Month, 1).AddMonths(1).AddDays(-1), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<CurrencyBalanceRowDto>> Handle(GetCurrencyBalance request, CancellationToken cancellationToken) =>
+        (await store.CurrencyBalanceAsync(context.CompanyId, request.From, request.To,
+            string.IsNullOrWhiteSpace(request.AccountFilter) ? null : request.AccountFilter.Trim(), cancellationToken).ConfigureAwait(false))
+        .Select(ReportTables.Currency).ToList();
+
+    public async Task<ExportedFile> Handle(ExportCurrencyBalance request, CancellationToken cancellationToken)
+    {
+        var rows = await Handle(new GetCurrencyBalance(request.From, request.To, request.AccountFilter), cancellationToken).ConfigureAwait(false);
+        return await exporter.ExportAsync(ReportTables.CurrencyBalance(rows, request.From, request.To), request.Format,
+            $"Balanta_valuta_{request.From:yyyy-MM-dd}_{request.To:yyyy-MM-dd}", request.To, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<TrialBalanceDto> Handle(RunTrialBalance request, CancellationToken cancellationToken)
     {
         var (yearStart, rows) = await balance.BuildAsync(new BalanceRequest(context.CompanyId, request.ChartId, request.From, request.To, request.Level,
@@ -141,7 +204,7 @@ internal sealed class ReportingHandlers(BalanceService balance, IBalanceStore st
             Money.Format(h.Opening + h.PeriodDebit - h.PeriodCredit), h.LineCount, lines.Select(l => new LedgerLineDto(l.LineId, l.EntryId,
                 Accounting.JournalEntryNumbers.Display(l.JournalCode, l.Number), l.AccountingDate, l.AccountCode, l.SourceKind, l.SourceDocumentType,
                 l.SourceDocumentNumber, l.Description, l.PartnerName, l.CostCenterCode, l.ProjectCode, Money.Format(l.Debit), Money.Format(l.Credit),
-                Money.Format(l.Balance))).ToList());
+                Money.Format(l.Balance), l.SourceDocumentId)).ToList());
     }
 
     public async Task<IReadOnlyList<GeneralLedgerAccountDto>> Handle(GetGeneralLedger request, CancellationToken cancellationToken)

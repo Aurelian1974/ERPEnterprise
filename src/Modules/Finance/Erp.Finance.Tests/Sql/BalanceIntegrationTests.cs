@@ -1,4 +1,5 @@
 using Dapper;
+using Erp.Core.Contracts;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Accounting;
 using Erp.Finance.Application.Accounts;
@@ -66,6 +67,45 @@ public sealed class BalanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
         // Interogarile nu trec prin tranzactie: codul SQL devine FIN_BALANCE_CROSSES_YEARS in handlerul de erori al API-ului.
         var crosses = await Assert.ThrowsAnyAsync<SqlException>(() => Send(new RunTrialBalance(new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 31))));
         Assert.Equal(51973, crosses.Number);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C5-3.2")]
+    [Trait("Criteriu", "02.02-C5-3.3")]
+    public async Task The_currency_balance_and_the_exports_use_the_same_figures_as_the_screens()
+    {
+        // Anul 2025, ca sa nu atinga cifrele din octombrie 2026 ale testului de mai sus.
+        var a = (await Send(new GetGlAccounts())).ToDictionary(x => x.Code, x => x.Id);
+        var journal = (await Send(new GetJournals())).Single(j => j.Code == "DV").Id;
+        var center = await CostCenter();
+        await using (var connection = new SqlConnection(Database.ConnectionString))
+        {
+            // Contul in valuta (multi-valuta) pe planul romanesc; seed-ul il lasa doar in lei.
+            await connection.ExecuteAsync("UPDATE fin.GlAccount SET CurrencyMode = 1 WHERE Id = @Id", new { Id = a["5124"] });
+        }
+
+        await Entry(journal, new DateOnly(2025, 3, 5), [new(a["5124"], 1, "4975", "EUR", "1000"), new(a["462"], 2, "4975")]);
+        await Entry(journal, new DateOnly(2025, 4, 10), [new(a["628"], 1, "497.50", CostCenterId: center), new(a["5124"], 2, "497.50", "EUR", "100")]);
+        var april = new DateOnly(2025, 4, 1);
+        var aprilEnd = new DateOnly(2025, 4, 30);
+
+        // Balanta in valuta: soldul initial in EUR si in lei, iesirea din aprilie, soldul final.
+        var currency = Assert.Single(await Send(new GetCurrencyBalance(april, aprilEnd, "5124")));
+        Assert.Equal(("EUR", "1000.00", "4975.00", "100.00", "497.50", "900.00", "4477.50"),
+            (currency.CurrencyCode, currency.OpeningCurrency, currency.OpeningRon, currency.CreditCurrency, currency.CreditRon, currency.ClosingCurrency, currency.ClosingRon));
+
+        // Exporturile trec prin motorul comun: Excel, PDF si CSV, cu aceleasi sume ca ecranul.
+        var excel = await Send(new ExportTrialBalance(april, aprilEnd, ReportFormat.Excel));
+        Assert.Equal(("Balanta_2025-04-01_2025-04-30.xlsx", true), (excel.FileName, excel.Content.Length > 0));
+        Erp.Pdf.PdfSetup.Configure(null);
+        var pdf = await Send(new ExportGeneralLedger(2025, 4, ReportFormat.Pdf));
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf.Content, 0, 4));
+        var csv = System.Text.Encoding.UTF8.GetString((await Send(new ExportAccountLedger("5124", april, aprilEnd, ReportFormat.Csv))).Content);
+        Assert.Contains(";;;;Sold inițial la 01.04.2025;;;;4975.00", csv, StringComparison.Ordinal);
+        Assert.Contains("Sold final la 30.04.2025;;;;4477.50", csv, StringComparison.Ordinal);
+        Assert.Contains(";497.50;", csv, StringComparison.Ordinal);
+        var valuta = System.Text.Encoding.UTF8.GetString((await Send(new ExportCurrencyBalance(april, aprilEnd, ReportFormat.Csv, "5124"))).Content);
+        Assert.Contains(";EUR;1000.00;4975.00;0.00;100.00;0.00;497.50;900.00;4477.50", valuta, StringComparison.Ordinal);
     }
 
     private async Task Entry(int journal, DateOnly day, JournalLineInput[] lines, byte? kind = null)

@@ -557,6 +557,26 @@ public static class FinanceApiRegistration
             .WithName("GetAccountLedger").Produces<AccountLedgerDto>().Problems();
         finance.MapGet("/reports/general-ledger", (int year, int month, ISender sender, CancellationToken ct) => sender.Send(new GetGeneralLedger(year, month), ct))
             .WithName("GetGeneralLedger").Produces<IReadOnlyList<GeneralLedgerAccountDto>>().Problems();
+        // Exportul balantei, al fisei si al cartii mari (macheta c5-01, c5-02; Fin 1.24), prin motorul comun de rapoarte; balanta in valuta.
+        finance.MapGet("/reports/trial-balance/export", async (DateOnly from, DateOnly to, ReportFormat? format, byte? level, int? chartId, bool? includeClosingEntries,
+                string? accountFilter, bool? byPartner, bool? byCostCenter, bool? byProject, ISender sender, CancellationToken ct) =>
+                File(await sender.Send(new ExportTrialBalance(from, to, format ?? ReportFormat.Excel, level ?? 3, chartId, includeClosingEntries ?? true, accountFilter,
+                    byPartner ?? false, byCostCenter ?? false, byProject ?? false), ct)))
+            .WithName("ExportTrialBalance").Produces(StatusCodes.Status200OK).Problems();
+        finance.MapGet("/reports/account-ledger/export", async (string accountCode, DateOnly from, DateOnly to, ReportFormat? format, int? partnerId, int? costCenterId,
+                int? projectId, bool? includeClosingEntries, ISender sender, CancellationToken ct) =>
+                File(await sender.Send(new ExportAccountLedger(accountCode, from, to, format ?? ReportFormat.Excel, partnerId, costCenterId, projectId,
+                    includeClosingEntries ?? true), ct)))
+            .WithName("ExportAccountLedger").Produces(StatusCodes.Status200OK).Problems();
+        finance.MapGet("/reports/general-ledger/export", async (int year, int month, ReportFormat? format, ISender sender, CancellationToken ct) =>
+                File(await sender.Send(new ExportGeneralLedger(year, month, format ?? ReportFormat.Pdf), ct)))
+            .WithName("ExportGeneralLedger").Produces(StatusCodes.Status200OK).Problems();
+        finance.MapGet("/reports/currency-balance", (DateOnly from, DateOnly to, string? accountFilter, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetCurrencyBalance(from, to, accountFilter), ct))
+            .WithName("GetCurrencyBalance").Produces<IReadOnlyList<CurrencyBalanceRowDto>>().Problems();
+        finance.MapGet("/reports/currency-balance/export", async (DateOnly from, DateOnly to, ReportFormat? format, string? accountFilter, ISender sender,
+                CancellationToken ct) => File(await sender.Send(new ExportCurrencyBalance(from, to, format ?? ReportFormat.Excel, accountFilter), ct)))
+            .WithName("ExportCurrencyBalance").Produces(StatusCodes.Status200OK).Problems();
         // Lista de verificari la inchiderea lunii (C3 3.3, 4.1; macheta c3-02).
         finance.MapGet("/reconciliation", (DateOnly asOf, ISender sender, CancellationToken ct) => sender.Send(new GetReconciliation(asOf), ct))
             .WithName("GetReconciliation").Produces<IReadOnlyList<ReconciliationRowDto>>().Problems();
@@ -861,6 +881,8 @@ public static class FinanceApiRegistration
                 sender.Send(new SetTreasuryAccountBankFormat(id, body.BankFormatProfileId, body.ImportFolder), ct))
             .WithName("SetTreasuryAccountBankFormat").Produces<bool>().Problems();
     }
+
+    private static IResult File(ExportedFile file) => Results.File(file.Content, file.ContentType, file.FileName);
 
     private static RouteHandlerBuilder Problems(this RouteHandlerBuilder builder) => builder
         .ProducesValidationProblem()

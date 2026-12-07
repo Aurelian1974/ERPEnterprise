@@ -47,7 +47,8 @@ BEGIN
             @Opening + SUM(x.Debit - x.Credit) OVER (ORDER BY x.AccountingDate, x.EntryId, x.LineNumber ROWS UNBOUNDED PRECEDING) AS Balance
         FROM @Lines AS x WHERE x.IsOpening = 0)
     SELECT r.LineId, r.EntryId, j.Code AS JournalCode, e.Number, r.AccountingDate, r.AccountCode, e.SourceKind, e.SourceDocumentType, e.SourceDocumentNumber,
-        COALESCE(l.Description, e.Description) AS Description, p.Name AS PartnerName, cc.Code AS CostCenterCode, pr.Code AS ProjectCode, r.Debit, r.Credit, r.Balance
+        COALESCE(l.Description, e.Description) AS Description, p.Name AS PartnerName, cc.Code AS CostCenterCode, pr.Code AS ProjectCode, r.Debit, r.Credit, r.Balance,
+        e.SourceDocumentId
     FROM Running AS r
     JOIN fin.JournalEntry AS e ON e.Id = r.EntryId
     JOIN fin.Journal AS j ON j.Id = e.JournalId

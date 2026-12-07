@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useOutletContext } from 'react-router';
+import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
@@ -37,17 +37,22 @@ export function resolvedFromKey(value: number | null): TextKey | undefined {
 /**
  * Contabilitate › Note contabile (02.02, C2 4.3, 4.5; macheta c2-01): notele lunii cu filtre (jurnal, tip, cautare), fisa notei cu formula,
  * liniile si sursa contului, tab-urile Document sursa / Planuri alternative / Note legate, validarea si stergerea ciornelor, stornarea notelor
- * manuale (si a celor automate, cu dreptul special); registrul-jurnal al lunii (si al jurnalului ales) in Excel.
+ * manuale (si a celor automate, cu dreptul special); registrul-jurnal al lunii (si al jurnalului ales) in Excel. Din fisa contului nota vine
+ * deschisa in luna ei (parametrii nota si luna).
  */
 export function JournalEntriesPage() {
   const user = useOutletContext<CurrentUser>();
   const navigate = useNavigate();
   const can = (permission: string) => user.permissions.includes(permission);
-  const [month, setMonth] = useState(todayIso().slice(0, 7));
+  const [params] = useSearchParams();
+  const [month, setMonth] = useState(params.get('luna') ?? todayIso().slice(0, 7));
   const [journalId, setJournalId] = useState<number | undefined>();
   const [kind, setKind] = useState<number | undefined>();
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<number | undefined>();
+  const [selected, setSelected] = useState<number | undefined>(() => {
+    const id = Number(params.get('nota'));
+    return Number.isInteger(id) && id > 0 ? id : undefined;
+  });
   const [error, setError] = useState<string | undefined>();
   const exclusive = useExclusive();
   const range = monthRange(month);

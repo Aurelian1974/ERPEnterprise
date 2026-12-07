@@ -130,6 +130,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'year-close', label: 'menu.yearClose', path: '/finante/inchideri/anul', section: 'menu.closing', module: 'Finance', permission: 'Fin.Period.View' },
       { id: 'trial-balance', label: 'menu.trialBalance', path: '/finante/rapoarte/balanta', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.TrialBalance' },
       { id: 'account-ledger', label: 'menu.accountLedger', path: '/finante/rapoarte/fisa-contului', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.TrialBalance' },
+      { id: 'general-ledger', label: 'menu.generalLedger', path: '/finante/rapoarte/cartea-mare', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.TrialBalance' },
       { id: 'statements', label: 'menu.statements', path: '/finante/rapoarte/situatii-financiare', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.Statements' },
       { id: 'group-balance', label: 'menu.groupBalance', path: '/finante/rapoarte/balanta-de-grup', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.Group' },
       { id: 'defined-reports', label: 'menu.definedReports', path: '/finante/rapoarte/rapoarte-definite', section: 'menu.reports', module: 'Finance', permission: 'Fin.Report.TrialBalance' },

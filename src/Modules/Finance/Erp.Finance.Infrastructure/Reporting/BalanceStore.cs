@@ -35,7 +35,7 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
         var header = await grid.ReadSingleAsync<LedgerHeader>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new LedgerLineRecord(l.LineId, l.EntryId, l.JournalCode, l.Number,
             DateOnly.FromDateTime(l.AccountingDate), l.AccountCode, l.SourceKind, l.SourceDocumentType, l.SourceDocumentNumber, l.Description, l.PartnerName,
-            l.CostCenterCode, l.ProjectCode, l.Debit, l.Credit, l.Balance)).ToList();
+            l.CostCenterCode, l.ProjectCode, l.Debit, l.Credit, l.Balance, l.SourceDocumentId)).ToList();
         return (header, lines);
     }
 
@@ -46,6 +46,13 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
             CompanyId = companyId, From = Day(from), To = Day(to),
         }, ct)).ConfigureAwait(false)).ToList();
 
+    public async Task<IReadOnlyList<CurrencyBalanceRecord>> CurrencyBalanceAsync(int companyId, DateOnly from, DateOnly to, string? accountFilter,
+        CancellationToken ct) =>
+        (await session.Connection.QueryAsync<CurrencyBalanceRecord>(Command("fin.usp_Balance_Currency", new
+        {
+            CompanyId = companyId, From = Day(from), To = Day(to), AccountFilter = accountFilter,
+        }, ct)).ConfigureAwait(false)).ToList();
+
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
 
     private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
@@ -53,5 +60,5 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
 
     private sealed record LineRow(long LineId, long EntryId, string JournalCode, int? Number, DateTime AccountingDate, string AccountCode, byte SourceKind,
         string? SourceDocumentType, string? SourceDocumentNumber, string? Description, string? PartnerName, string? CostCenterCode, string? ProjectCode,
-        decimal Debit, decimal Credit, decimal Balance);
+        decimal Debit, decimal Credit, decimal Balance, long? SourceDocumentId);
 }
