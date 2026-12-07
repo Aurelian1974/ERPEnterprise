@@ -15,6 +15,7 @@ USING (VALUES
     ('RETAIL_DISCHARGE',  N'Descărcarea la preț cu amănuntul (DA) e validată pentru gestiunile cu metoda K', 90),
     ('UNIDENTIFIED_LOT',  N'Niciun sold pe lotul NEIDENTIFICAT', 95),
     ('FX_REVALUATION',    N'Reevaluarea valutară a lunii e validată (firmele cu solduri în valută)', 100),
+    ('PROFIT_TAX',        N'Impozitul pe profit al anului e contat (ultima lună a anului financiar)', 105),
     ('RECONCILIATION',    N'Concordanțele cu evidența operativă (clienți, furnizori, casă, bănci, avansuri, TVA neexigibilă, stocuri) nu au diferențe', 110),
     ('ALT_MAPPING',       N'Liniile lunii sunt mapate în planurile alternative cu mapare completă', 120),
     ('ABNORMAL_BALANCES', N'Conturi cu sold pe partea greșită', 130)

@@ -24,7 +24,7 @@ public sealed class FiscalYearCloseIntegrationTests : FinanceTestBase, IClassFix
         Permissions.UnionWith([FinancePermissions.AccountView, FinancePermissions.JournalEntryView, FinancePermissions.ManualEntryCreate,
             FinancePermissions.ManualEntryValidate, FinancePermissions.ManualEntryControlledAccounts, FinancePermissions.PeriodView, FinancePermissions.PeriodClose,
             FinancePermissions.PeriodReopen, FinancePermissions.FiscalYearClose, FinancePermissions.FiscalYearLock, FinancePermissions.FiscalYearUnlock,
-            FinancePermissions.ReportTrialBalance]);
+            FinancePermissions.ReportTrialBalance, FinancePermissions.PeriodSoftClose, FinancePermissions.PeriodCloseOverride]);
 
     [Fact]
     [Trait("Criteriu", "02.02-C3-A10")]
@@ -114,6 +114,16 @@ public sealed class FiscalYearCloseIntegrationTests : FinanceTestBase, IClassFix
     private async Task Close(int month)
     {
         var p = await Period(month);
+        if (month == 12)
+        {
+            // Impozitul pe profit (PROFIT_TAX, Fin 1.27) nu e obiectul acestui test: trecerea peste pas, cu motiv, ramane la reinchidere.
+            var run = await Send(new RunPeriodClose(p.Id));
+            if (run.Steps.Any(s => s.StepCode == "PROFIT_TAX" && s.Outcome == CloseCheckOutcome.Failed && s.OverrideReason is null))
+            {
+                await Send(new OverrideCloseStep(run.Id, "PROFIT_TAX", "Impozitul se testează separat"));
+            }
+        }
+
         await Send(new ClosePeriod(p.Id, p.RowVersion));
     }
 

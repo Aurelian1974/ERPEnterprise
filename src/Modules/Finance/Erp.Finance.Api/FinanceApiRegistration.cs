@@ -586,6 +586,16 @@ public static class FinanceApiRegistration
         finance.MapPost("/fiscal-years/{year:int}/legal-reserve", (int year, PostLegalReserve body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Year = year }, ct))
             .WithName("PostLegalReserve").Produces<bool>().Problems();
+        // Repartizarea profitului dupa hotararea AGA (C3 3.6 pasul 6; Fin 1.27).
+        finance.MapGet("/fiscal-years/{year:int}/profit-appropriations", (int year, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetProfitAppropriations(year), ct))
+            .WithName("GetProfitAppropriations").Produces<IReadOnlyList<ProfitAppropriationDto>>().Problems();
+        finance.MapPost("/fiscal-years/{year:int}/profit-appropriations", (int year, DraftProfitAppropriation body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Year = year }, ct))
+            .WithName("DraftProfitAppropriation").Produces<ProfitAppropriationSaved>().Problems();
+        finance.MapGet("/fiscal-years/{year:int}/profit-appropriations/{id:int}/decision", (int year, int id, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetProfitAppropriationDecision(year, id), ct))
+            .WithName("GetProfitAppropriationDecision").Produces<DownloadedFile>().Problems();
         finance.MapPost("/fiscal-years/{year:int}/close", (int year, ISender sender, CancellationToken ct) => sender.Send(new CloseFiscalYear(year), ct))
             .WithName("CloseFiscalYear").Produces<bool>().Problems();
         finance.MapPost("/fiscal-years/{year:int}/lock", (int year, ISender sender, CancellationToken ct) => sender.Send(new LockFiscalYear(year), ct))

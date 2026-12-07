@@ -11,10 +11,12 @@ import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { ProfitAppropriationStep } from './ProfitAppropriationStep';
 
 /**
  * Inchideri › Inchiderea anului (02.02, C3 3.6, 4.3; macheta c3-05): anii firmei cu starea lor; pentru anul ales, cifrele rezervei legale si
- * propunerea, contarea rezervei, inchiderea anului (soldurile reportate si preluarea rezultatului), blocarea si deblocarea cu motiv.
+ * propunerea, contarea rezervei, inchiderea anului (soldurile reportate si preluarea rezultatului), repartizarea profitului din hotararea AGA,
+ * blocarea si deblocarea cu motiv.
  */
 export function YearClosePage() {
   const user = useOutletContext<CurrentUser>();
@@ -100,6 +102,12 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
               '/api/finance/fiscal-years/{year}/close', { params: { path: { year } } })), 'year.closed')}>{t('year.close')}</button>
           )}
         </li>
+        {s.status >= 2 && (
+          <li>
+            <span className="strong">{t('year.step.appropriation')}</span>
+            <ProfitAppropriationStep year={year} canDraft={s.status === 2 && can('Fin.FiscalYear.Close')} />
+          </li>
+        )}
         <li>
           <span className="strong">{t('year.step.lock')}</span>
           <div className="small">{s.status === 3 ? t('year.lockedHint') : t('year.lockHint')}</div>

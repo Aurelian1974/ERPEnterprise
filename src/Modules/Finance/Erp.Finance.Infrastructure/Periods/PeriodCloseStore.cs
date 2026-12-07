@@ -162,6 +162,8 @@ public sealed class SqlPeriodCloseCheck(IDbSession session, string code, CloseCh
         ("POSTING_QUEUE", CloseCheckSeverity.Blocking, false, "Coada „De contat” e goală pentru lună.", "{0} documente așteaptă în coada „De contat”."),
         ("DRAFT_ENTRIES", CloseCheckSeverity.Blocking, true, "Nicio ciornă de notă în lună.", "{0} ciorne de note în lună."),
         ("FX_REVALUATION", CloseCheckSeverity.Blocking, true, "Reevaluarea valutară a lunii e validată sau nu e necesară.", "Reevaluarea valutară a lunii nu e validată."),
+        ("PROFIT_TAX", CloseCheckSeverity.Blocking, true, "Impozitul pe profit al anului e contat sau nu e luna de închidere a anului.",
+            "Impozitul pe profit al anului nu e contat."),
         ("ALT_MAPPING", CloseCheckSeverity.Blocking, false, "Planurile cu mapare completă nu au linii nemapate.", "{0} planuri alternative au linii nemapate."),
         ("ABNORMAL_BALANCES", CloseCheckSeverity.Warning, false, "Niciun sold pe partea greșită.", "{0} conturi cu sold pe partea greșită."),
     ];

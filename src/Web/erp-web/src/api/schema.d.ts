@@ -5269,6 +5269,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/fiscal-years/{year}/profit-appropriations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProfitAppropriations"];
+        put?: never;
+        post: operations["DraftProfitAppropriation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/fiscal-years/{year}/profit-appropriations/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProfitAppropriationDecision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/fiscal-years/{year}/lock": {
         parameters: {
             query?: never;
@@ -15281,6 +15313,13 @@ export interface components {
             declarationId: null | number;
             costLines: components["schemas"]["LandedCostPick"][];
         };
+        AppropriationLineInput: {
+            /** Format: int32 */
+            accountId: number;
+            amountRon: string;
+            /** Format: int32 */
+            partnerId?: null | number;
+        };
         ApprovalAction: number;
         ApprovalDecided: {
             /** Format: int64 */
@@ -19881,6 +19920,19 @@ export interface components {
         DownloadedFile: {
             fileName: string;
             contentType: string;
+            /** Format: byte */
+            content: string;
+        };
+        DraftProfitAppropriation: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            journalId: number;
+            /** Format: date */
+            decisionDate: string;
+            decisionNumber: string;
+            lines: components["schemas"]["AppropriationLineInput"][];
+            fileName: string;
             /** Format: byte */
             content: string;
         };
@@ -25744,6 +25796,29 @@ export interface components {
             status?: null | number;
             detail?: null | string;
             instance?: null | string;
+        };
+        ProfitAppropriationDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            decisionDate: string;
+            decisionNumber: string;
+            amountRon: string;
+            /** Format: int64 */
+            entryId: number;
+            /** Format: int32 */
+            entryNumber: null | number;
+            /** Format: uint8 */
+            entryStatus: number;
+            /** Format: int32 */
+            attachmentId: null | number;
+            attachmentName: null | string;
+        };
+        ProfitAppropriationSaved: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int64 */
+            entryId: number;
         };
         ProfitTaxDto: {
             /** Format: int32 */
@@ -57761,6 +57836,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProfitAppropriations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitAppropriationDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DraftProfitAppropriation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftProfitAppropriation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitAppropriationSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProfitAppropriationDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadedFile"];
                 };
             };
             /** @description Bad Request */

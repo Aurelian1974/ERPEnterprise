@@ -67,7 +67,9 @@ public sealed class AltMappingPerformanceIntegrationTests : FinanceTestBase, ICl
                                   WHERE l.EntryId = @Id) AS x
             """, new { Id = draft.Id }));
         var timings = new List<int>();
-        for (var run = 0; run < 6; run++)
+        // Prima rulare incalzeste planurile; mediana superioara a 10 rulari (nu 5) tine pragul neschimbat, dar nu depinde de cateva rulari lente ale
+        // masinii virtuale din CI (Fin 1.27, decizia din Progres).
+        for (var run = 0; run < 11; run++)
         {
             timings.Add(await Query<int>("""
                 SET XACT_ABORT ON;
@@ -81,7 +83,7 @@ public sealed class AltMappingPerformanceIntegrationTests : FinanceTestBase, ICl
                 """, new { Id = draft.Id }));
         }
 
-        var median = timings.Skip(1).Order().ElementAt(2);
+        var median = timings.Skip(1).Order().ElementAt(5);
         Assert.True(median < 100, $"Maparea notei de 500 de linii pe 3 planuri a durat {median} ms (rulări: {string.Join(", ", timings)}).");
 
         // Partea 2: o luna (martie) cu 2 milioane de linii: 30 de note validate prin pipeline (o zi fiecare), apoi liniile lor inmultite direct in

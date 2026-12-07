@@ -8,7 +8,7 @@ BEGIN
     -- Un pas al listei de verificari (C3 3.3), pe set: intoarce problemele gasite (Message, DocumentRef, Amount), niciuna = pas in regula.
     -- PREV_PERIOD luna anterioara inca deschisa; EVENTS_IN_TRANSIT evenimente cu model de contare inca neprocesate de outbox (documente validate
     -- care nu au ajuns la contare); CASH_DAYS zile de casa deschise; POSTING_QUEUE coada „De contat” in luna; DRAFT_ENTRIES ciorne de note;
-    -- RECONCILIATION diferentele de concordanta (fin.usp_Reconciliation_Get); BANK_STATEMENTS extrasele lunii; FX_REVALUATION reevaluarea lunii; ALT_MAPPING linii nemapate in planurile cu mapare completa; ABNORMAL_BALANCES 5311 si 371 creditoare, 401 debitor pe partener.
+    -- RECONCILIATION diferentele de concordanta (fin.usp_Reconciliation_Get); BANK_STATEMENTS extrasele lunii; FX_REVALUATION reevaluarea lunii; PROFIT_TAX impozitul pe profit al anului contat (ultima luna a anului financiar); ALT_MAPPING linii nemapate in planurile cu mapare completa; ABNORMAL_BALANCES 5311 si 371 creditoare, 401 debitor pe partener.
     SET NOCOUNT ON;
 
     IF @Code = 'PREV_PERIOD'
@@ -103,6 +103,19 @@ BEGIN
               AND LEFT(a.Code, 1) BETWEEN '1' AND '5'
             GROUP BY a.Id, l.CurrencyCode
             HAVING SUM(CASE WHEN l.Side = 1 THEN l.AmountCurrency ELSE -l.AmountCurrency END) <> 0);
+    ELSE IF @Code = 'PROFIT_TAX'
+        -- Impozitul pe profit (sau pe veniturile microintreprinderii) al anului contat inainte de inchiderea ultimei luni a anului financiar
+        -- (C3 3.6 pasul 1; Fin 1.27): calculul trimestrului 4 (C4.6) are nota validata, cu suma contata egala cu impozitul calculat.
+        SELECT x.Message, CONCAT(YEAR(@End), N'-T4') AS DocumentRef, x.Amount
+        FROM (SELECT CASE WHEN c.Id IS NULL THEN N'Impozitul pe profit al anului nu e calculat (trimestrul 4).'
+                          WHEN c.EntryId IS NULL OR e.Status IS NULL OR e.Status <> 2 THEN N'Impozitul pe profit al anului e calculat, dar nu e contat.'
+                          WHEN c.PostedAmount <> c.TaxDue THEN N'Impozitul pe profit a fost recalculat după contare; contați din nou.' END AS Message,
+                     c.TaxDue AS Amount
+              FROM (SELECT 1 AS One) AS d
+              LEFT JOIN fin.ProfitTaxComputation AS c ON c.CompanyId = @CompanyId AND c.[Year] = YEAR(@End) AND c.Quarter = 4
+              LEFT JOIN fin.JournalEntry AS e ON e.Id = c.EntryId
+              WHERE EXISTS (SELECT 1 FROM fin.FiscalYear AS y WHERE y.CompanyId = @CompanyId AND y.EndDate = @End)) AS x
+        WHERE x.Message IS NOT NULL;
     ELSE
         THROW 51903, N'Pasul listei de verificări nu există.', 1;
 END;
