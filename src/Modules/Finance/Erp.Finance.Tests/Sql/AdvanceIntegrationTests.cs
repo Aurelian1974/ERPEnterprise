@@ -1,6 +1,7 @@
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.Finance.Application;
+using Erp.Finance.Application.Bank;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Domain.Treasury;
@@ -84,6 +85,38 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Equal("true", await Query<string>("""
             SELECT TOP (1) JSON_VALUE(Changes, '$.overdueConfirmed') FROM core.AuditEntry WHERE Action = N'Fin.Advance.Create' AND EntityId = @Id
             """, new { Id = second.CashAdvanceId }));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F1-3.5")]
+    public async Task The_settlement_term_of_an_advance_follows_the_company_setting_and_stays_between_1_and_30_working_days()
+    {
+        Permissions.UnionWith([FinancePermissions.TreasuryConfigure, FinancePermissions.BankView]);
+        var current = await Send(new GetFinanceSettings());
+        Assert.Equal(3, current.AdvanceSettlementWorkingDays);
+        foreach (var invalid in new[] { 0, 31 })
+        {
+            var refused = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SaveFinanceSettings(current.RequireApproval, current.AutoValidateLevel, current.CardFeeTolerancePercent,
+                current.CardSettlementDays, current.RequireSpvInvoice, current.WriteOffMaxAmountRon, invalid)));
+            Assert.Contains("advanceSettlementWorkingDays", refused.Errors.Keys);
+        }
+
+        try
+        {
+            var saved = await Send(new SaveFinanceSettings(current.RequireApproval, current.AutoValidateLevel, current.CardFeeTolerancePercent, current.CardSettlementDays,
+                current.RequireSpvInvoice, current.WriteOffMaxAmountRon, 5));
+            Assert.Equal(5, saved.AdvanceSettlementWorkingDays);
+            var cash = await CashWithMoney();
+            var employee = await NewEmployee("Radu");
+            // Miercuri 11.11 + 5 zile lucratoare = miercuri 18.11 (nu 16.11, ca la 3 zile).
+            var advance = await Send(new CreateCashAdvance(employee, AdvancePurpose.CurrentExpenses, "200", cash, Day, null, null, "Cheltuieli"));
+            Assert.Equal(new DateOnly(2026, 11, 18), advance.SettlementDueDate);
+        }
+        finally
+        {
+            await Send(new SaveFinanceSettings(current.RequireApproval, current.AutoValidateLevel, current.CardFeeTolerancePercent, current.CardSettlementDays,
+                current.RequireSpvInvoice, current.WriteOffMaxAmountRon, 3));
+        }
     }
 
     [Fact]

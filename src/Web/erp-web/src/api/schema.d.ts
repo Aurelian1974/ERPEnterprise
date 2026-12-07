@@ -20142,6 +20142,8 @@ export interface components {
             /** Format: int32 */
             requireSpvInvoice: number;
             writeOffMaxAmountRon: string;
+            /** Format: int32 */
+            advanceSettlementWorkingDays?: number;
         };
         FinancialStatementDto: {
             /** Format: int32 */
@@ -30566,6 +30568,8 @@ export interface components {
             /** Format: int32 */
             requireSpvInvoice: number;
             writeOffMaxAmountRon: string;
+            /** Format: int32 */
+            advanceSettlementWorkingDays?: number;
         };
         SaveFxSettings: {
             crossCurrencyRule: components["schemas"]["CrossRateRule"];

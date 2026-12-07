@@ -19,7 +19,7 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | 1.8 | ~~Potrivirea încasării unui efect comercial din extras (F2 pasul 3a) și borderoul de depunere tipărit (opțional)~~ (făcut 07.12.2026, test de integrare trecut) | F2 4.3 pasul 3a; README F3.4b | — |
 | 1.9 | ~~Compensări: modificarea liniilor ciornei din ecran (acum PV-ul se reface din propunere)~~ (făcut 07.12.2026, test de integrare trecut) | README F3.4c | — |
 | 1.10 | ~~`Fin.Fx.RealizeOnTreasuryOutflow`: diferența realizată la ieșirea din contul în valută, la cursul mediu ponderat (`Source = 3`)~~ (făcut 07.12.2026, test de integrare trecut; numai liniile de extras) | F4 3.4; F4 „Rămân de făcut” 2 | Oprită implicit; acum totul se regularizează la reevaluarea lunară |
-| 1.11 | Setarea `Fin.Advance.SettlementWorkingDays` (termenul de decontare a avansului) din ecran; acum valoarea e fixă, 3 zile lucrătoare | Nota F1.5 | — |
+| 1.11 | ~~Setarea `Fin.Advance.SettlementWorkingDays` (termenul de decontare a avansului) din ecran; acum valoarea e fixă, 3 zile lucrătoare~~ (făcut 07.12.2026, test de integrare trecut) | Nota F1.5 | — |
 | 1.12 | Setarea configurabilă a separării sarcinilor la aprobarea decontului; acum e mereu activă (51019) | F1 3.4 regula 5 | — |
 | 1.13 | PDF-ul și tipărirea registrului de casă | README F1.4 | QuestPDF e deja folosit la confirmări și compensări |
 | 1.14 | Importul regulilor de mapare din Excel (`ImportMappingRulesFromExcel`) | C1 6; nota C1.3 | Regulile se scriu din ecran; conturile planului alternativ se importă deja |

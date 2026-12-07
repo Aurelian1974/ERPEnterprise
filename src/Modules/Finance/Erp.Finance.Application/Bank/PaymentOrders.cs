@@ -93,6 +93,9 @@ public interface IFinanceSettings
     /// <summary>Fin.Fx.RevalueAdvances (F4 2, regula 1): reevaluarea avansurilor in valuta (implicit oprita, decizia din 15.11.2026).</summary>
     Task<bool> RevalueAdvancesAsync(int companyId, CancellationToken ct);
 
+    /// <summary>Fin.Advance.SettlementWorkingDays (F1 3.5): zilele lucratoare de decontare a avansului spre decontare (1–30, implicit 3).</summary>
+    Task<int> AdvanceSettlementWorkingDaysAsync(int companyId, CancellationToken ct);
+
     /// <summary>Fin.Fx.RealizeOnTreasuryOutflow (F4 3.4): diferenta realizata la iesirea din contul in valuta, la valoarea medie ponderata (implicit oprita).</summary>
     Task<bool> RealizeOnTreasuryOutflowAsync(int companyId, CancellationToken ct);
 

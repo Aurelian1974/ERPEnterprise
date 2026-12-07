@@ -171,7 +171,7 @@ internal sealed class CreateCashAdvanceValidator : AbstractValidator<CreateCashA
 }
 
 internal sealed class CreateCashAdvanceHandler(IAdvanceStore store, CashDraftFactory drafts, ITreasuryAccountStore accounts, ICurrentContext context,
-    IAuditScope audit, TimeProvider time) : ICommandHandler<CreateCashAdvance, CashAdvanceCreatedDto>
+    IAuditScope audit, TimeProvider time, Bank.IFinanceSettings settings) : ICommandHandler<CreateCashAdvance, CashAdvanceCreatedDto>
 {
     public async Task<CashAdvanceCreatedDto> Handle(CreateCashAdvance request, CancellationToken cancellationToken)
     {
@@ -187,7 +187,7 @@ internal sealed class CreateCashAdvanceHandler(IAdvanceStore store, CashDraftFac
         var amount = Money.ParseOptional(request.Amount) ?? 0;
         var start = request.Purpose is AdvancePurpose.DomesticTrip or AdvancePurpose.ForeignTrip ? request.TripEndDate ?? request.DocumentDate
             : request.DocumentDate;
-        var due = AdvanceRules.SettlementDueDate(start, AdvanceRules.DefaultSettlementWorkingDays);
+        var due = AdvanceRules.SettlementDueDate(start, await settings.AdvanceSettlementWorkingDaysAsync(context.CompanyId, cancellationToken).ConfigureAwait(false));
         var advanceId = await store.CreateAdvanceAsync(new CashAdvanceRecord(context.CompanyId, request.EmployeeId, request.Purpose, account.CurrencyCode, amount,
             request.Description?.Trim(), request.TripStartDate, request.TripEndDate, due, overdue), context.UserId, cancellationToken).ConfigureAwait(false);
         var operation = await store.GetOperationTypeIdAsync("PLATA-AVANS-DECONTARE", cancellationToken).ConfigureAwait(false);

@@ -421,6 +421,10 @@ function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
         <input className="cell-input num" type="number" min={0} max={30} value={draft.cardSettlementDays}
           onChange={(e) => setDraft({ ...draft, cardSettlementDays: Number(e.target.value) })} />
       </label>
+      <label>{t('settings.bank.advanceDays')}
+        <input className="cell-input num" type="number" min={1} max={30} value={draft.advanceSettlementWorkingDays ?? 3}
+          onChange={(e) => setDraft({ ...draft, advanceSettlementWorkingDays: Number(e.target.value) })} />
+      </label>
       <h3 className="section-title">{t('settings.settle.title')}</h3>
       <label>{t('settings.settle.spv')}
         <select className="cell-input" value={draft.requireSpvInvoice} onChange={(e) => setDraft({ ...draft, requireSpvInvoice: Number(e.target.value) })}>
