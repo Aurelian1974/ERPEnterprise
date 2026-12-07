@@ -2619,6 +2619,7 @@ export const ro = {
   'settings.settle.spv1': 'Blocare',
   'settings.settle.spv0': 'Fără verificare',
   'settings.bank.advanceDays': 'Termenul de decontare a avansului (zile lucrătoare după întoarcere sau acordare)',
+  'settings.bank.separateDuties': 'Cine a întocmit decontul de cheltuieli nu îl poate aproba (separarea sarcinilor; recomandat)',
   'settings.settle.writeOff': 'Pragul ajustării diferențelor mici (lei)',
   'settle.alloc.writeOff': 'Ajustează restul de {amount} pe {document} ({reason})',
   'settle.alloc.writeOffHint': 'Sub pragul de {limit} lei; restul se stinge cu un document de ajustare.',

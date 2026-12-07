@@ -425,6 +425,8 @@ function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
         <input className="cell-input num" type="number" min={1} max={30} value={draft.advanceSettlementWorkingDays ?? 3}
           onChange={(e) => setDraft({ ...draft, advanceSettlementWorkingDays: Number(e.target.value) })} />
       </label>
+      <label className="check"><input type="checkbox" checked={draft.separateExpenseReportDuties ?? true}
+        onChange={(e) => setDraft({ ...draft, separateExpenseReportDuties: e.target.checked })} />{t('settings.bank.separateDuties')}</label>
       <h3 className="section-title">{t('settings.settle.title')}</h3>
       <label>{t('settings.settle.spv')}
         <select className="cell-input" value={draft.requireSpvInvoice} onChange={(e) => setDraft({ ...draft, requireSpvInvoice: Number(e.target.value) })}>

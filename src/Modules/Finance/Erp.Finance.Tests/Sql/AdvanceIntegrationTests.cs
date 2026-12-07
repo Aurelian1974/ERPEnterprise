@@ -120,6 +120,41 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
     }
 
     [Fact]
+    [Trait("Criteriu", "02.02-F1-3.4")]
+    public async Task With_the_separation_of_duties_off_the_author_of_an_expense_report_can_approve_it()
+    {
+        Permissions.UnionWith([FinancePermissions.TreasuryConfigure, FinancePermissions.BankView]);
+        var current = await Send(new GetFinanceSettings());
+        Assert.True(current.SeparateExpenseReportDuties);
+        var employee = await NewEmployee("Vlad");
+        var cazare = await Query<int>("SELECT Id FROM fin.ExpenseType WHERE Code = N'CAZARE'");
+        SaveExpenseReport NewReport() => new(null, employee, null, new DateOnly(2026, 11, 13), "Cazare",
+            [new ExpenseReportLineInput(cazare, JustificationKind.Receipt, "BF 0777", new DateOnly(2026, 11, 12), null, null, "119", "19", null, null, null, null)], null);
+        Task<FinanceSettingsDto> Save(bool separate) => Send(new SaveFinanceSettings(current.RequireApproval, current.AutoValidateLevel, current.CardFeeTolerancePercent,
+            current.CardSettlementDays, current.RequireSpvInvoice, current.WriteOffMaxAmountRon, current.AdvanceSettlementWorkingDays, separate));
+
+        try
+        {
+            Assert.False((await Save(false)).SeparateExpenseReportDuties);
+            var saved = await Send(NewReport(), Database.AccountantId);
+            var submitted = await Send(new SubmitExpenseReport(saved.Id, (await Send(new GetExpenseReport(saved.Id))).RowVersion), Database.AccountantId);
+            var approved = await Send(new ApproveExpenseReport(saved.Id, submitted.RowVersion), Database.AccountantId);
+            Assert.NotEmpty(approved.RowVersion);
+
+            // Pornita la loc, aceeasi aprobare a propriului decont e refuzata.
+            Assert.True((await Save(true)).SeparateExpenseReportDuties);
+            var other = await Send(NewReport(), Database.AccountantId);
+            var otherSubmitted = await Send(new SubmitExpenseReport(other.Id, (await Send(new GetExpenseReport(other.Id))).RowVersion), Database.AccountantId);
+            var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new ApproveExpenseReport(other.Id, otherSubmitted.RowVersion), Database.AccountantId));
+            Assert.Equal("FIN_EXPENSE_REPORT_SELF_APPROVAL", refused.Code);
+        }
+        finally
+        {
+            await Save(true);
+        }
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-F1-A12")]
     public async Task An_expense_report_below_the_advance_generates_the_refund_whose_validation_closes_the_advance()
     {

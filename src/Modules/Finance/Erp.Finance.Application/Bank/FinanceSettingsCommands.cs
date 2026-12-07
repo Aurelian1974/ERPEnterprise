@@ -9,10 +9,11 @@ namespace Erp.Finance.Application.Bank;
 /// <summary>
 /// Setarile Finantelor pe firma (F2 3.6 si 4.3): aprobarea cu patru ochi, nivelul validarii automate (0 niciodata, 1 OP-uri, perechi,
 /// carduri si reguli, 2 si incasarile potrivite exact pe factura), toleranta comisionului de card (procent din brut, implicit 3%) si zilele
-/// lucratoare pana la decontarea cardului (implicit 2), termenul de decontare a avansului spre decontare in zile lucratoare (implicit 3, F1 3.5).
+/// lucratoare pana la decontarea cardului (implicit 2), termenul de decontare a avansului spre decontare in zile lucratoare (implicit 3, F1 3.5) si separarea sarcinilor la aprobarea decontului de cheltuieli (implicit activa, F1 3.4 regula 5).
 /// </summary>
 public sealed record FinanceSettingsDto(bool RequireApproval, int AutoValidateLevel, string CardFeeTolerancePercent, int CardSettlementDays, int RequireSpvInvoice,
-    string WriteOffMaxAmountRon, int AdvanceSettlementWorkingDays = AdvanceRules.DefaultSettlementWorkingDays);
+    string WriteOffMaxAmountRon, int AdvanceSettlementWorkingDays = AdvanceRules.DefaultSettlementWorkingDays,
+    bool SeparateExpenseReportDuties = true);
 
 public static class FinanceSettingCodes
 {
@@ -23,6 +24,7 @@ public static class FinanceSettingCodes
     public const string RequireSpvInvoice = "Fin.Payment.RequireSpvInvoice";
     public const string WriteOffMaxAmountRon = "Fin.WriteOff.MaxAmountRon";
     public const string AdvanceSettlementWorkingDays = "Fin.Advance.SettlementWorkingDays";
+    public const string SeparateExpenseReportDuties = "Fin.ExpenseReport.SeparateDuties";
 }
 
 [Module(FinanceModule.Code)]
@@ -40,7 +42,8 @@ internal sealed class GetFinanceSettingsHandler(IFinanceSettings settings, ICurr
             await settings.CardSettlementDaysAsync(company, cancellationToken).ConfigureAwait(false),
             await settings.RequireSpvInvoiceAsync(company, cancellationToken).ConfigureAwait(false),
             Money.Format(await settings.WriteOffMaxAmountRonAsync(company, cancellationToken).ConfigureAwait(false)),
-            await settings.AdvanceSettlementWorkingDaysAsync(company, cancellationToken).ConfigureAwait(false));
+            await settings.AdvanceSettlementWorkingDaysAsync(company, cancellationToken).ConfigureAwait(false),
+            await settings.SeparateExpenseReportDutiesAsync(company, cancellationToken).ConfigureAwait(false));
     }
 }
 
@@ -49,7 +52,8 @@ internal sealed class GetFinanceSettingsHandler(IFinanceSettings settings, ICurr
 [RequiresPermission(FinancePermissions.TreasuryConfigure)]
 [Audited("Fin.Settings.Save")]
 public sealed record SaveFinanceSettings(bool RequireApproval, int AutoValidateLevel, string CardFeeTolerancePercent, int CardSettlementDays,
-    int RequireSpvInvoice, string WriteOffMaxAmountRon, int AdvanceSettlementWorkingDays = AdvanceRules.DefaultSettlementWorkingDays) : ICommand<FinanceSettingsDto>;
+    int RequireSpvInvoice, string WriteOffMaxAmountRon, int AdvanceSettlementWorkingDays = AdvanceRules.DefaultSettlementWorkingDays,
+    bool SeparateExpenseReportDuties = true) : ICommand<FinanceSettingsDto>;
 
 internal sealed class SaveFinanceSettingsValidator : AbstractValidator<SaveFinanceSettings>
 {
@@ -82,6 +86,7 @@ internal sealed class SaveFinanceSettingsHandler(IFinanceSettings settings, ICur
             [FinanceSettingCodes.RequireSpvInvoice] = request.RequireSpvInvoice.ToString(CultureInfo.InvariantCulture),
             [FinanceSettingCodes.WriteOffMaxAmountRon] = writeOff.ToString("0.00", CultureInfo.InvariantCulture),
             [FinanceSettingCodes.AdvanceSettlementWorkingDays] = request.AdvanceSettlementWorkingDays.ToString(CultureInfo.InvariantCulture),
+            [FinanceSettingCodes.SeparateExpenseReportDuties] = request.SeparateExpenseReportDuties ? "true" : "false",
         };
         foreach (var (code, value) in values)
         {
@@ -90,6 +95,6 @@ internal sealed class SaveFinanceSettingsHandler(IFinanceSettings settings, ICur
 
         audit.Describe("Fin.Settings", context.CompanyId, values);
         return new FinanceSettingsDto(request.RequireApproval, request.AutoValidateLevel, Money.Format(tolerance), request.CardSettlementDays,
-            request.RequireSpvInvoice, Money.Format(writeOff), request.AdvanceSettlementWorkingDays);
+            request.RequireSpvInvoice, Money.Format(writeOff), request.AdvanceSettlementWorkingDays, request.SeparateExpenseReportDuties);
     }
 }

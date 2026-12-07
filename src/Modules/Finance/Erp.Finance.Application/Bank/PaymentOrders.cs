@@ -96,6 +96,9 @@ public interface IFinanceSettings
     /// <summary>Fin.Advance.SettlementWorkingDays (F1 3.5): zilele lucratoare de decontare a avansului spre decontare (1–30, implicit 3).</summary>
     Task<int> AdvanceSettlementWorkingDaysAsync(int companyId, CancellationToken ct);
 
+    /// <summary>Fin.ExpenseReport.SeparateDuties (F1 3.4 regula 5): cine a intocmit decontul nu il aproba (implicit activa).</summary>
+    Task<bool> SeparateExpenseReportDutiesAsync(int companyId, CancellationToken ct);
+
     /// <summary>Fin.Fx.RealizeOnTreasuryOutflow (F4 3.4): diferenta realizata la iesirea din contul in valuta, la valoarea medie ponderata (implicit oprita).</summary>
     Task<bool> RealizeOnTreasuryOutflowAsync(int companyId, CancellationToken ct);
 

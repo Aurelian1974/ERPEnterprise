@@ -142,6 +142,7 @@ public sealed class FinanceSettings(IDbSession session) : IFinanceSettings
     public const string RequireSpvInvoice = "Fin.Payment.RequireSpvInvoice";
     public const string WriteOffMaxAmountRon = "Fin.WriteOff.MaxAmountRon";
     public const string RevalueAdvances = "Fin.Fx.RevalueAdvances";
+    public const string SeparateExpenseReportDuties = "Fin.ExpenseReport.SeparateDuties";
     public const string AdvanceSettlementWorkingDays = "Fin.Advance.SettlementWorkingDays";
     public const string RealizeOnTreasuryOutflow = "Fin.Fx.RealizeOnTreasuryOutflow";
     public const string FxCrossCurrencyRule = "Fin.Fx.CrossCurrencyRule";
@@ -159,6 +160,12 @@ public sealed class FinanceSettings(IDbSession session) : IFinanceSettings
 
     public async Task<bool> BlockAllocationsInRevaluedMonthAsync(int companyId, CancellationToken ct) =>
         string.Equals(await GetAsync(companyId, BlockAllocationsInRevaluedMonth, ct).ConfigureAwait(false), "true", StringComparison.OrdinalIgnoreCase);
+
+    public async Task<bool> SeparateExpenseReportDutiesAsync(int companyId, CancellationToken ct)
+    {
+        var value = await GetAsync(companyId, SeparateExpenseReportDuties, ct).ConfigureAwait(false);
+        return value is null || !string.Equals(value, "false", StringComparison.OrdinalIgnoreCase);
+    }
 
     public async Task<int> AdvanceSettlementWorkingDaysAsync(int companyId, CancellationToken ct) =>
         int.TryParse(await GetAsync(companyId, AdvanceSettlementWorkingDays, ct).ConfigureAwait(false), System.Globalization.NumberStyles.None,

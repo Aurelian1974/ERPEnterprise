@@ -323,13 +323,13 @@ internal sealed class SaveExpenseReportHandler(IAdvanceStore store, IPrecisionSe
 [Audited("Fin.ExpenseReport.Submit")]
 public sealed record SubmitExpenseReport(int Id, byte[] RowVersion) : ICommand<FinanceSaved>;
 
-/// <summary>Aproba decontul (Trimis → Aprobat); cine l-a intocmit nu il aproba (separarea sarcinilor, 51019).</summary>
+/// <summary>Aproba decontul (Trimis → Aprobat); cine l-a intocmit nu il aproba cat timp separarea sarcinilor e activa (Fin.ExpenseReport.SeparateDuties, implicit da; 51019).</summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.ExpenseReportApprove)]
 [Audited("Fin.ExpenseReport.Approve")]
 public sealed record ApproveExpenseReport(int Id, byte[] RowVersion) : ICommand<FinanceSaved>;
 
-internal sealed class ExpenseReportStepHandlers(IAdvanceStore store, ICurrentContext context, IAuditScope audit)
+internal sealed class ExpenseReportStepHandlers(IAdvanceStore store, ICurrentContext context, IAuditScope audit, Bank.IFinanceSettings settings)
     : ICommandHandler<SubmitExpenseReport, FinanceSaved>, ICommandHandler<ApproveExpenseReport, FinanceSaved>
 {
     public Task<FinanceSaved> Handle(SubmitExpenseReport request, CancellationToken cancellationToken) =>
@@ -340,7 +340,8 @@ internal sealed class ExpenseReportStepHandlers(IAdvanceStore store, ICurrentCon
 
     private async Task<FinanceSaved> StepAsync(int id, byte[] rowVersion, string action, CancellationToken ct)
     {
-        var step = await store.TransitionAsync(context.CompanyId, id, rowVersion, action, null, separateDuties: true, context.UserId, ct).ConfigureAwait(false);
+        var separate = action != "Approve" || await settings.SeparateExpenseReportDutiesAsync(context.CompanyId, ct).ConfigureAwait(false);
+        var step = await store.TransitionAsync(context.CompanyId, id, rowVersion, action, null, separateDuties: separate, context.UserId, ct).ConfigureAwait(false);
         audit.Describe("Fin.ExpenseReport", id, new { Status = step.Status });
         return new FinanceSaved(step.Id, step.RowVersion);
     }

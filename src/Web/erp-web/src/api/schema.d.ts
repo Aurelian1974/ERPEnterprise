@@ -20144,6 +20144,7 @@ export interface components {
             writeOffMaxAmountRon: string;
             /** Format: int32 */
             advanceSettlementWorkingDays?: number;
+            separateExpenseReportDuties?: boolean;
         };
         FinancialStatementDto: {
             /** Format: int32 */
@@ -30570,6 +30571,7 @@ export interface components {
             writeOffMaxAmountRon: string;
             /** Format: int32 */
             advanceSettlementWorkingDays?: number;
+            separateExpenseReportDuties?: boolean;
         };
         SaveFxSettings: {
             crossCurrencyRule: components["schemas"]["CrossRateRule"];
