@@ -133,6 +133,12 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
                 return await QueueAsync(request, (PostingFailureReason)pending, "Documentul stornat așteaptă și el în coadă; se rezolvă împreună.", ct)
                     .ConfigureAwait(false);
             }
+
+            if (p.Components.Count == 0)
+            {
+                // Stornarea pura (fara sume proprii: document de trezorerie, efect, reevaluare) a unui document fara nota: nu e nimic de inversat.
+                return new PostingOutcome(null, null, "Documentul stornat nu are notă contabilă de inversat.");
+            }
         }
 
         var (model, result, data) = await BuildAsync(request.CompanyId, request.EventType, request.Payload, ct).ConfigureAwait(false);

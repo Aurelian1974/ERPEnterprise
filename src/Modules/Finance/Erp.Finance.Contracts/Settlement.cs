@@ -97,7 +97,14 @@ public sealed record CompensareValidata(int CompensationId, string Number, DateO
 /// 2 depus, 3 incasat / platit, 4 refuzat, 5 girat, 6 stornat. Consumatori: partea contabila, Raportare.
 /// </summary>
 public sealed record EfectComercialModificat(int CommercialPaperId, byte Direction, byte Kind, byte Status, decimal Amount, int PartnerId, DateOnly EventDate)
-    : IntegrationEvent;
+    : IntegrationEvent
+{
+    /// <summary>Valoarea in lei la cursul din ziua emiterii; lipseste la efectele in valuta la schimbarile de stare de dupa inregistrare.</summary>
+    public decimal? AmountRon { get; init; }
+
+    /// <summary>Furnizorul caruia i s-a girat efectul (Status 5).</summary>
+    public int? EndorsedToPartnerId { get; init; }
+}
 
 /// <summary>O linie a penalitatilor unui partener (F3 5.1): factura, intervalul si zilele, baza, rata (pe zi sau anuala) si penalitatea; Kind 2 e
 /// suma fixa de recuperare (Legea 72/2013), fara interval.</summary>

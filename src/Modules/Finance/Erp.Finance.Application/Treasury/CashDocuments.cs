@@ -517,7 +517,7 @@ internal sealed class ReverseCashDocumentHandler(ICashDocumentStore store, INumb
 
         var result = await store.ReverseAsync(context.CompanyId, doc.Id, request.RowVersion, today, number, context.UserId, cancellationToken)
             .ConfigureAwait(false);
-        await outbox.EnqueueAsync(new DocumentTrezorerieStornat(doc.Id, result.CashDocumentId, today) { CompanyId = context.CompanyId }, cancellationToken)
+        await outbox.EnqueueAsync(new DocumentTrezorerieStornat(doc.Id, result.CashDocumentId, today) { CompanyId = context.CompanyId, DocumentType = documentType }, cancellationToken)
             .ConfigureAwait(false);
         // Facturile stinse de document redevin deschise (F3 4.2 pasul 6).
         await settlement.ReversePaymentAsync(context.CompanyId, CashDocumentRules.SettlementSource, doc.Id, null, today, cancellationToken).ConfigureAwait(false);

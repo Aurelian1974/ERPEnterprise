@@ -143,6 +143,74 @@ public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Equal(5, (await Lines(reversal.EntryId!.Value)).Count);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C2-3.1")]
+    public async Task Commercial_papers_post_on_registration_and_endorsement_and_refusal_reverses_the_registration()
+    {
+        var customer = await NewPartner();
+        var supplier = await NewPartner();
+        var received = (int)Interlocked.Increment(ref sequence);
+
+        // C2 3.2: efectul primit intra in portofoliu: 5113 = 4111, pe client.
+        var registered = await Post(PostingAdapters.CommercialPaper(Paper(received, 1, 1, 1000m, customer))!);
+        Assert.True(registered.Posted, registered.Details);
+        Assert.Equal([("5113", (byte)1, 1000m, (int?)null, (int?)null), ("4111", (byte)2, 1000m, customer, null)], await Lines(registered.EntryId!.Value));
+
+        // Depunerea si incasarea nu au nota aici (incasarea o aduce linia de extras); efectul in valuta, fara valoarea in lei, nu produce nota inca.
+        Assert.Null(PostingAdapters.CommercialPaper(Paper(received, 1, 2, 1000m, customer)));
+        Assert.Null(PostingAdapters.CommercialPaper(Paper(received, 1, 1, 1000m, customer) with { AmountRon = null }));
+
+        // Refuzul inverseaza nota inregistrarii, cu aceleasi conturi.
+        var refused = await Post(PostingAdapters.CommercialPaper(Paper(received, 1, 4, 1000m, customer))!);
+        Assert.True(refused.Posted, refused.Details);
+        Assert.Equal((byte)3, await Query<byte>("SELECT Status FROM fin.JournalEntry WHERE Id = @Id", new { Id = registered.EntryId }));
+        Assert.Equal(registered.EntryId, await Query<long>("SELECT ReversalOfId FROM fin.JournalEntry WHERE Id = @Id", new { Id = refused.EntryId }));
+
+        // Efectul emis: 401 = 403 pe furnizor.
+        var issued = await Post(PostingAdapters.CommercialPaper(Paper((int)Interlocked.Increment(ref sequence), 2, 1, 500m, supplier))!);
+        Assert.Equal([("401", (byte)1, 500m, (int?)supplier, (int?)null), ("403", (byte)2, 500m, null, null)], await Lines(issued.EntryId!.Value));
+
+        // Girul: 401 = 5113 pe furnizorul caruia i s-a girat.
+        var endorsed = await Post(PostingAdapters.CommercialPaper(Paper((int)Interlocked.Increment(ref sequence), 1, 5, 300m, customer) with { EndorsedToPartnerId = supplier })!);
+        Assert.Equal([("401", (byte)1, 300m, (int?)supplier, (int?)null), ("5113", (byte)2, 300m, null, null)], await Lines(endorsed.EntryId!.Value));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C2-4.2")]
+    public async Task A_reversed_treasury_document_posts_the_inverse_entry_and_one_without_an_entry_is_a_no_op()
+    {
+        var center = await CostCenter();
+        await Setting(PostingService.DefaultCostCenterSetting, center.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var cash = await Query<int>("""
+            INSERT INTO fin.TreasuryAccount (CompanyId, Code, Name, Kind, CurrencyCode, GlAccountCode, CreatedBy)
+            VALUES (@Company, @Code, N'Casa storno', 2, 'RON', '5311', 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Company = Database.CompanyId, Code = Unique("CASA-") });
+        var documentId = (int)Interlocked.Increment(ref sequence);
+        var receipt = new IncasareInregistrata(cash, TreasuryAccountKind.Cash, "Finance.CashIn", documentId, "DI 9", Day, null, null, "RON", 1m, 100m, 100m,
+            [new TreasuryMovementLine(1, "INC-DIVERSE", 100m, 100m, null, null, center, null, "7588")]) { CompanyId = Database.CompanyId };
+        var posted = await Post(PostingAdapters.Receipt(receipt));
+        Assert.True(posted.Posted, posted.Details);
+
+        var reversal = await Post(PostingAdapters.TreasuryReversal(new DocumentTrezorerieStornat(documentId, documentId + 1, Day)
+            { CompanyId = Database.CompanyId, DocumentType = "Finance.CashIn" })!);
+
+        Assert.True(reversal.Posted, reversal.Details);
+        Assert.Equal((byte)3, await Query<byte>("SELECT Status FROM fin.JournalEntry WHERE Id = @Id", new { Id = posted.EntryId }));
+        Assert.Equal(posted.EntryId, await Query<long>("SELECT ReversalOfId FROM fin.JournalEntry WHERE Id = @Id", new { Id = reversal.EntryId }));
+
+        // Documentul fara nota (si fara rand in coada): nu e nimic de inversat, nu intra in coada.
+        var unknown = new DocumentTrezorerieStornat(documentId + 500_000, documentId + 500_001, Day) { CompanyId = Database.CompanyId, DocumentType = "Finance.CashIn" };
+        var nothing = await Post(PostingAdapters.TreasuryReversal(unknown)!);
+        Assert.False(nothing.Posted);
+        Assert.Null(nothing.Reason);
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fin.PostingQueue WHERE EventId = @Id", new { Id = unknown.EventId }));
+        Assert.Null(PostingAdapters.TreasuryReversal(new DocumentTrezorerieStornat(1, 2, Day) { CompanyId = Database.CompanyId }));
+    }
+
+    private EfectComercialModificat Paper(int id, byte direction, byte status, decimal amount, int partner) =>
+        new(id, direction, 1, status, amount, partner, new DateOnly(2026, 11, 13)) { CompanyId = Database.CompanyId, AmountRon = amount };
+
     private Task<PostingOutcome> Post(PostingRequest request) => InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(request, Ct));
 
     private async Task<List<(string, byte, decimal, int?, int?)>> Lines(long entryId)

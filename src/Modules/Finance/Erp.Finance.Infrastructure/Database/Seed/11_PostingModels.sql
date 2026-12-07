@@ -36,6 +36,7 @@ INSERT INTO @Models VALUES
     ('TvaLaIncasareExigibil', N'TVA la încasare devenită exigibilă', N'DC'),
     ('DiferentaCursInregistrata', N'Diferență de curs la decontare', N'VL'),
     ('ReevaluareValutaraValidata', N'Reevaluarea valutară lunară', N'VL'),
+    ('EfectComercialModificat', N'Efect comercial (înregistrare, gir)', N'TR'),
     ('CompensareValidata', N'Compensare', N'DC'),
     ('DecontCheltuieliValidat', N'Decont de cheltuieli', N'TR');
 
@@ -55,6 +56,7 @@ INSERT INTO @Variants VALUES
     ('DiferentaCursInregistrata', 30, N'Furnizor, câștig', N'Supplier,Gain', NULL),
     ('DiferentaCursInregistrata', 40, N'Furnizor, pierdere', N'Supplier,Loss', NULL),
     ('ReevaluareValutaraValidata', 90, N'Standard', NULL, NULL),
+    ('EfectComercialModificat', 90, N'Standard', NULL, NULL),
     ('CompensareValidata', 90, N'Standard', NULL, NULL),
     ('DecontCheltuieliValidat', 90, N'Standard', NULL, NULL);
 
@@ -95,6 +97,8 @@ INSERT INTO @Lines VALUES
     ('DiferentaCursInregistrata', 40, 2, 'Difference', 2, 'PartnerPayable', N'401', 1, N'Diferență de curs {DocumentNumber}'),
     ('ReevaluareValutaraValidata', 90, 1, 'Debit', 1, 'EventAccount', NULL, 61, N'Reevaluare {DocumentNumber}'),
     ('ReevaluareValutaraValidata', 90, 2, 'Credit', 2, 'EventAccount', NULL, 61, N'Reevaluare {DocumentNumber}'),
+    ('EfectComercialModificat', 90, 1, 'Debit', 1, 'EventAccount', NULL, 1, N'Efect {DocumentNumber}'),
+    ('EfectComercialModificat', 90, 2, 'Credit', 2, 'EventAccount', NULL, 1, N'Efect {DocumentNumber}'),
     ('CompensareValidata', 90, 1, 'Payable', 1, 'PartnerPayable', N'401', 1, N'Compensare {DocumentNumber}'),
     ('CompensareValidata', 90, 2, 'Receivable', 2, 'PartnerReceivable', N'4111', 1, N'Compensare {DocumentNumber}'),
     ('DecontCheltuieliValidat', 90, 1, 'Net', 1, 'Expense', N'628', 62, N'Decont {DocumentNumber}'),

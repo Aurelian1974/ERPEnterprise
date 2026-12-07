@@ -160,7 +160,8 @@ internal sealed class RegisterCommercialPaperHandler(ICommercialPaperStore store
         }
 
         await outbox.EnqueueAsync(new EfectComercialModificat(id, (byte)request.Direction, (byte)request.Kind, (byte)PaperStatus.InPortfolio, amount, request.PartnerId,
-            request.IssueDate) { CompanyId = context.CompanyId }, cancellationToken).ConfigureAwait(false);
+            request.IssueDate) { CompanyId = context.CompanyId, AmountRon = Math.Round(amount * rate, 2, MidpointRounding.AwayFromZero) }, cancellationToken)
+            .ConfigureAwait(false);
         audit.Describe("Fin.CommercialPaper", id, new { request.Direction, request.Kind, request.Series, request.Number, Amount = amount, request.InvoiceIds });
         var saved = await store.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false) ?? throw CommercialPaperRules.NotFound();
         return new FinanceSaved(id, saved.RowVersion);
@@ -219,7 +220,11 @@ internal sealed class ChangeCommercialPaperStatusHandler(ICommercialPaperStore s
         }
 
         await outbox.EnqueueAsync(new EfectComercialModificat(request.Id, (byte)paper.Direction, (byte)paper.Kind, (byte)request.Status,
-            Money.ParseOptional(paper.Amount) ?? 0, paper.PartnerId, date) { CompanyId = context.CompanyId }, cancellationToken).ConfigureAwait(false);
+            Money.ParseOptional(paper.Amount) ?? 0, paper.PartnerId, date)
+        {
+            CompanyId = context.CompanyId, AmountRon = paper.CurrencyCode == "RON" ? Money.ParseOptional(paper.Amount) ?? 0 : null,
+            EndorsedToPartnerId = request.Status == PaperStatus.Endorsed ? request.EndorsedToPartnerId : null,
+        }, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.CommercialPaper", request.Id, new { From = changed.Previous, To = request.Status, Date = date, request.TreasuryAccountId, request.Note });
         var after = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw CommercialPaperRules.NotFound();
         return new FinanceSaved(request.Id, after.RowVersion);

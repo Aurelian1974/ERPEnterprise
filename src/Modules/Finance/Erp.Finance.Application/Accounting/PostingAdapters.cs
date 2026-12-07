@@ -12,6 +12,8 @@ namespace Erp.Finance.Application.Accounting;
 public static class PostingAdapters
 {
     public const string FxRevaluationDocumentType = "Finance.FxRevaluation";
+    public const string CommercialPaperDocumentType = "Finance.CommercialPaper";
+    public const string CommercialPaperEndorsementDocumentType = "Finance.CommercialPaperEndorsement";
 
     public static PostingRequest SalesInvoice(FacturaEmisa e)
     {
@@ -111,6 +113,70 @@ public static class PostingAdapters
         };
         return Request(e.EventId, nameof(ReevaluareValutaraStornata), e.CompanyId, payload);
     }
+
+    /// <summary>
+    /// Efectul comercial (F3 3.5, 4.5; C2 3.2): primit — 5113 = 4111 la inregistrare, 401 = 5113 la gir; emis — 401 = 403 la emitere. Refuzul si stornarea
+    /// inverseaza nota inregistrarii (cu conturile ei). Depunerea nu are nota, iar incasarea o aduce linia de extras (5121 = 5113). Fara valoarea in lei
+    /// (efect in valuta, gir) nu produce nota inca.
+    /// </summary>
+    public static PostingRequest? CommercialPaper(EfectComercialModificat e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        var number = $"EF {e.CommercialPaperId}";
+        if (e.Status is 4 or 6)
+        {
+            var reversal = new AccountingPayload(CommercialPaperDocumentType, number, e.EventDate, e.EventDate, "RON", 1m, [], [])
+            {
+                DocumentId = e.CommercialPaperId, IsReversal = true, ReversedDocumentId = e.CommercialPaperId,
+            };
+            return Request(e.EventId, nameof(EfectComercialModificat), e.CompanyId, reversal);
+        }
+
+        if (e.AmountRon is not { } ron || ron <= 0 || e.Status is not (1 or 5))
+        {
+            return null;
+        }
+
+        var received = e.Direction == 1;
+        if (e.Status == 5)
+        {
+            if (!received || e.EndorsedToPartnerId is not { } supplier)
+            {
+                return null;
+            }
+
+            return Request(e.EventId, nameof(EfectComercialModificat), e.CompanyId, new AccountingPayload(CommercialPaperEndorsementDocumentType, number, e.EventDate,
+                e.EventDate, "RON", 1m, [], [Event("Debit", ron, "401", supplier), Event("Credit", ron, "5113", null)]) { DocumentId = e.CommercialPaperId });
+        }
+
+        var components = received
+            ? [Event("Debit", ron, "5113", null), Event("Credit", ron, "4111", e.PartnerId)]
+            : new List<AccountingComponent> { Event("Debit", ron, "401", e.PartnerId), Event("Credit", ron, "403", null) };
+        return Request(e.EventId, nameof(EfectComercialModificat), e.CompanyId,
+            new AccountingPayload(CommercialPaperDocumentType, number, e.EventDate, e.EventDate, "RON", 1m, [], components) { DocumentId = e.CommercialPaperId });
+    }
+
+    /// <summary>
+    /// Stornarea unui document de trezorerie (F1 5.1, F2): nota inversa a notei documentului original, cu conturile ei (C2 4.2). Documentul fara tip
+    /// (nu s-a contat) nu produce nota; daca originalul nu are nota si nu asteapta in coada, nu e nimic de inversat.
+    /// </summary>
+    public static PostingRequest? TreasuryReversal(DocumentTrezorerieStornat e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (e.DocumentType is null)
+        {
+            return null;
+        }
+
+        var payload = new AccountingPayload(e.DocumentType, null, e.DocumentDate, e.DocumentDate, "RON", 1m, [], [])
+        {
+            DocumentId = e.ReversalDocumentId, IsReversal = true, ReversedDocumentId = e.OriginalDocumentId,
+        };
+        return Request(e.EventId, nameof(DocumentTrezorerieStornat), e.CompanyId, payload);
+    }
+
+    private static AccountingComponent Event(string component, decimal amountRon, string account, int? partnerId) =>
+        new(component, amountRon, amountRon) { GlAccountOverride = account, PartnerId = partnerId };
 
     /// <summary>Compensarea (F3 3.5): datoria stinsa (401 debit) si creanta stinsa (4111 credit), fiecare pe partenerul ei.</summary>
     public static PostingRequest Compensation(CompensareValidata e)
