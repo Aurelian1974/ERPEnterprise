@@ -8,7 +8,7 @@ BEGIN
     -- Un pas al listei de verificari (C3 3.3), pe set: intoarce problemele gasite (Message, DocumentRef, Amount), niciuna = pas in regula.
     -- PREV_PERIOD luna anterioara inca deschisa; EVENTS_IN_TRANSIT evenimente cu model de contare inca neprocesate de outbox (documente validate
     -- care nu au ajuns la contare); CASH_DAYS zile de casa deschise; POSTING_QUEUE coada „De contat” in luna; DRAFT_ENTRIES ciorne de note;
-    -- RECONCILIATION diferentele de concordanta (fin.usp_Reconciliation_Get); ALT_MAPPING linii nemapate in planurile cu mapare completa; ABNORMAL_BALANCES 5311 si 371 creditoare, 401 debitor pe partener.
+    -- RECONCILIATION diferentele de concordanta (fin.usp_Reconciliation_Get); BANK_STATEMENTS extrasele lunii; FX_REVALUATION reevaluarea lunii; ALT_MAPPING linii nemapate in planurile cu mapare completa; ABNORMAL_BALANCES 5311 si 371 creditoare, 401 debitor pe partener.
     SET NOCOUNT ON;
 
     IF @Code = 'PREV_PERIOD'
@@ -65,6 +65,44 @@ BEGIN
               AND (a.Code LIKE N'5311%' OR a.Code LIKE N'371%' OR a.Code LIKE N'401%')
             GROUP BY a.Code, CASE WHEN a.Code LIKE N'401%' THEN p.Name END, CASE WHEN a.Code LIKE N'401%' THEN l.PartnerId END) AS x
         WHERE (x.Code LIKE N'401%' AND x.Net > 0) OR (x.Code NOT LIKE N'401%' AND x.Net < 0);
+    ELSE IF @Code = 'BANK_STATEMENTS'
+        -- Conturile bancare active cu extrase importate (F2 3.3; Fin 1.25): extrasele ajung pana la sfarsitul lunii, niciun gol neacceptat in luna,
+        -- liniile datate in luna validate. Conturile fara niciun extras (banca nu se importa) nu intra.
+        SELECT x.Message, x.DocumentRef, x.Amount
+        FROM (
+            SELECT CONCAT(N'Extrasele contului ', t.Code, N' se opresc la ', CONVERT(char(10), s.LastTo, 104), N'.') AS Message, t.Code AS DocumentRef,
+                CAST(NULL AS decimal(19,2)) AS Amount
+            FROM fin.TreasuryAccount AS t
+            CROSS APPLY (SELECT MAX(b.PeriodTo) AS LastTo FROM fin.BankStatement AS b WHERE b.TreasuryAccountId = t.Id) AS s
+            WHERE t.CompanyId = @CompanyId AND t.Kind = 1 AND t.IsActive = 1 AND s.LastTo < @End
+            UNION ALL
+            SELECT CONCAT(N'Extrasul ', ISNULL(b.StatementNo, CONVERT(char(10), b.StatementDate, 104)), N' al contului ', t.Code, N' are un gol față de extrasul anterior.'),
+                t.Code, CAST(NULL AS decimal(19,2))
+            FROM fin.BankStatement AS b JOIN fin.TreasuryAccount AS t ON t.Id = b.TreasuryAccountId
+            WHERE b.CompanyId = @CompanyId AND b.ContinuityStatus = 2 AND b.PeriodFrom <= @End AND b.PeriodTo >= @Start
+            UNION ALL
+            SELECT CONCAT(N'Contul ', t.Code, N': ', COUNT(*), N' linii de extras din lună nevalidate.'), t.Code, SUM(ABS(l.Amount))
+            FROM fin.BankStatementLine AS l JOIN fin.TreasuryAccount AS t ON t.Id = l.TreasuryAccountId
+            WHERE t.CompanyId = @CompanyId AND l.BookingDate BETWEEN @Start AND @End AND l.MatchStatus <> 4
+            GROUP BY t.Code) AS x;
+    ELSE IF @Code = 'FX_REVALUATION'
+        -- Reevaluarea valutara a lunii validata (F4; Fin 1.25), doar daca firma are la sfarsitul lunii solduri in valuta pe conturile de bilant
+        -- (clasele 1-5 ale planului romanesc, din liniile cu valuta ale anului financiar).
+        SELECT N'Reevaluarea valutară a lunii nu e validată.' AS Message, CONCAT(YEAR(@End), N'-', RIGHT(N'0' + CAST(MONTH(@End) AS nvarchar(2)), 2)) AS DocumentRef,
+            CAST(NULL AS decimal(19,2)) AS Amount
+        WHERE NOT EXISTS (SELECT 1 FROM fin.FxRevaluationRun AS r WHERE r.CompanyId = @CompanyId AND r.PeriodYear = YEAR(@End) AND r.PeriodMonth = MONTH(@End) AND r.Status = 2)
+          AND EXISTS (
+            SELECT 1
+            FROM fin.JournalLine AS l
+            JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+            JOIN fin.GlAccount AS a ON a.Id = l.AccountId
+            JOIN fin.ChartOfAccounts AS c ON c.Id = a.ChartId AND c.Kind = 1
+            WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate <= @End AND l.CurrencyCode IS NOT NULL AND l.CurrencyCode <> 'RON'
+              AND e.AccountingDate >= ISNULL((SELECT y.StartDate FROM fin.FiscalYear AS y WHERE y.CompanyId = @CompanyId AND y.StartDate <= @End AND y.EndDate >= @End),
+                                             DATEFROMPARTS(YEAR(@End), 1, 1))
+              AND LEFT(a.Code, 1) BETWEEN '1' AND '5'
+            GROUP BY a.Id, l.CurrencyCode
+            HAVING SUM(CASE WHEN l.Side = 1 THEN l.AmountCurrency ELSE -l.AmountCurrency END) <> 0);
     ELSE
         THROW 51903, N'Pasul listei de verificări nu există.', 1;
 END;

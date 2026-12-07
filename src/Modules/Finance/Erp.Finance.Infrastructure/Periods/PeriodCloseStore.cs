@@ -1,9 +1,14 @@
 using System.Data;
 using System.Text.Json;
 using Dapper;
+using MediatR;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Erp.Core.Contracts;
 using Erp.Finance.Application.Periods;
 using Erp.Finance.Contracts.Periods;
+using Erp.Finance.Infrastructure.Treasury;
 
 namespace Erp.Finance.Infrastructure.Periods;
 
@@ -153,15 +158,17 @@ public sealed class SqlPeriodCloseCheck(IDbSession session, string code, CloseCh
         ("PREV_PERIOD", CloseCheckSeverity.Blocking, false, "Luna anterioară e închisă.", "Luna anterioară nu e închisă."),
         ("EVENTS_IN_TRANSIT", CloseCheckSeverity.Blocking, false, "Toate documentele validate au ajuns la contare.", "{0} documente validate nu au ajuns încă la contare."),
         ("CASH_DAYS", CloseCheckSeverity.Blocking, true, "Toate zilele de casă sunt închise.", "{0} zile de casă deschise."),
+        ("BANK_STATEMENTS", CloseCheckSeverity.Blocking, true, "Extrasele bancare acoperă luna și liniile lor sunt validate.", "{0} probleme la extrasele bancare."),
         ("POSTING_QUEUE", CloseCheckSeverity.Blocking, false, "Coada „De contat” e goală pentru lună.", "{0} documente așteaptă în coada „De contat”."),
         ("DRAFT_ENTRIES", CloseCheckSeverity.Blocking, true, "Nicio ciornă de notă în lună.", "{0} ciorne de note în lună."),
+        ("FX_REVALUATION", CloseCheckSeverity.Blocking, true, "Reevaluarea valutară a lunii e validată sau nu e necesară.", "Reevaluarea valutară a lunii nu e validată."),
         ("ALT_MAPPING", CloseCheckSeverity.Blocking, false, "Planurile cu mapare completă nu au linii nemapate.", "{0} planuri alternative au linii nemapate."),
         ("ABNORMAL_BALANCES", CloseCheckSeverity.Warning, false, "Niciun sold pe partea greșită.", "{0} conturi cu sold pe partea greșită."),
     ];
 }
 
 /// <summary>
-/// Pasul RECONCILIATION (C3 3.4): concordantele din SQL (clienti, furnizori, casa) si evidentele operative ale modulelor (ISubledgerBalanceProvider,
+/// Pasul RECONCILIATION (C3 3.4): concordantele din SQL (clienti, furnizori, casa, banci, avansuri 542, TVA neexigibila) si evidentele operative ale modulelor (ISubledgerBalanceProvider,
 /// de exemplu stocul pe gestiune); blocant, cu trecere permisa.
 /// </summary>
 public sealed class ReconciliationCheck(IPeriodCloseStore store, IEnumerable<ISubledgerBalanceProvider> subledgers) : IPeriodCloseCheck
@@ -187,10 +194,98 @@ public sealed class ReconciliationCheck(IPeriodCloseStore store, IEnumerable<ISu
                 && amount == decimal.Parse(r.Difference, System.Globalization.CultureInfo.InvariantCulture)))
             .ToList();
         var issues = rows.Select(r => new CloseCheckIssue(
-            $"{(r.Area switch { 1 => "Clienți", 2 => "Furnizori", 3 => "Casa", _ => areas.GetValueOrDefault(r.Area, "Evidență") })} · {r.KeyName ?? "—"}: contabil {r.Ledger}, evidență {r.Subledger}",
+            $"{(r.Area switch { 1 => "Clienți", 2 => "Furnizori", 3 => "Casa", 6 => "Bănci", 7 => "Avansuri spre decontare", 8 => "TVA neexigibilă", _ => areas.GetValueOrDefault(r.Area, "Evidență") })} · {r.KeyName ?? "—"}: contabil {r.Ledger}, evidență {r.Subledger}",
             r.KeyId.ToString(System.Globalization.CultureInfo.InvariantCulture), decimal.Parse(r.Difference, System.Globalization.CultureInfo.InvariantCulture))).ToList();
         return issues.Count == 0
             ? new CloseCheckResult(CloseCheckOutcome.Ok, "Concordanțele nu au diferențe.", [])
             : new CloseCheckResult(CloseCheckOutcome.Failed, $"{issues.Count} diferențe de concordanță.", issues);
+    }
+}
+
+/// <summary>Definitiile pasilor si confirmarile pasilor proprii prin fin.usp_PeriodCloseStep_*, setarile prin fin.usp_CompanySetting_* (NET-06).</summary>
+public sealed class CloseChecklistStore(IDbSession session) : ICloseChecklistStore
+{
+    public async Task<IReadOnlyList<CloseStepDefinitionRecord>> ListAsync(CancellationToken ct) =>
+        (await session.Connection.QueryAsync<CloseStepDefinitionRecord>(Command("fin.usp_PeriodCloseStep_List", null, ct)).ConfigureAwait(false)).ToList();
+
+    public Task SaveAsync(string code, string name, string? description, int sortOrder, bool isActive, byte[]? rowVersion, int userId, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fin.usp_PeriodCloseStep_Save", new
+        {
+            Code = code, Name = name, Description = description, SortOrder = sortOrder, IsActive = isActive, RowVersion = rowVersion, UserId = userId,
+        }, ct));
+
+    public async Task<IReadOnlyList<ManualStepRecord>> ManualAsync(int companyId, int periodId, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<ManualStepRecord>(Command("fin.usp_PeriodCloseStep_Manual", new { CompanyId = companyId, PeriodId = periodId }, ct))
+            .ConfigureAwait(false)).ToList();
+
+    public Task ConfirmAsync(int companyId, int periodId, string stepCode, bool confirm, string? note, int userId, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fin.usp_PeriodCloseStep_Confirm", new
+        {
+            CompanyId = companyId, PeriodId = periodId, StepCode = stepCode, Confirm = confirm, Note = note, UserId = userId,
+        }, ct));
+
+    public Task<string?> SettingAsync(int companyId, string code, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
+
+    public Task SaveSettingAsync(int companyId, string code, string value, int userId, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fin.usp_CompanySetting_Save", new { CompanyId = companyId, Code = code, Value = value, UserId = userId }, ct));
+
+    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
+        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+}
+
+/// <summary>
+/// Inchiderea operativa automata (C3 3.2, decizia 2): zilnic la 00:40, ora Romaniei, pe fiecare firma cu ziua setata, lunile deschise scadente
+/// (din ziua setata a lunii urmatoare) trec in Inchisa operativ prin comanda SoftClosePeriod, in contextul de sistem al firmei. Eroarea unei
+/// luni se jurnalizeaza si nu le opreste pe celelalte.
+/// </summary>
+public sealed class AutoSoftCloseJob(IServiceScopeFactory scopes, FinanceConnection connection, TimeProvider time, ILogger<AutoSoftCloseJob> log)
+{
+    public const string JobId = "fin-period-auto-soft-close";
+
+    /// <summary>Zilnic la 00:40, ora Romaniei.</summary>
+    public const string Schedule = "40 0 * * *";
+
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+
+    public Task<int> RunAsync(CancellationToken ct) => RunAsync(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime), ct);
+
+    public async Task<int> RunAsync(DateOnly today, CancellationToken ct)
+    {
+        List<(int CompanyId, string Value, int PeriodId, DateTime EndDate, byte[] RowVersion)> candidates;
+        await using (var sql = new SqlConnection(connection.ConnectionString))
+        {
+            candidates = (await sql.QueryAsync<(int, string, int, DateTime, byte[])>(new CommandDefinition("""
+                SELECT s.CompanyId, s.Value, p.Id, p.EndDate, p.RowVersion
+                FROM fin.CompanySetting AS s
+                JOIN fin.AccountingPeriod AS p ON p.CompanyId = s.CompanyId AND p.Status = 1 AND p.EndDate < @Today
+                WHERE s.Code = @Code
+                ORDER BY s.CompanyId, p.StartDate
+                """, new { Code = AutoSoftClose.Setting, Today = today.ToDateTime(TimeOnly.MinValue) }, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        }
+
+        var closed = 0;
+        foreach (var c in candidates)
+        {
+            if (AutoSoftClose.ParseDay(c.Value) is not { } day || !AutoSoftClose.IsDue(today, day, DateOnly.FromDateTime(c.EndDate)))
+            {
+                continue;
+            }
+
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                scope.ServiceProvider.GetRequiredService<ISystemContextScope>().Enter(c.CompanyId);
+                await scope.ServiceProvider.GetRequiredService<ISender>().Send(new SoftClosePeriod(c.PeriodId, c.RowVersion), ct).ConfigureAwait(false);
+                closed++;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogError(ex, "Închiderea operativă automată a lunii {PeriodId} a eșuat pentru firma {CompanyId}.", c.PeriodId, c.CompanyId);
+            }
+        }
+
+        log.LogInformation("Luni închise operativ automat: {Count}.", closed);
+        return closed;
     }
 }

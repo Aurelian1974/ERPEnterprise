@@ -7,7 +7,8 @@ BEGIN
     -- Concordantele la o data (C3 3.4): soldul contabil (D − C, din anul financiar al datei) fata de evidenta operativa, pe zona si cheie.
     -- Clienti: conturile rolurilor CustomerReceivable si CustomerAdvance (cu analiticele lor) pe partener, fata de partidele clientilor la data
     -- (F3); furnizori: SupplierPayable si SupplierAdvance fata de partidele furnizorilor; casa: contul fiecarei case in lei fata de soldul
-    -- ultimei zile din registrul de casa. Intai randurile cu diferenta, apoi documentele din coada „De contat” care le explica (documentul
+    -- ultimei zile din registrul de casa; bancile (6) fata de ultimul extras, avansurile 542 (7) pe angajat, TVA neexigibila 4428 (8) pe partener
+    -- (Fin 1.25). Intai randurile cu diferenta, apoi documentele din coada „De contat” care le explica (documentul
     -- partidei e in coada), doar cu @Explain = 1 (lista de verificari citeste doar diferentele).
     SET NOCOUNT ON;
 
@@ -64,6 +65,93 @@ BEGIN
                  WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @YearStart AND @AsOf
                    AND (a.Code = t.GlAccountCode OR a.Code LIKE t.GlAccountCode + N'.%')) AS gl
     WHERE t.CompanyId = @CompanyId AND t.Kind = 2 AND t.CurrencyCode = 'RON' AND t.GlAccountCode IS NOT NULL AND ISNULL(gl.Amount, 0) <> ISNULL(cd.Closing, 0);
+
+    -- Bancile (zona 6): contul fiecarui cont bancar fata de soldul final al ultimului extras pana la data; in lei pe conturile in lei, in valuta
+    -- (suma in valuta a liniilor contului) pe cele in valuta. Conturile fara extras nu intra.
+    INSERT INTO @Rows
+    SELECT 6, t.Id, CONCAT(t.Code, N' · ', t.Name, CASE WHEN t.CurrencyCode = 'RON' THEN N'' ELSE N' (' + t.CurrencyCode + N')' END), x.Amount, st.Closing
+    FROM fin.TreasuryAccount AS t
+    CROSS APPLY (SELECT TOP (1) b.ClosingBalance AS Closing FROM fin.BankStatement AS b
+                 WHERE b.TreasuryAccountId = t.Id AND b.PeriodTo <= @AsOf ORDER BY b.PeriodTo DESC, b.StatementDate DESC, b.Id DESC) AS st
+    OUTER APPLY (SELECT SUM(l.DebitRon - l.CreditRon) AS Ron,
+                        SUM(CASE WHEN l.Side = 1 THEN l.AmountCurrency ELSE -l.AmountCurrency END) AS InCurrency
+                 FROM fin.JournalLine AS l
+                 JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+                 JOIN fin.GlAccount AS a ON a.Id = l.AccountId AND a.ChartId = @Statutory
+                 WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @YearStart AND @AsOf
+                   AND (a.Code = t.GlAccountCode OR a.Code LIKE t.GlAccountCode + N'.%')
+                   AND (t.CurrencyCode = 'RON' OR l.CurrencyCode = t.CurrencyCode)) AS gl
+    CROSS APPLY (SELECT ISNULL(CASE WHEN t.CurrencyCode = 'RON' THEN gl.Ron ELSE gl.InCurrency END, 0) AS Amount) AS x
+    WHERE t.CompanyId = @CompanyId AND t.Kind = 1 AND t.GlAccountCode IS NOT NULL AND x.Amount <> st.Closing;
+
+    -- Avansurile spre decontare (zona 7, contul 542 si analiticele lui, pe angajat, in lei): avansurile platite, restituirile si diferentele platite
+    -- din documentele de casa (validate sau stornate, cu storno-ul lor), minus deconturile validate in lei, de la inceput pana la data (soldul
+    -- contabil vine in anul nou prin notele de deschidere).
+    DECLARE @Advances TABLE (EmployeeId int PRIMARY KEY, Amount decimal(19,2));
+    INSERT INTO @Advances
+    SELECT x.EmployeeId, SUM(x.Amount)
+    FROM (
+        SELECT d.EmployeeId, CASE WHEN t.Code = N'INC-RESTITUIRE-AVANS' THEN -l.AmountRon ELSE l.AmountRon END AS Amount
+        FROM fin.CashDocumentLine AS l
+        JOIN fin.CashDocument AS d ON d.Id = l.CashDocumentId
+        JOIN fin.TreasuryOperationType AS t ON t.Id = l.TreasuryOperationTypeId
+        WHERE d.CompanyId = @CompanyId AND d.Status IN (2, 3) AND d.DocumentDate <= @AsOf AND d.EmployeeId IS NOT NULL
+          AND t.Code IN (N'PLATA-AVANS-DECONTARE', N'INC-RESTITUIRE-AVANS', N'PLATA-DIFERENTA-DECONT')
+        UNION ALL
+        SELECT r.EmployeeId, -r.TotalJustified
+        FROM fin.ExpenseReport AS r
+        WHERE r.CompanyId = @CompanyId AND r.Status = 4 AND r.CurrencyCode = 'RON' AND r.DocumentDate <= @AsOf) AS x
+    GROUP BY x.EmployeeId;
+
+    DECLARE @Ledger542 TABLE (EmployeeId int PRIMARY KEY, Amount decimal(19,2));
+    INSERT INTO @Ledger542
+    SELECT ISNULL(l.EmployeeId, 0), SUM(l.DebitRon - l.CreditRon)
+    FROM fin.JournalLine AS l
+    JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+    JOIN fin.GlAccount AS a ON a.Id = l.AccountId AND a.ChartId = @Statutory
+    WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @YearStart AND @AsOf AND (a.Code = N'542' OR a.Code LIKE N'542%')
+      AND (l.CurrencyCode IS NULL OR l.CurrencyCode = 'RON')
+    GROUP BY ISNULL(l.EmployeeId, 0);
+
+    INSERT INTO @Rows
+    SELECT 7, ISNULL(g.EmployeeId, s.EmployeeId), ISNULL(CONCAT(m.LastName, N' ', m.FirstName), N'—'), ISNULL(g.Amount, 0), ISNULL(s.Amount, 0)
+    FROM @Ledger542 AS g
+    FULL JOIN @Advances AS s ON s.EmployeeId = g.EmployeeId
+    LEFT JOIN core.Employee AS m ON m.Id = ISNULL(g.EmployeeId, s.EmployeeId)
+    WHERE ISNULL(g.Amount, 0) <> ISNULL(s.Amount, 0);
+
+    -- TVA neexigibila (zona 8, rolul VatPending, 4428, pe partener): TVA-ul partidelor cu TVA la incasare (facturi, avansuri, note de debit, solduri
+    -- initiale) minus TVA-ul devenit exigibil pana la data; la clienti soldul e creditor, la furnizori debitor.
+    DECLARE @VatCodes TABLE (Code nvarchar(20) PRIMARY KEY);
+    INSERT INTO @VatCodes
+    SELECT DISTINCT a.Code
+    FROM fin.GlAccountRoleAssignment AS r JOIN fin.GlAccount AS a ON a.Id = r.AccountId
+    WHERE r.Role = 'VatPending' AND (r.CompanyId IS NULL OR r.CompanyId = @CompanyId) AND r.ValidFrom <= @AsOf AND (r.ValidTo IS NULL OR r.ValidTo >= @AsOf);
+
+    DECLARE @VatSub TABLE (PartnerId int PRIMARY KEY, Amount decimal(19,2));
+    INSERT INTO @VatSub
+    SELECT o.PartnerId, SUM(CASE WHEN o.Role = 1 THEN -1 ELSE 1 END * (ABS(o.VatAmountRon) - ISNULL(x.Exigible, 0)))
+    FROM fin.OpenItem AS o
+    OUTER APPLY (SELECT SUM(v.VatAmountRon) AS Exigible FROM fin.VatCashEntry AS v WHERE v.OpenItemId = o.Id AND v.ExigibilityDate <= @AsOf) AS x
+    WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 3, 4, 6) AND o.VatAmountRon <> 0 AND o.DocumentDate <= @AsOf
+    GROUP BY o.PartnerId;
+
+    DECLARE @VatLedger TABLE (PartnerId int PRIMARY KEY, Amount decimal(19,2));
+    INSERT INTO @VatLedger
+    SELECT ISNULL(l.PartnerId, 0), SUM(l.DebitRon - l.CreditRon)
+    FROM fin.JournalLine AS l
+    JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+    JOIN fin.GlAccount AS a ON a.Id = l.AccountId AND a.ChartId = @Statutory
+    WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @YearStart AND @AsOf
+      AND EXISTS (SELECT 1 FROM @VatCodes AS c WHERE a.Code = c.Code OR a.Code LIKE c.Code + N'.%')
+    GROUP BY ISNULL(l.PartnerId, 0);
+
+    INSERT INTO @Rows
+    SELECT 8, ISNULL(g.PartnerId, s.PartnerId), ISNULL(p.Name, N'—'), ISNULL(g.Amount, 0), ISNULL(s.Amount, 0)
+    FROM @VatLedger AS g
+    FULL JOIN @VatSub AS s ON s.PartnerId = g.PartnerId
+    LEFT JOIN core.Partner AS p ON p.Id = ISNULL(g.PartnerId, s.PartnerId)
+    WHERE ISNULL(g.Amount, 0) <> ISNULL(s.Amount, 0);
 
     SELECT Area, KeyId, KeyName, Ledger, Subledger, Ledger - Subledger AS Difference FROM @Rows ORDER BY Area, KeyName;
 

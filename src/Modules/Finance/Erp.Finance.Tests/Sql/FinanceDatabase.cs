@@ -226,7 +226,15 @@ public abstract class FinanceTestBase(FinanceDatabase database)
     /// <summary>Contul ales pe linie pentru alte incasari / plati (tipuri fara cont corespondent, cerut la validare).</summary>
     protected static string? DiverseAccount(string operation) => operation switch { "INC-DIVERSE" => "7588", "PLATA-DIVERSE" => "628", _ => null };
 
-    private ServiceProvider Services(int? userId, int? companyId)
+    /// <summary>Containerul de servicii al testului, cu inregistrari in plus (de exemplu contextul de sistem al joburilor din Worker).</summary>
+    protected ServiceProvider CreateServices(Action<IServiceCollection> extra)
+    {
+        ArgumentNullException.ThrowIfNull(extra);
+        var services = Services(null, null, extra);
+        return services;
+    }
+
+    private ServiceProvider Services(int? userId, int? companyId, Action<IServiceCollection>? extra = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -239,6 +247,7 @@ public abstract class FinanceTestBase(FinanceDatabase database)
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };
         context.Permissions.UnionWith(Permissions);
         services.AddSingleton<ICurrentContext>(context);
+        extra?.Invoke(services);
         return services.BuildServiceProvider();
     }
 }

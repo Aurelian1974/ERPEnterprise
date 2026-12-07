@@ -57,6 +57,8 @@ public static class FinanceInfrastructureRegistration
         }
 
         services.AddScoped<Contracts.Periods.IPeriodCloseCheck, Periods.ReconciliationCheck>();
+        services.AddScoped<Application.Periods.ICloseChecklistStore, Periods.CloseChecklistStore>();
+        services.AddTransient<Periods.AutoSoftCloseJob>();
 
         services.AddScoped<IBankStatementStore, BankStatementStore>();
         services.AddTransient<BankFolderImport>();
@@ -313,6 +315,9 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51914] = (ErpErrorKind.Validation, "FIN_OPENING_BALANCE_UNBALANCED"),
         [51915] = (ErpErrorKind.Validation, "FIN_OPENING_BALANCE_SUBLEDGER_MISMATCH"),
         [51916] = (ErpErrorKind.Conflict, "FIN_OPENING_BALANCE_HAS_ENTRIES"),
+        [51917] = (ErpErrorKind.Conflict, "FIN_CLOSE_STEP_NOT_FOUND"),
+        [51918] = (ErpErrorKind.Conflict, "FIN_CLOSE_STEP_PERIOD_CLOSED"),
+        [51919] = (ErpErrorKind.Conflict, "FIN_CLOSE_STEP_EXISTS"),
         [51912] = (ErpErrorKind.Conflict, "FIN_FISCAL_YEAR_LOCKED"),
     };
 }

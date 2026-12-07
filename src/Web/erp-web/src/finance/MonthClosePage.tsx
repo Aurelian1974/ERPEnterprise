@@ -14,6 +14,7 @@ import { blocks, defaultPeriod, runSummary } from './closingModel';
 import { monthName, periodStateKey } from './AccountingPeriodsPage';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { checklistKey, CloseChecklistSettings } from './CloseChecklistSettings';
 
 type Step = components['schemas']['CloseStepDto'];
 type Run = components['schemas']['CloseRunDto'];
@@ -58,6 +59,8 @@ export function MonthClosePage() {
     enabled: period !== undefined,
     queryFn: async () => unwrap(await api.GET('/api/finance/periods/{id}/close-run', { params: { path: { id: period?.id ?? 0 } } })),
   });
+  const checklist = useQuery({ queryKey: checklistKey, queryFn: async () => unwrap(await api.GET('/api/finance/close-checklist')) });
+  const manual = new Set((checklist.data?.steps ?? []).filter((s) => !s.isSystem).map((s) => s.code));
   const r: Run | null | undefined = run.data;
   const steps = r?.steps ?? [];
   const summary = runSummary(steps);
@@ -117,25 +120,35 @@ export function MonthClosePage() {
                   <tr key={s.stepCode} className={s.stepCode === current?.stepCode ? 'picked' : undefined} onClick={() => setSelected(s.stepCode)}>
                     <td className={iconClass(s)}><StepIcon step={s} /></td>
                     <td><span className="strong">{s.name}</span><div className="muted small">{s.summary}</div></td>
-                    <td className="small muted">{s.severity === 2 ? t('close.warning') : s.allowOverride ? t('close.blockingStep') : t('close.noOverride')}</td>
+                    <td className="small muted">{manual.has(s.stepCode) ? t('close.manualStep')
+                      : s.severity === 2 ? t('close.warning') : s.allowOverride ? t('close.blockingStep') : t('close.noOverride')}</td>
                   </tr>))}</tbody>
               </table>
             </section>
             {current !== undefined && (
               <StepDetail key={`${String(r.id)}-${current.stepCode}`} runId={r.id} step={current} canOverride={can('Fin.Period.CloseOverride')}
                 onOverride={(reason) => act(async () => unwrap(await api.POST('/api/finance/period-close-runs/{id}/override',
-                  { params: { path: { id: r.id } }, body: { runId: r.id, stepCode: current.stepCode, reason } })), 'close.overriddenDone')} />
+                  { params: { path: { id: r.id } }, body: { runId: r.id, stepCode: current.stepCode, reason } })), 'close.overriddenDone')}
+                canConfirm={manual.has(current.stepCode) && p !== undefined && p.status < 3 && can('Fin.Period.SoftClose')}
+                onConfirm={(confirm, note) => act(async () => {
+                  const id = p?.id ?? 0;
+                  unwrap(await api.POST('/api/finance/periods/{id}/close-steps/confirm',
+                    { params: { path: { id } }, body: { periodId: id, stepCode: current.stepCode, confirm, note } }));
+                  return unwrap(await api.POST('/api/finance/periods/{id}/close-run', { params: { path: { id } } }));
+                }, 'close.stepConfirmed')} />
             )}
           </div>
         </>
       )}
+      {checklist.data !== undefined && can('Fin.Period.ManageChecklist') && <CloseChecklistSettings checklist={checklist.data} />}
     </div>
   );
 }
 
-function StepDetail({ step, canOverride, onOverride }: { readonly runId: number; readonly step: Step; readonly canOverride: boolean;
-  readonly onOverride: (reason: string) => Promise<void> }) {
+function StepDetail({ step, canOverride, onOverride, canConfirm, onConfirm }: { readonly runId: number; readonly step: Step; readonly canOverride: boolean;
+  readonly onOverride: (reason: string) => Promise<void>; readonly canConfirm: boolean; readonly onConfirm: (confirm: boolean, note: string | null) => Promise<void> }) {
   const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
   return (
     <section className="card" aria-label={step.name}>
       <h2>{step.name} <span className={blocks(step) ? 'pill bad' : step.outcome === 1 ? 'pill ok' : 'pill warn'}>{step.summary}</span></h2>
@@ -146,7 +159,17 @@ function StepDetail({ step, canOverride, onOverride }: { readonly runId: number;
             <tr key={n}><td>{i.message}</td><td className="num">{i.amount == null ? '' : formatAmount(String(i.amount))}</td></tr>))}</tbody>
         </table>
       )}
-      {!step.allowOverride && step.outcome === 2 && step.severity === 1 && <p className="muted small">{t('close.cannotOverride')}</p>}
+      {!step.allowOverride && step.outcome === 2 && step.severity === 1 && !canConfirm && <p className="muted small">{t('close.cannotOverride')}</p>}
+      {canConfirm && step.outcome === 1 && (
+        <div className="actions"><button type="button" className="btn" onClick={() => void onConfirm(false, null)}>{t('close.unconfirmStep')}</button></div>
+      )}
+      {canConfirm && step.outcome !== 1 && (
+        <div className="settings-form">
+          <label>{t('close.confirmNote')}<input className="cell-input wide-input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <div className="actions"><button type="button" className="btn primary" onClick={() => void onConfirm(true, note.trim() === '' ? null : note.trim())}>
+            {t('close.confirmStep')}</button></div>
+        </div>
+      )}
       {blocks(step) && step.allowOverride && canOverride && (
         <div className="settings-form">
           <label>{t('close.overrideReason')}<input className="cell-input wide-input" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>

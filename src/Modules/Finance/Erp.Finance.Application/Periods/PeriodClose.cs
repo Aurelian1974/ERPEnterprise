@@ -18,7 +18,10 @@ public sealed record CloseStepRecord(string StepCode, CloseCheckSeverity Severit
 /// <summary>Un document din coada „De contat” care explica o diferenta de concordanta (C3 3.4).</summary>
 public sealed record ReconciliationExplanationDto(long QueueId, string DocumentNo, byte Reason, string Amount);
 
-/// <summary>O diferenta de concordanta (macheta c3-03). Area: 1 clienti, 2 furnizori, 3 casa, 4 stocuri; KeyId e partenerul, casa sau gestiunea.</summary>
+/// <summary>
+/// O diferenta de concordanta (macheta c3-03). Area: 1 clienti, 2 furnizori, 3 casa, 4 stocuri, 5 marfuri nefacturate (408), 6 banci, 7 avansuri
+/// spre decontare (542), 8 TVA neexigibila (4428); KeyId e partenerul, casa, contul bancar, angajatul sau gestiunea.
+/// </summary>
 public sealed record ReconciliationRowDto(byte Area, int KeyId, string? KeyName, string Ledger, string Subledger, string Difference,
     IReadOnlyList<ReconciliationExplanationDto> Explanations);
 
@@ -101,7 +104,7 @@ public sealed class ClosingEntries(IPeriodCloseStore store, IOutbox outbox)
 /// Rularea listei de verificari (C3 4.1 pasul 3): fiecare pas activ (IPeriodCloseCheck, din modulele lui) in ordine; trecerile peste pasi ale
 /// rularii anterioare se pastreaza pentru pasii care esueaza din nou. Luna se poate inchide cand niciun pas blocant nu a esuat netrecut.
 /// </summary>
-public sealed class PeriodCloseService(IPeriodCloseStore store, IEnumerable<IPeriodCloseCheck> checks)
+public sealed class PeriodCloseService(IPeriodCloseStore store, IEnumerable<IPeriodCloseCheck> checks, ICloseChecklistStore checklist)
 {
     public async Task<CloseRunDto> RunAsync(int companyId, int periodId, int userId, CancellationToken ct)
     {
@@ -117,6 +120,16 @@ public sealed class PeriodCloseService(IPeriodCloseStore store, IEnumerable<IPer
             var carried = r.Outcome == CloseCheckOutcome.Failed && check.AllowOverride && previous.TryGetValue(check.Code, out var p) ? p : null;
             steps.Add(new CloseStepRecord(check.Code, check.Severity, check.AllowOverride, r.Outcome, r.Summary, r.Issues, carried?.OverrideReason,
                 carried is null ? null : userId));
+        }
+
+        // Pasii proprii ai clientului (C3 3.3; Fin 1.25): blocanti pana la confirmarea lor pe luna, fara trecere peste ei.
+        foreach (var m in await checklist.ManualAsync(companyId, periodId, ct).ConfigureAwait(false))
+        {
+            steps.Add(m.ConfirmedAt is { } at
+                ? new CloseStepRecord(m.Code, CloseCheckSeverity.Blocking, false, CloseCheckOutcome.Ok,
+                    $"Confirmat de {m.ConfirmedByName ?? "—"} la {at:dd.MM.yyyy HH:mm} (UTC){(m.Note is null ? "" : ": " + m.Note)}", [], null, null)
+                : new CloseStepRecord(m.Code, CloseCheckSeverity.Blocking, false, CloseCheckOutcome.Failed, "Pasul nu e confirmat pentru lună.",
+                    [new CloseCheckIssue(m.Description ?? m.Name, m.Code, null)], null, null));
         }
 
         var canClose = !steps.Any(Blocks);

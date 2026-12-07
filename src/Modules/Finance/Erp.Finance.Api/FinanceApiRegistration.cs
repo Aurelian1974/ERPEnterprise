@@ -699,6 +699,16 @@ public static class FinanceApiRegistration
         finance.MapPost("/period-close-runs/{id:long}/override", (long id, OverrideCloseStep body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { RunId = id }, ct))
             .WithName("OverrideCloseStep").Produces<bool>().Problems();
+        // Pasii listei (livrati si proprii), confirmarea pasilor proprii si inchiderea operativa automata (C3 3.2, 3.3; Fin 1.25).
+        finance.MapGet("/close-checklist", (ISender sender, CancellationToken ct) => sender.Send(new GetCloseChecklist(), ct))
+            .WithName("GetCloseChecklist").Produces<CloseChecklistDto>().Problems();
+        finance.MapPut("/close-checklist/steps", (SaveCloseStep body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveCloseStep").Produces<CloseChecklistDto>().Problems();
+        finance.MapPut("/close-checklist/auto-soft-close", (SaveAutoSoftCloseDay body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveAutoSoftCloseDay").Produces<CloseChecklistDto>().Problems();
+        finance.MapPost("/periods/{id:int}/close-steps/confirm", (int id, ConfirmCloseStep body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { PeriodId = id }, ct))
+            .WithName("ConfirmCloseStep").Produces<bool>().Problems();
         // Notele recurente (C2 3.8).
         finance.MapGet("/recurring-entries", (ISender sender, CancellationToken ct) => sender.Send(new GetRecurringTemplates(), ct))
             .WithName("GetRecurringTemplates").Produces<IReadOnlyList<RecurringTemplateDto>>().Problems();
