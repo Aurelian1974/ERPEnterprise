@@ -237,6 +237,8 @@ internal sealed class GetExpenseReportHandler(IAdvanceStore store, ICurrentConte
 
 internal static class ExpenseReports
 {
+    public const string DocumentType = "Finance.ExpenseReport";
+
     public static ErpException NotFound() => ErpException.NotFound("FIN_EXPENSE_REPORT_NOT_FOUND", "Decontul nu există.");
 }
 
@@ -358,6 +360,7 @@ public sealed record ExpenseReportValidatedDto(int Id, string? Number, string Di
 /// Valideaza decontul aprobat (F1 4.4 pasii 4–5): numarul din serie, suma justificata trecuta pe avans, DecontCheltuieliValidat in outbox
 /// (cu diurna impozabila pentru HR) si, pentru diferenta, ciorna pe casa aleasa: dispozitie de incasare „Restituire avans” cand angajatul
 /// restituie, dispozitie de plata „Diferenta de platit din decont” cand firma ii datoreaza. Validarea ei de casier inchide avansul.
+/// Liniile platite pe o factura de furnizor (Achizitii) devin plati prin angajat (F3, partida de tip 10) alocate pe factura, in tranzactia validarii.
 /// </summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.ExpenseReportValidate)]
@@ -365,7 +368,8 @@ public sealed record ExpenseReportValidatedDto(int Id, string? Number, string Di
 public sealed record ValidateExpenseReport(int Id, byte[] RowVersion, int? SettlementTreasuryAccountId) : ICommand<ExpenseReportValidatedDto>;
 
 internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraftFactory drafts, INumberSeriesService numbers, IPeriodLock periods,
-    IOutbox outbox, ICurrentContext context, IAuditScope audit) : ICommandHandler<ValidateExpenseReport, ExpenseReportValidatedDto>
+    IOutbox outbox, ICurrentContext context, IAuditScope audit, Settlement.ISettlementService settlement, Settlement.ISettlementStore settlementStore)
+    : ICommandHandler<ValidateExpenseReport, ExpenseReportValidatedDto>
 {
     public async Task<ExpenseReportValidatedDto> Handle(ValidateExpenseReport request, CancellationToken cancellationToken)
     {
@@ -408,6 +412,24 @@ internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraf
                 SupplierFiscalCode = l.SupplierFiscalCode, DocumentNo = l.DocumentNo, DocumentDate = l.DocumentDate,
                 VatDeductionPercent = Money.ParseOptional(l.VatDeductionPercent) ?? 100m,
             }).ToList()) { CompanyId = context.CompanyId }, cancellationToken).ConfigureAwait(false);
+
+        // Plata prin angajat (F3 tabelul surselor, tip 10): datoria fata de furnizor scade cu suma platita de angajat, pe factura liniei; restul ramane nealocat.
+        foreach (var line in report.Lines.Where(l => l.SupplierInvoiceId is not null))
+        {
+            var amount = Money.ParseOptional(line.Amount) ?? 0;
+            if (amount <= 0 || !suppliers.TryGetValue(line.SupplierInvoiceId!.Value, out var supplier))
+            {
+                continue;
+            }
+
+            var invoice = await settlementStore.FindBySourceAsync(Contracts.Settlement.FacturaFurnizorValidata.DocumentType, line.SupplierInvoiceId.Value,
+                Contracts.Settlement.PartnerRole.Supplier, cancellationToken).ConfigureAwait(false);
+            await settlement.RegisterPaymentAsync(new Settlement.PaymentSettlementRequest(context.CompanyId, supplier, Contracts.Settlement.PartnerRole.Supplier,
+                ExpenseReports.DocumentType, report.Id, $"L{line.LineNumber}", number, report.DocumentDate, "RON", 1m, amount, amount, false,
+                invoice is { } id ? [new Settlement.SettlementTarget(id, null)] : [], true) { IsEmployeePayment = true, AllowFifo = false },
+                cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("Fin.ExpenseReport", report.Id, new { Number = number, step.Difference, SettlementCashDocumentId = settlementId });
         return new ExpenseReportValidatedDto(report.Id, number, Money.Format(step.Difference), settlementId, step.RowVersion);
     }

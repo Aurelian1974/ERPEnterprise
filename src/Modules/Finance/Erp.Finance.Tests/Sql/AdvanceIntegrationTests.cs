@@ -2,10 +2,13 @@ using Dapper;
 using Erp.Core.Contracts;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Bank;
+using Erp.Finance.Application.Settlement;
 using Erp.Finance.Application.Treasury;
+using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Domain.Treasury;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Finance.Tests.Sql;
 
@@ -52,6 +55,8 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
         var rowVersion = await Query<byte[]>("SELECT RowVersion FROM fin.CashDocument WHERE Id = @Id", new { Id = cashDocumentId });
         return await Send(new ValidateCashDocument(cashDocumentId, rowVersion), Database.CashierId);
     }
+
+    private static int invoiceSequence = (int)(DateTime.UtcNow.Ticks % 1_000_000_000);
 
     private Task<byte> AdvanceStatus(int id) => Query<byte>("SELECT Status FROM fin.CashAdvance WHERE Id = @Id", new { Id = id });
 
@@ -201,6 +206,43 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Equal(0m, await Query<decimal>("SELECT Balance FROM fin.CashAdvance WHERE Id = @Id", new { Id = advance.CashAdvanceId }));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%DecontCheltuieliValidat' AND Payload LIKE @Pattern",
             new { Pattern = $"%\"expenseReportId\":{saved.Id},%" }));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.2")]
+    public async Task The_supplier_invoice_paid_by_the_employee_is_settled_by_an_employee_payment_when_the_expense_report_is_validated()
+    {
+        var cash = await CashWithMoney();
+        var employee = await NewEmployee("Dan");
+        var advance = await Send(new CreateCashAdvance(employee, AdvancePurpose.DomesticTrip, "1000", cash, Day, new DateOnly(2026, 11, 11),
+            new DateOnly(2026, 11, 12), "Achizitie"));
+        await ValidateDraft(advance.CashDocumentId);
+
+        // Factura de furnizor (Achizitii) de 600 lei, platita de angajat din avans; bonul de 300 lei nu are partida.
+        var invoiceId = Interlocked.Increment(ref invoiceSequence);
+        var invoiceItem = await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(new FacturaFurnizorValidata(invoiceId,
+            Database.LegalPartnerId, $"FF-{invoiceId}", Day, Day, "RON", 1m, 600m, 600m, 0, 0, false, false, null, false, [new InvoiceDueDate(Day.AddDays(30), 600m)],
+            null, null, EInvoiceStatus.ReceivedFromSpv, null), Ct));
+        var types = await Query<(int Materiale, int Cazare)>("""
+            SELECT (SELECT TOP (1) Id FROM fin.ExpenseType WHERE IsPerDiem = 0 AND Code <> N'CAZARE' ORDER BY Id), (SELECT Id FROM fin.ExpenseType WHERE Code = N'CAZARE')
+            """);
+        var saved = await Send(new SaveExpenseReport(null, employee, advance.CashAdvanceId, new DateOnly(2026, 11, 12), "Achizitie",
+        [
+            new ExpenseReportLineInput(types.Materiale, JustificationKind.CompanyInvoice, $"FF-{invoiceId}", Day, null, invoiceId, "600", "0", null, null, null, null),
+            new ExpenseReportLineInput(types.Cazare, JustificationKind.Receipt, "BF 1", Day, null, null, "300", "0", null, null, null, null),
+        ], null), Database.AccountantId);
+        var report = await Send(new GetExpenseReport(saved.Id));
+        var submitted = await Send(new SubmitExpenseReport(saved.Id, report.RowVersion), Database.AccountantId);
+        var approved = await Send(new ApproveExpenseReport(saved.Id, submitted.RowVersion), Database.CashierId);
+        await Send(new ValidateExpenseReport(saved.Id, approved.RowVersion, cash));
+
+        // Partida de tip 10 (plata prin angajat) pe furnizor, alocata integral pe factura, care se inchide.
+        Assert.Equal(0m, await Query<decimal>("SELECT OpenAmount FROM fin.OpenItem WHERE Id = @Id", new { Id = invoiceItem }));
+        var payment = await Query<(byte Kind, int PartnerId, decimal Amount, decimal OpenAmount)>("""
+            SELECT Kind, PartnerId, ABS(Amount), OpenAmount FROM fin.OpenItem
+            WHERE SourceDocumentType = N'Finance.ExpenseReport' AND SourceDocumentId = @Id AND Role = 2
+            """, new { Id = saved.Id });
+        Assert.Equal(((byte)10, Database.LegalPartnerId, 600m, 0m), payment);
     }
 
     [Fact]
