@@ -120,10 +120,10 @@ BEGIN
         (SELECT COUNT(*) FROM fin.FxRevaluationLine WHERE RunId = @RunId) AS LineCount
     FROM fin.FxRevaluationRun WHERE Id = @RunId;
 
-    SELECT GlAccountCode, CounterGlAccountCode, CurrencyCode, SUM(DifferenceRon) AS DifferenceRon
+    SELECT GlAccountCode, CounterGlAccountCode, CurrencyCode, SUM(DifferenceRon) AS DifferenceRon, PartnerId, Role
     FROM fin.FxRevaluationLine WHERE RunId = @RunId AND DifferenceRon <> 0
-    GROUP BY GlAccountCode, CounterGlAccountCode, CurrencyCode
-    ORDER BY GlAccountCode, CounterGlAccountCode, CurrencyCode;
+    GROUP BY GlAccountCode, CounterGlAccountCode, CurrencyCode, PartnerId, Role
+    ORDER BY GlAccountCode, CounterGlAccountCode, CurrencyCode, PartnerId, Role;
 
     SELECT x.Id, x.DifferenceDate, x.Source, x.AllocationId, x.PartnerId, x.Role, x.OpenItemId, x.CurrencyCode, x.ForeignAmount, x.DifferenceRon, x.IsIndexed,
         x.GlAccountCode, x.IsReversal

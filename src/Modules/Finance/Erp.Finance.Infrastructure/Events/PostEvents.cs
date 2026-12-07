@@ -7,13 +7,14 @@ namespace Erp.Finance.Infrastructure.Events;
 
 /// <summary>
 /// Consumatorul contabil (02.02, C2 4.1): fiecare eveniment cu model de contare devine o nota validata sau un rand in coada „De contat”.
-/// Idempotent pe EventId (core.InboxProcessed si indexul unic din fin.JournalEntry). Reevaluarea valutara si efectele comerciale vin dupa
+/// Idempotent pe EventId (core.InboxProcessed si indexul unic din fin.JournalEntry). Efectele comerciale vin dupa
 /// (RAMAS-DE-FACUT); alocarile si avansurile acordate nu produc nota (sunt acoperite de plata si de evenimentele efectelor).
 /// </summary>
 public sealed class PostEvents(PostingService posting) :
     IIntegrationEventHandler<FacturaEmisa>, IIntegrationEventHandler<FacturaFurnizorValidata>, IIntegrationEventHandler<IncasareInregistrata>,
     IIntegrationEventHandler<PlataInregistrata>, IIntegrationEventHandler<TvaLaIncasareExigibil>, IIntegrationEventHandler<DiferentaCursInregistrata>,
-    IIntegrationEventHandler<CompensareValidata>, IIntegrationEventHandler<DecontCheltuieliValidat>
+    IIntegrationEventHandler<CompensareValidata>, IIntegrationEventHandler<DecontCheltuieliValidat>,
+    IIntegrationEventHandler<ReevaluareValutaraValidata>, IIntegrationEventHandler<ReevaluareValutaraStornata>
 {
     /// <summary>
     /// Traducerea fiecarui eveniment contat de Finante in cererea de contare (null = evenimentul nu produce nota), pe numele complet al tipului
@@ -29,6 +30,8 @@ public sealed class PostEvents(PostingService posting) :
         [typeof(DiferentaCursInregistrata)] = e => PostingAdapters.FxDifference((DiferentaCursInregistrata)e),
         [typeof(CompensareValidata)] = e => PostingAdapters.Compensation((CompensareValidata)e),
         [typeof(DecontCheltuieliValidat)] = e => PostingAdapters.ExpenseReport((DecontCheltuieliValidat)e, DateOnly.FromDateTime(e.OccurredAtUtc)),
+        [typeof(ReevaluareValutaraValidata)] = e => PostingAdapters.FxRevaluation((ReevaluareValutaraValidata)e),
+        [typeof(ReevaluareValutaraStornata)] = e => PostingAdapters.FxRevaluationReversal((ReevaluareValutaraStornata)e),
     };
 
     /// <summary>Numele consumatorului in core.InboxProcessed (ca in OutboxDispatcher: numele complet al clasei).</summary>
@@ -49,6 +52,10 @@ public sealed class PostEvents(PostingService posting) :
     public Task HandleAsync(CompensareValidata evt, CancellationToken ct) => Post(evt, ct);
 
     public Task HandleAsync(DecontCheltuieliValidat evt, CancellationToken ct) => Post(evt, ct);
+
+    public Task HandleAsync(ReevaluareValutaraValidata evt, CancellationToken ct) => Post(evt, ct);
+
+    public Task HandleAsync(ReevaluareValutaraStornata evt, CancellationToken ct) => Post(evt, ct);
 
     private Task Post(IntegrationEvent evt, CancellationToken ct)
     {

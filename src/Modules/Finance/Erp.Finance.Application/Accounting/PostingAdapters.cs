@@ -11,6 +11,8 @@ namespace Erp.Finance.Application.Accounting;
 /// </summary>
 public static class PostingAdapters
 {
+    public const string FxRevaluationDocumentType = "Finance.FxRevaluation";
+
     public static PostingRequest SalesInvoice(FacturaEmisa e)
     {
         ArgumentNullException.ThrowIfNull(e);
@@ -69,11 +71,45 @@ public static class PostingAdapters
         var amount = Math.Abs(e.DifferenceRon) * (e.IsReversal ? -1 : 1);
         var payload = new AccountingPayload("Finance.FxDifference", $"DC {e.FxDifferenceId}", e.DifferenceDate, e.DifferenceDate, "RON", 1m,
             [e.Role == PartnerRole.Customer ? "Customer" : "Supplier", gain ? "Gain" : "Loss"],
-            [new AccountingComponent("Difference", amount, amount) { GlAccountOverride = e.GlAccountCode }])
+            [new AccountingComponent("Difference", amount, amount) { GlAccountOverride = PostableFxAccount(e.GlAccountCode) }])
         {
             DocumentId = e.FxDifferenceId, PartnerId = e.PartnerId, IsReversal = e.IsReversal,
         };
         return Request(e.EventId, nameof(DiferentaCursInregistrata), e.CompanyId, payload);
+    }
+
+    /// <summary>
+    /// Reevaluarea valutara lunara (F4 4.4): pe fiecare total (cont de diferenta, contrapartida, partener) o linie de debit si una de credit. Diferenta
+    /// pozitiva = crestere a soldului contrapartidei (debit 4111 / 5124, credit 765 sau 768); negativa = scadere (debit 665 sau 668, credit contrapartida).
+    /// Partenerul si rolul vin pe liniile din fin.FxRevaluationLine, ca 4111 si 401 sa se contabilizeze pe partener.
+    /// </summary>
+    public static PostingRequest FxRevaluation(ReevaluareValutaraValidata e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        var components = new List<AccountingComponent>();
+        foreach (var t in e.Totals.Where(t => t.DifferenceRon != 0))
+        {
+            var amount = Math.Abs(t.DifferenceRon);
+            var counter = new AccountingComponent(t.DifferenceRon > 0 ? "Debit" : "Credit", amount, amount) { GlAccountOverride = t.CounterGlAccountCode, PartnerId = t.PartnerId };
+            var result = new AccountingComponent(t.DifferenceRon > 0 ? "Credit" : "Debit", amount, amount) { GlAccountOverride = PostableFxAccount(t.GlAccountCode) };
+            components.Add(counter);
+            components.Add(result);
+        }
+
+        var number = $"RV {e.PeriodYear}-{e.PeriodMonth:00}";
+        var payload = new AccountingPayload(FxRevaluationDocumentType, number, e.RevaluationDate, e.RevaluationDate, "RON", 1m, [], components) { DocumentId = e.RunId };
+        return Request(e.EventId, nameof(ReevaluareValutaraValidata), e.CompanyId, payload);
+    }
+
+    /// <summary>Stornarea reevaluarii (F4 4.5): nota inversa a notei rularii, cu conturile ei, la data stornarii (C2 4.2).</summary>
+    public static PostingRequest FxRevaluationReversal(ReevaluareValutaraStornata e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        var payload = new AccountingPayload(FxRevaluationDocumentType, $"RV {e.PeriodYear}-{e.PeriodMonth:00}", e.ReversalDate, e.ReversalDate, "RON", 1m, [], [])
+        {
+            DocumentId = e.RunId, IsReversal = true, ReversedDocumentId = e.RunId,
+        };
+        return Request(e.EventId, nameof(ReevaluareValutaraStornata), e.CompanyId, payload);
     }
 
     /// <summary>Compensarea (F3 3.5): datoria stinsa (401 debit) si creanta stinsa (4111 credit), fiecare pe partenerul ei.</summary>
@@ -114,6 +150,12 @@ public static class PostingAdapters
         };
         return Request(e.EventId, nameof(DecontCheltuieliValidat), e.CompanyId, payload);
     }
+
+    /// <summary>
+    /// 765 si 665 sunt conturi sintetice cu analitice (7651 / 6651 pentru elementele monetare in valuta, 7652 / 6652 pentru investitia neta) si nu primesc
+    /// note; diferentele de curs ale partidelor si ale conturilor de trezorerie se contabilizeaza pe analiticul elementelor monetare. 768 / 668 sunt postabile.
+    /// </summary>
+    private static string PostableFxAccount(string code) => code switch { "765" => "7651", "665" => "6651", _ => code };
 
     private static AccountingPayload Invoice(string documentType, long id, int partnerId, string number, DateOnly documentDate, DateOnly accountingDate,
         string currency, decimal rate, decimal total, decimal totalRon, decimal vat, decimal vatRon, bool vatOnCollection, bool isReversal, long? reversedId,

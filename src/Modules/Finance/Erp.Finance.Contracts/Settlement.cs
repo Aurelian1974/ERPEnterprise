@@ -119,7 +119,8 @@ public sealed record DiferentaCursInregistrata(long FxDifferenceId, byte Source,
     long? AllocationId, string CurrencyCode, decimal ForeignAmount, decimal DifferenceRon, bool IsIndexed, string GlAccountCode, bool IsReversal) : IntegrationEvent;
 
 /// <summary>Totalul unei reevaluari pe cont de diferenta (765 / 665), contul elementului reevaluat (4111, 401...) si moneda (F4 5.1).</summary>
-public sealed record ReevaluareTotal(string GlAccountCode, string? CounterGlAccountCode, string CurrencyCode, decimal DifferenceRon);
+public sealed record ReevaluareTotal(string GlAccountCode, string? CounterGlAccountCode, string CurrencyCode, decimal DifferenceRon, int? PartnerId = null,
+    PartnerRole? Role = null);
 
 /// <summary>Validarea reevaluarii valutare a unei luni (F4 4.4, 5.1). Consumatori: partea contabila (nota), Raportare.</summary>
 public sealed record ReevaluareValutaraValidata(int RunId, int PeriodYear, int PeriodMonth, DateOnly RevaluationDate, IReadOnlyList<ReevaluareTotal> Totals,

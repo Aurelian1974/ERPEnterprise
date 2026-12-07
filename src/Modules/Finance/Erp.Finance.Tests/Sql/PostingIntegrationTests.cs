@@ -105,6 +105,44 @@ public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Contains(("7588", (byte)2, 100m, (int?)null, (int?)center), lines);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C2-3.1")]
+    public async Task The_monthly_revaluation_posts_per_partner_and_its_reversal_posts_the_inverse_entry()
+    {
+        // F4 4.4: câștigul pe un client (4111 / 765 → 7651), pierderea pe un furnizor (665 → 6651 / 401) și câștigul pe un cont de trezorerie (5311 / 765), într-o notă;
+        // partenerul stă numai pe liniile 4111 / 401, iar centrul de cost implicit pe clasele 6 și 7.
+        var customer = await NewPartner();
+        var supplier = await NewPartner();
+        var center = await CostCenter();
+        await Setting(PostingService.DefaultCostCenterSetting, center.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var runId = (int)Interlocked.Increment(ref sequence);
+        var evt = new ReevaluareValutaraValidata(runId, 2026, 11, new DateOnly(2026, 11, 30),
+            [new ReevaluareTotal("765", "4111", "EUR", 20m, customer, PartnerRole.Customer), new ReevaluareTotal("665", "401", "EUR", -40m, supplier, PartnerRole.Supplier),
+                new ReevaluareTotal("765", "5311", "EUR", 10m)], 3) { CompanyId = Database.CompanyId };
+
+        var posted = await Post(PostingAdapters.FxRevaluation(evt));
+
+        Assert.True(posted.Posted, posted.Details);
+        var lines = await Lines(posted.EntryId!.Value);
+        Assert.Equal(5, lines.Count);
+        Assert.Contains(("4111", (byte)1, 20m, (int?)customer, (int?)null), lines);
+        Assert.Contains(("401", (byte)2, 40m, (int?)supplier, (int?)null), lines);
+        Assert.Contains(("6651", (byte)1, 40m, (int?)null, (int?)center), lines);
+        Assert.Contains(("5311", (byte)1, 10m, (int?)null, (int?)null), lines);
+        Assert.Contains(("7651", (byte)2, 30m, (int?)null, (int?)center), lines);
+
+        // A4: acelasi eveniment livrat din nou nu dubleaza nota.
+        Assert.Equal(posted.EntryId, (await Post(PostingAdapters.FxRevaluation(evt))).EntryId);
+
+        // F4 4.5: stornarea rularii inverseaza nota ei (nu o contare noua), iar nota originala devine stornata.
+        var reversal = await Post(PostingAdapters.FxRevaluationReversal(new ReevaluareValutaraStornata(runId, 2026, 11, new DateOnly(2026, 11, 30))
+            { CompanyId = Database.CompanyId }));
+        Assert.True(reversal.Posted, reversal.Details);
+        Assert.Equal((byte)3, await Query<byte>("SELECT Status FROM fin.JournalEntry WHERE Id = @Id", new { Id = posted.EntryId }));
+        Assert.Equal(posted.EntryId, await Query<long>("SELECT ReversalOfId FROM fin.JournalEntry WHERE Id = @Id", new { Id = reversal.EntryId }));
+        Assert.Equal(5, (await Lines(reversal.EntryId!.Value)).Count);
+    }
+
     private Task<PostingOutcome> Post(PostingRequest request) => InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(request, Ct));
 
     private async Task<List<(string, byte, decimal, int?, int?)>> Lines(long entryId)

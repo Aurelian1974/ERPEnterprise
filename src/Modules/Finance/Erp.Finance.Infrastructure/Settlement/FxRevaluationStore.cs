@@ -47,8 +47,9 @@ public sealed class FxRevaluationStore(IDbSession session) : IFxRevaluationStore
         using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_FxRevaluation_Validate",
             new { CompanyId = companyId, RunId = runId, RowVersion = rowVersion, UserId = userId }, ct, 600)).ConfigureAwait(false);
         var run = await grid.ReadSingleAsync<ChangedRow>().ConfigureAwait(false);
-        var totals = (await grid.ReadAsync<(string GlAccountCode, string? CounterGlAccountCode, string CurrencyCode, decimal DifferenceRon)>().ConfigureAwait(false))
-            .Select(t => new ReevaluareTotal(t.GlAccountCode, t.CounterGlAccountCode, t.CurrencyCode.Trim(), t.DifferenceRon)).ToList();
+        var totals = (await grid.ReadAsync<(string GlAccountCode, string? CounterGlAccountCode, string CurrencyCode, decimal DifferenceRon, int? PartnerId, byte? Role)>()
+            .ConfigureAwait(false)).Select(t => new ReevaluareTotal(t.GlAccountCode, t.CounterGlAccountCode, t.CurrencyCode.Trim(), t.DifferenceRon, t.PartnerId,
+                t.Role is { } r ? (PartnerRole)r : null)).ToList();
         var corrections = await ReadFxAsync(grid).ConfigureAwait(false);
         return run.ToChanged(totals, corrections);
     }
