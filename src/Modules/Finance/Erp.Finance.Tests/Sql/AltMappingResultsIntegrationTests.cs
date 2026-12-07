@@ -60,8 +60,23 @@ public sealed class AltMappingResultsIntegrationTests : FinanceTestBase, IClassF
         await Send(new SaveMappingRule(null, chart.Id, 20, 1, ro["462"], null, null, null, null, 0, null, null, null, null, 0, null, null, null, 0,
             new DateOnly(2026, 1, 1), null, true, null, [new(payables, "100")], null));
         await Send(new SetAltPeriodFrozen(chart.Id, 2026, 11, true));
-        var result = await Send(new RecalculateAltMapping(chart.Id, new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 30)));
-        Assert.Contains(result.Recalculated, m => m is { Year: 2026, Month: 10, UnmappedCount: 0 });
+        // Recalcularea e o cerere pusa in coada; jobul din Worker o parcurge luna cu luna (aici, pasii lui direct); a doua cerere pe acelasi plan
+        // e refuzata cat timp prima e deschisa.
+        var request = await Send(new RecalculateAltMapping(chart.Id, new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 30)));
+        Assert.Equal(AltMappingRequestStatus.Pending, request.Status);
+        Assert.Equal(2, request.MonthsTotal);
+        var busy = await Assert.ThrowsAsync<ErpException>(() => Send(new RecalculateAltMapping(chart.Id, new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31))));
+        Assert.Equal("FIN_MAPPING_RECALC_RUNNING", busy.Code);
+        var steps = new List<AltMappingStepDto>();
+        for (var step = await Send(new RunAltMappingStep(request.Id)); !step.Finished; step = await Send(new RunAltMappingStep(request.Id)))
+        {
+            steps.Add(step);
+        }
+
+        Assert.Contains(steps, m => m is { Year: 2026, Month: 10, Skipped: false, UnmappedCount: 0 });
+        var result = (await Send(new GetAltMappingRequests(chart.Id))).Single(r => r.Id == request.Id);
+        Assert.Equal(AltMappingRequestStatus.Done, result.Status);
+        Assert.Equal((1, 1), (result.MonthsDone, result.MonthsSkipped));
         Assert.Contains(result.SkippedFrozen, m => m is { Year: 2026, Month: 11 });
         Assert.Contains(("2100", 2, 1000.01m), await Mapped(october));
         Assert.Contains((null, 2, 250m), await Mapped(november));

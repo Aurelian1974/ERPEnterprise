@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conditionParts, moveRule, sourceText, targetText, type MappingRule } from './mappingModel';
+import { conditionParts, isRequestOpen, moveRule, requestProgress, skippedMonthsText, sourceText, targetText, type MappingRule } from './mappingModel';
 
 const rule = (id: number, priority: number, extra: Partial<MappingRule> = {}): MappingRule => ({
   id, priority, sourceKind: 1, sourceAccountId: 1, sourceAccountCode: '628', sourceFrom: null, sourceTo: null, sourceAccounts: [], companyId: null, side: 0,
@@ -22,5 +22,20 @@ describe('mapping rules', () => {
   it('moves a rule one place keeping the existing priorities', () => {
     expect(moveRule([rule(1, 60), rule(2, 61), rule(3, 69)], 2, -1)).toEqual([{ id: 2, priority: 60 }, { id: 1, priority: 61 }, { id: 3, priority: 69 }]);
     expect(moveRule([rule(1, 60), rule(2, 61)], 1, -1)).toEqual([{ id: 1, priority: 60 }, { id: 2, priority: 61 }]);
+  });
+});
+
+describe('cererile de recalculare a maparii (C1 4.4)', () => {
+  it('raman deschise in asteptare si in lucru', () => {
+    expect([1, 2, 3, 4].map((status) => isRequestOpen({ status }))).toEqual([true, true, false, false]);
+  });
+
+  it('arata progresul din lunile facute si sarite', () => {
+    expect(requestProgress({ monthsTotal: 3, monthsDone: 1, monthsSkipped: 1 })).toBe(66);
+    expect(requestProgress({ monthsTotal: 0, monthsDone: 0, monthsSkipped: 0 })).toBe(100);
+  });
+
+  it('listeaza lunile inghetate sarite', () => {
+    expect(skippedMonthsText({ skippedFrozen: [{ companyId: 1, year: 2026, month: 3 }, { companyId: 1, year: 2026, month: 11 }] })).toBe('03.2026, 11.2026');
   });
 });

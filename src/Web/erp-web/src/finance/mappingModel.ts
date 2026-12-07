@@ -48,3 +48,21 @@ export function moveRule(rules: readonly MappingRule[], id: number, step: -1 | 1
 
   return ids.map((ruleId, i) => ({ id: ruleId, priority: priorities[i] ?? 0 }));
 }
+
+export type AltMappingRequest = components['schemas']['AltMappingRequestDto'];
+
+/** Cererea de recalculare inca in coada sau in lucru (C1 4.4): ecranul o reimprospateaza pana se termina. */
+export function isRequestOpen(request: Pick<AltMappingRequest, 'status'>): boolean {
+  return request.status === 1 || request.status === 2;
+}
+
+/** Progresul cererii, in procente intregi: lunile recalculate si cele sarite din totalul lunilor. */
+export function requestProgress(request: Pick<AltMappingRequest, 'monthsTotal' | 'monthsDone' | 'monthsSkipped'>): number {
+  if (request.monthsTotal <= 0) return 100;
+  return Math.min(100, Math.floor(((request.monthsDone + request.monthsSkipped) * 100) / request.monthsTotal));
+}
+
+/** Lunile sarite (inghetate), ca „ll.aaaa”, in ordine. */
+export function skippedMonthsText(request: Pick<AltMappingRequest, 'skippedFrozen'>): string {
+  return request.skippedFrozen.map((m) => `${String(m.month).padStart(2, '0')}.${m.year}`).join(', ');
+}

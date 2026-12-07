@@ -4501,6 +4501,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/charts/{id}/recalculation/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAltMappingRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/charts/{id}/freeze": {
         parameters: {
             query?: never;
@@ -14879,6 +14895,36 @@ export interface components {
             ruleCount: number;
             companies: components["schemas"]["AltChartCompanyDto"][];
         };
+        AltMappingRequestDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            chartId: number;
+            /** Format: int32 */
+            companyId: number;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            status: components["schemas"]["AltMappingRequestStatus"];
+            /** Format: int32 */
+            monthsTotal: number;
+            /** Format: int32 */
+            monthsDone: number;
+            /** Format: int32 */
+            monthsSkipped: number;
+            /** Format: int32 */
+            lineCount: number;
+            errorMessage: null | string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            skippedFrozen: components["schemas"]["AltSkippedMonthDto"][];
+        };
+        AltMappingRequestStatus: number;
         AltMonthDto: {
             /** Format: int32 */
             companyId: number;
@@ -14890,21 +14936,13 @@ export interface components {
             lineCount: number;
             isFrozen: boolean;
         };
-        AltMonthResultDto: {
+        AltSkippedMonthDto: {
             /** Format: int32 */
             companyId: number;
             /** Format: int32 */
             year: number;
             /** Format: int32 */
             month: number;
-            /** Format: int32 */
-            lineCount: number;
-            /** Format: int32 */
-            unmappedCount: number;
-        };
-        AltRecalculationDto: {
-            recalculated: components["schemas"]["AltMonthResultDto"][];
-            skippedFrozen: components["schemas"]["AltMonthDto"][];
         };
         AnafCompanyDto: {
             fiscalCode: string;
@@ -53825,7 +53863,65 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AltRecalculationDto"];
+                    "application/json": components["schemas"]["AltMappingRequestDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAltMappingRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AltMappingRequestDto"][];
                 };
             };
             /** @description Bad Request */

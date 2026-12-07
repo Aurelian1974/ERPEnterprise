@@ -112,6 +112,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Accounting.PostingService>();
         services.AddScoped<Contracts.Accounting.IEventAccountingPort, Application.Accounting.EventAccountingPort>();
         services.AddTransient<Accounting.PostingQueueRetry>();
+        services.AddTransient<Accounts.AltMappingRecalculationJob>();
         services.AddScoped<Application.Accounting.IRecurringEntryStore, Accounting.RecurringEntryStore>();
         services.AddScoped<Application.Accounting.IPostingModelStore, Accounting.PostingModelStore>();
         services.AddScoped<Application.Accounting.IPostingInTransitStore, Accounting.PostingInTransitStore>();
@@ -252,6 +253,8 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51813] = (ErpErrorKind.Validation, "FIN_ACCOUNT_DIMENSION_RULE_LOOSER"),
         [51814] = (ErpErrorKind.Conflict, "FIN_ACCOUNT_HAS_ACTIVE_CHILDREN"),
         [51815] = (ErpErrorKind.Conflict, "FIN_MAPPING_INCOMPLETE"),
+        [51816] = (ErpErrorKind.Conflict, "FIN_MAPPING_RECALC_RUNNING"),
+        [51817] = (ErpErrorKind.NotFound, "FIN_MAPPING_RECALC_NOT_FOUND"),
         [51841] = (ErpErrorKind.NotFound, "FIN_ENTRY_NOT_FOUND"),
         [51842] = (ErpErrorKind.Conflict, "FIN_CONCURRENCY_CONFLICT"),
         [51843] = (ErpErrorKind.Validation, "FIN_ENTRY_UNBALANCED"),

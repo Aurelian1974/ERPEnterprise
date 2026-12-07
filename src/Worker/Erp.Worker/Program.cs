@@ -290,6 +290,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         jobs.AddOrUpdate<Erp.Finance.Infrastructure.Accounting.RecurringEntryGeneration>(Erp.Finance.Infrastructure.Accounting.RecurringEntryGeneration.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Finance.Infrastructure.Accounting.RecurringEntryGeneration.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.02, C1 4.4: cererile de recalculare a maparii in planurile alternative, la fiecare minut.
+        jobs.AddOrUpdate<Erp.Finance.Infrastructure.Accounts.AltMappingRecalculationJob>(Erp.Finance.Infrastructure.Accounts.AltMappingRecalculationJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Finance.Infrastructure.Accounts.AltMappingRecalculationJob.Schedule,
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         return new Running(new BackgroundJobServer(
             new BackgroundJobServerOptions
             {

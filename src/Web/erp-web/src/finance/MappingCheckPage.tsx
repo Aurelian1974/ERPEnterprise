@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useOutletContext } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -6,12 +7,16 @@ import { t } from '../i18n';
 import { chartKeys, useAltCharts } from './AltChartsPage';
 import { ChartPicker } from './MappingRulesPage';
 import { LoadError } from '../components/LoadError';
+import type { CurrentUser } from '../api/session';
+import { AltRecalculationSection } from './AltRecalculationSection';
 
 /**
  * Contabilitate › Verificarea mapării (02.02, C1 4.5; macheta c1-04): regulile care nu se aplică niciodată (acoperite de o regulă de mai
- * sus), celelalte suprapuneri și conturile alternative fără sursă. Liniile nemapate, lunile înghețate și recalcularea vin cu notele contabile.
+ * sus), celelalte suprapuneri și conturile alternative fără sursă; recalcularea maparii în fundal (C1 4.4), cu Fin.Mapping.Manage.
  */
 export function MappingCheckPage() {
+  const user = useOutletContext<CurrentUser>();
+  const canManage = user.permissions.includes('Fin.Mapping.Manage');
   const charts = useAltCharts();
   const [picked, setPicked] = useState<number | undefined>();
   const chartId = picked ?? charts.data?.[0]?.id;
@@ -55,6 +60,7 @@ export function MappingCheckPage() {
             )}
             <p className="muted small">{t('check.laterHint')}</p>
           </section>
+          {canManage && chartId !== undefined && <AltRecalculationSection chartId={chartId} />}
         </>
       )}
     </div>
