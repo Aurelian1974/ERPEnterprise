@@ -34,7 +34,7 @@ public static class StockAccounting
             var vat = (m.RetailVatAmount ?? 0) * direction;
             AccountingComponent C(string name, decimal amount) => new(name, amount, amount)
             {
-                OperationTypeCode = m.MovementTypeCode, WarehouseId = m.WarehouseId, CostCenterId = m.CostCenterId,
+                OperationTypeCode = m.MovementTypeCode, WarehouseId = m.WarehouseId, CostCenterId = m.CostCenterId, ItemVariantId = m.ItemVariantId,
                 SourceLineRef = m.MovementId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             };
 

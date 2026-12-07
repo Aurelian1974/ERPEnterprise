@@ -9,7 +9,10 @@ BEGIN
     SELECT m.Id, m.EventType, m.Name, j.Code AS JournalCode, j.Name AS JournalName, m.IsSystem, m.IsActive
     FROM fin.PostingModel AS m JOIN fin.Journal AS j ON j.Id = m.JournalId WHERE m.Id = @Id;
 
-    SELECT v.Id, v.Priority, v.Name, v.RequiredFlags, v.ForbiddenFlags, v.PartnerKind, v.DocumentType, v.ValidFrom, v.ValidTo, v.IsActive, v.RowVersion
+    -- Pe varianta: versiunea inlocuita (istoricul, Fin 1.23), cate note a produs (o varianta folosita se opreste, nu se sterge) si cine a modificat-o.
+    SELECT v.Id, v.Priority, v.Name, v.RequiredFlags, v.ForbiddenFlags, v.PartnerKind, v.DocumentType, v.ValidFrom, v.ValidTo, v.IsActive, v.RowVersion,
+        v.PreviousVariantId, (SELECT COUNT_BIG(*) FROM fin.JournalEntry AS e WHERE e.PostingModelVariantId = v.Id) AS EntryCount, v.CreatedAt,
+        v.ModifiedAt
     FROM fin.PostingModelVariant AS v WHERE v.ModelId = @Id ORDER BY v.Priority, v.ValidFrom;
 
     SELECT l.VariantId, l.LineNumber, l.Component, l.FilterVatCategory, l.FilterOperationTypeCode, l.Side, l.Sign, l.AccountKey, a.Code AS DefaultAccountCode,

@@ -27,7 +27,40 @@ public sealed class PostingModelStore(IDbSession session) : IPostingModelStore
             variants.Select(v => new PostingVariantDto(v.Id, v.Priority, v.Name, v.RequiredFlags, v.ForbiddenFlags, v.PartnerKind, v.DocumentType,
                 DateOnly.FromDateTime(v.ValidFrom), v.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, v.IsActive, v.RowVersion,
                 lines[v.Id].Select(l => new PostingModelLineDto(l.LineNumber, l.Component, l.FilterVatCategory, l.FilterOperationTypeCode, l.Side, l.Sign,
-                    l.AccountKey, l.DefaultAccountCode, l.CopyDimensions, l.GroupBy, l.DescriptionTemplate)).ToList())).ToList(), keys, documentTypes);
+                    l.AccountKey, l.DefaultAccountCode, l.CopyDimensions, l.GroupBy, l.DescriptionTemplate)).ToList(), v.PreviousVariantId, v.EntryCount, v.CreatedAt,
+                v.ModifiedAt)).ToList(), keys, documentTypes);
+    }
+
+    public async Task<CreatedVariant> UpdateVariantAsync(UpdatePostingVariant variant, int userId, CancellationToken ct)
+    {
+        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_PostingModelVariant_Update", new
+        {
+            variant.Id, variant.Priority, Name = variant.Name.Trim(), RequiredFlags = variant.RequiredFlags?.Trim(), ForbiddenFlags = variant.ForbiddenFlags?.Trim(),
+            variant.PartnerKind, DocumentType = new DbString { Value = variant.DocumentType?.Trim(), Length = 50, IsAnsi = true },
+            ValidTo = variant.ValidTo?.ToDateTime(TimeOnly.MinValue), EffectiveFrom = variant.EffectiveFrom?.ToDateTime(TimeOnly.MinValue), variant.RowVersion,
+            UserId = userId,
+        }, ct)).ConfigureAwait(false);
+        return new CreatedVariant(row.Id, row.RowVersion);
+    }
+
+    public async Task<byte[]> SetVariantActiveAsync(int id, bool isActive, byte[] rowVersion, int userId, CancellationToken ct) =>
+        await session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_PostingModelVariant_SetActive", new
+        {
+            Id = id, IsActive = isActive, RowVersion = rowVersion, UserId = userId,
+        }, ct)).ConfigureAwait(false);
+
+    public Task DeleteVariantAsync(int id, byte[] rowVersion, int userId, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fin.usp_PostingModelVariant_Delete", new { Id = id, RowVersion = rowVersion, UserId = userId }, ct));
+
+    public async Task<IReadOnlyList<PostingModelExportRow>> ExportAsync(CancellationToken ct) =>
+        (await session.Connection.QueryAsync<PostingModelExportRow>(Command("fin.usp_PostingModel_Export", null, ct)).ConfigureAwait(false)).ToList();
+
+    public async Task<PostingVariantDto?> VariantAsync(int id, CancellationToken ct)
+    {
+        var v = await session.Connection.QuerySingleOrDefaultAsync<VariantRow>(Command("fin.usp_PostingModelVariant_Get", new { Id = id }, ct)).ConfigureAwait(false);
+        return v is null ? null : new PostingVariantDto(v.Id, v.Priority, v.Name, v.RequiredFlags, v.ForbiddenFlags, v.PartnerKind, v.DocumentType,
+            DateOnly.FromDateTime(v.ValidFrom), v.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, v.IsActive, v.RowVersion, [], v.PreviousVariantId, v.EntryCount,
+            v.CreatedAt, v.ModifiedAt);
     }
 
     public async Task<int> CreateModelAsync(CreatePostingModel model, int userId, CancellationToken ct) =>
@@ -68,7 +101,7 @@ public sealed class PostingModelStore(IDbSession session) : IPostingModelStore
     private sealed record ModelRow(int Id, string EventType, string Name, string JournalCode, string JournalName, bool IsSystem, bool IsActive);
 
     private sealed record VariantRow(int Id, int Priority, string Name, string? RequiredFlags, string? ForbiddenFlags, byte? PartnerKind, string? DocumentType,
-        DateTime ValidFrom, DateTime? ValidTo, bool IsActive, byte[] RowVersion);
+        DateTime ValidFrom, DateTime? ValidTo, bool IsActive, byte[] RowVersion, int? PreviousVariantId, long EntryCount, DateTime? CreatedAt, DateTime? ModifiedAt);
 
     private sealed record LineRow(int VariantId, int LineNumber, string Component, string? FilterVatCategory, string? FilterOperationTypeCode, byte Side, short Sign,
         string AccountKey, string? DefaultAccountCode, byte CopyDimensions, byte GroupBy, string? DescriptionTemplate);

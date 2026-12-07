@@ -12,6 +12,7 @@ import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { GroupAccountsSection } from './GroupAccountsSection';
 
 type Assignment = components['schemas']['RoleAssignmentDto'];
 
@@ -38,8 +39,8 @@ export function effective(assignments: readonly Assignment[], role: string): Ass
 
 /**
  * Contabilitate › Conturi implicite (02.02, C1 3.2, C2 3.3; macheta c2-05): rolurile conturilor in vigoare pe firma, cu conditiile pe tipul
- * partenerului si pe moneda, rolurile neatribuite evidentiate si atribuirile proprii ale firmei, salvate in bloc. Conturile pe grupe de
- * articole si pe gestiuni vin cu modulele Articole si Stocuri.
+ * partenerului si pe moneda, rolurile neatribuite evidentiate si atribuirile proprii ale firmei, salvate in bloc, plus conturile firmei pe
+ * grupe de articole si pe gestiuni (Fin 1.23).
  */
 export function DefaultAccountsPage() {
   const exclusive = useExclusive();
@@ -137,6 +138,7 @@ export function DefaultAccountsPage() {
           )}
         </section>
       </div>
+      <GroupAccountsSection canManage={canManage} companyId={user.companyId} accountsList="role-accounts" />
     </div>
   );
 }

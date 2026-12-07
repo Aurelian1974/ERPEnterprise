@@ -78,7 +78,7 @@ public static class InvoiceEvents
             {
                 components.Add(new AccountingComponent("Net", net, netRon)
                 {
-                    CostCenterId = h.CostCenterId, ProjectId = h.ProjectId, WarehouseId = h.WarehouseId, SourceLineRef = reference, VatRateCode = code,
+                    CostCenterId = h.CostCenterId, ProjectId = h.ProjectId, WarehouseId = h.WarehouseId, ItemVariantId = line.ItemVariantId, SourceLineRef = reference, VatRateCode = code,
                     VatCategory = line.VatCategoryCode,
                 });
             }

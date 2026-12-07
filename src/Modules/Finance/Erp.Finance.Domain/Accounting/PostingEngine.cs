@@ -14,6 +14,7 @@ public enum ResolvedFrom : byte
     OperationType = 7,
     Role = 8,
     Default = 9,
+    Warehouse = 10,
 }
 
 /// <summary>Motivul pentru care un eveniment intra in coada „De contat” (C2 3.7).</summary>
@@ -58,7 +59,17 @@ public static class Dimensions
 /// </summary>
 public sealed record ResolutionContext(Func<string, byte?, string?, string?> RoleAccount, IReadOnlyDictionary<int, string> TreasuryAccounts,
     IReadOnlyDictionary<string, string> OperationTypeAccounts, IReadOnlyDictionary<string, string> ExpenseTypeAccounts, Func<int, byte?> PartnerKind,
-    Func<string, byte> AccountCurrencyMode, decimal MaxRoundingDiff = 0.05m);
+    Func<string, byte> AccountCurrencyMode, decimal MaxRoundingDiff = 0.05m)
+{
+    /// <summary>Contul unei chei (Revenue, Expense, Stock, CostOfSales) pe grupa articolului componentei, cautat in sus pe arborele grupelor.</summary>
+    public Func<AccountingComponent, string, string?> ItemGroupAccount { get; init; } = (_, _) => null;
+
+    /// <summary>Contul de stoc al gestiunii (dimensiunea WAREHOUSE) si daca e prioritar (357, 354, 8033) fata de grupa articolului.</summary>
+    public Func<int, WarehouseAccountDef?> WarehouseAccount { get; init; } = _ => null;
+}
+
+/// <summary>Contul de stoc al unei gestiuni (C2 3.3): IsOverride = castiga inaintea grupei articolului, altfel vine dupa ea.</summary>
+public sealed record WarehouseAccountDef(string Code, bool IsOverride);
 
 /// <summary>O linie de nota rezultata din contare, inca pe cod de cont.</summary>
 public sealed record PostingLine(string AccountCode, byte Side, decimal AmountRon, string? CurrencyCode, decimal? AmountCurrency, int? PartnerId, int? EmployeeId,
@@ -184,15 +195,28 @@ public static class PostingEngine
             return (c.GlAccountOverride, ResolvedFrom.Override);
         }
 
+        (string?, ResolvedFrom) ItemGroup(string key)
+        {
+            tried.Add("grupa articolului");
+            return (ctx.ItemGroupAccount(c, key), ResolvedFrom.ItemGroup);
+        }
+
+        (string?, ResolvedFrom) Warehouse(bool overrideOnly)
+        {
+            tried.Add(overrideOnly ? "gestiunea (cont prioritar)" : "gestiunea");
+            var w = c.WarehouseId is { } id ? ctx.WarehouseAccount(id) : null;
+            return (w is not null && w.IsOverride == overrideOnly ? w.Code : null, ResolvedFrom.Warehouse);
+        }
+
         (string?, ResolvedFrom) Found = line.AccountKey switch
         {
             "Treasury" => (Lookup(ctx.TreasuryAccounts, c.TreasuryAccountId, tried, "contul de trezorerie"), ResolvedFrom.Treasury),
             "TreasuryCounter" => First(Override(), (Lookup(ctx.OperationTypeAccounts, c.OperationTypeCode, tried, "tipul de operațiune"), ResolvedFrom.OperationType)),
-            "Expense" => First(Override(), (Lookup(ctx.ExpenseTypeAccounts, c.ExpenseTypeCode, tried, "tipul de cheltuială"), ResolvedFrom.OperationType),
-                (Role("PurchaseExpense"), ResolvedFrom.Role)),
-            "Revenue" => First(Override(), (Role("SalesRevenue"), ResolvedFrom.Role)),
-            "CostOfSales" => First(Override(), (Role("CostOfGoodsSold"), ResolvedFrom.Role)),
-            "Stock" => First(Override(), (Role("StockAccount"), ResolvedFrom.Role)),
+            "Expense" => First(Override(), ItemGroup("Expense"),
+                (Lookup(ctx.ExpenseTypeAccounts, c.ExpenseTypeCode, tried, "tipul de cheltuială"), ResolvedFrom.OperationType), (Role("PurchaseExpense"), ResolvedFrom.Role)),
+            "Revenue" => First(Override(), ItemGroup("Revenue"), (Role("SalesRevenue"), ResolvedFrom.Role)),
+            "CostOfSales" => First(Override(), ItemGroup("CostOfSales"), (Role("CostOfGoodsSold"), ResolvedFrom.Role)),
+            "Stock" => First(Override(), Warehouse(true), ItemGroup("Stock"), Warehouse(false), (Role("StockAccount"), ResolvedFrom.Role)),
             "RetailMarkup" => First(Override(), (Role("RetailMarkup"), ResolvedFrom.Role)),
             "GoodsReceivedNotInvoiced" => First(Override(), (Role("SupplierInvoicesToReceive"), ResolvedFrom.Role)),
             "CustomerInvoicesToIssue" => First(Override(), (Role("CustomerInvoicesToIssue"), ResolvedFrom.Role)),
@@ -245,7 +269,7 @@ public static class PostingEngine
         template?.Replace("{DocumentType}", payload.DocumentType, StringComparison.Ordinal)
             .Replace("{DocumentNumber}", payload.DocumentNumber ?? "", StringComparison.Ordinal).Trim();
 
-    private const string RoleStep = "rolul ";
-
     private static PostingResult Fail(PostingFailureReason reason, string details) => new(null, [], reason, details);
+
+    private const string RoleStep = "rolul ";
 }

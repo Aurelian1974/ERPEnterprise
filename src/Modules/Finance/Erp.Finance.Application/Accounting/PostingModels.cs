@@ -10,8 +10,13 @@ public sealed record PostingModelItemDto(int Id, string EventType, string Name, 
 public sealed record PostingModelLineDto(int LineNumber, string Component, string? FilterVatCategory, string? FilterOperationTypeCode, byte Side, short Sign,
     string AccountKey, string? DefaultAccountCode, byte CopyDimensions, byte GroupBy, string? DescriptionTemplate);
 
+/// <summary>
+/// O varianta (macheta c2-03), cu versiunea pe care o inlocuieste (PreviousVariantId, istoricul) si numarul notelor produse: o varianta
+/// folosita primeste versiuni cu data de la care se aplica si se opreste, nu se sterge.
+/// </summary>
 public sealed record PostingVariantDto(int Id, int Priority, string Name, string? RequiredFlags, string? ForbiddenFlags, byte? PartnerKind, string? DocumentType,
-    DateOnly ValidFrom, DateOnly? ValidTo, bool IsActive, byte[] RowVersion, IReadOnlyList<PostingModelLineDto> Lines);
+    DateOnly ValidFrom, DateOnly? ValidTo, bool IsActive, byte[] RowVersion, IReadOnlyList<PostingModelLineDto> Lines, int? PreviousVariantId = null,
+    long EntryCount = 0, DateTime? CreatedAt = null, DateTime? ModifiedAt = null);
 
 public sealed record AccountKeyDto(string Code, string Name, string Chain);
 
@@ -46,6 +51,18 @@ public interface IPostingModelStore
 
     Task<byte[]> SaveLinesAsync(int variantId, IReadOnlyList<PostingModelLineInput> lines, byte[] rowVersion, int userId, CancellationToken ct);
 
+    /// <summary>Conditiile variantei, pe loc sau (cu EffectiveFrom) intr-o versiune noua cu aceleasi linii; intoarce varianta rezultata.</summary>
+    Task<CreatedVariant> UpdateVariantAsync(UpdatePostingVariant variant, int userId, CancellationToken ct);
+
+    Task<byte[]> SetVariantActiveAsync(int id, bool isActive, byte[] rowVersion, int userId, CancellationToken ct);
+
+    Task DeleteVariantAsync(int id, byte[] rowVersion, int userId, CancellationToken ct);
+
+    Task<IReadOnlyList<PostingModelExportRow>> ExportAsync(CancellationToken ct);
+
+    /// <summary>Conditiile unei variante (fara linii), pentru versiunea noua creata la salvarea liniilor.</summary>
+    Task<PostingVariantDto?> VariantAsync(int id, CancellationToken ct);
+
     Task<(string EventType, AccountingPayload Payload)?> SourceAsync(int companyId, long entryId, CancellationToken ct);
 }
 
@@ -65,11 +82,16 @@ public sealed record GetPostingModel(int Id) : IQuery<PostingModelDto>;
 [RequiresPermission(FinancePermissions.PostingModelView)]
 public sealed record SimulatePosting(long EntryId) : IQuery<PostingSimulationDto>;
 
-/// <summary>Inlocuieste liniile unei variante (C2 3.2). Notele scrise raman; recontarea le reface la cerere (4.6).</summary>
+/// <summary>
+/// Inlocuieste liniile unei variante (C2 3.2). Cu EffectiveFrom, liniile noi intra intr-o versiune noua a variantei, valabila de la acea data,
+/// iar versiunea veche ramane pentru notele ei (C2 3.2 „Versiuni”); fara data, liniile se inlocuiesc pe loc. Notele scrise raman; recontarea le
+/// reface la cerere (4.6). Intoarce varianta rezultata (aceeasi sau versiunea noua) cu RowVersion.
+/// </summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.PostingModelManage)]
 [Audited("Fin.PostingModel.SaveLines")]
-public sealed record SavePostingVariantLines(int VariantId, IReadOnlyList<PostingModelLineInput> Lines, byte[] RowVersion) : ICommand<byte[]>;
+public sealed record SavePostingVariantLines(int VariantId, IReadOnlyList<PostingModelLineInput> Lines, byte[] RowVersion, DateOnly? EffectiveFrom = null) :
+    ICommand<CreatedVariant>;
 
 /// <summary>
 /// Un model nou creat de utilizator (Contabil sef, Contabil, administrator) pentru un tip de eveniment care nu are model (C2 3.2: un model pe
@@ -150,7 +172,7 @@ internal sealed class CreatePostingVariantValidator : AbstractValidator<CreatePo
 
 internal sealed class PostingModelHandlers(IPostingModelStore store, PostingService posting, ICurrentContext context, IAuditScope audit) :
     IQueryHandler<GetPostingModels, IReadOnlyList<PostingModelItemDto>>, IQueryHandler<GetPostingModel, PostingModelDto>,
-    IQueryHandler<SimulatePosting, PostingSimulationDto>, ICommandHandler<SavePostingVariantLines, byte[]>, ICommandHandler<CreatePostingModel, int>,
+    IQueryHandler<SimulatePosting, PostingSimulationDto>, ICommandHandler<SavePostingVariantLines, CreatedVariant>, ICommandHandler<CreatePostingModel, int>,
     ICommandHandler<CreatePostingVariant, int>
 {
     public Task<IReadOnlyList<PostingModelItemDto>> Handle(GetPostingModels request, CancellationToken cancellationToken) => store.ListAsync(cancellationToken);
@@ -168,11 +190,21 @@ internal sealed class PostingModelHandlers(IPostingModelStore store, PostingServ
             Domain.Money.Format(l.AmountRon), l.PartnerId, l.CostCenterId, l.ResolvedFrom)).ToList(), result.Failure, result.Details);
     }
 
-    public async Task<byte[]> Handle(SavePostingVariantLines request, CancellationToken cancellationToken)
+    public async Task<CreatedVariant> Handle(SavePostingVariantLines request, CancellationToken cancellationToken)
     {
-        var version = await store.SaveLinesAsync(request.VariantId, request.Lines, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Fin.PostingModelVariant", request.VariantId, request.Lines);
-        return version;
+        var target = new CreatedVariant(request.VariantId, request.RowVersion);
+        if (request.EffectiveFrom is { } from)
+        {
+            // Versiunea noua copiaza conditiile si liniile versiunii vechi, apoi primeste liniile noi.
+            var model = await store.VariantAsync(request.VariantId, cancellationToken).ConfigureAwait(false)
+                ?? throw new ErpException(ErpErrorKind.NotFound, "FIN_POSTING_VARIANT_MISSING", "Varianta nu există.");
+            target = await store.UpdateVariantAsync(new UpdatePostingVariant(model.Id, model.Priority, model.Name, model.RequiredFlags, model.ForbiddenFlags,
+                model.PartnerKind, model.DocumentType, model.ValidTo, from, request.RowVersion), context.UserId, cancellationToken).ConfigureAwait(false);
+        }
+
+        var version = await store.SaveLinesAsync(target.Id, request.Lines, target.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Fin.PostingModelVariant", target.Id, request);
+        return new CreatedVariant(target.Id, version);
     }
 
     /// <summary>Modelul, apoi prima lui varianta (Standard, prioritate 90, fara conditii) cu liniile, in aceeasi tranzactie.</summary>

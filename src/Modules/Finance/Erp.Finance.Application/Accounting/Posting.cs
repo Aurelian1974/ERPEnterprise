@@ -16,6 +16,40 @@ public sealed record ResolutionData(IReadOnlyList<RoleRow> Roles, IReadOnlyDicti
     /// <summary>Cotele TVA ale Nucleului, pentru registrul de TVA (C4 3.1).</summary>
     public IReadOnlyList<Domain.Declarations.VatRateInfo> VatRates { get; init; } = [];
 
+    /// <summary>Grupa articolelor notei, dupa Id-ul articolului si dupa Id-ul variantei (C2 3.3).</summary>
+    public IReadOnlyDictionary<int, int> ItemGroups { get; init; } = new Dictionary<int, int>();
+
+    public IReadOnlyDictionary<int, int> VariantGroups { get; init; } = new Dictionary<int, int>();
+
+    /// <summary>Parintele fiecarei grupe care are parinte: contul se cauta in sus pe arbore.</summary>
+    public IReadOnlyDictionary<int, int> GroupParents { get; init; } = new Dictionary<int, int>();
+
+    /// <summary>Conturile firmei pe grupe, dupa (grupa, cheie).</summary>
+    public IReadOnlyDictionary<(int Group, string Key), string> GroupAccounts { get; init; } = new Dictionary<(int, string), string>();
+
+    /// <summary>Conturile de stoc ale firmei pe gestiuni.</summary>
+    public IReadOnlyDictionary<int, WarehouseAccountDef> WarehouseAccounts { get; init; } = new Dictionary<int, WarehouseAccountDef>();
+
+    /// <summary>Contul cheii pe grupa componentei (data de document, altfel aflata din articol sau varianta), urcand pe arborele grupelor.</summary>
+    public string? GroupAccount(AccountingComponent component, string key)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        var group = component.ItemGroupId
+            ?? (component.ItemId is { } item && ItemGroups.TryGetValue(item, out var g) ? g : (int?)null)
+            ?? (component.ItemVariantId is { } variant && VariantGroups.TryGetValue(variant, out var vg) ? vg : (int?)null);
+        for (var depth = 0; group is { } current && depth < 20; depth++)
+        {
+            if (GroupAccounts.TryGetValue((current, key), out var code))
+            {
+                return code;
+            }
+
+            group = GroupParents.TryGetValue(current, out var parent) ? parent : (int?)null;
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Contextul motorului: rolul cel mai specific castiga (al firmei inaintea celui al instalarii, apoi tipul partenerului, apoi moneda);
     /// randurile vin deja in aceasta ordine din procedura.
@@ -27,7 +61,11 @@ public sealed record ResolutionData(IReadOnlyList<RoleRow> Roles, IReadOnlyDicti
         TreasuryAccounts, OperationTypeAccounts, ExpenseTypeAccounts,
         id => PartnerKinds.TryGetValue(id, out var k) ? k : null,
         code => CurrencyModes.TryGetValue(code.ToUpperInvariant(), out var m) ? m : (byte)0,
-        maxRoundingDiff);
+        maxRoundingDiff)
+    {
+        ItemGroupAccount = GroupAccount,
+        WarehouseAccount = id => WarehouseAccounts.TryGetValue(id, out var w) ? w : null,
+    };
 }
 
 /// <summary>Rezultatul scrierii unei note automate: 0 sau codul motivului (518xx), mesajul si antetul notei scrise (sau deja existente).</summary>
@@ -67,7 +105,8 @@ public interface IPostingStore
 {
     Task<PostingModelDef?> LoadModelAsync(string eventType, DateOnly onDate, CancellationToken ct);
 
-    Task<ResolutionData> LoadContextAsync(int companyId, DateOnly onDate, IReadOnlyCollection<int> partnerIds, CancellationToken ct);
+    Task<ResolutionData> LoadContextAsync(int companyId, DateOnly onDate, IReadOnlyCollection<int> partnerIds, IReadOnlyCollection<int> itemIds,
+        IReadOnlyCollection<int> variantIds, CancellationToken ct);
 
     Task<PostingInsertResult> InsertAsync(PostingRequest request, int journalId, int? variantId, IReadOnlyList<PostingLine> lines, CancellationToken ct);
 
@@ -230,7 +269,9 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
     {
         var model = await store.LoadModelAsync(eventType, payload.AccountingDate, ct).ConfigureAwait(false);
         var partners = payload.Components.Select(c => c.PartnerId).Append(payload.PartnerId).OfType<int>().Distinct().ToList();
-        var data = await store.LoadContextAsync(companyId, payload.AccountingDate, partners, ct).ConfigureAwait(false);
+        var items = payload.Components.Where(c => c.ItemGroupId is null).Select(c => c.ItemId).OfType<int>().Distinct().ToList();
+        var variants = payload.Components.Where(c => c.ItemGroupId is null && c.ItemId is null).Select(c => c.ItemVariantId).OfType<int>().Distinct().ToList();
+        var data = await store.LoadContextAsync(companyId, payload.AccountingDate, partners, items, variants, ct).ConfigureAwait(false);
         var maxDiff = Money.ParseOptional(await store.SettingAsync(companyId, MaxRoundingSetting, ct).ConfigureAwait(false)) ?? 0.05m;
         var result = PostingEngine.Build(model, payload, data.ToContext(maxDiff));
         if (result.Succeeded && int.TryParse(await store.SettingAsync(companyId, DefaultCostCenterSetting, ct).ConfigureAwait(false), out var costCenter) && costCenter > 0)

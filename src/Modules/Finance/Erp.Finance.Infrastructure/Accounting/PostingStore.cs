@@ -31,11 +31,13 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
             DateOnly.FromDateTime(v.ValidFrom), v.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, v.PartnerKind, v.DocumentType)).ToList());
     }
 
-    public async Task<ResolutionData> LoadContextAsync(int companyId, DateOnly onDate, IReadOnlyCollection<int> partnerIds, CancellationToken ct)
+    public async Task<ResolutionData> LoadContextAsync(int companyId, DateOnly onDate, IReadOnlyCollection<int> partnerIds, IReadOnlyCollection<int> itemIds,
+        IReadOnlyCollection<int> variantIds, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_AccountResolution_LoadContext", new
         {
-            CompanyId = companyId, OnDate = Day(onDate), Partners = JsonSerializer.Serialize(partnerIds),
+            CompanyId = companyId, OnDate = Day(onDate), Partners = JsonSerializer.Serialize(partnerIds), Items = JsonSerializer.Serialize(itemIds),
+            Variants = JsonSerializer.Serialize(variantIds),
         }, ct)).ConfigureAwait(false);
         var roles = (await grid.ReadAsync<RoleRow>().ConfigureAwait(false)).ToList();
         var treasury = (await grid.ReadAsync<(int Id, string Code)>().ConfigureAwait(false)).ToDictionary(x => x.Id, x => x.Code);
@@ -48,7 +50,18 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         var rates = (await grid.ReadAsync<(string Code, decimal Percent, string Category, DateTime ValidFrom, DateTime? ValidTo)>().ConfigureAwait(false))
             .Select(r => new Domain.Declarations.VatRateInfo(r.Code, r.Percent, r.Category.Trim(), DateOnly.FromDateTime(r.ValidFrom),
                 r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null)).ToList();
-        return new ResolutionData(roles, treasury, operations, expenses, partners, currency) { VatRates = rates };
+        var itemGroups = (await grid.ReadAsync<(byte Kind, int Id, int ItemGroupId)>().ConfigureAwait(false)).ToList();
+        var parents = (await grid.ReadAsync<(int Id, int ParentId)>().ConfigureAwait(false)).ToDictionary(x => x.Id, x => x.ParentId);
+        var groupAccounts = (await grid.ReadAsync<(int ItemGroupId, string AccountKey, string Code)>().ConfigureAwait(false))
+            .ToDictionary(x => (x.ItemGroupId, x.AccountKey), x => x.Code);
+        var warehouses = (await grid.ReadAsync<(int WarehouseId, string Code, bool IsOverride)>().ConfigureAwait(false))
+            .ToDictionary(x => x.WarehouseId, x => new Domain.Accounting.WarehouseAccountDef(x.Code, x.IsOverride));
+        return new ResolutionData(roles, treasury, operations, expenses, partners, currency)
+        {
+            VatRates = rates, ItemGroups = itemGroups.Where(x => x.Kind == 1).ToDictionary(x => x.Id, x => x.ItemGroupId),
+            VariantGroups = itemGroups.Where(x => x.Kind == 2).ToDictionary(x => x.Id, x => x.ItemGroupId), GroupParents = parents, GroupAccounts = groupAccounts,
+            WarehouseAccounts = warehouses,
+        };
     }
 
     public async Task<PostingInsertResult> InsertAsync(PostingRequest request, int journalId, int? variantId, IReadOnlyList<PostingLine> lines, CancellationToken ct)

@@ -116,6 +116,7 @@ public static class FinanceInfrastructureRegistration
         services.AddTransient<Accounts.AltMappingRecalculationJob>();
         services.AddScoped<Application.Accounting.IRecurringEntryStore, Accounting.RecurringEntryStore>();
         services.AddScoped<Application.Accounting.IPostingModelStore, Accounting.PostingModelStore>();
+        services.AddScoped<Application.Accounting.IGroupAccountStore, Accounting.GroupAccountStore>();
         services.AddScoped<Application.Accounting.IPostingInTransitStore, Accounting.PostingInTransitStore>();
         services.AddScoped<Application.Reporting.IBalanceStore, Reporting.BalanceStore>();
         services.AddScoped<Application.Reporting.BalanceService>();
@@ -274,6 +275,11 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51857] = (ErpErrorKind.Validation, "FIN_JOURNAL_NOT_FOUND"),
         [51858] = (ErpErrorKind.Conflict, "FIN_POSTING_VARIANT_PRIORITY_TAKEN"),
         [51859] = (ErpErrorKind.Validation, "FIN_JOURNAL_REGISTER_TOO_LARGE"),
+        [51860] = (ErpErrorKind.Conflict, "FIN_POSTING_VARIANT_LAST_ACTIVE"),
+        [51861] = (ErpErrorKind.Conflict, "FIN_POSTING_VARIANT_IN_USE"),
+        [51862] = (ErpErrorKind.Validation, "FIN_POSTING_VARIANT_VERSION_DATE"),
+        [51863] = (ErpErrorKind.Validation, "FIN_ITEM_GROUP_NOT_FOUND"),
+        [51864] = (ErpErrorKind.Validation, "FIN_WAREHOUSE_NOT_FOUND"),
         [51973] = (ErpErrorKind.Validation, "FIN_BALANCE_CROSSES_YEARS"),
         [51971] = (ErpErrorKind.NotFound, "FIN_REPORT_NOT_FOUND"),
         [51972] = (ErpErrorKind.Conflict, "FIN_REPORT_CONCURRENCY_CONFLICT"),

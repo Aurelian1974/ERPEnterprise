@@ -521,7 +521,28 @@ public static class FinanceApiRegistration
             .WithName("CreatePostingVariant").Produces<int>().Problems();
         finance.MapPut("/posting-variants/{id:int}/lines", (int id, SavePostingVariantLines body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { VariantId = id }, ct))
-            .WithName("SavePostingVariantLines").Produces<byte[]>().Problems();
+            .WithName("SavePostingVariantLines").Produces<CreatedVariant>().Problems();
+        // Conditiile, versiunile, oprirea si stergerea variantelor; exportul modelelor (macheta c2-03, Fin 1.23).
+        finance.MapPut("/posting-variants/{id:int}", (int id, UpdatePostingVariant body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("UpdatePostingVariant").Produces<CreatedVariant>().Problems();
+        finance.MapPut("/posting-variants/{id:int}/active", (int id, SetPostingVariantActive body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SetPostingVariantActive").Produces<byte[]>().Problems();
+        finance.MapPost("/posting-variants/{id:int}/delete", (int id, DeletePostingVariant body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("DeletePostingVariant").Produces<bool>().Problems();
+        finance.MapGet("/posting-models/export", (ISender sender, CancellationToken ct) => sender.Send(new ExportPostingModels(), ct))
+            .WithName("ExportPostingModels").Produces<DownloadedFile>().Problems();
+        // Conturile pe grupe de articole si pe gestiuni (C2 3.3, macheta c2-05).
+        finance.MapGet("/item-group-accounts", (ISender sender, CancellationToken ct) => sender.Send(new GetItemGroupAccounts(), ct))
+            .WithName("GetItemGroupAccounts").Produces<IReadOnlyList<ItemGroupAccountDto>>().Problems();
+        finance.MapPut("/item-group-accounts", (SaveItemGroupAccount body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveItemGroupAccount").Produces<IReadOnlyList<ItemGroupAccountDto>>().Problems();
+        finance.MapGet("/warehouse-accounts", (ISender sender, CancellationToken ct) => sender.Send(new GetWarehouseAccounts(), ct))
+            .WithName("GetWarehouseAccounts").Produces<IReadOnlyList<WarehouseAccountDto>>().Problems();
+        finance.MapPut("/warehouse-accounts", (SaveWarehouseAccount body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveWarehouseAccount").Produces<IReadOnlyList<WarehouseAccountDto>>().Problems();
         finance.MapGet("/journal-entries/{id:long}/simulation", (long id, ISender sender, CancellationToken ct) => sender.Send(new SimulatePosting(id), ct))
             .WithName("SimulatePosting").Produces<PostingSimulationDto>().Problems();
         // Balanta, fisa contului si cartea mare (C5 3.2, 3.3; machetele c5-01, c5-02).

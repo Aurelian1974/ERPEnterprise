@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanLines, linesProblem, newLine, optional, startingLines, todayIso } from './postingModelModel';
+import { cleanLines, linesProblem, newLine, optional, startingLines, todayIso, versionChain } from './postingModelModel';
 
 describe('liniile unei variante noi (C2 3.2)', () => {
   it('pornesc de la varianta aleasa sau de la o pereche debit / credit', () => {
@@ -24,5 +24,18 @@ describe('liniile unei variante noi (C2 3.2)', () => {
     expect(optional('  ')).toBeNull();
     expect(optional(' Finance.Receipt ')).toBe('Finance.Receipt');
     expect(todayIso(new Date(2026, 10, 9))).toBe('2026-11-09');
+  });
+});
+
+describe('variant versions (C2 3.2)', () => {
+  it('orders the versions of a variant from the oldest to the newest', () => {
+    const variants = [
+      { id: 7, previousVariantId: 3, validFrom: '2026-07-01', validTo: '2026-11-30' },
+      { id: 3, previousVariantId: null, validFrom: '2020-01-01', validTo: '2026-06-30' },
+      { id: 9, previousVariantId: 7, validFrom: '2026-12-01', validTo: null },
+      { id: 4, previousVariantId: null, validFrom: '2020-01-01', validTo: null },
+    ];
+    expect(versionChain(variants, 7).map((v) => v.id)).toEqual([3, 7, 9]);
+    expect(versionChain(variants, 4).map((v) => v.id)).toEqual([4]);
   });
 });

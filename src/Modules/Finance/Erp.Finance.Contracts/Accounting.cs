@@ -26,6 +26,9 @@ public sealed record AccountingComponent(string Component, decimal Amount, decim
 {
     public int? PartnerId { get; init; }
     public int? ItemId { get; init; }
+
+    /// <summary>Varianta articolului (documentele lucreaza pe variante); contarea afla din ea grupa articolului, pentru conturile pe grupe (C2 3.3).</summary>
+    public int? ItemVariantId { get; init; }
     public int? ItemGroupId { get; init; }
     public string? ItemType { get; init; }
     public string? VatRateCode { get; init; }

@@ -128,4 +128,34 @@ public sealed class PostingEngineTests
         Assert.Equal("CustomerReceivable", missing.MissingRole);
         Assert.Equal(PostingFailureReason.ModelMissing, PostingEngine.Build(null, Invoice(), Context()).Failure);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C2-3.3")]
+    public void Item_group_and_warehouse_accounts_take_their_place_in_the_key_chain()
+    {
+        // Contul pe grupa (urcand pe arbore: grupa 12 are parintele 10) si contul gestiunii, cu prioritatea gestiunii de consignatie (357).
+        var data = new Erp.Finance.Application.Accounting.ResolutionData([new("StockAccount", null, null, null, "371"), new("SalesRevenue", null, null, null, "707")],
+            new Dictionary<int, string>(), new Dictionary<string, string>(), new Dictionary<string, string>(), new Dictionary<int, byte>(), new Dictionary<string, byte>())
+        {
+            VariantGroups = new Dictionary<int, int> { [501] = 12 }, GroupParents = new Dictionary<int, int> { [12] = 10 },
+            GroupAccounts = new Dictionary<(int, string), string> { [(10, "Revenue")] = "704", [(10, "Stock")] = "371.02" },
+            WarehouseAccounts = new Dictionary<int, WarehouseAccountDef> { [7] = new("378", false), [8] = new("357", true) },
+        };
+        var ctx = data.ToContext(0.05m);
+        var payload = Invoice();
+        var revenue = new ModelLineDef(1, "Net", 2, "Revenue", "707");
+        var stock = new ModelLineDef(1, "StockIn", 1, "Stock");
+
+        Assert.Equal(("704", ResolvedFrom.ItemGroup), Pick(PostingEngine.Resolve(revenue, new AccountingComponent("Net", 1m, 1m) { ItemVariantId = 501 }, payload, null, ctx)));
+        Assert.Equal(("707", ResolvedFrom.Role), Pick(PostingEngine.Resolve(revenue, new AccountingComponent("Net", 1m, 1m) { ItemVariantId = 999 }, payload, null, ctx)));
+        Assert.Equal(("371.02", ResolvedFrom.ItemGroup),
+            Pick(PostingEngine.Resolve(stock, new AccountingComponent("StockIn", 1m, 1m) { ItemVariantId = 501, WarehouseId = 7 }, payload, null, ctx)));
+        Assert.Equal(("378", ResolvedFrom.Warehouse),
+            Pick(PostingEngine.Resolve(stock, new AccountingComponent("StockIn", 1m, 1m) { ItemVariantId = 999, WarehouseId = 7 }, payload, null, ctx)));
+        Assert.Equal(("357", ResolvedFrom.Warehouse),
+            Pick(PostingEngine.Resolve(stock, new AccountingComponent("StockIn", 1m, 1m) { ItemVariantId = 501, WarehouseId = 8 }, payload, null, ctx)));
+        Assert.Equal(("371", ResolvedFrom.Role), Pick(PostingEngine.Resolve(stock, new AccountingComponent("StockIn", 1m, 1m), payload, null, ctx)));
+
+        static (string?, ResolvedFrom) Pick((string? Code, ResolvedFrom From, IReadOnlyList<string> Tried) r) => (r.Code, r.From);
+    }
 }

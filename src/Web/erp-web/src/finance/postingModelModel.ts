@@ -45,3 +45,30 @@ export function optional(value: string): string | null {
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
 }
+
+/** O versiune de varianta, cat ii trebuie istoricului: Id-ul, versiunea pe care o inlocuieste si perioada. */
+export interface VariantVersion {
+  readonly id: number;
+  readonly previousVariantId?: number | null;
+  readonly validFrom: string;
+  readonly validTo: string | null;
+}
+
+/**
+ * Istoricul versiunilor unei variante (C2 3.2 „Versiuni”), de la cea mai veche la cea mai noua: urca pe PreviousVariantId pana la prima
+ * versiune, apoi coboara pe versiunile care o inlocuiesc. O varianta fara versiuni are istoricul format doar din ea.
+ */
+export function versionChain<T extends VariantVersion>(variants: readonly T[], id: number): T[] {
+  const byId = new Map(variants.map((v) => [v.id, v]));
+  let first = byId.get(id);
+  const seen = new Set<number>();
+  while (first?.previousVariantId != null && byId.has(first.previousVariantId) && !seen.has(first.id)) {
+    seen.add(first.id);
+    first = byId.get(first.previousVariantId);
+  }
+  const chain: T[] = [];
+  for (let v = first; v !== undefined && !chain.includes(v); v = variants.find((x) => x.previousVariantId === v?.id)) {
+    chain.push(v);
+  }
+  return chain;
+}
