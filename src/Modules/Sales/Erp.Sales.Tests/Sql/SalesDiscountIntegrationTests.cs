@@ -263,4 +263,64 @@ public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal("SALES_CONCURRENCY_CONFLICT", await Error(() => Send(new SavePriceSettings(1, 1, true, 2, 30m, 8m, 2, 2, false, true, settings.RowVersion))));
         FakeStockValuation.Costs.Clear();
     }
+    private static SaveQuote Quote(int partnerId, int listId, int warehouseId, params QuoteLineInput[] lines) =>
+        new(null, null, QuoteKind.Standard, Today, partnerId, null, null, null, null, null, Unique("RFQ-"), Today, RfqSource.Email, "RON", listId, null, null, null,
+            null, null, warehouseId, null, null, false, null, null, null, lines, null);
+
+    private static QuoteLineInput QuoteLine(int variantId, decimal qty, decimal manual = 0m, decimal? unitPrice = null) =>
+        new(null, QuoteLineKind.Item, variantId, null, qty, null, null, true, false, unitPrice, manual, null, null);
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A10")]
+    public async Task A_quote_keeps_the_rule_discount_and_its_price_exceptions_wait_for_approval_before_sending()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Hotel Oferta Discount SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(100m, 1.85m);
+        FakeStockValuation.Costs[c.Variants[1]] = 1.21m;
+        var keyAccount = await Database.CreateUser("Key account", "KEY_ACCOUNT", "OPERATOR_COMENZI");
+        var director = await Database.CreateUser("Director", "DIRECTOR_COMERCIAL");
+        var reason = await Query<int>("""
+            IF NOT EXISTS (SELECT 1 FROM sales.ReasonCode WHERE Kind = 6)
+                INSERT INTO sales.ReasonCode (Kind, Code, Name, CreatedBy) VALUES (6, N'LICHIDARE', N'Lichidare de stoc', 1);
+            SELECT TOP (1) Id FROM sales.ReasonCode WHERE Kind = 6 AND IsActive = 1 ORDER BY Id;
+            """);
+        var rule = await Send(Rule(Unique("QR-"), DiscountCalc.Percent, 3m, new DiscountTargetDto(9, c.Variants[0], false), new DiscountTargetDto(1, partner, false)));
+        await Send(new SetDiscountRuleStatus(rule.Id, DiscountRuleStatus.Active, rule.RowVersion));
+
+        // Regula de 3 % se pastreaza pe oferta; 9 % manual peste plafonul de 7 % al key account-ului cere nivelul 1 (V2 3.9).
+        var saved = await Send(Quote(partner, c.ListId, warehouse, QuoteLine(c.Variants[0], 10m, manual: 9m)), keyAccount);
+        var pricing = await Send(new GetQuotePricing(saved.Id));
+        Assert.Equal([(rule.Id, 3m)], pricing.Discounts.Where(d => d.DiscountRuleId is not null).Select(d => (d.DiscountRuleId!.Value, d.Pct)));
+        Assert.Contains(pricing.Discounts, d => d.DiscountRuleId is null && d.Pct == 9m);
+        Assert.Equal(3m, pricing.Lines[0].RuleDiscountPct);
+        var exception = Assert.Single(pricing.Exceptions);
+        Assert.Equal((PriceExceptionKind.ManualDiscountCap, 9m, (byte)1), (exception.Kind, exception.Value, exception.RequiredLevel));
+        Assert.Equal((byte?)1, pricing.State.PriceApprovalLevel);
+
+        // Trimiterea asteapta aprobarea; autorul nu si-o aproba, seful de vanzari o aproba si pragul aprobat ramane pe oferta.
+        var pending = await Send(new SubmitQuote(saved.Id, pricing.State.RowVersion), keyAccount);
+        Assert.Equal(QuoteStatus.PendingApproval, pending.Status);
+        Assert.Equal("SALES_APPROVAL_SELF",
+            await Error(() => Send(new DecideSalesApproval(SalesDocumentType.SalesQuote, saved.Id, true, null, pending.RowVersion), keyAccount)));
+        var decided = await Send(new DecideSalesApproval(SalesDocumentType.SalesQuote, saved.Id, true, "Client strategic", pending.RowVersion), Database.ChiefUserId);
+        Assert.Equal((byte)QuoteStatus.Approved, decided.Status);
+        var approved = await Send(new GetQuotePricing(saved.Id));
+        Assert.Equal(((byte?)null, (decimal?)9m), (approved.State.PriceApprovalLevel, approved.State.ApprovedManualPct));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ExceptiePretAprobata%' AND Payload LIKE @P",
+            new { P = $"%\"documentId\":{saved.Id}%" }));
+
+        // Pretul sub cost pe oferta: fara motiv nu se trimite (52114); cu motiv asteapta directorul.
+        var below = await Send(Quote(partner, c.ListId, warehouse, QuoteLine(c.Variants[1], 100m, unitPrice: 1.00m)), keyAccount);
+        var px = await Send(new GetQuotePricing(below.Id));
+        Assert.Contains(px.Exceptions, e => e.Kind == PriceExceptionKind.BelowCost && e.Limit == 1.21m);
+        Assert.Equal("SALES_PRICE_BELOW_COST", await Error(() => Send(new SubmitQuote(below.Id, px.State.RowVersion), keyAccount)));
+        var justified = await Send(new JustifyQuotePrice(below.Id, reason, "Lot aproape de expirare", px.State.RowVersion), keyAccount);
+        var waiting = await Send(new SubmitQuote(below.Id, justified.RowVersion), keyAccount);
+        Assert.Equal(QuoteStatus.PendingApproval, waiting.Status);
+        await Send(new DecideSalesApproval(SalesDocumentType.SalesQuote, below.Id, true, null, waiting.RowVersion), director);
+        Assert.True((await Send(new GetQuotePricing(below.Id))).State.ApprovedBelowCost);
+        FakeStockValuation.Costs.Clear();
+    }
 }

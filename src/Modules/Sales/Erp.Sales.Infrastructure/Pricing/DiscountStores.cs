@@ -183,7 +183,10 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
     private sealed record SettingsSavedRow(int Id, byte[] RowVersion);
 }
 
-/// <summary>Discounturile aplicate si exceptiile de pret ale comenzii prin sales.usp_DocumentPricing_* si sales.usp_SalesOrder_PriceJustify (V2 3.7–3.9).</summary>
+/// <summary>
+/// Discounturile aplicate si exceptiile de pret ale comenzii si ofertei prin sales.usp_DocumentPricing_*, sales.usp_SalesOrder_PriceJustify si
+/// sales.usp_Quote_PriceJustify (V2 3.7–3.9).
+/// </summary>
 public sealed class DocumentPricingStore(IDbSession session) : IDocumentPricingStore
 {
     public async Task<byte[]> WriteAsync(int companyId, SalesDocumentType documentType, long documentId, DocumentPricingWrite pricing, CancellationToken ct)
@@ -259,11 +262,13 @@ public sealed class DocumentPricingStore(IDbSession session) : IDocumentPricingS
         return new OrderPricingDto(state, lines, discounts, exceptions, false);
     }
 
-    public async Task<SalesDocumentSaved> JustifyAsync(int companyId, long orderId, int? reasonId, string? note, byte[] rowVersion, int userId, CancellationToken ct)
+    public async Task<SalesDocumentSaved> JustifyAsync(int companyId, SalesDocumentType documentType, long id, int? reasonId, string? note, byte[] rowVersion,
+        int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_SalesOrder_PriceJustify", new
+        var procedure = documentType == SalesDocumentType.SalesQuote ? "sales.usp_Quote_PriceJustify" : "sales.usp_SalesOrder_PriceJustify";
+        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command(procedure, new
         {
-            CompanyId = companyId, Id = orderId, ReasonId = reasonId, Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(), RowVersion = rowVersion,
+            CompanyId = companyId, Id = id, ReasonId = reasonId, Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(), RowVersion = rowVersion,
             UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new SalesDocumentSaved(r.Id, r.RowVersion, []);

@@ -20,8 +20,25 @@ internal sealed class DecideSalesApprovalHandler(ISalesApprovalStore store, IQuo
         if (request.DocumentType == SalesDocumentType.SalesQuote)
         {
             var quote = await quotes.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw QuoteErrors.NotFound();
+            var qpx = pricing is null ? null
+                : await pricing.GetAsync(companyId, SalesDocumentType.SalesQuote, request.Id, cancellationToken).ConfigureAwait(false);
             var state = await store.DecideAsync(companyId, request, context.UserId, cancellationToken).ConfigureAwait(false);
-            audit.Describe("Sales.Quote", request.Id, new { request.Approve, request.Comment, quote.Header.MaxNetAmountRon });
+            audit.Describe("Sales.Quote", request.Id, new { request.Approve, request.Comment, quote.Header.MaxNetAmountRon, PriceLevel = qpx?.State.PriceApprovalLevel });
+            if (qpx?.State.PriceApprovalLevel is { } quoteLevel)
+            {
+                await outbox.EnqueueAsync(new ExceptiePretAprobata(SalesDocumentType.SalesQuote, request.Id, quote.Header.Number, request.Approve, quoteLevel,
+                    context.UserId, [.. qpx.Exceptions.Select(e => new PriceExceptionDto(e.LineNo ?? 0, e.Kind, e.Value, e.Limit, e.RequiredLevel))])
+                {
+                    CompanyId = companyId, CorrelationId = context.CorrelationId,
+                }, cancellationToken).ConfigureAwait(false);
+                if (request.Approve && exceptions is not null)
+                {
+                    await exceptions.WriteAsync(new SalesExceptionDto(companyId, SalesExceptionCodes.PriceException, SalesDocumentTypes.Quote, request.Id, null,
+                        quote.Header.PartnerId, null, quote.Header.NetAmountRon, null, quote.Header.CreatedBy, context.UserId,
+                        string.IsNullOrWhiteSpace(request.Comment) ? "Excepție de preț aprobată" : request.Comment.Trim()), cancellationToken).ConfigureAwait(false);
+                }
+            }
+
             if (request.Approve && !string.IsNullOrWhiteSpace(quote.Header.QuoteEmail))
             {
                 var settings = (await quotes.LoadLineDataAsync(companyId, quote.Header.PartnerId, quote.Header.DocDate, [], cancellationToken).ConfigureAwait(false)).Settings;

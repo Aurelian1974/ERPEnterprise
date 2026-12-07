@@ -2,6 +2,7 @@ using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Inventory.Contracts;
 using Erp.Sales.Application.Agents;
+using Erp.Sales.Application.Orders;
 using Erp.Sales.Contracts;
 
 namespace Erp.Sales.Application.Quotes;
@@ -82,7 +83,8 @@ public static class QuoteCalculator
 }
 
 /// <summary>Oferta calculata de server si avertizarile care nu blocheaza.</summary>
-public sealed record QuoteBuild(QuoteSave Quote, IReadOnlyList<string> Warnings, IReadOnlyDictionary<short, bool> Stockable);
+public sealed record QuoteBuild(QuoteSave Quote, IReadOnlyList<string> Warnings, IReadOnlyDictionary<short, bool> Stockable,
+    DocumentPricingWrite? Pricing = null);
 
 /// <summary>
 /// Construieste oferta de salvat (V3 3.1, 3.3, 4.1), comuna ciornei si reviziei: propunerile din conditiile clientului si din portofoliu, lista si pretul de
@@ -90,9 +92,15 @@ public sealed record QuoteBuild(QuoteSave Quote, IReadOnlyList<string> Warnings,
 /// La revizie, liniile existente pastreaza pretul de lista trimis (pretul garantat, regula 2), afara de recalculare.
 /// </summary>
 public sealed class QuoteBuilder(IQuoteStore store, ICustomerTermsProvider terms, ISalesAgentStore agents, IPriceEngine prices, IPrecisionService precision,
-    IExchangeRateProvider rates, IWarehouseLookup warehouses, ICurrentContext context, TimeProvider time)
+    IExchangeRateProvider rates, IWarehouseLookup warehouses, ICurrentContext context, TimeProvider time, IDocumentPricingStore? pricingStore = null)
 {
     private static readonly CultureInfo Romanian = CultureInfo.GetCultureInfo("ro-RO");
+
+    /// <summary>Scrie discounturile si exceptiile ofertei salvate (V2 3.7–3.9) si intoarce versiunea noua; null fara preturi de scris.</summary>
+    public async Task<byte[]?> WritePricingAsync(QuoteBuild build, long quoteId, CancellationToken ct) =>
+        build?.Pricing is { } pricing && pricingStore is not null
+            ? await pricingStore.WriteAsync(context.CompanyId, SalesDocumentType.SalesQuote, quoteId, pricing, ct).ConfigureAwait(false)
+            : null;
 
     /// <param name="previous">Oferta salvata, la revizie (preturile ei se pastreaza); null la ciorna.</param>
     public async Task<QuoteBuild> BuildAsync(SaveQuote request, int transactionTypeId, QuoteDetail? previous, bool recalculatePrices, CancellationToken ct)
@@ -272,17 +280,22 @@ public sealed class QuoteBuilder(IQuoteStore store, ICustomerTermsProvider terms
             listPrices[p.LineNo] = (old.ListPrice, priceListId, null);
         }
 
+        // Regulile de discount si exceptiile (V2 3.7–3.9): motorul primeste si discountul manual si pretul scris; liniile pastrate la revizie isi tin
+        // discounturile si exceptiile salvate (pretul garantat).
+        PricingResult? pricing = null;
         if (toPrice.Count > 0 && priceListId is { } listId)
         {
-            var priced = await prices.PriceAsync(new PriceRequest(companyId, request.PartnerId, request.DeliveryPointId, SalesDocumentType.SalesQuote, transactionTypeId,
+            pricing = await prices.PriceAsync(new PriceRequest(companyId, request.PartnerId, request.DeliveryPointId, SalesDocumentType.SalesQuote, transactionTypeId,
                 listId, priceDate, currency, request.PaymentMethodId ?? effective.PaymentMethodId, agentId, context.UserId, null, [],
                 [.. toPrice.Select(p => new PriceRequestLine(p.LineNo, p.Item!.ItemVariantId, p.Item.UomId, p.Input.Qty!.Value, warehouseId, p.Schedules[0].RequestedDate,
-                    null, null, []))]), ct).ConfigureAwait(false);
-            foreach (var l in priced.Lines)
+                    p.Input.ManualDiscountPct, p.Input.UnitPrice, []))]), ct).ConfigureAwait(false);
+            foreach (var l in pricing.Lines.Where(l => l.ParentLineKey is null))
             {
                 listPrices[(short)l.LineKey] = (l.ListPrice, l.Source?.PriceListId, l.Source?.PriceListLineId);
             }
         }
+
+        var engine = pricing?.Lines.Where(l => l.ParentLineKey is null).ToDictionary(l => (short)l.LineKey) ?? [];
 
         var calc = new List<QuoteCalcLine>(prepared.Count);
         foreach (var p in prepared)
@@ -296,6 +309,13 @@ public sealed class QuoteBuilder(IQuoteStore store, ICustomerTermsProvider terms
             var list = listPrices.TryGetValue(p.LineNo, out var lp) ? lp.Price : null;
             var fromList = list is { } value ? Math.Round(value * (1m - (p.Input.ManualDiscountPct / 100m)), p.PriceDecimals, company.Rounding) : (decimal?)null;
             var overridden = p.Input.UnitPrice is { } written && written != fromList;
+            var ruled = engine.TryGetValue(p.LineNo, out var e) && e.ListPrice is not null && e.Discounts.Any(d => !d.IsManual);
+            if (ruled)
+            {
+                // Discounturile regulilor: pretul unitar calculat de motor; pretul scris de mana ramane al utilizatorului.
+                overridden = e!.IsPriceOverridden;
+            }
+
             if (overridden && !context.HasPermission(SalesPermissions.PriceOverride)
                 && !(kept.TryGetValue(p.LineNo, out var old) && old.IsPriceOverridden && old.UnitPrice == p.Input.UnitPrice))
             {
@@ -308,8 +328,8 @@ public sealed class QuoteBuilder(IQuoteStore store, ICustomerTermsProvider terms
             }
 
             var group = string.IsNullOrWhiteSpace(p.Input.AlternativeGroup) ? null : p.Input.AlternativeGroup.Trim().ToUpperInvariant();
-            calc.Add(new QuoteCalcLine(true, p.Input.Qty!.Value, list, overridden ? p.Input.UnitPrice : null, overridden ? 0m : p.Input.ManualDiscountPct,
-                p.Item.VatPercent, group, group is null || p.Input.IsPrincipal, p.Input.IsOptional, p.PriceDecimals));
+            calc.Add(new QuoteCalcLine(true, p.Input.Qty!.Value, list, ruled ? e!.UnitPrice : overridden ? p.Input.UnitPrice : null,
+                overridden ? 0m : p.Input.ManualDiscountPct, p.Item.VatPercent, group, group is null || p.Input.IsPrincipal, p.Input.IsOptional, p.PriceDecimals));
         }
 
         var rate = currency == "RON" ? 1m : (await rates.GetRateAsync(currency, request.DocDate, ct).ConfigureAwait(false)).PerUnit;
@@ -342,7 +362,48 @@ public sealed class QuoteBuilder(IQuoteStore store, ICustomerTermsProvider terms
             request.ShippingMethodId ?? effective.ShippingMethodId, Clean(request.Incoterm)?.ToUpperInvariant(), Clean(request.IncotermPlace), warehouseId,
             request.RequestedDate, validUntil, request.TentativeReserve, request.NextFollowUpDate, Clean(request.NoteToCustomer), Clean(request.InternalNote), totals,
             saved, request.RowVersion);
-        return new QuoteBuild(quote, warnings, stockable);
+        DocumentPricingWrite? toWrite = null;
+        if (pricingStore is not null)
+        {
+            toWrite = await PricingAsync(pricing, previous, toPrice.Select(p => p.LineNo).ToHashSet(), saved, ct).ConfigureAwait(false);
+            if (pricing is not null)
+            {
+                warnings.AddRange(pricing.Hints);
+                if (pricing.Exceptions.Any(x => x.Kind != PriceExceptionKind.MissingPrice))
+                {
+                    warnings.Add(pricing.RequiredApprovalLevel > 0
+                        ? $"Oferta are excepții de preț: trimiterea cere aprobarea de nivel {pricing.RequiredApprovalLevel}."
+                        : "Oferta are excepții de preț blocate de politica de preț.");
+                }
+            }
+        }
+
+        return new QuoteBuild(quote, warnings, stockable, toWrite);
+    }
+
+    /// <summary>
+    /// Preturile de scris: ale motorului pe liniile reevaluate; liniile pastrate la revizie (pretul garantat) isi tin discounturile, exceptiile si marja
+    /// salvate. Nivelul cerut e cel mai mare dintre exceptiile care se pot aproba (1–3).
+    /// </summary>
+    private async Task<DocumentPricingWrite> PricingAsync(PricingResult? pricing, QuoteDetail? previous, HashSet<short> repriced,
+        IReadOnlyList<QuoteLineSave> lines, CancellationToken ct)
+    {
+        var fresh = pricing is null ? new DocumentPricingWrite([], [], [], 0) : DocumentPricingWrite.From(pricing);
+        var present = lines.Where(l => l.LineKind == QuoteLineKind.Item).Select(l => l.LineNo).ToHashSet();
+        var discounts = fresh.Discounts.Where(d => d.LineNo is { } n && present.Contains(n)).ToList();
+        var exceptions = fresh.Exceptions.Where(x => x.LineNo is { } n && present.Contains(n)).ToList();
+        var priced = fresh.Lines.Where(l => present.Contains(l.LineNo)).ToList();
+        if (previous is not null && pricingStore is not null
+            && await pricingStore.GetAsync(context.CompanyId, SalesDocumentType.SalesQuote, previous.Header.Id, ct).ConfigureAwait(false) is { } old)
+        {
+            bool Kept(short? n) => n is { } k && present.Contains(k) && !repriced.Contains(k);
+            discounts.AddRange(old.Discounts.Where(d => Kept(d.LineNo)));
+            exceptions.AddRange(old.Exceptions.Where(x => Kept(x.LineNo)));
+            priced.AddRange(old.Lines.Where(l => Kept(l.LineNo)));
+        }
+
+        var level = exceptions.Where(x => x.RequiredLevel is >= 1 and <= 3).Select(x => x.RequiredLevel).DefaultIfEmpty((byte)0).Max();
+        return new DocumentPricingWrite(discounts, exceptions, priced, level);
     }
 
     /// <summary>Textul valorii pentru mesaje (lei, format romanesc).</summary>

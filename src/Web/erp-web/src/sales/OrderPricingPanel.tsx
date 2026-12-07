@@ -2,22 +2,31 @@ import { useState } from 'react';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { t, type TextKey } from '../i18n';
-import { ExceptionKind, REASON_PRICE_EXCEPTION, discountsApi, isBlocked, useOrderPricing, type OrderPricing } from './discountsApi';
+import { ExceptionKind, REASON_PRICE_EXCEPTION, discountsApi, isBlocked, useOrderPricing, useQuotePricing, type OrderPricing } from './discountsApi';
 import { useReasons, useRunner } from './DocumentParts';
 import { errorText, moneyText, numberText } from './salesApi';
 
 const exceptionValue = (kind: number, value: number) =>
   (kind === ExceptionKind.belowCost || kind === ExceptionKind.missingPrice ? numberText(value) : `${numberText(value)} %`);
 
-/** Comanda › Prețuri (02.03, V2 3.7–3.10; machetele v2-05 și v2-08): discounturile aplicate pe linii, marja, excepțiile de preț și justificarea lor. */
-export function OrderPricingPanel({ orderId, rowVersion, canJustify }: { readonly orderId: number; readonly rowVersion: string; readonly canJustify: boolean }) {
-  const pricing = useOrderPricing(orderId);
+/**
+ * Comanda/Oferta › Prețuri (02.03, V2 3.7–3.10; machetele v2-05 și v2-08): discounturile aplicate pe linii, marja, excepțiile de preț și justificarea lor.
+ * Oferta (`quote`) are aceleași reguli: excepțiile se aprobă înainte de trimitere.
+ */
+export function OrderPricingPanel({ orderId, rowVersion, canJustify, quote = false }: {
+  readonly orderId: number; readonly rowVersion: string; readonly canJustify: boolean; readonly quote?: boolean;
+}) {
+  const orderPricing = useOrderPricing(quote ? undefined : orderId);
+  const quotePricing = useQuotePricing(quote ? orderId : undefined);
+  const pricing = quote ? quotePricing : orderPricing;
   if (pricing.isError) return <LoadError message={errorText(pricing.error)} onRetry={() => void pricing.refetch()} />;
   if (pricing.data === undefined) return <p className="muted">{t('app.loading')}</p>;
-  return <PricingBody p={pricing.data} orderId={orderId} rowVersion={rowVersion} canJustify={canJustify} />;
+  return <PricingBody p={pricing.data} orderId={orderId} rowVersion={rowVersion} canJustify={canJustify} quote={quote} />;
 }
 
-function PricingBody({ p, orderId, rowVersion, canJustify }: { readonly p: OrderPricing; readonly orderId: number; readonly rowVersion: string; readonly canJustify: boolean }) {
+function PricingBody({ p, orderId, rowVersion, canJustify, quote }: {
+  readonly p: OrderPricing; readonly orderId: number; readonly rowVersion: string; readonly canJustify: boolean; readonly quote: boolean;
+}) {
   const reasons = useReasons(REASON_PRICE_EXCEPTION);
   const { busy, error, run } = useRunner();
   const [reasonId, setReasonId] = useState<number | undefined>();
@@ -93,7 +102,7 @@ function PricingBody({ p, orderId, rowVersion, canJustify }: { readonly p: Order
           <ErrorBanner message={error} />
           <div className="actions">
             <button type="button" className="btn primary" disabled={busy || (reasonId === undefined && note.trim() === '')}
-              onClick={() => void run(() => discountsApi.justify(orderId, reasonId ?? null, note.trim() === '' ? null : note.trim(), rowVersion), t('sales.px.justified'), () => setNote(''))}>
+              onClick={() => void run(() => (quote ? discountsApi.justifyQuote : discountsApi.justify)(orderId, reasonId ?? null, note.trim() === '' ? null : note.trim(), rowVersion), t('sales.px.justified'), () => setNote(''))}>
               {t('sales.px.saveJustify')}</button>
           </div>
         </div>

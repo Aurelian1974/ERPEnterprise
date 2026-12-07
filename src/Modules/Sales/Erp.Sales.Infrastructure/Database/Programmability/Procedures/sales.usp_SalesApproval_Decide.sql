@@ -10,7 +10,7 @@ AS
 BEGIN
     -- Decizia de aprobare pe valoare (V3 3.8): documentul trebuie sa astepte aprobarea (52201); cel care a cerut-o nu decide (52116); aprobatorul are o
     -- regula de nivel cel putin egal cu cel cerut (52227). Oferta aprobata trece in Aprobata (5) cu valoarea aprobata = valoarea maxima; respinsa revine
-    -- in ciorna. La comanda, aprobarea doar se jurnalizeaza si se marcheaza aici (ApprovedAt/By): confirmarea o face aplicatia; comanda confirmata cu
+    -- in ciorna; exceptiile ei de pret aprobate (V2 3.9) devin pragurile aprobate. La comanda, aprobarea doar se jurnalizeaza si se marcheaza aici (ApprovedAt/By): confirmarea o face aplicatia; comanda confirmata cu
     -- ApprovalHold se elibereaza cu valoarea noua. Respinsa: ciorna revine in ciorna, cea confirmata ramane oprita pana la o revizie noua.
     -- Lipsa (52020); versiune diferita (52017).
     SET NOCOUNT ON;
@@ -24,7 +24,8 @@ BEGIN
 
     DECLARE @Status tinyint, @Current binary(8), @Required tinyint, @Revision smallint, @Net decimal(19,4), @Hold bit = 0, @PriceLevel tinyint = NULL;
     IF @DocumentType = 1
-        SELECT @Status = [Status], @Current = RowVersion, @Required = RequiredApprovalLevel, @Revision = Revision, @Net = MaxNetAmountRon
+        SELECT @Status = [Status], @Current = RowVersion, @Required = RequiredApprovalLevel, @Revision = Revision, @Net = MaxNetAmountRon,
+               @PriceLevel = PriceApprovalLevel
         FROM sales.SalesQuote WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     ELSE
         SELECT @Status = [Status], @Current = RowVersion, @Required = RequiredApprovalLevel, @Revision = Revision, @Net = NetAmountRon, @Hold = ApprovalHold,
@@ -55,7 +56,13 @@ BEGIN
         SET [Status] = CASE WHEN @Approve = 1 THEN 5 ELSE 1 END,
             ApprovedAt = CASE WHEN @Approve = 1 THEN SYSUTCDATETIME() END, ApprovedBy = CASE WHEN @Approve = 1 THEN @UserId END,
             ApprovedNetAmountRon = CASE WHEN @Approve = 1 THEN MaxNetAmountRon ELSE ApprovedNetAmountRon END,
-            RequiredApprovalLevel = CASE WHEN @Approve = 1 THEN RequiredApprovalLevel END, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+            RequiredApprovalLevel = CASE WHEN @Approve = 1 THEN RequiredApprovalLevel END,
+            PriceApprovalLevel = CASE WHEN @Approve = 1 THEN NULL ELSE PriceApprovalLevel END,
+            ApprovedManualPct = CASE WHEN @Approve = 0 OR @PriceLevel IS NULL THEN ApprovedManualPct ELSE ISNULL(PxManualPct, ApprovedManualPct) END,
+            ApprovedTotalPct = CASE WHEN @Approve = 0 OR @PriceLevel IS NULL THEN ApprovedTotalPct ELSE ISNULL(PxTotalPct, ApprovedTotalPct) END,
+            ApprovedMarginPct = CASE WHEN @Approve = 0 OR @PriceLevel IS NULL THEN ApprovedMarginPct ELSE ISNULL(PxMinMarginPct, ApprovedMarginPct) END,
+            ApprovedBelowCost = CASE WHEN @Approve = 0 OR @PriceLevel IS NULL THEN ApprovedBelowCost WHEN PxBelowCost = 1 THEN 1 ELSE ApprovedBelowCost END,
+            ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
     ELSE IF @Approve = 1
         UPDATE sales.SalesOrder

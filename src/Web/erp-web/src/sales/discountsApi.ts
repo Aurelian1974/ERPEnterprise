@@ -45,6 +45,7 @@ export const discountKeys = {
   rule: (id: number) => ['sales', 'discounts', 'rule', id] as const,
   settings: ['sales', 'discounts', 'settings'] as const,
   orderPricing: (id: number) => ['sales', 'docs', 'order-pricing', id] as const,
+  quotePricing: (id: number) => ['sales', 'docs', 'quote-pricing', id] as const,
   agreements: (status: number | undefined) => ['sales', 'discounts', 'agreements', status ?? 0] as const,
   agreement: (id: number) => ['sales', 'discounts', 'agreement', id] as const,
   settlements: (agreementId: number | undefined) => ['sales', 'discounts', 'settlements', agreementId ?? 0] as const,
@@ -84,6 +85,15 @@ export function useOrderPricing(id: number | undefined) {
     queryKey: discountKeys.orderPricing(id ?? 0),
     enabled: id !== undefined,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/orders/{id}/pricing', { params: { path: { id: id ?? 0 } }, signal })),
+  });
+}
+
+/** Prețurile ofertei (V2 3.9): aceleași discounturi și excepții ca pe comandă. */
+export function useQuotePricing(id: number | undefined) {
+  return useQuery({
+    queryKey: discountKeys.quotePricing(id ?? 0),
+    enabled: id !== undefined,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/quotes/{id}/pricing', { params: { path: { id: id ?? 0 } }, signal })),
   });
 }
 
@@ -134,6 +144,9 @@ export const discountsApi = {
   },
   async justify(id: number, reasonId: number | null, note: string | null, rowVersion: string) {
     return unwrap(await api.POST('/api/sales/orders/{id}/price-justify', { params: { path: { id } }, body: { id, reasonId, note, rowVersion } }));
+  },
+  async justifyQuote(id: number, reasonId: number | null, note: string | null, rowVersion: string) {
+    return unwrap(await api.POST('/api/sales/quotes/{id}/price-justify', { params: { path: { id } }, body: { id, reasonId, note, rowVersion } }));
   },
   async saveAgreement(body: SaveRebateAgreement) {
     return body.id == null

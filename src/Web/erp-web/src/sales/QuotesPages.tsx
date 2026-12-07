@@ -10,6 +10,7 @@ import { t, type TextKey } from '../i18n';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
 import { ApprovalPanel, ReasonForm, RevisionsPanel, SendForm, TotalsRow, useRunner } from './DocumentParts';
 import { DocumentForm } from './DocumentForm';
+import { OrderPricingPanel } from './OrderPricingPanel';
 import {
   DocType, LineKind, QUOTE_PILL, QUOTE_VIEWS, QuoteStatus, ReasonKind, acceptRowsOf, docLabel, docsApi, draftOfQuote, newDraft, quoteStatusKey, quoteViewFilter,
   snapshotOfQuote, toggleAccept, totalsByCurrency, useQuote, useQuotes, type AcceptRow, type QuoteDetail, type QuoteViewKey,
@@ -174,7 +175,7 @@ export function ReviseQuotePage() {
   );
 }
 
-type Tab = 'lines' | 'sends' | 'revisions' | 'trail';
+type Tab = 'lines' | 'pricing' | 'sends' | 'revisions' | 'trail';
 type Action = 'send' | 'accept' | 'lost' | 'cancel' | 'order';
 
 /** Fisa ofertei (v3-02): valorile, liniile cu alternative si optionale, trimiterile, reviziile, aprobarea si actiunile starii curente. */
@@ -264,7 +265,7 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
 
       <section className="card">
         <div className="tabs" role="tablist">
-          {(['lines', 'sends', 'revisions', 'trail'] as const).map((id) => (
+          {(['lines', 'pricing', 'sends', 'revisions', 'trail'] as const).map((id) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'tab on' : 'tab'} onClick={() => setTab(id)}>
               {t(`sales.doc.tab.${id}` as TextKey)}{id === 'lines' && ` (${quote.lines.length})`}{id === 'sends' && ` (${quote.sends.length})`}
             </button>
@@ -272,6 +273,10 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
         </div>
         <div className="tab-body">
           {tab === 'lines' && <QuoteLinesTable quote={quote} />}
+          {tab === 'pricing' && (
+            <OrderPricingPanel quote orderId={h.id} rowVersion={h.rowVersion}
+              canJustify={(s === QuoteStatus.draft || s === QuoteStatus.approved || s === QuoteStatus.sent) && canEdit} />
+          )}
           {tab === 'sends' && (quote.sends.length === 0 ? <p className="muted">{t('sales.doc.noSends')}</p> : (
             <table className="simple">
               <thead><tr><th scope="col">{t('sales.doc.sentAt')}</th><th scope="col">{t('sales.doc.channel')}</th><th scope="col">{t('sales.doc.recipient')}</th>

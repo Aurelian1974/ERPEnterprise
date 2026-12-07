@@ -61,7 +61,7 @@ public sealed record DocumentPricingWrite(IReadOnlyList<DocumentDiscountDto> Dis
     }
 }
 
-/// <summary>Accesul la date al preturilor documentelor (sales.usp_DocumentPricing_*, sales.usp_SalesOrder_PriceJustify).</summary>
+/// <summary>Accesul la date al preturilor documentelor, comanda si oferta (sales.usp_DocumentPricing_*, sales.usp_*_PriceJustify).</summary>
 public interface IDocumentPricingStore
 {
     /// <summary>Scrie preturile si intoarce versiunea noua a documentului.</summary>
@@ -69,7 +69,8 @@ public interface IDocumentPricingStore
 
     Task<OrderPricingDto?> GetAsync(int companyId, SalesDocumentType documentType, long documentId, CancellationToken ct);
 
-    Task<SalesDocumentSaved> JustifyAsync(int companyId, long orderId, int? reasonId, string? note, byte[] rowVersion, int userId, CancellationToken ct);
+    Task<SalesDocumentSaved> JustifyAsync(int companyId, SalesDocumentType documentType, long id, int? reasonId, string? note, byte[] rowVersion, int userId,
+        CancellationToken ct);
 }
 
 /// <summary>Preturile comenzii (v2-05): discounturile, exceptiile si starea aprobarii. Costul si marja se vad doar cu Sales.Price.ViewCost.</summary>
@@ -89,6 +90,65 @@ internal sealed class JustifyOrderPriceValidator : AbstractValidator<JustifyOrde
     {
         RuleFor(x => x.Note).MaximumLength(500);
         RuleFor(x => x.RowVersion).NotEmpty();
+    }
+}
+
+/// <summary>Preturile ofertei (v2-05 pe oferta, V2 3.9): aceleasi discounturi, exceptii si stare a aprobarii ca la comanda.</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.QuoteView)]
+public sealed record GetQuotePricing(long Id) : IQuery<OrderPricingDto>;
+
+/// <summary>Motivul exceptiei de pret al ofertei in ciorna (tip 6) si nota catre aprobator; pretul sub cost nu se trimite la aprobare fara motiv (52114).</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.QuoteEdit)]
+[Audited("Sales.Quote.PriceJustify")]
+public sealed record JustifyQuotePrice(long Id, int? ReasonId, string? Note, byte[] RowVersion) : ICommand<SalesDocumentSaved>;
+
+internal sealed class JustifyQuotePriceValidator : AbstractValidator<JustifyQuotePrice>
+{
+    public JustifyQuotePriceValidator()
+    {
+        RuleFor(x => x.Note).MaximumLength(500);
+        RuleFor(x => x.RowVersion).NotEmpty();
+    }
+}
+
+internal sealed class GetQuotePricingHandler(IDocumentPricingStore store, ICurrentContext context) : IQueryHandler<GetQuotePricing, OrderPricingDto>
+{
+    public async Task<OrderPricingDto> Handle(GetQuotePricing request, CancellationToken cancellationToken) =>
+        DocumentPricingView.ForUser(await store.GetAsync(context.CompanyId, SalesDocumentType.SalesQuote, request.Id, cancellationToken).ConfigureAwait(false)
+            ?? throw Quotes.QuoteErrors.NotFound(), context);
+}
+
+internal sealed class JustifyQuotePriceHandler(IDocumentPricingStore store, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<JustifyQuotePrice, SalesDocumentSaved>
+{
+    public async Task<SalesDocumentSaved> Handle(JustifyQuotePrice request, CancellationToken cancellationToken)
+    {
+        var saved = await store.JustifyAsync(context.CompanyId, SalesDocumentType.SalesQuote, request.Id, request.ReasonId, request.Note, request.RowVersion,
+            context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Sales.Quote", request.Id, new { PriceReasonId = request.ReasonId, request.Note });
+        return saved;
+    }
+}
+
+/// <summary>Costul si marja se vad doar cu Sales.Price.ViewCost; fara drept, doar semnul exceptiei („marja sub minim”, V2 3.9).</summary>
+internal static class DocumentPricingView
+{
+    public static OrderPricingDto ForUser(OrderPricingDto pricing, ICurrentContext context)
+    {
+        if (context.HasPermission(SalesPermissions.PriceViewCost))
+        {
+            return pricing with { CanViewCost = true };
+        }
+
+        return pricing with
+        {
+            CanViewCost = false,
+            State = pricing.State with { PxMinMarginPct = null, ApprovedMarginPct = null },
+            Lines = [.. pricing.Lines.Select(l => l with { UnitCostRon = null, MarginPct = null })],
+            Exceptions = [.. pricing.Exceptions.Select(e => e.Kind is PriceExceptionKind.BelowMargin or PriceExceptionKind.BelowCost ? e with { Value = 0m, Limit = 0m } : e)],
+        };
     }
 }
 
@@ -119,7 +179,7 @@ internal sealed class JustifyOrderPriceHandler(IDocumentPricingStore store, ICur
 {
     public async Task<SalesDocumentSaved> Handle(JustifyOrderPrice request, CancellationToken cancellationToken)
     {
-        var saved = await store.JustifyAsync(context.CompanyId, request.Id, request.ReasonId, request.Note, request.RowVersion, context.UserId, cancellationToken)
+        var saved = await store.JustifyAsync(context.CompanyId, SalesDocumentType.SalesOrder, request.Id, request.ReasonId, request.Note, request.RowVersion, context.UserId, cancellationToken)
             .ConfigureAwait(false);
         audit.Describe("Sales.Order", request.Id, new { PriceReasonId = request.ReasonId, request.Note });
         return saved;

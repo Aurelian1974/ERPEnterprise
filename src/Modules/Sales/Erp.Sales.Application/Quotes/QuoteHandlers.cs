@@ -1,5 +1,6 @@
 using System.Globalization;
 using Erp.Core.Contracts;
+using Erp.Sales.Application.Orders;
 using Erp.Sales.Contracts;
 
 namespace Erp.Sales.Application.Quotes;
@@ -141,6 +142,61 @@ internal static class QuoteErrors
 
 // ---------- Handlere ----------
 
+/// <summary>
+/// Exceptiile de pret ale ofertei la trimitere (V2 3.9): blocarile opresc trimiterea (52113 marja, 52114 sub cost, pret lipsa); pretul sub cost se trimite
+/// la aprobare doar cu motiv; nivelul cerut se pastreaza doar daca exceptiile trec de ce s-a aprobat deja (o schimbare in favoarea firmei nu cere aprobare).
+/// </summary>
+internal static class QuotePriceGate
+{
+    public static void ThrowIfBlocked(IReadOnlyList<DocumentPriceExceptionDto> exceptions, bool belowCostNeedsReason, bool hasReason)
+    {
+        if (exceptions.Any(x => x.Kind == PriceExceptionKind.BelowCost && x.RequiredLevel == byte.MaxValue))
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_BELOW_COST", "Prețul unei linii este sub cost, iar politica de preț îl blochează.");
+        }
+
+        if (exceptions.Any(x => x.Kind == PriceExceptionKind.BelowMargin && x.RequiredLevel == byte.MaxValue))
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_BELOW_MARGIN", "Marja unei linii este sub minimul firmei, iar politica de preț o blochează.");
+        }
+
+        if (exceptions.Any(x => x.Kind == PriceExceptionKind.MissingPrice))
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_MISSING", "Prețul unei linii este sub prețul minim al listei.");
+        }
+
+        if (belowCostNeedsReason && !hasReason)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "SALES_PRICE_BELOW_COST", "Prețul sub cost se trimite la aprobare doar cu un motiv al excepției.");
+        }
+    }
+
+    /// <summary>Nivelul de aprobare cerut de exceptiile scrise, fata de pragurile deja aprobate ale ofertei (null = acoperit).</summary>
+    public static byte? Level(DocumentPricingWrite? pricing, DocumentPricingState? approved)
+    {
+        if (pricing is null || pricing.RequiredLevel == 0)
+        {
+            return null;
+        }
+
+        var open = pricing.Exceptions.Where(x => x.RequiredLevel is >= 1 and <= 3).ToList();
+        var manual = open.Where(x => x.Kind == PriceExceptionKind.ManualDiscountCap).Select(x => (decimal?)x.Value).Max();
+        var total = open.Where(x => x.Kind == PriceExceptionKind.TotalDiscountCap).Select(x => (decimal?)x.Value).Max();
+        var marginLines = open.Where(x => x.Kind == PriceExceptionKind.BelowMargin).Select(x => x.LineNo).ToHashSet();
+        var margin = marginLines.Count == 0 ? null
+            : (decimal?)marginLines.Select(n => pricing.Lines.FirstOrDefault(l => l.LineNo == n)?.MarginPct ?? -100m).Min();
+        var belowCost = open.Any(x => x.Kind == PriceExceptionKind.BelowCost);
+        var covered = (manual is null || (approved?.ApprovedManualPct is { } m && manual <= m))
+            && (total is null || (approved?.ApprovedTotalPct is { } t && total <= t))
+            && (margin is null || (approved?.ApprovedMarginPct is { } g && margin >= g))
+            && (!belowCost || approved?.ApprovedBelowCost == true);
+        return covered ? null : pricing.RequiredLevel;
+    }
+
+    public static Approvals.ApprovalNeed? Merge(Approvals.ApprovalNeed? need, byte? priceLevel) =>
+        priceLevel is { } level && level > (need?.Level ?? 0) ? new Approvals.ApprovalNeed(level, need?.ExtraDays ?? 0) : need;
+}
+
 internal sealed class SaveQuoteHandler(IQuoteStore store, QuoteBuilder builder, ITransactionTypeService transactions, ICurrentContext context, IAuditScope audit,
     TimeProvider time) : ICommandHandler<SaveQuote, SalesDocumentSaved>
 {
@@ -173,6 +229,7 @@ internal sealed class SaveQuoteHandler(IQuoteStore store, QuoteBuilder builder, 
 
         var build = await builder.BuildAsync(request, transactionTypeId, null, false, cancellationToken).ConfigureAwait(false);
         var (quoteId, rowVersion) = await store.SaveAsync(companyId, build.Quote, context.UserId, today, cancellationToken).ConfigureAwait(false);
+        rowVersion = await builder.WritePricingAsync(build, quoteId, cancellationToken).ConfigureAwait(false) ?? rowVersion;
         var q = build.Quote;
         audit.Describe("Sales.Quote", quoteId, new { q.PartnerId, q.CurrencyCode, q.Totals.NetAmount, q.Totals.MaxNetAmount, Lines = q.Lines.Count });
         return new SalesDocumentSaved(quoteId, rowVersion, build.Warnings);
@@ -190,7 +247,7 @@ internal sealed class DeleteQuoteHandler(IQuoteStore store, ICurrentContext cont
 }
 
 internal sealed class SubmitQuoteHandler(IQuoteStore store, INumberSeriesService numbers, QuoteSender sender, Approvals.ApprovalPlanner approvals,
-    ICurrentContext context, IAuditScope audit, TimeProvider time) : ICommandHandler<SubmitQuote, QuoteState>
+    ICurrentContext context, IAuditScope audit, TimeProvider time, IDocumentPricingStore? pricing = null) : ICommandHandler<SubmitQuote, QuoteState>
 {
     public async Task<QuoteState> Handle(SubmitQuote request, CancellationToken cancellationToken)
     {
@@ -208,8 +265,24 @@ internal sealed class SubmitQuoteHandler(IQuoteStore store, INumberSeriesService
         // Aprobarea pe valoare (V3 3.8): pe valoarea maxima a ofertei; fara nivel cerut, oferta e aprobata direct.
         var (need, _) = await approvals.PlanAsync(SalesDocumentType.SalesQuote, quote.Header.PartnerId, quote.Header.PaymentTermDays, quote.Header.MaxNetAmountRon,
             cancellationToken).ConfigureAwait(false);
+        // Exceptiile de pret (V2 3.9): blocarile opresc trimiterea; restul cer aprobarea de nivelul regulilor de pret, daca il depasesc pe cel al valorii.
+        byte? priceLevel = null;
+        if (quote.Header.Status == QuoteStatus.Draft && quote.Lines.Any(l => l.Kind == QuoteLineKind.Item && l.UnitPrice is null))
+        {
+            // Linia fara pret are mesajul ei (52226), inaintea exceptiei de pret pe care o produce motorul pentru aceeasi linie.
+            throw new ErpException(ErpErrorKind.Conflict, "SALES_LINE_PRICE_MISSING", "O linie nu are preț: scrieți-l sau adăugați-l în lista de prețuri.");
+        }
+
+        if (pricing is not null && await pricing.GetAsync(companyId, SalesDocumentType.SalesQuote, request.Id, cancellationToken).ConfigureAwait(false) is { } px)
+        {
+            priceLevel = px.State.PriceApprovalLevel;
+            QuotePriceGate.ThrowIfBlocked(px.Exceptions, priceLevel is not null && px.State.PxBelowCost && !px.State.ApprovedBelowCost,
+                px.State.PriceReasonId is not null);
+            need = QuotePriceGate.Merge(need, priceLevel);
+        }
+
         var state = await store.SubmitAsync(companyId, request.Id, number, request.RowVersion, need, context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Sales.Quote", request.Id, new { state.Number, Status = state.Status.ToString(), ApprovalLevel = need?.Level });
+        audit.Describe("Sales.Quote", request.Id, new { state.Number, Status = state.Status.ToString(), ApprovalLevel = need?.Level, PriceLevel = priceLevel });
 
         // Aprobata direct: cu QuoteSendOnApproval si adresa de email, pleaca la client.
         var send = (await store.LoadLineDataAsync(companyId, quote.Header.PartnerId, quote.Header.DocDate, [], cancellationToken).ConfigureAwait(false)).Settings.QuoteSendOnApproval;
@@ -233,7 +306,7 @@ internal sealed class SendQuoteHandler(QuoteSender sender, IAuditScope audit) : 
 }
 
 internal sealed class ReviseQuoteHandler(IQuoteStore store, QuoteBuilder builder, QuoteSender sender, QuoteReservations reservations,
-    Approvals.ApprovalPlanner approvals, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    Approvals.ApprovalPlanner approvals, ICurrentContext context, IAuditScope audit, TimeProvider time, IDocumentPricingStore? pricing = null)
     : ICommandHandler<ReviseQuote, QuoteState>
 {
     public async Task<QuoteState> Handle(ReviseQuote request, CancellationToken cancellationToken)
@@ -260,7 +333,23 @@ internal sealed class ReviseQuoteHandler(IQuoteStore store, QuoteBuilder builder
             need = null;
         }
 
+        // Exceptiile de pret ale reviziei (V2 3.9): fata de pragurile aprobate ale ofertei; peste ele oferta asteapta aprobarea, nu se retrimite.
+        byte? priceLevel = null;
+        if (pricing is not null && build.Pricing is { } written)
+        {
+            var px = await pricing.GetAsync(companyId, SalesDocumentType.SalesQuote, request.Id, cancellationToken).ConfigureAwait(false);
+            priceLevel = QuotePriceGate.Level(written, px?.State);
+            QuotePriceGate.ThrowIfBlocked(written.Exceptions, priceLevel is not null && written.Exceptions.Any(x => x.Kind == PriceExceptionKind.BelowCost)
+                && px?.State.ApprovedBelowCost != true, px?.State.PriceReasonId is not null);
+            need = QuotePriceGate.Merge(need, priceLevel);
+        }
+
         var state = await store.ReviseAsync(companyId, request.Id, request.Reason.Trim(), build.Quote, need, context.UserId, today, cancellationToken).ConfigureAwait(false);
+        if (await builder.WritePricingAsync(build, request.Id, cancellationToken).ConfigureAwait(false) is { } version)
+        {
+            state = state with { RowVersion = version };
+        }
+
         var kept = build.Quote.Lines.Select(l => l.LineNo).ToHashSet();
         var removed = previous.Lines.Where(l => l.Kind == QuoteLineKind.Item && !kept.Contains(l.LineNo)).Select(l => l.Id).ToList();
         if (need is null)
@@ -272,7 +361,7 @@ internal sealed class ReviseQuoteHandler(IQuoteStore store, QuoteBuilder builder
             var pending = await store.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false) ?? throw QuoteErrors.NotFound();
             await reservations.SyncAsync(pending, removed, cancellationToken).ConfigureAwait(false);
         }
-        audit.Describe("Sales.Quote", request.Id, new { request.Reason, state.Revision, build.Quote.Totals.NetAmountRon, request.RecalculatePrices });
+        audit.Describe("Sales.Quote", request.Id, new { request.Reason, state.Revision, build.Quote.Totals.NetAmountRon, request.RecalculatePrices, PriceLevel = priceLevel });
         return state;
     }
 }

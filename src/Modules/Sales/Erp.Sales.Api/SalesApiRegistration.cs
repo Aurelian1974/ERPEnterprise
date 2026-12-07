@@ -333,6 +333,11 @@ public static class SalesApiRegistration
         sales.MapGet("/orders/{id:long}/lines/{lineId:long}/promise", (long id, long lineId, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetSalesOrderLinePromise(id, lineId), ct))
             .WithName("GetSalesOrderLinePromise").Produces<SalesOrderLinePromiseDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/quotes/{id:long}/pricing", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetQuotePricing(id), ct))
+            .WithName("GetQuotePricing").Produces<OrderPricingDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/quotes/{id:long}/price-justify", (long id, JustifyQuotePrice body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("JustifyQuotePrice").Saves<SalesDocumentSaved>();
         sales.MapGet("/orders/{id:long}/pricing", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetOrderPricing(id), ct))
             .WithName("GetOrderPricing").Produces<OrderPricingDto>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapPost("/orders/{id:long}/price-justify", (long id, JustifyOrderPrice body, ISender sender, CancellationToken ct) =>
