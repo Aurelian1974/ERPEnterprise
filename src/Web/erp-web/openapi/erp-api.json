@@ -77488,6 +77488,283 @@
         }
       }
     },
+    "/api/sales/reports/order-book": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesOrderBook",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderBookReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/delivered-not-invoiced": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesDeliveredNotInvoiced",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveredNotInvoicedReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/customer-abc": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesCustomerAbc",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAbcReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/customer-activity": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesCustomerActivity",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerActivityReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/price-history": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesCustomerPriceHistory",
+        "parameters": [
+          {
+            "name": "partnerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "itemVariantId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceHistoryReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/reports/promotions": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesPromotions",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionsReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/reports/trace": {
       "get": {
         "tags": [
@@ -79353,6 +79630,28 @@
       },
       "AdvanceStatus": {
         "type": "integer"
+      },
+      "AgeBucketRow": {
+        "required": [
+          "bucket",
+          "notes",
+          "netAmountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "notes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          }
+        }
       },
       "AgentKind": {
         "type": "integer"
@@ -91032,6 +91331,207 @@
           }
         }
       },
+      "CustomerAbcReport": {
+        "required": [
+          "from",
+          "to",
+          "classAPct",
+          "classBPct",
+          "showsMargin",
+          "rows",
+          "netAmountRon",
+          "classA",
+          "classB",
+          "classC"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "classAPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "classBPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "showsMargin": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerAbcRow"
+            }
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "classA": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "classB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "classC": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CustomerAbcRow": {
+        "required": [
+          "partnerId",
+          "partnerName",
+          "netAmountRon",
+          "marginRon",
+          "sharePct",
+          "cumulativePct",
+          "class"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "marginRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "sharePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "cumulativePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "class": {
+            "type": "string"
+          }
+        }
+      },
+      "CustomerActivityReport": {
+        "required": [
+          "from",
+          "to",
+          "inactiveCustomerDays",
+          "decliningCustomerPct",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "inactiveCustomerDays": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "decliningCustomerPct": {
+            "type": "number",
+            "format": "double"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerActivityRow"
+            }
+          }
+        }
+      },
+      "CustomerActivityRow": {
+        "required": [
+          "partnerId",
+          "partnerName",
+          "lastOrderDate",
+          "lastInvoiceDate",
+          "daysInactive",
+          "netAmountRon",
+          "prevNetAmountRon",
+          "changePct",
+          "isInactive",
+          "isDeclining"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "lastOrderDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "lastInvoiceDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "daysInactive": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "prevNetAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "changePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "isInactive": {
+            "type": "boolean"
+          },
+          "isDeclining": {
+            "type": "boolean"
+          }
+        }
+      },
       "CustomerIncomingLine": {
         "required": [
           "ourCode",
@@ -93789,6 +94289,42 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "DeliveredNotInvoicedReport": {
+        "required": [
+          "today",
+          "rows",
+          "buckets",
+          "netAmountRon",
+          "pastMonthNotes"
+        ],
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UninvoicedDeliveryDto"
+            }
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgeBucketRow"
+            }
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "pastMonthNotes": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -113303,6 +113839,110 @@
           }
         }
       },
+      "OrderBookReport": {
+        "required": [
+          "today",
+          "rows",
+          "openAmountRon",
+          "lateOrders",
+          "blockedOrders"
+        ],
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderBookRow"
+            }
+          },
+          "openAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "lateOrders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blockedOrders": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "OrderBookRow": {
+        "required": [
+          "orderId",
+          "number",
+          "docDate",
+          "partnerId",
+          "partnerName",
+          "agentName",
+          "openLines",
+          "openAmountRon",
+          "nextDate",
+          "isLate",
+          "creditHold",
+          "advanceHold"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "agentName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openLines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "nextDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isLate": {
+            "type": "boolean"
+          },
+          "creditHold": {
+            "type": "boolean"
+          },
+          "advanceHold": {
+            "type": "boolean"
+          }
+        }
+      },
       "OrderConfirmed": {
         "required": [
           "id",
@@ -118471,6 +119111,115 @@
           }
         }
       },
+      "PriceHistoryReport": {
+        "required": [
+          "partnerId",
+          "from",
+          "to",
+          "priceListId",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "priceListId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceHistoryRow"
+            }
+          }
+        }
+      },
+      "PriceHistoryRow": {
+        "required": [
+          "docDate",
+          "invoiceId",
+          "number",
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "qtyBase",
+          "currencyCode",
+          "unitPrice",
+          "netPriceRon",
+          "listPriceNow",
+          "diffPct"
+        ],
+        "type": "object",
+        "properties": {
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "qtyBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "netPriceRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "listPriceNow": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "diffPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "PriceLineInput": {
         "required": [
           "itemVariantId",
@@ -120193,6 +120942,99 @@
             "format": "date"
           },
           "qty": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PromotionRow": {
+        "required": [
+          "discountRuleId",
+          "code",
+          "name",
+          "isPromotion",
+          "documents",
+          "discountAmountRon",
+          "netAmountRon",
+          "marginRon",
+          "marginPct"
+        ],
+        "type": "object",
+        "properties": {
+          "discountRuleId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isPromotion": {
+            "type": "boolean"
+          },
+          "documents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "discountAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "marginRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "marginPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "PromotionsReport": {
+        "required": [
+          "from",
+          "to",
+          "showsMargin",
+          "rows",
+          "discountAmountRon",
+          "netAmountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "showsMargin": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromotionRow"
+            }
+          },
+          "discountAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "netAmountRon": {
             "type": "number",
             "format": "double"
           }
