@@ -1,5 +1,6 @@
 using Erp.Core.Contracts;
 using Erp.Purchasing.Application;
+using Erp.Purchasing.Application.Analysis;
 using Erp.Purchasing.Application.Behaviors;
 using Erp.Purchasing.Application.Buyers;
 using Erp.Purchasing.Application.Settings;
@@ -288,6 +289,61 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         Permissions.Remove(PurchasingPermissions.SettingsManage);
         Assert.Equal("CORE_FORBIDDEN", (await Refused(() => Send(Edit(current), companyId: company))).Code);
         Assert.Equal(2m, (await Send(new GetPurchaseSettings(), companyId: company)).ReceiptTolerancePct);   // citirea ramane liberă pentru utilizatorii autentificați
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A7-A3")]
+    public async Task The_performance_settings_and_the_evaluation_criteria_are_edited_with_checked_weights_and_criteria_deactivated_not_deleted()
+    {
+        var company = await NewCompany();
+        var current = await Send(new GetPerformanceSettings(), companyId: company);
+        Assert.Equal(((byte)40, (byte)30, (byte)15, (byte)10, (byte)5, 85m, 70m), (current.ScoreWeightDelivery, current.ScoreWeightQuality, current.ScoreWeightPrice,
+            current.ScoreWeightInvoicing, current.ScoreWeightResponsiveness, current.ClassAMin, current.ClassBMin));
+        SavePerformanceSettings Edit(PerformanceSettingsDto s, byte delivery, byte quality, decimal classB) => new(s.OtdEarlyDays, 1, s.CompleteTolerancePct, delivery, quality,
+            s.ScoreWeightPrice, s.ScoreWeightInvoicing, s.ScoreWeightResponsiveness, s.ClassAMin, classB, 3, s.LeadTimeProposalDays, s.EvaluationFrequencyMonths,
+            s.EvaluationMinSpendRon, s.AutoWeightPct, 1, s.SingleSourceSharePct, s.RowVersion);
+
+        // Ponderile care nu dau 100 și clasa B peste A sunt refuzate de validator și, direct, de procedură (53803).
+        var weights = await Assert.ThrowsAsync<ErpValidationException>(() => Send(Edit(current, 50, 30, 70m), companyId: company));
+        Assert.Contains("scoreWeightDelivery", weights.Errors.Keys);
+        await Assert.ThrowsAsync<ErpValidationException>(() => Send(Edit(current, 45, 25, 90m), companyId: company));
+        var direct = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Query<int>("""
+            EXEC purch.usp_PerformanceSettings_Save @CompanyId = @company, @OtdEarlyDays = 2, @OtdLateDays = 0, @CompleteTolerancePct = 2, @ScoreWeightDelivery = 50,
+                @ScoreWeightQuality = 30, @ScoreWeightPrice = 15, @ScoreWeightInvoicing = 10, @ScoreWeightResponsiveness = 5, @ClassAMin = 85, @ClassBMin = 70,
+                @MinDeliveriesForScore = 5, @LeadTimeProposalDays = 1, @EvaluationFrequencyMonths = 12, @EvaluationMinSpendRon = 10000, @AutoWeightPct = 80,
+                @BuyerDataScope = 0, @SingleSourceSharePct = 80, @RowVersion = @rowVersion, @UserId = 1;
+            """, new { company, rowVersion = current.RowVersion }));
+        Assert.Equal(53803, direct.Number);
+
+        // Salvarea valabilă intră în scor (usp_SupplierPerformance_Settings); versiunea veche e refuzată (53014).
+        await Send(Edit(current, 45, 25, 65m), companyId: company);
+        var saved = await Send(new GetPerformanceSettings(), companyId: company);
+        Assert.Equal(((byte)45, (byte)25, 65m, (short)3, (byte)1, (byte)1), (saved.ScoreWeightDelivery, saved.ScoreWeightQuality, saved.ClassBMin, saved.MinDeliveriesForScore,
+            saved.BuyerDataScope, saved.OtdLateDays));
+        Assert.Equal(65m, await Query<decimal>("SELECT ClassBMin FROM purch.PurchaseSettings WHERE CompanyId = @company", new { company }));
+        Assert.Equal("PURCH_CONCURRENCY_CONFLICT", (await Refused(() => Send(Edit(current, 40, 30, 70m), companyId: company))).Code);
+
+        // Criteriile: cele cinci livrate apar la prima deschidere; se adaugă unul, se redenumește altul, iar cel lipsă din listă se dezactivează, nu se șterge.
+        var criteria = await Send(new GetEvaluationCriteria(), companyId: company);
+        Assert.Equal(["CERTIFICATES", "COMMUNICATION", "COMMERCIAL", "FLEXIBILITY", "COMPLIANCE_DOCS"], criteria.Select(c => c.Code));
+        var kept = criteria.Where(c => c.Code != "FLEXIBILITY").Select(c => c.Code == "COMMERCIAL" ? c with { Name = "Prețuri și termene de plată" } : c).ToList();
+        var active = await Send(new SaveEvaluationCriteria([.. kept, new EvaluationCriterionDefDto(null, "esg", "Sustenabilitate", false, false, 6, true)]), companyId: company);
+        Assert.Equal(5, active);
+        var after = await Send(new GetEvaluationCriteria(), companyId: company);
+        Assert.Equal(6, after.Count);
+        Assert.False(after.Single(c => c.Code == "FLEXIBILITY").IsActive);
+        Assert.Equal(("Prețuri și termene de plată", false), (after.Single(c => c.Code == "COMMERCIAL").Name, after.Single(c => c.Code == "ESG").IsRequired));
+
+        // Un cod deja folosit (chiar de un criteriu inactiv) e refuzat (53811); validatorul cere cel puțin un criteriu activ.
+        Assert.Equal("PURCH_EVALUATION_CRITERION_DUPLICATE", (await Refused(() => Send(new SaveEvaluationCriteria([.. after.Where(c => c.IsActive),
+            new EvaluationCriterionDefDto(null, "FLEXIBILITY", "Altă flexibilitate", true, false, 7, true)]), companyId: company))).Code);
+        await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SaveEvaluationCriteria([.. after.Select(c => c with { IsActive = false })]), companyId: company));
+
+        // Fără dreptul de setări, citirea merge, salvarea nu.
+        Permissions.Remove(PurchasingPermissions.PerformanceSettings);
+        Assert.Equal("CORE_FORBIDDEN", (await Refused(() => Send(new SaveEvaluationCriteria(after), companyId: company))).Code);
+        Assert.Equal(6, (await Send(new GetEvaluationCriteria(), companyId: company)).Count);
+        Permissions.Add(PurchasingPermissions.PerformanceSettings);
     }
 
     [Fact]

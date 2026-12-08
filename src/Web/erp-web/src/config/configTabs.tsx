@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  ArrowLeftRight, ArrowRightLeft, BarChart3, BookOpen, Boxes, CalendarDays, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
+  ArrowLeftRight, ArrowRightLeft, Award, BarChart3, BookOpen, Boxes, CalendarDays, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
   ListTree, Receipt, Scale, ScanBarcode, ShoppingCart, Settings, Shapes, ShieldCheck, SlidersHorizontal, Store, Truck, Undo2, Upload, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 import type { CurrentUser } from '../api/session';
@@ -16,6 +16,7 @@ import type { TextKey } from '../i18n';
 import { PrecisionTab } from '../precision/PrecisionTab';
 import { StockCountTab, StockCustomersTab, StockGeneralTab, StockLotsTab, StockReasonsTab, StockReportsTab } from '../inventory/StockConfigTabs';
 import { ExchangeRatesTab } from '../rates/ExchangeRatesTab';
+import { PerformanceSettingsTab } from '../purchasing/PerformanceSettingsTab';
 import { PurchaseSettingsTab } from '../purchasing/PurchaseSettingsTab';
 import { DeliverySettingsTab } from '../sales/DeliverySettingsTab';
 import { DocumentSettingsTab } from '../sales/DocumentSettingsTab';
@@ -143,6 +144,9 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
   // Achizitii (02.04, A1 3.7): grupul apare doar cu modulul licentiat si Purch.Settings.Manage.
   { slug: 'achizitii-generale', family: 'purchasing', icon: ShoppingCart, label: 'config.tab.purchaseGeneral',
     allowed: (u) => u.modules.includes('Purchasing') && has(u, 'Purch.Settings.Manage'), render: (u) => <PurchaseSettingsTab user={u} /> },
+  // Performanța și evaluarea furnizorilor (A7 3.3, 3.6): citire cu Purch.Performance.View, modificare cu Purch.Performance.Settings.
+  { slug: 'achizitii-performanta', family: 'purchasing', icon: Award, label: 'config.tab.purchasePerformance',
+    allowed: (u) => u.modules.includes('Purchasing') && has(u, 'Purch.Performance.Settings', 'Purch.Performance.View'), render: (u) => <PerformanceSettingsTab user={u} /> },
 
   { slug: 'setari', family: 'system', icon: Settings, label: 'config.tab.settings', allowed: (u) => has(u, 'Core.Settings.Manage'), render: () => <SettingsTab /> },
   { slug: 'import', family: 'system', icon: Upload, label: 'config.tab.import', allowed: (u) => has(u, 'Core.Import.Run'), render: () => <ImportTab /> },

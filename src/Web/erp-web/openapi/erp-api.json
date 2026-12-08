@@ -56155,6 +56155,187 @@
         }
       }
     },
+    "/api/purchasing/performance-settings": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPerformanceSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerformanceSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SavePerformanceSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePerformanceSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/evaluation-criteria": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetEvaluationCriteria",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvaluationCriterionDefDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SaveEvaluationCriteria",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEvaluationCriteria"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/lead-time-proposals": {
       "get": {
         "tags": [
@@ -99630,6 +99811,51 @@
           }
         }
       },
+      "EvaluationCriterionDefDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "isRequired",
+          "hasExpiry",
+          "sortOrder",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "hasExpiry": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "usedCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
       "EvaluationCriterionDto": {
         "required": [
           "id",
@@ -118410,6 +118636,103 @@
           },
           "isFrozen": {
             "type": "boolean"
+          }
+        }
+      },
+      "PerformanceSettingsDto": {
+        "required": [
+          "otdEarlyDays",
+          "otdLateDays",
+          "completeTolerancePct",
+          "scoreWeightDelivery",
+          "scoreWeightQuality",
+          "scoreWeightPrice",
+          "scoreWeightInvoicing",
+          "scoreWeightResponsiveness",
+          "classAMin",
+          "classBMin",
+          "minDeliveriesForScore",
+          "leadTimeProposalDays",
+          "evaluationFrequencyMonths",
+          "evaluationMinSpendRon",
+          "autoWeightPct",
+          "buyerDataScope",
+          "singleSourceSharePct",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "otdEarlyDays": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "otdLateDays": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "completeTolerancePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "scoreWeightDelivery": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "scoreWeightQuality": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "scoreWeightPrice": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "scoreWeightInvoicing": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "scoreWeightResponsiveness": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "classAMin": {
+            "type": "number",
+            "format": "double"
+          },
+          "classBMin": {
+            "type": "number",
+            "format": "double"
+          },
+          "minDeliveriesForScore": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "leadTimeProposalDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "evaluationFrequencyMonths": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "evaluationMinSpendRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "autoWeightPct": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "buyerDataScope": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "singleSourceSharePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -140734,6 +141057,20 @@
           }
         }
       },
+      "SaveEvaluationCriteria": {
+        "required": [
+          "criteria"
+        ],
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationCriterionDefDto"
+            }
+          }
+        }
+      },
       "SaveExpenseReport": {
         "required": [
           "id",
@@ -144300,6 +144637,103 @@
               "null",
               "string"
             ],
+            "format": "byte"
+          }
+        }
+      },
+      "SavePerformanceSettings": {
+        "required": [
+          "otdEarlyDays",
+          "otdLateDays",
+          "completeTolerancePct",
+          "scoreWeightDelivery",
+          "scoreWeightQuality",
+          "scoreWeightPrice",
+          "scoreWeightInvoicing",
+          "scoreWeightResponsiveness",
+          "classAMin",
+          "classBMin",
+          "minDeliveriesForScore",
+          "leadTimeProposalDays",
+          "evaluationFrequencyMonths",
+          "evaluationMinSpendRon",
+          "autoWeightPct",
+          "buyerDataScope",
+          "singleSourceSharePct",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "otdEarlyDays": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "otdLateDays": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "completeTolerancePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "scoreWeightDelivery": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "scoreWeightQuality": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "scoreWeightPrice": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "scoreWeightInvoicing": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "scoreWeightResponsiveness": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "classAMin": {
+            "type": "number",
+            "format": "double"
+          },
+          "classBMin": {
+            "type": "number",
+            "format": "double"
+          },
+          "minDeliveriesForScore": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "leadTimeProposalDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "evaluationFrequencyMonths": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "evaluationMinSpendRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "autoWeightPct": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "buyerDataScope": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "singleSourceSharePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowVersion": {
+            "type": "string",
             "format": "byte"
           }
         }

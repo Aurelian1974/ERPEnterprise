@@ -495,6 +495,7 @@ Vederi publicate pentru Raportare: `purch.vw_PurchaseFact`, `purch.vw_SupplierPe
 | 53808 | `PURCH_EXCEPTION_LOG_IMMUTABLE` | 409 | Încercare de modificare sau ștergere în jurnalul de excepții |
 | 53809 | `PURCH_TRACE_DEPTH_EXCEEDED` | 409 | Drum mai adânc de 12 niveluri (semn de buclă în legături) |
 | 53810 | `PURCH_REPORT_SCOPE_DENIED` | 403 | Raport cerut pe un furnizor din afara vizibilității achizitorului |
+| 53811 | `PURCH_EVALUATION_CRITERION_DUPLICATE` | 409 | Criteriu de evaluare cu un cod deja folosit în firmă (și de un criteriu inactiv) |
 
 ## 8. Permisiuni și roluri
 
@@ -693,7 +694,11 @@ Implementat ca pasul A7.3 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
    - Media criteriilor 1–5 adusă la 0–100 ca (media − 1) / 4 × 100. Așa, media 3,8 dă 70,0, ca în exemplul `EVF 0012`; secțiunea 3.3 spunea doar „adusă la 0–100”.
    - Scorul final = calculat × `AutoWeightPct` + manual × restul. Cu „date insuficiente” contează doar scorul manual.
    - Decizia propusă vine din clasă; o altă decizie cere motiv (`53804`).
-4. **Abateri**: trimiterea evaluării către furnizor ca PDF și editarea listei de criterii (`SaveEvaluationCriteria`) rămân pentru A7.4 sau mai târziu.
+4. **Abateri**: trimiterea evaluării către furnizor ca PDF rămâne pentru A7.4 sau mai târziu. ~~Editarea listei de criterii (`SaveEvaluationCriteria`)~~: făcută din 08.12.2026, vezi mai jos.
+5. **Setările și criteriile în interfață** (din 08.12.2026): Configurare › „Achiziții · Performanță și evaluare” (citire cu `Purch.Performance.View`, modificare cu `Purch.Performance.Settings`).
+   - `GetPerformanceSettings` și `SavePerformanceSettings` (`purch.usp_PerformanceSettings_Get/Save`): toate setările 3.6, pe rândul `PurchaseSettings`, cu versiunea comună cu setările generale și ale recepției. Ponderile care nu dau 100 sau clasa B peste A: `53803`; celelalte intervale: `53008`; versiunea veche: `53014`.
+   - `GetEvaluationCriteria` și `SaveEvaluationCriteria` (`purch.usp_EvaluationCriterionDef_List/Save`, `_Ensure` creează cele cinci criterii livrate la prima deschidere, ca și la prima evaluare). Lista se salvează întreagă: criteriul lipsă se dezactivează, nu se șterge; codul unui criteriu existent nu se schimbă; codul repetat dă `53811`. Evaluările deja create își păstrează criteriile, cele noi le iau pe cele active.
+
 5. **Teste**: `SupplierEvaluationIntegrationTests` (A7-A5: 81,6 → 79,3, decizia propusă „Aprobat condiționat”, `53805`, `53804`, `53807`, `53802`; „Neaprobat” blochează furnizorul și comanda nouă e refuzată).
 
 ## Nota de implementare A7.4 (03.12.2026)

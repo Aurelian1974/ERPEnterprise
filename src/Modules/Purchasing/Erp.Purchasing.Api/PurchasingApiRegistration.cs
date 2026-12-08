@@ -369,6 +369,16 @@ public static class PurchasingApiRegistration
         purchasing.MapGet("/performance/{partnerId:int}", (int partnerId, DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetSupplierPerformance(partnerId, from, to), ct))
             .WithName("GetSupplierPerformance").Produces<SupplierPerformanceDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/performance-settings", (ISender sender, CancellationToken ct) => sender.Send(new GetPerformanceSettings(), ct))
+            .WithName("GetPerformanceSettings").Produces<PerformanceSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPut("/performance-settings", (SavePerformanceSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SavePerformanceSettings").Produces<byte[]>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapGet("/evaluation-criteria", (ISender sender, CancellationToken ct) => sender.Send(new GetEvaluationCriteria(), ct))
+            .WithName("GetEvaluationCriteria").Produces<IReadOnlyList<EvaluationCriterionDefDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPut("/evaluation-criteria", (SaveEvaluationCriteria body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveEvaluationCriteria").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapGet("/lead-time-proposals", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new ListLeadTimeProposals(status ?? 1), ct))
             .WithName("ListLeadTimeProposals").Produces<IReadOnlyList<LeadTimeProposalDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPost("/lead-time-proposals/{id:long}/decide", (long id, DecideLeadTimeProposal body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))

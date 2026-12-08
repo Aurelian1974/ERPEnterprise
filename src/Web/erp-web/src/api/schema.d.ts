@@ -10853,6 +10853,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/performance-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPerformanceSettings"];
+        put: operations["SavePerformanceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/evaluation-criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetEvaluationCriteria"];
+        put: operations["SaveEvaluationCriteria"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/lead-time-proposals": {
         parameters: {
             query?: never;
@@ -21345,6 +21377,22 @@ export interface components {
             campaignId: number;
             evaluationIds: number[];
         };
+        EvaluationCriterionDefDto: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            isRequired: boolean;
+            hasExpiry: boolean;
+            /** Format: int16 */
+            sortOrder: number;
+            isActive: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            usedCount: number;
+        };
         EvaluationCriterionDto: {
             /** Format: int64 */
             id: number;
@@ -26340,6 +26388,44 @@ export interface components {
             score: null | number;
             class: components["schemas"]["SupplierClass"];
             isFrozen: boolean;
+        };
+        PerformanceSettingsDto: {
+            /** Format: uint8 */
+            otdEarlyDays: number;
+            /** Format: uint8 */
+            otdLateDays: number;
+            /** Format: double */
+            completeTolerancePct: number;
+            /** Format: uint8 */
+            scoreWeightDelivery: number;
+            /** Format: uint8 */
+            scoreWeightQuality: number;
+            /** Format: uint8 */
+            scoreWeightPrice: number;
+            /** Format: uint8 */
+            scoreWeightInvoicing: number;
+            /** Format: uint8 */
+            scoreWeightResponsiveness: number;
+            /** Format: double */
+            classAMin: number;
+            /** Format: double */
+            classBMin: number;
+            /** Format: int16 */
+            minDeliveriesForScore: number;
+            /** Format: double */
+            leadTimeProposalDays: number;
+            /** Format: uint8 */
+            evaluationFrequencyMonths: number;
+            /** Format: double */
+            evaluationMinSpendRon: number;
+            /** Format: uint8 */
+            autoWeightPct: number;
+            /** Format: uint8 */
+            buyerDataScope: number;
+            /** Format: double */
+            singleSourceSharePct: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         PerformanceSums: {
             /** Format: int32 */
@@ -32613,6 +32699,9 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveEvaluationCriteria: {
+            criteria: components["schemas"]["EvaluationCriterionDefDto"][];
+        };
         SaveExpenseReport: {
             /** Format: int32 */
             id: null | number;
@@ -33511,6 +33600,44 @@ export interface components {
             lines: components["schemas"]["PaymentScheduleLineDto"][];
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SavePerformanceSettings: {
+            /** Format: uint8 */
+            otdEarlyDays: number;
+            /** Format: uint8 */
+            otdLateDays: number;
+            /** Format: double */
+            completeTolerancePct: number;
+            /** Format: uint8 */
+            scoreWeightDelivery: number;
+            /** Format: uint8 */
+            scoreWeightQuality: number;
+            /** Format: uint8 */
+            scoreWeightPrice: number;
+            /** Format: uint8 */
+            scoreWeightInvoicing: number;
+            /** Format: uint8 */
+            scoreWeightResponsiveness: number;
+            /** Format: double */
+            classAMin: number;
+            /** Format: double */
+            classBMin: number;
+            /** Format: int16 */
+            minDeliveriesForScore: number;
+            /** Format: double */
+            leadTimeProposalDays: number;
+            /** Format: uint8 */
+            evaluationFrequencyMonths: number;
+            /** Format: double */
+            evaluationMinSpendRon: number;
+            /** Format: uint8 */
+            autoWeightPct: number;
+            /** Format: uint8 */
+            buyerDataScope: number;
+            /** Format: double */
+            singleSourceSharePct: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         SavePostingDefaults: {
             /** Format: int32 */
@@ -81082,6 +81209,166 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPerformanceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerformanceSettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SavePerformanceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePerformanceSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetEvaluationCriteria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationCriterionDefDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveEvaluationCriteria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveEvaluationCriteria"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

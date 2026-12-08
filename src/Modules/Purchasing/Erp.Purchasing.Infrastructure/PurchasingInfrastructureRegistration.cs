@@ -110,6 +110,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<ILinkableDocumentSource, Needs.PurchaseNeedLinkSource>();
         services.AddScoped<Analysis.PurchaseTraceStore>();
         services.AddScoped<Application.Analysis.ISupplierPerformanceStore, Analysis.SupplierPerformanceStore>();
+        services.AddScoped<Application.Analysis.IPerformanceSettingsStore, Analysis.PerformanceSettingsStore>();
         services.AddScoped<Application.Analysis.BuyerVisibility>();
         services.AddScoped<Application.Analysis.ISupplierEvaluationStore, Analysis.SupplierEvaluationStore>();
         services.AddScoped<Application.Analysis.EvaluationIndicatorSource>();
@@ -184,6 +185,7 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53802] = (ErpErrorKind.Conflict, "PURCH_EVALUATION_DUPLICATE"),
         [53807] = (ErpErrorKind.Conflict, "PURCH_EVALUATION_NOT_EDITABLE"),
         [53808] = (ErpErrorKind.Conflict, "PURCH_EXCEPTION_LOG_IMMUTABLE"),
+        [53811] = (ErpErrorKind.Conflict, "PURCH_EVALUATION_CRITERION_DUPLICATE"),
         [53106] = (ErpErrorKind.Validation, "PURCH_APPROVAL_RULE_INVALID"),
         [53201] = (ErpErrorKind.Conflict, "PURCH_ORDER_NOT_EDITABLE"),
         [53202] = (ErpErrorKind.Validation, "PURCH_ORDER_LINE_NO_VARIANT"),

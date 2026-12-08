@@ -21,13 +21,7 @@ BEGIN
                AND PeriodTo = @PeriodTo AND [Status] IN (1, 2, 3))
         THROW 53802, N'Furnizorul are deja o evaluare activă pe această perioadă.', 1;
 
-    IF NOT EXISTS (SELECT 1 FROM purch.EvaluationCriterionDef WHERE CompanyId = @CompanyId)
-        INSERT INTO purch.EvaluationCriterionDef (CompanyId, Code, Name, IsRequired, HasExpiry, SortOrder) VALUES
-            (@CompanyId, 'CERTIFICATES', N'Certificări valabile (ISO 9001, siguranța alimentară etc.)', 1, 1, 1),
-            (@CompanyId, 'COMMUNICATION', N'Comunicare și suport', 1, 0, 2),
-            (@CompanyId, 'COMMERCIAL', N'Condiții comerciale', 1, 0, 3),
-            (@CompanyId, 'FLEXIBILITY', N'Flexibilitate', 1, 0, 4),
-            (@CompanyId, 'COMPLIANCE_DOCS', N'Documente de conformitate', 1, 0, 5);
+    EXEC purch.usp_EvaluationCriterionDef_Ensure @CompanyId = @CompanyId;
 
     INSERT INTO purch.SupplierEvaluation (CompanyId, CampaignId, PartnerId, BuyerUserId, PeriodFrom, PeriodTo, Deliveries, OtdPct, InFullPct, OtifPct, QualityIssuePct,
         PriceDeviationPct, InvoiceMatchPct, RfqResponsePct, ActualLeadTimeDays, SpendRon, CalculatedScore, CalculatedClass, CreatedBy)
