@@ -11,8 +11,9 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseOrder_Save
     @Incoterm             char(3) = NULL,
     @IncotermPlace        nvarchar(100) = NULL,
     @TransportModeCode    char(1) = NULL,
-    @DeliveryWarehouseId  int,
+    @DeliveryWarehouseId  int = NULL,
     @RequestedDate        date,
+    @DeliveryDate         date,
     @SupplierEmail        nvarchar(200) = NULL,
     @Language             char(2) = 'ro',
     @NoteToSupplier       nvarchar(1000) = NULL,
@@ -34,7 +35,8 @@ BEGIN
     -- sau centru de cost inexistente: 53015; partener fara rol de furnizor: 53002; furnizor blocat: 53010; linie fara varianta: 53202; UM in afara setului
     -- articolului: 53005; pret manual peste cel propus, peste toleranta, fara motiv: 53204; suma livrarilor diferita de cantitatea liniei: 53207;
     -- furnizor, moneda sau gestiune schimbate dupa aprobare: 53210; tranzactie lipsa: 53009; date nevalide: 53016; comanda lipseste: 53017; versiune
-    -- diferita: 53014. Gestiunea (53212) o verifica handlerul prin Stocuri.
+    -- diferita: 53014. Gestiunea e optionala (NIR-urile o aleg); data ei (53212) o verifica handlerul prin Stocuri. Data de livrare = data comenzii +
+    -- termenul de livrare al furnizorului, calculata de handler.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -48,7 +50,7 @@ BEGIN
     SET @NoteToSupplier = NULLIF(LTRIM(RTRIM(@NoteToSupplier)), N'');
     SET @InternalNote = NULLIF(LTRIM(RTRIM(@InternalNote)), N'');
 
-    IF @RequestedDate < @DocDate OR @AdvancePct NOT BETWEEN 0 AND 100 OR @PaymentTermDays < 0 OR @Language NOT IN ('ro', 'en')
+    IF @RequestedDate < @DocDate OR @DeliveryDate < @DocDate OR @AdvancePct NOT BETWEEN 0 AND 100 OR @PaymentTermDays < 0 OR @Language NOT IN ('ro', 'en')
         THROW 53016, N'Data cerută, termenul de plată, avansul sau limba comenzii nu sunt valide.', 1;
 
     DECLARE @IsSupplier bit = (SELECT IsSupplier FROM core.Partner WHERE Id = @PartnerId AND IsActive = 1);
@@ -121,10 +123,10 @@ BEGIN
             THROW 53009, N'Nu există o tranzacție activă pentru comanda la furnizor.', 1;
 
         INSERT INTO purch.PurchaseOrder (CompanyId, DocDate, TransactionTypeId, PartnerId, BuyerUserId, CurrencyCode, PaymentTermDays, AdvancePct, Incoterm, IncotermPlace,
-            TransportModeCode, DeliveryWarehouseId, RequestedDate, SupplierEmail, [Language], NoteToSupplier, InternalNote, [Status], ConfirmationRequired,
+            TransportModeCode, DeliveryWarehouseId, RequestedDate, DeliveryDate, SupplierEmail, [Language], NoteToSupplier, InternalNote, [Status], ConfirmationRequired,
             NetAmount, VatAmount, TotalAmount, NetAmountRon, CreatedBy)
         VALUES (@CompanyId, @DocDate, @TransactionTypeId, @PartnerId, @BuyerUserId, @CurrencyCode, @PaymentTermDays, @AdvancePct, @Incoterm, @IncotermPlace,
-            @TransportModeCode, @DeliveryWarehouseId, @RequestedDate, @SupplierEmail, @Language, @NoteToSupplier, @InternalNote, 1, @ConfirmationRequired,
+            @TransportModeCode, @DeliveryWarehouseId, @RequestedDate, @DeliveryDate, @SupplierEmail, @Language, @NoteToSupplier, @InternalNote, 1, @ConfirmationRequired,
             @NetAmount, @VatAmount, @TotalAmount, @NetAmountRon, @ActorId);
         SET @Id = SCOPE_IDENTITY();
         EXEC core.usp_DocumentStatusLog_Write @CompanyId = @CompanyId, @Module = 'purch', @DocumentType = 'Purchasing.PurchaseOrder', @DocumentId = @Id,
@@ -139,13 +141,13 @@ BEGIN
             THROW 53017, N'Comanda nu există.', 1;
         IF @Status NOT IN (1, 5)
             THROW 53201, N'Comanda nu se mai poate modifica în starea ei actuală.', 1;
-        IF @Status = 5 AND (@PartnerId <> @OldPartner OR @CurrencyCode <> @OldCurrency OR @DeliveryWarehouseId <> @OldWarehouse)
+        IF @Status = 5 AND (@PartnerId <> @OldPartner OR @CurrencyCode <> @OldCurrency OR ISNULL(@DeliveryWarehouseId, 0) <> ISNULL(@OldWarehouse, 0))
             THROW 53210, N'Furnizorul, moneda și gestiunea nu se schimbă după aprobare; anulați comanda și faceți una nouă.', 1;
 
         UPDATE purch.PurchaseOrder
         SET DocDate = @DocDate, PartnerId = @PartnerId, BuyerUserId = @BuyerUserId, CurrencyCode = @CurrencyCode, PaymentTermDays = @PaymentTermDays,
             AdvancePct = @AdvancePct, Incoterm = @Incoterm, IncotermPlace = @IncotermPlace, TransportModeCode = @TransportModeCode,
-            DeliveryWarehouseId = @DeliveryWarehouseId, RequestedDate = @RequestedDate, SupplierEmail = @SupplierEmail, [Language] = @Language,
+            DeliveryWarehouseId = @DeliveryWarehouseId, RequestedDate = @RequestedDate, DeliveryDate = @DeliveryDate, SupplierEmail = @SupplierEmail, [Language] = @Language,
             NoteToSupplier = @NoteToSupplier, InternalNote = @InternalNote, ConfirmationRequired = @ConfirmationRequired, NetAmount = @NetAmount,
             VatAmount = @VatAmount, TotalAmount = @TotalAmount, NetAmountRon = @NetAmountRon,
             [Status] = 1, RequiredLevel = 0, CurrentLevel = 0, ApprovedNetAmountRon = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId

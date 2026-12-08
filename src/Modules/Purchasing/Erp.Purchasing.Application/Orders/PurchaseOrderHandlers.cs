@@ -62,6 +62,35 @@ internal sealed class GetPurchaseOrderHandler(IPurchaseOrderStore store, ICurren
         await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
 }
 
+internal sealed class GetPurchaseOrderPdfHandler(IPurchaseOrderStore store, IPurchaseOrderPrinter printer, ICompanyDirectory companies, IWarehouseLookup warehouses,
+    ICurrentContext context) : IQueryHandler<GetPurchaseOrderPdf, PurchaseOrderPdf>
+{
+    public async Task<PurchaseOrderPdf> Handle(GetPurchaseOrderPdf request, CancellationToken cancellationToken)
+    {
+        var detail = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
+        var h = detail.Header;
+        var company = await companies.GetAtAsync(context.CompanyId, h.DocDate, cancellationToken).ConfigureAwait(false);
+        var warehouse = h.DeliveryWarehouseId is int warehouseId ? await warehouses.GetAsync(warehouseId, cancellationToken).ConfigureAwait(false) : null;
+        var name = h.Number is null ? $"Comanda ciorna {h.Id.ToString(CultureInfo.InvariantCulture)}" : $"Comanda {h.Number.Replace('/', '-')}";
+        return new PurchaseOrderPdf($"{name}.pdf", printer.Print(detail, company, warehouse?.Name));
+    }
+}
+
+internal sealed class ProposeOrderPricesHandler(ISupplierPriceProvider provider, ICurrentContext context) : IQueryHandler<ProposeOrderPrices, IReadOnlyList<ProposedPrice?>>
+{
+    public async Task<IReadOnlyList<ProposedPrice?>> Handle(ProposeOrderPrices request, CancellationToken cancellationToken)
+    {
+        if (request.Lines.Count == 0)
+        {
+            return [];
+        }
+
+        var proposed = await provider.ProposeAsync(context.CompanyId, request.PartnerId, request.Date, request.CurrencyCode.ToUpperInvariant(),
+            [.. request.Lines.Select(l => (l.ItemVariantId, l.UomId, l.Qty))], cancellationToken).ConfigureAwait(false);
+        return [.. request.Lines.Select((_, i) => proposed.TryGetValue(i, out var p) ? p : null)];
+    }
+}
+
 internal sealed class GetPendingApprovalsHandler(IPurchaseOrderStore store, ICurrentContext context) : IQueryHandler<GetPendingApprovals, IReadOnlyList<PendingApprovalDto>>
 {
     public Task<IReadOnlyList<PendingApprovalDto>> Handle(GetPendingApprovals request, CancellationToken cancellationToken) =>
@@ -206,7 +235,7 @@ public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTerm
         var byEmail = !string.IsNullOrWhiteSpace(recipient);
 
         var company = await companies.GetAtAsync(companyId, h.DocDate, ct).ConfigureAwait(false);
-        var warehouse = await warehouses.GetAsync(h.DeliveryWarehouseId, ct).ConfigureAwait(false);
+        var warehouse = h.DeliveryWarehouseId is int warehouseId ? await warehouses.GetAsync(warehouseId, ct).ConfigureAwait(false) : null;
         var number = h.Number ?? sent.Number;
         using (var pdf = new MemoryStream(printer.Print(detail, company, warehouse?.Name), writable: false))
         {
@@ -248,7 +277,7 @@ public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTerm
         var byEmail = !string.IsNullOrWhiteSpace(recipient);
 
         var company = await companies.GetAtAsync(companyId, h.DocDate, ct).ConfigureAwait(false);
-        var warehouse = await warehouses.GetAsync(h.DeliveryWarehouseId, ct).ConfigureAwait(false);
+        var warehouse = h.DeliveryWarehouseId is int warehouseId ? await warehouses.GetAsync(warehouseId, ct).ConfigureAwait(false) : null;
         var number = h.Number ?? string.Empty;
         using (var pdf = new MemoryStream(printer.Print(detail, company, warehouse?.Name), writable: false))
         {

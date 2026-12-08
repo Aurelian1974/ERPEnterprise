@@ -3,9 +3,11 @@ import { useOutletContext } from 'react-router';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { PageHelp } from '../components/PageHelp';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { problemText } from '../purchasing/purchasingApi';
+import { CnCodePicker } from './CnCodePicker';
 import { previewFamilyCn, useFamilyActions, useItemFamilies, type ItemFamily } from './familyApi';
 import { useAttributeDefinitions, useFamilyDetail, useValueList, type AttributeDefinition, type FamilyDetail } from './modelApi';
 
@@ -32,7 +34,10 @@ export function ItemFamiliesPage() {
 
   return (
     <div className="item-families">
-      <h1>{t('item.family.title')}</h1>
+      <div className="page-title-row">
+        <h1>{t('item.family.title')}</h1>
+        <PageHelp chapter="familii-articole" />
+      </div>
       <p className="muted">{t('item.family.note')}</p>
       {canManage && editing === undefined && <button type="button" className="btn primary" onClick={() => setEditing('new')}>{t('item.family.add')}</button>}
       <table className="partner-list" aria-busy={families.isFetching}>
@@ -129,8 +134,8 @@ function FamilyForm({ family, attributes, onClose }: { readonly family: FamilyDe
       <div className="grid g3">
         <label className="field"><span className="label">{t('item.family.code')}</span><input className="cell-input" value={code} maxLength={30} onChange={(e) => setCode(e.target.value)} /></label>
         <label className="field"><span className="label">{t('item.family.name')}</span><input className="cell-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field"><span className="label">{t('item.family.cn')}</span>
-          <input className="cell-input" value={cn} maxLength={10} aria-invalid={!isCn(normalizedCn)} onChange={(e) => { setCn(e.target.value); setPreview(undefined); }} placeholder="2201 10 11" /></label>
+        <div className="field"><span className="label">{t('item.family.cn')}</span>
+          <CnCodePicker value={normalizedCn === '' ? null : normalizedCn} onChange={(code) => { setCn(code ?? ''); setPreview(undefined); }} /></div>
         <label className="check"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{t('common.active')}</label>
       </div>
 

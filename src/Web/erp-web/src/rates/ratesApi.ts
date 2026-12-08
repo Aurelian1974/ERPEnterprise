@@ -34,7 +34,8 @@ export function useCurrencies() {
 /** Monedele de ales pe un cont bancar: cele active, plus cea curenta a contului (chiar daca s-a dezactivat intre timp). */
 export function currencyOptions(currencies: readonly Currency[] | undefined, current: string): { value: string; text: string }[] {
   const list = (currencies ?? []).filter((c) => c.isActive || c.code === current).map((c) => ({ value: c.code, text: `${c.code} · ${c.name}` }));
-  return list.some((o) => o.value === current) ? list : [{ value: current, text: current }, ...list];
+  // O moneda curenta inactiva ramane in lista; valoarea goala („moneda implicita”) are optiunea ei in formular, nu un rand gol aici.
+  return current === '' || list.some((o) => o.value === current) ? list : [{ value: current, text: current }, ...list];
 }
 
 export const ratesApi = {

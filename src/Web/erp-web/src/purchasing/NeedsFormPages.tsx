@@ -241,7 +241,7 @@ export function NewRfqPage() {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const currencies = useCurrencies();
-  const [initialHeader] = useState<RfqHeader>(() => ({ responseDueAt: '', deliveryWarehouseId: null, deliveryDate: '', currencyCode: '', incoterm: '', message: '' }));
+  const [initialHeader] = useState<RfqHeader>(() => ({ responseDueAt: '', deliveryWarehouseId: null, deliveryDate: '', currencyCode: 'RON', incoterm: '', message: '' }));
   const [header, setHeader] = useState(initialHeader);
   const [lines, setLines] = useState<readonly FormLine[]>(() => [emptyFormLine()]);
   const [suppliers, setSuppliers] = useState<readonly RfqSupplier[]>([]);
@@ -277,7 +277,6 @@ export function NewRfqPage() {
           </label>
           <label>{t('purch.order.edit.currency')}
             <select className="cell-input" value={header.currencyCode} onChange={(e) => set({ currencyCode: e.target.value })}>
-              <option value="">{t('purch.order.edit.currencyDefault')}</option>
               {currencyOptions(currencies.data, header.currencyCode).map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
             </select>
           </label>

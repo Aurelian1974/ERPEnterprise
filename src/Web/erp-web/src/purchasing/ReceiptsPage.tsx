@@ -7,6 +7,7 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
+import { WarehouseSelect } from '../inventory/LotPickers';
 import { isoToRo } from '../partners/partnerModel';
 import { GenerationWizard, type GenerationPickInput } from '../transactions/GenerationWizard';
 import { OrderView, moneyText, pctText, useOrders } from './ordersApi';
@@ -216,6 +217,8 @@ function ReceiptWizard({ kind, onClose }: { readonly kind: Wizard; readonly onCl
   const { notify } = useNotifier();
   const [docNo, setDocNo] = useState('');
   const [docDate, setDocDate] = useState(today());
+  // Gestiunea in care intra marfa; goala = cea a comenzii sau a avizului. O comanda poate intra, pe NIR-uri diferite, in gestiuni diferite.
+  const [warehouseId, setWarehouseId] = useState<number | undefined>();
   const [error, setError] = useState<string | undefined>();
   const isNote = kind === 'note';
   const missingDoc = isNote && (docNo.trim() === '' || docDate === '');
@@ -226,12 +229,12 @@ function ReceiptWizard({ kind, onClose }: { readonly kind: Wizard; readonly onCl
     try {
       const body = picks.map((p) => ({ sourceDocumentType: p.sourceDocumentType, sourceDocumentId: p.sourceDocumentId, sourceLineId: p.sourceLineId, qty: p.qty, amount: p.amount, amountRon: p.amountRon }));
       if (isNote) {
-        const created = await receiptApi.generateNote(transaction.id, body, docNo.trim(), docDate);
+        const created = await receiptApi.generateNote(transaction.id, body, docNo.trim(), docDate, warehouseId ?? null);
         notify(t('purch.receipt.wizard.noteCreated'));
         await queryClient.invalidateQueries({ queryKey: receiptKeys.notes });
         void navigate(`/achizitii/receptii/avize/${created.id}`);
       } else {
-        const created = await receiptApi.generate(transaction.id, body, null);
+        const created = await receiptApi.generate(transaction.id, body, null, warehouseId ?? null);
         notify(t('purch.receipt.wizard.receiptCreated'));
         await queryClient.invalidateQueries({ queryKey: receiptKeys.all });
         void navigate(created[0] === undefined ? '/achizitii/receptii' : `/achizitii/receptii/${created[0].id}`);
@@ -243,16 +246,22 @@ function ReceiptWizard({ kind, onClose }: { readonly kind: Wizard; readonly onCl
 
   return (
     <section className="card">
-      {isNote && (
-        <div className="form-row">
-          <label className="stacked">{t('purch.receipt.wizard.docNo')}
-            <input className="cell-input" value={docNo} maxLength={50} onChange={(e) => setDocNo(e.target.value)} />
-          </label>
-          <label className="stacked">{t('purch.receipt.wizard.docDate')}
-            <DateInput value={docDate} onChange={setDocDate} />
-          </label>
-        </div>
-      )}
+      <div className="form-row">
+        <label className="stacked">{t('purch.receipt.wizard.warehouse')}
+          <WarehouseSelect allowAll={false} value={warehouseId} onChange={setWarehouseId} />
+          <span className="muted small">{t('purch.receipt.wizard.warehouseHint')}</span>
+        </label>
+        {isNote && (
+          <>
+            <label className="stacked">{t('purch.receipt.wizard.docNo')}
+              <input className="cell-input" value={docNo} maxLength={50} onChange={(e) => setDocNo(e.target.value)} />
+            </label>
+            <label className="stacked">{t('purch.receipt.wizard.docDate')}
+              <DateInput value={docDate} onChange={setDocDate} />
+            </label>
+          </>
+        )}
+      </div>
       <ErrorBanner message={error} />
       <GenerationWizard
         documentType={isNote ? 'Purchasing.SupplierDeliveryNote' : 'Purchasing.GoodsReceipt'}

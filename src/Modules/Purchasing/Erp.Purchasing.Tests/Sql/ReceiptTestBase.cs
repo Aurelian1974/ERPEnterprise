@@ -153,7 +153,7 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
     protected static OrderLineInput OrderLine(int variant, int uom, decimal qty, decimal price) => new(variant, uom, qty, price, null, null, null, null, null, null);
 
     /// <summary>O comandă trimisă furnizorului: ciornă, aprobată de șeful de achiziții și trimisă (fără confirmare cerută ajunge „Confirmată”).</summary>
-    protected async Task<PurchaseOrderDetail> SentOrder(int supplier, int warehouse, params OrderLineInput[] lines)
+    protected async Task<PurchaseOrderDetail> SentOrder(int supplier, int? warehouse, params OrderLineInput[] lines)
     {
         var saved = await Send(new SavePurchaseOrder(null, supplier, Today, null, warehouse, null, null, null, null, null, null, null, null, null, null, null, null, lines, null),
             Database.BuyerId);

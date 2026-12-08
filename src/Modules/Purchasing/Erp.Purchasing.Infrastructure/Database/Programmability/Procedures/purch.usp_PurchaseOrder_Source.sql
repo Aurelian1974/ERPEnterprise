@@ -18,7 +18,7 @@ BEGIN
         FROM purch.PurchaseOrder AS o JOIN core.Partner AS p ON p.Id = o.PartnerId
         WHERE o.CompanyId = @CompanyId AND o.Number IS NOT NULL
           AND (@Statuses IS NULL OR o.[Status] IN (SELECT TRY_CAST([value] AS tinyint) FROM OPENJSON(@Statuses)))
-          AND (@PartnerId IS NULL OR o.PartnerId = @PartnerId) AND (@WarehouseId IS NULL OR o.DeliveryWarehouseId = @WarehouseId)
+          AND (@PartnerId IS NULL OR o.PartnerId = @PartnerId) AND (@WarehouseId IS NULL OR o.DeliveryWarehouseId IS NULL OR o.DeliveryWarehouseId = @WarehouseId)
           AND (@CurrencyCode IS NULL OR o.CurrencyCode = @CurrencyCode)
           AND EXISTS (SELECT 1 FROM purch.PurchaseOrderLine AS l WHERE l.OrderId = o.Id AND l.IsClosed = 0)
         ORDER BY o.DocDate DESC, o.Id DESC;

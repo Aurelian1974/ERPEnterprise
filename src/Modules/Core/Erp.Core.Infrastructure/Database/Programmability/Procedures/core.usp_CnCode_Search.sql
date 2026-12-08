@@ -6,7 +6,8 @@ CREATE OR ALTER PROCEDURE core.usp_CnCode_Search
 AS
 BEGIN
     -- Nomenclatorul NC8 (02.04 A6 3.6): fara cautare, copiii unui rand (sau sectiunile, fara parinte), pentru arbore; cu cautare,
-    -- codurile care incep cu cifrele date (spatiile ignorate) sau descrierile care contin textul. Doar randurile in vigoare.
+    -- codurile care incep cu cifrele date (spatiile ignorate) sau descrierile care contin textul, fara majuscule si diacritice (NameSearch,
+    -- SQL-25). Doar randurile in vigoare.
     SET NOCOUNT ON;
 
     DECLARE @Digits varchar(16) = REPLACE(@Query, ' ', '');
@@ -19,7 +20,7 @@ BEGIN
       AND (
             (@Query IS NULL AND ((@ParentKey IS NULL AND c.ParentKey IS NULL) OR c.ParentKey = @ParentKey))
          OR (@Query IS NOT NULL AND @Digits NOT LIKE '%[^0-9]%' AND c.Code LIKE @Digits + '%')
-         OR (@Query IS NOT NULL AND @Digits LIKE '%[^0-9]%' AND c.NameRo LIKE N'%' + @Query + N'%')
+         OR (@Query IS NOT NULL AND @Digits LIKE '%[^0-9]%' AND c.NameSearch LIKE N'%' + @Query + N'%')
           )
     ORDER BY c.SortOrder;
 END;

@@ -12,6 +12,7 @@ import { currencyOptions, useCurrencies } from '../rates/ratesApi';
 import {
   DocKind, emptyManualLine, manualHasErrors, newManualHeader, toSaveManualNote, toSaveManualReceipt, validateManual, type ManualHeader, type ManualLine,
 } from './manualDocs';
+import { useOrderSupplierTerms } from './ordersApi';
 import { problemText } from './purchasingApi';
 import { receiptApi, receiptKeys } from './receiptsApi';
 import { UomSelect } from './UomSelect';
@@ -50,6 +51,9 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
   const { markClean } = useUnsavedChanges(signature(header, lines) !== signature(initial, [emptyManualLine()]));
   const errors = validateManual(header, lines, kind);
   const set = (patch: Partial<ManualHeader>) => setHeader({ ...header, ...patch });
+  // Moneda recepției urmează furnizorul cât timp nu e aleasă de mână: cea din condițiile lui, altfel RON (ca la comandă).
+  const terms = useOrderSupplierTerms(!isNote && header.currencyCode === '' && header.partnerId !== null ? header.partnerId : undefined);
+  const currency = header.currencyCode !== '' ? header.currencyCode : (terms.data?.currencyCode ?? 'RON');
   const setLine = (key: number, patch: Partial<ManualLine>) => setLines(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const fieldError = (key: keyof typeof errors.header) => (showErrors && errors.header[key] !== undefined ? <span className="field-error" role="alert">{t('common.required')}</span> : null);
   const needsDoc = isNote || header.docKind !== DocKind.none;
@@ -78,7 +82,7 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
         notify(t('purch.receipt.manual.noteSaved'));
         void navigate(`/achizitii/receptii/avize/${saved.id}`);
       } else {
-        const saved = await receiptApi.save(toSaveManualReceipt(header, lines));
+        const saved = await receiptApi.save(toSaveManualReceipt({ ...header, currencyCode: currency }, lines));
         await queryClient.invalidateQueries({ queryKey: receiptKeys.all });
         markClean();
         notify(saved.warnings.length > 0 ? `${t('purch.receipt.manual.receiptSaved')} ${saved.warnings.join(' · ')}` : t('purch.receipt.manual.receiptSaved'));
@@ -136,9 +140,8 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
           )}
           {!isNote && (
             <label>{t('purch.order.edit.currency')}
-              <select className="cell-input" value={header.currencyCode} onChange={(e) => set({ currencyCode: e.target.value })}>
-                <option value="">{t('purch.order.edit.currencyDefault')}</option>
-                {currencyOptions(currencies.data, header.currencyCode).map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+              <select className="cell-input" value={currency} onChange={(e) => set({ currencyCode: e.target.value })}>
+                {currencyOptions(currencies.data, currency).map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
               </select>
             </label>
           )}

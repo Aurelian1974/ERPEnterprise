@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
@@ -83,6 +83,40 @@ export function useOrderSupplierTerms(partnerId: number | undefined) {
     enabled: partnerId !== undefined,
     retry: false,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/supplier-terms/{partnerId}', { params: { path: { partnerId: partnerId ?? 0 } }, signal })),
+  });
+}
+
+export type ProposedPrice = components['schemas']['ProposedPrice'];
+
+/** O linie a formularului pentru care se poate propune pretul: varianta, UM si cantitate pozitiva. */
+export interface PriceRequest { readonly key: number; readonly itemVariantId: number; readonly uomId: number; readonly qty: number }
+
+export function priceRequests(lines: readonly OrderLineDraft[]): PriceRequest[] {
+  const requests: PriceRequest[] = [];
+  for (const l of lines) {
+    const qty = parse(l.qty);
+    if (l.itemVariantId !== null && l.uomId !== null && !Number.isNaN(qty) && qty > 0) requests.push({ key: l.key, itemVariantId: l.itemVariantId, uomId: l.uomId, qty });
+  }
+  return requests;
+}
+
+/**
+ * Pretul propus de server pentru liniile comenzii in lucru (aceeasi regula ca la salvare: lista de preturi cu praguri, apoi ultimul pret), pe cheia liniei.
+ * Rezultatul anterior ramane afisat cat se incarca cel nou (fara clipire, UI-12).
+ */
+export function useOrderPriceProposals(partnerId: number | null, date: string, currencyCode: string, requests: readonly PriceRequest[]) {
+  const enabled = partnerId !== null && date !== '' && currencyCode.length === 3 && requests.length > 0;
+  return useQuery({
+    queryKey: ['purchasing', 'order-prices', partnerId ?? 0, date, currencyCode, requests] as const,
+    enabled,
+    retry: false,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
+      const rows = unwrap(await api.POST('/api/purchasing/orders/price-proposals', {
+        body: { partnerId: partnerId ?? 0, date, currencyCode, lines: requests.map((r) => ({ itemVariantId: r.itemVariantId, uomId: r.uomId, qty: r.qty })) }, signal,
+      }));
+      return new Map<number, ProposedPrice | null>(requests.map((r, i) => [r.key, rows[i] ?? null]));
+    },
   });
 }
 
@@ -172,21 +206,23 @@ export const orderLabel = (number: string | null, id: number) => number ?? `#${i
 // ---------- Reguli pure ----------
 
 /** Valoarea estimata fara TVA a unei linii din formular (cantitate × pret × (1 − reducere)); goala cat pretul lipseste (il propune serverul) sau cantitatea e invalida. */
-export function lineEstimate(l: Pick<OrderLineDraft, 'qty' | 'unitPrice' | 'discountPct'>): number | null {
+/** Valoarea estimata a liniei; pretul si reducerea goale se iau din propunerea serverului (ca la salvare). */
+export function lineEstimate(l: Pick<OrderLineDraft, 'qty' | 'unitPrice' | 'discountPct'>, proposed?: ProposedPrice | null): number | null {
   const qty = parse(l.qty);
-  const price = parse(l.unitPrice);
-  if (Number.isNaN(qty) || Number.isNaN(price) || qty <= 0 || l.unitPrice.trim() === '') return null;
-  const discount = l.discountPct.trim() === '' ? 0 : parse(l.discountPct);
+  const price = l.unitPrice.trim() === '' ? (proposed?.unitPrice ?? Number.NaN) : parse(l.unitPrice);
+  if (Number.isNaN(qty) || Number.isNaN(price) || qty <= 0) return null;
+  const discount = l.discountPct.trim() === '' ? (proposed?.discountPct ?? 0) : parse(l.discountPct);
   if (Number.isNaN(discount) || discount < 0 || discount > 100) return null;
   return Math.round(qty * price * (1 - discount / 100) * 100) / 100;
 }
 
 /** Totalul estimat al liniilor cu pret si numarul lor; valorile oficiale le calculeaza serverul. */
-export function estimateOrder(lines: readonly Pick<OrderLineDraft, 'qty' | 'unitPrice' | 'discountPct'>[]): { total: number; count: number } {
+export function estimateOrder(lines: readonly Pick<OrderLineDraft, 'key' | 'qty' | 'unitPrice' | 'discountPct'>[],
+  proposals?: ReadonlyMap<number, ProposedPrice | null>): { total: number; count: number } {
   let total = 0;
   let count = 0;
   for (const l of lines) {
-    const value = lineEstimate(l);
+    const value = lineEstimate(l, proposals?.get(l.key));
     if (value !== null) { total += value; count++; }
   }
   return { total: Math.round(total * 100) / 100, count };
@@ -355,6 +391,8 @@ export interface OrderDraft {
   readonly partnerName: string;
   readonly docDate: string;
   readonly requestedDate: string;
+  /** Data de livrare salvata (data comenzii + termenul furnizorului, calculata pe server); goala la comanda noua. */
+  readonly deliveryDate: string;
   readonly deliveryWarehouseId: number | null;
   readonly currencyCode: string;
   readonly paymentTermDays: string;
@@ -369,11 +407,11 @@ export interface OrderDraft {
 
 let lineKey = 0;
 export const emptyOrderLine = (): OrderLineDraft => ({
-  key: ++lineKey, itemVariantId: null, itemId: null, variantLabel: '', uomId: null, qty: '', unitPrice: '', discountPct: '0', priceReason: '', schedules: [], lineNumber: null,
+  key: ++lineKey, itemVariantId: null, itemId: null, variantLabel: '', uomId: null, qty: '', unitPrice: '', discountPct: '', priceReason: '', schedules: [], lineNumber: null,
 });
 
 export const newOrderDraft = (today: string): OrderDraft => ({
-  id: null, partnerId: null, partnerName: '', docDate: today, requestedDate: today, deliveryWarehouseId: null, currencyCode: '', paymentTermDays: '', advancePct: '',
+  id: null, partnerId: null, partnerName: '', docDate: today, requestedDate: today, deliveryDate: '', deliveryWarehouseId: null, currencyCode: '', paymentTermDays: '', advancePct: '',
   language: 'ro', supplierEmail: '', noteToSupplier: '', internalNote: '', lines: [emptyOrderLine()], rowVersion: null,
 });
 
@@ -382,7 +420,8 @@ const num = (value: number) => String(value).replace('.', ',');
 export function draftOfOrder(d: OrderDetail): OrderDraft {
   const h = d.header;
   return {
-    id: h.id, partnerId: h.partnerId, partnerName: h.partnerName, docDate: h.docDate, requestedDate: h.requestedDate, deliveryWarehouseId: h.deliveryWarehouseId,
+    id: h.id, partnerId: h.partnerId, partnerName: h.partnerName, docDate: h.docDate, requestedDate: h.requestedDate, deliveryDate: h.deliveryDate,
+    deliveryWarehouseId: h.deliveryWarehouseId,
     currencyCode: h.currencyCode, paymentTermDays: String(h.paymentTermDays), advancePct: h.advancePct === 0 ? '' : num(h.advancePct), language: h.language === 'en' ? 'en' : 'ro',
     supplierEmail: h.supplierEmail ?? '', noteToSupplier: h.noteToSupplier ?? '', internalNote: h.internalNote ?? '', rowVersion: h.rowVersion,
     lines: d.lines.map((l) => ({
@@ -400,7 +439,7 @@ const parse = (text: string) => {
 type LineField = 'variant' | 'uom' | 'qty' | 'unitPrice' | 'discountPct';
 
 export interface OrderErrors {
-  readonly header: Partial<Record<'partnerId' | 'deliveryWarehouseId' | 'docDate' | 'requestedDate' | 'paymentTermDays' | 'advancePct' | 'supplierEmail' | 'lines', string>>;
+  readonly header: Partial<Record<'partnerId' | 'docDate' | 'requestedDate' | 'paymentTermDays' | 'advancePct' | 'supplierEmail' | 'lines', string>>;
   readonly lines: ReadonlyMap<number, Partial<Record<LineField, true>>>;
 }
 
@@ -408,7 +447,6 @@ export interface OrderErrors {
 export function validateOrder(d: OrderDraft): OrderErrors {
   const header: { -readonly [K in keyof OrderErrors['header']]: string } = {};
   if (d.partnerId === null) header.partnerId = 'required';
-  if (d.deliveryWarehouseId === null) header.deliveryWarehouseId = 'required';
   if (d.docDate === '') header.docDate = 'required';
   if (d.requestedDate === '') header.requestedDate = 'required';
   else if (d.docDate !== '' && d.requestedDate < d.docDate) header.requestedDate = 'order';
@@ -433,12 +471,20 @@ export function validateOrder(d: OrderDraft): OrderErrors {
   return { header, lines };
 }
 
+/** Data de livrare propusa: data comenzii + termenul de livrare al furnizorului, in zile (ca serverul). */
+export function deliveryDateOf(docDate: string, leadTimeDays: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(docDate)) return '';
+  const day = new Date(`${docDate}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + leadTimeDays);
+  return day.toISOString().slice(0, 10);
+}
+
 export const orderHasErrors = (e: OrderErrors) => Object.keys(e.header).length > 0 || e.lines.size > 0;
 
 export function toSaveOrder(d: OrderDraft): SaveOrder {
   const optional = (text: string) => (text.trim() === '' ? null : text.trim());
   return {
-    id: d.id, partnerId: d.partnerId ?? 0, docDate: d.docDate, currencyCode: optional(d.currencyCode), deliveryWarehouseId: d.deliveryWarehouseId ?? 0, requestedDate: d.requestedDate,
+    id: d.id, partnerId: d.partnerId ?? 0, docDate: d.docDate, currencyCode: optional(d.currencyCode), deliveryWarehouseId: d.deliveryWarehouseId, requestedDate: d.requestedDate,
     buyerUserId: null, paymentTermDays: d.paymentTermDays.trim() === '' ? null : Number(d.paymentTermDays), advancePct: d.advancePct.trim() === '' ? null : parse(d.advancePct),
     incoterm: null, incotermPlace: null, transportModeCode: null, supplierEmail: optional(d.supplierEmail), language: d.language, noteToSupplier: optional(d.noteToSupplier),
     internalNote: optional(d.internalNote), transactionTypeId: null, rowVersion: d.rowVersion,
@@ -446,7 +492,7 @@ export function toSaveOrder(d: OrderDraft): SaveOrder {
       const qty = parse(l.qty);
       return {
         itemVariantId: l.itemVariantId ?? 0, uomId: l.uomId, qty, unitPrice: l.unitPrice.trim() === '' ? null : parse(l.unitPrice),
-        discountPct: parse(l.discountPct === '' ? '0' : l.discountPct), priceReason: optional(l.priceReason), vatRateId: null, costCenterId: null, projectId: null,
+        discountPct: l.discountPct.trim() === '' ? null : parse(l.discountPct), priceReason: optional(l.priceReason), vatRateId: null, costCenterId: null, projectId: null,
         // O linie cu o singura livrare isi muta cantitatea pe ea; una noua primeste livrarea implicita la data ceruta din antet.
         schedules: l.schedules.length === 0 ? null : l.schedules.length > 1 ? l.schedules.map((s) => ({ ...s })) : [{ seq: l.schedules[0]?.seq ?? 1, requestedDate: l.schedules[0]?.requestedDate ?? d.requestedDate, qty }],
         lineNumber: l.lineNumber,

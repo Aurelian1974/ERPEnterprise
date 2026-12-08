@@ -5,7 +5,7 @@ import { searchVariants } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
 import { searchPartners } from './lotsApi';
 
-interface PickItem { readonly text: string; readonly value: string; readonly itemId?: number | undefined }
+export interface PickItem { readonly text: string; readonly value: string; readonly itemId?: number | undefined }
 
 const asVariantItems = (rows: Awaited<ReturnType<typeof searchVariants>>): PickItem[] => rows.map((o) => ({ text: `${o.code} · ${o.name}`, value: String(o.id), itemId: o.itemId }));
 const asPartnerItems = (rows: Awaited<ReturnType<typeof searchPartners>>): PickItem[] => rows.map((o) => ({ text: o.name, value: String(o.id) }));
@@ -16,9 +16,10 @@ const findPartners = async (text: string) => asPartnerItems(await searchPartners
  * Lista cu cautare directa pe server (se tasteaza in lista): primele rezultate se incarca la afisare, textul tastat aduce rezultatele
  * potrivite. Cu `selected` nedefinit se comporta ca un adaugator: dupa alegere lista revine goala, iar apelantul pastreaza alegerea.
  */
-function SearchPicker({ selected, find, placeholder, className, onPick }: {
-  readonly selected: { id: number; label: string } | undefined; readonly find: (text: string) => Promise<PickItem[]>;
+export function SearchPicker({ selected, find, placeholder, className, onPick, width = '260px', popupWidth = '340px', disabled = false }: {
+  readonly selected: { id: number | string; label: string } | undefined; readonly find: (text: string) => Promise<PickItem[]>;
   readonly placeholder: string; readonly className: string; readonly onPick: (item: PickItem | undefined) => void;
+  readonly width?: string; readonly popupWidth?: string; readonly disabled?: boolean;
 }) {
   const list = useRef<DropDownListComponent>(null);
   const [first, setFirst] = useState<readonly PickItem[]>([]);
@@ -72,8 +73,10 @@ function SearchPicker({ selected, find, placeholder, className, onPick }: {
         filtering={filtering}
         change={changed}
         showClearButton
-        width="260px"
-        popupWidth="340px"
+        cssClass="erp-search-popup"
+        enabled={!disabled}
+        width={width}
+        popupWidth={popupWidth}
         htmlAttributes={{ 'aria-label': placeholder }}
       />
     </span>
@@ -85,7 +88,7 @@ export function VariantPicker({ value, onChange }: {
   readonly value: { id: number; label: string } | undefined; readonly onChange: (v: { id: number; label: string; itemId?: number } | undefined) => void;
 }) {
   return (
-    <SearchPicker selected={value} find={findVariants} placeholder={t('inv.doc.searchVariant')} className="variant-picker"
+    <SearchPicker selected={value} find={findVariants} placeholder={t('inv.doc.searchVariant')} className="variant-picker" popupWidth="640px"
       onPick={(item) => onChange(item === undefined ? undefined : { id: Number(item.value), label: item.text, ...(item.itemId === undefined ? {} : { itemId: item.itemId }) })} />
   );
 }

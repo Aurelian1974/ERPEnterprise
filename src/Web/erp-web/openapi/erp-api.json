@@ -52431,6 +52431,93 @@
         }
       }
     },
+    "/api/purchasing/orders/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPurchaseOrderPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/price-proposals": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ProposeOrderPrices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeOrderPrices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProposedPrice"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/orders/{id}/award": {
       "get": {
         "tags": [
@@ -117714,6 +117801,28 @@
       "OrderListView": {
         "type": "integer"
       },
+      "OrderPriceRequestLine": {
+        "required": [
+          "itemVariantId",
+          "uomId",
+          "qty"
+        ],
+        "type": "object",
+        "properties": {
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uomId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "OrderPriceSource": {
         "type": "integer"
       },
@@ -124965,6 +125074,34 @@
           }
         }
       },
+      "ProposeOrderPrices": {
+        "required": [
+          "partnerId",
+          "date",
+          "currencyCode",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderPriceRequestLine"
+            }
+          }
+        }
+      },
       "ProposeSupplierPrices": {
         "required": [
           "partnerId",
@@ -125655,6 +125792,7 @@
           "transportModeCode",
           "deliveryWarehouseId",
           "requestedDate",
+          "deliveryDate",
           "supplierEmail",
           "language",
           "noteToSupplier",
@@ -125748,10 +125886,17 @@
             ]
           },
           "deliveryWarehouseId": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           },
           "requestedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "deliveryDate": {
             "type": "string",
             "format": "date"
           },
@@ -126393,7 +126538,10 @@
             "format": "double"
           },
           "deliveryWarehouseId": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           },
           "rowVersion": {
@@ -147821,7 +147969,10 @@
             ]
           },
           "deliveryWarehouseId": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           },
           "requestedDate": {

@@ -291,7 +291,13 @@ internal sealed class GenerateGoodsReceiptHandler(IGoodsReceiptStore store, Good
 
         var results = new List<GoodsReceiptSaved>();
         var allTouched = new List<(string, long)>();
-        foreach (var group in chosen.GroupBy(c => request.WarehouseId ?? c.Row.WarehouseId))
+        // Gestiunea NIR-ului: cea aleasa in asistent, altfel cea propusa de sursa (comanda sau avizul); comanda fara gestiune o cere in asistent.
+        if (request.WarehouseId is null && chosen.Any(c => c.Row.WarehouseId is null))
+        {
+            throw new ErpException(ErpErrorKind.Validation, PurchaseReceiptErrorCodes.ReceiptWarehouseInvalid, "Alegeți gestiunea în care intră marfa.");
+        }
+
+        foreach (var group in chosen.GroupBy(c => (request.WarehouseId ?? c.Row.WarehouseId)!.Value))
         {
             await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, group.Key, cancellationToken).ConfigureAwait(false);
             var note = group.Select(c => c.Row).FirstOrDefault(r => r.NoteId is not null);

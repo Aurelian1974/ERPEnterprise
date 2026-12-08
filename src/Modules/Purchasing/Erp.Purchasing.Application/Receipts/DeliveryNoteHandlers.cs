@@ -132,7 +132,9 @@ internal sealed class GenerateSupplierDeliveryNoteHandler(ISupplierDeliveryNoteS
             throw new ErpException(ErpErrorKind.Validation, PurchaseReceiptErrorCodes.ReceiptMixedSources, "Avizul preia comenzi ale unui singur furnizor.");
         }
 
-        var warehouseId = request.WarehouseId ?? first.WarehouseId;
+        // Gestiunea avizului: cea aleasa, altfel a comenzii; comanda fara gestiune o cere.
+        var warehouseId = request.WarehouseId ?? first.WarehouseId
+            ?? throw new ErpException(ErpErrorKind.Validation, PurchaseReceiptErrorCodes.ReceiptWarehouseInvalid, "Alegeți gestiunea în care intră marfa.");
         await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, warehouseId, cancellationToken).ConfigureAwait(false);
         var info = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var lines = picks.Select((p, i) =>

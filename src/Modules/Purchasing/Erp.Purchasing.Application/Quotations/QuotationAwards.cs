@@ -343,8 +343,8 @@ internal sealed class GenerateOrdersFromAwardHandler(IQuotationAwardStore store,
         {
             var quote = data.Quotations.Single(q => q.Id == group.Key);
             var awards = group.ToList();
-            var warehouse = data.DeliveryWarehouseId ?? awards.Select(a => lines[a.RfqLineId].NeedWarehouseId).FirstOrDefault(w => w is not null)
-                ?? throw new ErpException(ErpErrorKind.Validation, "PURCH_ORDER_WAREHOUSE_INVALID", "Cererea nu are gestiune de livrare.");
+            // Gestiunea comenzii e optionala: a cererii sau a primului referat, daca exista.
+            var warehouse = data.DeliveryWarehouseId ?? awards.Select(a => lines[a.RfqLineId].NeedWarehouseId).FirstOrDefault(w => w is not null);
             var requested = data.DeliveryDate is { } d && d > today ? d : (DateOnly?)null;
             var orderLines = awards.Select(a =>
             {

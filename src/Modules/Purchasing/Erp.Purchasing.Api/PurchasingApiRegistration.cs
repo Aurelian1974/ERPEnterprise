@@ -157,6 +157,14 @@ public static class PurchasingApiRegistration
             .WithName("ListPurchaseOrders").Produces<IReadOnlyList<PurchaseOrderRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/orders/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseOrder(id), ct))
             .WithName("GetPurchaseOrder").Produces<PurchaseOrderDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapGet("/orders/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new GetPurchaseOrderPdf(id), ct);
+                return Results.File(file.Content, "application/pdf", file.FileName);
+            })
+            .WithName("GetPurchaseOrderPdf").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/orders/price-proposals", (ProposeOrderPrices body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ProposeOrderPrices").Produces<IReadOnlyList<ProposedPrice?>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/orders/{id:long}/award", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseOrderAward(id), ct))
             .WithName("GetPurchaseOrderAward").Produces<IReadOnlyList<OrderAwardRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPost("/orders", (SavePurchaseOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))

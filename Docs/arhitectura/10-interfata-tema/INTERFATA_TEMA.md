@@ -13,7 +13,7 @@ ori (paginile de autentificare, aplicația React, machetele de ecran), toate por
 | # | Decizie | Consecință |
 | --- | --- | --- |
 | `T-01` | **Tema aplicației e albastru deschis pal.** Albastrul pal e culoarea de bază a suprafețelor, nu un accent | Toate ecranele, inclusiv `/account/*`, pornesc de la suprafețele din secțiunea 2 |
-| `T-02` | **Nicio suprafață albă.** Fără `#fff`, `white`, `#fefefe`, `rgb(255,255,255)` pe fundaluri, carduri, câmpuri, grile, meniuri, ferestre de dialog sau pagini | Albul rămâne permis numai ca **text sau iconiță** pe zonele închise din secțiunea 3 (`UI-14`) |
+| `T-02` | **Nicio suprafață albă, în afara câmpurilor.** Fără `#fff`, `white`, `#fefefe`, `rgb(255,255,255)` pe fundaluri, carduri, grile, meniuri, ferestre de dialog sau pagini. Excepție (decizia responsabilului, 2026-12-08): câmpurile de introducere editabile au fundal alb, numai prin tokenul `--surface-field` | Albul rămâne permis ca **text sau iconiță** pe zonele închise din secțiunea 3 (`UI-14`) și ca fundal de câmp prin `--surface-field`; câmpurile dezactivate sau doar de citit și restul suprafețelor rămân pe paleta pală |
 | `T-03` | **Paleta se folosește întreagă**, ca zonele aplicației să se distingă vizual: antet, meniu, canvas, fișă, bară de filtre și fiecare modul au culoarea lor | Harta zonelor din secțiunea 4 și accentele pe module din secțiunea 5 |
 | `T-04` | **Zonele închise rămân**: panoul de brand al autentificării și meniul lateral sunt bleumarin | Contrastul de zonă cel mai puternic din aplicație (14:1); restul e pal |
 | `T-05` | **Antetul și meniul lateral au contrast minim (29.11.2026, înlocuiește `T-04` pentru ele)**: pale, dar distincte de canvas | Tokenii `--shell-*` din secțiunea 3a; bleumarinul rămâne pe panoul de brand `/account/*` și pe marcaje mici (avatar) |
@@ -26,7 +26,8 @@ deschis, canvasul din spatele fișelor e mai închis.
 
 | Token | Hex | Unde se folosește |
 | --- | --- | --- |
-| `--surface-input` | `#f4f8fd` | câmpuri de introducere, celule editabile de grilă, zone de cod și de chei |
+| `--surface-input` | `#f4f8fd` | celule editabile de grilă, pastile, zone de cod și de chei, rânduri evidențiate |
+| `--surface-field` | `#ffffff` | fundalul câmpurilor de introducere editabile (text, număr, listă, dată, selectoare Syncfusion, câmpurile de autentificare); excepția de la `T-02` |
 | `--surface-card` | `#eaf1fb` | carduri, fișe, panouri, tab-ul activ, ferestre de dialog |
 | `--surface-app` | `#dde8f7` | canvasul aplicației, în spatele cardurilor |
 | `--surface-muted` | `#cfdcf0` | antetul grilelor, bara de filtre, tab-urile inactive, rândul alternant |
@@ -70,7 +71,7 @@ Inactivul: `--muted`. Selectorul de firmă din antet: `--surface-input` cu contu
 │ --shell-   │  ┌────────────────────────────────────────────┐  │
 │ side       │  │ fișă / card                  --surface-card│  │
 │ text muted │  │  bară de filtre             --surface-muted│  │
-│ activ:     │  │  câmp de introducere        --surface-input│  │
+│ activ:     │  │  câmp de introducere        --surface-field│  │
 │ ink pe     │  │  antet de grilă             --surface-muted│  │
 │ surf-card  │  └────────────────────────────────────────────┘  │
 └────────────┴──────────────────────────────────────────────────┘
@@ -168,6 +169,24 @@ La cererea lui Aurelian din 03.12.2026, ecranul de autentificare arată astfel:
   `ErpKitBuild` pus de `package-kit.ps1`). Binarele se înlocuiesc la fiecare instalare și actualizare. Host-ul nu
   pornește pe o schemă care nu le corespunde, deci versiunea din binare este cea instalată. Un build de dezvoltare
   scrie „versiune de dezvoltare”, nu versiunea MSBuild implicită 1.0.0.
+
+### Ajutorul pe trei niveluri (08.12.2026)
+
+Aurelian a ales, pe 08.12.2026, varianta D: ajutorul are trei niveluri. Primul ecran care îl folosește este Achiziții › Comenzi.
+
+1. **Explicația câmpului** (`FieldHelp`): un ⓘ lângă eticheta câmpurilor care nu se explică singure (de exemplu Data de
+   livrare, Prețul, Reducerea). Explicația apare la trecerea mouse-ului sau la focus și dispare la Escape. Butonul ⓘ
+   nu intră în numele accesibil al câmpului.
+2. **Panoul ecranului** (`PageHelp`): butonul „Ajutor” e un cerc cu semn de întrebare urmat de text, pe placă pală, cu
+   chenar. Butonul stă aliniat la dreapta antetului ecranului și deschide un panou lateral în dreapta. Panoul are
+   „Pe scurt”, secțiunile pliabile, „Vezi și” și „Deschide manualul”. Cât panoul e deschis, pagina îi lasă loc, iar
+   starea panoului se păstrează în browser pentru fiecare ecran.
+3. **Manualul** (`/ajutor`, intrarea „Ajutor” din meniu): cuprins pe module, căutare fără majuscule și fără diacritice,
+   capitolul ecranului, fluxul, erorile frecvente cu codul serverului, „Deschide ecranul” și tipărire. Capitolele
+   modulelor nelicențiate nu apar.
+
+Textele sunt chei de resurse în `i18n/ro.ts`, grupate în capitole în `help/helpChapters.ts`. Același capitol
+alimentează și panoul, și manualul. Un ecran nou își adaugă capitolul acolo, nu textele în componentă.
 
 ## 8. Machetele
 

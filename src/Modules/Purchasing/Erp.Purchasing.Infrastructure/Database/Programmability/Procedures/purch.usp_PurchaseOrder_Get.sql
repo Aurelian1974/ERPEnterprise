@@ -9,7 +9,7 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT o.Id, o.Number, o.DocDate, o.TransactionTypeId, t.Code AS TransactionCode, o.PartnerId, p.Name AS PartnerName, o.BuyerUserId, bu.DisplayName AS BuyerName,
-           o.CurrencyCode, o.PaymentTermDays, o.AdvancePct, o.Incoterm, o.IncotermPlace, o.TransportModeCode, o.DeliveryWarehouseId, o.RequestedDate, o.SupplierEmail,
+           o.CurrencyCode, o.PaymentTermDays, o.AdvancePct, o.Incoterm, o.IncotermPlace, o.TransportModeCode, o.DeliveryWarehouseId, o.RequestedDate, o.DeliveryDate, o.SupplierEmail,
            o.[Language], o.NoteToSupplier, o.InternalNote, o.[Status], o.Revision, o.ConfirmationRequired, o.SupplierConfirmationRef, o.ConfirmedAt, o.NetAmount,
            o.VatAmount, o.TotalAmount, o.NetAmountRon, o.ApprovedNetAmountRon, o.RequiredLevel, o.CurrentLevel, o.SubmittedAt, o.SubmittedBy, o.SentAt, o.SentBy,
            o.ClosedAt, o.CancelledAt, o.CancelReason, o.CreatedBy, o.RowVersion

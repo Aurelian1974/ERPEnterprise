@@ -10,6 +10,7 @@ BEGIN
     -- Validarea facturii (02.04, A5 4.8 pasii 1–2): verificarile SQL (stare, dublura, total de control, date), starea, numarul din seria FF si motivul blocarii la plata.
     -- Legaturile, evenimentul si partida (F3) sunt ale handlerului, in aceeasi tranzactie (NET-07). Factura care nu e ciorna: 53403; dublura: 53401; totalul calculat
     -- diferit de totalul documentului furnizorului: 53405; data facturii in viitor: 53416; regularizarea peste avans: 53412; lipsa: 53017. Intoarce versiunea noua.
+    -- Tot aici, ultimul pret al furnizorului din catalog (A1 3.6, SupplierItem.LastPrice), sursa a doua a pretului propus pe comanda.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -49,6 +50,28 @@ BEGIN
 
     EXEC core.usp_DocumentStatusLog_Write @CompanyId = @CompanyId, @Module = 'purch', @DocumentType = 'Purchasing.SupplierInvoice', @DocumentId = @Id,
         @FromStatus = @Status, @ToStatus = 3, @Reason = NULL, @UserId = @ActorId;
+
+    -- Ultimul pret de achizitie (A1 3.6, A5): numai factura obisnuita (nu avans sau nota de credit), liniile de marfa si servicii cu cantitate pozitiva.
+    -- Pretul net de reducere al ultimei linii a variantei, adus din UM-ul facturii in UM-ul de cumparare al randului din catalog, in moneda facturii;
+    -- se actualizeaza randurile active ale furnizorului (ale firmei sau comune), fara sa coboare data unui pret mai nou deja inregistrat.
+    IF @DocKind = 1
+    BEGIN
+        DECLARE @Currency char(3) = (SELECT CurrencyCode FROM purch.SupplierInvoice WHERE Id = @Id);
+        WITH LastLine AS (
+            SELECT l.ItemVariantId, l.UnitPrice * (1 - l.DiscountPct / 100) / l.UomFactor AS PriceBase,
+                   ROW_NUMBER() OVER (PARTITION BY l.ItemVariantId ORDER BY l.LineNumber DESC) AS Rn
+            FROM purch.SupplierInvoiceLine AS l
+            WHERE l.InvoiceId = @Id AND l.LineKind IN (1, 2) AND l.Qty > 0 AND l.AdvanceInvoiceId IS NULL)
+        UPDATE s
+        SET LastPrice = ROUND(x.PriceBase * iu.FactorToBase, 6), LastPriceCurrency = @Currency, LastPurchaseDate = @DocDate,
+            ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
+        FROM purch.SupplierItem AS s
+        JOIN LastLine AS x ON x.ItemVariantId = s.ItemVariantId AND x.Rn = 1
+        JOIN core.ItemVariant AS v ON v.Id = s.ItemVariantId
+        JOIN core.v_ItemUom AS iu ON iu.ItemId = v.ItemId AND iu.UomId = s.PurchaseUomId
+        WHERE s.PartnerId = @PartnerId AND (s.CompanyId IS NULL OR s.CompanyId = @CompanyId) AND s.IsActive = 1
+          AND (s.LastPurchaseDate IS NULL OR s.LastPurchaseDate <= @DocDate);
+    END;
 
     SELECT RowVersion FROM purch.SupplierInvoice WHERE Id = @Id;
 END;

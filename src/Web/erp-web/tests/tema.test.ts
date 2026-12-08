@@ -52,6 +52,11 @@ describe('tema vizuală', () => {
     expect(token('--on-dark')).toBe('#fff');
   });
 
+  it('singura excepție de la T-02 e fundalul câmpurilor, printr-un token dedicat', () => {
+    expect(token('--surface-field')).toBe('#ffffff');
+    for (const app of ['--surface-input', '--surface-card', '--surface-app']) expect(white.test(token(app)), app).toBe(false);
+  });
+
   it('stilurile aplicației nu scriu culori directe, doar var(--…) (UI-13)', () => {
     const directe = [...styles.matchAll(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g)].map((m) => m[0]);
     expect(directe, `styles.css are culori directe: ${directe.join(', ')}`).toEqual([]);

@@ -13,6 +13,13 @@ vi.mock('../api/client', () => ({
   api: { GET: (path: string, init: unknown) => get(path, init), PUT: (path: string, init: unknown) => put(path, init) },
 }));
 
+// Selectorul NC8 (Syncfusion, cautare pe server) nu se monteaza in jsdom: aici e un camp simplu care intoarce codul ales.
+vi.mock('./CnCodePicker', () => ({
+  CnCodePicker: ({ value, onChange }: { value: string | null; onChange: (code: string | null) => void }) => (
+    <input aria-label="Cod NC8" value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} />
+  ),
+}));
+
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 const family = { id: 3, code: 'APA', name: 'Apă', cnCode: '22011011', isActive: true, activeItems: 5, followingItems: 4, rowVersion: 'AAAA', axes: 'Mărime', variantCreationMode: 1, isLocked: false };
 const detail = {

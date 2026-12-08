@@ -43,7 +43,7 @@ public sealed record GoodsReceiptValidated(long Id, string Number, GoodsReceiptS
 /// (legatura DELIVER); fara comanda, pretul e cel de pe aviz sau lipseste (UnitPrice gol).
 /// </summary>
 public sealed record ReceiptSourceLine(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
-    decimal? UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, int WarehouseId, int? DepotId, long? OrderId,
+    decimal? UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, int? WarehouseId, int? DepotId, long? OrderId,
     long? OrderLineId, DateOnly SourceDate, long? NoteId, string? SupplierDocNo, DateOnly? SupplierDocDate, string? DeclaredLotCode, DateOnly? DeclaredExpiryDate, bool IsStockable);
 
 /// <summary>Sursa unei linii de NIR, scrisa la generare (usp_GoodsReceipt_SetSources) si citita la refacerea legaturilor.</summary>

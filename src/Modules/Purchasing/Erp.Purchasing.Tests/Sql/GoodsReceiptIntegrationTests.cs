@@ -40,6 +40,25 @@ public sealed class GoodsReceiptIntegrationTests(PurchasingDatabase database) : 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.04-A3-3.1")]
+    public async Task An_order_without_a_warehouse_is_received_in_several_warehouses_chosen_on_each_receipt()
+    {
+        var supplier = await NewSupplier();
+        var (variant, uom) = await NewStockItem(TrackingMode.None, false);
+        var order = await SentOrder(supplier, null, OrderLine(variant, uom, 100m, 2m));
+        Assert.Null(order.Header.DeliveryWarehouseId);
+        var tx = await TransactionId("NIR-CF");
+
+        Assert.Equal("PURCH_RECEIPT_WAREHOUSE_INVALID",
+            (await Refused(() => Send(new GenerateGoodsReceipt(tx, [OrderPick(order.Header.Id, order.Lines[0].Id, 40m)], null, null)))).Code);
+
+        var (first, second) = (await NewWarehouse(), await NewWarehouse());
+        var a = (await Send(new GenerateGoodsReceipt(tx, [OrderPick(order.Header.Id, order.Lines[0].Id, 40m)], null, first))).Single();
+        var b = (await Send(new GenerateGoodsReceipt(tx, [OrderPick(order.Header.Id, order.Lines[0].Id, 60m)], null, second))).Single();
+        Assert.Equal((first, second), ((await Receipt(a.Id)).Header.WarehouseId, (await Receipt(b.Id)).Header.WarehouseId));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A4-A1")]
     public async Task A_surplus_over_the_remainder_passes_in_tolerance_is_refused_without_the_right_and_passes_with_the_right_and_a_reason()
     {

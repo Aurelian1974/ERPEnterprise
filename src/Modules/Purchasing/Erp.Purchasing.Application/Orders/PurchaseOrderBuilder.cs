@@ -19,9 +19,11 @@ public sealed class PurchaseOrderBuilder(IPurchaseOrderStore store, ISupplierPri
     public async Task<OrderBuild> BuildAsync(SavePurchaseOrder request, bool keepLineNumbers, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
-        // Gestiunea se verifica la salvarea ciornei; o comanda deja trimisa isi pastreaza gestiunea chiar daca intre timp a fost blocata (A3 4.9).
-        var warehouse = keepLineNumbers ? null : await warehouses.GetAsync(request.DeliveryWarehouseId, cancellationToken).ConfigureAwait(false);
-        if (!keepLineNumbers && (warehouse is null || warehouse.CompanyId != companyId || !warehouse.IsActive || warehouse.IsBlocked))
+        // Gestiunea e optionala (NIR-urile din comanda o aleg fiecare); aleasa, se verifica la salvarea ciornei; o comanda deja trimisa isi pastreaza gestiunea
+        // chiar daca intre timp a fost blocata (A3 4.9).
+        var warehouse = keepLineNumbers || request.DeliveryWarehouseId is not int warehouseId ? null
+            : await warehouses.GetAsync(warehouseId, cancellationToken).ConfigureAwait(false);
+        if (!keepLineNumbers && request.DeliveryWarehouseId is not null && (warehouse is null || warehouse.CompanyId != companyId || !warehouse.IsActive || warehouse.IsBlocked))
         {
             throw new ErpException(ErpErrorKind.Conflict, "PURCH_ORDER_WAREHOUSE_INVALID", "Gestiunea de livrare nu există în firmă, este inactivă sau blocată.");
         }
@@ -30,7 +32,9 @@ public sealed class PurchaseOrderBuilder(IPurchaseOrderStore store, ISupplierPri
             cancellationToken).ConfigureAwait(false);
         var terms = data.Terms;
         var currency = (request.CurrencyCode ?? terms?.CurrencyCode ?? "RON").ToUpperInvariant();
-        var requestedDate = request.RequestedDate ?? request.DocDate.AddDays(terms?.LeadTimeDays ?? 0);
+        // Data de livrare: data comenzii + termenul de livrare al furnizorului (conditiile lui, tab-ul Achizitii al partenerului); fara conditii, chiar data comenzii.
+        var deliveryDate = request.DocDate.AddDays(terms?.LeadTimeDays ?? 0);
+        var requestedDate = request.RequestedDate ?? deliveryDate;
         var items = data.Items.ToDictionary(i => (i.ItemVariantId, i.RequestedUomId));
         var info = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
 
@@ -117,7 +121,7 @@ public sealed class PurchaseOrderBuilder(IPurchaseOrderStore store, ISupplierPri
 
         var order = new OrderSave(request.Id, request.TransactionTypeId, request.DocDate, request.PartnerId, request.BuyerUserId ?? terms?.BuyerUserId ?? context.UserId, currency,
             paymentDays, request.AdvancePct ?? 0m, request.Incoterm ?? terms?.Incoterm, request.IncotermPlace ?? terms?.IncotermPlace,
-            request.TransportModeCode ?? terms?.TransportModeCode, request.DeliveryWarehouseId, requestedDate, request.SupplierEmail ?? terms?.OrderEmail,
+            request.TransportModeCode ?? terms?.TransportModeCode, request.DeliveryWarehouseId, requestedDate, deliveryDate, request.SupplierEmail ?? terms?.OrderEmail,
             request.Language ?? "ro", request.NoteToSupplier, request.InternalNote, terms?.ConfirmationRequired ?? data.Settings.ConfirmationRequired, net, vat, net + vat, netRon,
             saved, request.RowVersion);
         return new OrderBuild(order, warnings);

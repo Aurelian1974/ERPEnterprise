@@ -63,4 +63,22 @@ public sealed class PosAndRegisterIntegrationTests(InventoryDatabase database) :
         var option = Assert.Single(await Send(new SearchStockVariants(page[0].VariantCode, store)));
         Assert.Equal((variants[0], "11"), (option.Id, option.OnHand));
     }
+
+    [Fact]
+    [Trait("Criteriu", "SQL-25")]
+    public async Task The_variant_search_matches_every_word_in_any_order_without_case_or_diacritics()
+    {
+        var code = Unique("ATA");
+        var (_, variants) = await NewItem(code, true, "V05A", "V05B", "V025");
+        await Execute("""
+            UPDATE core.ItemVariant SET Name = CASE Id WHEN @A THEN N'Ață colorată PermaCore Verde 0.5 100' WHEN @B THEN N'Ață colorată PermaCore Verde 0.5 150'
+                ELSE N'Ață colorată PermaCore Verde 0.25 100' END
+            WHERE Id IN (@A, @B, @C);
+            """, new { A = variants[0], B = variants[1], C = variants[2] });
+
+        var found = await Send(new SearchStockVariants($"perma VERDE 0.5 {code.ToLowerInvariant()}"));
+        Assert.Equal([variants[0], variants[1]], found.Select(v => v.Id).Order());
+        Assert.Equal(3, (await Send(new SearchStockVariants($"ata colorata {code}"))).Count);
+        Assert.Empty(await Send(new SearchStockVariants($"perma rosu {code}")));
+    }
 }

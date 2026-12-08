@@ -1,8 +1,11 @@
 import { useState, type ReactNode, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { openPdf } from '../api/download';
+import { Printer } from 'lucide-react';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { PageHelp } from '../components/PageHelp';
 import { useNotifier } from '../components/Notifier';
 import { timeZone } from '../format/date';
 import { t, type TextKey } from '../i18n';
@@ -52,6 +55,7 @@ export function OrderScreen({ title, crumb, children }: {
             {h.partnerName} <span className={STATUS_PILL[h.status] ?? 'pill'}>{t(STATUS_LABEL[h.status] ?? 'purch.order.status.1')}</span>
           </div>
         </div>
+        <PageHelp chapter="comenzi-furnizor" />
       </div>
       {children(order.data)}
     </div>
@@ -156,7 +160,7 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
         </div>
         <p className="muted small">
           {t('purch.order.meta', {
-            transaction: h.transactionCode, buyer: h.buyerName, date: isoToRo(h.requestedDate), term: h.paymentTermDays,
+            transaction: h.transactionCode, buyer: h.buyerName, date: isoToRo(h.requestedDate), delivery: isoToRo(h.deliveryDate), term: h.paymentTermDays,
           })}
           {h.confirmationRequired && <> · {t('purch.order.confirmationRequired')}</>}
           {h.revision > 0 && <> · {t('purch.order.revisionShort', { revision: h.revision })}</>}
@@ -165,6 +169,9 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
         {h.noteToSupplier !== null && <p className="muted small">{t('purch.order.noteToSupplier')}: {h.noteToSupplier}</p>}
         <ErrorBanner message={error} />
         <div className="actions">
+          <button type="button" className="btn" onClick={() => { setError(undefined); openPdf(`/api/purchasing/orders/${h.id}/pdf`).catch((e: unknown) => setError(problemText(e))); }}>
+            <Printer size={16} aria-hidden="true" /> {t('purch.order.act.print')}
+          </button>
           {(h.status === OrderStatus.draft || h.status === OrderStatus.approved) && canManage && (
             <Link className="btn" to={`/achizitii/comenzi/${h.id}/editeaza`}>{t('purch.order.act.edit')}</Link>
           )}

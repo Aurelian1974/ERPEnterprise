@@ -37,7 +37,7 @@ html:root {
   --color-sf-content-text-color-disabled: var(--muted);
 
   /* Camp de introducere */
-  --color-sf-text-input-bg-color: var(--surface-input);
+  --color-sf-text-input-bg-color: var(--surface-field);
 
   /* Ce pluteste: popup, meniu derulant, lista de selectie */
   --color-sf-flyout-bg-color: var(--surface-card);
@@ -66,7 +66,9 @@ html:root {
   --color-sf-border-warning: var(--warn);
 
   /* Actiunea primara: indigo-ul temei devine albastrul ERP */
-  --color-sf-primary: 47, 111, 237;
+  /* O culoare intreaga, nu trei numere: tema o foloseste direct (var(--color-sf-primary)) la selectia textului din campuri, bifa, calendar,
+     comutatoare si grila; cu trei numere fundalul era nevalid si textul selectat (alb) disparea pe campul alb. */
+  --color-sf-primary: var(--action);
   --color-sf-primary-bg-color: var(--action);
   --color-sf-primary-bg-color-hover: var(--action-hover);
   --color-sf-primary-bg-color-focus: var(--action-hover);
@@ -360,4 +362,12 @@ html .e-datepicker.e-popup-wrapper.erp-date .e-footer-container .e-btn.e-today:f
   html .e-datepicker.e-popup-wrapper.erp-date .e-footer-container .e-btn.e-today {
     transition: none;
   }
+}
+
+/* Campurile Syncfusion (selectoare, date, numere, text) au fundalul campurilor (--surface-field), nu culoarea cardului; dezactivate raman ca pana acum. */
+.e-input-group:not(.e-disabled),
+.e-input-group.e-control-wrapper:not(.e-disabled),
+.e-input-group:not(.e-disabled) input.e-input,
+.e-input-group.e-control-wrapper:not(.e-disabled) input.e-input {
+  background: var(--surface-field);
 }

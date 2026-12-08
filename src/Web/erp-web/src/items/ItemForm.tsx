@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { OWNER_COMPANY, ownerFields, ownerLabel } from '../org/owner';
 import { OwnerDisplay, type NewOwner } from '../org/OwnerFilter';
-import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ import { t, type TextKey } from '../i18n';
 import { DataType, type PropertyDefinition } from '../partners/partnerApi';
 import { fromFormProps, propError, propKey, toFormProps, type PropInput } from '../partners/partnerModel';
 import { fromRo, groupPath, ITEM_TYPES, itemApi, itemKeys, ItemType, percentText, toRo, usePackagingItems, type ItemDetail, type ItemLookups, type Saved } from './itemApi';
+import { CnCodePicker } from './CnCodePicker';
 import { ItemCpvField } from './ItemCpvField';
 
 const measure = z.string().trim().nullable().refine((v) => v === null || v === '' || /^\d{1,13}([.,]\d{1,6})?$/.test(v), t('validation.number'));
@@ -219,7 +220,13 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
           <SwitchField control={form.control} name="isStockable" label={t('item.field.stockable')} onText={t('item.field.stockableOn')}
             disabled={itemType === ItemType.Service} />
           <SelectField control={form.control} name="defaultVatRateId" label={t('item.field.vat')} options={vatOptions} numeric />
-          <TextField control={form.control} name="cnCode" label={t('item.field.cnCode')} />
+          <Controller control={form.control} name="cnCode" render={({ field, fieldState }) => (
+            <div className="field">
+              <span className="label">{t('item.field.cnCode')}</span>
+              <CnCodePicker value={field.value === null ? null : field.value.replace(/ /g, '')} onChange={field.onChange} disabled={readOnly} />
+              {fieldState.error !== undefined && <span className="field-error" role="alert">{fieldState.error.message}</span>}
+            </div>
+          )} />
           {item !== undefined && <ItemCpvField itemId={item.id} code={item.cpvCode ?? null} name={item.cpvName ?? null} disabled={readOnly} />}
           <SelectField control={form.control} name="depositItemId" label={t('item.field.deposit')} options={depositOptions} allowEmpty={t('item.field.noDeposit')} numeric />
           <SelectField control={form.control} name="uomSetId" label={t('item.field.uomSet')} options={setOptions} numeric />

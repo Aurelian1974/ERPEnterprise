@@ -5,10 +5,12 @@ import { InboxPage, InvoicePage, InvoicesPage } from '../purchasing/InvoicePages
 import { HomePage } from '../home/HomePage';
 import { AppShell } from '../shell/AppShell';
 import { ConfigPage } from '../config/ConfigPage';
+import { CONFIG_TABS } from '../config/configTabs';
 import { TwoFactorPage } from '../account/TwoFactorPage';
 import { OrgPage } from '../org/OrgPage';
 import { PartnersPage } from '../partners/PartnersPage';
 import { ItemFamiliesPage } from '../items/ItemFamiliesPage';
+import { HelpCenterPage } from '../help/HelpCenterPage';
 import { ItemsPage } from '../items/ItemsPage';
 import { UsersPage } from '../users/UsersPage';
 import { EmployeesPage } from '../employees/EmployeesPage';
@@ -136,28 +138,26 @@ import { EditQuotePage, NewQuotePage, QuotePage, QuotesPage, ReviseQuotePage } f
 import { SpvMessagesPage } from '../integrations/SpvMessagesPage';
 import { XmlValidationPage } from '../integrations/XmlValidationPage';
 import { NotFoundPage } from './NotFoundPage';
+import { RouteErrorPage } from './RouteErrorPage';
 
 // Rutele ecranelor; modulele isi adauga rutele aici odata cu intrarile din meniu (shell/menu.ts).
 export const routes = [
   {
     path: '/',
     element: <AppShell />,
-    children: [
+    errorElement: <RouteErrorPage />,
+    children: [{
+      // O eroare a unui ecran se arata in locul lui, cu meniul pastrat, nu ca pagina goala.
+      errorElement: <RouteErrorPage />,
+      children: [
       { index: true, element: <HomePage /> },
+      { path: 'ajutor', element: <HelpCenterPage /> },
+      { path: 'ajutor/:chapter', element: <HelpCenterPage /> },
       { path: 'admin/firme', element: <OrgPage /> },
       { path: 'admin/utilizatori', element: <UsersPage /> },
       { path: 'admin/angajati', element: <EmployeesPage /> },
-      { path: 'admin/config/serii', element: <ConfigPage /> },
-      { path: 'admin/config/licenta', element: <ConfigPage /> },
-      { path: 'admin/config/integrari-anaf', element: <ConfigPage /> },
       { path: 'integrari/mesaje-spv', element: <SpvMessagesPage /> },
       { path: 'integrari/validare-xml', element: <XmlValidationPage /> },
-      { path: 'admin/config/tipuri-adrese', element: <ConfigPage /> },
-      { path: 'admin/config/sarbatori-legale', element: <ConfigPage /> },
-      { path: 'admin/config/grupe-parteneri', element: <ConfigPage /> },
-      { path: 'admin/config/setari', element: <ConfigPage /> },
-      { path: 'admin/config/proprietati', element: <ConfigPage /> },
-      { path: 'admin/config/import', element: <ConfigPage /> },
       { path: 'nomenclatoare/parteneri', element: <PartnersPage /> },
       { path: 'finante/trezorerie/conturi', element: <TreasuryAccountsPage /> },
       { path: 'stocuri/gestiuni', element: <WarehousesPage /> },
@@ -307,28 +307,6 @@ export const routes = [
       { path: 'achizitii/furnizori/preturi', element: <PricesPage /> },
       { path: 'nomenclatoare/articole', element: <ItemsPage /> },
       { path: 'nomenclatoare/familii-articole', element: <ItemFamiliesPage /> },
-      { path: 'admin/config/nomenclatoare', element: <ConfigPage /> },
-      { path: 'admin/config/roluri', element: <ConfigPage /> },
-      { path: 'admin/config/cursuri', element: <ConfigPage /> },
-      { path: 'admin/config/dimensiuni', element: <ConfigPage /> },
-      { path: 'admin/config/precizie', element: <ConfigPage /> },
-      { path: 'admin/config/tranzactii', element: <ConfigPage /> },
-      { path: 'admin/config/audit', element: <ConfigPage /> },
-      { path: 'admin/config/dubluri', element: <ConfigPage /> },
-      { path: 'admin/config/atribute', element: <ConfigPage /> },
-      { path: 'admin/config/finante-trezorerie', element: <ConfigPage /> },
-      { path: 'admin/config/finante-rate-referinta', element: <ConfigPage /> },
-      { path: 'admin/config/finante-solduri-initiale', element: <ConfigPage /> },
-      { path: 'admin/config/finante-valuta', element: <ConfigPage /> },
-      { path: 'admin/config/stocuri-generale', element: <ConfigPage /> },
-      { path: 'admin/config/stocuri-documente', element: <ConfigPage /> },
-      { path: 'admin/config/stocuri-loturi', element: <ConfigPage /> },
-      { path: 'admin/config/stocuri-clienti', element: <ConfigPage /> },
-      { path: 'admin/config/stocuri-inventar', element: <ConfigPage /> },
-      { path: 'admin/config/stocuri-rapoarte', element: <ConfigPage /> },
-      { path: 'admin/config/achizitii-generale', element: <ConfigPage /> },
-      { path: 'admin/config/vanzari-generale', element: <ConfigPage /> },
-      { path: 'admin/config/vanzari-nomenclatoare', element: <ConfigPage /> },
       { path: 'vanzari/clienti', element: <CustomersPage /> },
       { path: 'vanzari/catalog-clienti', element: <CustomerCatalogPage /> },
       { path: 'vanzari/agenti', element: <AgentsPage /> },
@@ -353,8 +331,6 @@ export const routes = [
       { path: 'vanzari/aprobari', element: <SalesApprovalsPage /> },
       { path: 'vanzari/import-comenzi', element: <OrderImportsPage /> },
       { path: 'vanzari/import-comenzi/:id', element: <OrderImportPage /> },
-      { path: 'admin/config/vanzari-documente', element: <ConfigPage /> },
-      { path: 'admin/config/vanzari-livrare', element: <ConfigPage /> },
       { path: 'vanzari/avize', element: <SalesDeliveryNotesPage /> },
       { path: 'vanzari/avize/nou', element: <NewSalesDeliveryNotePage /> },
       { path: 'vanzari/avize/nefacturate', element: <UninvoicedNotesPage /> },
@@ -367,7 +343,6 @@ export const routes = [
       { path: 'vanzari/livrari/:id/editeaza', element: <EditDeliveryPlanPage /> },
       { path: 'vanzari/consignatie', element: <ConsignmentPage /> },
       { path: 'vanzari/consignatie/rapoarte/:id', element: <ConsignmentReportPage /> },
-      { path: 'admin/config/vanzari-facturare', element: <ConfigPage /> },
       { path: 'vanzari/facturi', element: <SalesInvoicesPage /> },
       { path: 'vanzari/facturi/nou', element: <NewSalesInvoicePage /> },
       { path: 'vanzari/facturi/:id', element: <SalesInvoicePage /> },
@@ -377,8 +352,6 @@ export const routes = [
       { path: 'vanzari/retururi/:id', element: <SalesReturnPage /> },
       { path: 'vanzari/note-credit', element: <CreditNotesPage /> },
       { path: 'vanzari/note-credit/reducere', element: <ValueCreditPage /> },
-      { path: 'admin/config/vanzari-retururi', element: <ConfigPage /> },
-      { path: 'admin/config/vanzari-preturi', element: <ConfigPage /> },
       { path: 'vanzari/discounturi', element: <DiscountRulesPage /> },
       { path: 'vanzari/rabaturi', element: <RebatesPage /> },
       { path: 'vanzari/rabaturi/deconturi/:id', element: <RebateSettlementPage /> },
@@ -390,7 +363,6 @@ export const routes = [
       { path: 'vanzari/comisioane', element: <CommissionStatementsPage /> },
       { path: 'vanzari/drumul-documentului', element: <SalesTracePage /> },
       { path: 'vanzari/jurnal-exceptii', element: <SalesExceptionLogPage /> },
-      { path: 'admin/config/vanzari-rapoarte', element: <ConfigPage /> },
       { path: 'vanzari/facturare-masa', element: <MassInvoicingPage /> },
       { path: 'vanzari/facturi-avans', element: <AdvanceInvoicesPage /> },
       { path: 'vanzari/e-factura', element: <EInvoicesPage /> },
@@ -399,9 +371,12 @@ export const routes = [
       { path: 'vanzari/facturare-recurenta/:id', element: <BillingPlanPage /> },
       { path: 'vanzari/facturare-recurenta/:id/editeaza', element: <BillingPlanFormPage /> },
       { path: 'admin/config', element: <ConfigPage /> },
+      // Fiecare tab din registru are ruta lui: un tab nou nu mai cere o ruta scrisa separat.
+      ...CONFIG_TABS.map((tab) => ({ path: `admin/config/${tab.slug}`, element: <ConfigPage /> })),
       { path: 'cont/2fa', element: <TwoFactorPage /> },
       { path: '*', element: <NotFoundPage /> },
-    ],
+      ],
+    }],
   },
 ];
 

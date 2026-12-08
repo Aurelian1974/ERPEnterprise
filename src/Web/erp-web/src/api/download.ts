@@ -63,3 +63,27 @@ export function saveBlob(blob: Blob, fileName: string): void {
   link.remove();
   URL.revokeObjectURL(link.href);
 }
+
+/**
+ * Deschide intr-o fila noua un PDF generat de server (listarea unui document). Fila se deschide inainte de cerere, in clicul utilizatorului,
+ * ca browserul sa n-o blocheze; la eroare se inchide si eroarea (ApiError) ajunge la apelant.
+ */
+export async function openPdf(path: string): Promise<void> {
+  const tab = window.open('', '_blank');
+  try {
+    const companyId = companyStore.get();
+    const response = await fetch(path, { credentials: 'same-origin', headers: companyId === undefined ? {} : { [companyHeader]: String(companyId) } });
+    if (!response.ok) {
+      throw new ApiError(response.status, await response.json().catch(() => undefined));
+    }
+    const url = URL.createObjectURL(await response.blob());
+    if (tab === null) {
+      window.location.assign(url);
+    } else {
+      tab.location.href = url;
+    }
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+}

@@ -405,6 +405,13 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - [x] Facturile din SPV care explică diferențele P300 (`Fin` 2.12; Intg I5; P300 rămâne încărcat de contabil, fiindcă ANAF nu publică API; citirea automată a CSV-urilor „P300 ETVA – detalii” așteaptă un fișier real)
 - [x] e-Transport: declararea la ANAF și UIT (`Vz` V4; Intg I6; `Ach` A4.3 rămâne la Achiziții; punctul de frontieră și biroul vamal pentru transporturile UE și export încă nu vin din Vânzări)
 - [ ] `Fin` 2.10 Conectarea la API-urile băncilor (PSD2), ulterior
+- [ ] Verificare: schema e-Transport v2 și răspunsurile JSON ale `upload`/`stareMesaj` pe documentația oficială ANAF (decizia 19; acum din copia publică a fișierelor ANAF, `mfinante.gov.ro` nu a răspuns)
+- [ ] Verificare: punctele deschise din 02.14, 9.2 (`optiuneValidare`, Java cerut de validatoare, regula `upload`/`uploadb2c`, structura răspunsurilor, formatul CSV P300)
+- [ ] `Vz` V4 Punctul de frontieră și biroul vamal pe declarația e-Transport, pentru transporturile UE și export (portul le primește, Vânzările nu le trimit încă)
+- [ ] e-Transport: marcajul pentru operațiunile de la art. 2 pct. 9 lit. g) și j) din OUG 41/2022 (valabilitatea UIT de 15 zile se aplică azi doar achiziției intracomunitare, tipul `10`)
+- [ ] `Fin` C4 3.3 „XML-ul nevalidat nu se poate marca depus”: de confirmat față de decizia 17 (depunerea nu cere validarea DUKIntegrator)
+- [ ] `Fin` C4-A6 Validarea cu validatoarele reale ANAF (Java și DUKIntegrator instalate pe server)
+- [ ] `Fin` 2.12 Citirea automată a rapoartelor „P300 ETVA – detaliat” (ZIP/CSV), după confirmarea formatului
 
 #### Decizii luate autonom (12.6)
 

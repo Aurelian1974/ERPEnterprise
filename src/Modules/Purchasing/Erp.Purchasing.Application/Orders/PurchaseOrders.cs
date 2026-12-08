@@ -30,7 +30,7 @@ public sealed record PurchaseOrderRow(long Id, string? Number, DateOnly DocDate,
 
 public sealed record PurchaseOrderHeaderDto(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, string TransactionCode, int PartnerId, string PartnerName,
     int BuyerUserId, string BuyerName, string CurrencyCode, short PaymentTermDays, decimal AdvancePct, string? Incoterm, string? IncotermPlace, string? TransportModeCode,
-    int DeliveryWarehouseId, DateOnly RequestedDate, string? SupplierEmail, string Language, string? NoteToSupplier, string? InternalNote, PurchaseOrderStatus Status,
+    int? DeliveryWarehouseId, DateOnly RequestedDate, DateOnly DeliveryDate, string? SupplierEmail, string Language, string? NoteToSupplier, string? InternalNote, PurchaseOrderStatus Status,
     short Revision, bool ConfirmationRequired, string? SupplierConfirmationRef, DateTime? ConfirmedAt, decimal NetAmount, decimal VatAmount, decimal TotalAmount,
     decimal NetAmountRon, decimal? ApprovedNetAmountRon, byte RequiredLevel, byte CurrentLevel, DateTime? SubmittedAt, int? SubmittedBy, DateTime? SentAt, int? SentBy,
     DateTime? ClosedAt, DateTime? CancelledAt, string? CancelReason, int CreatedBy, byte[] RowVersion);
@@ -58,7 +58,7 @@ public sealed record ApprovalDecided(long DocumentId, string Number, PurchaseOrd
 
 /// <summary>Rezultatul trimiterii catre furnizor: starea (Confirmata daca trimiterea tine loc de confirmare), revizia si datele evenimentului.</summary>
 public sealed record PurchaseOrderSent(long Id, string Number, PurchaseOrderStatus Status, short Revision, int PartnerId, string CurrencyCode, decimal NetAmount,
-    decimal NetAmountRon, int DeliveryWarehouseId, byte[] RowVersion);
+    decimal NetAmountRon, int? DeliveryWarehouseId, byte[] RowVersion);
 
 public sealed record PurchaseOrderWithdrawn(long Id, string? Number, PurchaseOrderStatus Status, byte[] RowVersion);
 
@@ -93,7 +93,7 @@ public sealed record OrderLineSave(int LineNumber, int ItemVariantId, int UomId,
     IReadOnlyList<OrderScheduleInput> Schedules);
 
 public sealed record OrderSave(long? Id, int? TransactionTypeId, DateOnly DocDate, int PartnerId, int BuyerUserId, string CurrencyCode, short PaymentTermDays, decimal AdvancePct,
-    string? Incoterm, string? IncotermPlace, string? TransportModeCode, int DeliveryWarehouseId, DateOnly RequestedDate, string? SupplierEmail, string Language,
+    string? Incoterm, string? IncotermPlace, string? TransportModeCode, int? DeliveryWarehouseId, DateOnly RequestedDate, DateOnly DeliveryDate, string? SupplierEmail, string Language,
     string? NoteToSupplier, string? InternalNote, bool ConfirmationRequired, decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal NetAmountRon,
     IReadOnlyList<OrderLineSave> Lines, byte[]? RowVersion);
 
@@ -200,6 +200,34 @@ public sealed record ListPurchaseOrders(OrderListView View = OrderListView.All, 
 [RequiresPermission(PurchasingPermissions.OrderView)]
 public sealed record GetPurchaseOrder(long Id) : IQuery<PurchaseOrderDetail>;
 
+/// <summary>Listarea comenzii (A3 4.3): PDF-ul ei in starea curenta, oricare ar fi starea, fara sa fie trimis sau salvat ca atasament.</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.OrderView)]
+public sealed record GetPurchaseOrderPdf(long Id) : IQuery<PurchaseOrderPdf>;
+
+public sealed record PurchaseOrderPdf(string FileName, byte[] Content);
+
+/// <summary>
+/// Pretul propus pe liniile comenzii in lucru (A3 3.3), cu aceeasi regula ca la salvare (ISupplierPriceProvider: lista cu praguri, apoi ultimul pret),
+/// ca formularul sa-l arate inainte de salvare. Cere dreptul de modificare a comenzii, nu pe cel al listelor de preturi. Rezultatul e in ordinea liniilor; null = fara pret.
+/// </summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.OrderManage)]
+public sealed record ProposeOrderPrices(int PartnerId, DateOnly Date, string CurrencyCode, IReadOnlyList<OrderPriceRequestLine> Lines) : IQuery<IReadOnlyList<ProposedPrice?>>;
+
+public sealed record OrderPriceRequestLine(int ItemVariantId, int UomId, decimal Qty);
+
+public sealed class ProposeOrderPricesValidator : AbstractValidator<ProposeOrderPrices>
+{
+    public ProposeOrderPricesValidator()
+    {
+        RuleFor(x => x.PartnerId).GreaterThan(0);
+        RuleFor(x => x.CurrencyCode).Length(3);
+        RuleFor(x => x.Lines).Must(l => l.Count <= 500).WithMessage("Cel mult 500 de linii.");
+        RuleForEach(x => x.Lines).Must(l => l.ItemVariantId > 0 && l.UomId > 0 && l.Qty > 0).WithMessage("Linie de preț nevalidă.");
+    }
+}
+
 /// <summary>
 /// Un rand al instantaneului atribuirii vazut pe comanda CF-OF (A2 3.5.1, decizia 12): linia cererii, oferta aleasa, pretul comparabil ales si cel mai bun,
 /// ofertele primite, motivul si decizia. Comanda manuala sau din necesar nu are randuri.
@@ -219,7 +247,7 @@ public sealed record GetPurchaseOrderAward(long Id) : IQuery<IReadOnlyList<Order
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.OrderManage)]
 [Audited("Purch.PurchaseOrder.Save")]
-public sealed record SavePurchaseOrder(long? Id, int PartnerId, DateOnly DocDate, string? CurrencyCode, int DeliveryWarehouseId, DateOnly? RequestedDate, int? BuyerUserId,
+public sealed record SavePurchaseOrder(long? Id, int PartnerId, DateOnly DocDate, string? CurrencyCode, int? DeliveryWarehouseId, DateOnly? RequestedDate, int? BuyerUserId,
     short? PaymentTermDays, decimal? AdvancePct, string? Incoterm, string? IncotermPlace, string? TransportModeCode, string? SupplierEmail, string? Language,
     string? NoteToSupplier, string? InternalNote, int? TransactionTypeId, IReadOnlyList<OrderLineInput> Lines, byte[]? RowVersion) : ICommand<PurchaseOrderSaved>;
 
@@ -285,7 +313,7 @@ internal sealed class SavePurchaseOrderValidator : AbstractValidator<SavePurchas
     public SavePurchaseOrderValidator()
     {
         RuleFor(x => x.PartnerId).GreaterThan(0).WithMessage("Alegeți furnizorul.");
-        RuleFor(x => x.DeliveryWarehouseId).GreaterThan(0).WithMessage("Alegeți gestiunea de livrare.");
+        RuleFor(x => x.DeliveryWarehouseId).GreaterThan(0).When(x => x.DeliveryWarehouseId is not null).WithMessage("Gestiunea de livrare nu este validă.");
         RuleFor(x => x.CurrencyCode).Length(3).When(x => x.CurrencyCode is not null).WithMessage("Moneda are trei litere.");
         RuleFor(x => x.AdvancePct).InclusiveBetween(0m, 100m).When(x => x.AdvancePct is not null).WithMessage("Avansul este între 0 și 100%.");
         RuleFor(x => x.PaymentTermDays).GreaterThanOrEqualTo((short)0).When(x => x.PaymentTermDays is not null).WithMessage("Termenul de plată nu poate fi negativ.");

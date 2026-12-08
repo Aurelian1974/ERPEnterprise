@@ -121,8 +121,9 @@ export const receiptApi = {
       ? await api.POST('/api/purchasing/receipts', { body })
       : await api.PUT('/api/purchasing/receipts/{id}', { params: { path: { id: body.id } }, body }));
   },
-  async generate(transactionTypeId: number, picks: GenerationPickBody[], receiptDate: string | null) {
-    return unwrap(await api.POST('/api/purchasing/receipts/generate', { body: { transactionTypeId, picks, receiptDate, warehouseId: null } }));
+  /** warehouseId gol = gestiunea propusa de sursa (comanda sau avizul); comanda fara gestiune o cere. */
+  async generate(transactionTypeId: number, picks: GenerationPickBody[], receiptDate: string | null, warehouseId: number | null = null) {
+    return unwrap(await api.POST('/api/purchasing/receipts/generate', { body: { transactionTypeId, picks, receiptDate, warehouseId } }));
   },
   async validate(id: number, confirmNegativeMarkup = false) {
     return unwrap(await api.POST('/api/purchasing/receipts/{id}/validate', { params: { path: { id }, query: { confirmNegativeMarkup } } }));
@@ -158,9 +159,9 @@ export const receiptApi = {
   async cancelNote(id: number) {
     return unwrap(await api.POST('/api/purchasing/delivery-notes/{id}/cancel', { params: { path: { id } } }));
   },
-  async generateNote(transactionTypeId: number, picks: GenerationPickBody[], supplierDocNo: string, supplierDocDate: string) {
+  async generateNote(transactionTypeId: number, picks: GenerationPickBody[], supplierDocNo: string, supplierDocDate: string, warehouseId: number | null = null) {
     return unwrap(await api.POST('/api/purchasing/delivery-notes/generate', {
-      body: { transactionTypeId, picks, supplierDocNo, supplierDocDate, arrivedAt: null, warehouseId: null, vehicleNo: null, driverName: null, carrierPartnerId: null, transportUit: null, notes: null },
+      body: { transactionTypeId, picks, supplierDocNo, supplierDocDate, arrivedAt: null, warehouseId, vehicleNo: null, driverName: null, carrierPartnerId: null, transportUit: null, notes: null },
     }));
   },
 };

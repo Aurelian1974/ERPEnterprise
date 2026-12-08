@@ -9957,6 +9957,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/orders/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPurchaseOrderPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/orders/price-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ProposeOrderPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/orders/{id}/award": {
         parameters: {
             query?: never;
@@ -26182,6 +26214,14 @@ export interface components {
             paidRon: number;
         };
         OrderListView: number;
+        OrderPriceRequestLine: {
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            uomId: number;
+            /** Format: double */
+            qty: number;
+        };
         OrderPriceSource: number;
         OrderPricingDto: {
             state: components["schemas"]["DocumentPricingState"];
@@ -28222,6 +28262,14 @@ export interface components {
             /** Format: date */
             priceDate: null | string;
         };
+        ProposeOrderPrices: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: date */
+            date: string;
+            currencyCode: string;
+            lines: components["schemas"]["OrderPriceRequestLine"][];
+        };
         ProposeSupplierPrices: {
             /** Format: int32 */
             partnerId: number;
@@ -28433,9 +28481,11 @@ export interface components {
             incotermPlace: null | string;
             transportModeCode: null | string;
             /** Format: int32 */
-            deliveryWarehouseId: number;
+            deliveryWarehouseId: null | number;
             /** Format: date */
             requestedDate: string;
+            /** Format: date */
+            deliveryDate: string;
             supplierEmail: null | string;
             language: string;
             noteToSupplier: null | string;
@@ -28642,7 +28692,7 @@ export interface components {
             /** Format: double */
             netAmountRon: number;
             /** Format: int32 */
-            deliveryWarehouseId: number;
+            deliveryWarehouseId: null | number;
             /** Format: byte */
             rowVersion: string;
         };
@@ -34485,7 +34535,7 @@ export interface components {
             docDate: string;
             currencyCode: null | string;
             /** Format: int32 */
-            deliveryWarehouseId: number;
+            deliveryWarehouseId: null | number;
             /** Format: date */
             requestedDate: null | string;
             /** Format: int32 */
@@ -79124,6 +79174,77 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPurchaseOrderPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ProposeOrderPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeOrderPrices"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposedPrice"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

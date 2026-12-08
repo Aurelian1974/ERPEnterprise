@@ -159,6 +159,9 @@ public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase 
         Assert.Contains("2,6 m²", Assert.Single(await Send(new SearchCnCodes("41041151", null))).NameRo, StringComparison.Ordinal);
         Assert.Empty(await Send(new SearchCnCodes("38011000", null)));
         Assert.Equal(2, (await Send(new SearchCnCodes("380110", null, OnlyNc8: true))).Count);
+        // Denumirea se cauta fara majuscule si diacritice (SQL-25), pe baza CS a clientului.
+        Assert.Contains(await Send(new SearchCnCodes("TUTUNURI USCATE NATURAL", null, OnlyNc8: true)), c => c.Code == "24011035");
+        Assert.Contains(await Send(new SearchCnCodes("ape minerale si ape gazeificate, care contin zahar", null, OnlyNc8: true)), c => c.Code == "22021000");
     }
 
     [Fact]

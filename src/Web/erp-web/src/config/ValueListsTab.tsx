@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { PageHelp } from '../components/PageHelp';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { useItemLookups } from '../items/itemApi';
@@ -18,11 +19,15 @@ export function ValueListsTab() {
     return lists.isError ? <LoadError message={problemText(lists.error)} onRetry={() => void lists.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   return (
+    <>
     <div className="split attributes">
       <section className="card dimension-types" aria-labelledby="vl-title">
         <div className="card-head">
           <h2 id="vl-title">{t('vl.title')}</h2>
-          <button type="button" className="btn ghost small" onClick={() => setSelected('new')}>{t('vl.add')}</button>
+          <span className="actions">
+            <PageHelp chapter="liste-valori" small />
+            <button type="button" className="btn ghost small" onClick={() => setSelected('new')}>{t('vl.add')}</button>
+          </span>
         </div>
         <ul>
           {lists.data.map((l) => (
@@ -41,6 +46,7 @@ export function ValueListsTab() {
         <PalettePanel />
       </section>
     </div>
+    </>
   );
 }
 
@@ -108,6 +114,7 @@ function GroupsAndValues({ detail }: { readonly detail: ValueListDetail }) {
       <button type="button" className="btn ghost small" onClick={() => setNewGroup(true)} disabled={newGroup}>{t('vl.addGroup')}</button>
 
       <h3 className="section">{t('attr.values')}</h3>
+      <p className="muted small">{t('vl.valuesHint')}</p>
       <table className="simple">
         <thead><tr><th scope="col">{t('field.code')}</th><th scope="col">{t('field.name')}</th><th scope="col">{t('vl.group')}</th><th scope="col">{t('vl.color')}</th>
           <th scope="col">{t('dimType.order')}</th><th scope="col">{t('common.active')}</th><th /></tr></thead>
@@ -199,7 +206,12 @@ function ValueRow({ listId, value, groups, onDone }: {
           {groups.filter((g) => g.isActive || g.id === value?.groupId).map((g) => <option key={g.id} value={g.id}>{indent(g)}</option>)}
         </select>
       </td>
-      <td><input className="cell-input" value={color} maxLength={7} placeholder="#RRGGBB" aria-label={t('vl.color')} onChange={(e) => setColor(e.target.value)} /></td>
+      <td>
+        <span className="color-cell">
+          <input className="cell-input" value={color} maxLength={7} placeholder="#RRGGBB" aria-label={t('vl.color')} onChange={(e) => setColor(e.target.value)} />
+          {/^#[0-9A-Fa-f]{6}$/.test(color) && <span className="color-swatch" style={{ background: color }} aria-hidden="true" />}
+        </span>
+      </td>
       <td><input className="cell-input num" type="number" value={sortOrder} aria-label={t('dimType.order')} onChange={(e) => setSortOrder(Number(e.target.value))} /></td>
       <td><input type="checkbox" checked={isActive} aria-label={t('common.active')} onChange={(e) => setIsActive(e.target.checked)} /></td>
       <td><button type="button" className="btn ghost small" disabled={saveValue.isPending || !dirty || code.trim() === '' || name.trim() === ''} onClick={() => void save()}>{t('common.save')}</button></td>

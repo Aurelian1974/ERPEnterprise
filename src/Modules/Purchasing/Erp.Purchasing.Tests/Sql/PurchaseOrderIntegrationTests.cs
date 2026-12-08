@@ -80,7 +80,7 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
     private static OrderLineInput Line(int variant, int? uom, decimal qty, decimal? price, string? reason = null, IReadOnlyList<OrderScheduleInput>? schedules = null) =>
         new(variant, uom, qty, price, null, reason, null, null, null, schedules);
 
-    private static SavePurchaseOrder Draft(int supplier, int warehouse, params OrderLineInput[] lines) =>
+    private static SavePurchaseOrder Draft(int supplier, int? warehouse, params OrderLineInput[] lines) =>
         new(null, supplier, Today, null, warehouse, null, null, null, null, null, null, null, null, null, null, null, null, lines, null);
 
     private int Warehouse() => FakeWarehouseLookup.Add(Database.CompanyId);
@@ -161,6 +161,38 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
 
         // Mai mic decat propunerea nu cere motiv.
         await Send(Draft(supplier, wh, Line(variant, baseUom, 5m, 9m)), Database.BuyerId);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A3-3.1")]
+    public async Task An_order_without_a_warehouse_gets_the_delivery_date_from_the_supplier_lead_time()
+    {
+        var supplier = await NewSupplier();
+        await Query<int>("UPDATE purch.SupplierTerms SET LeadTimeDays = 12 WHERE PartnerId = @supplier; SELECT 1", new { supplier });
+        var (variant, baseUom, _) = await NewVariant();
+
+        var saved = await Send(Draft(supplier, null, Line(variant, baseUom, 5m, 1m)), Database.BuyerId);
+        var header = (await Get(saved.Id)).Header;
+        Assert.Equal(((int?)null, Today.AddDays(12), Today.AddDays(12)), (header.DeliveryWarehouseId, header.DeliveryDate, header.RequestedDate));
+
+        // Data ceruta aleasa de utilizator nu schimba data de livrare a furnizorului.
+        var withDate = await Send(Draft(supplier, null, Line(variant, baseUom, 5m, 1m)) with { RequestedDate = Today.AddDays(3) }, Database.BuyerId);
+        var other = (await Get(withDate.Id)).Header;
+        Assert.Equal((Today.AddDays(3), Today.AddDays(12)), (other.RequestedDate, other.DeliveryDate));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A3-4.3")]
+    public async Task A_draft_order_can_be_printed_before_it_has_a_number()
+    {
+        var supplier = await NewSupplier();
+        var (variant, baseUom, _) = await NewVariant();
+        var saved = await Send(Draft(supplier, null, Line(variant, baseUom, 5m, 1m)), Database.BuyerId);
+
+        var pdf = await Send(new GetPurchaseOrderPdf(saved.Id));
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdf.Content, 0, 4), StringComparison.Ordinal);
+        Assert.Equal($"Comanda ciorna {saved.Id}.pdf", pdf.FileName);
+        await Assert.ThrowsAnyAsync<ErpException>(() => Send(new GetPurchaseOrderPdf(long.MaxValue)));
     }
 
     [Fact]

@@ -26,9 +26,11 @@ public sealed class PurchaseOrderPrinter : IPurchaseOrderPrinter
         string Day(DateOnly value) => value.ToString("dd.MM.yyyy", culture);
         string T(string ro, string english) => en ? english : ro;
 
+        // Ciorna (listata inainte de numerotare) nu are numar: titlul o spune.
+        var number = h.Number ?? T("(ciornă)", "(draft)");
         var title = h.Revision > 0
-            ? T($"COMANDA {h.Number} · Revizia {h.Revision}", $"PURCHASE ORDER {h.Number} · Revision {h.Revision}")
-            : T($"COMANDA {h.Number}", $"PURCHASE ORDER {h.Number}");
+            ? T($"COMANDA {number} · Revizia {h.Revision}", $"PURCHASE ORDER {number} · Revision {h.Revision}")
+            : T($"COMANDA {number}", $"PURCHASE ORDER {number}");
 
         return Document.Create(document => document.Page(page =>
         {
@@ -49,7 +51,7 @@ public sealed class PurchaseOrderPrinter : IPurchaseOrderPrinter
                     {
                         right.Item().Text(T("Furnizor", "Supplier")).Bold();
                         right.Item().Text(h.PartnerName);
-                        right.Item().Text($"{T("Adresa de livrare", "Delivery address")}: {warehouseName ?? h.DeliveryWarehouseId.ToString(CultureInfo.InvariantCulture)}");
+                        right.Item().Text($"{T("Adresa de livrare", "Delivery address")}: {warehouseName ?? $"{company.Address}, {company.City}"}");
                     });
                 });
                 c.Item().PaddingTop(8).Text(title).Bold().FontSize(14);
@@ -176,9 +178,11 @@ public sealed class PurchaseOrderPrinter : IPurchaseOrderPrinter
                     terms.Item().Text(x =>
                     {
                         x.Span($"{T("Livrare la", "Deliver to")}: ").SemiBold();
-                        x.Span(warehouseName ?? h.DeliveryWarehouseId.ToString(CultureInfo.InvariantCulture));
+                        x.Span(warehouseName ?? company.Name);
                         x.Span($"  ·  {T("Data cerută", "Requested date")}: ").SemiBold();
                         x.Span(Day(h.RequestedDate));
+                        x.Span($"  ·  {T("Data de livrare", "Delivery date")}: ").SemiBold();
+                        x.Span(Day(h.DeliveryDate));
                     });
                     if (!string.IsNullOrWhiteSpace(h.NoteToSupplier))
                     {

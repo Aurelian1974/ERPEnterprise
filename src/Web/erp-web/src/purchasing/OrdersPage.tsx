@@ -9,6 +9,7 @@ import {
 } from './ordersApi';
 import { problemText } from './purchasingApi';
 import { LoadError } from '../components/LoadError';
+import { PageHelp } from '../components/PageHelp';
 
 /** Comenzile care mai au de trecut printr-un pas (nu ciorne, nu inchise, nu anulate). */
 const isOpen = (r: OrderRow) => r.status !== OrderStatus.draft && r.status !== OrderStatus.closed && r.status !== OrderStatus.cancelled;
@@ -60,7 +61,10 @@ export function OrdersPage() {
           <h1>{t('purch.order.title')}</h1>
           <div className="sub2">{t('purch.order.subtitle')}</div>
         </div>
-        {canManage && <div className="actions"><Link className="btn primary" to="/achizitii/comenzi/nou">{t('purch.order.new')}</Link></div>}
+        <div className="actions">
+          {canManage && <Link className="btn primary" to="/achizitii/comenzi/nou">{t('purch.order.new')}</Link>}
+          <PageHelp chapter="comenzi-furnizor" />
+        </div>
       </div>
       <div className="kpi-row">
         {kpi('toApprove', t('purch.order.view.toApprove'), toApprove, toApprove.length > 0 ? 'warn' : undefined)}

@@ -138,6 +138,41 @@ public sealed class SupplierInvoiceIntegrationTests(PurchasingDatabase database)
     }
 
     [Fact]
+    [Trait("Criteriu", "02.04-A1-3.6")]
+    public async Task Validating_an_invoice_records_the_last_price_in_the_supplier_catalog_and_an_older_invoice_does_not_overwrite_it()
+    {
+        var (item, uom) = await NewStockItem();
+        await Execute("UPDATE i SET IsStockable = 0, ItemType = 6 FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @item", new { item });
+        var costCenter = await Query<int>("""
+            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@CompanyId, 'COST_CENTER', @Code, N'Administrativ', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Database.CompanyId, Code = Unique("CC") });
+        var supplier = await NewSupplier();
+        await Execute("""
+            INSERT INTO purch.SupplierItem (CompanyId, PartnerId, ItemVariantId, SupplierCode, PurchaseUomId, CreatedBy) VALUES (NULL, @supplier, @item, N'S-1', @uom, 1);
+            """, new { supplier, item, uom });
+        async Task Validated(string number, DateOnly date, decimal price, decimal discount)
+        {
+            var saved = await Send(new SaveSupplierInvoice(null, null, supplier, "RON", Header(number) with { DocumentDate = date, CostCenterId = costCenter },
+                [new SupplierInvoiceLineInput(null, item, uom, 2m, price, discount, null, null, null, null, null, null)], null, null));
+            await Send(new ValidateSupplierInvoice(saved.Id));
+        }
+
+        await Validated(Unique("LP "), Today.AddDays(-1), 50m, 10m);
+        var last = await Query<(decimal Price, string Currency, DateTime Date)>(
+            "SELECT LastPrice, LastPriceCurrency, LastPurchaseDate FROM purch.SupplierItem WHERE PartnerId = @supplier AND ItemVariantId = @item", new { supplier, item });
+        Assert.Equal((45m, "RON", Today.AddDays(-1).ToDateTime(TimeOnly.MinValue)), last);
+
+        // O factura mai veche, validata dupa, nu inlocuieste pretul mai nou.
+        await Validated(Unique("LP "), Today.AddDays(-5), 70m, 0m);
+        Assert.Equal(45m, await Query<decimal>("SELECT LastPrice FROM purch.SupplierItem WHERE PartnerId = @supplier AND ItemVariantId = @item", new { supplier, item }));
+
+        // Formularul comenzii vede ultimul pret inainte de salvare (sursa 3), fara reducere (pretul e deja net).
+        var proposed = Assert.Single(await Send(new Erp.Purchasing.Application.Orders.ProposeOrderPrices(supplier, Today, "RON", [new Erp.Purchasing.Application.Orders.OrderPriceRequestLine(item, uom, 3m)])));
+        Assert.Equal((45m, (byte)3, 0m), (proposed!.UnitPrice, proposed.Source, proposed.DiscountPct));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A5-A7")]
     public async Task Vat_types_reverse_charge_vat_on_collection_and_inactive_supplier_reach_the_right_accounts()
     {

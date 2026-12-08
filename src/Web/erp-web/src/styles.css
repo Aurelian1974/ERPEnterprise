@@ -131,7 +131,7 @@ p {
   height: 32px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface-input);
+  background: var(--surface-field);
   color: var(--ink);
   font: inherit;
   padding: 0 8px;
@@ -139,7 +139,7 @@ p {
 
 .node-select option {
   color: var(--ink);
-  background: var(--surface-input);
+  background: var(--surface-field);
 }
 
 .node-select:focus-visible {
@@ -497,6 +497,15 @@ svg.lucide {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  /* Fara varianta, butonul e secundar (ca .ghost), nu chenarul implicit al browserului. */
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .btn.ghost {
@@ -657,6 +666,8 @@ svg.lucide {
   border-radius: var(--radius-sm);
   padding: 6px 8px;
 }
+
+select.chip { background: var(--surface-field); }
 
 .chip {
   border: 1px solid var(--line-strong);
@@ -1662,7 +1673,7 @@ input.search {
   border-radius: var(--radius-sm);
   padding: 5px 10px;
   font: inherit;
-  background: var(--surface-input);
+  background: var(--surface-field);
   color: var(--ink);
 }
 
@@ -1705,7 +1716,7 @@ input.search {
   border-radius: var(--radius-sm);
   padding: 4px 6px;
   font: inherit;
-  background: var(--surface-input);
+  background: var(--surface-field);
   color: var(--ink);
 }
 
@@ -3778,6 +3789,7 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 
 .purchasing-page label.stacked {
   display: grid;
+  align-content: start;
   gap: 4px;
   margin-bottom: 8px;
 }
@@ -3969,10 +3981,20 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .purchasing-page .form-grid label > select,
 .purchasing-page .form-grid label > .partner-picker,
 .purchasing-page .form-grid label > .variant-picker { width: 100%; box-sizing: border-box; font-size: 13px; font-weight: 400; color: var(--ink); }
-.purchasing-page .form-grid label > select.chip { border-radius: var(--radius-sm); padding: 5px 8px; cursor: auto; background: var(--surface-input); }
+.purchasing-page .form-grid label > select.chip { border-radius: var(--radius-sm); padding: 5px 8px; cursor: auto; background: var(--surface-field); }
 .purchasing-page .form-grid label > .cell-input,
 .purchasing-page .form-grid label > select { min-height: 32px; }
 .purchasing-page .form-grid label.half { grid-column: span 2; }
+/* Antetul comenzii: patru grupuri (furnizor, date, conditii, transmitere), fiecare cu campurile unul sub altul; notele pe doua coloane. */
+.purchasing-page .order-header { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.purchasing-page .order-header .order-group { grid-template-columns: 1fr; align-items: start; align-content: start; gap: 10px;
+  padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-card); }
+.purchasing-page .order-header .field-label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.purchasing-page .order-header .read-box { display: flex; align-items: center; min-height: 48px; box-sizing: border-box; background: var(--surface-muted);
+  font-size: 13px; font-weight: 400; color: var(--ink); line-height: 1.35; }
+.purchasing-page .form-grid.order-notes { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+@media (max-width: 1200px) { .purchasing-page .order-header { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .purchasing-page .order-header, .purchasing-page .form-grid.order-notes { grid-template-columns: 1fr; } }
 .purchasing-page .form-grid textarea.cell-input { resize: vertical; }
 .purchasing-page table.order-lines { table-layout: fixed; margin-top: 8px; }
 .purchasing-page table.order-lines th { font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -3983,13 +4005,28 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .purchasing-page table.order-lines .c-qty { width: 110px; }
 .purchasing-page table.order-lines .c-price { width: 120px; }
 .purchasing-page table.order-lines .c-disc { width: 100px; }
-.purchasing-page table.order-lines .c-value { width: 120px; }
+.purchasing-page table.order-lines .c-value { width: 130px; }
 .purchasing-page table.order-lines .c-del { width: 44px; }
-.purchasing-page table.order-lines .c-item { width: 32%; }
+.purchasing-page table.order-lines .c-item { width: 38%; }
+.purchasing-page table.order-lines .c-no { width: 40px; }
+.purchasing-page table.order-lines .c-reason { width: auto; }
+/* Liniile comenzii: toate campurile de aceeasi inaltime ca in antet (32px), randuri aerisite, valoarea liniei lizibila, totalul in subsol. */
+.purchasing-page table.order-lines th { padding: 6px 8px; }
+.purchasing-page table.order-lines td { padding: 6px 8px; }
+.purchasing-page table.order-lines td > .cell-input,
+.purchasing-page table.order-lines td > select { height: 32px; min-height: 32px; font-size: 13px; }
+.purchasing-page table.order-lines td .e-input-group { height: 32px; min-height: 32px; box-sizing: border-box; }
+.purchasing-page table.order-lines td .e-input-group input.e-input { height: 100%; min-height: 0; font-size: 13px; }
+.purchasing-page table.order-lines .line-no { color: var(--muted); font-variant-numeric: tabular-nums; }
+.purchasing-page table.order-lines tbody tr:hover td { background: var(--surface-input); }
+.purchasing-page table.order-lines tfoot th,
+.purchasing-page table.order-lines tfoot td { border-top: 1px solid var(--line-strong); padding-top: 10px; }
+.purchasing-page table.order-lines tfoot th { font-size: 13px; color: var(--ink); }
+.purchasing-page table.order-lines .line-total { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .purchasing-page table.order-lines td > .variant-picker,
 .purchasing-page table.order-lines td > select,
 .purchasing-page table.order-lines td > .cell-input { width: 100%; box-sizing: border-box; }
-.purchasing-page table.order-lines .line-value { font-variant-numeric: tabular-nums; color: var(--muted); }
+.purchasing-page table.order-lines .line-value { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
 .purchasing-page .add-line { width: auto; align-self: flex-start; margin: 8px 0; }
 .purchasing-page .order-total { text-align: right; font-weight: 600; margin: 4px 0; }
 
@@ -4035,9 +4072,24 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 /* Vanzari V1 (02.03): fisa de vanzari a clientului, nomenclatoarele si paginile modulului; si in afara paginilor Achizitii (fisa partenerului, Configurare). */
 .sales-panel label.stacked {
   display: grid;
+  align-content: start;
   gap: 4px;
   margin-bottom: 8px;
 }
+
+/* Aceeasi inaltime pentru text, numar, lista si cautarea de partener; randul nu intinde campul langa un text ajutator. */
+.sales-panel label.stacked > input.cell-input,
+.sales-panel label.stacked > select.cell-input,
+.sales-panel label.stacked > .picker .e-input-group {
+  box-sizing: border-box;
+  height: 32px;
+  margin: 0;
+}
+
+.sales-panel label.stacked > .picker { display: block; width: 100%; }
+.sales-panel label.stacked > .picker .e-input-group input.e-input { height: 100%; }
+.sales-panel label.stacked > .picker .e-input-group,
+.sales-panel label.stacked > .picker .e-input-group.e-ddl { width: 100% !important; }
 
 .sales-panel label.check {
   display: flex;
@@ -4144,3 +4196,105 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .substitute-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .substitute-form { display: grid; gap: 8px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 8px 12px; }
 .substitute-candidates { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 140px; overflow: auto; }
+
+/* Articol › Comert exterior: familia, codul NC8 si tara de origine pe un rand, la inaltimea campurilor. */
+.item-trade .grid { align-items: start; }
+.item-trade .field > .cell-input { box-sizing: border-box; height: 32px; }
+.item-trade-value { display: flex; align-items: center; min-height: 32px; gap: 4px; }
+.item-trade-actions { margin-top: 12px; }
+
+/* Codul NC8 (familii, articol): selectorul cu cautare ocupa latimea campului, la inaltimea celorlalte. */
+.picker.cn-picker { display: block; width: 100%; }
+.picker.cn-picker .e-input-group, .picker.cn-picker .e-input-group.e-ddl { width: 100% !important; box-sizing: border-box; }
+
+/* Ajutorul pe trei niveluri (components/PageHelp, help/HelpCenterPage): butonul „Ajutor” la dreapta antetului, explicatia ⓘ a campului,
+   panoul lateral al ecranului si manualul /ajutor. */
+.page-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.page-title-row > h1 { margin-right: auto; }
+.help-button {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: auto; align-self: center;
+  height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface-input); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+.help-button svg { color: var(--action); }
+.help-button:hover { border-color: var(--action); color: var(--action); }
+.help-button[aria-expanded="true"] { border-color: var(--action); background: var(--surface-card); }
+.help-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.help-button.small { height: 26px; padding: 0 8px; font-size: 12px; }
+
+.help-drawer {
+  position: fixed; top: 56px; right: 0; bottom: 0; z-index: 40; width: 400px; max-width: 100vw;
+  display: flex; flex-direction: column; background: var(--surface-card); border-left: 1px solid var(--line-strong); box-shadow: var(--shadow-float);
+}
+body.help-open .main { padding-right: 424px; }
+@media (max-width: 1100px) { body.help-open .main { padding-right: 24px; } }
+.help-drawer .help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.help-drawer h2 { margin: 0; font-size: 16px; }
+.help-drawer .help-body { flex: 1; overflow: auto; padding: 12px 16px; }
+.help-drawer .help-foot { padding: 12px 16px; border-top: 1px solid var(--line); }
+.help-drawer .help-foot .btn { display: inline-flex; align-items: center; gap: 6px; }
+.help-drawer p, .help-chapter p { margin: 4px 0; line-height: 1.5; }
+.help-drawer details { border-top: 1px solid var(--line); padding: 6px 0; }
+.help-drawer summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.help-drawer ol, .help-chapter ol:not(.help-flow) { margin: 4px 0; padding-left: 22px; line-height: 1.5; }
+.help-drawer li + li, .help-chapter li + li { margin-top: 4px; }
+.help-short { margin: 0 0 10px; padding: 10px 12px; border-left: 3px solid var(--action); border-radius: var(--radius-sm); background: var(--info-bg); }
+.help-see-also { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
+.help-see-also ul { margin: 4px 0; padding-left: 18px; }
+
+.label-line { display: inline-flex; align-items: center; gap: 4px; }
+.field-help { position: relative; display: inline-flex; }
+.field-help-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: help;
+}
+.field-help-btn:hover, .field-help-btn[aria-expanded="true"] { color: var(--action); }
+.field-help-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.field-help-tip {
+  position: absolute; top: calc(100% + 6px); left: -8px; z-index: 50; width: 280px; padding: 8px 10px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-field); color: var(--ink);
+  box-shadow: var(--shadow-float); font-size: 12px; font-weight: 400; line-height: 1.45; text-align: left; white-space: normal;
+}
+th.num .field-help-tip { left: auto; right: -8px; }
+th.num .label-line { justify-content: flex-end; }
+
+.help-center-body { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
+@media (max-width: 900px) { .help-center-body { grid-template-columns: 1fr; } }
+.help-toc { position: sticky; top: 0; }
+.help-search { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.help-search input { flex: 1; }
+.help-toc .sec { margin: 12px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--muted); }
+.help-toc ul { list-style: none; margin: 0; padding: 0; }
+.help-toc a { display: block; padding: 5px 8px; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; }
+.help-toc a:hover { background: var(--surface-input); }
+.help-toc a[aria-current="page"] { background: var(--surface-muted); color: var(--action); font-weight: 600; }
+.help-chapter { max-width: 980px; }
+.help-chapter-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.help-chapter-head h2 { margin: 0; font-size: 20px; }
+.help-chapter-head .btn { display: inline-flex; align-items: center; gap: 6px; }
+.help-chapter h3 { margin: 16px 0 6px; font-size: 15px; }
+.help-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; list-style: none; margin: 4px 0; padding: 0; }
+.help-flow li { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.help-flow-step { padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface-input); color: var(--ink); font-weight: 600; }
+.help-errors { width: 100%; border-collapse: collapse; }
+.help-errors th, .help-errors td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.help-errors td:first-child { width: 70px; }
+
+/* Liste de valori: culoarea de afisare (optionala) cu mostra langa camp. */
+.color-cell { display: flex; align-items: center; gap: 6px; }
+.color-swatch { flex: none; width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--line-strong); }
+
+/* Listele cu cautare pe server (SearchPicker): textul lung (SKU · denumire) se rupe pe randuri in loc sa fie taiat cu „…”. */
+.e-popup.erp-search-popup .e-list-item {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  height: auto;
+  min-height: 36px;
+  line-height: 1.35;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* Pagina de eroare a unui ecran (app/RouteErrorPage): detaliul tehnic pe randuri, fara a lati pagina. */
+.route-error-detail { white-space: pre-wrap; word-break: break-word; max-width: 900px; }

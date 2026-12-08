@@ -72,7 +72,7 @@ public interface IPurchaseApprovalService
 /// Un rand de „de primit” pe o livrare cu rest (A1 6, A3 3.3), in UM de baza. IsConfirmed = 1: cantitatea confirmata de furnizor, la data confirmata
 /// (singura pe care o foloseste disponibilul proiectat S5); IsConfirmed = 0: cantitatea neconfirmata, la data ceruta (o foloseste si necesarul din A2).
 /// </summary>
-public sealed record PurchaseSupplyRow(long PurchaseOrderId, string Number, int PartnerId, int ItemVariantId, int WarehouseId, decimal OpenQtyBase, DateOnly ExpectedDate,
+public sealed record PurchaseSupplyRow(long PurchaseOrderId, string Number, int PartnerId, int ItemVariantId, int? WarehouseId, decimal OpenQtyBase, DateOnly ExpectedDate,
     bool IsConfirmed);
 
 /// <summary>Citit de Stocuri S5 (disponibilul proiectat) si de MRP: ce e inca de primit pe comenzi.</summary>
@@ -91,7 +91,7 @@ public sealed record OrderEventLine(int ItemVariantId, decimal QtyBase, IReadOnl
 /// Prima trimitere a comenzii catre furnizor (A3 5.1). Consumatori: A2 (notifica solicitantii), MRP, Finante F5 (angajamente), Raportare.
 /// Reviziile trimise vor publica ComandaFurnizorModificata (A3.2).
 /// </summary>
-public sealed record ComandaFurnizorEmisa(long OrderId, string Number, int PartnerId, string CurrencyCode, decimal NetAmount, decimal NetAmountRon, int DeliveryWarehouseId,
+public sealed record ComandaFurnizorEmisa(long OrderId, string Number, int PartnerId, string CurrencyCode, decimal NetAmount, decimal NetAmountRon, int? DeliveryWarehouseId,
     IReadOnlyList<OrderEventLine> Lines) : IntegrationEvent;
 
 /// <summary>O livrare din confirmare: ce s-a comandat, ce a confirmat furnizorul si daca difera (A3 5.1). Date si cantitati goale = neconfirmata.</summary>

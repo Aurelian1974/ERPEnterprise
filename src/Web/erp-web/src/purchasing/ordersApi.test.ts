@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isoToRo } from '../partners/partnerModel';
-import { OrderStatus, estimateOrder, lineEstimate, sendRoute, canWithdraw, emptyOrderLine, newOrderDraft, orderHasErrors, toSaveOrder, validateOrder, compareVersions, lineRestQty, orderAlert, parseSnapshot, priceNeedsDecision, scheduleDiff, versionOfSnapshot } from './ordersApi';
+import { OrderStatus, estimateOrder, lineEstimate, sendRoute, canWithdraw, emptyOrderLine, deliveryDateOf, newOrderDraft, orderHasErrors, priceRequests, toSaveOrder, validateOrder, compareVersions, lineRestQty, orderAlert, parseSnapshot, priceNeedsDecision, scheduleDiff, versionOfSnapshot } from './ordersApi';
 import { totalsByCurrency } from './OrdersPage';
 import { priceText, qtyText } from './pricesApi';
 import { draftOfSettings, settingsErrors, type PurchaseSettings } from './purchasingApi';
@@ -109,12 +109,20 @@ describe('formularul comenzii manuale', () => {
     return { ...base, partnerId: 7, partnerName: 'PackPro', deliveryWarehouseId: 3, requestedDate: '2026-12-10', lines: [line] };
   };
 
-  it('o comandă goală are erori pe furnizor, gestiune și linie', () => {
+  it('o comandă goală are erori pe furnizor și linie; gestiunea e opțională', () => {
     const errors = validateOrder(newOrderDraft('2026-12-02'));
-    expect(errors.header).toMatchObject({ partnerId: 'required', deliveryWarehouseId: 'required' });
+    expect(errors.header).toMatchObject({ partnerId: 'required' });
+    expect(errors.header).not.toHaveProperty('deliveryWarehouseId');
     expect(errors.lines.size).toBe(1);
     expect(orderHasErrors(errors)).toBe(true);
     expect(orderHasErrors(validateOrder(filled()))).toBe(false);
+  });
+
+  it('data de livrare = data comenzii + termenul de livrare al furnizorului, peste lună și an', () => {
+    expect(deliveryDateOf('2026-12-08', 7)).toBe('2026-12-15');
+    expect(deliveryDateOf('2026-12-28', 5)).toBe('2027-01-02');
+    expect(deliveryDateOf('', 5)).toBe('');
+    expect(toSaveOrder({ ...filled(), deliveryWarehouseId: null })).toMatchObject({ deliveryWarehouseId: null });
   });
 
   it('data cerută nu e înaintea comenzii; avansul e până la 100; fără linii e eroare', () => {
@@ -165,7 +173,24 @@ describe('valoarea estimata a liniilor comenzii', () => {
 
   it('aduna doar liniile cu pret', () => {
     expect(estimateOrder([
-      { qty: '2', unitPrice: '10', discountPct: '0' }, { qty: '5', unitPrice: '', discountPct: '0' }, { qty: '1', unitPrice: '0,5', discountPct: '0' },
+      { key: 1, qty: '2', unitPrice: '10', discountPct: '0' }, { key: 2, qty: '5', unitPrice: '', discountPct: '0' }, { key: 3, qty: '1', unitPrice: '0,5', discountPct: '0' },
     ])).toEqual({ total: 20.5, count: 2 });
+  });
+
+  it('pretul și reducerea goale se iau din propunerea serverului; cele scrise au prioritate', () => {
+    const proposal = { unitPrice: 50, currencyCode: 'RON', discountPct: 10, source: 2, priceListId: 4, isConverted: false, priceDate: '2026-12-01' };
+    const proposals = new Map([[2, proposal]]);
+    expect(lineEstimate({ qty: '2', unitPrice: '', discountPct: '' }, proposal)).toBe(90);
+    expect(lineEstimate({ qty: '2', unitPrice: '', discountPct: '0' }, proposal)).toBe(100);
+    expect(lineEstimate({ qty: '2', unitPrice: '40', discountPct: '' }, proposal)).toBe(72);
+    expect(estimateOrder([{ key: 1, qty: '1', unitPrice: '', discountPct: '' }, { key: 2, qty: '1', unitPrice: '', discountPct: '' }], proposals)).toEqual({ total: 45, count: 1 });
+  });
+
+  it('cere propunerea doar pentru liniile cu articol, UM și cantitate pozitivă', () => {
+    const base = emptyOrderLine();
+    const lines = [{ ...base, key: 1, itemVariantId: 5, uomId: 2, qty: '1,5' }, { ...base, key: 2, itemVariantId: 5, uomId: null, qty: '1' }, { ...base, key: 3, itemVariantId: 6, uomId: 2, qty: '0' }];
+    expect(priceRequests(lines)).toEqual([{ key: 1, itemVariantId: 5, uomId: 2, qty: 1.5 }]);
+    expect(base.discountPct).toBe('');
+    expect(toSaveOrder({ ...newOrderDraft('2026-12-02'), partnerId: 1, lines: [{ ...base, itemVariantId: 5, uomId: 2, qty: '1' }] }).lines[0]?.discountPct).toBeNull();
   });
 });

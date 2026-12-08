@@ -3,7 +3,7 @@ import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router';
 import type { CurrentUser } from '../api/session';
 import { moduleName, t } from '../i18n';
-import { homeItem, menuGroups, menuSections, moduleAccent, visibleGroups, type MenuGroup, type MenuItem } from './menu';
+import { helpItem, homeItem, menuGroups, menuSections, moduleAccent, visibleGroups, type MenuGroup, type MenuItem } from './menu';
 
 /** Accentul modulului, pus pe grup: intrarea activa il arata ca banda (10, secțiunea 5). */
 function accentStyle(module: string): CSSProperties {
@@ -40,6 +40,10 @@ export function Sidebar({ user, groups = menuGroups }: { readonly user: CurrentU
       <NavLink to={homeItem.path} end className="item">
         {homeItem.icon !== undefined && <homeItem.icon className="ic" size={18} strokeWidth={1.75} aria-hidden="true" />}
         <span className="text">{t(homeItem.label)}</span>
+      </NavLink>
+      <NavLink to={helpItem.path} className="item" title={collapsed ? t(helpItem.label) : undefined}>
+        {helpItem.icon !== undefined && <helpItem.icon className="ic" size={18} strokeWidth={1.75} aria-hidden="true" />}
+        <span className="text">{t(helpItem.label)}</span>
       </NavLink>
 
       {visible.length > 0 && <div className="sec">{t('menu.modules')}</div>}

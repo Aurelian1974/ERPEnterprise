@@ -164,7 +164,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
     private sealed record SourceDraftRow(long DestLineId, string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal DraftQty);
 
     private sealed record SourceLineRow(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
-        decimal? UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, int WarehouseId, int? DepotId, long? OrderId,
+        decimal? UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, int? WarehouseId, int? DepotId, long? OrderId,
         long? OrderLineId, DateTime SourceDate, long? NoteId, string? SupplierDocNo, DateTime? SupplierDocDate, string? DeclaredLotCode, DateTime? DeclaredExpiryDate, bool IsStockable);
 
     private sealed record NotInvoicedRow(int PartnerId, long DocumentId, string DocumentType, string Number, DateTime Date, decimal NetAmountRon, decimal VatAmountRon);

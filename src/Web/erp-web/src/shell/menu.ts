@@ -1,4 +1,4 @@
-import { Boxes, BookOpen, Calculator, House, Landmark, Settings, ShoppingCart, Store, Wallet, type LucideIcon } from 'lucide-react';
+import { Boxes, BookOpen, Calculator, CircleHelp, House, Landmark, Settings, ShoppingCart, Store, Wallet, type LucideIcon } from 'lucide-react';
 import type { TextKey } from '../i18n';
 
 /** O intrare de meniu: apare numai daca modulul e activ in licenta si utilizatorul are permisiunea (UI-07). */
@@ -41,6 +41,9 @@ export const CONFIG_PERMISSIONS = [
 ] as const;
 
 export const homeItem: MenuItem = { id: 'home', label: 'menu.home', path: '/', icon: House };
+
+/** Manualul aplicatiei (ajutorul, nivelul 3): disponibil oricarui utilizator; capitolele modulelor nelicentiate nu apar. */
+export const helpItem: MenuItem = { id: 'help', label: 'menu.help', path: '/ajutor', icon: CircleHelp };
 
 /** Ecranele modulelor se adauga aici pe masura ce sunt implementate (etapele 4-10 ale Nucleului, apoi celelalte module). */
 export const menuGroups: readonly MenuGroup[] = [
