@@ -420,8 +420,8 @@ public static class QuotationRules
     public static decimal AwardLimit(decimal requestedQty, decimal tolerancePct) => requestedQty * (1m + Math.Max(tolerancePct, 0m) / 100m);
 
     /// <summary>
-    /// Toleranta efectiva a tranzactiei CF-OF a utilizatorului, ca in Nucleu (GenerateFromSources): 0 cand comportamentul o interzice (A1 3.2 o fixeaza la 0
-    /// pentru PurchaseOrder.FromQuotation) sau cand tranzactia lipseste.
+    /// Toleranta efectiva a tranzactiei CF-OF a utilizatorului, ca in Nucleu (GenerateFromSources): procentul tranzactiei (A1 3.2: permisa, implicit 0;
+    /// decizia 11), 0 cand comportamentul o interzice sau cand tranzactia lipseste.
     /// </summary>
     public static async Task<decimal> AwardTolerancePctAsync(ITransactionTypeService transactions, int companyId, CancellationToken ct)
     {

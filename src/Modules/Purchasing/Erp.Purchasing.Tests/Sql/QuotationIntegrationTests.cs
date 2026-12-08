@@ -283,11 +283,13 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
         Assert.True(saved.Lines.Single().Candidates.Single().IsBest);
         Assert.Equal(QuotationErrorCodes.QtyExceeded, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveRfqAward(rfqId, [award[0] with { Qty = 2m }])))).Code);
 
-        // Regula 8: limita e cererea plus toleranța efectivă a CF-OF; A1 3.2 o forțează la 0 (ForbidsTolerance), chiar dacă tranzacția ar avea alta.
+        // Regula 8: limita e cererea plus toleranța efectivă a CF-OF (A1 3.2: permisă, implicit 0; decizia 11): cu 50% trece 1,5, nu și 1,6.
         await Execute("UPDATE core.TransactionType SET OverTolerancePct = 50 WHERE CompanyId IS NULL AND Code = N'CF-OF'");
         try
         {
-            Assert.Equal(QuotationErrorCodes.QtyExceeded, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveRfqAward(rfqId, [award[0] with { Qty = 1.5m }])))).Code);
+            Assert.Equal(QuotationErrorCodes.QtyExceeded, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveRfqAward(rfqId, [award[0] with { Qty = 1.6m }])))).Code);
+            Assert.Equal(1.5m, (await Send(new SaveRfqAward(rfqId, [award[0] with { Qty = 1.5m }]))).Lines.Single().Candidates.Single().AwardedQty);
+            await Send(new SaveRfqAward(rfqId, award));
         }
         finally
         {

@@ -103,7 +103,7 @@ Comportamentele sunt scrise în cod (`ITransactionBehavior`, Nucleu §3.6.5) și
 | `OF-MAN` | Înregistrare ofertă furnizor | `SupplierQuotation` | `Quotation.Manual` | Manuală | — | — | — | — |
 | `OF-CO` | Ofertă furnizor din cerere de ofertă | `SupplierQuotation` | `Quotation.FromRfq` | Generată | **`RequestForQuotation`** | `QUOTE` | — | permisă |
 | `CF-MAN` | Emitere comandă la furnizor | `PurchaseOrder` | `PurchaseOrder.Manual` | Manuală | — | — | Proiectat (S5) | — |
-| `CF-OF` | Comandă din oferta câștigătoare | `PurchaseOrder` | `PurchaseOrder.FromQuotation` | Generată | **`SupplierQuotation`** (acceptată) | `ORDER` | Proiectat | 0 |
+| `CF-OF` | Comandă din oferta câștigătoare | `PurchaseOrder` | `PurchaseOrder.FromQuotation` | Generată | **`SupplierQuotation`** (acceptată) | `ORDER` | Proiectat | permisă (implicit 0, decizia 11) |
 | `CF-NC` | Comandă din necesar | `PurchaseOrder` | `PurchaseOrder.FromNeed` | Generată | **`PurchaseNeed`** | `ORDER` | Proiectat | 0 |
 | `AV-CF` | Aviz furnizor din comandă | `SupplierDeliveryNote` | `DeliveryNote.FromOrder` | Generată | **`PurchaseOrder`** (trimisă sau confirmată, precizat de A3) | `DELIVER` | — | permisă |
 | `AV-MAN` | Înregistrare aviz furnizor | `SupplierDeliveryNote` | `DeliveryNote.Manual` | Manuală | — | — | — | — |
@@ -568,6 +568,7 @@ Criteriile A1-A3, A1-A4 și A1-A6 sunt critice: legăturile între documente dec
 | 8 | Prețul propus pe comandă | Listă de prețuri a furnizorului cu praguri → ultimul preț de achiziție → fără preț; fără „preț standard de achiziție” pe articol | 3.6 | Decis de Aurelian (26.11.2026) |
 | 9 | Achizitorul responsabil | Pe furnizor și pe grupă de articole, cu înlocuitor pe perioade | 3.8 | Decis de Aurelian (26.11.2026) |
 | 10 | Semnale proprii pentru contare | Tranzacțiile pot adăuga semnale `X_...` în `AccountingPayload.Flags`, folosite de variantele C2 (completare la C2) | 9 | Decis de Aurelian (26.11.2026) |
+| 11 | Toleranța comenzii din ofertă (`CF-OF`) | Permisă, implicit 0, setată pe tranzacție; atribuirea ofertei (A2 regula 8) și comanda generată (A3) o respectă la fel | 3.2 | Decis de Aurelian (08.12.2026) |
 
 ## Note de implementare
 

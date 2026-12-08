@@ -61,8 +61,8 @@ public static class PurchaseBehaviors
         Manual("Quotation.Manual", D.SupplierQuotation, None),
         From("Quotation.FromRfq", D.SupplierQuotation, G.Quote, [Line(D.RequestForQuotation, true, [3])], None, false, limits: false),
         Manual("PurchaseOrder.Manual", D.PurchaseOrder, Logistic),
-        // CF-OF consuma ORDER si pe linia de necesar de la originea cererii, pana la restul ei (A2 4.6, decizia 13).
-        From("PurchaseOrder.FromQuotation", D.PurchaseOrder, G.Order, [Line(D.SupplierQuotation, true, [5]), Line(D.PurchaseNeed, false, [3])], Logistic, true),
+        // CF-OF consuma ORDER si pe linia de necesar de la originea cererii, pana la restul ei (A2 4.6, decizia 13). Toleranta e permisa, implicit 0 (A1 decizia 11).
+        From("PurchaseOrder.FromQuotation", D.PurchaseOrder, G.Order, [Line(D.SupplierQuotation, true, [5]), Line(D.PurchaseNeed, false, [3])], Logistic, false),
         From("PurchaseOrder.FromNeed", D.PurchaseOrder, G.Order, [Line(D.PurchaseNeed, true, [3])], Logistic, true),
         From("DeliveryNote.FromOrder", D.SupplierDeliveryNote, G.Deliver, [Line(D.PurchaseOrder, true, [6, 3], "SAME_SUPPLIER")], Logistic, false),
         Manual("DeliveryNote.Manual", D.SupplierDeliveryNote, Logistic),

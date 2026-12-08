@@ -77,7 +77,7 @@ public sealed class PurchaseBehaviorTests
     public void Tolerance_is_allowed_only_where_the_specification_says_permitted()
     {
         var allowed = PurchaseBehaviors.All.Where(b => !b.ForbidsTolerance && b.Mode == TransactionMode.FromSource).Select(b => b.Behavior).Order(StringComparer.Ordinal);
-        Assert.Equal(["DeliveryNote.FromOrder", "GoodsReceipt.FromDeliveryNote", "GoodsReceipt.FromOrder", "Quotation.FromRfq", "SupplierInvoice.FromOrder",
+        Assert.Equal(["DeliveryNote.FromOrder", "GoodsReceipt.FromDeliveryNote", "GoodsReceipt.FromOrder", "PurchaseOrder.FromQuotation", "Quotation.FromRfq", "SupplierInvoice.FromOrder",
             "SupplierInvoice.WithReceipt"], allowed);
         Assert.True(Behavior("SupplierReturn.FromReceipt").ForbidsTolerance);
         Assert.True(Behavior("CreditNote.FromInvoice").ForbidsTolerance);
