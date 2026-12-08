@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { downloadFile } from '../api/download';
+import { downloadFile, saveBlob } from '../api/download';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 
@@ -146,4 +146,27 @@ export async function syncAnafInbox() {
 /** ZIP-ul mesajului (factura cu semnătura MF sau erorile), cu numele dat de server. */
 export function downloadMessageZip(message: Pick<AnafMessage, 'id' | 'anafId'>) {
   return downloadFile(`/api/integrations/anaf/messages/${message.id}/zip`, {}, `${message.anafId}.zip`);
+}
+
+// ---------- i4-01 Validare XML ----------
+
+export type EInvoiceValidation = components['schemas']['EInvoiceValidation'];
+
+/** Standardul validatorului ANAF: 1 FACT1 (factură), 2 FCN (notă de credit UBL 381). */
+export const EInvoiceStandard = { Fact1: 1, Fcn: 2 } as const;
+export type EInvoiceStandardValue = (typeof EInvoiceStandard)[keyof typeof EInvoiceStandard];
+
+/** Standardul potrivit XML-ului: CreditNote (UBL 381) → FCN, altfel FACT1. */
+export function standardOf(xml: string): EInvoiceStandardValue {
+  return /<(?:\w+:)?CreditNote[\s>]/.test(xml) ? EInvoiceStandard.Fcn : EInvoiceStandard.Fact1;
+}
+
+export async function validateEInvoiceXml(standard: EInvoiceStandardValue, xml: string) {
+  return unwrap(await api.POST('/api/integrations/anaf/xml/validate', { body: { standard, xml } }));
+}
+
+/** PDF-ul ANAF al XML-ului (validat sau doar pentru afișare), salvat în browser. */
+export async function downloadEInvoicePdf(standard: EInvoiceStandardValue, xml: string, validate: boolean, fileName: string) {
+  const blob = unwrap(await api.POST('/api/integrations/anaf/xml/pdf', { body: { standard, xml, validate }, parseAs: 'blob' }));
+  saveBlob(blob, fileName);
 }

@@ -4,10 +4,12 @@ using Erp.Integrations.Application.Connections;
 using Erp.Integrations.Application.EInvoices;
 using Erp.Integrations.Application.Inbox;
 using Erp.Integrations.Application.Settings;
+using Erp.Integrations.Contracts;
 using Erp.Integrations.Infrastructure.Anaf;
 using Erp.Integrations.Infrastructure.Connections;
 using Erp.Integrations.Infrastructure.EInvoices;
 using Erp.Integrations.Infrastructure.Inbox;
+using Erp.Integrations.Infrastructure.Validators;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -49,6 +51,11 @@ public static class IntegrationsInfrastructureRegistration
         services.AddScoped<IAnafInboxStore, AnafInboxStore>();
         services.AddScoped<IAnafInboxSync, AnafInboxSync>();
 
+        // Validatoare (I4): serviciile publice ANAF pentru XML-ul e-Factura si DUKIntegrator pentru declaratii. AddScoped inlocuieste implementarile
+        // „indisponibil” inregistrate de Vanzari si Finante pentru instalarile fara modul.
+        services.AddScoped<IEInvoiceXmlTools, AnafXmlTools>();
+        services.AddScoped<IDeclarationValidator, DukIntegratorValidator>();
+
         services.AddTransient<AnafTokenRefreshJob>();
         services.AddTransient<AnafEInvoiceJobs>();
         services.AddTransient<AnafInboxJob>();
@@ -56,7 +63,7 @@ public static class IntegrationsInfrastructureRegistration
     }
 }
 
-/// <summary>Erorile THROW din procedurile intg (02.14; plaja 55000–55999: I1 55000–55099, I2 55100–55199, I3 55200–55299).</summary>
+/// <summary>Erorile THROW din procedurile intg (02.14; plaja 55000–55999: I1 55000–55099, I2 55100–55199, I3 55200–55299, I4 55300–55399 doar din cod).</summary>
 public sealed class IntegrationsSqlErrors : ISqlErrorMap
 {
     public IReadOnlyDictionary<int, (ErpErrorKind Kind, string Code)> Errors { get; } = new Dictionary<int, (ErpErrorKind, string)>

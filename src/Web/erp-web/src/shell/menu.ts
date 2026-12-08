@@ -257,12 +257,13 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'supplier-prices', label: 'menu.supplierPrices', path: '/achizitii/furnizori/preturi', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.PriceList.View' },
     ],
   },
-  // Integrari ANAF (02.14): ecranele de urmarire (i2-01); conexiunile si setarile sunt in Administrare › Configurare.
+  // Integrari ANAF (02.14): ecranele de urmarire (i2-01) si validarea XML (i4-01); conexiunile si setarile sunt in Administrare › Configurare.
   {
     module: 'Integrations',
     icon: Landmark,
     items: [
       { id: 'spv-messages', label: 'menu.spvMessages', path: '/integrari/mesaje-spv', module: 'Integrations', permission: 'Intg.Message.View' },
+      { id: 'xml-validation', label: 'menu.xmlValidation', path: '/integrari/validare-xml', module: 'Integrations', permission: 'Intg.Validator.Use' },
     ],
   },
   {

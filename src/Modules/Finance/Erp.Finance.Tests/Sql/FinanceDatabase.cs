@@ -247,7 +247,13 @@ public abstract class FinanceTestBase(FinanceDatabase database)
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };
         context.Permissions.UnionWith(Permissions);
         services.AddSingleton<ICurrentContext>(context);
+        Configure(services);
         extra?.Invoke(services);
         return services.BuildServiceProvider();
+    }
+
+    /// <summary>Inregistrarile proprii ale clasei de test (de exemplu un port extern de test), adaugate dupa cele ale modulului.</summary>
+    protected virtual void Configure(IServiceCollection services)
+    {
     }
 }

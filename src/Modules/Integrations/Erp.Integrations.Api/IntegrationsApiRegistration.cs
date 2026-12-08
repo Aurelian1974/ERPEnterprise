@@ -4,6 +4,8 @@ using Erp.Integrations.Application.Connections;
 using Erp.Integrations.Application.Inbox;
 using Erp.Integrations.Domain;
 using Erp.Integrations.Application.Settings;
+using Erp.Integrations.Application.Validators;
+using Erp.Integrations.Contracts;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -77,6 +79,17 @@ public static class IntegrationsApiRegistration
             .WithName("RetryAnafRequest").Produces<bool>().ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         anaf.MapPost("/inbox/sync", (ISender sender, CancellationToken ct) => sender.Send(new SyncAnafInboxNow(), ct))
             .WithName("SyncAnafInboxNow").Produces<AnafInboxSyncResult>().ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // Validarea ANAF a unui XML e-Factura si PDF-ul lui (ecranul i4-01, I4).
+        anaf.MapPost("/xml/validate", (ValidateEInvoiceXml body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ValidateEInvoiceXml").Produces<EInvoiceValidation>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        anaf.MapPost("/xml/pdf", async (GetEInvoiceXmlPdf body, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(body, ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("GetEInvoiceXmlPdf").Produces(StatusCodes.Status200OK, contentType: "application/pdf").ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         return endpoints;
     }

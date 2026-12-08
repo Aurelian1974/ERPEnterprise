@@ -19,6 +19,7 @@ import { useExclusive } from '../components/useExclusive';
 
 type TaxReturn = components['schemas']['TaxReturnDto'];
 type TaxLine = components['schemas']['TaxReturnLineDto'];
+type TaxReturnValidation = components['schemas']['TaxReturnValidationDto'];
 
 const today = () => todayIso();
 const statusKey = (status: number | null | undefined) => `tax.status.${String(status ?? 0)}` as TextKey;
@@ -63,6 +64,7 @@ function ReturnPanel({ id }: { readonly id: number }) {
   const { act, error } = useAct();
   const [registration, setRegistration] = useState('');
   const [receipt, setReceipt] = useState<File | undefined>();
+  const [validation, setValidation] = useState<TaxReturnValidation>();
   const data = useQuery({
     queryKey: ['finance', 'tax-return', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/tax-returns/{id}', { params: { path: { id } } })),
@@ -152,7 +154,28 @@ function ReturnPanel({ id }: { readonly id: number }) {
           <button type="button" className="btn primary" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/generate',
             { params: { path: { id: r.id } }, body })), r.formCode === 'D406' ? 'tax.generationQueued' : 'tax.generated')}>{t('tax.generate')}</button>
         )}
+        {r.status === 3 && can('Fin.Tax.Generate') && !isGenerating(r) && r.files.some((f) => f.kind === 1 && f.fileName.toLowerCase().endsWith('.xml')) && (
+          <button type="button" className="btn" title={t('tax.validateHint')} onClick={() => void act(async () => {
+            setValidation(unwrap(await api.POST('/api/finance/tax-returns/{id}/validate', { params: { path: { id: r.id } } })));
+          }, 'tax.validationDone')}>{t('tax.validate')}</button>
+        )}
       </div>
+      {validation !== undefined && (
+        <div className="small" aria-live="polite">
+          {validation.isValid ? <p><span className="pill ok">{t('tax.validationOk')}</span></p> : (
+            <>
+              <p><span className="pill bad">{t('tax.validationErrors', { count: String(validation.errors.length) })}</span></p>
+              <ul>{validation.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+            </>
+          )}
+          {validation.warnings.length > 0 && (
+            <>
+              <p>{t('tax.validationWarnings')}</p>
+              <ul>{validation.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+            </>
+          )}
+        </div>
+      )}
       {r.status === 4 && can('Fin.Tax.Submit') && (
         <div className="row-between">
           <span className="muted small">{t('tax.correctiveHint')}</span>

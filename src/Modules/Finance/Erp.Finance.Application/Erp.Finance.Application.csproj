@@ -9,6 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Erp.Finance.Domain\Erp.Finance.Domain.csproj" />
     <ProjectReference Include="..\..\Purchasing\Erp.Purchasing.Contracts\Erp.Purchasing.Contracts.csproj" />
+    <!-- Validatorul declaratiilor (DUKIntegrator) implementat de Integrari (02.14, I4). -->
+    <ProjectReference Include="..\..\Integrations\Erp.Integrations.Contracts\Erp.Integrations.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

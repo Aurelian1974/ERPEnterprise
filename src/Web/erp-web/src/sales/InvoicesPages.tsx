@@ -439,6 +439,7 @@ function EInvoiceCard({ invoice }: { readonly invoice: InvoiceDetail }) {
   const [index, setIndex] = useState('');
   const [message, setMessage] = useState('');
   const [buyerRef, setBuyerRef] = useState(h.buyerReference ?? '');
+  const [anafMessages, setAnafMessages] = useState<readonly string[]>();
   const last = submissions.data?.[0];
   const actions = invoiceActions(h, last !== undefined && (last.status === EInvStatus.toSend || last.status === EInvStatus.sent));
   const done = () => setAction(undefined);
@@ -459,6 +460,12 @@ function EInvoiceCard({ invoice }: { readonly invoice: InvoiceDetail }) {
             (r) => (r.errors.length > 0 ? `${t('sales.einv.xmlErrors')} ${r.errors.join(' ')}` : t('sales.einv.xmlReady')),
             (r) => { if (r.errors.length === 0) download(r.fileName, r.xml); })}>{t('sales.einv.xml')}</button>
         )}
+        {can('Sales.EInvoice.View') && (user.data?.modules.includes('Integrations') ?? false) && (
+          <button type="button" className="btn" disabled={busy} title={t('sales.einv.anafValidateHint')}
+            onClick={() => void run(() => invoicesApi.validateAtAnaf(h.id),
+              (r) => (r.isValid ? t('sales.einv.anafValid') : t('sales.einv.anafInvalid', { count: r.messages.length })),
+              (r) => setAnafMessages(r.isValid ? [] : r.messages))}>{t('sales.einv.anafValidate')}</button>
+        )}
         {actions.submit && can('Sales.EInvoice.Resubmit') && (
           <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => invoicesApi.submitEInvoice(h.id), (r) => t(eInvStatusKey(r.status)))}>{t('sales.einv.submit')}</button>
         )}
@@ -469,6 +476,9 @@ function EInvoiceCard({ invoice }: { readonly invoice: InvoiceDetail }) {
           <button type="button" className="btn" disabled={busy} onClick={() => setAction('correct')}>{t('sales.einv.correct')}</button>
         )}
       </div>
+      {anafMessages !== undefined && anafMessages.length > 0 && (
+        <div className="banner warn" aria-live="polite"><ul className="small">{anafMessages.map((m, i) => <li key={i}>{m}</li>)}</ul></div>
+      )}
       {action === 'response' && (
         <div className="banner info">
           <div className="form-grid">

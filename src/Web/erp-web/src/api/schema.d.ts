@@ -5605,6 +5605,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/tax-returns/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateTaxReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/tax-returns/{id}/precompleted": {
         parameters: {
             query?: never;
@@ -14789,6 +14805,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/invoices/{id}/e-invoice/anaf-validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateEInvoiceAtAnaf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/invoices/{id}/e-invoice/submissions": {
         parameters: {
             query?: never;
@@ -16095,6 +16127,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SyncAnafInboxNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/xml/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateEInvoiceXml"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/xml/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GetEInvoiceXmlPdf"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21543,6 +21607,7 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        EInvoiceStandard: number;
         EInvoiceState: {
             /** Format: int64 */
             invoiceId: number;
@@ -21573,6 +21638,10 @@ export interface components {
             respondedAt: null | string;
             xmlContent: null | string;
             signedXml: null | string;
+        };
+        EInvoiceValidation: {
+            isValid: boolean;
+            messages: string[];
         };
         EInvoiceXml: {
             fileName: string;
@@ -22671,6 +22740,11 @@ export interface components {
             amount: null | number;
             /** Format: double */
             amountRon: null | number;
+        };
+        GetEInvoiceXmlPdf: {
+            standard: components["schemas"]["EInvoiceStandard"];
+            xml: string;
+            validate: boolean;
         };
         GetGenerationLines: {
             /** Format: int32 */
@@ -37673,6 +37747,12 @@ export interface components {
             manualReason: null | string;
             originalValue?: null | string;
         };
+        TaxReturnValidationDto: {
+            isValid: boolean;
+            errors: string[];
+            warnings: string[];
+            pdfCreated: boolean;
+        };
         TaxRowDocumentDto: {
             /** Format: int64 */
             entryId: number;
@@ -38540,6 +38620,10 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        ValidateEInvoiceXml: {
+            standard: components["schemas"]["EInvoiceStandard"];
+            xml: string;
         };
         ValidateExpenseReportBody: {
             /** Format: byte */
@@ -61678,6 +61762,73 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateTaxReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxReturnValidationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96163,6 +96314,46 @@ export interface operations {
             };
         };
     };
+    ValidateEInvoiceAtAnaf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceValidation"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetEInvoiceSubmissions: {
         parameters: {
             query?: never;
@@ -100531,6 +100722,88 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateEInvoiceXml: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateEInvoiceXml"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceValidation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetEInvoiceXmlPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GetEInvoiceXmlPdf"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Service Unavailable */

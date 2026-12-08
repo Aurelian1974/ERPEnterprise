@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text;
 using Erp.Core.Contracts;
+using Erp.Integrations.Contracts;
 using Erp.Sales.Application;
+using Erp.Sales.Application.Credits;
 using Erp.Sales.Application.EInvoices;
 using Erp.Sales.Application.Invoices;
 using Erp.Sales.Application.Settings;
@@ -24,11 +26,46 @@ public sealed class EInvoiceGatewayIntegrationTests(SalesDatabase database) : Sa
 
     private readonly QueueGateway gateway = new();
 
+    private readonly RecordingXmlTools tools = new();
+
     protected override void Configure(IServiceCollection services)
     {
         services.AddSingleton<IStockLedger, FakeStockLedger>();
         services.AddSingleton<IViesClient, FakeVies>();
         services.AddSingleton<IEInvoiceGateway>(gateway);
+        services.AddSingleton<IEInvoiceXmlTools>(tools);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.14-I4-A2")]
+    [Trait("Criteriu", "02.03-V6")]
+    public async Task Validate_at_anaf_sends_the_invoice_with_fact1_and_the_ubl_381_credit_note_with_fcn()
+    {
+        await InTransaction(services => services.GetRequiredService<ISalesSettingsStore>().EnsureAsync(Database.CompanyId, 1, Ct));
+        await Query<int>("UPDATE core.Company SET City = N'Sector 1' WHERE Id = @C; SELECT 1;", new { C = Database.CompanyId });
+        var partner = await Database.CreatePartner("Client Validare SRL");
+        var unit = await Query<int>("SELECT TOP (1) Id FROM core.UnitOfMeasure ORDER BY Id");
+        var vat = await Query<int>("SELECT TOP (1) Id FROM core.VatRate WHERE Code = N'S21' ORDER BY ValidFrom DESC");
+        var draft = await Send(new SaveInvoice(null, null, Today, partner, "RON", null, null, null, null, null, null, null, null, null,
+            [new SalesInvoiceLineInput(null, null, "Servicii", unit, 1m, 400m, null, vat, null, null)], null, null));
+        await Send(new ValidateInvoice(draft.Id, draft.RowVersion));
+
+        var invoice = await Send(new ValidateEInvoiceAtAnaf(draft.Id));
+        Assert.True(invoice.IsValid);
+        var (standard, xml) = tools.Calls.Last();
+        Assert.Equal(EInvoiceStandard.Fact1, standard);
+        Assert.Contains("<Invoice ", xml, StringComparison.Ordinal);
+
+        // Stornarea: nota de credit UBL 381 (CreditNote) merge la validatorul FCN; mesajele ANAF se intorc asa cum sunt.
+        var reason = await Query<int>("SELECT Id FROM sales.ReasonCode WHERE CodeKey = @Code", new { Code = "EROARE" });
+        var reversal = await Send(new ReverseAndReinvoice(draft.Id, reason, "Validare FCN"));
+        tools.Reply = new EInvoiceValidation(false, ["E: [BR-CO-15] total"]);
+        var credit = await Send(new ValidateEInvoiceAtAnaf(reversal.CreditNoteId));
+        Assert.Equal(["E: [BR-CO-15] total"], credit.Messages);
+        (standard, xml) = tools.Calls.Last();
+        Assert.Equal(EInvoiceStandard.Fcn, standard);
+        Assert.Contains("<CreditNote ", xml, StringComparison.Ordinal);
+        Assert.Contains(">381</cbc:CreditNoteTypeCode>", xml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -117,6 +154,22 @@ public sealed class EInvoiceGatewayIntegrationTests(SalesDatabase database) : Sa
         }
 
         return buffer.ToArray();
+    }
+
+    /// <summary>Validatorul ANAF in test: pastreaza standardul si XML-ul, raspunde cu Reply.</summary>
+    private sealed class RecordingXmlTools : IEInvoiceXmlTools
+    {
+        public ConcurrentQueue<(EInvoiceStandard Standard, string Xml)> Calls { get; } = new();
+
+        public EInvoiceValidation Reply { get; set; } = new(true, []);
+
+        public Task<EInvoiceValidation> ValidateAsync(EInvoiceStandard standard, string xml, CancellationToken ct)
+        {
+            Calls.Enqueue((standard, xml));
+            return Task.FromResult(Reply);
+        }
+
+        public Task<byte[]> ToPdfAsync(EInvoiceStandard standard, string xml, bool validate, CancellationToken ct) => throw new NotSupportedException();
     }
 
     /// <summary>Portul Integrarilor in test: pornit, pune cererea „in coada” (fara index) si pastreaza apelurile.</summary>

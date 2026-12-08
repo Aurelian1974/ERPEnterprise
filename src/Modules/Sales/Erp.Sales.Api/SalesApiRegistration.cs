@@ -648,6 +648,10 @@ public static class SalesApiRegistration
     {
         sales.MapGet("/invoices/{id:long}/e-invoice/xml", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetEInvoiceXml(id), ct))
             .WithName("GetEInvoiceXml").Produces<EInvoiceXml>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/invoices/{id:long}/e-invoice/anaf-validation", (long id, ISender sender, CancellationToken ct) =>
+                sender.Send(new ValidateEInvoiceAtAnaf(id), ct))
+            .WithName("ValidateEInvoiceAtAnaf").Produces<Erp.Integrations.Contracts.EInvoiceValidation>().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         sales.MapGet("/invoices/{id:long}/e-invoice/submissions", (long id, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetEInvoiceSubmissions(id), ct))
             .WithName("GetEInvoiceSubmissions").Produces<IReadOnlyList<EInvoiceSubmissionDto>>().ProducesProblem(StatusCodes.Status403Forbidden);

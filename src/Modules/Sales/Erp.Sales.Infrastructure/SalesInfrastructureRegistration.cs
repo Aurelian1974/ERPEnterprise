@@ -167,6 +167,8 @@ public static class SalesInfrastructureRegistration
         // V5.3: e-Factura emisa (XML-ul UBL CIUS-RO, incercarile, raspunsurile, corectia); portul fara transmitere pana la Integrari 02.14.
         services.AddScoped<Application.EInvoices.IEInvoiceStore, EInvoices.EInvoiceStore>();
         services.TryAddSingleton<IEInvoiceGateway, EInvoices.ManualEInvoiceGateway>();
+        // Validarea ANAF a XML-ului (02.14 I4): Integrarile o inlocuiesc; fara ele, „Valideaza la ANAF” raspunde ca serviciul e indisponibil.
+        services.TryAddScoped<Erp.Integrations.Contracts.IEInvoiceXmlTools, EInvoices.UnavailableEInvoiceXmlTools>();
         services.AddTransient<EInvoices.EInvoiceLateJob>();
         services.AddScoped<Application.Settings.ISalesInvoicingSettingsStore, Settings.SalesInvoicingSettingsStore>();
         // V6.1: returul de la client (receptia, deciziile de calitate, politica de retur) si notele de credit (storno, retur, reduceri, aprobare).

@@ -29717,6 +29717,87 @@
         }
       }
     },
+    "/api/finance/tax-returns/{id}/validate": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "ValidateTaxReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxReturnValidationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/finance/tax-returns/{id}/precompleted": {
       "post": {
         "tags": [
@@ -74995,6 +75076,57 @@
         }
       }
     },
+    "/api/sales/invoices/{id}/e-invoice/anaf-validation": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ValidateEInvoiceAtAnaf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceValidation"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/invoices/{id}/e-invoice/submissions": {
       "get": {
         "tags": [
@@ -80757,6 +80889,99 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/anaf/xml/validate": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "ValidateEInvoiceXml",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateEInvoiceXml"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceValidation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/anaf/xml/pdf": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "GetEInvoiceXmlPdf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GetEInvoiceXmlPdf"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -100359,6 +100584,9 @@
           }
         }
       },
+      "EInvoiceStandard": {
+        "type": "integer"
+      },
       "EInvoiceState": {
         "required": [
           "invoiceId",
@@ -100471,6 +100699,24 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "EInvoiceValidation": {
+        "required": [
+          "isValid",
+          "messages"
+        ],
+        "type": "object",
+        "properties": {
+          "isValid": {
+            "type": "boolean"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -104540,6 +104786,25 @@
               "number"
             ],
             "format": "double"
+          }
+        }
+      },
+      "GetEInvoiceXmlPdf": {
+        "required": [
+          "standard",
+          "xml",
+          "validate"
+        ],
+        "type": "object",
+        "properties": {
+          "standard": {
+            "$ref": "#/components/schemas/EInvoiceStandard"
+          },
+          "xml": {
+            "type": "string"
+          },
+          "validate": {
+            "type": "boolean"
           }
         }
       },
@@ -159681,6 +159946,35 @@
           }
         }
       },
+      "TaxReturnValidationDto": {
+        "required": [
+          "isValid",
+          "errors",
+          "warnings",
+          "pdfCreated"
+        ],
+        "type": "object",
+        "properties": {
+          "isValid": {
+            "type": "boolean"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pdfCreated": {
+            "type": "boolean"
+          }
+        }
+      },
       "TaxRowDocumentDto": {
         "required": [
           "entryId",
@@ -163083,6 +163377,21 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "ValidateEInvoiceXml": {
+        "required": [
+          "standard",
+          "xml"
+        ],
+        "type": "object",
+        "properties": {
+          "standard": {
+            "$ref": "#/components/schemas/EInvoiceStandard"
+          },
+          "xml": {
+            "type": "string"
           }
         }
       },

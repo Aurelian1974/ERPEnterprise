@@ -38,6 +38,15 @@ public static class IntegrationsErrors
 
     /// <summary>55104: incarcarea s-a intrerupt dupa trimiterea corpului (timeout, 5xx); nu se stie daca ANAF a primit fisierul.</summary>
     public const string AnafOutcomeUnknown = "INTG_ANAF_OUTCOME_UNKNOWN";
+
+    /// <summary>55301: Java sau DUKIntegrator nu sunt configurate ori nu pot fi rulate (Finantele raspund 51953).</summary>
+    public const string DeclarationValidatorUnavailable = Contracts.IDeclarationValidator.UnavailableCode;
+
+    /// <summary>55302: declaratia are erori de validare, deci DUKIntegrator nu creeaza PDF-ul.</summary>
+    public const string DeclarationInvalid = "INTG_DECLARATION_INVALID";
+
+    /// <summary>55303: XML-ul e-Factura are erori, deci ANAF nu creeaza PDF-ul validat.</summary>
+    public const string EInvoiceInvalid = "INTG_EINVOICE_INVALID";
 }
 
 public static class IntegrationsApplication

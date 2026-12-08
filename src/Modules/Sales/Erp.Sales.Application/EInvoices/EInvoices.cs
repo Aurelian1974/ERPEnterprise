@@ -88,6 +88,14 @@ internal static class EInvoiceErrors
 [RequiresPermission(SalesPermissions.EInvoiceView)]
 public sealed record GetEInvoiceXml(long InvoiceId) : IQuery<EInvoiceXml>;
 
+/// <summary>
+/// „Valideaza la ANAF” (02.14, 4.5; V6): XML-ul facturii trimis serviciului public de validare, FCN pentru nota de credit UBL 381, FACT1 altfel. Problemele
+/// locale se intorc fara apel. Interogare: apelul ANAF e sincron, fara tranzactie.
+/// </summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.EInvoiceView)]
+public sealed record ValidateEInvoiceAtAnaf(long InvoiceId) : IQuery<Erp.Integrations.Contracts.EInvoiceValidation>;
+
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.EInvoiceView)]
 public sealed record GetEInvoiceSubmissions(long InvoiceId) : IQuery<IReadOnlyList<EInvoiceSubmissionDto>>;
@@ -164,6 +172,29 @@ internal sealed class GetEInvoiceXmlHandler(IEInvoiceStore store, InvoiceSender 
         }
 
         return new EInvoiceXml(EInvoiceErrors.FileName(document.Number), UblInvoiceWriter.Write(document), errors);
+    }
+}
+
+internal sealed class ValidateEInvoiceAtAnafHandler(IEInvoiceStore store, InvoiceSender sender, ICurrentContext context,
+    Erp.Integrations.Contracts.IEInvoiceXmlTools tools) : IQueryHandler<ValidateEInvoiceAtAnaf, Erp.Integrations.Contracts.EInvoiceValidation>
+{
+    public async Task<Erp.Integrations.Contracts.EInvoiceValidation> Handle(ValidateEInvoiceAtAnaf request, CancellationToken cancellationToken)
+    {
+        var source = await store.GetSourceAsync(context.CompanyId, request.InvoiceId, cancellationToken).ConfigureAwait(false) ?? throw EInvoiceErrors.NotFound();
+        var (document, errors) = EInvoiceDocuments.Build(context.CompanyId, source);
+        if (errors.Count > 0)
+        {
+            return new Erp.Integrations.Contracts.EInvoiceValidation(false, errors);
+        }
+
+        if (source.Header.Number is not null)
+        {
+            document = await sender.WithPdfAsync(document, source, cancellationToken).ConfigureAwait(false);
+        }
+
+        var standard = document.InvoiceTypeCode == UblInvoiceWriter.CreditNoteTypeCode
+            ? Erp.Integrations.Contracts.EInvoiceStandard.Fcn : Erp.Integrations.Contracts.EInvoiceStandard.Fact1;
+        return await tools.ValidateAsync(standard, UblInvoiceWriter.Write(document), cancellationToken).ConfigureAwait(false);
     }
 }
 

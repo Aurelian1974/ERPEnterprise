@@ -95,6 +95,8 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<InvoiceOpenItems>();
         // Vizibilitatea soldurilor (F3 8): implicit fara restrictie; Vanzari o inlocuieste cu portofoliul agentului.
         services.TryAddScoped<IPartnerVisibility, AllPartnersVisible>();
+        // Validatorul declaratiilor (DUKIntegrator, 02.14 I4): Integrarile il inlocuiesc; fara ele, validarea raspunde 51953.
+        services.TryAddScoped<Erp.Integrations.Contracts.IDeclarationValidator, Declarations.UnavailableDeclarationValidator>();
         services.AddScoped<PartnerBalanceScope>();
         services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(PartnerBalanceScopeBehavior<,>));
         services.AddScoped<TreasurySettlement>();

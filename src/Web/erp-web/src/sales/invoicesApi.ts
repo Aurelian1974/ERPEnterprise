@@ -271,6 +271,10 @@ export const invoicesApi = {
   async eInvoiceXml(id: number) {
     return unwrap(await api.GET('/api/sales/invoices/{id}/e-invoice/xml', byId(id)));
   },
+  /** „Valideaza la ANAF” (02.14 I4): FCN pentru nota de credit UBL 381, FACT1 altfel; mesajele ANAF asa cum sunt. */
+  async validateAtAnaf(id: number) {
+    return unwrap(await api.POST('/api/sales/invoices/{id}/e-invoice/anaf-validation', byId(id)));
+  },
   async submitEInvoice(id: number) {
     return unwrap(await api.POST('/api/sales/invoices/{id}/e-invoice/submit', byId(id)));
   },
