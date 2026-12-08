@@ -35,6 +35,9 @@ public static class IntegrationsErrors
     public const string AnafUnavailable = "INTG_ANAF_UNAVAILABLE";
 
     public const string ConnectionNotFound = "INTG_CONNECTION_NOT_FOUND";
+
+    /// <summary>55104: incarcarea s-a intrerupt dupa trimiterea corpului (timeout, 5xx); nu se stie daca ANAF a primit fisierul.</summary>
+    public const string AnafOutcomeUnknown = "INTG_ANAF_OUTCOME_UNKNOWN";
 }
 
 public static class IntegrationsApplication

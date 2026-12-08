@@ -12,6 +12,7 @@ namespace Erp.Sales.Application.Credits;
 /// </summary>
 public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStore store, ICustomerReturnStore returns, IPeriodLock periods,
     INumberSeriesService numbers, IDocumentLinkService links, IOutbox outbox, IWorkingCalendar calendar, InvoiceSender sender, ICurrentContext context,
+    EInvoices.EInvoiceSubmitter einvoice,
     IAuditScope audit, TimeProvider time)
 {
     public async Task<InvoiceState> ValidateAsync(SalesInvoiceDetail note, byte[] rowVersion, CancellationToken ct)
@@ -55,7 +56,14 @@ public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStor
             await links.DeactivateAsync(InvoiceErrors.Ref(reversedId), ct).ConfigureAwait(false);
         }
 
+        // Cu portul Integrarilor pornit, nota de credit intra in coada e-Factura (UBL 381 → standard CN) in tranzactia validarii (02.14 4.3).
+        var queued = await einvoice.SubmitOnValidationAsync(h.Id, ct).ConfigureAwait(false);
         var issued = await invoices.GetAsync(companyId, h.Id, 0, today, ct).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
+        if (queued is not null)
+        {
+            version = issued.Header.RowVersion;
+        }
+
         var rateCodes = ctx.VatRates.ToDictionary(r => r.Id, r => r.Code);
         await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, new Dictionary<long, InvoiceDeliverySource>(), rateCodes, companyId, context.CorrelationId), ct)
             .ConfigureAwait(false);
@@ -63,7 +71,7 @@ public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStor
         audit.Describe("Sales.Invoice", h.Id, new
         {
             Number = allocated.Formatted, CreditNote = true, h.CreditKind, h.ReversedInvoiceId, h.CustomerReturnId, h.TotalAmountRon, ReopenedNotes = reopened,
-            EInvoice = eStatus,
+            EInvoice = eStatus, EInvoiceQueued = queued is not null,
         });
         return new InvoiceState(h.Id, allocated.Formatted, SalesInvoiceStatus.Validated, emailed?.RowVersion ?? version, []);
     }

@@ -109,6 +109,8 @@ public static class SalesInfrastructureRegistration
         services.AddSingleton<Application.Proformas.IProformaPrinter, Orders.ProformaPrinter>();
         services.AddSingleton<Application.Invoices.IInvoicePrinter, Invoices.InvoicePrinter>();
         services.AddScoped<Application.Invoices.InvoiceSender>();
+        services.AddScoped<Application.EInvoices.EInvoiceSubmitter>();
+        services.AddScoped<Application.EInvoices.EInvoiceResponses>();
         services.AddScoped<ISalesBacklogForecast, Proformas.SalesBacklogForecast>();
         services.AddScoped<Application.Imports.IOrderImportStore, Imports.OrderImportStore>();
         services.AddSingleton<Application.Imports.IOrderFileReader, Imports.OrderFileReader>();

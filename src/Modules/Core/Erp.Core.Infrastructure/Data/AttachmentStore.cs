@@ -24,6 +24,8 @@ public static class AttachmentRules
         [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         // Rapoartele programate trimise pe email (A4.3).
         [".csv"] = "text/csv",
+        // Raspunsurile SPV e-Factura (factura si semnatura MF, sau erorile), pastrate cum le da ANAF (02.14 I2, 3.4).
+        [".zip"] = "application/zip",
     };
 
     /// <summary>
@@ -51,6 +53,7 @@ public static class AttachmentRules
         "image/tiff" => head.StartsWith("II*\0"u8) || head.StartsWith("MM\0*"u8),
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => head.StartsWith("PK\u0003\u0004"u8),
         "text/csv" => !head.Contains((byte)0),
+        "application/zip" => head.StartsWith("PK\u0003\u0004"u8),
         "application/xml" => TrimBom(head).TrimStart(" \t\r\n"u8).StartsWith("<"u8),
         _ => false,
     };

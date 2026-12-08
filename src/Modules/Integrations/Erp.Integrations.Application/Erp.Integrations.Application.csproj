@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Erp.Integrations.Domain\Erp.Integrations.Domain.csproj" />
+    <!-- Porturile Vanzarilor implementate aici (IEInvoiceGateway) si evenimentele lor de raspuns (02.14 decizia 4). -->
+    <ProjectReference Include="..\..\Sales\Erp.Sales.Contracts\Erp.Sales.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

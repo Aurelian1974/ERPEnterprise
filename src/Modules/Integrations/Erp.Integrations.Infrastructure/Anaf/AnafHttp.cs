@@ -153,10 +153,12 @@ public sealed class AnafApiClient(AnafHttp http, AnafOptions options, AnafRateLi
 
     /// <summary>
     /// Trimite cererea creata de <paramref name="createRequest"/> pe adresa API a mediului conexiunii (/test/ sau /prod/). Raspunsurile 2xx si 4xx (in afara
-    /// de 401, 403 si 429) se intorc apelantului; 55004 daca token-ul e refuzat si dupa reimprospatare, 55009 daca ANAF nu raspunde.
+    /// de 401, 403 si 429) se intorc apelantului; 55004 daca token-ul e refuzat si dupa reimprospatare, 55009 daca ANAF nu raspunde. O cerere care nu se
+    /// poate repeta fara efect dublu (<paramref name="repeatable"/> false: incarcarea) se reia doar cand sigur n-a ajuns la ANAF (conexiune refuzata, 429,
+    /// 401/403); dupa un timeout sau un 5xx, 55104 (rezultat necunoscut).
     /// </summary>
     public async Task<HttpResponseMessage> SendAsync(int connectionId, string service, Func<Uri, HttpRequestMessage> createRequest, TimeSpan? timeout,
-        CancellationToken ct)
+        CancellationToken ct, bool repeatable = true)
     {
         ArgumentNullException.ThrowIfNull(createRequest);
         var credentials = await Credentials(connectionId, ct).ConfigureAwait(false);
@@ -169,6 +171,14 @@ public sealed class AnafApiClient(AnafHttp http, AnafOptions options, AnafRateLi
             using var request = createRequest(options.ApiFor(credentials.Environment));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credentials.AccessToken);
             var (response, error) = await SendLogged(connectionId, service, request, timeout ?? DefaultTimeout, ct).ConfigureAwait(false);
+            if (!repeatable && (response is null ? error is not (nameof(HttpRequestError.ConnectionError) or nameof(HttpRequestError.NameResolutionError))
+                : (int)response.StatusCode >= 500))
+            {
+                response?.Dispose();
+                throw new ErpException(ErpErrorKind.Unavailable, IntegrationsErrors.AnafOutcomeUnknown,
+                    "ANAF nu a confirmat primirea" + (error is null ? "." : $" ({error}).") + " Înainte de reîncărcare se verifică lista de mesaje SPV.");
+            }
+
             if (response is null || (int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 var retryAfter = response is null ? (TimeSpan?)null : RetryAfter(response);

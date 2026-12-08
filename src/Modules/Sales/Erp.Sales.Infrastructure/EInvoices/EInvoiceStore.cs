@@ -110,15 +110,15 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
 }
 
 /// <summary>
-/// Portul e-Factura fara transmitere (decizia 2 din plan): pana la modulul de integrari 02.14, XML-ul se descarca si se incarca manual in SPV, iar indexul si
-/// raspunsul se inregistreaza pe factura.
+/// Portul e-Factura fara transmitere: instalarile fara modulul Integrari (02.14) incarca XML-ul manual in SPV si inregistreaza indexul si raspunsul pe
+/// factura. Integrarile il inlocuiesc cu transmiterea prin coada, pornita pe firma.
 /// </summary>
 public sealed class ManualEInvoiceGateway : IEInvoiceGateway
 {
-    public bool IsEnabled => false;
+    public Task<bool> IsEnabledAsync(int companyId, CancellationToken ct) => Task.FromResult(false);
 
-    public Task<EInvoiceUploadResult> SubmitAsync(EInvoiceDocumentDto document, string xml, CancellationToken ct) =>
-        throw new NotSupportedException("Transmiterea în SPV vine cu modulul de integrări (02.14).");
+    public Task<EInvoiceUploadResult> SubmitAsync(EInvoiceDocumentDto document, string xml, short attempt, CancellationToken ct) =>
+        throw new NotSupportedException("Transmiterea în SPV vine cu modulul Integrări ANAF (02.14).");
 }
 
 /// <summary>Jobul zilnic al termenului e-Factura (V5 3.7): facturile netrimise, respinse sau cu eroare trecute de termen devin Intarziate.</summary>

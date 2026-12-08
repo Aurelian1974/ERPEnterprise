@@ -1,9 +1,11 @@
 using Erp.Core.Contracts;
 using Erp.Integrations.Application.Companies;
 using Erp.Integrations.Application.Connections;
+using Erp.Integrations.Application.EInvoices;
 using Erp.Integrations.Application.Settings;
 using Erp.Integrations.Infrastructure.Anaf;
 using Erp.Integrations.Infrastructure.Connections;
+using Erp.Integrations.Infrastructure.EInvoices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -33,12 +35,21 @@ public static class IntegrationsInfrastructureRegistration
         services.AddScoped<IAnafTokenRefresher, AnafTokenRefresher>();
         services.AddScoped<AnafApiClient>();
 
+        // e-Factura emisa (I2): coada, mesajele SPV, clientul REST si portul Vanzarilor. AddScoped (nu TryAdd) inlocuieste portul fara transmitere
+        // inregistrat de Vanzari, indiferent de ordinea inregistrarii.
+        services.AddScoped<IAnafRequestStore, AnafRequestStore>();
+        services.AddScoped<IAnafMessageStore, AnafMessageStore>();
+        services.AddScoped<IAnafCompanyServiceReader, AnafCompanyServiceReader>();
+        services.AddScoped<AnafEInvoiceClient>();
+        services.AddScoped<Erp.Sales.Contracts.IEInvoiceGateway, AnafEInvoiceGateway>();
+
         services.AddTransient<AnafTokenRefreshJob>();
+        services.AddTransient<AnafEInvoiceJobs>();
         return services;
     }
 }
 
-/// <summary>Erorile THROW din procedurile intg (02.14; plaja 55000–55999, I1 55000–55099).</summary>
+/// <summary>Erorile THROW din procedurile intg (02.14; plaja 55000–55999: I1 55000–55099, I2 55100–55199).</summary>
 public sealed class IntegrationsSqlErrors : ISqlErrorMap
 {
     public IReadOnlyDictionary<int, (ErpErrorKind Kind, string Code)> Errors { get; } = new Dictionary<int, (ErpErrorKind, string)>
@@ -49,5 +60,9 @@ public sealed class IntegrationsSqlErrors : ISqlErrorMap
         [55006] = (ErpErrorKind.Conflict, "INTG_CONCURRENCY"),
         [55007] = (ErpErrorKind.NotFound, "INTG_COMPANY_NOT_FOUND"),
         [55008] = (ErpErrorKind.Validation, "INTG_INVALID"),
+        [55101] = (ErpErrorKind.Conflict, "INTG_REQUEST_PENDING"),
+        [55102] = (ErpErrorKind.NotFound, "INTG_REQUEST_NOT_FOUND"),
+        [55103] = (ErpErrorKind.Conflict, "INTG_REQUEST_STATE"),
+        [55108] = (ErpErrorKind.Validation, "INTG_REQUEST_INVALID"),
     };
 }

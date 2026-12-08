@@ -390,7 +390,8 @@ internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IBillingPlanStor
 internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteStore noteStore, DeliveryNoteValidation noteValidation,
     ConsignmentIssue consignment, IBillingPlanStore plans, ICustomerTermsProvider terms, IPeriodLock periods, INumberSeriesService numbers,
     IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IWorkingCalendar calendar,
-    InvoiceSender sender, Credits.CreditNoteValidation credits, IPenaltyInvoiceStore penalties, Orders.DraftPriceCheck? priceCheck = null)
+    InvoiceSender sender, Credits.CreditNoteValidation credits, IPenaltyInvoiceStore penalties, EInvoices.EInvoiceSubmitter einvoice,
+    Orders.DraftPriceCheck? priceCheck = null)
     : ICommandHandler<ValidateInvoice, InvoiceState>
 {
     public async Task<InvoiceState> Handle(ValidateInvoice request, CancellationToken cancellationToken)
@@ -488,7 +489,14 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         var (rowVersion, closed) = await store.ValidateAsync(companyId, h.Id, allocated, costs, eStatus, deadline, request.RowVersion, context.UserId,
             cancellationToken).ConfigureAwait(false);
 
+        // Cu portul Integrarilor pornit, factura intra in coada e-Factura in tranzactia validarii (02.14 4.3, decizia 3); fara el ramane „De trimis”.
+        var queued = await einvoice.SubmitOnValidationAsync(h.Id, cancellationToken).ConfigureAwait(false);
         var issued = await store.GetAsync(companyId, h.Id, 0, today, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
+        if (queued is not null)
+        {
+            rowVersion = issued.Header.RowVersion;
+        }
+
         var rateCodes = ctx.VatRates.ToDictionary(r => r.Id, r => r.Code);
         // Factura de penalitati (F3 4.7 pasul 3): FacturaEmisa poarta calculul Finantelor, care trece in Facturat.
         var penalty = await penalties.CalculationOfAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
@@ -498,7 +506,8 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         var emailed = await sender.SendOnValidationAsync(h.Id, cancellationToken).ConfigureAwait(false);
         audit.Describe("Sales.Invoice", h.Id, new
         {
-            Number = number, h.TotalAmountRon, issued.Header.CostAmountRon, ClosedNotes = closed, EInvoice = eStatus, Emailed = emailed is not null,
+            Number = number, h.TotalAmountRon, issued.Header.CostAmountRon, ClosedNotes = closed, EInvoice = eStatus, EInvoiceQueued = queued is not null,
+            Emailed = emailed is not null,
         });
         return new InvoiceState(h.Id, number, SalesInvoiceStatus.Validated, emailed?.RowVersion ?? rowVersion, warnings);
     }

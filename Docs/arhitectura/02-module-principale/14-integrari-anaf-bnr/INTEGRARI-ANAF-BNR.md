@@ -128,7 +128,7 @@ Cazuri: `state` greșit sau expirat (10 minute) → `55002`; ANAF refuză codul 
 
 Cazuri limită:
 
-- **Timeout după trimiterea corpului**: nu se știe dacă ANAF a primit fișierul. Înainte de reîncărcare, jobul citește `listaMesajePaginatieFactura` pe ultimele ore cu filtrul `T`/`E` și caută un mesaj cu aceeași factură (numărul și CIF-ul din `Details`); găsit → leagă indexul, nu reîncarcă (regula 4).
+- **Timeout după trimiterea corpului** (timeout sau 5xx la `upload`, care nu se reia orb: `55104`, `UploadOutcomeUnknown`): nu se știe dacă ANAF a primit fișierul. Înainte de reîncărcare, jobul citește `listaMesajePaginatieFactura` de la prima încărcare (minus 10 minute) cu filtrele `T` și `E` și caută mesajele nelegate de altă cerere cu același cumpărător (`cif_beneficiar`, din câmp sau din `detalii`; lista nu are numărul facturii). Unul → leagă indexul, nu reîncarcă (regula 4); niciunul → reîncarcă; mai multe → cererea se abandonează cu `EFacturaEroareTransmitere` (`Abandoned`), iar utilizatorul verifică în SPV și înregistrează răspunsul pe factură (decizia 14).
 - **Factura respinsă**: corecția și retrimiterea sunt ale Vânzărilor (V5 3.7: aceeași serie și număr pentru datele nefiscale, altfel storno și factură nouă); fiecare retrimitere e o cerere nouă.
 - **Termenul legal**: termenul de 5 zile lucrătoare de la emitere (9.1) e urmărit de Vânzări (`EInvoiceSendDeadlineDays`, `EInvoiceDeadlineKind`, jobul de întârziere); Integrările nu-l recalculează.
 
@@ -200,6 +200,11 @@ Toate evenimentele trec prin outbox-ul Nucleului; consumatorii sunt idempotenți
 ```csharp
 // Erp.Sales.Contracts (modificare a portului V5 3.7; decizia 3)
 public sealed record EInvoiceUploadResult(long? UploadIndex, Guid? RequestId = null);   // cu Integrările: UploadIndex null, RequestId dat
+public interface IEInvoiceGateway
+{
+    Task<bool> IsEnabledAsync(int companyId, CancellationToken ct);
+    Task<EInvoiceUploadResult> SubmitAsync(EInvoiceDocumentDto document, string xml, short attempt, CancellationToken ct);
+}
 public sealed record EFacturaTrimisa(Guid RequestId, string SourceModule, long SourceDocumentId, short SourceAttempt, long UploadIndex) : IntegrationEvent;
 public sealed record EFacturaValidata(Guid RequestId, string SourceModule, long SourceDocumentId, short SourceAttempt, long UploadIndex, long DownloadId,
     int SignedZipAttachmentId) : IntegrationEvent;
@@ -228,7 +233,7 @@ public sealed record FacturaDescarcataSPV(int CompanyId, long AnafId, long? Uplo
     : IntegrationEvent;
 ```
 
-Implementările porturilor din Vânzări (`AnafEInvoiceGateway`, `AnafETransportGateway`) se înregistrează în `Erp.Integrations.Infrastructure` cu `IsEnabled`/`IsConfigured` calculat pe firma curentă (`AnafCompany` cu serviciul pornit și conexiune activă sau „Expiră curând”) și înlocuiesc implementările fără transmitere (`TryAddSingleton` din Vânzări rămâne pentru instalările fără modul). Interfețele sunt pe firmă: o firmă fără serviciu pornit continuă fluxul manual.
+Portul e-Factura devine `Task<bool> IsEnabledAsync(int companyId, CancellationToken ct)` și `SubmitAsync(document, xml, short attempt, ct)` (decizia 15). Implementările porturilor din Vânzări (`AnafEInvoiceGateway`, `AnafETransportGateway`) se înregistrează în `Erp.Integrations.Infrastructure` cu `IsEnabledAsync`/`IsConfigured` calculat pe firmă (`AnafCompany` cu serviciul pornit și conexiune activă sau „Expiră curând”) și înlocuiesc implementările fără transmitere (`TryAddSingleton` din Vânzări rămâne pentru instalările fără modul). Interfețele sunt pe firmă: o firmă fără serviciu pornit continuă fluxul manual.
 
 ## 7. Schema SQL (`intg`)
 
@@ -335,3 +340,5 @@ Testele folosesc `Testcontainers` cu SQL Server real (`TST-03`) și handlerul HT
 | 11 | Callback-ul OAuth (`CompleteAnafAuthorization`) e interogare: schimbă codul la ANAF fără tranzacție și salvează token-urile prin comanda `StoreAnafTokens` (tranzacție și audit proprii); apelurile se distanțează uniform în limita pe minut | Regula 3 (fără HTTP în tranzacție); auditul arată doar expirările | Aprobat autonom (08.12.2026, I1) |
 | 12 | `ConexiuneAnafExpira` se publică la trecerea în „Expiră curând” sau „Expirată” (jobul sau reîmprospătarea); notificarea `Intg.ConnectionExpiring` merge zilnic administratorilor primei firme deservite; „Autorizată de” e numele din token sau, lipsă, utilizatorul ERP | Un singur eveniment pe trecere; notificarea are deduplicare pe zi | Aprobat autonom (08.12.2026, I1) |
 | 13 | Firma își alege conexiunea și serviciile doar ca firmă curentă (permisiunea se verifică în firma modificată); ecranul `i1-01` este tab-ul „Integrări ANAF” din Administrare › Configurare › Sistem | Drepturile sunt pe firmă; configurarea instalării are un singur loc | Aprobat autonom (08.12.2026, I1) |
+| 14 | După un timeout la încărcare, potrivirea în lista SPV e pe cumpărător (`cif_beneficiar`) și fereastra de la prima încărcare; mai multe potriviri nu se ghicesc: cererea se abandonează și utilizatorul decide din SPV | Lista ANAF nu are numărul facturii; o legare greșită ar marca altă factură drept trimisă, iar o reîncărcare ar dubla factura în SPV | Aprobat autonom (08.12.2026, I2) |
+| 15 | Portul e-Factura primește firma la `IsEnabledAsync` (serviciul e pe firmă și cere citirea din bază) și încercarea Vânzărilor la `SubmitAsync` (evenimentele de răspuns se aplică încercării care le-a cerut, nu ultimei); validarea facturii și a notei de credit trimite automat doar cu portul pornit, iar un XML cu probleme locale nu oprește validarea (factura rămâne „De trimis” și apare în problemele e-Factura). Cererile se iau cu `UPDATE TOP … READPAST` fără `ORDER BY` (o sortare ține blocate toate rândurile scadente până la commit); ZIP-urile SPV devin atașamente `.zip` ale Nucleului | Contractul din 6 nu avea firma și încercarea; ordinea cererilor nu e o cerință ANAF | Aprobat autonom (08.12.2026, I2) |

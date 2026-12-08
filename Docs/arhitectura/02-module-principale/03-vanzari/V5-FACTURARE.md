@@ -440,7 +440,9 @@ Validarea face ieșirea din gestiunea `CSG-MT01`, cu costul 1,94 lei/buc (814,80
 ## 6. Contracte publice (`Erp.Sales.Contracts`, partea V5)
 
 ```csharp
-// Port implementat de Integrări 02.14 (Erp.Integrations); V6 îl folosește pentru storno și reduceri
+// Port implementat de Integrări 02.14 (Erp.Integrations); V6 îl folosește pentru storno și reduceri.
+// Forma implementată (02.14, 6, decizia 15): Task<bool> IsEnabledAsync(int companyId, ct) și
+// Task<EInvoiceUploadResult> SubmitAsync(EInvoiceDocumentDto document, string xml, short attempt, ct); schița de mai jos e cea inițială.
 public interface IEInvoiceGateway
 {
     Task<Guid> SubmitAsync(EInvoiceDocumentDto document, CancellationToken ct);      // răspunsul vine prin EFacturaTrimisa / Validata / Respinsa
@@ -833,7 +835,8 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
 - **Verificarea locală** (date nefiscale): strada, localitatea și județul ambelor părți, sectorul în București, codul fiscal al persoanei juridice, suma liniilor egală cu baza din rezumat. Erorile opresc trimiterea (`SALES_EINV_LOCAL_INVALID`).
 - **Trimiterea**: `POST /api/sales/invoices/{id}/e-invoice/submit` creează o încercare nouă din datele curente, cu același număr și aceeași dată.
   - Factura validată de ANAF nu se retrimite (`52551`), iar cea încărcată așteaptă răspunsul (`SALES_EINV_PENDING`).
-  - Portul `IEInvoiceGateway` are acum implementarea fără transmitere: XML-ul se descarcă (`/e-invoice/xml`, `/e-invoice/submissions/{attempt}`) și se încarcă manual în SPV. Integrările 02.14 vor înlocui portul.
+  - Fără modulul Integrări sau cu serviciul e-Factura oprit pe firmă, portul `IEInvoiceGateway` nu transmite: XML-ul se descarcă (`/e-invoice/xml`, `/e-invoice/submissions/{attempt}`) și se încarcă manual în SPV.
+  - Cu portul Integrărilor pornit (02.14 I2, deciziile 3, 14–15), validarea facturii și a notei de credit și „Trimite” pun încercarea în coada ANAF, în tranzacția lor; răspunsurile vin prin `EFacturaTrimisa`/`Validata`/`Respinsa`/`EroareTransmitere`, pe încercarea care le-a cerut, prin același punct de intrare ca înregistrarea manuală.
 - **Răspunsul**: `POST /api/sales/invoices/{id}/e-invoice/response` înregistrează unul dintre răspunsuri:
   - încărcată, cu indexul;
   - validată, cu id-ul de descărcare și XML-ul semnat;
