@@ -52179,6 +52179,50 @@
         }
       }
     },
+    "/api/purchasing/orders/{id}/award": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPurchaseOrderAward",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderAwardRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/orders/{id}/submit": {
       "post": {
         "tags": [
@@ -114598,6 +114642,87 @@
           }
         }
       },
+      "OrderAwardRow": {
+        "required": [
+          "rfqNumber",
+          "rfqLineNumber",
+          "item",
+          "awardedQty",
+          "quotationNumber",
+          "supplierName",
+          "comparablePriceRon",
+          "bestComparablePriceRon",
+          "bestSupplierName",
+          "quotesReceived",
+          "isBest",
+          "reason",
+          "decidedByName",
+          "decidedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "rfqNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rfqLineNumber": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "item": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "awardedQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "quotationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "comparablePriceRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "bestComparablePriceRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "bestSupplierName": {
+            "type": "string"
+          },
+          "quotesReceived": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "isBest": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedByName": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "OrderBookReport": {
         "required": [
           "today",
@@ -124749,6 +124874,19 @@
             "type": "integer",
             "format": "int16",
             "default": 24
+          },
+          "freightItemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "freightItemLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -145406,6 +145544,13 @@
               "integer"
             ],
             "format": "int16"
+          },
+          "freightItemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

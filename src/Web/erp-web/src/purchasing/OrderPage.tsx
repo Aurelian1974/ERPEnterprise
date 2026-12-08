@@ -10,7 +10,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import {
   OrderStatus, PRICE_SOURCE_LABEL, STATUS_LABEL, STATUS_PILL, canWithdraw, isAfterSend, isTerminal, lineRestQty, moneyText, orderApi, orderKeys, orderLabel,
-  useApprovalPlan, useOrder, usePendingApprovals, type OrderDetail, type OrderLine,
+  useApprovalPlan, useOrder, useOrderAward, usePendingApprovals, type OrderDetail, type OrderLine,
 } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
@@ -236,6 +236,8 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
         </section>
       )}
 
+      <AwardSnapshot orderId={h.id} />
+
       <section className="card">
         <div className="tabs" role="tablist">
           {(['lines', 'deliveries', 'trail'] as const).map((id) => (
@@ -359,5 +361,35 @@ function DeliveriesTable({ order }: { readonly order: OrderDetail }) {
         )))}
       </tbody>
     </table>
+  );
+}
+
+/** Instantaneul atribuirii pe comanda din ofertă (A2 decizia 12): ofertele primite, prețul comparabil ales și cel mai bun, motivul. */
+function AwardSnapshot({ orderId }: { readonly orderId: number }) {
+  const award = useOrderAward(orderId);
+  if (award.isError) return <LoadError message={problemText(award.error)} onRetry={() => void award.refetch()} />;
+  const rows = award.data ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <section className="card" aria-labelledby="award-title">
+      <h2 id="award-title">{t('purch.order.award', { rfq: rows[0]?.rfqNumber ?? '' })}</h2>
+      <table className="grid">
+        <thead><tr><th>#</th><th>{t('purch.order.award.item')}</th><th className="num">{t('purch.order.award.qty')}</th><th>{t('purch.order.award.supplier')}</th>
+          <th className="num">{t('purch.order.award.price')}</th><th className="num">{t('purch.order.award.best')}</th><th className="num">{t('purch.order.award.quotes')}</th>
+          <th>{t('purch.order.award.reason')}</th><th>{t('purch.order.award.decided')}</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={`${String(r.rfqLineNumber)}-${r.quotationNumber ?? ''}`}>
+              <td>{r.rfqLineNumber}</td><td>{r.item}</td><td className="num">{qtyText(r.awardedQty)}</td>
+              <td>{r.supplierName}{r.quotationNumber !== null && r.quotationNumber !== undefined && <span className="muted small"> · {r.quotationNumber}</span>}</td>
+              <td className="num">{priceText(r.comparablePriceRon)}</td>
+              <td className="num">{r.isBest ? <span className="pill ok">{t('purch.order.award.isBest')}</span> : `${priceText(r.bestComparablePriceRon)} · ${r.bestSupplierName}`}</td>
+              <td className="num">{r.quotesReceived}</td><td>{r.reason ?? '—'}</td>
+              <td>{r.decidedByName} · {new Date(r.decidedAt).toLocaleDateString('ro-RO', { timeZone })}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }

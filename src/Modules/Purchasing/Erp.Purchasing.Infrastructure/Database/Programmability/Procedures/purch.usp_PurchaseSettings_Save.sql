@@ -47,7 +47,9 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseSettings_Save
     @QuoteWeightLeadTime           tinyint = NULL,
     @QuoteWeightPaymentTerm        tinyint = NULL,
     @QuoteWeightRating             tinyint = NULL,
-    @ApprovalReminderHours         smallint = NULL
+    @ApprovalReminderHours         smallint = NULL,
+    -- Articolul de transport (A3 CF-OF): NULL pastreaza valoarea, 0 o sterge, altfel un serviciu activ (nestocabil).
+    @FreightItemVariantId          int = NULL
 AS
 BEGIN
     -- Setarile de achizitii ale firmei (02.04, A1 3.7). Valori lipsa sau in afara intervalelor: 53008; versiune diferita: 53014.
@@ -74,6 +76,10 @@ BEGIN
                 OR @QuoteWeightPrice + @QuoteWeightLeadTime + @QuoteWeightPaymentTerm + @QuoteWeightRating <> 100))
         THROW 53008, N'Setările de achiziții nu sunt valide: toleranțele sunt între 0 și 100, pragurile nu sunt negative.', 1;
 
+    IF @FreightItemVariantId > 0 AND NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v JOIN core.Item AS i ON i.Id = v.ItemId
+                                                 WHERE v.Id = @FreightItemVariantId AND v.IsActive = 1 AND i.IsActive = 1 AND i.IsStockable = 0)
+        THROW 53008, N'Articolul de transport trebuie să fie un serviciu activ (nestocabil).', 1;
+
     UPDATE purch.PurchaseSettings
     SET AllowInvoiceWithReceipt = @AllowInvoiceWithReceipt, ReceiptTolerancePct = @ReceiptTolerancePct,
         UnderDeliveryAutoClosePct = @UnderDeliveryAutoClosePct, RequiresOrder = @RequiresOrder,
@@ -97,6 +103,7 @@ BEGIN
         QuoteWeightPrice = ISNULL(@QuoteWeightPrice, QuoteWeightPrice), QuoteWeightLeadTime = ISNULL(@QuoteWeightLeadTime, QuoteWeightLeadTime),
         QuoteWeightPaymentTerm = ISNULL(@QuoteWeightPaymentTerm, QuoteWeightPaymentTerm), QuoteWeightRating = ISNULL(@QuoteWeightRating, QuoteWeightRating),
         ApprovalReminderHours = ISNULL(@ApprovalReminderHours, ApprovalReminderHours),
+        FreightItemVariantId = CASE WHEN @FreightItemVariantId IS NULL THEN FreightItemVariantId WHEN @FreightItemVariantId = 0 THEN NULL ELSE @FreightItemVariantId END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId AND RowVersion = @RowVersion;
 

@@ -342,3 +342,9 @@ internal static class OrderDays
     /// <summary>Ziua calendaristica din Romania, pentru „intarziat” si „saptamana aceasta” (NET-15).</summary>
     public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
 }
+
+internal sealed class GetPurchaseOrderAwardHandler(IPurchaseOrderStore store, ICurrentContext context) : IQueryHandler<GetPurchaseOrderAward, IReadOnlyList<OrderAwardRow>>
+{
+    public Task<IReadOnlyList<OrderAwardRow>> Handle(GetPurchaseOrderAward request, CancellationToken cancellationToken) =>
+        store.AwardSnapshotAsync(context.CompanyId, request.Id, cancellationToken);
+}

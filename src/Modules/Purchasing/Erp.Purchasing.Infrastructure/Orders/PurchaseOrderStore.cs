@@ -16,6 +16,10 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
             CompanyId = companyId, View = (byte)view, PartnerId = partnerId, BuyerUserId = buyerUserId, Today = today.ToDateTime(TimeOnly.MinValue),
         }, ct)).ConfigureAwait(false)).Select(r => r.ToRow())];
 
+    public async Task<IReadOnlyList<OrderAwardRow>> AwardSnapshotAsync(int companyId, long id, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<OrderAwardRow>(Command("purch.usp_PurchaseOrder_AwardSnapshot", new { CompanyId = companyId, OrderId = id }, ct))
+            .ConfigureAwait(false)];
+
     public async Task<PurchaseOrderDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseOrder_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);

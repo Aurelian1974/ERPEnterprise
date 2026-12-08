@@ -151,6 +151,8 @@ public static class PurchasingApiRegistration
             .WithName("ListPurchaseOrders").Produces<IReadOnlyList<PurchaseOrderRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/orders/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseOrder(id), ct))
             .WithName("GetPurchaseOrder").Produces<PurchaseOrderDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapGet("/orders/{id:long}/award", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseOrderAward(id), ct))
+            .WithName("GetPurchaseOrderAward").Produces<IReadOnlyList<OrderAwardRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPost("/orders", (SavePurchaseOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
             .WithName("CreatePurchaseOrder").SavesOrder();
         purchasing.MapPut("/orders/{id:long}", (long id, SavePurchaseOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))

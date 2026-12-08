@@ -118,6 +118,8 @@ public interface IPurchaseOrderStore
 
     Task<PurchaseOrderDetail?> GetAsync(int companyId, long id, CancellationToken ct);
 
+    Task<IReadOnlyList<OrderAwardRow>> AwardSnapshotAsync(int companyId, long id, CancellationToken ct);
+
     Task<OrderLineData> LoadLineDataAsync(int companyId, int partnerId, IReadOnlyCollection<OrderItemKey> items, CancellationToken ct);
 
     Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, OrderSave order, int userId, CancellationToken ct);
@@ -194,6 +196,18 @@ public sealed record ListPurchaseOrders(OrderListView View = OrderListView.All, 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.OrderView)]
 public sealed record GetPurchaseOrder(long Id) : IQuery<PurchaseOrderDetail>;
+
+/// <summary>
+/// Un rand al instantaneului atribuirii vazut pe comanda CF-OF (A2 3.5.1, decizia 12): linia cererii, oferta aleasa, pretul comparabil ales si cel mai bun,
+/// ofertele primite, motivul si decizia. Comanda manuala sau din necesar nu are randuri.
+/// </summary>
+public sealed record OrderAwardRow(string? RfqNumber, short RfqLineNumber, string? Item, decimal AwardedQty, string? QuotationNumber, string SupplierName,
+    decimal ComparablePriceRon, decimal BestComparablePriceRon, string BestSupplierName, byte QuotesReceived, bool IsBest, string? Reason, string DecidedByName,
+    DateTime DecidedAt);
+
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.OrderView)]
+public sealed record GetPurchaseOrderAward(long Id) : IQuery<IReadOnlyList<OrderAwardRow>>;
 
 /// <summary>
 /// Salveaza (Id gol = noua) o comanda manuala (CF-MAN) in ciorna, cu liniile si livrarile ei; valorile le calculeaza serverul (SP-13) pe preturile propuse

@@ -638,9 +638,9 @@ Implementat ca pasul A2.3 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
 7. **Abateri**:
    - ~~Nu se generează un PDF separat pe furnizor~~: din 08.12.2026 PDF-ul cererii (limba furnizorului, codul și denumirea lui din catalog, livrarea, Incoterm-ul, mesajul) pleacă alături de Excelul de răspuns și se poate descărca din fișă (`GetRfqPdf`). Ambele se construiesc din aceleași linii (`RfqSupplierDocuments`).
    - Ratingul din scor e cel manual al furnizorului (1–5) sau 60, până la scorul de performanță A7.
-   - Toleranța atribuirii e 0, fiindcă `CF-OF` interzice toleranța.
-   - Transportul ofertei nu devine linie pe comandă.
-   - Aprobatorul comenzii vede instantaneul atribuirii prin `GetQuotationComparison`, nu încă pe fișa comenzii.
+   - Toleranța atribuirii este toleranța efectivă a tranzacției `CF-OF` (din 08.12.2026). A1 §3.2 o fixează însă la 0 (`ForbidsTolerance`), deci rămâne 0. **De decis:** regula 8 de aici și A3 („refuzat peste toleranța tranzacției `CF-OF`”) presupun o toleranță configurabilă.
+   - ~~Transportul ofertei nu devine linie pe comandă~~: din 08.12.2026 devine linie separată pe articolul de transport din setările de achiziții (`FreightItemVariantId`, un serviciu activ, nestocabil). Fără articol rămâne notat în observațiile interne.
+   - ~~Aprobatorul vede instantaneul doar prin `GetQuotationComparison`~~: din 08.12.2026 îl vede pe fișa comenzii (`GetPurchaseOrderAward`).
    - ~~Lista de prețuri din oferta acceptată (`CreatePriceListFromQuotation`)~~: din 08.12.2026 se creează o ciornă din oferta acceptată sau închisă (`POST /quotations/{id}/price-list`, `Purch.PriceList.Manage`). Lista preia liniile acceptate și codificate cu UM-ul, pragul, prețul și reducerea. Valabilitatea implicită e de azi până la `ValidUntil`; `PricesIncludeVat = 0`. Altfel se răspunde `PURCH_QUOTATION_NOT_ACCEPTED`. Activarea urmează regulile listelor (A1 §3.6). Emailurile de mulțumire și de anulare și notificările către achizitor rămân pentru pașii următori.
 8. **Teste**:
    - `QuoteComparisonRulesTests`: A2-A12, exemplul `CO 0056` cu 37,21 / 17,54 / 4,39 / 38,69 / 4,02 lei, total 34.426,00 lei față de 35.520,00 lei, scorul ponderat și oferta expirată.

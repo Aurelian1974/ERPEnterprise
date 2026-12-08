@@ -52,6 +52,14 @@ export function useOrders(view: number) {
   });
 }
 
+/** Instantaneul atribuirii pentru comanda din ofertă (CF-OF, A2 3.5.1); listă goală pentru celelalte comenzi. */
+export function useOrderAward(id: number) {
+  return useQuery({
+    queryKey: [...orderKeys.detail(id), 'award'] as const,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/orders/{id}/award', { params: { path: { id } }, signal })),
+  });
+}
+
 export function useOrder(id: number | undefined) {
   return useQuery({
     queryKey: orderKeys.detail(id ?? 0),

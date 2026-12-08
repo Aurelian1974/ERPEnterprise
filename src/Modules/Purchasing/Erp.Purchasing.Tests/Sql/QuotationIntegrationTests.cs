@@ -5,6 +5,7 @@ using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Prices;
 using Erp.Purchasing.Application.Quotations;
 using Erp.Purchasing.Application.Requests;
+using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
 
 namespace Erp.Purchasing.Tests.Sql;
@@ -187,6 +188,12 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
         Assert.Equal(["oferte@vest.test"], await QueryList<string>(
             "SELECT ToAddress FROM core.EmailMessage WHERE EntityType = 'Purchasing.RequestForQuotation' AND EntityId = @rfqId AND Body LIKE N'%Thank you for the quotation%'", new { rfqId }));
 
+        // Articolul de transport al firmei: transportul ofertei PackPro (250,00) devine linie separata pe comanda (A3-A1).
+        var (transport, _) = await NewStockItem();
+        await Execute("UPDATE i SET IsStockable = 0, ItemType = 6 FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @transport", new { transport });
+        await Send(new GetPurchaseSettings());
+        await Execute("UPDATE purch.PurchaseSettings SET FreightItemVariantId = @transport WHERE CompanyId = @CompanyId", new { transport, Database.CompanyId });
+
         // A2-A14: CF-OF, cate o comanda pe oferta acceptata; ORDER pe liniile de oferta si, indirect, pe liniile de necesar, care se inchide.
         var orders = await Send(new GenerateOrdersFromAward(rfqId));
         Assert.Equal(2, orders.OrderIds.Count);
@@ -197,7 +204,15 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
         }
 
         var pack = details.Single(o => o.Header.PartnerId == packPro);
-        Assert.Equal(new[] { (folie, 480m, 36.90m), (ett, 720m, 17.40m) }, pack.Lines.Select(l => (l.ItemVariantId, l.QtyBase, l.UnitPrice)));
+        Assert.Equal(new[] { (folie, 480m, 36.90m), (ett, 720m, 17.40m), (transport, 1m, 250m) }, pack.Lines.Select(l => (l.ItemVariantId, l.QtyBase, l.UnitPrice)));
+
+        // Aprobatorul vede pe comanda instantaneul atribuirii (decizia 12): PackPro cel mai bun pe ambele linii, Furnizor Ambalaje ales cu motiv.
+        var packAward = await Send(new GetPurchaseOrderAward(pack.Header.Id));
+        Assert.Equal(2, packAward.Count);
+        Assert.All(packAward, r => Assert.True(r.IsBest));
+        var ambalajeAward = Assert.Single(await Send(new GetPurchaseOrderAward(details.Single(o => o.Header.PartnerId == ambalaje).Header.Id)));
+        Assert.False(ambalajeAward.IsBest);
+        Assert.False(string.IsNullOrWhiteSpace(ambalajeAward.Reason));
         Assert.Equal((banda, 960m), (details.Single(o => o.Header.PartnerId == ambalaje).Lines.Single().ItemVariantId, details.Single(o => o.Header.PartnerId == ambalaje).Lines.Single().QtyBase));
         Assert.Equal(2160m, await Query<decimal>("""
             SELECT SUM(Qty) FROM core.DocumentLink WHERE SourceDocumentType = 'Purchasing.PurchaseNeed' AND SourceDocumentId = @needId AND ConsumptionGroup = 'ORDER' AND State IN (1, 2)
@@ -267,6 +282,18 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
         var saved = await Send(new SaveRfqAward(rfqId, award));
         Assert.True(saved.Lines.Single().Candidates.Single().IsBest);
         Assert.Equal(QuotationErrorCodes.QtyExceeded, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveRfqAward(rfqId, [award[0] with { Qty = 2m }])))).Code);
+
+        // Regula 8: limita e cererea plus toleranța efectivă a CF-OF; A1 3.2 o forțează la 0 (ForbidsTolerance), chiar dacă tranzacția ar avea alta.
+        await Execute("UPDATE core.TransactionType SET OverTolerancePct = 50 WHERE CompanyId IS NULL AND Code = N'CF-OF'");
+        try
+        {
+            Assert.Equal(QuotationErrorCodes.QtyExceeded, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveRfqAward(rfqId, [award[0] with { Qty = 1.5m }])))).Code);
+        }
+        finally
+        {
+            await Execute("UPDATE core.TransactionType SET OverTolerancePct = 0 WHERE CompanyId IS NULL AND Code = N'CF-OF'");
+        }
+
         Assert.Equal(QuotationErrorCodes.LineUncoded, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new GenerateOrdersFromAward(rfqId)))).Code);
     }
 }

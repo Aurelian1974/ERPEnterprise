@@ -222,8 +222,8 @@ internal sealed class GetQuotationComparisonHandler(QuotationComparer comparer) 
         (await comparer.CompareAsync(request.RfqId, request.Selection, cancellationToken).ConfigureAwait(false)).Result;
 }
 
-internal sealed class SaveRfqAwardHandler(QuotationComparer comparer, IQuotationAwardStore store, IOutbox outbox, RfqSupplierMails mails, ICurrentContext context, TimeProvider time,
-    IAuditScope audit) : ICommandHandler<SaveRfqAward, QuotationComparison>
+internal sealed class SaveRfqAwardHandler(QuotationComparer comparer, IQuotationAwardStore store, IOutbox outbox, RfqSupplierMails mails, ITransactionTypeService transactions,
+    ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<SaveRfqAward, QuotationComparison>
 {
     public async Task<QuotationComparison> Handle(SaveRfqAward request, CancellationToken cancellationToken)
     {
@@ -257,11 +257,14 @@ internal sealed class SaveRfqAwardHandler(QuotationComparer comparer, IQuotation
             }
         }
 
+        // Regula 8: cel mult cantitatea ceruta plus toleranta tranzactiei CF-OF a utilizatorului (fara tranzactie, 0).
+        var tolerancePct = await QuotationRules.AwardTolerancePctAsync(transactions, companyId, cancellationToken).ConfigureAwait(false);
         foreach (var line in data.Lines)
         {
-            if (awards.Where(a => a.RfqLineId == line.Id).Sum(a => a.Qty) > line.Qty)
+            if (awards.Where(a => a.RfqLineId == line.Id).Sum(a => a.Qty) > QuotationRules.AwardLimit(line.Qty, tolerancePct))
             {
-                throw new ErpException(ErpErrorKind.Conflict, QuotationErrorCodes.QtyExceeded, $"Cantitatea atribuită pe linia {line.LineNumber} depășește cererea.");
+                throw new ErpException(ErpErrorKind.Conflict, QuotationErrorCodes.QtyExceeded,
+                    $"Cantitatea atribuită pe linia {line.LineNumber} depășește cererea plus toleranța de {tolerancePct.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("ro-RO"))}%.");
             }
         }
 
@@ -305,7 +308,7 @@ internal sealed class SaveRfqAwardHandler(QuotationComparer comparer, IQuotation
 }
 
 internal sealed class GenerateOrdersFromAwardHandler(IQuotationAwardStore store, IPurchaseNeedStore needs, IPurchaseOrderStore orders, PurchaseOrderBuilder builder,
-    IDocumentLinkService links, ITransactionTypeService transactions, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    IDocumentLinkService links, ITransactionTypeService transactions, IPurchaseSettingsProvider settings, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<GenerateOrdersFromAward, AwardGenerated>
 {
     public async Task<AwardGenerated> Handle(GenerateOrdersFromAward request, CancellationToken cancellationToken)
@@ -334,6 +337,7 @@ internal sealed class GenerateOrdersFromAwardHandler(IQuotationAwardStore store,
         var needAvailable = needKeys.Count == 0 ? [] : (await links.GetAvailableAsync(needKeys, cancellationToken).ConfigureAwait(false))
             .ToDictionary(a => a.Line.LineId!.Value, a => a.Available);
 
+        var freightItem = (await settings.GetAsync(companyId, cancellationToken).ConfigureAwait(false)).FreightItemVariantId;
         var created = new List<long>();
         foreach (var group in data.Awards.Where(a => quoteAvailable.GetValueOrDefault(a.QuotationLineId) > 0m).GroupBy(a => quoteLines[a.QuotationLineId].QuotationId))
         {
@@ -348,9 +352,27 @@ internal sealed class GenerateOrdersFromAwardHandler(IQuotationAwardStore store,
                 var qtyBase = Math.Min(a.AwardedQty * lines[a.RfqLineId].UomFactor, quoteAvailable[a.QuotationLineId]);
                 return new OrderLineInput(ql.ItemVariantId!.Value, ql.UomId, qtyBase / ql.UomFactor, ql.UnitPrice, ql.DiscountPct, $"Oferta {quote.Number}", null, null, null, null);
             }).ToList();
+
+            // Transportul ofertei: linie separata pe articolul de transport al firmei (A3 „Din oferta acceptata”), la final, fara legatura cu oferta;
+            // fara articol in setari ramane notat in observatiile interne.
+            var internalNote = $"Din oferta {quote.Number}, cererea {data.Number}";
+            var lineInputs = orderLines;
+            if (quote.FreightAmount > 0m)
+            {
+                if (freightItem is int freight)
+                {
+                    lineInputs = [.. orderLines, new OrderLineInput(freight, null, 1m, quote.FreightAmount, 0m, $"Transport din oferta {quote.Number}", null, null, null, null)];
+                }
+                else
+                {
+                    internalNote += $"; transportul ofertei ({quote.FreightAmount.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ro-RO"))} {quote.CurrencyCode}) "
+                        + "nu e pe comandă: alegeți articolul de transport în setările de achiziții";
+                }
+            }
+
             var save = new SavePurchaseOrder(null, quote.PartnerId, today, quote.CurrencyCode, warehouse, requested, null, quote.PaymentTermDays, null, quote.Incoterm,
                 quote.IncotermPlace, null, null, null, quote.SupplierReference is null ? null : $"Oferta dumneavoastră {quote.SupplierReference}",
-                $"Din oferta {quote.Number}, cererea {data.Number}", transaction.Id, orderLines, null);
+                internalNote, transaction.Id, lineInputs, null);
             var build = await builder.BuildAsync(save, keepLineNumbers: false, cancellationToken).ConfigureAwait(false);
             var (orderId, _) = await orders.SaveAsync(companyId, build.Order, context.UserId, cancellationToken).ConfigureAwait(false);
             var order = (await orders.GetAsync(companyId, orderId, cancellationToken).ConfigureAwait(false))!;
@@ -386,5 +408,26 @@ internal sealed class GenerateOrdersFromAwardHandler(IQuotationAwardStore store,
         await store.RefreshStatusAsync(data.RfqId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.Rfq", data.RfqId, new { Orders = created });
         return new AwardGenerated(data.RfqId, created);
+    }
+}
+
+/// <summary>Regulile atribuirii care nu cer date: limita cantitatii cu toleranta tranzactiei CF-OF (A2 regula 8).</summary>
+public static class QuotationRules
+{
+    public const string OrderFromQuotationCode = "CF-OF";
+
+    /// <summary>Cantitatea ceruta plus toleranta, in aceeasi UM; toleranta negativa se trateaza ca 0.</summary>
+    public static decimal AwardLimit(decimal requestedQty, decimal tolerancePct) => requestedQty * (1m + Math.Max(tolerancePct, 0m) / 100m);
+
+    /// <summary>
+    /// Toleranta efectiva a tranzactiei CF-OF a utilizatorului, ca in Nucleu (GenerateFromSources): 0 cand comportamentul o interzice (A1 3.2 o fixeaza la 0
+    /// pentru PurchaseOrder.FromQuotation) sau cand tranzactia lipseste.
+    /// </summary>
+    public static async Task<decimal> AwardTolerancePctAsync(ITransactionTypeService transactions, int companyId, CancellationToken ct)
+    {
+        var transaction = (await transactions.ListForUserAsync(companyId, PurchaseDocumentTypes.PurchaseOrder, ct).ConfigureAwait(false))
+            .FirstOrDefault(t => t.Code == OrderFromQuotationCode);
+        return transaction is null || Behaviors.PurchaseBehaviors.All.Any(b => b.Behavior == transaction.Behavior && b.ForbidsTolerance)
+            ? 0m : transaction.OverTolerancePct;
     }
 }

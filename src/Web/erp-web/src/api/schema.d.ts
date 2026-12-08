@@ -9909,6 +9909,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/orders/{id}/award": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPurchaseOrderAward"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/orders/{id}/submit": {
         parameters: {
             query?: never;
@@ -25336,6 +25352,28 @@ export interface components {
             /** Format: int32 */
             cashFlowCategoryId?: null | number;
         };
+        OrderAwardRow: {
+            rfqNumber: null | string;
+            /** Format: int16 */
+            rfqLineNumber: number;
+            item: null | string;
+            /** Format: double */
+            awardedQty: number;
+            quotationNumber: null | string;
+            supplierName: string;
+            /** Format: double */
+            comparablePriceRon: number;
+            /** Format: double */
+            bestComparablePriceRon: number;
+            bestSupplierName: string;
+            /** Format: uint8 */
+            quotesReceived: number;
+            isBest: boolean;
+            reason: null | string;
+            decidedByName: string;
+            /** Format: date-time */
+            decidedAt: string;
+        };
         OrderBookReport: {
             /** Format: date */
             today: string;
@@ -28289,6 +28327,9 @@ export interface components {
              * @default 24
              */
             approvalReminderHours: number;
+            /** Format: int32 */
+            freightItemVariantId?: null | number;
+            freightItemLabel?: null | string;
         };
         PurchasingDashboard: {
             kpis: components["schemas"]["DashboardKpis"];
@@ -33856,6 +33897,8 @@ export interface components {
             quoteWeightRating?: null | number;
             /** Format: int16 */
             approvalReminderHours?: null | number;
+            /** Format: int32 */
+            freightItemVariantId?: null | number;
         };
         SaveQuote: {
             /** Format: int64 */
@@ -78041,6 +78084,37 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPurchaseOrderAward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderAwardRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

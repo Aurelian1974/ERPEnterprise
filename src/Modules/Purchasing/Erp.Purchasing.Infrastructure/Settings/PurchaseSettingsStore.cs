@@ -22,7 +22,7 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
             r.GoodsInTransitReclass, r.InboxAssignment, r.RegistrationDeadlineDays, r.ImportCostRate, r.IntraEuCostRate, r.WaitForCostsOnImportReceipt,
             r.ViesCheckOnInvoice, r.DefaultCustomsBrokerId, r.LandedCostAutoValidateBelowRon, r.NeedReviewDays, r.RfqRequiredAboveRon, r.MinQuotesAboveRon,
             r.MinQuotesCount, r.RfqResponseDays, r.QuoteComparisonBasis, r.QuoteWeightPrice, r.QuoteWeightLeadTime, r.QuoteWeightPaymentTerm, r.QuoteWeightRating,
-            r.ApprovalReminderHours);
+            r.ApprovalReminderHours, r.FreightItemVariantId, r.FreightItemLabel);
     }
 
     public Task EnsureAsync(int companyId, int userId, CancellationToken ct) =>
@@ -41,7 +41,7 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
             s.VatRoundingToleranceRon, s.GoodsInTransitReclass, s.InboxAssignment, s.RegistrationDeadlineDays, s.ImportCostRate, s.IntraEuCostRate,
             s.WaitForCostsOnImportReceipt, s.ViesCheckOnInvoice, s.DefaultCustomsBrokerId, s.LandedCostAutoValidateBelowRon,
             s.NeedReviewDays, s.RfqRequiredAboveRon, s.MinQuotesAboveRon, s.MinQuotesCount, s.RfqResponseDays, s.QuoteComparisonBasis, s.QuoteWeightPrice,
-            s.QuoteWeightLeadTime, s.QuoteWeightPaymentTerm, s.QuoteWeightRating, s.ApprovalReminderHours,
+            s.QuoteWeightLeadTime, s.QuoteWeightPaymentTerm, s.QuoteWeightRating, s.ApprovalReminderHours, s.FreightItemVariantId,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private sealed record Row(bool AllowInvoiceWithReceipt, decimal ReceiptTolerancePct, decimal UnderDeliveryAutoClosePct, byte RequiresOrder,
@@ -53,7 +53,7 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
         byte RegistrationDeadlineDays, byte ImportCostRate, byte IntraEuCostRate, bool WaitForCostsOnImportReceipt, bool ViesCheckOnInvoice,
         int? DefaultCustomsBrokerId, decimal LandedCostAutoValidateBelowRon, short NeedReviewDays, decimal RfqRequiredAboveRon, decimal MinQuotesAboveRon,
         byte MinQuotesCount, byte RfqResponseDays, byte QuoteComparisonBasis, byte QuoteWeightPrice, byte QuoteWeightLeadTime, byte QuoteWeightPaymentTerm,
-        byte QuoteWeightRating, short ApprovalReminderHours);
+        byte QuoteWeightRating, short ApprovalReminderHours, int? FreightItemVariantId, string? FreightItemLabel);
 }
 
 /// <summary>Setarile firmei pentru celelalte parti si module (A1 6): citire fara scriere, cu valorile implicite pentru firma neactivata.</summary>

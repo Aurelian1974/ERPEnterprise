@@ -7,6 +7,7 @@ import { useNotifier } from '../components/Notifier';
 import { LoadError } from '../components/LoadError';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useWarehouses } from '../inventory/inventoryApi';
+import { VariantPicker } from '../inventory/LotPickers';
 import { t, type TextKey } from '../i18n';
 import {
   draftOfSettings, purchasingKeys, savePurchaseSettings, settingsErrors, toSaveSettings, usePurchaseSettings,
@@ -51,7 +52,9 @@ function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings
       const body = toSaveSettings(draft);
       const saved = await savePurchaseSettings(body);
       // Versiunea noua inlocuieste citirea; formularul se reinitializeaza din ea, fara reincarcare vizibila (UI-12).
-      queryClient.setQueryData(purchasingKeys.settings, { ...body, rowVersion: saved.rowVersion });
+      queryClient.setQueryData(purchasingKeys.settings, {
+        ...body, rowVersion: saved.rowVersion, freightItemVariantId: draft.freightItem?.id ?? null, freightItemLabel: draft.freightItem?.label ?? null,
+      });
       notify(t('purch.cfg.saved'));
     } catch (e) {
       setError(problemMessage(e));
@@ -124,6 +127,12 @@ function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings
           {number('purch.cfg.confirmationReminder', 'purch.cfg.confirmationReminderHelp', 'orderConfirmationReminderDays', t('purch.cfg.days'))}
           {number('purch.cfg.overdueReminder', 'purch.cfg.overdueReminderHelp', 'overdueReminderDays', t('purch.cfg.days'))}
           {number('purch.cfg.reapprovalTolerance', 'purch.cfg.reapprovalToleranceHelp', 'orderReapprovalTolerancePct', '%')}
+          <div className="setting-row">
+            <span><strong>{t('purch.cfg.freightItem')}</strong><span className="muted small block">{t('purch.cfg.freightItemHelp')}</span></span>
+            {canSave
+              ? <VariantPicker value={draft.freightItem} onChange={(v) => set({ freightItem: v === undefined ? undefined : { id: v.id, label: v.label } })} />
+              : <span>{draft.freightItem?.label ?? '—'}</span>}
+          </div>
           <h3 className="sec-h">{t('purch.cfg.eInvoice')}</h3>
           {toggle('purch.cfg.autoMatch', 'purch.cfg.autoMatchHelp', 'eInvoiceAutoMatch')}
           {toggle('purch.cfg.autoLearn', 'purch.cfg.autoLearnHelp', 'eInvoiceAutoLearn')}

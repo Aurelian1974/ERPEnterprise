@@ -85,4 +85,13 @@ public sealed class QuoteComparisonRulesTests
         Assert.Equal(60m, QuoteComparisonRules.RatingScore(null));
         Assert.Equal(80m, QuoteComparisonRules.RatingScore(4));
     }
+
+    [Theory]
+    [InlineData(480, 0, 480)]
+    [InlineData(480, 5, 504)]
+    [InlineData(1, 50, 1.5)]
+    [InlineData(10, -3, 10)]
+    [Trait("Criteriu", "02.04-A2-A12")]
+    public void The_award_limit_is_the_requested_quantity_plus_the_tolerance_of_the_order_transaction(decimal requested, decimal tolerancePct, decimal limit) =>
+        Assert.Equal(limit, QuotationRules.AwardLimit(requested, tolerancePct));
 }

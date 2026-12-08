@@ -36,7 +36,9 @@ public sealed record SavePurchaseSettings(bool AllowInvoiceWithReceipt, decimal 
     // Setarile A2 (necesar si oferte, 3.6; grupul „Necesar și oferte” din a1-06). Lipsa (null) pastreaza valoarea curenta a firmei.
     short? NeedReviewDays = null, decimal? RfqRequiredAboveRon = null, decimal? MinQuotesAboveRon = null, byte? MinQuotesCount = null, byte? RfqResponseDays = null,
     byte? QuoteComparisonBasis = null, byte? QuoteWeightPrice = null, byte? QuoteWeightLeadTime = null, byte? QuoteWeightPaymentTerm = null,
-    byte? QuoteWeightRating = null, short? ApprovalReminderHours = null)
+    byte? QuoteWeightRating = null, short? ApprovalReminderHours = null,
+    // Articolul de transport al comenzilor CF-OF: null pastreaza valoarea, 0 o sterge.
+    int? FreightItemVariantId = null)
     : ICommand<PurchasingSaved>;
 
 internal sealed class SavePurchaseSettingsValidator : AbstractValidator<SavePurchaseSettings>
@@ -69,6 +71,8 @@ internal sealed class SavePurchaseSettingsValidator : AbstractValidator<SavePurc
             .WithMessage("Alegeți baza comparării ofertelor: cel mai mic preț sau scorul ponderat.");
         RuleFor(x => x.ApprovalReminderHours).InclusiveBetween((short)1, (short)720).When(x => x.ApprovalReminderHours is not null)
             .WithMessage("Reamintirea aprobării este între 1 și 720 de ore.");
+        RuleFor(x => x.FreightItemVariantId).GreaterThanOrEqualTo(0).When(x => x.FreightItemVariantId is not null)
+            .WithMessage("Alegeți articolul de transport sau lăsați-l gol.");
         RuleFor(x => x.QuoteWeightPrice).Must((x, _) => QuoteWeightsValid(x))
             .WithMessage("Ponderile scorului ofertelor (preț, termen de livrare, termen de plată, rating) se dau toate și însumează 100.");
     }

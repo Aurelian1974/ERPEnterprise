@@ -58,6 +58,8 @@ export interface SettingsDraft {
   readonly quoteWeightPaymentTerm: string;
   readonly quoteWeightRating: string;
   readonly approvalReminderHours: string;
+  /** Articolul de serviciu „Transport” al comenzilor din ofertă (CF-OF); gol = transportul rămâne notat pe comandă. */
+  readonly freightItem: { readonly id: number; readonly label: string } | undefined;
   /** Setările facturilor (A5 3.5), păstrate neschimbate de formularul A1–A4. */
   readonly invoiceSettings: InvoiceSettings;
   readonly rowVersion: string;
@@ -97,6 +99,8 @@ export function draftOfSettings(s: PurchaseSettings): SettingsDraft {
     minQuotesCount: String(s.minQuotesCount), rfqResponseDays: String(s.rfqResponseDays), quoteComparisonBasis: s.quoteComparisonBasis,
     quoteWeightPrice: String(s.quoteWeightPrice), quoteWeightLeadTime: String(s.quoteWeightLeadTime), quoteWeightPaymentTerm: String(s.quoteWeightPaymentTerm),
     quoteWeightRating: String(s.quoteWeightRating), approvalReminderHours: String(s.approvalReminderHours),
+    freightItem: s.freightItemVariantId === null || s.freightItemVariantId === undefined || s.freightItemVariantId <= 0
+      ? undefined : { id: s.freightItemVariantId, label: s.freightItemLabel ?? '' },
     invoiceSettings: {
       invoiceApprovalWithoutOrderAboveRon: s.invoiceApprovalWithoutOrderAboveRon, paymentBlockOnDifferences: s.paymentBlockOnDifferences,
       domesticEInvoiceRequired: s.domesticEInvoiceRequired, vatRoundingToleranceRon: s.vatRoundingToleranceRon, goodsInTransitReclass: s.goodsInTransitReclass,
@@ -155,6 +159,8 @@ export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
     quoteWeightPrice: parseDecimal(d.quoteWeightPrice), quoteWeightLeadTime: parseDecimal(d.quoteWeightLeadTime),
     quoteWeightPaymentTerm: parseDecimal(d.quoteWeightPaymentTerm), quoteWeightRating: parseDecimal(d.quoteWeightRating),
     approvalReminderHours: parseDecimal(d.approvalReminderHours),
+    // 0 șterge articolul de transport (null ar păstra valoarea de pe server).
+    freightItemVariantId: d.freightItem?.id ?? 0,
   };
 }
 
