@@ -56007,6 +56007,121 @@
         }
       }
     },
+    "/api/purchasing/exceptions/by-approver": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetExceptionsByApprover",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApproverExceptionRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/exceptions/repeated": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetRepeatedExceptions",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "MinOccurrences",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 2
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RepeatedExceptionRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/performance/build": {
       "post": {
         "tags": [
@@ -56581,6 +56696,114 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/DependencyRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/analysis/spend-comparison": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetSpendComparison",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "GroupBy",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint8",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendComparisonDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/analysis/payment-terms": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPaymentTermAnalysis",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentTermRow"
                   }
                 }
               }
@@ -81705,6 +81928,49 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "ApproverExceptionRow": {
+        "required": [
+          "approvedBy",
+          "approvedByName",
+          "exceptionCode",
+          "exceptions",
+          "amountRon",
+          "selfApproved",
+          "suppliers"
+        ],
+        "type": "object",
+        "properties": {
+          "approvedBy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approvedByName": {
+            "type": "string"
+          },
+          "exceptionCode": {
+            "type": "string"
+          },
+          "exceptions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amountRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "selfApproved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suppliers": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -118317,6 +118583,61 @@
           }
         }
       },
+      "PaymentTermRow": {
+        "required": [
+          "partnerId",
+          "partnerName",
+          "termsDays",
+          "invoices",
+          "invoicedRon",
+          "contractualDays",
+          "paidInvoices",
+          "actualDays"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "termsDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          },
+          "invoices": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "invoicedRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "contractualDays": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "paidInvoices": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "actualDays": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "PenaltyCalculationDto": {
         "required": [
           "id",
@@ -129362,6 +129683,64 @@
               "type": "integer",
               "format": "int32"
             }
+          }
+        }
+      },
+      "RepeatedExceptionRow": {
+        "required": [
+          "partnerId",
+          "partnerName",
+          "itemVariantId",
+          "variantLabel",
+          "exceptionCode",
+          "occurrences",
+          "months",
+          "amountRon",
+          "lastAt"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "itemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "variantLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exceptionCode": {
+            "type": "string"
+          },
+          "occurrences": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "months": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amountRon": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lastAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -152798,6 +153177,79 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "SpendComparisonDto": {
+        "required": [
+          "from",
+          "to",
+          "previousFrom",
+          "previousTo",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "previousFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "previousTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpendComparisonRow"
+            }
+          }
+        }
+      },
+      "SpendComparisonRow": {
+        "required": [
+          "key",
+          "label",
+          "currentRon",
+          "previousRon",
+          "deltaRon",
+          "deltaPct"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "currentRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "previousRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "deltaRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "deltaPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },

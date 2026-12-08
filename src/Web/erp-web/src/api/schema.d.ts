@@ -10805,6 +10805,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/exceptions/by-approver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetExceptionsByApprover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/exceptions/repeated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRepeatedExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/performance/build": {
         parameters: {
             query?: never;
@@ -10957,6 +10989,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetSupplierDependency"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/analysis/spend-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSpendComparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/analysis/payment-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPaymentTermAnalysis"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16405,6 +16469,20 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        ApproverExceptionRow: {
+            /** Format: int32 */
+            approvedBy: number;
+            approvedByName: string;
+            exceptionCode: string;
+            /** Format: int32 */
+            exceptions: number;
+            /** Format: double */
+            amountRon: null | number;
+            /** Format: int32 */
+            selfApproved: number;
+            /** Format: int32 */
+            suppliers: number;
         };
         ApproverKind: number;
         ApproverSubstituteDto: {
@@ -26294,6 +26372,23 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        PaymentTermRow: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int16 */
+            termsDays: null | number;
+            /** Format: int32 */
+            invoices: number;
+            /** Format: double */
+            invoicedRon: number;
+            /** Format: double */
+            contractualDays: null | number;
+            /** Format: int32 */
+            paidInvoices: number;
+            /** Format: double */
+            actualDays: null | number;
+        };
         PenaltyCalculationDto: {
             /** Format: int32 */
             id: number;
@@ -29555,6 +29650,23 @@ export interface components {
         };
         ReorderMatchingRules: {
             ruleIds: number[];
+        };
+        RepeatedExceptionRow: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            variantLabel: null | string;
+            exceptionCode: string;
+            /** Format: int32 */
+            occurrences: number;
+            /** Format: int32 */
+            months: number;
+            /** Format: double */
+            amountRon: null | number;
+            /** Format: date-time */
+            lastAt: string;
         };
         ReplenishmentMethod: number;
         ReplenishmentProposalInput: {
@@ -35795,6 +35907,30 @@ export interface components {
             measure: components["schemas"]["LinkMeasure"];
             defaultStatuses: number[];
             allowedFilters: string[];
+        };
+        SpendComparisonDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: date */
+            previousFrom: string;
+            /** Format: date */
+            previousTo: string;
+            rows: components["schemas"]["SpendComparisonRow"][];
+        };
+        SpendComparisonRow: {
+            /** Format: int32 */
+            key: number;
+            label: string;
+            /** Format: double */
+            currentRon: number;
+            /** Format: double */
+            previousRon: number;
+            /** Format: double */
+            deltaRon: number;
+            /** Format: double */
+            deltaPct: null | number;
         };
         SpendRow: {
             /** Format: int32 */
@@ -81125,6 +81261,71 @@ export interface operations {
             };
         };
     };
+    GetExceptionsByApprover: {
+        parameters: {
+            query: {
+                From: string;
+                To: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApproverExceptionRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRepeatedExceptions: {
+        parameters: {
+            query: {
+                From: string;
+                To: string;
+                MinOccurrences?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepeatedExceptionRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     BuildSupplierPerformance: {
         parameters: {
             query?: never;
@@ -81535,6 +81736,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DependencyRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSpendComparison: {
+        parameters: {
+            query?: {
+                From?: string;
+                To?: string;
+                GroupBy?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendComparisonDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPaymentTermAnalysis: {
+        parameters: {
+            query?: {
+                From?: string;
+                To?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentTermRow"][];
                 };
             };
             /** @description Forbidden */

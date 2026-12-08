@@ -731,11 +731,20 @@ Implementat ca pasul A7.4 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
    - a7-04: drumul documentului.
    - a7-05: analiza, cu ABC, dependența și exportul.
    - a7-06: jurnalul de excepții, cu legătura spre drum.
+   - Din 08.12.2026: analiza are și comparația cu anul trecut și termenul mediu de plată; jurnalul de excepții are și grupările pe aprobator și pe excepții repetate (vezi punctul 8).
    - Catalogul rapoartelor.
 6. **Abateri**:
    - Exportul PDF și trimiterea programată a rapoartelor așteaptă motorul comun de rapoarte din Nucleu (decizia 1).
-   - Comparația cu anul trecut și termenul mediu de plată nu sunt încă rapoarte separate.
+   - ~~Comparația cu anul trecut și termenul mediu de plată nu sunt încă rapoarte separate.~~ Rezolvat 08.12.2026 (punctul 8).
    - Graficul istoricului de prețuri e doar pe API (`/api/purchasing/analysis/price-history`).
 7. **Teste**:
    - `AbcRulesTests`, `PurchaseAnalysisIntegrationTests`: cheltuiala și ABC, istoricul prețului, dependența 90%, tabloul de bord, exportul Excel, catalogul.
+8. **Rapoartele adăugate pe 08.12.2026** (`ControlReports.cs`):
+   - `GetSpendComparison`: cheltuiala pe furnizori sau pe articole față de aceeași perioadă mutată cu un an, cu diferența în lei și procent; procentul lipsește fără cheltuială anterioară. Comparația acoperă cheltuiala; istoricul prețului și dependența nu au variantă comparată.
+   - `GetPaymentTermAnalysis` (`purch.usp_Analysis_PaymentTerm`): pe furnizor, termenul din condiții, termenul contractual (zilele până la scadențe) și cel real (zilele până la achitare), ambele ponderate cu valoarea facturii în lei. Data achitării vine din `FacturaAchitata` (F3), consumat de `RecordSupplierInvoicePayment` în `purch.SupplierInvoice.PaidAt` (migrația `2026.12.137`); redeschiderea o șterge. Facturile achitate înainte de migrare rămân fără dată.
+   - `GetExceptionsByApprover`: pe aprobator și tip, numărul, valoarea, cele cerute tot de aprobator (separarea atribuțiilor) și furnizorii.
+   - `GetRepeatedExceptions`: furnizorul, varianta liniei (comandă, NIR, factură) și tipul care apar de cel puțin două ori în perioadă, cu lunile (ora României) în care apar.
+   - Toate patru sunt în catalog, cu export Excel, CSV și PDF.
+   - Corectură în `vw_PurchaseFact`: notele de credit (`DocKind 3`, stocate negativ) intră ca „creditat”, cu valoare pozitivă; avansul (`DocKind 2`) intră ca „facturat”, fiindcă factura finală îl scade prin linia de regularizare. Înainte, notele de credit lipseau din cheltuială, iar avansul era scăzut de două ori.
+   - Teste: `AbcRulesTests` (comparația), `PurchaseAnalysisIntegrationTests` (termenul 25 de zile ponderat 1 : 3, redeschiderea, comparația, excepțiile pe aprobator și repetate, exporturile), `CreditNoteIntegrationTests` (avansul numărat o dată, nota de credit care scade cheltuiala).
    - `reportsApi.test.ts`.

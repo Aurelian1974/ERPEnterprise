@@ -63,6 +63,10 @@ export const reportsKeys = {
   spend: (groupBy: number) => ['purchasing', 'a7', 'spend', groupBy] as const,
   dependency: ['purchasing', 'a7', 'dependency'] as const,
   exceptions: (from: string, to: string) => ['purchasing', 'a7', 'exceptions', from, to] as const,
+  comparison: (groupBy: number) => ['purchasing', 'a7', 'comparison', groupBy] as const,
+  paymentTerms: ['purchasing', 'a7', 'payment-terms'] as const,
+  byApprover: (from: string, to: string) => ['purchasing', 'a7', 'exceptions-by-approver', from, to] as const,
+  repeated: (from: string, to: string) => ['purchasing', 'a7', 'exceptions-repeated', from, to] as const,
   reports: ['purchasing', 'a7', 'reports'] as const,
 };
 
@@ -125,6 +129,37 @@ export function useExceptions(from: string, to: string) {
   return useQuery({
     queryKey: reportsKeys.exceptions(from, to),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/exceptions', { params: { query: { From: from, To: to } }, signal })),
+  });
+}
+
+export function useSpendComparison(groupBy: number) {
+  return useQuery({
+    queryKey: reportsKeys.comparison(groupBy),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/analysis/spend-comparison', { params: { query: { GroupBy: groupBy } }, signal })),
+  });
+}
+
+export function usePaymentTerms() {
+  return useQuery({
+    queryKey: reportsKeys.paymentTerms,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/analysis/payment-terms', { params: { query: {} }, signal })),
+  });
+}
+
+export function useExceptionsByApprover(from: string, to: string) {
+  return useQuery({
+    queryKey: reportsKeys.byApprover(from, to),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/exceptions/by-approver', { params: { query: { From: from, To: to } }, signal })),
+  });
+}
+
+export function useRepeatedExceptions(from: string, to: string) {
+  return useQuery({
+    queryKey: reportsKeys.repeated(from, to),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/exceptions/repeated', { params: { query: { From: from, To: to } }, signal })),
   });
 }
 

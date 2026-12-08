@@ -115,6 +115,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<Application.Analysis.ISupplierEvaluationStore, Analysis.SupplierEvaluationStore>();
         services.AddScoped<Application.Analysis.EvaluationIndicatorSource>();
         services.AddScoped<Application.Analysis.IPurchaseAnalysisStore, Analysis.PurchaseAnalysisStore>();
+        services.AddScoped<Application.Analysis.IPurchaseControlReportStore, Analysis.PurchaseControlReportStore>();
         services.AddScoped<ISupplierPerformanceReader, Application.Analysis.SupplierPerformanceReader>();
         services.AddScoped<Application.Analysis.IPurchaseTraceStore>(sp => sp.GetRequiredService<Analysis.PurchaseTraceStore>());
         services.AddScoped<IPurchaseExceptionWriter>(sp => sp.GetRequiredService<Analysis.PurchaseTraceStore>());

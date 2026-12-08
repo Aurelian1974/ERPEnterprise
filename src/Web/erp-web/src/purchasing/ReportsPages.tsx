@@ -11,7 +11,7 @@ import { moneyText } from './ordersApi';
 import { qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import {
-  ALERT_LABEL, CLASS_LABEL, CLASS_PILL, DECISION_LABEL, EVAL_STATUS_LABEL, PENDING_LABEL, docTypeShort, documentRoute, manualScore, reportsApi, reportsKeys, useDashboard,
+  ALERT_LABEL, CLASS_LABEL, CLASS_PILL, DECISION_LABEL, EVAL_STATUS_LABEL, PENDING_LABEL, docTypeShort, documentRoute, manualScore, reportsApi, reportsKeys, useDashboard, useExceptionsByApprover, usePaymentTerms, useRepeatedExceptions, useSpendComparison,
   useDependency, useEvaluation, useEvaluations, useExceptions, useRanking, useReports, useSpend, useSupplierPerformance, useTrace,
 } from './reportsApi';
 import { todayIso } from '../format/date';
@@ -389,6 +389,8 @@ export function PurchaseAnalysisPage() {
   const viewState = useMemo(() => ({ groupBy: groupBy as 1 | 2 }), [groupBy]);
   const applyView = useCallback((state: { readonly groupBy: 1 | 2 }) => setGroupBy(state.groupBy), []);
   const spend = useSpend(groupBy);
+  const comparison = useSpendComparison(groupBy);
+  const terms = usePaymentTerms();
   const dependency = useDependency();
   const { error, busy, run } = useAction();
   return (
@@ -433,6 +435,49 @@ export function PurchaseAnalysisPage() {
           </tbody>
         </table>
       </section>
+      <section className="card">
+        <div className="card-head">
+          <h2>{t('purch.analysis.comparison')}</h2>
+          <ExportButtons small busy={busy} onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/spend-comparison/export', { format }),
+            t('purch.rfq.downloaded'))} />
+        </div>
+        {comparison.data !== undefined && <p className="muted small">{t('purch.analysis.comparisonPeriods', {
+          current: `${isoToRo(comparison.data.from)} – ${isoToRo(comparison.data.to)}`, previous: `${isoToRo(comparison.data.previousFrom)} – ${isoToRo(comparison.data.previousTo)}` })}</p>}
+        {comparison.isError && <LoadError message={problemText(comparison.error)} onRetry={() => void comparison.refetch()} />}
+        <table className="grid">
+          <thead><tr><th>{t(groupBy === 1 ? 'purch.perf.supplier' : 'purch.need.item')}</th><th className="num">{t('purch.analysis.current')}</th>
+            <th className="num">{t('purch.analysis.previous')}</th><th className="num">{t('purch.analysis.delta')}</th><th className="num">%</th></tr></thead>
+          <tbody>
+            {(comparison.data?.rows ?? []).map((r) => (
+              <tr key={r.key}><td>{r.label}</td><td className="num">{moneyText(r.currentRon)}</td><td className="num">{moneyText(r.previousRon)}</td>
+                <td className="num">{moneyText(r.deltaRon)}</td><td className="num">{r.deltaPct === null || r.deltaPct === undefined ? '—' : num(r.deltaPct)}</td></tr>
+            ))}
+            {comparison.data?.rows.length === 0 && <tr><td colSpan={5} className="muted">{t('purch.analysis.empty')}</td></tr>}
+          </tbody>
+        </table>
+      </section>
+      <section className="card">
+        <div className="card-head">
+          <h2>{t('purch.analysis.paymentTerms')}</h2>
+          <ExportButtons small busy={busy} onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/payment-terms/export', { format }),
+            t('purch.rfq.downloaded'))} />
+        </div>
+        <p className="muted small">{t('purch.analysis.paymentTermsHint')}</p>
+        {terms.isError && <LoadError message={problemText(terms.error)} onRetry={() => void terms.refetch()} />}
+        <table className="grid">
+          <thead><tr><th>{t('purch.perf.supplier')}</th><th className="num">{t('purch.analysis.termsDays')}</th><th className="num">{t('purch.analysis.invoices')}</th>
+            <th className="num">{t('purch.analysis.invoiced')}</th><th className="num">{t('purch.analysis.contractualDays')}</th><th className="num">{t('purch.analysis.paidInvoices')}</th>
+            <th className="num">{t('purch.analysis.actualDays')}</th></tr></thead>
+          <tbody>
+            {(terms.data ?? []).map((r) => (
+              <tr key={r.partnerId}><td>{r.partnerName}</td><td className="num">{r.termsDays ?? '—'}</td><td className="num">{r.invoices}</td>
+                <td className="num">{moneyText(r.invoicedRon)}</td><td className="num">{r.contractualDays === null || r.contractualDays === undefined ? '—' : num(r.contractualDays)}</td>
+                <td className="num">{r.paidInvoices}</td><td className="num">{r.actualDays === null || r.actualDays === undefined ? '—' : num(r.actualDays)}</td></tr>
+            ))}
+            {terms.data?.length === 0 && <tr><td colSpan={7} className="muted">{t('purch.analysis.empty')}</td></tr>}
+          </tbody>
+        </table>
+      </section>
     </Page>
   );
 }
@@ -443,6 +488,8 @@ export function ExceptionLogPage() {
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
   const rows = useExceptions(from, to);
+  const byApprover = useExceptionsByApprover(from, to);
+  const repeated = useRepeatedExceptions(from, to);
   const { error, busy, run } = useAction();
   return (
     <Page title={t('menu.exceptionLog')} actions={<>
@@ -469,6 +516,48 @@ export function ExceptionLogPage() {
               );
             })}
             {rows.data?.length === 0 && <tr><td colSpan={8} className="muted">{t('purch.exc.empty')}</td></tr>}
+          </tbody>
+        </table>
+      </section>
+      <section className="card">
+        <div className="card-head">
+          <h2>{t('purch.exc.byApprover')}</h2>
+          <ExportButtons small busy={busy} onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/exceptions-by-approver/export', { from, to, format }),
+            t('purch.rfq.downloaded'))} />
+        </div>
+        {byApprover.isError && <LoadError message={problemText(byApprover.error)} onRetry={() => void byApprover.refetch()} />}
+        <table className="grid">
+          <thead><tr><th>{t('purch.exc.approved')}</th><th>{t('purch.exc.code')}</th><th className="num">{t('purch.exc.count')}</th><th className="num">{t('purch.trace.value')}</th>
+            <th className="num">{t('purch.exc.selfApproved')}</th><th className="num">{t('purch.analysis.suppliers')}</th></tr></thead>
+          <tbody>
+            {(byApprover.data ?? []).map((r) => (
+              <tr key={`${String(r.approvedBy)}-${r.exceptionCode}`}><td>{r.approvedByName}</td><td className="mono">{r.exceptionCode}</td><td className="num">{r.exceptions}</td>
+                <td className="num">{r.amountRon === null || r.amountRon === undefined ? '—' : moneyText(r.amountRon)}</td>
+                <td className="num">{r.selfApproved > 0 ? <span className="pill warn">{r.selfApproved}</span> : 0}</td><td className="num">{r.suppliers}</td></tr>
+            ))}
+            {byApprover.data?.length === 0 && <tr><td colSpan={6} className="muted">{t('purch.exc.empty')}</td></tr>}
+          </tbody>
+        </table>
+      </section>
+      <section className="card">
+        <div className="card-head">
+          <h2>{t('purch.exc.repeated')}</h2>
+          <ExportButtons small busy={busy} onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/exceptions-repeated/export', { from, to, format }),
+            t('purch.rfq.downloaded'))} />
+        </div>
+        {repeated.isError && <LoadError message={problemText(repeated.error)} onRetry={() => void repeated.refetch()} />}
+        <table className="grid">
+          <thead><tr><th>{t('purch.perf.supplier')}</th><th>{t('purch.need.item')}</th><th>{t('purch.exc.code')}</th><th className="num">{t('purch.exc.occurrences')}</th>
+            <th className="num">{t('purch.exc.months')}</th><th className="num">{t('purch.trace.value')}</th><th>{t('purch.exc.last')}</th></tr></thead>
+          <tbody>
+            {(repeated.data ?? []).map((r) => (
+              <tr key={`${String(r.partnerId)}-${String(r.itemVariantId ?? 0)}-${r.exceptionCode}`}>
+                <td><Link to={`/achizitii/rapoarte/performanta/${String(r.partnerId)}`}>{r.partnerName}</Link></td><td>{r.variantLabel ?? '—'}</td>
+                <td className="mono">{r.exceptionCode}</td><td className="num">{r.occurrences}</td><td className="num">{r.months}</td>
+                <td className="num">{r.amountRon === null || r.amountRon === undefined ? '—' : moneyText(r.amountRon)}</td>
+                <td>{new Date(r.lastAt).toLocaleDateString('ro-RO')}</td></tr>
+            ))}
+            {repeated.data?.length === 0 && <tr><td colSpan={7} className="muted">{t('purch.exc.noRepeated')}</td></tr>}
           </tbody>
         </table>
       </section>

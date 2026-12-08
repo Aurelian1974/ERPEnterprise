@@ -45,7 +45,7 @@ public sealed class PurchaseTraceStore(IDbSession session) : IPurchaseTraceStore
     /// Inceputul zilei Romaniei (Europe/Bucharest) ca moment UTC: OccurredAt e UTC, iar perioada ceruta e in zile locale
     /// (altfel exceptiile dintre 00:00 si 02:00/03:00 ar cadea pe ziua anterioara).
     /// </summary>
-    private static DateTime RomaniaMidnightUtc(DateOnly day) =>
+    internal static DateTime RomaniaMidnightUtc(DateOnly day) =>
         TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), Romania);
 
     private static readonly TimeZoneInfo Romania = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");

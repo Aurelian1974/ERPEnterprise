@@ -99,7 +99,8 @@ public sealed record ListPurchaseReports : IQuery<IReadOnlyList<PurchaseReportDt
 [RequiresPermission(PurchasingPermissions.ReportView)]
 public sealed record GetPurchaseReportTable(string Code, DateOnly? From = null, DateOnly? To = null) : IQuery<ReportTable>;
 
-/// <summary>Exportul unui raport A7 din catalog (spend-suppliers, spend-items, dependency, performance, exceptions, evaluations) in Excel, CSV sau PDF (motorul comun, A4.2).</summary>
+/// <summary>Exportul unui raport A7 din catalog (spend-suppliers, spend-items, dependency, spend-comparison, payment-terms, performance, exceptions,
+/// exceptions-by-approver, exceptions-repeated, evaluations) in Excel, CSV sau PDF (motorul comun, A4.2).</summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ReportView)]
 public sealed record ExportPurchaseReport(string Code, DateOnly? From = null, DateOnly? To = null, ReportFormat Format = ReportFormat.Excel) : IQuery<ExportedFile>;
@@ -176,7 +177,11 @@ public static class PurchaseReportCatalog
         new("spend-items", "Analiză", "Cheltuiala pe articole", "A7", "/achizitii/rapoarte/analiza", true),
         new("price-history", "Analiză", "Istoricul prețurilor", "A7", "/achizitii/rapoarte/analiza", false),
         new("dependency", "Analiză", "Dependența de furnizor", "A7", "/achizitii/rapoarte/analiza", true),
+        new("spend-comparison", "Analiză", "Comparație cu anul trecut", "A7", "/achizitii/rapoarte/analiza", true),
+        new("payment-terms", "Analiză", "Termenul mediu de plată", "A7", "/achizitii/rapoarte/analiza", true),
         new("exceptions", "Control", "Jurnalul de excepții", "A7", "/achizitii/rapoarte/exceptii", true),
+        new("exceptions-by-approver", "Control", "Excepții pe aprobator", "A7", "/achizitii/rapoarte/exceptii", true),
+        new("exceptions-repeated", "Control", "Excepții repetate", "A7", "/achizitii/rapoarte/exceptii", true),
         new("trace", "Control", "Drumul documentului", "A7", "/achizitii/rapoarte/drum", false),
     ];
 }
@@ -237,6 +242,48 @@ internal sealed class GetPurchaseReportTableHandler(ISender sender, ICurrentCont
                         Col("requested", "Cerut de"), Col("approved", "Aprobat de"), Col("reason", "Motiv")],
                         [.. rows.Select(r => (IReadOnlyList<string?>)[r.OccurredAt.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                             r.ExceptionCode, r.DocNumber, r.PartnerName, N(r.AmountRon), r.RequestedByName, r.ApprovedByName, r.Reason])]);
+                    break;
+                }
+
+            case "spend-comparison":
+                {
+                    var data = await sender.Send(new GetSpendComparison(from, to), cancellationToken).ConfigureAwait(false);
+                    report = ("Comparație cu anul trecut", "Comparatie", [Col("label", "Furnizor"), Num("current", "Perioada (lei)"), Num("previous", "Anul trecut (lei)"),
+                        Num("delta", "Diferența (lei)"), Num("deltaPct", "Diferența %")],
+                        [.. data.Rows.Select(r => (IReadOnlyList<string?>)[r.Label, N(r.CurrentRon), N(r.PreviousRon), N(r.DeltaRon), N(r.DeltaPct)])]);
+                    break;
+                }
+
+            case "payment-terms":
+                {
+                    var rows = await sender.Send(new GetPaymentTermAnalysis(from, to), cancellationToken).ConfigureAwait(false);
+                    report = ("Termenul mediu de plată", "Termen plata", [Col("supplier", "Furnizor"), Num("terms", "Termen din condiții (zile)"), Num("invoices", "Facturi"),
+                        Num("invoiced", "Facturat (lei)"), Num("contractual", "Termen contractual (zile)"), Num("paid", "Facturi achitate"), Num("actual", "Termen real (zile)")],
+                        [.. rows.Select(r => (IReadOnlyList<string?>)[r.PartnerName, r.TermsDays?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            r.Invoices.ToString(System.Globalization.CultureInfo.InvariantCulture), N(r.InvoicedRon), N(r.ContractualDays),
+                            r.PaidInvoices.ToString(System.Globalization.CultureInfo.InvariantCulture), N(r.ActualDays)])]);
+                    break;
+                }
+
+            case "exceptions-by-approver":
+                {
+                    var rows = await sender.Send(new GetExceptionsByApprover(from, to), cancellationToken).ConfigureAwait(false);
+                    report = ("Excepții pe aprobator", "Pe aprobator", [Col("approver", "Aprobator"), Col("code", "Excepția"), Num("count", "Excepții"), Num("amount", "Valoare (lei)"),
+                        Num("self", "Cerute de el însuși"), Num("suppliers", "Furnizori")],
+                        [.. rows.Select(r => (IReadOnlyList<string?>)[r.ApprovedByName, r.ExceptionCode, r.Exceptions.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            N(r.AmountRon), r.SelfApproved.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            r.Suppliers.ToString(System.Globalization.CultureInfo.InvariantCulture)])]);
+                    break;
+                }
+
+            case "exceptions-repeated":
+                {
+                    var rows = await sender.Send(new GetRepeatedExceptions(from, to), cancellationToken).ConfigureAwait(false);
+                    report = ("Excepții repetate", "Repetate", [Col("supplier", "Furnizor"), Col("item", "Articol"), Col("code", "Excepția"), Num("count", "Apariții"),
+                        Num("months", "Luni"), Num("amount", "Valoare (lei)"), Col("last", "Ultima")],
+                        [.. rows.Select(r => (IReadOnlyList<string?>)[r.PartnerName, r.VariantLabel, r.ExceptionCode, r.Occurrences.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            r.Months.ToString(System.Globalization.CultureInfo.InvariantCulture), N(r.AmountRon),
+                            r.LastAt.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)])]);
                     break;
                 }
 

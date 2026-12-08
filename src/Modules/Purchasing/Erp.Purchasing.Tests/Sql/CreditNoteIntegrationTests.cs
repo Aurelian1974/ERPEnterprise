@@ -5,6 +5,7 @@ using Erp.Finance.Infrastructure.Events;
 using Erp.Inventory.Contracts;
 using Erp.Inventory.Infrastructure.Events;
 using Erp.Purchasing.Application;
+using Erp.Purchasing.Application.Analysis;
 using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
@@ -155,6 +156,8 @@ public sealed class CreditNoteIntegrationTests : ReceiptTestBase, IClassFixture<
         Assert.Equal(0m, advanceEntry["4091"] + finalEntry["4091"]);
         // TVA-ul avansului dedus și stornat la regularizare: rămâne deductibil doar TVA-ul mărfii (2.100,00).
         Assert.Equal(2100m, advanceEntry["4426"] + finalEntry["4426"]);
+        // Cheltuiala (A7 3.7) numără avansul o singură dată: 3.000 avansul + 7.000 factura finală (10.000 marfa − 3.000 regularizarea).
+        Assert.Equal(10000m, Assert.Single(await Send(new GetSpendAnalysis()), r => r.Key == supplier).SpendRon);
     }
 
     [Fact]
@@ -192,6 +195,8 @@ public sealed class CreditNoteIntegrationTests : ReceiptTestBase, IClassFixture<
                 OR (e.SourceDocumentType = @invoiceType AND e.SourceDocumentId = @credit));
             """, new { ret = returned.Id, invoiceType = FacturaFurnizorValidata.DocumentType, credit = credit.Id });
         Assert.Equal(0m, balance408);
+        // Nota de credit scade cheltuiala (A7 3.7): factura de 290,40 și nota de −290,40 dau zero, deci furnizorul nu mai apare.
+        Assert.DoesNotContain(await Send(new GetSpendAnalysis()), r => r.Key == supplier);
     }
 
     [Fact]

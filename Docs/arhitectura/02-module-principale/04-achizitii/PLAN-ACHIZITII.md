@@ -161,10 +161,10 @@ Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, 
 | ~~Editarea criteriilor de evaluare (`SaveEvaluationCriteria`)~~ | Rezolvat 08.12.2026: lista criteriilor se editează în Configurare › „Achiziții · Performanță și evaluare” ([A7, nota A7.3](A7-RAPOARTE-TRASABILITATE.md)) |
 | ~~Setările de performanță în interfață (`SavePerformanceSettings`)~~ | Rezolvat 08.12.2026: toate setările A7 3.6 se editează în același ecran, cu verificarea ponderilor și a claselor ([A7, nota A7.3](A7-RAPOARTE-TRASABILITATE.md)) |
 | Exportul PDF și trimiterea programată a rapoartelor | Așteaptă motorul comun de rapoarte din Nucleu, decizia 1 ([A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md)) |
-| Rapoartele „Comparație cu anul trecut” și „Termenul mediu de plată” | Nu sunt rapoarte separate |
+| ~~Rapoartele „Comparație cu anul trecut” și „Termenul mediu de plată”~~ | Rezolvat 08.12.2026: rapoarte separate în analiză și în catalog; data achitării vine din `FacturaAchitata` ([A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md)) |
 | Graficul istoricului de prețuri pe ecran | Istoricul e doar pe API |
 | Rapoartele A1–A6 din catalog | Deschid ecranele existente; nu au filtrele comune și export propriu |
-| Rapoartele de control „Excepții pe aprobator” și „Excepții repetate” | Jurnalul se filtrează pe aprobator, dar agregările nu există |
+| ~~Rapoartele de control „Excepții pe aprobator” și „Excepții repetate”~~ | Rezolvat 08.12.2026: agregările sunt pe ecranul jurnalului și în catalog ([A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md)) |
 
 ### Transversal
 

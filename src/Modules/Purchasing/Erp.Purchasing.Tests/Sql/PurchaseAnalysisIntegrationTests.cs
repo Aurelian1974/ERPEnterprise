@@ -3,7 +3,10 @@ using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Analysis;
 using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Receipts;
+using Erp.Finance.Contracts.Settlement;
 using Erp.Purchasing.Contracts;
+using Erp.Purchasing.Infrastructure.Events;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Purchasing.Tests.Sql;
 
@@ -13,7 +16,7 @@ namespace Erp.Purchasing.Tests.Sql;
 public sealed class PurchaseAnalysisIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {
     /// <summary>Comanda trimisa, NIR-ul validat si factura validata din NIR (FF-NIR), la pretul dat.</summary>
-    private async Task Invoiced(int supplier, int warehouse, int variant, int uom, decimal qty, decimal price)
+    private async Task<long> Invoiced(int supplier, int warehouse, int variant, int uom, decimal qty, decimal price)
     {
         var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, qty, price));
         var generated = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, qty)], null, null));
@@ -26,6 +29,66 @@ public sealed class PurchaseAnalysisIntegrationTests(PurchasingDatabase database
             [new GenerationPick(PurchaseDocumentTypes.GoodsReceipt, h.Id, draft.Lines[0].Id, qty, null, null)],
             new InvoiceHeaderInput(Unique("FA "), Today, null, null, 4, null, null, null, null, null, null)));
         await Send(new ValidateSupplierInvoice(invoice.Id));
+        return invoice.Id;
+    }
+
+    private Task Paid(long invoiceId, int supplier, DateOnly? closedAt, bool reopened = false) =>
+        InTransaction(sp => ActivatorUtilities.CreateInstance<RecordSupplierInvoicePayment>(sp)
+            .HandleAsync(new FacturaAchitata(PartnerRole.Supplier, PurchaseDocumentTypes.SupplierInvoice, invoiceId, supplier, closedAt, reopened), Ct));
+
+    [Fact]
+    public async Task The_payment_term_is_weighted_with_the_value_and_follows_FacturaAchitata_and_the_exceptions_are_grouped_by_approver_and_repetition()
+    {
+        var warehouse = await NewWarehouse();
+        var supplier = await NewSupplier();
+        var (variant, uom) = await NewStockItem();
+        var first = await Invoiced(supplier, warehouse, variant, uom, 100m, 10m);
+        var second = await Invoiced(supplier, warehouse, variant, uom, 300m, 10m);
+        var dueDays = await Query<int>("""
+            SELECT DATEDIFF(day, i.DocumentDate, MAX(s.DueDate)) FROM purch.SupplierInvoice AS i JOIN purch.SupplierInvoiceSchedule AS s ON s.InvoiceId = i.Id
+            WHERE i.Id = @first GROUP BY i.DocumentDate
+            """, new { first });
+
+        // Prima factură achitată după 10 zile, a doua după 30 (evenimentul repetat nu schimbă nimic): termenul real ponderat cu valoarea (1 : 3) e 25 de zile.
+        await Paid(first, supplier, Today.AddDays(10));
+        await Paid(second, supplier, Today.AddDays(30));
+        await Paid(second, supplier, Today.AddDays(30));
+        var row = Assert.Single(await Send(new GetPaymentTermAnalysis()), r => r.PartnerId == supplier);
+        Assert.Equal((2, 2, 25m, (decimal)dueDays), (row.Invoices, row.PaidInvoices, row.ActualDays!.Value, row.ContractualDays!.Value));
+
+        // Alocarea desfăcută redeschide factura: rămâne doar prima ca achitată.
+        await Paid(second, supplier, null, reopened: true);
+        row = Assert.Single(await Send(new GetPaymentTermAnalysis()), r => r.PartnerId == supplier);
+        Assert.Equal((1, 10m), (row.PaidInvoices, row.ActualDays!.Value));
+
+        // Comparația cu anul trecut: cheltuiala de anul acesta, nimic în aceeași perioadă de anul trecut.
+        var comparison = await Send(new GetSpendComparison());
+        var compared = Assert.Single(comparison.Rows, r => r.Key == supplier);
+        Assert.Equal((4000m, 0m, (decimal?)null), (compared.CurrentRon, compared.PreviousRon, compared.DeltaPct));
+        Assert.Equal(comparison.From.AddYears(-1), comparison.PreviousFrom);
+
+        // Excepțiile: aceeași excepție de trei ori, pe linia aceleiași variante, aprobată de cel care a cerut-o.
+        var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 5m, 12m));
+        var code = Unique("T_");
+        for (var i = 0; i < 3; i++)
+        {
+            await Execute("""
+                INSERT INTO purch.ExceptionLog (CompanyId, ExceptionCode, DocType, DocId, DocLineId, PartnerId, AmountRon, RequestedBy, ApprovedBy, Reason)
+                VALUES (@CompanyId, @code, 'Purchasing.PurchaseOrder', @orderId, @lineId, @supplier, 10, @user, @user, N'Test')
+                """, new { Database.CompanyId, code, orderId = order.Header.Id, lineId = order.Lines[0].Id, supplier, user = Database.AdminId });
+        }
+
+        var byApprover = Assert.Single(await Send(new GetExceptionsByApprover(Today.AddDays(-1), Today.AddDays(1))), r => r.ExceptionCode == code);
+        Assert.Equal((Database.AdminId, 3, 30m, 3, 1), (byApprover.ApprovedBy, byApprover.Exceptions, byApprover.AmountRon!.Value, byApprover.SelfApproved,
+            byApprover.Suppliers));
+        var repeated = Assert.Single(await Send(new GetRepeatedExceptions(Today.AddDays(-1), Today.AddDays(1))), r => r.ExceptionCode == code);
+        Assert.Equal((supplier, (int?)variant, 3, 1), (repeated.PartnerId, repeated.ItemVariantId, repeated.Occurrences, repeated.Months));
+        Assert.DoesNotContain(await Send(new GetRepeatedExceptions(Today.AddDays(-1), Today.AddDays(1), MinOccurrences: 4)), r => r.ExceptionCode == code);
+
+        foreach (var report in new[] { "spend-comparison", "payment-terms", "exceptions-by-approver", "exceptions-repeated" })
+        {
+            Assert.Equal((byte)'P', (await Send(new ExportPurchaseReport(report))).Content[0]);
+        }
     }
 
     [Fact]

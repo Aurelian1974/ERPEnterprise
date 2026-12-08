@@ -15,11 +15,13 @@ SELECT 2, g.CompanyId, g.ReceiptDate, g.PartnerId, NULL, gl.ItemVariantId, g.War
 FROM purch.GoodsReceipt AS g JOIN purch.GoodsReceiptLine AS gl ON gl.ReceiptId = g.Id
 WHERE g.[Status] = 3
 UNION ALL
-SELECT CASE WHEN i.DocKind = 1 THEN 3 ELSE 5 END, i.CompanyId, i.DocumentDate, i.PartnerId, NULL, il.ItemVariantId, i.WarehouseId, ISNULL(il.CostCenterId, i.CostCenterId),
-       ISNULL(il.ProjectId, i.ProjectId), i.CurrencyCode, i.TransactionTypeId, CASE WHEN i.DocKind = 1 THEN 'Purchasing.SupplierInvoice' ELSE 'Purchasing.SupplierCreditNote' END,
-       i.Id, il.Id, il.QtyBase, il.NetAmountRon, NULL
+-- Facturile (DocKind 1) si avansurile (2) sunt facturat (3), cu semnul liniei (regularizarea avansului pe factura finala e negativa); notele de credit (3), stocate cu
+-- sume negative, sunt creditat (5), cu valoarea si cantitatea pozitive.
+SELECT CASE WHEN i.DocKind = 3 THEN 5 ELSE 3 END, i.CompanyId, i.DocumentDate, i.PartnerId, NULL, il.ItemVariantId, i.WarehouseId, ISNULL(il.CostCenterId, i.CostCenterId),
+       ISNULL(il.ProjectId, i.ProjectId), i.CurrencyCode, i.TransactionTypeId, CASE WHEN i.DocKind = 3 THEN 'Purchasing.SupplierCreditNote' ELSE 'Purchasing.SupplierInvoice' END,
+       i.Id, il.Id, CASE WHEN i.DocKind = 3 THEN -il.QtyBase ELSE il.QtyBase END, CASE WHEN i.DocKind = 3 THEN -il.NetAmountRon ELSE il.NetAmountRon END, NULL
 FROM purch.SupplierInvoice AS i JOIN purch.SupplierInvoiceLine AS il ON il.InvoiceId = i.Id
-WHERE i.[Status] = 3 AND i.IsInternalReversal = 0 AND i.DocKind IN (1, 2)
+WHERE i.[Status] = 3 AND i.IsInternalReversal = 0 AND i.DocKind IN (1, 2, 3)
 UNION ALL
 SELECT 4, r.CompanyId, r.ReturnDate, r.PartnerId, NULL, rl.ItemVariantId, r.WarehouseId, rl.CostCenterId, rl.ProjectId, r.CurrencyCode, r.TransactionTypeId,
        'Purchasing.SupplierReturn', r.Id, rl.Id, rl.QtyBase, rl.NetAmountRon, rl.CostAmountRon

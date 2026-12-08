@@ -360,6 +360,10 @@ public static class PurchasingApiRegistration
             .WithName("GetOrderLineTrace").Produces<OrderLineTraceDto>().ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapGet("/exceptions", ([AsParameters] ListExceptionLog query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("ListExceptionLog").Produces<IReadOnlyList<ExceptionLogRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/exceptions/by-approver", ([AsParameters] GetExceptionsByApprover query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetExceptionsByApprover").Produces<IReadOnlyList<ApproverExceptionRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/exceptions/repeated", ([AsParameters] GetRepeatedExceptions query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetRepeatedExceptions").Produces<IReadOnlyList<RepeatedExceptionRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
 
         // Performanta furnizorilor (A7 3.2, 4.1).
         purchasing.MapPost("/performance/build", (BuildSupplierPerformance body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
@@ -391,6 +395,10 @@ public static class PurchasingApiRegistration
             .WithName("GetPriceHistory").Produces<PriceHistoryDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/analysis/dependency", ([AsParameters] GetSupplierDependency query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("GetSupplierDependency").Produces<IReadOnlyList<DependencyRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/analysis/spend-comparison", ([AsParameters] GetSpendComparison query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetSpendComparison").Produces<SpendComparisonDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/analysis/payment-terms", ([AsParameters] GetPaymentTermAnalysis query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetPaymentTermAnalysis").Produces<IReadOnlyList<PaymentTermRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/dashboard", (ISender sender, CancellationToken ct) => sender.Send(new GetPurchasingDashboard(), ct))
             .WithName("GetPurchasingDashboard").Produces<PurchasingDashboard>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/reports", (ISender sender, CancellationToken ct) => sender.Send(new ListPurchaseReports(), ct))
