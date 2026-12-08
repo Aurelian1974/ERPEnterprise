@@ -51,6 +51,9 @@ public static class IntegrationsInfrastructureRegistration
         services.AddScoped<IAnafInboxStore, AnafInboxStore>();
         services.AddScoped<IAnafInboxSync, AnafInboxSync>();
 
+        // RO e-TVA (I5): facturile din SPV ale perioadei pentru comparatia P300 a Finantelor (inlocuieste lista goala a instalarilor fara modul).
+        services.AddScoped<IEInvoiceSpvQueries, EInvoiceSpvQueries>();
+
         // Validatoare (I4): serviciile publice ANAF pentru XML-ul e-Factura si DUKIntegrator pentru declaratii. AddScoped inlocuieste implementarile
         // „indisponibil” inregistrate de Vanzari si Finante pentru instalarile fara modul.
         services.AddScoped<IEInvoiceXmlTools, AnafXmlTools>();

@@ -29798,6 +29798,77 @@
         }
       }
     },
+    "/api/finance/tax-returns/{id}/spv-invoices": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "GetTaxReturnSpvInvoices",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxSpvInvoicesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/finance/tax-returns/{id}/precompleted": {
       "post": {
         "tags": [
@@ -155096,6 +155167,112 @@
           }
         }
       },
+      "SpvMissingIssuedInvoiceDto": {
+        "required": [
+          "sourceDocumentId",
+          "documentNumber",
+          "documentDate",
+          "partnerFiscalCode",
+          "partnerName",
+          "baseRon",
+          "vatRon"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceDocumentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentNumber": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "partnerFiscalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "baseRon": {
+            "type": "string"
+          },
+          "vatRon": {
+            "type": "string"
+          }
+        }
+      },
+      "SpvUnregisteredInvoiceDto": {
+        "required": [
+          "messageId",
+          "uploadIndex",
+          "partnerFiscalCode",
+          "partnerName",
+          "invoiceNumber",
+          "issueDate",
+          "currencyCode",
+          "taxExclusiveAmount",
+          "vatAmount",
+          "totalAmount",
+          "isCreditNote"
+        ],
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uploadIndex": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "partnerFiscalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "taxExclusiveAmount": {
+            "type": "string"
+          },
+          "vatAmount": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "isCreditNote": {
+            "type": "boolean"
+          }
+        }
+      },
       "StartHandover": {
         "required": [
           "warehouseId",
@@ -160027,6 +160204,37 @@
           },
           "vatRon": {
             "type": "string"
+          }
+        }
+      },
+      "TaxSpvInvoicesDto": {
+        "required": [
+          "receivedCount",
+          "sentCount",
+          "receivedNotRegistered",
+          "issuedNotInSpv"
+        ],
+        "type": "object",
+        "properties": {
+          "receivedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sentCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "receivedNotRegistered": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpvUnregisteredInvoiceDto"
+            }
+          },
+          "issuedNotInSpv": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpvMissingIssuedInvoiceDto"
+            }
           }
         }
       },

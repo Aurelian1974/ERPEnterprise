@@ -297,6 +297,7 @@ export function TaxCalendarPage() {
 /** Declaratii › Decont TVA (02.02, C4 3.4, 4.1; macheta c4-02): randurile din registru, comparatia cu P300 si explicatiile, panoul declaratiei. */
 export function VatReturnPage() {
   const can = useCan();
+  const hasIntegrations = useOutletContext<CurrentUser>().modules.includes('Integrations');
   const { act, error } = useAct();
   const [month, setMonth] = useState(previousMonth(today()));
   const { id, ret, calculate } = useMonthReturn('D300', month);
@@ -318,6 +319,7 @@ export function VatReturnPage() {
         <div>
           {id !== null && <ReturnPanel key={id} id={id} />}
           {ret !== undefined && ret.comparison.length > 0 && <Comparison ret={ret} />}
+          {ret !== undefined && ret.comparison.length > 0 && hasIntegrations && <SpvInvoices returnId={ret.id} />}
           <VatSettingsCard canEdit={can('Fin.Tax.Prepare')} />
         </div>
       </div>
@@ -483,6 +485,57 @@ function Comparison({ ret }: { readonly ret: TaxReturn }) {
         })}</tbody>
       </table>
       <ErrorBanner message={error} />
+    </section>
+  );
+}
+
+/**
+ * Facturile din SPV care explica diferentele P300 (C4 3.4, decizia 5; 02.14 I5): primite in SPV si neinregistrate, emise fara raspuns valid. Se incarca
+ * la cerere (serverul citeste arhivele SPV ale perioadei).
+ */
+export function SpvInvoices({ returnId }: { readonly returnId: number }) {
+  const [shown, setShown] = useState(false);
+  const spv = useQuery({
+    queryKey: ['finance', 'tax-return', returnId, 'spv-invoices'],
+    queryFn: async () => unwrap(await api.GET('/api/finance/tax-returns/{id}/spv-invoices', { params: { path: { id: returnId } } })),
+    enabled: shown,
+  });
+  const data = spv.data;
+  return (
+    <section className="card" aria-label={t('tax.spv.title')}>
+      <div className="row-between">
+        <h2>{t('tax.spv.title')}</h2>
+        <button type="button" className="btn" onClick={() => (shown ? void spv.refetch() : setShown(true))}>{shown ? t('tax.spv.refresh') : t('tax.spv.show')}</button>
+      </div>
+      {spv.isError && <LoadError message={spv.error.message} onRetry={() => void spv.refetch()} />}
+      {data !== undefined && (
+        <>
+          <p className="muted small">{t('tax.spv.counts', { received: data.receivedCount, sent: data.sentCount })}</p>
+          <h3>{t('tax.spv.receivedNotRegistered')}</h3>
+          {data.receivedNotRegistered.length === 0 ? <p className="muted small">{t('tax.spv.none')}</p> : (
+            <table className="partner-list small">
+              <thead><tr><th>{t('tax.spv.invoice')}</th><th className="num">{t('tax.spv.total')}</th><th className="num">{t('tax.spv.vat')}</th></tr></thead>
+              <tbody>{data.receivedNotRegistered.map((i) => (
+                <tr key={i.messageId}>
+                  <td>{i.invoiceNumber} · {isoToRo(i.issueDate)}{i.isCreditNote && <span className="pill info">{t('tax.spv.creditNote')}</span>}
+                    <div className="muted small">{i.partnerName ?? '—'} · {i.partnerFiscalCode ?? '—'}</div></td>
+                  <td className="num">{formatAmount(i.totalAmount)} {i.currencyCode}</td><td className="num">{formatAmount(i.vatAmount)}</td>
+                </tr>))}</tbody>
+            </table>
+          )}
+          <h3>{t('tax.spv.issuedNotInSpv')}</h3>
+          {data.issuedNotInSpv.length === 0 ? <p className="muted small">{t('tax.spv.none')}</p> : (
+            <table className="partner-list small">
+              <thead><tr><th>{t('tax.spv.invoice')}</th><th className="num">{t('tax.spv.base')}</th><th className="num">{t('tax.spv.vat')}</th></tr></thead>
+              <tbody>{data.issuedNotInSpv.map((i) => (
+                <tr key={i.sourceDocumentId}>
+                  <td>{i.documentNumber} · {isoToRo(i.documentDate)}<div className="muted small">{i.partnerName ?? '—'} · {i.partnerFiscalCode ?? '—'}</div></td>
+                  <td className="num">{formatAmount(i.baseRon)}</td><td className="num">{formatAmount(i.vatRon)}</td>
+                </tr>))}</tbody>
+            </table>
+          )}
+        </>
+      )}
     </section>
   );
 }

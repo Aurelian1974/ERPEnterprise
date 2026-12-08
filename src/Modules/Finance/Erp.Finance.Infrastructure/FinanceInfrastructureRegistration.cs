@@ -54,6 +54,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D394XmlGenerator>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D390XmlGenerator>();
         services.AddScoped<Application.Declarations.ITaxWorkbenchStore, Declarations.TaxWorkbenchStore>();
+        services.AddScoped<Application.Declarations.ITaxSpvStore, Declarations.TaxSpvStore>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D100XmlGenerator>();
         services.AddScoped<Application.Declarations.ITaxReturnFileGenerator, Declarations.D101XmlGenerator>();
         services.AddScoped<Application.Declarations.ISaftStore, Declarations.SaftStore>();
@@ -97,6 +98,7 @@ public static class FinanceInfrastructureRegistration
         services.TryAddScoped<IPartnerVisibility, AllPartnersVisible>();
         // Validatorul declaratiilor (DUKIntegrator, 02.14 I4): Integrarile il inlocuiesc; fara ele, validarea raspunde 51953.
         services.TryAddScoped<Erp.Integrations.Contracts.IDeclarationValidator, Declarations.UnavailableDeclarationValidator>();
+        services.TryAddScoped<Erp.Integrations.Contracts.IEInvoiceSpvQueries, Declarations.NoEInvoiceSpvQueries>();
         services.AddScoped<PartnerBalanceScope>();
         services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(PartnerBalanceScopeBehavior<,>));
         services.AddScoped<TreasurySettlement>();

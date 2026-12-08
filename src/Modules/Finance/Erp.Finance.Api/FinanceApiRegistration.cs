@@ -656,6 +656,8 @@ public static class FinanceApiRegistration
             .WithName("SubmitTaxReturn").Produces<byte[]>().Problems();
         finance.MapPost("/tax-returns/{id:int}/validate", (int id, ISender sender, CancellationToken ct) => sender.Send(new ValidateTaxReturn(id), ct))
             .WithName("ValidateTaxReturn").Produces<TaxReturnValidationDto>().Problems().ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        finance.MapGet("/tax-returns/{id:int}/spv-invoices", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetTaxReturnSpvInvoices(id), ct))
+            .WithName("GetTaxReturnSpvInvoices").Produces<TaxSpvInvoicesDto>().Problems();
         finance.MapPost("/tax-returns/{id:int}/precompleted", (int id, ImportPrecompletedVat body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("ImportPrecompletedVat").Produces<IReadOnlyList<TaxComparisonDto>>().Problems();

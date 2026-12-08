@@ -5621,6 +5621,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/tax-returns/{id}/spv-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetTaxReturnSpvInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/tax-returns/{id}/precompleted": {
         parameters: {
             query?: never;
@@ -36447,6 +36463,33 @@ export interface components {
             accountId: number;
             percent: string;
         };
+        SpvMissingIssuedInvoiceDto: {
+            /** Format: int64 */
+            sourceDocumentId: number;
+            documentNumber: string;
+            /** Format: date */
+            documentDate: string;
+            partnerFiscalCode: null | string;
+            partnerName: null | string;
+            baseRon: string;
+            vatRon: string;
+        };
+        SpvUnregisteredInvoiceDto: {
+            /** Format: int64 */
+            messageId: number;
+            /** Format: int64 */
+            uploadIndex: null | number;
+            partnerFiscalCode: null | string;
+            partnerName: null | string;
+            invoiceNumber: string;
+            /** Format: date */
+            issueDate: string;
+            currencyCode: string;
+            taxExclusiveAmount: string;
+            vatAmount: string;
+            totalAmount: string;
+            isCreditNote: boolean;
+        };
         StartHandover: {
             /** Format: int32 */
             warehouseId: number;
@@ -37766,6 +37809,14 @@ export interface components {
             operationTypeCode: string;
             baseRon: string;
             vatRon: string;
+        };
+        TaxSpvInvoicesDto: {
+            /** Format: int32 */
+            receivedCount: number;
+            /** Format: int32 */
+            sentCount: number;
+            receivedNotRegistered: components["schemas"]["SpvUnregisteredInvoiceDto"][];
+            issuedNotInSpv: components["schemas"]["SpvMissingIssuedInvoiceDto"][];
         };
         TaxTreatmentAccountDto: {
             /** Format: int32 */
@@ -61829,6 +61880,64 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTaxReturnSpvInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSpvInvoicesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
