@@ -10677,6 +10677,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/needs/lines/{lineId}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CodePurchaseNeedLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/needs/{id}/validate": {
         parameters: {
             query?: never;
@@ -11375,6 +11391,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CancelPurchaseRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/requests/{id}/lines/{lineId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ClosePurchaseRequestLine"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17810,6 +17842,9 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        CloseRequestLineBody: {
+            reason: string;
+        };
         CloseRunDto: {
             /** Format: int64 */
             id: number;
@@ -17896,6 +17931,16 @@ export interface components {
             /** Format: uint8 */
             reason: number;
             proposedCodes: null | string;
+        };
+        CodePurchaseNeedLine: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: int32 */
+            purchaseUomId?: null | number;
+            /** Format: double */
+            uomFactor?: null | number;
         };
         CommercialPaperDetailDto: {
             /** Format: int32 */
@@ -80555,6 +80600,41 @@ export interface operations {
             };
         };
     };
+    CodePurchaseNeedLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodePurchaseNeedLine"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ValidatePurchaseNeed: {
         parameters: {
             query?: never;
@@ -82392,6 +82472,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseRequestDecided"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ClosePurchaseRequestLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                lineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseRequestLineBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseRequestStatus"];
                 };
             };
             /** @description Conflict */

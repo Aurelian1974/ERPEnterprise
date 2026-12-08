@@ -16,7 +16,10 @@ BEGIN
     SELECT r.Id AS RequestId, l.Id AS RequestLineId, l.ItemVariantId, l.Description, ISNULL(l.WarehouseId, r.WarehouseId) AS WarehouseId, l.NeededBy,
            CONVERT(decimal(19,6), ISNULL(l.ApprovedQty, l.Qty) * l.UomFactor
              - ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d WHERE d.SourceDocumentType = 'Purchasing.PurchaseRequest' AND d.SourceLineId = l.Id
-                         AND d.ConsumptionGroup = 'NEED' AND d.State IN (1, 2)), 0)) AS AvailableQtyBase,
+                         AND d.ConsumptionGroup = 'NEED' AND d.State IN (1, 2)), 0)
+             -- Restul inchis manual (ClosePurchaseRequestLine) nu mai intra in necesar.
+             - ISNULL((SELECT TOP (1) cl.ClosedQty FROM core.DocumentLineClosure AS cl WHERE cl.SourceDocumentType = 'Purchasing.PurchaseRequest'
+                         AND cl.SourceLineId = l.Id AND cl.ConsumptionGroup = 'NEED' AND cl.ReopenedAt IS NULL), 0)) AS AvailableQtyBase,
            l.SuggestedPartnerId, r.[Priority]
     FROM purch.PurchaseRequest AS r
     JOIN purch.PurchaseRequestLine AS l ON l.RequestId = r.Id AND l.LineStatus = 1

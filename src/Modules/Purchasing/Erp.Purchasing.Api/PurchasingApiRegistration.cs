@@ -213,6 +213,8 @@ public static class PurchasingApiRegistration
 
     public sealed record CloseLineBody(long? LineId, string Reason);
 
+    public sealed record CloseRequestLineBody(string Reason);
+
     public sealed record ConfirmationBody(string? SupplierRef, byte? Source, IReadOnlyList<ConfirmLineInput> Lines);
 
     public sealed record SetActiveBody(bool IsActive);
@@ -337,6 +339,9 @@ public static class PurchasingApiRegistration
             .WithName("CalculatePurchaseNeed").Produces<long>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPut("/needs/lines/{lineId:long}", (long lineId, SavePurchaseNeedLine body, ISender sender, CancellationToken ct) => sender.Send(body with { LineId = lineId }, ct))
             .WithName("SavePurchaseNeedLine").Produces<int>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/needs/lines/{lineId:long}/code", (long lineId, CodePurchaseNeedLine body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { LineId = lineId }, ct))
+            .WithName("CodePurchaseNeedLine").Produces<long>().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/needs/{id:long}/validate", (long id, ISender sender, CancellationToken ct) => sender.Send(new ValidatePurchaseNeed(id), ct))
             .WithName("ValidatePurchaseNeed").Produces<string>().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/needs/{id:long}/orders", (long id, ISender sender, CancellationToken ct) => sender.Send(new GenerateOrdersFromNeed(id), ct))
@@ -463,6 +468,9 @@ public static class PurchasingApiRegistration
             .ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/requests/{id:long}/cancel", (long id, CancelPurchaseRequest body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("CancelPurchaseRequest").Produces<PurchaseRequestDecided>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/requests/{id:long}/lines/{lineId:long}/close", (long id, long lineId, CloseRequestLineBody body, ISender sender, CancellationToken ct) =>
+                sender.Send(new ClosePurchaseRequestLine(id, lineId, body.Reason), ct))
+            .WithName("ClosePurchaseRequestLine").Produces<PurchaseRequestStatus>().ProducesProblem(StatusCodes.Status409Conflict);
 
         // Importul (A6 4.2–4.6): DVI-ul, ratele vamale, costurile NIR-ului de import, CA-NIR, dosarele.
         purchasing.MapGet("/customs-declarations", ([AsParameters] ListCustomsDeclarations query, ISender sender, CancellationToken ct) => sender.Send(query, ct))

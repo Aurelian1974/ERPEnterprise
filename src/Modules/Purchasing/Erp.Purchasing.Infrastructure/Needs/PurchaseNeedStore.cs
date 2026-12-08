@@ -76,6 +76,12 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
             UomFactor = line.UomFactor ?? 1m, Action = (byte)line.Action, line.Notes,
         }, ct));
 
+    public Task<long> CodeLineAsync(int companyId, CodePurchaseNeedLine line, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<long>(Command("purch.usp_PurchaseNeedLine_Code", new
+        {
+            CompanyId = companyId, line.LineId, line.ItemVariantId, line.PurchaseUomId, line.UomFactor, UserId = userId,
+        }, ct));
+
     public async Task<string> ValidateAsync(int companyId, long id, string number, int userId, CancellationToken ct) =>
         (await session.Connection.QuerySingleAsync<(string Number, byte[] RowVersion)>(Command("purch.usp_PurchaseNeed_Validate",
             new { CompanyId = companyId, Id = id, Number = number, UserId = userId }, ct)).ConfigureAwait(false)).Number;

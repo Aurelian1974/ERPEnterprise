@@ -6,7 +6,7 @@ import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
-import { PartnerPicker, WarehouseSelect } from '../inventory/LotPickers';
+import { PartnerPicker, VariantPicker, WarehouseSelect } from '../inventory/LotPickers';
 import { isoToRo } from '../partners/partnerModel';
 import { moneyText, orderKeys } from './ordersApi';
 import { qtyText } from './pricesApi';
@@ -112,6 +112,11 @@ export function PurchaseRequestPage() {
   if (detail.data === undefined) return <Loading error={detail.error} />;
   const { header: h, lines, approvals } = detail.data;
   const mine = user?.userId === h.requesterUserId;
+  const canClose = h.status === RequestStatus.approved && (user?.permissions.includes('Purch.Need.Manage') ?? false);
+  const closeLine = (lineId: number) => {
+    const reason = window.prompt(t('purch.req.closeReason'));
+    if (reason !== null && reason.trim() !== '') void run(() => needsApi.closeRequestLine(h.id, lineId, reason.trim()), t('purch.req.lineClosed'));
+  };
   const changed = lines.map((l) => ({ ...l, approvedQty: changes[l.id]?.approvedQty ?? l.approvedQty, lineStatus: changes[l.id]?.reject === true ? 2 : l.lineStatus }));
   const lineChanges = Object.entries(changes).map(([id, c]) => ({
     lineId: Number(id), approvedQty: c.approvedQty ?? null, reject: c.reject === true, reason: c.reject === true ? (comment === '' ? t('purch.req.rejectedLine') : comment) : null,
@@ -153,7 +158,7 @@ export function PurchaseRequestPage() {
         <h2>{t('purch.req.lines')}</h2>
         <table className="grid">
           <thead><tr><th>#</th><th>{t('purch.req.item')}</th><th>UM</th><th className="num">{t('purch.req.qty')}</th><th className="num">{t('purch.req.approved')}</th>
-            <th className="num">{t('purch.req.price')}</th><th>{t('purch.req.priceSource')}</th><th>{t('purch.req.lineStatus')}</th></tr></thead>
+            <th className="num">{t('purch.req.price')}</th><th>{t('purch.req.priceSource')}</th><th>{t('purch.req.lineStatus')}</th>{canClose && <th />}</tr></thead>
           <tbody>
             {changed.map((l) => (
               <tr key={l.id} className={l.lineStatus === 2 ? 'muted' : undefined}>
@@ -172,6 +177,7 @@ export function PurchaseRequestPage() {
                         onChange={(e) => setChanges({ ...changes, [l.id]: { ...changes[l.id], reject: e.target.checked } })} /> {t('purch.req.reject')}</label>
                     : (l.lineStatus === 2 ? `${t('purch.req.rejectedLine')}: ${l.rejectReason ?? ''}` : t('purch.req.activeLine'))}
                 </td>
+                {canClose && <td>{l.lineStatus === 1 && <button type="button" className="btn small" disabled={busy} onClick={() => closeLine(l.id)}>{t('purch.req.act.closeLine')}</button>}</td>}
               </tr>
             ))}
           </tbody>
@@ -249,6 +255,7 @@ export function PurchaseNeedPage() {
   const detail = useNeed(needId);
   const { error, busy, run } = useAction();
   const [selected, setSelected] = useState<number | undefined>();
+  const [variant, setVariant] = useState<{ id: number; label: string } | undefined>();
   if (detail.data === undefined) return <Loading error={detail.error} />;
   const { header: h, lines } = detail.data;
   const draft = h.status === 1;
@@ -278,7 +285,7 @@ export function PurchaseNeedPage() {
             <th className="num">{t('purch.need.price')}</th><th>{t('purch.need.neededBy')}</th><th>{t('purch.need.action')}</th><th>{t('purch.need.open')}</th></tr></thead>
           <tbody>
             {lines.map((l) => (
-              <tr key={l.id} className={l.id === selected ? 'selected' : undefined} onClick={() => setSelected(l.id)}>
+              <tr key={l.id} className={l.id === selected ? 'selected' : undefined} onClick={() => { setSelected(l.id); setVariant(undefined); }}>
                 <td>{l.lineNumber}</td><td>{t(NEED_ORIGIN_LABEL[l.origin] ?? 'purch.need.origin.1')}</td>
                 <td>{l.variantCode === null || l.variantCode === undefined ? <em>{l.description}</em> : `${l.variantCode} · ${l.variantName ?? ''}`}</td>
                 <td className="num">
@@ -312,6 +319,14 @@ export function PurchaseNeedPage() {
             <div className="actions">
               <PartnerPicker value={line.partnerId === null || line.partnerId === undefined ? undefined : { id: line.partnerId, name: line.partnerName ?? '' }}
                 placeholder={t('purch.need.supplier')} onChange={(p) => save(line, { partnerId: p?.id ?? null, unitPrice: null })} />
+            </div>
+          )}
+          {(line.itemVariantId === null || line.itemVariantId === undefined) && line.isOpen && (h.status === 1 || h.status === 3) && (
+            <div className="actions">
+              <span className="muted small">{t('purch.need.codeHint')}</span>
+              <VariantPicker value={variant} onChange={setVariant} />
+              <button type="button" className="btn primary" disabled={busy || variant === undefined}
+                onClick={() => void run(() => needsApi.codeNeedLine(line.id, variant?.id ?? 0), t('purch.need.coded'), () => setVariant(undefined))}>{t('purch.need.act.code')}</button>
             </div>
           )}
           {line.notes !== null && line.notes !== undefined && <p className="muted small">{line.notes}</p>}

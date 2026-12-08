@@ -103,6 +103,72 @@ public sealed class PurchaseNeedIntegrationTests(PurchasingDatabase database) : 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.04-A2-A5")]
+    public async Task An_uncoded_line_is_coded_after_validation_once_and_then_can_be_ordered()
+    {
+        var warehouse = await NewWarehouse();
+        var (_, uom) = await NewStockItem();
+        await Send(new SavePurchaseApprovalRules(RequestDocumentTypes.Approval, []));
+        var request = await Send(new SavePurchaseRequest(null, null, null, null, warehouse, Today.AddDays(5), 1, null, [
+            new PurchaseRequestLineInput(null, "Raft metalic 2 m", 1, uom, 2m, 900m, null, null, null, null, null, null)], null));
+        await Send(new SubmitPurchaseRequest(request.Id));
+        var needId = await Send(new CalculatePurchaseNeed([warehouse], IncludeMinimum: false, IncludeMrp: false));
+        var uncoded = (await Send(new GetPurchaseNeed(needId))).Lines.Single(l => l.ItemVariantId is null);
+        await Send(new ValidatePurchaseNeed(needId));
+
+        // Varianta inactivă e refuzată; codificarea pe necesarul validat pune varianta și UM-ul de bază, o singură dată.
+        var (rack, rackUom) = await NewStockItem();
+        var (inactive, _) = await NewStockItem();
+        await Execute("UPDATE core.ItemVariant SET IsActive = 0 WHERE Id = @inactive", new { inactive });
+        Assert.Equal("PURCH_INVALID_REFERENCE", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new CodePurchaseNeedLine(uncoded.Id, inactive)))).Code);
+        Assert.Equal(needId, await Send(new CodePurchaseNeedLine(uncoded.Id, rack)));
+        var coded = (await Send(new GetPurchaseNeed(needId))).Lines.Single(l => l.Id == uncoded.Id);
+        Assert.Equal((rack, rackUom, 1m), (coded.ItemVariantId, coded.PurchaseUomId, coded.UomFactor));
+        Assert.Equal(PurchaseRequestErrorCodes.NotEditable, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new CodePurchaseNeedLine(uncoded.Id, rack)))).Code);
+    }
+
+    [Fact]
+    public async Task Closing_the_rest_of_a_request_line_keeps_it_out_of_the_need_and_closes_the_request_when_nothing_is_left()
+    {
+        var warehouse = await NewWarehouse();
+        await Send(new SavePurchaseApprovalRules(RequestDocumentTypes.Approval, []));
+        var (gloves, _) = await NewStockItem();
+        var (helmet, _) = await NewStockItem();
+        var request = await Send(new SavePurchaseRequest(null, null, null, null, warehouse, Today.AddDays(5), 1, null, [
+            new PurchaseRequestLineInput(gloves, null, null, null, 50m, 6.8m, null, null, null, null, null, null),
+            new PurchaseRequestLineInput(helmet, null, null, null, 10m, 45m, null, null, null, null, null, null)], null));
+        var lines = (await Send(new GetPurchaseRequest(request.Id))).Lines;
+        var glovesLine = lines.Single(l => l.ItemVariantId == gloves);
+        var helmetLine = lines.Single(l => l.ItemVariantId == helmet);
+
+        // Ciorna: doar referatul aprobat se închide pe linii.
+        Assert.Equal(PurchaseRequestErrorCodes.NotEditable, (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new ClosePurchaseRequestLine(request.Id, helmetLine.Id, "Nu mai e nevoie")))).Code);
+        await Send(new SubmitPurchaseRequest(request.Id));
+        Assert.Equal(PurchaseRequestErrorCodes.FieldRequired, (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new ClosePurchaseRequestLine(request.Id, helmetLine.Id, " ")))).Code);
+
+        // Mănușile intră în necesarul validat; restul căștilor se închide manual, deci referatul se închide.
+        var needId = await Send(new CalculatePurchaseNeed([warehouse], IncludeMinimum: false, IncludeMrp: false));
+        var need = await Send(new GetPurchaseNeed(needId));
+        await Send(new SavePurchaseNeedLine(need.Lines.Single(l => l.ItemVariantId == helmet).Id, null, 10m, null, null, null, null, null, NeedAction.Postpone, null));
+        await Send(new ValidatePurchaseNeed(needId));
+        Assert.Equal(PurchaseRequestStatus.Approved, (await Send(new GetPurchaseRequest(request.Id))).Header.Status);
+        Assert.Equal(PurchaseRequestErrorCodes.NotEditable, (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new ClosePurchaseRequestLine(request.Id, glovesLine.Id, "Preluată")))).Code);
+
+        Assert.Equal(PurchaseRequestStatus.Closed, await Send(new ClosePurchaseRequestLine(request.Id, helmetLine.Id, "Căștile au venit din alt depozit")));
+        Assert.Equal(PurchaseRequestStatus.Closed, (await Send(new GetPurchaseRequest(request.Id))).Header.Status);
+        Assert.Equal(1, await Query<int>("""
+            SELECT COUNT(*) FROM core.DocumentStatusLog WHERE DocumentType = 'Purchasing.PurchaseRequest' AND DocumentId = @Id AND FromStatus = 3 AND ToStatus = 4
+            """, new { request.Id }));
+
+        // Restul închis nu mai apare într-un calcul nou.
+        var again = await Send(new GetPurchaseNeed(await Send(new CalculatePurchaseNeed([warehouse], IncludeMinimum: false, IncludeMrp: false))));
+        Assert.DoesNotContain(again.Lines, l => l.ItemVariantId == helmet);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A2-A8")]
     public async Task A_variant_planned_by_mrp_gets_only_the_mrp_line_and_a_newer_run_replaces_the_older_one()
     {

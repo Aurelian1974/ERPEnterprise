@@ -76,6 +76,9 @@ public interface IPurchaseNeedStore
 
     Task SaveLineAsync(int companyId, SavePurchaseNeedLine line, CancellationToken ct);
 
+    /// <summary>Codificarea liniei necodificate, in ciorna sau dupa validare (53102 linia codificata/inchisa, 53015 varianta inactiva); intoarce necesarul.</summary>
+    Task<long> CodeLineAsync(int companyId, CodePurchaseNeedLine line, int userId, CancellationToken ct);
+
     Task<string> ValidateAsync(int companyId, long id, string number, int userId, CancellationToken ct);
 
     Task SetStatusAsync(int companyId, long id, byte status, int userId, CancellationToken ct);
@@ -157,6 +160,15 @@ public sealed record CalculatePurchaseNeed(IReadOnlyList<int> WarehouseIds, bool
 [Audited("Purch.PurchaseNeed.SaveLine")]
 public sealed record SavePurchaseNeedLine(long LineId, int? ItemVariantId, decimal QtyBase, int? PartnerId, decimal? UnitPrice, string? CurrencyCode, int? PurchaseUomId,
     decimal? UomFactor, NeedAction Action, string? Notes) : ICommand<int>;
+
+/// <summary>
+/// Codifica linia necodificata a necesarului (A2 regula 3): alege varianta, si dupa validare; UM-ul de cumparare implicit e cel de baza. Linia codificata
+/// poate fi apoi comandata (53107 pana atunci). Intoarce necesarul liniei.
+/// </summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.NeedManage)]
+[Audited("Purch.PurchaseNeed.CodeLine")]
+public sealed record CodePurchaseNeedLine(long LineId, int ItemVariantId, int? PurchaseUomId = null, decimal? UomFactor = null) : ICommand<long>;
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.NeedManage)]
@@ -356,6 +368,26 @@ internal sealed class SavePurchaseNeedLineHandler(IPurchaseNeedStore store, ICur
     {
         await store.SaveLineAsync(context.CompanyId, request, cancellationToken).ConfigureAwait(false);
         return 1;
+    }
+}
+
+internal sealed class CodePurchaseNeedLineValidator : AbstractValidator<CodePurchaseNeedLine>
+{
+    public CodePurchaseNeedLineValidator()
+    {
+        RuleFor(x => x.ItemVariantId).GreaterThan(0).WithMessage("Alegeți varianta articolului.");
+        RuleFor(x => x.UomFactor).GreaterThan(0m).When(x => x.UomFactor is not null).WithMessage("Factorul UM-ului de cumpărare trebuie să fie pozitiv.");
+        RuleFor(x => x.UomFactor).NotNull().When(x => x.PurchaseUomId is not null).WithMessage("UM-ul de cumpărare cere factorul de conversie.");
+    }
+}
+
+internal sealed class CodePurchaseNeedLineHandler(IPurchaseNeedStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<CodePurchaseNeedLine, long>
+{
+    public async Task<long> Handle(CodePurchaseNeedLine request, CancellationToken cancellationToken)
+    {
+        var needId = await store.CodeLineAsync(context.CompanyId, request, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Purch.PurchaseNeed", needId, new { request.LineId, request.ItemVariantId, request.PurchaseUomId });
+        return needId;
     }
 }
 

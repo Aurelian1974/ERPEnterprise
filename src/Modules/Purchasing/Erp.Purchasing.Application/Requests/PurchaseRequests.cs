@@ -83,6 +83,9 @@ public interface IPurchaseRequestStore
     Task<PurchaseRequestDecided> DecideAsync(int companyId, long id, int userId, ApprovalDecision decision, string? comment, string? changedLinesJson, CancellationToken ct);
 
     Task<PurchaseRequestDecided> CancelAsync(int companyId, long id, string reason, int userId, CancellationToken ct);
+
+    /// <summary>Trece referatul aprobat in „Inchis” daca nu mai are rest pe nicio linie (NEED activ sau inchis manual); intoarce starea.</summary>
+    Task<PurchaseRequestStatus> RefreshClosedAsync(int companyId, long id, string? reason, int userId, CancellationToken ct);
 }
 
 [Module(PurchasingModule.Code)]
@@ -123,6 +126,15 @@ public sealed record DecidePurchaseRequest(long Id, ApprovalDecision Decision, s
 [RequiresPermission(PurchasingPermissions.RequestCreate)]
 [Audited("Purch.PurchaseRequest.Cancel")]
 public sealed record CancelPurchaseRequest(long Id, string Reason) : ICommand<PurchaseRequestDecided>;
+
+/// <summary>
+/// Inchide manual restul unei linii de referat aprobat, cu motiv (A2 3.1; Nucleu: DocumentLineClosure pe grupul NEED): restul nu mai intra in necesar.
+/// Cand fiecare linie e preluata in necesar validat sau inchisa, referatul trece in „Inchis”. Intoarce starea referatului.
+/// </summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.NeedManage)]
+[Audited("Purch.PurchaseRequest.CloseLine")]
+public sealed record ClosePurchaseRequestLine(long RequestId, long LineId, string Reason) : ICommand<PurchaseRequestStatus>;
 
 /// <summary>Salvarea unui document cu identificator bigint si versiunea lui.</summary>
 public sealed record PurchasingDocumentSaved(long Id, byte[] RowVersion);
@@ -330,4 +342,38 @@ internal sealed class CancelPurchaseRequestHandler(IPurchaseRequestStore store, 
         string.IsNullOrWhiteSpace(request.Reason)
             ? throw new ErpException(ErpErrorKind.Validation, PurchaseRequestErrorCodes.FieldRequired, "Anularea cere un motiv.")
             : store.CancelAsync(context.CompanyId, request.Id, request.Reason.Trim(), context.UserId, cancellationToken);
+}
+
+internal sealed class ClosePurchaseRequestLineHandler(IPurchaseRequestStore store, IDocumentLinkService links, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<ClosePurchaseRequestLine, PurchaseRequestStatus>
+{
+    public async Task<PurchaseRequestStatus> Handle(ClosePurchaseRequestLine request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            throw new ErpException(ErpErrorKind.Validation, PurchaseRequestErrorCodes.FieldRequired, "Închiderea liniei cere un motiv.");
+        }
+
+        var detail = await store.GetAsync(context.CompanyId, request.RequestId, cancellationToken).ConfigureAwait(false)
+            ?? throw new ErpException(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Referatul nu există.");
+        if (detail.Header.Status != PurchaseRequestStatus.Approved)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, PurchaseRequestErrorCodes.NotEditable, "Se închide restul unei linii doar pe un referat aprobat.");
+        }
+
+        var line = detail.Lines.SingleOrDefault(l => l.Id == request.LineId && l.LineStatus == 1)
+            ?? throw new ErpException(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Linia nu există în referat sau a fost respinsă la aprobare.");
+        var key = new SourceLineKey(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.PurchaseRequest, request.RequestId, line.Id, PurchaseConsumptionGroups.Need);
+        var available = (await links.GetAvailableAsync([key], cancellationToken).ConfigureAwait(false)).Single().Available;
+        if (available <= 0)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, PurchaseRequestErrorCodes.NotEditable, "Linia nu mai are rest de închis (e preluată în necesar sau închisă).");
+        }
+
+        var reason = request.Reason.Trim();
+        await links.CloseLineAsync(key, available, reason, cancellationToken).ConfigureAwait(false);
+        var status = await store.RefreshClosedAsync(context.CompanyId, request.RequestId, reason, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Purch.PurchaseRequest", request.RequestId, new { request.LineId, ClosedQtyBase = available, Reason = reason, Status = status.ToString() });
+        return status;
+    }
 }

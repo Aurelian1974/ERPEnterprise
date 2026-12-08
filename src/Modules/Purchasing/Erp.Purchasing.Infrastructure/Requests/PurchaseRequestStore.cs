@@ -84,6 +84,10 @@ public sealed class PurchaseRequestStore(IDbSession session) : IPurchaseRequestS
     public Task<PurchaseRequestDecided> CancelAsync(int companyId, long id, string reason, int userId, CancellationToken ct) =>
         Decided("purch.usp_PurchaseRequest_SetStatus", new { CompanyId = companyId, Id = id, Action = (byte)2, Reason = reason, UserId = userId }, ct);
 
+    public async Task<PurchaseRequestStatus> RefreshClosedAsync(int companyId, long id, string? reason, int userId, CancellationToken ct) =>
+        (PurchaseRequestStatus)await session.Connection.QuerySingleAsync<byte>(Command("purch.usp_PurchaseRequest_RefreshClosed",
+            new { CompanyId = companyId, Id = id, Reason = reason, UserId = userId }, ct)).ConfigureAwait(false);
+
     private async Task<PurchaseRequestDecided> Decided(string procedure, object parameters, CancellationToken ct)
     {
         var r = await session.Connection.QuerySingleAsync<DecidedRow>(Command(procedure, parameters, ct)).ConfigureAwait(false);
