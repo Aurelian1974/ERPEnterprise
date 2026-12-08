@@ -156,7 +156,7 @@ Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, 
 | Loturile respinse din carantină și retragerile în nota de calitate | Evenimentele S4 (`RetragereValidata`, `LotStareSchimbata`) nu sunt consumate; `RejectedLots` și `Recalls` rămân 0 ([A7, nota A7.2](A7-RAPOARTE-TRASABILITATE.md)) |
 | ~~Livrările închise fără recepție, deosebite după vină~~ | Rezolvat 08.12.2026: vina se alege la închiderea restului (`ClosedRestFault`), cea la cererea noastră fără recepție nu intră în indicatori ([A7, nota A7.2](A7-RAPOARTE-TRASABILITATE.md)) |
 | ~~Propunerea de termen pe variantă~~ | Rezolvat 08.12.2026: propunere proprie unde catalogul furnizorului declară termenul; acceptarea schimbă catalogul ([A7, nota A7.2](A7-RAPOARTE-TRASABILITATE.md)) |
-| `FurnizorBlocat` în tabloul de bord și pe evaluare | Evenimentul nu e consumat de A7 |
+| ~~`FurnizorBlocat` în tabloul de bord și pe evaluare~~ | Rezolvat 08.12.2026: alerta 9 în tabloul de bord și bannerul de pe evaluare, din starea curentă a `SupplierTerms` ([A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md)) |
 | Trimiterea evaluării către furnizor ca PDF | Nefăcută ([A7, nota A7.3](A7-RAPOARTE-TRASABILITATE.md)) |
 | ~~Editarea criteriilor de evaluare (`SaveEvaluationCriteria`)~~ | Rezolvat 08.12.2026: lista criteriilor se editează în Configurare › „Achiziții · Performanță și evaluare” ([A7, nota A7.3](A7-RAPOARTE-TRASABILITATE.md)) |
 | ~~Setările de performanță în interfață (`SavePerformanceSettings`)~~ | Rezolvat 08.12.2026: toate setările A7 3.6 se editează în același ecran, cu verificarea ponderilor și a claselor ([A7, nota A7.3](A7-RAPOARTE-TRASABILITATE.md)) |

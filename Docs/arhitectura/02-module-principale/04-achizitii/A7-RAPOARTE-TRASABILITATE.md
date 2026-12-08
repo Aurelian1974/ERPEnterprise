@@ -718,7 +718,8 @@ Implementat ca pasul A7.4 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
    - Cererea de cheltuială aplică `BuyerDataScope`.
 3. **Tabloul de bord** (`GetPurchasingDashboard`, `purch.usp_Dashboard_Get`):
    - Indicatorii: comandat luna curentă, OTIF pe 3 luni, livrări întârziate, facturi blocate, recepții nefacturate, importuri deschise, economii din atribuiri în anul curent.
-   - Cele 8 alerte din 3.8.
+   - Cele 8 alerte din 3.8, plus alerta 9 „Furnizor blocat” (`FurnizorBlocat`, tabelul evenimentelor consumate), cu motivul blocării, afișată prima.
+   - Evaluarea (`GetSupplierEvaluation`) arată blocarea curentă a furnizorului în firmă și motivul ei. Fiind în același modul, A7 citește starea din `SupplierTerms`, nu consumă evenimentul din outbox.
    - Clasamentul primilor 10 furnizori după cheltuială, cu tendința.
 4. **Catalogul rapoartelor** (`ListPurchaseReports`):
    - Rapoartele A1–A6 cu ecranul lor și rapoartele A7.

@@ -100152,6 +100152,16 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "supplierBlocked": {
+            "type": "boolean",
+            "default": false
+          },
+          "supplierBlockReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

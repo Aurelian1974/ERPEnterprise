@@ -22,7 +22,7 @@ export const CLASS_LABEL: Record<number, string> = { 1: 'A', 2: 'B', 3: 'C', 9: 
 export const CLASS_PILL: Record<number, string> = { 1: 'pill ok', 2: 'pill warn', 3: 'pill bad', 9: 'pill off' };
 export const ALERT_LABEL: Record<number, TextKey> = {
   1: 'purch.dash.alert.1', 2: 'purch.dash.alert.2', 3: 'purch.dash.alert.3', 4: 'purch.dash.alert.4', 5: 'purch.dash.alert.5', 6: 'purch.dash.alert.6',
-  7: 'purch.dash.alert.7', 8: 'purch.dash.alert.8',
+  7: 'purch.dash.alert.7', 8: 'purch.dash.alert.8', 9: 'purch.dash.alert.9',
 };
 export const EVAL_STATUS_LABEL: Record<number, TextKey> = { 1: 'purch.eval.status.1', 2: 'purch.eval.status.2', 3: 'purch.eval.status.3', 9: 'purch.eval.status.9' };
 export const DECISION_LABEL: Record<number, TextKey> = { 1: 'purch.eval.decision.1', 2: 'purch.eval.decision.2', 3: 'purch.eval.decision.3' };

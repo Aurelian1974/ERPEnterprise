@@ -27,7 +27,7 @@ public sealed record DashboardKpis(decimal OrderedThisMonthRon, decimal? Otif3Mo
     decimal AwardSavingsYtdRon);
 
 /// <summary>O alerta a tabloului de bord (A7 3.8): Kind 1 comanda neconfirmata, 2 livrare intarziata, 3 lista care expira, 4 certificat care expira, 5 evaluare scadenta,
-/// 6 actiune cu termen depasit, 7 propunere de termen, 8 furnizor din clasa C cu comenzi deschise.</summary>
+/// 6 actiune cu termen depasit, 7 propunere de termen, 8 furnizor din clasa C cu comenzi deschise, 9 furnizor blocat (Detail = motivul).</summary>
 public sealed record DashboardAlert(byte Kind, int PartnerId, string PartnerName, string? DocType, long? DocId, string? Number, DateOnly? Date, string? Detail);
 
 public sealed record PurchasingDashboard(DashboardKpis Kpis, IReadOnlyList<DashboardAlert> Alerts, IReadOnlyList<SupplierRankingRow> Ranking);

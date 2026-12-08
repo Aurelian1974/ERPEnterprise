@@ -44,7 +44,8 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
         return new SupplierEvaluationDetail(new EvaluationHeaderDto(h.Id, h.Number, h.CampaignId, h.PartnerId, h.PartnerName, h.BuyerUserId, DateOnly.FromDateTime(h.PeriodFrom),
             DateOnly.FromDateTime(h.PeriodTo), h.Deliveries, h.OtdPct, h.InFullPct, h.OtifPct, h.QualityIssuePct, h.PriceDeviationPct, h.InvoiceMatchPct, h.RfqResponsePct,
             h.ActualLeadTimeDays, h.SpendRon, h.CalculatedScore, h.CalculatedClass, h.ManualScore, h.FinalScore, h.FinalClass, h.ProposedDecision, h.Decision, h.DecisionReason,
-            h.NextEvaluationDate is { } n ? DateOnly.FromDateTime(n) : null, h.Status, h.SubmittedAt, h.ApprovedBy, h.ApprovedAt, h.ReturnComment, h.RowVersion), criteria, actions);
+            h.NextEvaluationDate is { } n ? DateOnly.FromDateTime(n) : null, h.Status, h.SubmittedAt, h.ApprovedBy, h.ApprovedAt, h.ReturnComment, h.RowVersion,
+            h.SupplierBlocked, h.SupplierBlockReason), criteria, actions);
     }
 
     public async Task<IReadOnlyList<SupplierEvaluationRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
@@ -92,7 +93,7 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
         int Deliveries, decimal? OtdPct, decimal? InFullPct, decimal? OtifPct, decimal? QualityIssuePct, decimal? PriceDeviationPct, decimal? InvoiceMatchPct,
         decimal? RfqResponsePct, decimal? ActualLeadTimeDays, decimal SpendRon, decimal? CalculatedScore, byte CalculatedClass, decimal? ManualScore, decimal? FinalScore,
         byte FinalClass, byte? ProposedDecision, byte? Decision, string? DecisionReason, DateTime? NextEvaluationDate, byte Status, DateTime? SubmittedAt, int? ApprovedBy,
-        DateTime? ApprovedAt, string? ReturnComment, byte[] RowVersion);
+        DateTime? ApprovedAt, string? ReturnComment, byte[] RowVersion, bool SupplierBlocked, string? SupplierBlockReason);
 
     private sealed record CriterionRow(long Id, int CriterionId, string Code, string Name, bool IsRequired, bool HasExpiry, byte? Rating, string? Notes, DateTime? ExpiresOn);
 

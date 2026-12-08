@@ -21473,6 +21473,9 @@ export interface components {
             returnComment: null | string;
             /** Format: byte */
             rowVersion: string;
+            /** @default false */
+            supplierBlocked: boolean;
+            supplierBlockReason?: null | string;
         };
         ExceptionLogRow: {
             /** Format: int64 */

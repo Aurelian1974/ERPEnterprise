@@ -278,6 +278,7 @@ export function SupplierEvaluationPage() {
         </div>
         <p className="muted small">{isoToRo(h.periodFrom)} – {isoToRo(h.periodTo)} · {t(EVAL_STATUS_LABEL[h.status] ?? 'purch.eval.status.1')}
           {h.returnComment !== null && h.returnComment !== undefined && ` · ${h.returnComment}`}</p>
+        {h.supplierBlocked === true && <div className="banner error" role="status">{t('purch.eval.supplierBlocked', { reason: h.supplierBlockReason ?? '—' })}</div>}
       </section>
       <section className="card">
         <h2>{t('purch.eval.criteria')}</h2>

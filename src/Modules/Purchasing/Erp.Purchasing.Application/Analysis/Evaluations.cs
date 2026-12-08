@@ -66,7 +66,7 @@ public sealed record EvaluationHeaderDto(long Id, string? Number, int? CampaignI
     int Deliveries, decimal? OtdPct, decimal? InFullPct, decimal? OtifPct, decimal? QualityIssuePct, decimal? PriceDeviationPct, decimal? InvoiceMatchPct, decimal? RfqResponsePct,
     decimal? ActualLeadTimeDays, decimal SpendRon, decimal? CalculatedScore, byte CalculatedClass, decimal? ManualScore, decimal? FinalScore, byte FinalClass,
     byte? ProposedDecision, byte? Decision, string? DecisionReason, DateOnly? NextEvaluationDate, byte Status, DateTime? SubmittedAt, int? ApprovedBy, DateTime? ApprovedAt,
-    string? ReturnComment, byte[] RowVersion);
+    string? ReturnComment, byte[] RowVersion, bool SupplierBlocked = false, string? SupplierBlockReason = null);
 
 public sealed record EvaluationCriterionDto(long Id, int CriterionId, string Code, string Name, bool IsRequired, bool HasExpiry, byte? Rating, string? Notes, DateOnly? ExpiresOn);
 

@@ -33,7 +33,7 @@ BEGIN
             AND r.AwardedAt >= DATEFROMPARTS(YEAR(@Today), 1, 1)), 0)) AS AwardSavingsYtdRon;
 
     -- Alertele: Kind 1 comanda neconfirmata de peste 3 zile, 2 livrare intarziata, 3 lista de preturi care expira, 4 certificat care expira, 5 evaluare scadenta,
-    -- 6 actiune cu termen depasit, 7 propunere de termen, 8 furnizor din clasa C cu comenzi deschise.
+    -- 6 actiune cu termen depasit, 7 propunere de termen, 8 furnizor din clasa C cu comenzi deschise, 9 furnizor blocat (FurnizorBlocat, A1/A7; primele in lista).
     SELECT TOP (200) a.Kind, a.PartnerId, p.Name AS PartnerName, a.DocType, a.DocId, a.Number, a.[Date], a.Detail
     FROM (
         SELECT 1 AS Kind, o.PartnerId, 'Purchasing.PurchaseOrder' AS DocType, o.Id AS DocId, o.Number, CAST(o.SentAt AS date) AS [Date], CAST(NULL AS nvarchar(300)) AS Detail
@@ -69,9 +69,12 @@ BEGIN
         WHERE m.CompanyId = @CompanyId AND m.[Month] = (SELECT MAX(z.[Month]) FROM purch.SupplierPerformanceMonth AS z WHERE z.CompanyId = @CompanyId AND z.PartnerId = m.PartnerId
                                                         AND z.Class <> 9)
           AND m.Class = 3 AND EXISTS (SELECT 1 FROM purch.PurchaseOrder AS o WHERE o.CompanyId = @CompanyId AND o.PartnerId = m.PartnerId AND o.[Status] IN (3, 5, 6))
+        UNION ALL
+        SELECT 9, t.PartnerId, NULL, NULL, NULL, CAST(ISNULL(t.ModifiedAt, t.CreatedAt) AS date), t.BlockReason
+        FROM purch.SupplierTerms AS t WHERE t.CompanyId = @CompanyId AND t.IsBlocked = 1
     ) AS a
     JOIN core.Partner AS p ON p.Id = a.PartnerId
     WHERE @BuyerId IS NULL OR a.PartnerId IN (SELECT PartnerId FROM @P)
-    ORDER BY a.Kind, a.[Date];
+    ORDER BY CASE WHEN a.Kind = 9 THEN 0 ELSE a.Kind END, a.[Date];
 END;
 GO

@@ -61,6 +61,13 @@ public sealed class SupplierEvaluationIntegrationTests(PurchasingDatabase databa
         await Send(new SubmitSupplierEvaluation(weakId));
         await Send(new ApproveSupplierEvaluation(weakId));
         Assert.True(await Query<bool>("SELECT IsBlocked FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @weak", new { Database.CompanyId, weak }));
+        // FurnizorBlocat (A7 3.8): blocarea se vede pe evaluare si ca alerta in tabloul de bord, cu motivul.
+        var blockedHeader = (await Send(new GetSupplierEvaluation(weakId))).Header;
+        Assert.True(blockedHeader.SupplierBlocked);
+        Assert.False(string.IsNullOrEmpty(blockedHeader.SupplierBlockReason));
+        Assert.False((await Send(new GetSupplierEvaluation(id))).Header.SupplierBlocked);
+        var alert = Assert.Single((await Send(new GetPurchasingDashboard())).Alerts, a => a.Kind == 9 && a.PartnerId == weak);
+        Assert.Equal(blockedHeader.SupplierBlockReason, alert.Detail);
         var warehouse = await NewWarehouse();
         var (variant, uom) = await NewStockItem();
         Assert.Equal("PURCH_SUPPLIER_BLOCKED", (await Assert.ThrowsAnyAsync<ErpException>(() => SentOrder(weak, warehouse, OrderLine(variant, uom, 10m, 1m)))).Code);

@@ -6829,6 +6829,8 @@ export const ro = {
   'purch.dash.alert.6': 'Acțiune cu termen depășit',
   'purch.dash.alert.7': 'Propunere de termen de livrare',
   'purch.dash.alert.8': 'Furnizor din clasa C cu comenzi deschise',
+  'purch.dash.alert.9': 'Furnizor blocat',
+  'purch.eval.supplierBlocked': 'Furnizorul este blocat în firmă: {reason}',
   'purch.perf.supplier': 'Furnizor',
   'purch.perf.spend': 'Cheltuială (lei)',
   'purch.perf.deliveries': 'Livrări',
