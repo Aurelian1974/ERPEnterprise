@@ -12,8 +12,8 @@ import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import {
-  BLOCK_REASON_LABEL, INBOX_STATUS_LABEL, INBOX_STATUS_PILL, INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, INVOICE_STATUS_PILL, InvoiceStatus, MATCH_DECISION_LABEL,
-  MATCH_RESULT_LABEL, fileToBase64, invoiceApi, invoiceKeys, invoiceLabel, needsDecision, useInbox, useInboxItem, useInvoice, useInvoices,
+  BLOCK_REASON_LABEL, INBOX_STATUS_LABEL, INBOX_STATUS_PILL, INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, INVOICE_STATUS_PILL, InvoiceStatus, LINE_KIND_LABEL, MATCH_DECISION_LABEL,
+  MATCH_RESULT_LABEL, SERVICE_LINE_KINDS, fileToBase64, invoiceApi, invoiceKeys, invoiceLabel, needsDecision, useInbox, useInboxItem, useInvoice, useInvoices,
 } from './invoicesApi';
 import { LoadError } from '../components/LoadError';
 
@@ -322,7 +322,8 @@ export function InvoicePage() {
             <tr>
               <th scope="col">#</th><th scope="col">{t('purch.receipt.col.item')}</th><th scope="col" className="num">{t('purch.invoice.col.qty')}</th>
               <th scope="col" className="num">{t('purch.invoice.col.price')}</th><th scope="col" className="num">{t('purch.invoice.col.net')}</th>
-              <th scope="col">{t('purch.invoice.col.vatType')}</th><th scope="col">{t('purch.invoice.col.source')}</th><th scope="col">{t('purch.invoice.col.match')}</th>
+              <th scope="col">{t('purch.invoice.col.kind')}</th><th scope="col">{t('purch.invoice.col.vatType')}</th><th scope="col">{t('purch.invoice.col.source')}</th>
+              <th scope="col">{t('purch.invoice.col.match')}</th>
             </tr>
           </thead>
           <tbody>
@@ -335,6 +336,14 @@ export function InvoicePage() {
                   <td className="num">{qtyText(l.qty)} {l.uomCode}</td>
                   <td className="num">{priceText(l.unitPrice)}</td>
                   <td className="num">{moneyText(l.netAmount)}</td>
+                  <td>
+                    {draft && can('Purch.Invoice.Edit') && (SERVICE_LINE_KINDS as readonly number[]).includes(l.lineKind) ? (
+                      <select className="cell-input" aria-label={t('purch.invoice.col.kindOf', { n: String(l.lineNumber) })} value={l.lineKind} disabled={busy}
+                        onChange={(e) => void run(() => invoiceApi.setLineKind(h.id, l.id, Number(e.target.value)), t('purch.invoice.kindSaved'))}>
+                        {SERVICE_LINE_KINDS.map((k) => <option key={k} value={k}>{t(LINE_KIND_LABEL[k] ?? 'purch.invoice.lineKind.2')}</option>)}
+                      </select>
+                    ) : t(LINE_KIND_LABEL[l.lineKind] ?? 'purch.invoice.lineKind.1')}
+                  </td>
                   <td>{l.vatOperationType}</td>
                   <td>{l.sourceNumber ?? '—'}</td>
                   <td>

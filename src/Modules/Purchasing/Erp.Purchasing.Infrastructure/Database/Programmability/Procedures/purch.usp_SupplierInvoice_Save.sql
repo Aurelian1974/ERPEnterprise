@@ -77,7 +77,7 @@ BEGIN
         THROW 53016, N'Factura are cel puțin o linie.', 1;
     IF EXISTS (SELECT 1 FROM #Lines WHERE ItemVariantId IS NULL OR NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v WHERE v.Id = #Lines.ItemVariantId))
         THROW 53404, N'Fiecare linie a facturii are o variantă de articol.', 1;
-    IF EXISTS (SELECT 1 FROM #Lines WHERE LineKind NOT BETWEEN 1 AND 5 OR UomFactor <= 0 OR UnitPrice < 0 OR DiscountPct NOT BETWEEN 0 AND 100
+    IF EXISTS (SELECT 1 FROM #Lines WHERE LineKind NOT BETWEEN 1 AND 6 OR UomFactor <= 0 OR UnitPrice < 0 OR DiscountPct NOT BETWEEN 0 AND 100
                OR DeductiblePct NOT BETWEEN 0 AND 100 OR (Qty = 0 AND NetAmount = 0))
         THROW 53016, N'O linie a facturii are felul, prețul, reducerea sau procentul deductibil în afara limitelor.', 1;
     IF EXISTS (SELECT 1 FROM #Lines AS l WHERE NOT EXISTS (SELECT 1 FROM core.VatRate AS r WHERE r.Id = l.VatRateId))

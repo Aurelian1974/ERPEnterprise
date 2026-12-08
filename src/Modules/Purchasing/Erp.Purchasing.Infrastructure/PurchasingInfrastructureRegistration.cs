@@ -226,5 +226,6 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53653] = (ErpErrorKind.Conflict, ImportErrorCodes.LineAlreadyDeclared),
         [53655] = (ErpErrorKind.Conflict, ImportErrorCodes.LandedCostConsumed),
         [53660] = (ErpErrorKind.Conflict, Application.Invoices.InvoiceTradeErrorCodes.ViesInvalid),
+        [53667] = (ErpErrorKind.Conflict, ImportErrorCodes.LineKindInvalid),
     };
 }

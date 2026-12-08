@@ -313,6 +313,12 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         // Achiziția intracomunitară (A6 4.1): taxarea inversă cu un cod de TVA invalid în VIES cere motivul aprobat (53660).
         await trade.CheckBeforeValidationAsync(h.Id, warnings, cancellationToken).ConfigureAwait(false);
 
+        // Taxele vamale refacturate (A6 4.3) nu au TVA: o cotă schimbată după marcare oprește validarea (53667).
+        if (invoice.Lines.Any(l => l.LineKind == InvoiceLineKind.CustomsReinvoice && l.VatAmountRon != 0m))
+        {
+            throw InvoiceErrors.Conflict(ImportErrorCodes.LineKindInvalid, "Taxele vamale refacturate nu au TVA: alegeți cota de 0% pe linia refacturată.");
+        }
+
         // e-Factura (A5 3.5, 9): furnizorul român plătitor de TVA trimite factura prin SPV; fără ea, avertizare sau blocare după DomesticEInvoiceRequired (53410).
         if (string.Equals(partner.CountryCode, "RO", StringComparison.Ordinal) && partner.VatPayer && h.EInvoiceStatus == 5 && settings.DomesticEInvoiceRequired > 0)
         {
@@ -466,6 +472,11 @@ public static class SupplierInvoiceRules
                 {
                     components.Add(Component("Vat", line.VatAmount, line.VatAmountRon));
                 }
+            }
+            else if (line.LineKind == InvoiceLineKind.CustomsReinvoice)
+            {
+                // Taxele vamale refacturate de comisionar (A6 4.3, decizia 6): datoria față de vamă trece la comisionar, „446 = 401”; fără TVA și fără cost nou.
+                components.Add(Component("CustomsReinvoiced", line.NetAmount, line.NetAmountRon));
             }
             else if (line.LineKind == InvoiceLineKind.LandedCost)
             {

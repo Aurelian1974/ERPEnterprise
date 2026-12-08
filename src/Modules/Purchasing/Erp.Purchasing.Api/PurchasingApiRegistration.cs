@@ -328,6 +328,10 @@ public static class PurchasingApiRegistration
                 sender.Send(body with { InvoiceId = id, MatchId = matchId }, ct))
             .WithName("DecideInvoiceDifference").Produces<InvoiceMatchStatus>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/{id:long}/lines/{lineId:long}/kind", (long id, long lineId, SetSupplierInvoiceLineKind body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InvoiceId = id, LineId = lineId }, ct))
+            .WithName("SetSupplierInvoiceLineKind").Produces<InvoiceLineKind>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/invoices/{id:long}/payment-block", (long id, SetSupplierInvoicePaymentBlock body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("SetSupplierInvoicePaymentBlock").Produces<byte?>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)

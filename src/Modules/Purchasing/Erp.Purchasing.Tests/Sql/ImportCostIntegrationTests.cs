@@ -77,7 +77,8 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
         var saved = await Send(new SaveSupplierInvoice(null, null, supplier, "RON",
             new InvoiceHeaderInput(Unique("TL "), InvoiceDate, null, null, 4, null, null, null, null, null, null),
             [new SupplierInvoiceLineInput(null, service, uom, 1m, amount, null, null, null, null, null, null, null)], null, null));
-        await Execute("UPDATE purch.SupplierInvoiceLine SET LineKind = 3 WHERE InvoiceId = @Id", new { saved.Id });
+        var line = Assert.Single((await Send(new GetSupplierInvoice(saved.Id))).Lines);
+        Assert.Equal(InvoiceLineKind.LandedCost, await Send(new SetSupplierInvoiceLineKind(saved.Id, line.Id, InvoiceLineKind.LandedCost)));
         await Send(new ValidateSupplierInvoice(saved.Id));
         return await Send(new GetSupplierInvoice(saved.Id));
     }
@@ -85,6 +86,50 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
     private async Task<T> Payload<T>(string eventType, string idField, long id) =>
         JsonSerializer.Deserialize<T>(await Query<string>($"SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.{eventType}' AND Payload LIKE @id ORDER BY Id DESC",
             new { id = $"%\"{idField}\":{id},%" }), Json)!;
+
+    [Fact]
+    public async Task Customs_duties_reinvoiced_by_the_broker_move_the_debt_from_customs_to_the_broker_without_vat()
+    {
+        await NoApproval();
+        var broker = await NewSupplier();
+        var (fee, uom) = await NewStockItem();
+        await Execute("UPDATE i SET IsStockable = 0, ItemType = 6 FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @fee", new { fee });
+        var zero = await Query<int>("SELECT TOP (1) Id FROM core.VatRate WHERE [Percent] = 0 AND ValidFrom <= @InvoiceDate ORDER BY ValidFrom DESC",
+            new { InvoiceDate = InvoiceDate.ToDateTime(TimeOnly.MinValue) });
+        var standard = await Query<int>("SELECT TOP (1) Id FROM core.VatRate WHERE [Percent] > 0 AND ValidFrom <= @InvoiceDate ORDER BY [Percent] DESC, ValidFrom DESC",
+            new { InvoiceDate = InvoiceDate.ToDateTime(TimeOnly.MinValue) });
+        var header = new InvoiceHeaderInput(Unique("VE-"), InvoiceDate, null, null, 4, null, null, null, null, null, null);
+        var saved = await Send(new SaveSupplierInvoice(null, null, broker, "RON", header, [
+            new SupplierInvoiceLineInput(null, fee, uom, 1m, 2890.74m, null, zero, null, null, null, null, null),
+            new SupplierInvoiceLineInput(null, fee, uom, 1m, 650m, null, standard, null, null, null, null, null)], null, null));
+        var lines = (await Send(new GetSupplierInvoice(saved.Id))).Lines.OrderBy(l => l.LineNumber).ToList();
+        var taxes = lines[0];
+        var commission = lines[1];
+
+        // Linia cu TVA nu se poate marca refacturată, marfa nu se schimbă, iar cea fără TVA devine „taxe vamale refacturate”.
+        Assert.Equal(ImportErrorCodes.LineKindInvalid, (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new SetSupplierInvoiceLineKind(saved.Id, commission.Id, InvoiceLineKind.CustomsReinvoice)))).Code);
+        Assert.Equal(ImportErrorCodes.LineKindInvalid, (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new SetSupplierInvoiceLineKind(saved.Id, taxes.Id, InvoiceLineKind.Goods)))).Code);
+        await Send(new SetSupplierInvoiceLineKind(saved.Id, taxes.Id, InvoiceLineKind.CustomsReinvoice));
+        Assert.Equal(InvoiceLineKind.CustomsReinvoice, (await Send(new GetSupplierInvoice(saved.Id))).Lines.Single(l => l.Id == taxes.Id).LineKind);
+
+        // Contarea: 446 = 401 pentru taxe (componenta CustomsReinvoiced, fără TVA), comisionul rămâne serviciu cu TVA.
+        await Send(new ValidateSupplierInvoice(saved.Id));
+        var evt = await Payload<FacturaFurnizorValidata>("FacturaFurnizorValidata", "invoiceId", saved.Id);
+        var reinvoiced = evt.Accounting!.Components.Single(c => c.Component == "CustomsReinvoiced");
+        Assert.Equal((2890.74m, taxes.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)), (reinvoiced.AmountRon, reinvoiced.SourceLineRef));
+        Assert.DoesNotContain(evt.Accounting.Components, c => c.Component == "Vat" && c.SourceLineRef == reinvoiced.SourceLineRef);
+        Assert.Equal(3, await Query<int>("""
+            SELECT COUNT(*) FROM fin.PostingModelLine AS l JOIN fin.PostingModelVariant AS v ON v.Id = l.VariantId JOIN fin.PostingModel AS m ON m.Id = v.ModelId
+            JOIN fin.GlAccount AS a ON a.Id = l.DefaultAccountId
+            WHERE m.EventType = 'FacturaFurnizorValidata' AND l.Component = 'CustomsReinvoiced' AND l.Side = 1 AND l.AccountKey = 'CustomsDuty' AND a.Code = N'446'
+            """));
+
+        // Pe factura validată felul liniei nu se mai schimbă.
+        Assert.Equal("PURCH_INVOICE_NOT_EDITABLE", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new SetSupplierInvoiceLineKind(saved.Id, taxes.Id, InvoiceLineKind.Service)))).Code);
+    }
 
     [Fact]
     [Trait("Criteriu", "02.04-A6-A12")]

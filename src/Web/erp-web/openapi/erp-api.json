@@ -55340,6 +55340,86 @@
         }
       }
     },
+    "/api/purchasing/invoices/{id}/lines/{lineId}/kind": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SetSupplierInvoiceLineKind",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSupplierInvoiceLineKind"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceLineKind"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/invoices/{id}/payment-block": {
       "post": {
         "tags": [
@@ -151263,6 +151343,27 @@
                 "$ref": "#/components/schemas/StockKeepingLevel"
               }
             ]
+          }
+        }
+      },
+      "SetSupplierInvoiceLineKind": {
+        "required": [
+          "invoiceId",
+          "lineId",
+          "lineKind"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineKind": {
+            "$ref": "#/components/schemas/InvoiceLineKind"
           }
         }
       },

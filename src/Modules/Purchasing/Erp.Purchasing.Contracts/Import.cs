@@ -94,4 +94,5 @@ public static class ImportErrorCodes
     public const string ItemCnMissing = "PURCH_ITEM_CN_MISSING";
     public const string ProofOfOriginMissing = "PURCH_CUSTOMS_PROOF_OF_ORIGIN_MISSING";
     public const string CountryMissing = "PURCH_CUSTOMS_COUNTRY_MISSING";
+    public const string LineKindInvalid = "PURCH_INVOICE_LINE_KIND_INVALID";
 }

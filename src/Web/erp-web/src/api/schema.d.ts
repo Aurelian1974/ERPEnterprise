@@ -10613,6 +10613,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/invoices/{id}/lines/{lineId}/kind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetSupplierInvoiceLineKind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/invoices/{id}/payment-block": {
         parameters: {
             query?: never;
@@ -35380,6 +35396,13 @@ export interface components {
             /** Format: int32 */
             locationId: null | number;
             level: null | components["schemas"]["StockKeepingLevel"];
+        };
+        SetSupplierInvoiceLineKind: {
+            /** Format: int64 */
+            invoiceId: number;
+            /** Format: int64 */
+            lineId: number;
+            lineKind: components["schemas"]["InvoiceLineKind"];
         };
         SetSupplierInvoicePaymentBlock: {
             /** Format: int64 */
@@ -80495,6 +80518,60 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetSupplierInvoiceLineKind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                lineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSupplierInvoiceLineKind"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceLineKind"];
                 };
             };
             /** @description Forbidden */

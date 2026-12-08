@@ -18,6 +18,13 @@ export const INVOICE_STATUS_LABEL: Record<number, TextKey> = {
 };
 export const INVOICE_STATUS_PILL: Record<number, string> = { 1: 'pill warn', 2: 'pill info', 3: 'pill ok', 4: 'pill off', 9: 'pill bad' };
 /** Felul documentului: factură, avans, notă de credit. */
+/** Felul liniei (A5 regula 3, A6 4.3); doar liniile de serviciu (2, 3, 6) își schimbă felul în ciornă. */
+export const LINE_KIND_LABEL: Record<number, TextKey> = {
+  1: 'purch.invoice.lineKind.1', 2: 'purch.invoice.lineKind.2', 3: 'purch.invoice.lineKind.3', 4: 'purch.invoice.lineKind.4', 5: 'purch.invoice.lineKind.5',
+  6: 'purch.invoice.lineKind.6',
+};
+export const SERVICE_LINE_KINDS = [2, 3, 6] as const;
+
 export const INVOICE_KIND_LABEL: Record<number, TextKey> = { 1: 'purch.invoice.kind.1', 2: 'purch.invoice.kind.2', 3: 'purch.invoice.kind.3' };
 /** Motivul blocării la plată (A5 3.2). */
 export const BLOCK_REASON_LABEL: Record<number, TextKey> = {
@@ -104,6 +111,11 @@ export const invoiceApi = {
   },
   async ignoreInbox(id: number, reason: string, reject: boolean) {
     return unwrap(await api.POST('/api/purchasing/inbox/{id}/ignore', { params: { path: { id } }, body: { id, reason: reason.trim(), reject } }));
+  },
+  async setLineKind(invoiceId: number, lineId: number, lineKind: number) {
+    return unwrap(await api.POST('/api/purchasing/invoices/{id}/lines/{lineId}/kind', {
+      params: { path: { id: invoiceId, lineId } }, body: { invoiceId, lineId, lineKind },
+    }));
   },
   async validate(id: number) {
     return unwrap(await api.POST('/api/purchasing/invoices/{id}/validate', { params: { path: { id } } }));

@@ -32,6 +32,9 @@ public enum InvoiceLineKind : byte
     LandedCost = 3,
     AdvanceSettlement = 4,
     Deposit = 5,
+
+    /// <summary>Taxele vamale refacturate de comisionar (A6 4.3, decizia 6): fără TVA, „446 = 401”, nu intră în costul mărfii.</summary>
+    CustomsReinvoice = 6,
 }
 
 public sealed record SupplierInvoiceRow(long Id, SupplierInvoiceKind DocKind, string? Number, string SupplierDocNo, int PartnerId, string PartnerName, DateOnly DocumentDate,
@@ -138,6 +141,9 @@ public interface ISupplierInvoiceStore
         CancellationToken ct);
 
     Task SetPaymentBlockAsync(int companyId, long invoiceId, byte? reason, CancellationToken ct);
+
+    /// <summary>Felul unei linii de serviciu pe factura în ciornă (A5 regula 3, A6 4.3); procedura verifică starea, felurile permise, TVA-ul și consumul.</summary>
+    Task SetLineKindAsync(int companyId, long invoiceId, long lineId, InvoiceLineKind kind, int userId, CancellationToken ct);
 
     /// <summary>Avansurile validate ale comenzilor din spatele facturii, încă neregularizate (A5 4.9), cu restul fără TVA (fără această factură).</summary>
     Task<IReadOnlyList<OpenAdvance>> GetOpenAdvancesAsync(int companyId, long invoiceId, CancellationToken ct);
@@ -247,6 +253,15 @@ public sealed record SubmitSupplierInvoice(long Id) : ICommand<byte>;
 [RequiresPermission(PurchasingPermissions.InvoiceDecideDifferences)]
 [Audited("Purch.SupplierInvoice.PaymentBlock")]
 public sealed record SetSupplierInvoicePaymentBlock(long Id, bool Blocked) : ICommand<byte?>;
+
+/// <summary>
+/// Felul liniei de serviciu pe factura în ciornă (A5 regula 3, A6 4.3): serviciu, cost de achiziție (repartizat pe NIR-uri, „408 = 401”) sau taxe vamale
+/// refacturate de comisionar („446 = 401”, fără TVA). Refuzat pe marfă, avans sau garanție, pe un cost deja repartizat și pe o linie refacturată cu TVA (53667).
+/// </summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.InvoiceEdit)]
+[Audited("Purch.SupplierInvoice.LineKind")]
+public sealed record SetSupplierInvoiceLineKind(long InvoiceId, long LineId, InvoiceLineKind LineKind) : ICommand<InvoiceLineKind>;
 
 /// <summary>Retrage factura din aprobare (doar cel care a trimis-o), înapoi în ciornă.</summary>
 [Module(PurchasingModule.Code)]

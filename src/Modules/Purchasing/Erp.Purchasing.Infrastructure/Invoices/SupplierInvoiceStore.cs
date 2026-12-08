@@ -144,6 +144,10 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
     public Task SetPaymentBlockAsync(int companyId, long invoiceId, byte? reason, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoice_SetBlock", new { CompanyId = companyId, InvoiceId = invoiceId, Reason = reason }, ct));
 
+    public Task SetLineKindAsync(int companyId, long invoiceId, long lineId, InvoiceLineKind kind, int userId, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoiceLine_SetKind",
+            new { CompanyId = companyId, InvoiceId = invoiceId, LineId = lineId, LineKind = (byte)kind, UserId = userId }, ct));
+
     public Task<byte> ApprovalAsync(int companyId, long invoiceId, byte action, byte? decision, string? comment, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte>(Command("purch.usp_SupplierInvoice_Approval", new
         {

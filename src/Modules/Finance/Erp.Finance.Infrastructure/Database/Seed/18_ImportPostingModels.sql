@@ -54,3 +54,14 @@ JOIN fin.PostingModel AS pm ON pm.EventType IN ('ReceptieNIRValidata', 'Receptie
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = x.Component);
+
+-- Taxele vamale refacturate de comisionar pe factura lui (A6 4.3, decizia 6; felul de linie 6): componenta CustomsReinvoiced pe debit 446 (cheia CustomsDuty),
+-- iar 401 il da componenta Total; datoria fata de vama trece la comisionar, fara TVA si fara cost nou. Adaugata variantelor facturii doar daca lipseste.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id) + 1, 'CustomsReinvoiced', NULL, 1, 'CustomsDuty', a.Id, 0,
+       N'{DocumentNumber} taxe vamale refacturate'
+FROM fin.PostingModel AS pm
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority IN (10, 20, 90)
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = N'446'
+WHERE pm.EventType = 'FacturaFurnizorValidata'
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'CustomsReinvoiced');

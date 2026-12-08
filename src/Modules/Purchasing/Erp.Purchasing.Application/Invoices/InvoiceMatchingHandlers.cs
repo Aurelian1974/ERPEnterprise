@@ -312,6 +312,16 @@ internal static class PaymentBlocks
     }
 }
 
+internal sealed class SetSupplierInvoiceLineKindHandler(ISupplierInvoiceStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<SetSupplierInvoiceLineKind, InvoiceLineKind>
+{
+    public async Task<InvoiceLineKind> Handle(SetSupplierInvoiceLineKind request, CancellationToken cancellationToken)
+    {
+        await store.SetLineKindAsync(context.CompanyId, request.InvoiceId, request.LineId, request.LineKind, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Purch.SupplierInvoice", request.InvoiceId, new { request.LineId, request.LineKind });
+        return request.LineKind;
+    }
+}
+
 internal sealed class SetSupplierInvoicePaymentBlockHandler(ISupplierInvoiceStore store, IPurchaseSettingsProvider settings, IOutbox outbox, ICurrentContext context,
     IAuditScope audit) : ICommandHandler<SetSupplierInvoicePaymentBlock, byte?>
 {
