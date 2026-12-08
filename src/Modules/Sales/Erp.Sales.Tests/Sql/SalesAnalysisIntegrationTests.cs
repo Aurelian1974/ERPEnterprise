@@ -300,6 +300,11 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         Assert.DoesNotContain("600,00", csv, StringComparison.Ordinal);
         var dashboard = await Send(new GetSalesDashboard(), ownUser);
         Assert.Equal((1000m, null), (dashboard.MonthNetRon, dashboard.MonthMarginRon));
+        // Tabloul de bord (macheta v7-01): agentul fata de tinta lunii si clientul din top cu clasa ABC pe 12 luni si fara vanzare anul trecut.
+        var agentRow = Assert.Single(dashboard.Agents);
+        Assert.Equal((own, 1000m, (decimal?)null, (decimal?)null), (agentRow.AgentId, agentRow.NetAmountRon, agentRow.TargetValue, agentRow.AchievementPct));
+        var topRow = Assert.Single(dashboard.TopCustomers);
+        Assert.Equal((mine.Header.PartnerId, "A", 0m, (decimal?)null), (topRow.PartnerId, topRow.Class, topRow.PrevYearNetRon, topRow.ChangePct));
         Permissions.Add(SalesPermissions.ReportViewMargin);
 
         // Reatribuirea cere motiv (52802) si dreptul Sales.Fact.Reassign; cea facuta apare in jurnalul de exceptii.
@@ -413,6 +418,11 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
 
         var report = await Send(new GetServiceLevel(yesterday, Today.AddDays(30)));
         Assert.True(report.Lines >= 2);
+        // Pe client (macheta v7-05): livrata integral, dar tarziu, nu e OTIF; umplerea liniei inchise cu rest e 60 %.
+        var partners = await QueryList<int>("SELECT PartnerId FROM sales.SalesOrder WHERE Id IN (@A, @B) ORDER BY CASE WHEN Id = @A THEN 0 ELSE 1 END",
+            new { A = late.OrderId, B = partial.OrderId });
+        Assert.Equal((1, (decimal?)0m, (decimal?)100m), report.Customers.Where(c => c.PartnerId == partners[0]).Select(c => (c.Lines, c.OtifPct, c.FillRatePct)).Single());
+        Assert.Equal((decimal?)60m, report.Customers.Single(c => c.PartnerId == partners[1]).FillRatePct);
         var rows = await QueryList<(long OrderLineId, bool IsOnTime, bool IsComplete, decimal LostQty, decimal LostAmountRon, int? LostReasonId)>(
             "SELECT OrderLineId, IsOnTime, IsComplete, LostQty, LostAmountRon, LostReasonId FROM sales.OrderLineService WHERE OrderLineId IN (@A, @B)",
             new { A = late.OrderLineId, B = partial.OrderLineId });

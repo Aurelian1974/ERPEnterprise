@@ -9,7 +9,7 @@ import { t, type TextKey } from '../i18n';
 import {
   EXCEPTION_CODES, MARGIN_GROUPS, SALES_DOC_TYPES, StatementStatus, TARGET_DIMENSIONS, TARGET_MEASURES, achievementPill, achievementWidth, analysisApi, changePct,
   marginExportUrl, monthRange, monthText, orderTrace, previousMonth, useCommissionStatement, useCommissionStatements, useSalesDashboard, useSalesExceptions,
-  useFindSalesDocument, useSalesLotTrace, useSalesMargin, useSalesTargets, useSalesTrace, useServiceLevel, type SalesTargetRow, type TargetImportResult,
+  useFindSalesDocument, useSalesLotTrace, useSalesMargin, useSalesTargets, useSalesTrace, useServiceLevel, type SalesMarginRowDto, type SalesTargetRow, type TargetImportResult,
 } from './analysisApi';
 import { downloadFile } from '../api/download';
 import { fileToBase64 } from '../purchasing/pricesApi';
@@ -90,12 +90,15 @@ export function SalesDashboardPage() {
               <h2>{t('sales.an.dash.top')}</h2>
               {d.topCustomers.length === 0 ? <p className="muted">{t('sales.an.empty')}</p> : (
                 <table className="simple">
-                  <thead><tr><th scope="col">{t('sales.an.col.customer')}</th><th scope="col" className="num">{t('sales.an.col.net')}</th>
-                    {d.showsMargin && <th scope="col" className="num">{t('sales.an.col.margin')}</th>}</tr></thead>
+                  <thead><tr><th scope="col">{t('sales.an.col.customer')}</th><th scope="col">{t('sales.an.dash.abc')}</th>
+                    <th scope="col" className="num">{t('sales.an.col.net')}</th>
+                    {d.showsMargin && <th scope="col" className="num">{t('sales.an.col.margin')}</th>}
+                    <th scope="col" className="num" title={t('sales.an.dash.yearHelp')}>{t('sales.an.dash.year')}</th></tr></thead>
                   <tbody>
                     {d.topCustomers.map((c) => (
-                      <tr key={c.partnerId}><td>{c.partnerName}</td><td className="num">{moneyText(c.netAmountRon)}</td>
-                        {d.showsMargin && <td className="num">{moneyText(c.marginRon)}</td>}</tr>
+                      <tr key={c.partnerId}><td>{c.partnerName}</td><td><span className="pill">{c.class}</span></td><td className="num">{moneyText(c.netAmountRon)}</td>
+                        {d.showsMargin && <td className="num">{moneyText(c.marginRon)}</td>}
+                        <td className="num">{c.changePct == null ? '—' : `${c.changePct > 0 ? '+' : ''}${pct(c.changePct)}`}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -103,6 +106,22 @@ export function SalesDashboardPage() {
               <p className="muted small"><Link to="/vanzari/rapoarte/marja">{t('sales.an.dash.toMargin')}</Link> · <Link to="/vanzari/tinte">{t('menu.salesTargets')}</Link></p>
             </section>
           </div>
+          <section className="card" aria-label={t('sales.an.dash.agents')}>
+            <h2>{t('sales.an.dash.agents')}</h2>
+            {d.agents.length === 0 ? <p className="muted">{t('sales.an.empty')}</p> : (
+              <table className="simple">
+                <thead><tr><th scope="col">{t('sales.an.group.1')}</th><th scope="col" className="num">{t('sales.an.col.net')}</th>
+                  <th scope="col" className="num">{t('sales.an.col.target')}</th><th scope="col" className="num">{t('sales.an.col.achievement')}</th></tr></thead>
+                <tbody>
+                  {d.agents.map((a) => (
+                    <tr key={a.agentId}><td>{a.agentName}</td><td className="num">{moneyText(a.netAmountRon)}</td>
+                      <td className="num">{a.targetValue == null ? '—' : moneyText(a.targetValue)}</td>
+                      <td className="num">{a.achievementPct == null ? '—' : <span className={a.achievementPct >= 100 ? 'pill ok' : 'pill warn'}>{pct(a.achievementPct)}</span>}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
         </>
       )}
     </div>
@@ -157,14 +176,15 @@ export function SalesMarginPage() {
           <table className="simple">
             <thead><tr><th scope="col">{t(`sales.an.group.${r.groupBy}` as TextKey)}</th><th scope="col" className="num">{t('sales.an.col.qty')}</th>
               <th scope="col" className="num">{t('sales.an.col.net')}</th>
-              {r.showsMargin && <><th scope="col" className="num">{t('sales.an.col.cost')}</th><th scope="col" className="num">{t('sales.an.col.margin')}</th>
-                <th scope="col" className="num">{t('sales.an.col.marginPct')}</th></>}
+              {r.showsMargin && <><th scope="col" className="num">{t('sales.an.col.initialCost')}</th><th scope="col" className="num">{t('sales.an.col.initialMargin')}</th>
+                <th scope="col" className="num">{t('sales.an.col.costCorrection')}</th><th scope="col" className="num">{t('sales.an.col.cost')}</th>
+                <th scope="col" className="num">{t('sales.an.col.margin')}</th><th scope="col" className="num">{t('sales.an.col.marginPct')}</th></>}
               <th scope="col" className="num">{t('sales.an.col.collected')}</th><th scope="col">{t('sales.an.col.final')}</th></tr></thead>
             <tbody>
               {r.rows.map((row) => (
                 <tr key={row.keyId ?? 0}><td>{row.name ?? t('sales.an.unassigned')}</td><td className="num">{numberText(row.qtyBase)}</td>
                   <td className="num">{moneyText(row.netAmountRon)}</td>
-                  {r.showsMargin && <><td className="num">{moneyText(row.costAmountRon)}</td><td className="num">{moneyText(row.marginRon)}</td>
+                  {r.showsMargin && <><InitialCost row={row} /><td className="num">{moneyText(row.costAmountRon)}</td><td className="num">{moneyText(row.marginRon)}</td>
                     <td className="num">{pct(row.marginPct)}</td></>}
                   <td className="num">{moneyText(row.collectedAmountRon)}</td>
                   <td><span className={row.finalRows === row.rowsCount ? 'pill ok' : 'pill warn'}>
@@ -172,7 +192,7 @@ export function SalesMarginPage() {
               ))}
             </tbody>
             <tfoot><tr><th scope="row">{t('sales.an.total')}</th><td className="num">{numberText(r.total.qtyBase)}</td><td className="num">{moneyText(r.total.netAmountRon)}</td>
-              {r.showsMargin && <><td className="num">{moneyText(r.total.costAmountRon)}</td><td className="num">{moneyText(r.total.marginRon)}</td>
+              {r.showsMargin && <><InitialCost row={r.total} /><td className="num">{moneyText(r.total.costAmountRon)}</td><td className="num">{moneyText(r.total.marginRon)}</td>
                 <td className="num">{pct(r.total.marginPct)}</td></>}
               <td className="num">{moneyText(r.total.collectedAmountRon)}</td><td /></tr></tfoot>
           </table>
@@ -184,6 +204,18 @@ export function SalesMarginPage() {
         <p className="muted small">{t('sales.an.margin.help')}</p>
       </section>
     </div>
+  );
+}
+
+/** Costul de la validare (provizoriu), marja lui și corecția venită din Stocuri până azi (macheta v7-02); doar cu dreptul de marjă. */
+function InitialCost({ row }: { readonly row: SalesMarginRowDto }) {
+  const initial = row.provisionalCostRon ?? 0;
+  const correction = (row.costAmountRon ?? 0) - initial;
+  return (
+    <>
+      <td className="num">{moneyText(initial)}</td><td className="num">{moneyText(row.netAmountRon - initial)}</td>
+      <td className="num">{correction === 0 ? '—' : moneyText(correction)}</td>
+    </>
   );
 }
 
@@ -396,6 +428,8 @@ function StatementCard({ id, canApprove, busy, run }: {
   readonly id: number; readonly canApprove: boolean; readonly busy: boolean; readonly run: ReturnType<typeof useRunner>['run'];
 }) {
   const detail = useCommissionStatement(id);
+  const user = useCurrentUser();
+  const showsMargin = user.data?.permissions.includes('Sales.Report.ViewMargin') ?? false;
   if (detail.data === undefined) return failed(detail);
   const s = detail.data.statement;
   return (
@@ -413,12 +447,14 @@ function StatementCard({ id, canApprove, busy, run }: {
       </div>
       <table className="simple">
         <thead><tr><th scope="col">{t('sales.an.col.invoice')}</th><th scope="col">{t('sales.an.col.customer')}</th><th scope="col" className="num">{t('sales.an.col.net')}</th>
+          {showsMargin && <th scope="col" className="num">{t('sales.an.cms.invoiceMargin')}</th>}
           <th scope="col" className="num">{t('sales.an.col.collected')}</th><th scope="col" className="num">{t('sales.an.col.base')}</th>
           <th scope="col" className="num">{t('sales.an.cms.commission')}</th></tr></thead>
         <tbody>
           {detail.data.lines.map((l) => (
             <tr key={l.id}><td><Link to={`/vanzari/facturi/${l.invoiceId}`}>{l.invoiceNumber ?? `#${l.invoiceId}`}</Link><div className="muted small">{dateText(l.docDate)}</div></td>
-              <td>{l.partnerName}</td><td className="num">{moneyText(l.netAmountRon)}</td><td className="num">{moneyText(l.collectedRon)}</td>
+              <td>{l.partnerName}</td><td className="num">{moneyText(l.netAmountRon)}</td>
+              {showsMargin && <td className="num">{moneyText(l.marginAmountRon)}</td>}<td className="num">{moneyText(l.collectedRon)}</td>
               <td className="num">{moneyText(l.baseAmountRon)}</td><td className="num">{moneyText(l.commissionRon)}</td></tr>
           ))}
         </tbody>
@@ -461,6 +497,19 @@ export function ServiceLevelPage() {
               <Kpi label="sales.an.svc.fillRate" value={pct(r.fillRatePct)} />
               <Kpi label="sales.an.svc.lost" value={moneyText(r.lostAmountRon)} />
             </div>
+            <h2>{t('sales.an.svc.byCustomer')}</h2>
+            {r.customers.length === 0 ? <p className="muted">{t('sales.an.empty')}</p> : (
+              <table className="simple">
+                <thead><tr><th scope="col">{t('sales.an.col.customer')}</th><th scope="col" className="num">{t('sales.an.col.lines')}</th>
+                  <th scope="col" className="num">{t('sales.an.svc.otifShort')}</th><th scope="col" className="num">{t('sales.an.svc.fillShort')}</th></tr></thead>
+                <tbody>
+                  {r.customers.map((c) => (
+                    <tr key={c.partnerId}><td>{c.partnerName}</td><td className="num">{c.lines}</td>
+                      <td className="num">{pct(c.otifPct)}</td><td className="num">{pct(c.fillRatePct)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
             <h2>{t('sales.an.svc.lostTitle')}</h2>
             {r.lost.length === 0 ? <p className="muted">{t('sales.an.svc.noLost')}</p> : (
               <table className="simple">

@@ -19686,6 +19686,17 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        DashboardAgent: {
+            /** Format: int32 */
+            agentId: number;
+            agentName: string;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            targetValue: null | number;
+            /** Format: double */
+            achievementPct: null | number;
+        };
         DashboardAlert: {
             /** Format: uint8 */
             kind: number;
@@ -19708,6 +19719,11 @@ export interface components {
             netAmountRon: number;
             /** Format: double */
             marginRon: null | number;
+            /** Format: double */
+            prevYearNetRon: number;
+            /** Format: double */
+            changePct: null | number;
+            class: string;
         };
         DashboardKpis: {
             /** Format: double */
@@ -30249,6 +30265,7 @@ export interface components {
             achievementPct: null | number;
             months: components["schemas"]["DashboardMonth"][];
             topCustomers: components["schemas"]["DashboardCustomer"][];
+            agents: components["schemas"]["DashboardAgent"][];
         };
         SalesDeliveryNoteDetail: {
             header: components["schemas"]["SalesDeliveryNoteHeaderDto"];
@@ -34940,6 +34957,17 @@ export interface components {
             partnerId: null | number;
         };
         SerialStatus: number;
+        ServiceCustomerRow: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            lines: number;
+            /** Format: double */
+            otifPct: null | number;
+            /** Format: double */
+            fillRatePct: null | number;
+        };
         ServiceLevelReport: {
             /** Format: date */
             from: string;
@@ -34966,6 +34994,7 @@ export interface components {
             /** Format: double */
             lostAmountRon: number;
             lost: components["schemas"]["LostSaleRow"][];
+            customers: components["schemas"]["ServiceCustomerRow"][];
         };
         SetAccountTaxTreatment: {
             /** Format: int32 */

@@ -72,7 +72,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     public Task RefreshServiceAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("sales.usp_Service_Update", new { CompanyId = companyId, From = Date(from), To = Date(to) }, ct));
 
-    public async Task<(ServiceLevelData Summary, IReadOnlyList<LostSaleRow> Lost)> GetServiceLevelAsync(int companyId, DateOnly from, DateOnly to, AnalysisScope scope,
+    public async Task<(ServiceLevelData Summary, IReadOnlyList<LostSaleRow> Lost, IReadOnlyList<ServiceCustomerData> Customers)> GetServiceLevelAsync(int companyId, DateOnly from, DateOnly to, AnalysisScope scope,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
@@ -80,7 +80,8 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
             new { CompanyId = companyId, From = Date(from), To = Date(to), scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
         var summary = await grid.ReadSingleAsync<ServiceLevelData>().ConfigureAwait(false);
         var lost = (await grid.ReadAsync<LostSaleRow>().ConfigureAwait(false)).ToList();
-        return (summary, lost);
+        var customers = (await grid.ReadAsync<ServiceCustomerData>().ConfigureAwait(false)).ToList();
+        return (summary, lost, customers);
     }
 
     public async Task<DashboardSource> GetDashboardAsync(int companyId, DateOnly today, AnalysisScope scope, CancellationToken ct)
@@ -92,7 +93,9 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         var months = (await grid.ReadAsync<MonthRow>().ConfigureAwait(false)).Select(m => new DashboardMonthData(Day(m.PeriodMonth), m.NetAmountRon, m.CostAmountRon))
             .ToList();
         var top = (await grid.ReadAsync<DashboardCustomerData>().ConfigureAwait(false)).ToList();
-        return new DashboardSource(data, months, top);
+        var agents = (await grid.ReadAsync<DashboardAgentData>().ConfigureAwait(false)).ToList();
+        var year = (await grid.ReadAsync<CustomerSalesData>().ConfigureAwait(false)).ToList();
+        return new DashboardSource(data, months, top, agents, year);
     }
 
     public Task<int> FinalizeAsync(int companyId, int year, int month, CancellationToken ct) =>

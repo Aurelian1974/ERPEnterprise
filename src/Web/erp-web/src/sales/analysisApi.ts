@@ -3,6 +3,8 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 
+export type SalesMarginRowDto = components['schemas']['SalesMarginRow'];
+
 // Vanzari V7.1 (02.03): tabloul de bord, vanzari si marja, tintele, extrasele de comision, nivelul de servire, drumul documentului, jurnalul de exceptii
 // si setarile rapoartelor.
 

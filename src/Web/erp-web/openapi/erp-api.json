@@ -93700,6 +93700,43 @@
           }
         }
       },
+      "DashboardAgent": {
+        "required": [
+          "agentId",
+          "agentName",
+          "netAmountRon",
+          "targetValue",
+          "achievementPct"
+        ],
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agentName": {
+            "type": "string"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "targetValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "achievementPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "DashboardAlert": {
         "required": [
           "kind",
@@ -93763,7 +93800,10 @@
           "partnerId",
           "partnerName",
           "netAmountRon",
-          "marginRon"
+          "marginRon",
+          "prevYearNetRon",
+          "changePct",
+          "class"
         ],
         "type": "object",
         "properties": {
@@ -93784,6 +93824,20 @@
               "number"
             ],
             "format": "double"
+          },
+          "prevYearNetRon": {
+            "type": "number",
+            "format": "double"
+          },
+          "changePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "class": {
+            "type": "string"
           }
         }
       },
@@ -131855,7 +131909,8 @@
           "targetValue",
           "achievementPct",
           "months",
-          "topCustomers"
+          "topCustomers",
+          "agents"
         ],
         "type": "object",
         "properties": {
@@ -131935,6 +131990,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DashboardCustomer"
+            }
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardAgent"
             }
           }
         }
@@ -149778,6 +149839,43 @@
       "SerialStatus": {
         "type": "integer"
       },
+      "ServiceCustomerRow": {
+        "required": [
+          "partnerId",
+          "partnerName",
+          "lines",
+          "otifPct",
+          "fillRatePct"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "otifPct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "fillRatePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "ServiceLevelReport": {
         "required": [
           "from",
@@ -149792,7 +149890,8 @@
           "completePct",
           "fillRatePct",
           "lostAmountRon",
-          "lost"
+          "lost",
+          "customers"
         ],
         "type": "object",
         "properties": {
@@ -149860,6 +149959,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LostSaleRow"
+            }
+          },
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceCustomerRow"
             }
           }
         }

@@ -7,7 +7,7 @@ CREATE OR ALTER PROCEDURE sales.usp_Report_ServiceLevel
 AS
 BEGIN
     -- Nivelul de servire (02.03, V7 3.5, 4.3): totalurile perioadei (linii, la timp si complete, la timp, complete, promis = cerut, cantitati) si
-    -- vanzarile pierdute pe motiv si pe articol. @AgentId restrange la comenzile agentului, cu @Team si la ale echipei lui.
+    -- vanzarile pierdute pe motiv si pe articol, apoi clientii cu cele mai multe linii (OTIF si umplerea pe client, macheta v7-05). @AgentId restrange la comenzile agentului, cu @Team si la ale echipei lui.
     SET NOCOUNT ON;
 
     SELECT COUNT(*) AS Lines, ISNULL(SUM(CASE WHEN s.IsOnTime = 1 AND s.IsComplete = 1 THEN 1 ELSE 0 END), 0) AS Otif,
@@ -26,5 +26,13 @@ BEGIN
     WHERE s.CompanyId = @CompanyId AND s.PromisedDate BETWEEN @From AND @To AND s.LostQty > 0 AND (@AgentId IS NULL OR s.AgentId = @AgentId OR (@Team = 1 AND s.AgentId IN (SELECT ta.Id FROM sales.SalesAgent AS ta WHERE ta.ManagerAgentId = @AgentId)))
     GROUP BY s.LostReasonId, r.Code, r.Name, s.ItemVariantId, v.Code, v.Name
     ORDER BY SUM(s.LostAmountRon) DESC;
+
+    SELECT TOP (100) s.PartnerId, MAX(p.Name) AS PartnerName, COUNT(*) AS Lines, SUM(CASE WHEN s.IsOnTime = 1 AND s.IsComplete = 1 THEN 1 ELSE 0 END) AS Otif,
+           SUM(s.ConfirmedQty) AS ConfirmedQty, SUM(CASE WHEN s.DeliveredQty > s.ConfirmedQty THEN s.ConfirmedQty ELSE s.DeliveredQty END) AS DeliveredQty
+    FROM sales.OrderLineService AS s
+    JOIN core.Partner AS p ON p.Id = s.PartnerId
+    WHERE s.CompanyId = @CompanyId AND s.PromisedDate BETWEEN @From AND @To AND (@AgentId IS NULL OR s.AgentId = @AgentId OR (@Team = 1 AND s.AgentId IN (SELECT ta.Id FROM sales.SalesAgent AS ta WHERE ta.ManagerAgentId = @AgentId)))
+    GROUP BY s.PartnerId
+    ORDER BY COUNT(*) DESC, MAX(p.Name);
 END;
 GO

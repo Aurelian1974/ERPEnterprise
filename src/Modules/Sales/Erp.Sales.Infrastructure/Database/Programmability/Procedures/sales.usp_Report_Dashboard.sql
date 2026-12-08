@@ -6,7 +6,8 @@ CREATE OR ALTER PROCEDURE sales.usp_Report_Dashboard
 AS
 BEGIN
     -- Tabloul de bord al vanzarilor (02.03, V7 4.1, macheta v7-01): luna curenta fata de luna trecuta, comenzile deschise, facturile restante, seria ultimelor
-    -- 12 luni si primii clienti ai lunii. @AgentId restrange la vanzarile agentului, cu @Team si la ale echipei lui.
+    -- 12 luni, primii clienti ai lunii (cu aceeasi luna a anului trecut), agentii fata de tinta lunii si vanzarea pe client a ultimelor 12 luni (clasa ABC,
+    -- calculata in C#). @AgentId restrange la vanzarile agentului, cu @Team si la ale echipei lui.
     SET NOCOUNT ON;
 
     DECLARE @Month date = DATEFROMPARTS(YEAR(@Today), MONTH(@Today), 1);
@@ -40,9 +41,27 @@ BEGIN
     WHERE f.CompanyId = @CompanyId AND f.PeriodMonth BETWEEN @First AND @Month AND (@AgentId IS NULL OR f.AgentId IN (SELECT Id FROM @Agents))
     GROUP BY f.PeriodMonth ORDER BY f.PeriodMonth;
 
-    SELECT TOP (5) f.PartnerId, MAX(p.Name) AS PartnerName, SUM(f.NetAmountRon) AS NetAmountRon, SUM(f.CostAmountRon) AS CostAmountRon
+    DECLARE @LastYear date = DATEADD(YEAR, -1, @Month);
+    SELECT TOP (5) f.PartnerId, MAX(p.Name) AS PartnerName, SUM(f.NetAmountRon) AS NetAmountRon, SUM(f.CostAmountRon) AS CostAmountRon,
+           (SELECT ISNULL(SUM(y.NetAmountRon), 0) FROM sales.SalesFactLine AS y
+            WHERE y.CompanyId = @CompanyId AND y.PeriodMonth = @LastYear AND y.PartnerId = f.PartnerId
+              AND (@AgentId IS NULL OR y.AgentId IN (SELECT Id FROM @Agents))) AS PrevYearNetRon
     FROM sales.SalesFactLine AS f JOIN core.Partner AS p ON p.Id = f.PartnerId
     WHERE f.CompanyId = @CompanyId AND f.PeriodMonth = @Month AND (@AgentId IS NULL OR f.AgentId IN (SELECT Id FROM @Agents))
     GROUP BY f.PartnerId ORDER BY SUM(f.NetAmountRon) DESC;
+
+    SELECT a.Id AS AgentId, a.Name AS AgentName, ISNULL(m.NetAmountRon, 0) AS NetAmountRon, t.TargetValue
+    FROM sales.SalesAgent AS a
+    LEFT JOIN (SELECT f.AgentId, SUM(f.NetAmountRon) AS NetAmountRon FROM sales.SalesFactLine AS f
+               WHERE f.CompanyId = @CompanyId AND f.PeriodMonth = @Month GROUP BY f.AgentId) AS m ON m.AgentId = a.Id
+    LEFT JOIN sales.SalesTarget AS t ON t.CompanyId = @CompanyId AND t.[Year] = YEAR(@Month) AND t.[Month] = MONTH(@Month) AND t.Measure = 1 AND t.Dimension = 1
+         AND t.DimensionId = a.Id
+    WHERE a.CompanyId = @CompanyId AND (@AgentId IS NULL OR a.Id IN (SELECT Id FROM @Agents)) AND (m.AgentId IS NOT NULL OR t.Id IS NOT NULL)
+    ORDER BY ISNULL(m.NetAmountRon, 0) DESC, a.Name;
+
+    SELECT f.PartnerId, MAX(p.Name) AS PartnerName, SUM(f.NetAmountRon) AS NetAmountRon, SUM(f.CostAmountRon) AS CostAmountRon
+    FROM sales.SalesFactLine AS f JOIN core.Partner AS p ON p.Id = f.PartnerId
+    WHERE f.CompanyId = @CompanyId AND f.PeriodMonth BETWEEN @First AND @Month AND (@AgentId IS NULL OR f.AgentId IN (SELECT Id FROM @Agents))
+    GROUP BY f.PartnerId;
 END;
 GO

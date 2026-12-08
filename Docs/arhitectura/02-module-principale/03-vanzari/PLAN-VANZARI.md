@@ -247,7 +247,7 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V7.1 | Notele de credit apar în drumul documentului atașate facturii inițiale | Nucleul nu ține o legătură de document între factură și nota de credit |
 | V7.1 | În jurnalul de excepții se scriu toate tipurile din 3.7: excepția de preț, aprobarea valorii comenzii, aprobarea notei de credit, deblocarea de credit, reatribuirea, diferența la pregătire, avizul stornat după plecare și returul peste politică | Ultimele trei din 08.12.2026 |
 | V7.1 | Amânate: vederile `vw_*`; trimiterea programată a rapoartelor; V7-A12; importul țintelor din Excel; exportul în alt format decât CSV | Pasul V7.1 acoperă nucleul din plan; restul cere decizii de format și un mediu de volum |
-| V7.1 | În ecrane, ținta nouă se pune doar pe agent, iar pragurile și grupele excluse ale schemei se dau doar prin API; drumul documentului se cere după tip și identificator; ecranele nu au fost comparate cu machetele `v7-01…v7-08` | Ecrane minime, funcționale; restul nu schimbă datele |
+| V7.1 | În ecrane, ținta nouă se pune doar pe agent, iar pragurile și grupele excluse ale schemei se dau doar prin API; drumul documentului se cere după tip și identificator | Rezolvat din 08.12.2026: ținte pe toate dimensiunile, praguri și grupe excluse în ecran, căutare după număr; ecranele comparate cu machetele `v7-01…v7-08` (diferențele rămase sunt în „Decizii luate autonom”) |
 | V7.1 | Setările Vânzărilor se creează la prima citire a tabului de rapoarte; calculul de comision folosește ziua 3 când firma nu are încă setări | Aceeași regulă ca la celelalte taburi; eroare 500 găsită de `e2e/sales-reports.spec.ts` |
 | V7.1 | ~~Stornarea parțială a avizului nu e acoperită în testul V7-A9~~ | Rezolvat: testul stornează 10 din 100 înainte de facturare și verifică avizul de stornare în drum și cantitățile liniei |
 
@@ -282,7 +282,7 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 - [x] Importul țintelor din Excel; exportul în alt format decât CSV
 - [x] Ecrane: ținte pe alte dimensiuni decât agentul; pragurile și grupele excluse ale schemei de comision (acum doar prin API)
 - [x] Drumul documentului: căutare după numărul documentului (acum după tip și identificator) și drumul pe lot
-- [ ] Compararea ecranelor cu machetele `v7-01…v7-08`
+- [x] Compararea ecranelor cu machetele `v7-01…v7-08`
 - [x] Stornarea parțială a avizului în testul V7-A9
 - [ ] Ajustarea manuală a extrasului de comision (`AdjustmentRon`), după specificarea fluxului
 - [x] Celelalte tipuri de excepții din V7 3.7 în jurnal

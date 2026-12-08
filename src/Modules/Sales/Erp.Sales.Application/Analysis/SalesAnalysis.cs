@@ -39,24 +39,36 @@ public sealed record ServiceLevelData(int Lines, int Otif, int OnTime, int Compl
 
 /// <summary>Nivelul de servire al perioadei (V7 3.5): procentele sunt null cand nu exista linii promise in perioada.</summary>
 public sealed record ServiceLevelReport(DateOnly From, DateOnly To, int Lines, int Otif, int OnTime, int Complete, int PromisedAsRequested, decimal? OtifPct,
-    decimal? OnTimePct, decimal? CompletePct, decimal? FillRatePct, decimal LostAmountRon, IReadOnlyList<LostSaleRow> Lost);
+    decimal? OnTimePct, decimal? CompletePct, decimal? FillRatePct, decimal LostAmountRon, IReadOnlyList<LostSaleRow> Lost, IReadOnlyList<ServiceCustomerRow> Customers);
+
+public sealed record ServiceCustomerData(int PartnerId, string PartnerName, int Lines, int Otif, decimal ConfirmedQty, decimal DeliveredQty);
+
+/// <summary>Nivelul de servire al unui client (macheta v7-05): liniile promise, OTIF si umplerea (cantitatea livrata din cea confirmata).</summary>
+public sealed record ServiceCustomerRow(int PartnerId, string PartnerName, int Lines, decimal? OtifPct, decimal? FillRatePct);
 
 public sealed record DashboardMonth(DateOnly PeriodMonth, decimal NetAmountRon, decimal? MarginRon);
 
-public sealed record DashboardCustomer(int PartnerId, string PartnerName, decimal NetAmountRon, decimal? MarginRon);
+/// <summary>Clientul din topul lunii: ChangePct fata de aceeasi luna a anului trecut (null fara vanzare atunci); Class = clasa ABC pe ultimele 12 luni.</summary>
+public sealed record DashboardCustomer(int PartnerId, string PartnerName, decimal NetAmountRon, decimal? MarginRon, decimal PrevYearNetRon, decimal? ChangePct, string Class);
+
+/// <summary>Agentul in luna curenta: vanzarea neta, tinta de vanzare neta (daca are) si realizarea.</summary>
+public sealed record DashboardAgent(int AgentId, string AgentName, decimal NetAmountRon, decimal? TargetValue, decimal? AchievementPct);
 
 public sealed record DashboardData(decimal MonthNetRon, decimal MonthCostRon, decimal PrevNetRon, decimal PrevCostRon, int MonthCustomers, int OpenOrders,
     decimal OpenOrdersRon, int OverdueInvoices, decimal? AgentTargetValue, decimal? TargetValue);
 
 public sealed record DashboardMonthData(DateOnly PeriodMonth, decimal NetAmountRon, decimal CostAmountRon);
 
-public sealed record DashboardCustomerData(int PartnerId, string PartnerName, decimal NetAmountRon, decimal CostAmountRon);
+public sealed record DashboardCustomerData(int PartnerId, string PartnerName, decimal NetAmountRon, decimal CostAmountRon, decimal PrevYearNetRon);
 
-public sealed record DashboardSource(DashboardData Data, IReadOnlyList<DashboardMonthData> Months, IReadOnlyList<DashboardCustomerData> Top);
+public sealed record DashboardAgentData(int AgentId, string AgentName, decimal NetAmountRon, decimal? TargetValue);
+
+public sealed record DashboardSource(DashboardData Data, IReadOnlyList<DashboardMonthData> Months, IReadOnlyList<DashboardCustomerData> Top,
+    IReadOnlyList<DashboardAgentData> Agents, IReadOnlyList<CustomerSalesData> YearCustomers);
 
 public sealed record SalesDashboard(DateOnly Today, bool ShowsMargin, decimal MonthNetRon, decimal? MonthMarginRon, decimal? MonthMarginPct, decimal PrevNetRon,
     decimal? PrevMarginRon, int MonthCustomers, int OpenOrders, decimal OpenOrdersRon, int OverdueInvoices, decimal? TargetValue, decimal? AchievementPct,
-    IReadOnlyList<DashboardMonth> Months, IReadOnlyList<DashboardCustomer> TopCustomers);
+    IReadOnlyList<DashboardMonth> Months, IReadOnlyList<DashboardCustomer> TopCustomers, IReadOnlyList<DashboardAgent> Agents);
 
 public sealed record SalesExceptionRow(long Id, DateTime OccurredAt, string ExceptionCode, string DocType, long DocId, long? DocLineId, string? DocNumber, int? PartnerId,
     string? PartnerName, int? AgentId, string? AgentName, decimal? AmountRon, string? Details, int RequestedBy, string RequestedByName, int ApprovedBy,
@@ -113,7 +125,7 @@ public interface ISalesAnalysisStore
 
     Task RefreshServiceAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
 
-    Task<(ServiceLevelData Summary, IReadOnlyList<LostSaleRow> Lost)> GetServiceLevelAsync(int companyId, DateOnly from, DateOnly to, AnalysisScope scope,
+    Task<(ServiceLevelData Summary, IReadOnlyList<LostSaleRow> Lost, IReadOnlyList<ServiceCustomerData> Customers)> GetServiceLevelAsync(int companyId, DateOnly from, DateOnly to, AnalysisScope scope,
         CancellationToken ct);
 
     Task<DashboardSource> GetDashboardAsync(int companyId, DateOnly today, AnalysisScope scope, CancellationToken ct);
@@ -347,9 +359,10 @@ internal sealed class GetServiceLevelHandler(ISalesAnalysisStore store, SalesAna
     {
         var scope = await access.ScopeAsync(cancellationToken).ConfigureAwait(false);
         await store.RefreshServiceAsync(context.CompanyId, request.From, request.To, cancellationToken).ConfigureAwait(false);
-        var (s, lost) = await store.GetServiceLevelAsync(context.CompanyId, request.From, request.To, scope, cancellationToken).ConfigureAwait(false);
+        var (s, lost, customers) = await store.GetServiceLevelAsync(context.CompanyId, request.From, request.To, scope, cancellationToken).ConfigureAwait(false);
         return new ServiceLevelReport(request.From, request.To, s.Lines, s.Otif, s.OnTime, s.Complete, s.PromisedAsRequested, AnalysisMath.Pct(s.Otif, s.Lines),
-            AnalysisMath.Pct(s.OnTime, s.Lines), AnalysisMath.Pct(s.Complete, s.Lines), AnalysisMath.Pct(s.DeliveredQty, s.ConfirmedQty), s.LostAmountRon, lost);
+            AnalysisMath.Pct(s.OnTime, s.Lines), AnalysisMath.Pct(s.Complete, s.Lines), AnalysisMath.Pct(s.DeliveredQty, s.ConfirmedQty), s.LostAmountRon, lost,
+            [.. customers.Select(c => new ServiceCustomerRow(c.PartnerId, c.PartnerName, c.Lines, AnalysisMath.Pct(c.Otif, c.Lines), AnalysisMath.Pct(c.DeliveredQty, c.ConfirmedQty)))]);
     }
 }
 
@@ -364,11 +377,17 @@ internal sealed class GetSalesDashboardHandler(ISalesAnalysisStore store, SalesA
         var d = source.Data;
         var margin = access.ShowsMargin;
         var target = scope.AgentId is null || scope.Team ? d.TargetValue : d.AgentTargetValue;
+        var settings = await store.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        var classes = CustomerClasses.Rank(source.YearCustomers, settings.ClassAPct, settings.ClassBPct, false).ToDictionary(c => c.PartnerId, c => c.Class);
         return new SalesDashboard(today, margin, d.MonthNetRon, margin ? d.MonthNetRon - d.MonthCostRon : null,
             margin ? AnalysisMath.Pct(d.MonthNetRon - d.MonthCostRon, d.MonthNetRon) : null, d.PrevNetRon, margin ? d.PrevNetRon - d.PrevCostRon : null, d.MonthCustomers,
             d.OpenOrders, d.OpenOrdersRon, d.OverdueInvoices, target, target is { } t ? AnalysisMath.Pct(d.MonthNetRon, t) : null,
             [.. source.Months.Select(m => new DashboardMonth(m.PeriodMonth, m.NetAmountRon, margin ? m.NetAmountRon - m.CostAmountRon : null))],
-            [.. source.Top.Select(c => new DashboardCustomer(c.PartnerId, c.PartnerName, c.NetAmountRon, margin ? c.NetAmountRon - c.CostAmountRon : null))]);
+            [.. source.Top.Select(c => new DashboardCustomer(c.PartnerId, c.PartnerName, c.NetAmountRon, margin ? c.NetAmountRon - c.CostAmountRon : null,
+                c.PrevYearNetRon, c.PrevYearNetRon > 0m ? AnalysisMath.Pct(c.NetAmountRon - c.PrevYearNetRon, c.PrevYearNetRon) : null,
+                classes.GetValueOrDefault(c.PartnerId, "C")))],
+            [.. source.Agents.Select(a => new DashboardAgent(a.AgentId, a.AgentName, a.NetAmountRon, a.TargetValue,
+                a.TargetValue is { } v && v > 0m ? AnalysisMath.Pct(a.NetAmountRon, v) : null))]);
     }
 }
 
