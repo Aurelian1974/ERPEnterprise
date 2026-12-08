@@ -59,20 +59,28 @@ export function OrderScreen({ title, crumb, children }: {
 }
 
 /** Formularul unui motiv (retragere, inchidere, anulare, respingere): motivul e obligatoriu cand actiunea il cere. */
-function ReasonForm({ label, action, required, danger, busy, onSubmit, onCancel }: {
+function ReasonForm({ label, action, required, danger, busy, askFault, onSubmit, onCancel }: {
   readonly label: string; readonly action: string; readonly required: boolean; readonly danger?: boolean; readonly busy: boolean;
-  readonly onSubmit: (reason: string) => void; readonly onCancel: () => void;
+  /** Inchiderea restului: vina furnizorului (implicit) sau inchidere la cererea noastra, fara efect pe indicatori (A7 2.1). */
+  readonly askFault?: boolean;
+  readonly onSubmit: (reason: string, supplierFault: boolean) => void; readonly onCancel: () => void;
 }) {
   const [reason, setReason] = useState('');
+  const [supplierFault, setSupplierFault] = useState(true);
   const missing = required && reason.trim() === '';
   return (
     <div className="banner warn reason-form">
       <label className="stacked">{label}
         <textarea className="cell-input" rows={2} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       </label>
+      {askFault === true && (
+        <label className="check" title={t('purch.order.closeFault.hint')}>
+          <input type="checkbox" checked={supplierFault} onChange={(e) => setSupplierFault(e.target.checked)} /> {t('purch.order.closeFault')}
+        </label>
+      )}
       <div className="actions">
         <button type="button" className="btn" disabled={busy} onClick={onCancel}>{t('common.cancel')}</button>
-        <button type="button" className={danger === true ? 'btn danger' : 'btn primary'} disabled={busy || missing} onClick={() => onSubmit(reason)}>{action}</button>
+        <button type="button" className={danger === true ? 'btn danger' : 'btn primary'} disabled={busy || missing} onClick={() => onSubmit(reason, supplierFault)}>{action}</button>
       </div>
     </div>
   );
@@ -194,8 +202,8 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
             onSubmit={(reason) => void run(() => orderApi.cancel(h.id, reason), t('purch.order.cancelled'))} />
         )}
         {action === 'close' && (
-          <ReasonForm label={t(lineToClose === null ? 'purch.order.reason.closeAll' : 'purch.order.reason.closeLine')} action={t('purch.order.act.closeRest')} required busy={busy}
-            onCancel={() => setAction(undefined)} onSubmit={(reason) => void run(() => orderApi.closeRest(h.id, lineToClose, reason), t('purch.order.closedRest'))} />
+          <ReasonForm label={t(lineToClose === null ? 'purch.order.reason.closeAll' : 'purch.order.reason.closeLine')} action={t('purch.order.act.closeRest')} required busy={busy} askFault
+            onCancel={() => setAction(undefined)} onSubmit={(reason, fault) => void run(() => orderApi.closeRest(h.id, lineToClose, reason, fault), t('purch.order.closedRest'))} />
         )}
       </section>
 

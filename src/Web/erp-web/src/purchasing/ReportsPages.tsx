@@ -148,7 +148,8 @@ export function SupplierPerformancePage() {
   const { error, busy, run } = useAction();
   const navigate = useNavigate();
   if (data.data === undefined) return <Loading error={data.error} />;
-  const { total: s, months, openProposal: p } = data.data;
+  const { total: s, months, openProposal, variantProposals } = data.data;
+  const proposals = [...(openProposal === null || openProposal === undefined ? [] : [openProposal]), ...variantProposals];
   return (
     <Page title={data.data.partnerName === '' ? t('menu.supplierPerformance') : data.data.partnerName} actions={
       permissions.includes('Purch.SupplierEvaluation.Edit') && partnerId !== undefined
@@ -168,8 +169,9 @@ export function SupplierPerformancePage() {
           <div className="kpi"><span className="kpi-label">{t('purch.perf.leadTime')}</span><span className="kpi-value">{num(s.actualLeadTimeDays)}</span></div>
         </div>
         {s.class === 9 && <p className="muted small">{t('purch.perf.insufficient')}</p>}
-        {p !== null && p !== undefined && (
-          <div className="banner warn" role="status">
+        {proposals.map((p) => (
+          <div key={p.id} className="banner warn" role="status">
+            {p.itemVariantId !== null && p.itemVariantId !== undefined && <strong>{p.variantLabel ?? String(p.itemVariantId)}: </strong>}
             {t('purch.perf.proposal', { declared: String(p.declaredDays), actual: num(p.actualDays), proposed: String(p.proposedDays) })}
             {permissions.includes('Purch.LeadTime.Accept') && (
               <span className="actions">
@@ -178,7 +180,7 @@ export function SupplierPerformancePage() {
                 <button type="button" className="btn small" disabled={busy} onClick={() => void run(() => reportsApi.decideProposal(p.id, false), t('purch.perf.rejected'))}>
                   {t('purch.perf.act.reject')}</button>
               </span>)}
-          </div>)}
+          </div>))}
       </section>
       <section className="card">
         <h2>{t('purch.perf.months')}</h2>

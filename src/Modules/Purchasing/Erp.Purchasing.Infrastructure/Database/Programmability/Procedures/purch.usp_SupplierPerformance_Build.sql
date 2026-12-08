@@ -42,7 +42,7 @@ BEGIN
         SELECT OrderLineId, ReceiptDate, SUM(Qty) OVER (PARTITION BY OrderLineId ORDER BY ReceiptDate ROWS UNBOUNDED PRECEDING) AS Cum
         FROM Rec
     ), Sched AS (
-        SELECT o.PartnerId, s.Id AS ScheduleId, l.Id AS OrderLineId, s.ExpectedDate,
+        SELECT o.PartnerId, s.Id AS ScheduleId, l.Id AS OrderLineId, s.ExpectedDate, l.ClosedRestFault,
                SUM(ISNULL(s.ConfirmedQty, s.Qty)) OVER (PARTITION BY l.Id ORDER BY s.ExpectedDate, s.Seq ROWS UNBOUNDED PRECEDING)
                    * CASE WHEN l.Qty = 0 THEN 1 ELSE l.QtyBase / l.Qty END AS CumQty,
                (SUM(ISNULL(s.ConfirmedQty, s.Qty)) OVER (PARTITION BY l.Id ORDER BY s.ExpectedDate, s.Seq ROWS UNBOUNDED PRECEDING) - ISNULL(s.ConfirmedQty, s.Qty))
@@ -51,7 +51,7 @@ BEGIN
         JOIN purch.PurchaseOrderLine AS l ON l.Id = s.LineId
         JOIN purch.PurchaseOrder AS o ON o.Id = l.OrderId AND o.CompanyId = @CompanyId AND o.[Status] IN (3, 4, 5, 6)
     ), Dlv AS (
-        SELECT sc.PartnerId, sc.ExpectedDate,
+        SELECT sc.PartnerId, sc.ExpectedDate, sc.ClosedRestFault,
                (SELECT MIN(r.ReceiptDate) FROM RecCum AS r WHERE r.OrderLineId = sc.OrderLineId AND r.Cum > sc.PrevCum) AS FirstDate,
                (SELECT MIN(r.ReceiptDate) FROM RecCum AS r WHERE r.OrderLineId = sc.OrderLineId AND r.Cum >= sc.CumQty * (1 - @Tol / 100)) AS FullDate
         FROM Sched AS sc
@@ -63,10 +63,12 @@ BEGIN
                CASE WHEN d.FullDate IS NOT NULL THEN 1 ELSE 0 END AS InFull,
                CASE WHEN d.ExpectedDate BETWEEN @From AND @To AND d.FullDate BETWEEN DATEADD(day, -@Early, d.ExpectedDate) AND DATEADD(day, @Late, d.ExpectedDate) THEN 1 ELSE 0 END AS Otif
         FROM Dlv AS d
-        WHERE (d.ExpectedDate BETWEEN @From AND @To AND d.ExpectedDate <= @Through)
+        -- Livrarea neprimita deloc, din restul inchis la cererea noastra (A7 3.8), nu intra; cea inchisa din vina furnizorului ramane, ca nelivrata.
+        WHERE NOT (ISNULL(d.ClosedRestFault, 0) = 2 AND d.FirstDate IS NULL)
+          AND ((d.ExpectedDate BETWEEN @From AND @To AND d.ExpectedDate <= @Through)
            OR (d.ExpectedDate < @From AND d.FirstDate BETWEEN @From AND @Through
                AND EXISTS (SELECT 1 FROM purch.SupplierPerformanceMonth AS f WHERE f.CompanyId = @CompanyId AND f.PartnerId = d.PartnerId
-                           AND f.[Month] = DATEFROMPARTS(YEAR(d.ExpectedDate), MONTH(d.ExpectedDate), 1) AND f.IsFrozen = 1))
+                           AND f.[Month] = DATEFROMPARTS(YEAR(d.ExpectedDate), MONTH(d.ExpectedDate), 1) AND f.IsFrozen = 1)))
     )
     SELECT PartnerId, COUNT(*) AS Deliveries, SUM(OnTime) AS OnTimeDeliveries, SUM(InFull) AS InFullDeliveries, SUM(Otif) AS OtifDeliveries
     INTO #D FROM Counted GROUP BY PartnerId;

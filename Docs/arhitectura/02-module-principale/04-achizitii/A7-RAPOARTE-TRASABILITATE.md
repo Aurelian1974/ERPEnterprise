@@ -663,16 +663,18 @@ Implementat ca pasul A7.2 din [planul Achizițiilor](PLAN-ACHIZITII.md); se livr
 5. **Propunerile de termen:**
    - Termenul real pe ultimele 6 luni, diferit de `SupplierTerms.LeadTimeDays` cu mai mult de `LeadTimeProposalDays`, produce o propunere deschisă (`PropunereTermenLivrare`).
    - `DecideLeadTimeProposal` o acceptă, schimbând termenul din condițiile furnizorului, sau o respinge.
+   - Pe variantă (migrația `2026.12.136`): unde `SupplierItem.LeadTimeDays` e declarat, termenul real al variantei (recepții validate legate de comenzi trimise, aceeași fereastră) produce o propunere proprie, cu `ItemVariantId`; acceptarea schimbă termenul pe rândurile active ale catalogului de același nivel (firmă sau grup). Fișa furnizorului arată propunerea pe furnizor și, separat, pe cele pe variante.
+   - Închiderea restului (`ClosePurchaseOrderLine.SupplierFault`, implicit adevărat) scrie `PurchaseOrderLine.ClosedRestFault` (1 vina furnizorului, 2 la cererea noastră); redeschiderea o șterge. O livrare fără nicio recepție, închisă la cererea noastră, nu intră în indicatori; cea închisă din vina furnizorului intră ca nelivrată.
 6. **Vizibilitatea pe achizitor:**
    - Cu `BuyerDataScope = 1`, un utilizator cu furnizori atribuiți (`BuyerAssignment`) vede doar furnizorii lui în clasament și pe fișă; cererea directă pe alt furnizor dă `53810`.
    - Șeful de achiziții (dreptul de aprobare a evaluărilor) și utilizatorii fără atribuiri (contabili, auditor) văd tot.
 7. **Abateri**:
    - Loturile respinse din carantină și retragerile (`RejectedLots`, `Recalls`) rămân 0 până la consumul evenimentelor S4.
-   - Livrările închise fără recepție nu sunt încă deosebite după vină.
-   - Propunerea de termen e pe furnizor, nu pe variantă.
+   - ~~Livrările închise fără recepție nu sunt încă deosebite după vină.~~ Rezolvat 08.12.2026 (punctul 5).
+   - ~~Propunerea de termen e pe furnizor, nu pe variantă.~~ Rezolvat 08.12.2026 (punctul 5).
 8. **Teste**:
    - `SupplierScoreRulesTests`: A7-A1, 81,6 / B; A7-A2, sume, nu medii; A7-A3, date insuficiente și redistribuirea ponderii.
-   - `SupplierPerformanceIntegrationTests`: A7-A4, luna înghețată și livrarea târzie; A7-A8, vizibilitatea; A7-A9, propunerea 6,2 → 6 acceptată și cea respinsă.
+   - `SupplierPerformanceIntegrationTests`: A7-A4, luna înghețată și livrarea târzie; A7-A8, vizibilitatea; A7-A9, propunerea 6,2 → 6 acceptată și cea respinsă; propunerea pe variantă acceptată în catalog; livrarea închisă la cererea noastră în afara indicatorilor și cea din vina furnizorului ca nelivrată.
 
 ## Nota de implementare A7.3 (03.12.2026)
 

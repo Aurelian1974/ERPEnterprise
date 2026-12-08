@@ -188,6 +188,9 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
         return r is null ? throw new ErpException(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Comanda nu există.") : new StateRefresh((PurchaseOrderStatus)r.OldStatus, (PurchaseOrderStatus)r.NewStatus);
     }
 
+    public Task SetClosedRestFaultAsync(int companyId, long lineId, byte? fault, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("purch.usp_PurchaseOrderLine_SetClosedRestFault", new { CompanyId = companyId, LineId = lineId, Fault = fault }, ct));
+
     public async Task<FollowUpResult> FollowUpAsync(int companyId, DateOnly today, CancellationToken ct)
     {
         using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseOrder_FollowUp",

@@ -182,7 +182,7 @@ public static class PurchasingApiRegistration
                 sender.Send(new GetPurchaseOrderRevisionSnapshot(id, (short)revision), ct))
             .WithName("GetPurchaseOrderRevisionSnapshot").Produces<string>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapPost("/orders/{id:long}/close", (long id, CloseLineBody body, ISender sender, CancellationToken ct) =>
-                sender.Send(new ClosePurchaseOrderLine(id, body.LineId, body.Reason), ct))
+                sender.Send(new ClosePurchaseOrderLine(id, body.LineId, body.Reason, body.SupplierFault ?? true), ct))
             .WithName("ClosePurchaseOrderLine").Produces<StateRefresh>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/orders/{id:long}/lines/{lineId:long}/reopen", (long id, long lineId, ISender sender, CancellationToken ct) =>
@@ -213,7 +213,7 @@ public static class PurchasingApiRegistration
 
     public sealed record ReasonBody(string? Reason);
 
-    public sealed record CloseLineBody(long? LineId, string Reason);
+    public sealed record CloseLineBody(long? LineId, string Reason, bool? SupplierFault = null);
 
     public sealed record CloseRequestLineBody(string Reason);
 

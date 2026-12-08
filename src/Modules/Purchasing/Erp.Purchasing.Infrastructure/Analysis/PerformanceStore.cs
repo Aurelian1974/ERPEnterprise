@@ -39,9 +39,9 @@ public sealed class SupplierPerformanceStore(IDbSession session) : ISupplierPerf
     public Task FreezeAsync(int companyId, DateOnly month, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("purch.usp_SupplierPerformance_Freeze", new { CompanyId = companyId, Month = At(month) }, ct));
 
-    public async Task<IReadOnlyList<(long Id, int PartnerId, short DeclaredDays, decimal ActualDays)>> RefreshProposalsAsync(int companyId, DateOnly since, decimal threshold,
-        CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<(long, int, short, decimal)>(Command("purch.usp_LeadTimeProposal_Refresh", new
+    public async Task<IReadOnlyList<(long Id, int PartnerId, int? ItemVariantId, short DeclaredDays, decimal ActualDays)>> RefreshProposalsAsync(int companyId, DateOnly since,
+        decimal threshold, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<(long, int, int?, short, decimal)>(Command("purch.usp_LeadTimeProposal_Refresh", new
         {
             CompanyId = companyId, Since = At(since), Threshold = threshold,
         }, ct)).ConfigureAwait(false)];

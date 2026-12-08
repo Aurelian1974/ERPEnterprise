@@ -87365,6 +87365,12 @@
           },
           "reason": {
             "type": "string"
+          },
+          "supplierFault": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -110587,7 +110593,8 @@
           "actualDays",
           "proposedDays",
           "status",
-          "createdAt"
+          "createdAt",
+          "variantLabel"
         ],
         "type": "object",
         "properties": {
@@ -110628,6 +110635,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "variantLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -156181,7 +156194,8 @@
           "partnerName",
           "total",
           "months",
-          "openProposal"
+          "openProposal",
+          "variantProposals"
         ],
         "type": "object",
         "properties": {
@@ -156210,6 +156224,12 @@
                 "$ref": "#/components/schemas/LeadTimeProposalDto"
               }
             ]
+          },
+          "variantProposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadTimeProposalDto"
+            }
           }
         }
       },

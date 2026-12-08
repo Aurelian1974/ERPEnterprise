@@ -5562,6 +5562,8 @@ export const ro = {
   'purch.order.reason.cancel': 'Motivul anulării',
   'purch.order.reason.closeAll': 'Motivul închiderii restului comenzii',
   'purch.order.reason.closeLine': 'Motivul închiderii restului liniei',
+  'purch.order.closeFault': 'Din vina furnizorului',
+  'purch.order.closeFault.hint': 'Debifat: restul se închide la cererea noastră; o livrare fără nicio recepție nu mai intră în indicatorii furnizorului.',
   'purch.order.submitted': 'Comanda a fost trimisă spre aprobare.',
   'purch.order.deleted': 'Ciorna a fost ștearsă.',
   'purch.order.withdrawn': 'Comanda a revenit în ciornă.',

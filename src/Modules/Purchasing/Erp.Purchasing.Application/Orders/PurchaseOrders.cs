@@ -153,6 +153,9 @@ public interface IPurchaseOrderStore
 
     Task<StateRefresh> RefreshStateAsync(int companyId, long id, int userId, CancellationToken ct);
 
+    /// <summary>Vina restului inchis fara receptie (A7 3.8): 1 furnizorul, 2 la cererea noastra, null la redeschidere.</summary>
+    Task SetClosedRestFaultAsync(int companyId, long lineId, byte? fault, CancellationToken ct);
+
     Task<FollowUpResult> FollowUpAsync(int companyId, DateOnly today, CancellationToken ct);
 
     Task<IReadOnlyList<PurchaseOrderRevisionRow>> ListRevisionsAsync(int companyId, long id, CancellationToken ct);

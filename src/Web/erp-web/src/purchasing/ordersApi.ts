@@ -150,8 +150,8 @@ export const orderApi = {
   async revise(body: ReviseOrder) {
     return unwrap(await api.POST('/api/purchasing/orders/{id}/revise', { params: { path: { id: body.id } }, body }));
   },
-  async closeRest(id: number, lineId: number | null, reason: string) {
-    return unwrap(await api.POST('/api/purchasing/orders/{id}/close', { params: { path: { id } }, body: { lineId, reason: reason.trim() } }));
+  async closeRest(id: number, lineId: number | null, reason: string, supplierFault = true) {
+    return unwrap(await api.POST('/api/purchasing/orders/{id}/close', { params: { path: { id } }, body: { lineId, reason: reason.trim(), supplierFault } }));
   },
   async reopenLine(id: number, lineId: number) {
     return unwrap(await api.POST('/api/purchasing/orders/{id}/lines/{lineId}/reopen', { params: { path: { id, lineId } } }));

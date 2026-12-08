@@ -2,6 +2,7 @@ using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Periods;
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Analysis;
+using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Contracts;
 using Erp.Purchasing.Infrastructure.Analysis;
@@ -114,6 +115,72 @@ public sealed class SupplierPerformanceIntegrationTests : ReceiptTestBase, IClas
                    (SELECT LeadTimeDays FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @rejected)
             """, new { Database.CompanyId, accepted, rejected }));
     }
+    [Fact]
+    [Trait("Criteriu", "02.04-A7-A9")]
+    public async Task A_lead_time_declared_on_the_supplier_item_gets_its_own_proposal_and_accepting_changes_the_catalogue()
+    {
+        var warehouse = await NewWarehouse();
+        var supplier = await NewSupplier();
+        var (variant, uom) = await NewStockItem();
+        await Execute("""
+            INSERT INTO purch.SupplierItem (CompanyId, PartnerId, ItemVariantId, SupplierCode, PurchaseUomId, LeadTimeDays, CreatedBy)
+            VALUES (@CompanyId, @supplier, @variant, @code, @uom, 3, 1);
+            """, new { Database.CompanyId, supplier, variant, code = Unique("SI"), uom });
+        var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 10m, 10m));
+        var receipt = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, 10m)], null, null));
+        var draft = await Send(new GetGoodsReceipt(receipt.Single().Id));
+        var h = draft.Header;
+        await Send(new SaveGoodsReceipt(h.Id, null, h.PartnerId, h.DepotId, h.WarehouseId, h.ReceiptDate, null, SupplierDocKind.DeliveryNote, Unique("AV "), Today, null,
+            [CountedLine(draft.Lines[0], 10m)], h.RowVersion));
+        await Send(new ValidateGoodsReceipt(h.Id));
+        // Trimisă cu 10 zile înainte de recepție (la prânz, ca ziua României să fie aceeași): termenul real e 10 zile, față de 3 declarate pe articol.
+        await Execute("UPDATE purch.PurchaseOrder SET SentAt = @sent WHERE Id = @order",
+            new { sent = Today.AddDays(-10).ToDateTime(new TimeOnly(10, 0)), order = order.Header.Id });
+
+        await Send(new BuildSupplierPerformance());
+        var proposal = Assert.Single(await Send(new ListLeadTimeProposals()), p => p.PartnerId == supplier && p.ItemVariantId == variant);
+        Assert.Equal(((short)3, 10m, (short)10), (proposal.DeclaredDays, proposal.ActualDays, proposal.ProposedDays));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%.PropunereTermenLivrare' AND Payload LIKE @p",
+            new { p = $"%\"itemVariantId\":{variant}%" }));
+
+        // O nouă construire nu dublează propunerea deschisă; acceptarea schimbă termenul din catalogul furnizorului, nu din condițiile lui.
+        await Send(new BuildSupplierPerformance());
+        Assert.Single(await Send(new ListLeadTimeProposals()), p => p.PartnerId == supplier && p.ItemVariantId == variant);
+        var terms = await Query<short>("SELECT LeadTimeDays FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @supplier", new { Database.CompanyId, supplier });
+        await Send(new DecideLeadTimeProposal(proposal.Id, true));
+        Assert.Equal(((short)10, terms), await Query<(short, short)>("""
+            SELECT (SELECT LeadTimeDays FROM purch.SupplierItem WHERE PartnerId = @supplier AND ItemVariantId = @variant),
+                   (SELECT LeadTimeDays FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @supplier)
+            """, new { Database.CompanyId, supplier, variant }));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A7-A4")]
+    public async Task A_delivery_closed_without_receipt_at_our_request_leaves_the_indicators_and_one_closed_for_the_supplier_fault_counts_as_not_delivered()
+    {
+        var warehouse = await NewWarehouse();
+        var (ours, theirs) = (await NewSupplier(), await NewSupplier());
+        var (variant, uom) = await NewStockItem();
+        var ourOrder = await SentOrder(ours, warehouse, OrderLine(variant, uom, 20m, 10m));
+        var theirOrder = await SentOrder(theirs, warehouse, OrderLine(variant, uom, 20m, 10m));
+
+        await Send(new ClosePurchaseOrderLine(ourOrder.Header.Id, null, "Nu mai avem nevoie", SupplierFault: false));
+        await Send(new ClosePurchaseOrderLine(theirOrder.Header.Id, null, "Furnizorul nu are marfă"));
+        Assert.Equal(((byte?)2, (byte?)1), await Query<(byte?, byte?)>("""
+            SELECT (SELECT ClosedRestFault FROM purch.PurchaseOrderLine WHERE Id = @a), (SELECT ClosedRestFault FROM purch.PurchaseOrderLine WHERE Id = @b)
+            """, new { a = ourOrder.Lines[0].Id, b = theirOrder.Lines[0].Id }));
+
+        await Send(new BuildSupplierPerformance());
+        const string month = "SELECT ISNULL(SUM(Deliveries), 0), ISNULL(SUM(OnTimeDeliveries), 0) FROM purch.SupplierPerformanceMonth WHERE CompanyId = @CompanyId AND PartnerId = @p AND [Month] = @m";
+        var m = Current.ToDateTime(TimeOnly.MinValue);
+        Assert.Equal((0, 0), await Query<(int, int)>(month, new { Database.CompanyId, p = ours, m }));
+        Assert.Equal((1, 0), await Query<(int, int)>(month, new { Database.CompanyId, p = theirs, m }));
+
+        // Redeschiderea șterge vina: livrarea revine în indicatori.
+        await Send(new ReopenPurchaseOrderLine(ourOrder.Header.Id, ourOrder.Lines[0].Id));
+        Assert.Null(await Query<byte?>("SELECT ClosedRestFault FROM purch.PurchaseOrderLine WHERE Id = @a", new { a = ourOrder.Lines[0].Id }));
+    }
+
     [Fact]
     public async Task Sending_and_confirmation_moments_are_counted_in_the_romanian_month_and_the_lead_time_starts_on_the_romanian_day()
     {

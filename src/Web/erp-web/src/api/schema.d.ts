@@ -17927,6 +17927,7 @@ export interface components {
             /** Format: int64 */
             lineId: null | number;
             reason: string;
+            supplierFault?: null | boolean;
         };
         CloseNumberSeriesBody: {
             /** Format: byte */
@@ -24268,6 +24269,7 @@ export interface components {
             status: number;
             /** Format: date-time */
             createdAt: string;
+            variantLabel: null | string;
         };
         LearnCustomerItem: {
             /** Format: int32 */
@@ -36706,6 +36708,7 @@ export interface components {
             total: components["schemas"]["SupplierScoreDto"];
             months: components["schemas"]["PerformanceMonthRow"][];
             openProposal: null | components["schemas"]["LeadTimeProposalDto"];
+            variantProposals: components["schemas"]["LeadTimeProposalDto"][];
         };
         SupplierRankingRow: {
             /** Format: int32 */

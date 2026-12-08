@@ -83,13 +83,14 @@ public static class SupplierScoreRules
 
 public sealed record PerformanceMonthRow(int PartnerId, string PartnerName, DateOnly Month, PerformanceSums Sums, decimal? Score, SupplierClass Class, bool IsFrozen);
 
+/// <summary>OpenProposal = propunerea deschisa pe furnizor (SupplierTerms); VariantProposals = cele deschise pe variante (catalogul furnizorului).</summary>
 public sealed record SupplierPerformanceDto(int PartnerId, string PartnerName, SupplierScoreDto Total, IReadOnlyList<PerformanceMonthRow> Months,
-    LeadTimeProposalDto? OpenProposal);
+    LeadTimeProposalDto? OpenProposal, IReadOnlyList<LeadTimeProposalDto> VariantProposals);
 
 public sealed record SupplierRankingRow(int PartnerId, string PartnerName, decimal InvoicedNetRon, SupplierScoreDto Score, decimal? PreviousScore);
 
 public sealed record LeadTimeProposalDto(long Id, int PartnerId, string PartnerName, int? ItemVariantId, short DeclaredDays, decimal ActualDays, short ProposedDays, byte Status,
-    DateTime CreatedAt);
+    DateTime CreatedAt, string? VariantLabel);
 
 public sealed record BuildPerformanceResult(IReadOnlyList<DateOnly> Months, int Suppliers, int Proposals);
 
@@ -105,7 +106,7 @@ public interface ISupplierPerformanceStore
 
     Task FreezeAsync(int companyId, DateOnly month, CancellationToken ct);
 
-    Task<IReadOnlyList<(long Id, int PartnerId, short DeclaredDays, decimal ActualDays)>> RefreshProposalsAsync(int companyId, DateOnly since, decimal threshold, CancellationToken ct);
+    Task<IReadOnlyList<(long Id, int PartnerId, int? ItemVariantId, short DeclaredDays, decimal ActualDays)>> RefreshProposalsAsync(int companyId, DateOnly since, decimal threshold, CancellationToken ct);
 
     Task<IReadOnlyList<LeadTimeProposalDto>> ListProposalsAsync(int companyId, byte? status, CancellationToken ct);
 
@@ -210,7 +211,7 @@ internal sealed class BuildSupplierPerformanceHandler(ISupplierPerformanceStore 
         var proposals = await store.RefreshProposalsAsync(companyId, current.AddMonths(-5), scoreSettings.LeadTimeProposalDays, cancellationToken).ConfigureAwait(false);
         foreach (var p in proposals)
         {
-            await outbox.EnqueueAsync(new PropunereTermenLivrare(p.Id, p.PartnerId, null, p.DeclaredDays, p.ActualDays) { CompanyId = companyId, CorrelationId = context.CorrelationId },
+            await outbox.EnqueueAsync(new PropunereTermenLivrare(p.Id, p.PartnerId, p.ItemVariantId, p.DeclaredDays, p.ActualDays) { CompanyId = companyId, CorrelationId = context.CorrelationId },
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -239,8 +240,9 @@ internal sealed class GetSupplierPerformanceHandler(ISupplierPerformanceStore st
 
         var settings = await store.GetScoreSettingsAsync(companyId, cancellationToken).ConfigureAwait(false);
         var total = SupplierScoreRules.Dto(request.PartnerId, from, to, months.Aggregate(PerformanceSums.Zero, (a, m) => a.Add(m.Sums)), settings);
-        var proposal = (await store.ListProposalsAsync(companyId, 1, cancellationToken).ConfigureAwait(false)).FirstOrDefault(p => p.PartnerId == request.PartnerId);
-        return new SupplierPerformanceDto(request.PartnerId, months.FirstOrDefault()?.PartnerName ?? string.Empty, total, months, proposal);
+        var open = (await store.ListProposalsAsync(companyId, 1, cancellationToken).ConfigureAwait(false)).Where(p => p.PartnerId == request.PartnerId).ToList();
+        return new SupplierPerformanceDto(request.PartnerId, months.FirstOrDefault()?.PartnerName ?? string.Empty, total, months,
+            open.FirstOrDefault(p => p.ItemVariantId is null), [.. open.Where(p => p.ItemVariantId is not null)]);
     }
 }
 

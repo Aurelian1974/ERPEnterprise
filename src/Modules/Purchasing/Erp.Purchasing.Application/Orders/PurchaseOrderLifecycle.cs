@@ -83,11 +83,14 @@ public sealed record RecordOrderConfirmation(long OrderId, string? SupplierRef, 
 public sealed record RevisePurchaseOrder(long Id, string Reason, DateOnly? RequestedDate, short? PaymentTermDays, decimal? AdvancePct, string? Incoterm, string? IncotermPlace,
     string? TransportModeCode, string? SupplierEmail, string? NoteToSupplier, string? InternalNote, IReadOnlyList<OrderLineInput> Lines, byte[] RowVersion) : ICommand<PurchaseOrderRevised>;
 
-/// <summary>Inchide restul unei linii sau, fara LineId, al tuturor liniilor comenzii, cu motiv; restul dispare din „de primit”. Cand nu mai ramane nimic, comanda se inchide.</summary>
+/// <summary>
+/// Inchide restul unei linii sau, fara LineId, al tuturor liniilor comenzii, cu motiv; restul dispare din „de primit”. Cand nu mai ramane nimic, comanda se inchide.
+/// SupplierFault (A7 3.8): true = furnizorul n-a livrat (livrarea ramane in indicatori ca nelivrata, ca pana acum); false = la cererea noastra (livrarea iese).
+/// </summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.OrderManage)]
 [Audited("Purch.PurchaseOrder.CloseLine")]
-public sealed record ClosePurchaseOrderLine(long OrderId, long? LineId, string Reason) : ICommand<StateRefresh>;
+public sealed record ClosePurchaseOrderLine(long OrderId, long? LineId, string Reason, bool SupplierFault = true) : ICommand<StateRefresh>;
 
 /// <summary>Redeschide o linie inchisa manual; o comanda inchisa revine in „Confirmata”.</summary>
 [Module(PurchasingModule.Code)]
@@ -261,6 +264,7 @@ internal sealed class ClosePurchaseOrderLineHandler(IPurchaseOrderStore store, I
             if (available > 0)
             {
                 await links.CloseLineAsync(key, available, request.Reason.Trim(), cancellationToken).ConfigureAwait(false);
+                await store.SetClosedRestFaultAsync(context.CompanyId, line.Id, request.SupplierFault ? (byte)1 : (byte)2, cancellationToken).ConfigureAwait(false);
                 closed.Add(new OrderClosedLine(line.ItemVariantId, available));
             }
         }
@@ -290,6 +294,7 @@ internal sealed class ReopenPurchaseOrderLineHandler(IPurchaseOrderStore store, 
 
         await links.ReopenLineAsync(new SourceLineKey(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.PurchaseOrder, request.OrderId, request.LineId,
             PurchaseConsumptionGroups.Receive), cancellationToken).ConfigureAwait(false);
+        await store.SetClosedRestFaultAsync(context.CompanyId, request.LineId, null, cancellationToken).ConfigureAwait(false);
         var refresh = await store.RefreshStateAsync(context.CompanyId, request.OrderId, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.PurchaseOrder", request.OrderId, new { ReopenedLine = request.LineId, Status = refresh.NewStatus.ToString() });
         return refresh;
