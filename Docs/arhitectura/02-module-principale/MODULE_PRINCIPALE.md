@@ -249,7 +249,7 @@ Fiecare modul primește un document separat, scris în ordinea roadmap-ului, ca 
 | --- | --- | --- | --- | --- |
 | 1 | 02.01 Nucleu (Platform) | 0 | [NUCLEU.md](01-nucleu/NUCLEU.md) · [Claude Docs](https://claude.ai/artifact/UE59RnaWRpVe5dfdJgzrqU) | Validat (14.11.2026) |
 | 2 | 02.02 Finanțe și contabilitate | 1 | [02-finante-contabilitate](02-finante-contabilitate/) | ✓ Validat (15.11.2026): F1–F5 și C1–C5, cu machetele de ecran |
-| 3 | 02.14 Integrări ANAF și BNR | 1 | [14-integrari-anaf-bnr](14-integrari-anaf-bnr/) | De făcut |
+| 3 | 02.14 Integrări ANAF și BNR | 1 | [14-integrari-anaf-bnr](14-integrari-anaf-bnr/) · [INTEGRARI-ANAF-BNR.md](14-integrari-anaf-bnr/INTEGRARI-ANAF-BNR.md) | ✓ Complet (08.12.2026): I1–I7, aprobat autonom, cu sursele ANAF verificate |
 | 4 | 02.03 Vânzări | 1 | [03-vanzari](03-vanzari/) | ✓ Validat (27.11.2026): V1–V7 |
 | 5 | 02.04 Achiziții | 1 | [04-achizitii](04-achizitii/) | ✓ Complet: A1–A7 validate (26–27.11.2026) |
 | 6 | 02.13 Raportare și BI | 1 → 4 | [13-raportare-bi](13-raportare-bi/) | ✓ Complet (27.11.2026): BI1–BI5, aprobat autonom |

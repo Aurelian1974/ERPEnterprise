@@ -20,8 +20,9 @@ preferințele de notificare, nu `INotificationService`). Nu am rulat teste și n
 | 02.03 Vânzări | V1–V7.1 livrate | Lista din §7 a planului: retururi (SGR), discounturi pe alte documente, rapoarte amânate, vederile pentru Raportare și CRM |
 | 02.04 Achiziții | A0–A7 livrate | Import și costuri (A6), editoarele din A2, restul rapoartelor A7, notificările |
 | 02.05 Stocuri | S1–S7.5 livrate | S7.6 (D406 stocuri) și S7.7 (Intrastat), amânate |
-| 02.06 WMS · 02.07 TMS · 02.08 Producție/MRP · 02.09 HR · 02.10 POS · 02.11 Construcții · 02.14 Integrări | Doar schiță în `MODULE_PRINCIPALE.md`; folderul are un README „de făcut” | Specificație detaliată, apoi implementare |
+| 02.06 WMS · 02.07 TMS · 02.08 Producție/MRP · 02.09 HR · 02.10 POS · 02.11 Construcții | Doar schiță în `MODULE_PRINCIPALE.md`; folderul are un README „de făcut” | Specificație detaliată, apoi implementare |
 | 02.12 CRM · 02.13 Raportare și BI · 02.15 Mijloace fixe | Specificație completă (27.11.2026), cod inexistent | Implementare |
+| 02.14 Integrări | Specificație completă (08.12.2026, [INTEGRARI-ANAF-BNR.md](14-integrari-anaf-bnr/INTEGRARI-ANAF-BNR.md)), cod inexistent | Implementare, pașii I1–I7 din [plan](14-integrari-anaf-bnr/PLAN-INTEGRARI.md) |
 
 ## 2. Graful dependențelor dintre punctele rămase
 
@@ -96,9 +97,9 @@ Pot rula în paralel cu Nivelul A. Fiecare grupă e un pas posibil.
 
 Fără restanțe independente: S1–S7.5 sunt livrate. Ce rămâne depinde de alte niveluri (§7).
 
-## 5. Nivel C · Integrări ANAF și BNR (02.14, specificație de scris)
+## 5. Nivel C · Integrări ANAF și BNR (02.14)
 
-Modulul nu are încă specificație detaliată. Din punctele altor module reiese ce trebuie să conțină:
+Specificația e scrisă (08.12.2026, [INTEGRARI-ANAF-BNR.md](14-integrari-anaf-bnr/INTEGRARI-ANAF-BNR.md)), pe sursele ANAF verificate la aceeași dată. Ea acoperă cerințele de mai jos, venite din celelalte module:
 
 | Cerință | Puncte care o așteaptă |
 | --- | --- |
@@ -395,7 +396,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 
 ### 12.6 Nivel C · Integrări ANAF și BNR (02.14)
 
-- [ ] Specificația modulului 02.14, cu verificarea surselor ANAF în vigoare
+- [x] Specificația modulului 02.14, cu verificarea surselor ANAF în vigoare ([INTEGRARI-ANAF-BNR.md](14-integrari-anaf-bnr/INTEGRARI-ANAF-BNR.md), planul I1–I7)
 - [ ] e-Factura: transmiterea în SPV și starea ei (`IEInvoiceGateway`; `Vz` V5.3)
 - [ ] e-Factura primită din SPV (`Ach` A5, acum încărcare manuală)
 - [ ] Validarea XML cu DUKIntegrator, PDF cu XML atașat (`Fin` 2.12, 2.15; C4-A6, C5-A6)
@@ -403,6 +404,10 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - [ ] Descărcarea P300 și facturile care explică diferențele (`Fin` 2.12)
 - [ ] e-Transport: declararea la ANAF și UIT (`Vz` V4; `Ach` A4.3)
 - [ ] `Fin` 2.10 Conectarea la API-urile băncilor (PSD2), ulterior
+
+#### Decizii luate autonom (12.6)
+
+- Intg specificația: doar OAuth pe `api.anaf.ro` (serverul nu are tokenul certificatului); porturile Vânzărilor pun cererile în coadă și răspund prin evenimente, fiindcă azi `SubmitEInvoiceHandler` ar apela ANAF în tranzacția validării (`EInvoiceUploadResult.UploadIndex` devine opțional); P300 nu are API ANAF (verificat în broșura e-TVA 2025), deci valorile rămân încărcate de contabil, iar Integrările dau facturile SPV ale perioadei; DUKIntegrator și Java le instalează clientul; cursul BNR rămâne în Nucleu. Lista completă e în specificație, secțiunea 13.
 
 ### 12.7 Nivel D · Mijloace fixe (02.15)
 
