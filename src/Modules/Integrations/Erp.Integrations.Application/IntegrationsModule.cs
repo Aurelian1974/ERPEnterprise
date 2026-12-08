@@ -1,0 +1,43 @@
+namespace Erp.Integrations.Application;
+
+/// <summary>Codul modulului in licenta (08, 4.3) si in [Module].</summary>
+public static class IntegrationsModule
+{
+    public const string Code = "Integrations";
+}
+
+/// <summary>
+/// Permisiunile Integrarilor ANAF (02.14, 8); aceleasi coduri ca in seed-ul intg (core.Permission, ModuleCode „Intg”). Codul modulului din licenta
+/// ramane „Integrations”.
+/// </summary>
+public static class IntegrationsPermissions
+{
+    public const string ConnectionView = "Intg.Connection.View";
+    public const string ConnectionManage = "Intg.Connection.Manage";
+    public const string MessageView = "Intg.Message.View";
+    public const string MessageRetry = "Intg.Message.Retry";
+    public const string ValidatorUse = "Intg.Validator.Use";
+}
+
+/// <summary>Codurile de eroare ale Integrarilor din cod (02.14, plaja 55000–55999); cele din SQL sunt in IntegrationsSqlErrors.</summary>
+public static class IntegrationsErrors
+{
+    /// <summary>55002: „state” lipsa, alterat, expirat (10 minute) sau al altui utilizator.</summary>
+    public const string OAuthStateInvalid = "INTG_OAUTH_STATE_INVALID";
+
+    /// <summary>55003: ANAF a refuzat codul de autorizare sau token-ul de reimprospatare.</summary>
+    public const string OAuthRefused = "INTG_OAUTH_REFUSED";
+
+    /// <summary>55004: conexiunea a expirat, e dezactivata sau ANAF refuza token-ul si dupa reimprospatare.</summary>
+    public const string ConnectionExpired = "INTG_CONNECTION_EXPIRED";
+
+    /// <summary>55009: ANAF nu raspunde (retea, 5xx, 429) dupa reincercari.</summary>
+    public const string AnafUnavailable = "INTG_ANAF_UNAVAILABLE";
+
+    public const string ConnectionNotFound = "INTG_CONNECTION_NOT_FOUND";
+}
+
+public static class IntegrationsApplication
+{
+    public static System.Reflection.Assembly Assembly => typeof(IntegrationsApplication).Assembly;
+}

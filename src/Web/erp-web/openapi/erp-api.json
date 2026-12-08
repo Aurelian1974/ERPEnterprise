@@ -80130,6 +80130,411 @@
         }
       }
     },
+    "/api/integrations/anaf/connections": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "ListAnafConnections",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AnafConnectionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "CreateAnafConnection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAnafConnection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnafConnectionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/anaf/connections/{id}": {
+      "put": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "SaveAnafConnection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAnafConnection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnafConnectionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/anaf/connections/{id}/enabled": {
+      "put": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "SetAnafConnectionEnabled",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAnafConnectionEnabled"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnafConnectionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/anaf/connections/{id}/authorize": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "StartAnafAuthorization",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnafAuthorizationStartDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/anaf/companies": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "ListAnafCompanies",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AnafServedCompanyDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/anaf/companies/current": {
+      "put": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "SaveAnafCompany",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAnafCompany"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnafServedCompanyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/anaf/settings": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "GetIntegrationSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Integrations"
+        ],
+        "operationId": "SaveIntegrationSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveIntegrationSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/two-factor": {
       "get": {
         "tags": [
@@ -81385,6 +81790,17 @@
           }
         }
       },
+      "AnafAuthorizationStartDto": {
+        "required": [
+          "authorizeUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          }
+        }
+      },
       "AnafCompanyDto": {
         "required": [
           "fiscalCode",
@@ -81471,6 +81887,152 @@
           "checkedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AnafConnectionDto": {
+        "required": [
+          "id",
+          "name",
+          "environment",
+          "clientId",
+          "redirectUri",
+          "status",
+          "isAuthorized",
+          "accessTokenExpiresAt",
+          "refreshTokenExpiresAt",
+          "authorizedByName",
+          "authorizedAt",
+          "companyCount",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/AnafEnvironment"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "redirectUri": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnafConnectionStatus"
+          },
+          "isAuthorized": {
+            "type": "boolean"
+          },
+          "accessTokenExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "refreshTokenExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "authorizedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorizedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "companyCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "AnafConnectionStatus": {
+        "type": "integer"
+      },
+      "AnafEnvironment": {
+        "type": "integer"
+      },
+      "AnafServedCompanyDto": {
+        "required": [
+          "companyId",
+          "companyName",
+          "fiscalCode",
+          "connectionId",
+          "connectionName",
+          "eInvoiceSendEnabled",
+          "eInvoiceInboxEnabled",
+          "eTransportEnabled",
+          "inboxSyncedUntil",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "fiscalCode": {
+            "type": "string"
+          },
+          "connectionId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "connectionName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eInvoiceSendEnabled": {
+            "type": "boolean"
+          },
+          "eInvoiceInboxEnabled": {
+            "type": "boolean"
+          },
+          "eTransportEnabled": {
+            "type": "boolean"
+          },
+          "inboxSyncedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
           }
         }
       },
@@ -106225,6 +106787,57 @@
               "null",
               "string"
             ],
+            "format": "byte"
+          }
+        }
+      },
+      "IntegrationSettingsDto": {
+        "required": [
+          "callsPerMinute",
+          "accessRefreshDays",
+          "reauthorizeAlertDays",
+          "maxAttempts",
+          "javaPath",
+          "dukIntegratorFolder",
+          "dukTimeoutSeconds",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "callsPerMinute": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accessRefreshDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reauthorizeAlertDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "javaPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dukIntegratorFolder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dukTimeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
             "format": "byte"
           }
         }
@@ -138325,6 +138938,87 @@
           }
         }
       },
+      "SaveAnafCompany": {
+        "required": [
+          "connectionId",
+          "eInvoiceSendEnabled",
+          "eInvoiceInboxEnabled",
+          "eTransportEnabled",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "eInvoiceSendEnabled": {
+            "type": "boolean"
+          },
+          "eInvoiceInboxEnabled": {
+            "type": "boolean"
+          },
+          "eTransportEnabled": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
+      "SaveAnafConnection": {
+        "required": [
+          "id",
+          "name",
+          "environment",
+          "clientId",
+          "clientSecret",
+          "redirectUri",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/AnafEnvironment"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "redirectUri": {
+            "type": "string"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "SaveApproverSubstitute": {
         "required": [
           "id",
@@ -142247,6 +142941,57 @@
               "null",
               "string"
             ],
+            "format": "byte"
+          }
+        }
+      },
+      "SaveIntegrationSettings": {
+        "required": [
+          "callsPerMinute",
+          "accessRefreshDays",
+          "reauthorizeAlertDays",
+          "maxAttempts",
+          "javaPath",
+          "dukIntegratorFolder",
+          "dukTimeoutSeconds",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "callsPerMinute": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accessRefreshDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reauthorizeAlertDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "javaPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dukIntegratorFolder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dukTimeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
             "format": "byte"
           }
         }
@@ -151762,6 +152507,22 @@
             "format": "int32"
           },
           "frozen": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetAnafConnectionEnabled": {
+        "required": [
+          "id",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
             "type": "boolean"
           }
         }
@@ -163613,6 +164374,9 @@
     },
     {
       "name": "Sales"
+    },
+    {
+      "name": "Integrations"
     }
   ]
 }

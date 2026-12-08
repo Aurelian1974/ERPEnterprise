@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Cazurile de utilizare ale Integrarilor ANAF, prin pipeline-ul comun al Nucleului. Fara SQL, Dapper si HTTP (NET-06): porturile sunt implementate in Infrastructure. -->
+  <ItemGroup>
+    <PackageReference Include="MediatR" />
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Erp.Integrations.Domain\Erp.Integrations.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Erp.Integrations.Tests" />
+  </ItemGroup>
+
+</Project>

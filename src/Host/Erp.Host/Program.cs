@@ -11,6 +11,8 @@ using Erp.Finance.Api;
 using Erp.Finance.Infrastructure;
 using Erp.Inventory.Api;
 using Erp.Inventory.Infrastructure;
+using Erp.Integrations.Api;
+using Erp.Integrations.Infrastructure;
 using Erp.Purchasing.Api;
 using Erp.Purchasing.Infrastructure;
 using Erp.Sales.Api;
@@ -64,7 +66,7 @@ builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
 // Nucleul (02.01): pipeline-ul comun al comenzilor, contextul cererii, ProblemDetails. Modulele se adauga aici, dupa licenta.
 builder.Services.AddErpMediator(Erp.Finance.Application.FinanceApplication.Assembly, Erp.Inventory.Application.InventoryApplication.Assembly,
     Erp.Purchasing.Application.PurchasingApplication.Assembly,
-    Erp.Sales.Application.SalesApplication.Assembly);
+    Erp.Sales.Application.SalesApplication.Assembly, Erp.Integrations.Application.IntegrationsApplication.Assembly);
 // Licenta (08, 4.1): din baza, reincarcata de LicenseRefresher la pornire, la 5 minute si dupa fiecare incarcare.
 // Cursurile BNR (02.01, 4.3): adresele fisierelor, inlocuibile din configurare daca BNR le muta.
 builder.Services.AddSingleton(new Erp.Bnr.BnrOptions(
@@ -80,6 +82,8 @@ builder.Services.AddInventoryInfrastructure();
 builder.Services.AddPurchasingInfrastructure();
 // Vanzari (02.03): store-urile modulului, comportamentele tranzactiilor si codurile lui de eroare SQL.
 builder.Services.AddSalesInfrastructure();
+// Integrari ANAF (02.14): conexiunile OAuth, clientul HTTP ANAF (adresele din Integrations:Anaf, validate la pornire).
+builder.Services.AddIntegrationsInfrastructure(Erp.Integrations.Infrastructure.Anaf.AnafOptions.FromConfiguration(builder.Configuration));
 builder.Services.AddErpApi();
 
 // Autentificarea (08, sectiunea 8): Identity cu cookie, paginile /account/*. Cheile Data Protection (cookie, antiforgery, cheile
@@ -127,6 +131,7 @@ app.MapFinanceApi();
 app.MapInventoryApi();
 app.MapPurchasingApi();
 app.MapSalesApi();
+app.MapIntegrationsApi();
 app.MapErpAuth();
 if (development)
 {

@@ -131,7 +131,12 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'DIRECTOR_FINANCIAR',  N'Fin.Tax.View'),
         (N'CONTABIL',            N'Fin.Tax.Prepare'),
         (N'CONTABIL',            N'Fin.Report.Statements'),
-        (N'CONTROLLER_GRUP',     N'Fin.Report.Group')
+        (N'CONTROLLER_GRUP',     N'Fin.Report.Group'),
+        -- Integrarile ANAF (02.14, 8): seed-ul intg ruleaza inaintea rolurilor Finantelor, deci drepturile Intg ale rolurilor lor se dau aici.
+        (N'CONTABIL_SEF',        N'Intg.Connection.View'),
+        (N'CONTABIL_SEF',        N'Intg.Message.View'),
+        (N'CONTABIL_SEF',        N'Intg.Message.Retry'),
+        (N'CONTABIL_SEF',        N'Intg.Validator.Use')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

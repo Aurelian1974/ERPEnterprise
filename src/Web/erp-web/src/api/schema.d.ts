@@ -15909,6 +15909,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/anaf/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListAnafConnections"];
+        put?: never;
+        post: operations["CreateAnafConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveAnafConnection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/connections/{id}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetAnafConnectionEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/connections/{id}/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StartAnafAuthorization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListAnafCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/companies/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveAnafCompany"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetIntegrationSettings"];
+        put: operations["SaveIntegrationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -16296,6 +16408,9 @@ export interface components {
             /** Format: int32 */
             month: number;
         };
+        AnafAuthorizationStartDto: {
+            authorizeUrl: string;
+        };
         AnafCompanyDto: {
             fiscalCode: string;
             name: string;
@@ -16313,6 +16428,45 @@ export interface components {
             phone: null | string;
             /** Format: date-time */
             checkedAt: string;
+        };
+        AnafConnectionDto: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            environment: components["schemas"]["AnafEnvironment"];
+            clientId: string;
+            redirectUri: string;
+            status: components["schemas"]["AnafConnectionStatus"];
+            isAuthorized: boolean;
+            /** Format: date-time */
+            accessTokenExpiresAt: null | string;
+            /** Format: date-time */
+            refreshTokenExpiresAt: null | string;
+            authorizedByName: null | string;
+            /** Format: date-time */
+            authorizedAt: null | string;
+            /** Format: int32 */
+            companyCount: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AnafConnectionStatus: number;
+        AnafEnvironment: number;
+        AnafServedCompanyDto: {
+            /** Format: int32 */
+            companyId: number;
+            companyName: string;
+            fiscalCode: string;
+            /** Format: int32 */
+            connectionId: null | number;
+            connectionName: null | string;
+            eInvoiceSendEnabled: boolean;
+            eInvoiceInboxEnabled: boolean;
+            eTransportEnabled: boolean;
+            /** Format: date-time */
+            inboxSyncedUntil: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
         };
         AnalyzeNomenclatureImport: {
             /** Format: int16 */
@@ -23119,6 +23273,22 @@ export interface components {
             defaultAnafVatRegistryUrl: string;
             /** Format: byte */
             rowVersion: null | string;
+        };
+        IntegrationSettingsDto: {
+            /** Format: int32 */
+            callsPerMinute: number;
+            /** Format: int32 */
+            accessRefreshDays: number;
+            /** Format: int32 */
+            reauthorizeAlertDays: number;
+            /** Format: int32 */
+            maxAttempts: number;
+            javaPath: null | string;
+            dukIntegratorFolder: null | string;
+            /** Format: int32 */
+            dukTimeoutSeconds: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         IntercompanyDifferenceDto: {
             /** Format: int32 */
@@ -32025,6 +32195,26 @@ export interface components {
             /** Format: byte */
             rowVersion?: null | string;
         };
+        SaveAnafCompany: {
+            /** Format: int32 */
+            connectionId: null | number;
+            eInvoiceSendEnabled: boolean;
+            eInvoiceInboxEnabled: boolean;
+            eTransportEnabled: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveAnafConnection: {
+            /** Format: int32 */
+            id: null | number;
+            name: string;
+            environment: components["schemas"]["AnafEnvironment"];
+            clientId: string;
+            clientSecret: null | string;
+            redirectUri: string;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveApproverSubstitute: {
             /** Format: int32 */
             id: null | number;
@@ -33015,6 +33205,22 @@ export interface components {
             anafVatRegistryUrl: string;
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SaveIntegrationSettings: {
+            /** Format: int32 */
+            callsPerMinute: number;
+            /** Format: int32 */
+            accessRefreshDays: number;
+            /** Format: int32 */
+            reauthorizeAlertDays: number;
+            /** Format: int32 */
+            maxAttempts: number;
+            javaPath: null | string;
+            dukIntegratorFolder: null | string;
+            /** Format: int32 */
+            dukTimeoutSeconds: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         SaveIntercompanyPair: {
             /** Format: int32 */
@@ -35507,6 +35713,11 @@ export interface components {
             /** Format: int32 */
             month: number;
             frozen: boolean;
+        };
+        SetAnafConnectionEnabled: {
+            /** Format: int32 */
+            id: number;
+            enabled: boolean;
         };
         SetCurrencyActiveBody: {
             isActive: boolean;
@@ -99675,6 +99886,338 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAnafConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnafConnectionDto"][];
+                };
+            };
+        };
+    };
+    CreateAnafConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAnafConnection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnafConnectionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveAnafConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAnafConnection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnafConnectionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetAnafConnectionEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAnafConnectionEnabled"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnafConnectionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartAnafAuthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnafAuthorizationStartDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAnafCompanies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnafServedCompanyDto"][];
+                };
+            };
+        };
+    };
+    SaveAnafCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAnafCompany"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnafServedCompanyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetIntegrationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSettingsDto"];
+                };
+            };
+        };
+    };
+    SaveIntegrationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveIntegrationSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSettingsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Conflict */

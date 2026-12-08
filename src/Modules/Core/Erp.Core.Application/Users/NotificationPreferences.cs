@@ -50,6 +50,7 @@ public static class NotificationTypes
     public const string KeeperLeaving = "Inv.KeeperLeaving";
     public const string RfqResponseOverdue = "Purch.RfqResponseOverdue";
     public const string ApprovalPending = "Purch.ApprovalPending";
+    public const string AnafConnectionExpiring = "Intg.ConnectionExpiring";
 
     public static readonly IReadOnlyList<NotificationTypeDto> All =
     [
@@ -71,6 +72,7 @@ public static class NotificationTypes
         Normal(KeeperLeaving, "Inventory"),
         Normal(RfqResponseOverdue, "Purchasing"),
         Normal(ApprovalPending, "Purchasing"),
+        Normal(AnafConnectionExpiring, "Integrations"),
     ];
 
     public static NotificationTypeDto? Find(string code) => All.FirstOrDefault(t => string.Equals(t.Code, code, StringComparison.Ordinal));

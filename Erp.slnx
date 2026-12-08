@@ -32,6 +32,14 @@
     <Project Path="src/Modules/Inventory/Erp.Inventory.Infrastructure/Erp.Inventory.Infrastructure.csproj" />
     <Project Path="src/Modules/Inventory/Erp.Inventory.Tests/Erp.Inventory.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Integrations/">
+    <Project Path="src/Modules/Integrations/Erp.Integrations.Api/Erp.Integrations.Api.csproj" />
+    <Project Path="src/Modules/Integrations/Erp.Integrations.Application/Erp.Integrations.Application.csproj" />
+    <Project Path="src/Modules/Integrations/Erp.Integrations.Contracts/Erp.Integrations.Contracts.csproj" />
+    <Project Path="src/Modules/Integrations/Erp.Integrations.Domain/Erp.Integrations.Domain.csproj" />
+    <Project Path="src/Modules/Integrations/Erp.Integrations.Infrastructure/Erp.Integrations.Infrastructure.csproj" />
+    <Project Path="src/Modules/Integrations/Erp.Integrations.Tests/Erp.Integrations.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Purchasing/">
     <Project Path="src/Modules/Purchasing/Erp.Purchasing.Api/Erp.Purchasing.Api.csproj" />
     <Project Path="src/Modules/Purchasing/Erp.Purchasing.Application/Erp.Purchasing.Application.csproj" />

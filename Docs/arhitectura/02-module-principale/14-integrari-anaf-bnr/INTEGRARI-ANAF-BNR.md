@@ -253,7 +253,7 @@ Proceduri (`SP-*`): `intg.usp_AnafConnection_Save`, `_SetTokens`, `_SetStatus`; 
 | `Intg.Message.Retry` | Reîncearcă o cerere abandonată, sincronizează inboxul acum, redescarcă un mesaj |
 | `Intg.Validator.Use` | „Validează la ANAF” și „PDF ANAF” pe un XML încărcat de utilizator |
 
-Rolurile livrate: Administrator (toate), Contabil-șef (`View`, `Message.View`, `Message.Retry`, `Validator.Use`), Operator facturare (`Message.View`, `Validator.Use`). Trimiterile automate rulează în contextul de sistem al joburilor.
+Rolurile livrate: Administrator (toate), Auditor (`*.View`), Contabil-șef (`Connection.View`, `Message.View`, `Message.Retry`, `Validator.Use`), Operator facturare (`Message.View`, `Validator.Use`). Seed-ul `intg` rulează înaintea Finanțelor și Vânzărilor (ordinea modulelor), deci dă drepturi doar rolurilor Nucleului (Administrator, Auditor); Contabilul-șef și Operatorul de facturare le primesc din seed-ul rolurilor modulelor lor, ca drepturile `Fin.*` date de Vânzări. Trimiterile automate rulează în contextul de sistem al joburilor.
 
 ## 9. Cerințe legale și integrări
 
@@ -332,3 +332,6 @@ Testele folosesc `Testcontainers` cu SQL Server real (`TST-03`) și handlerul HT
 | 8 | DUKIntegrator și Java se instalează de client; ERP-ul doar le rulează, cu calea configurată | Validatoarele se schimbă des și sunt distribuite de ANAF; nu intră în kit | Aprobat autonom |
 | 9 | Cursul BNR rămâne în Nucleu (`core-bnr-rates`) | Funcționează din 21.11.2026; mutarea nu aduce nimic utilizatorului | Aprobat autonom |
 | 10 | Limita client de 500 de apeluri pe minut, comună instalării | Jumătate din limita ANAF, pentru alte aplicații ale clientului pe același CIF | Aprobat autonom |
+| 11 | Callback-ul OAuth (`CompleteAnafAuthorization`) e interogare: schimbă codul la ANAF fără tranzacție și salvează token-urile prin comanda `StoreAnafTokens` (tranzacție și audit proprii); apelurile se distanțează uniform în limita pe minut | Regula 3 (fără HTTP în tranzacție); auditul arată doar expirările | Aprobat autonom (08.12.2026, I1) |
+| 12 | `ConexiuneAnafExpira` se publică la trecerea în „Expiră curând” sau „Expirată” (jobul sau reîmprospătarea); notificarea `Intg.ConnectionExpiring` merge zilnic administratorilor primei firme deservite; „Autorizată de” e numele din token sau, lipsă, utilizatorul ERP | Un singur eveniment pe trecere; notificarea are deduplicare pe zi | Aprobat autonom (08.12.2026, I1) |
+| 13 | Firma își alege conexiunea și serviciile doar ca firmă curentă (permisiunea se verifică în firma modificată); ecranul `i1-01` este tab-ul „Integrări ANAF” din Administrare › Configurare › Sistem | Drepturile sunt pe firmă; configurarea instalării are un singur loc | Aprobat autonom (08.12.2026, I1) |

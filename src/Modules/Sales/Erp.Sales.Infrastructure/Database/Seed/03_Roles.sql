@@ -208,7 +208,10 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'OPERATOR_FACTURARE', N'Sales.Credit.Validate'),
         (N'CONTABIL_CLIENTI',   N'Sales.Return.View'),
         -- Soldurile clientilor din portofoliu (F3 8; Finantele restrang lista la portofoliu, IPartnerVisibility).
-        (N'AGENT_VANZARI',      N'Fin.PartnerBalance.View')
+        (N'AGENT_VANZARI',      N'Fin.PartnerBalance.View'),
+        -- Integrarile ANAF (02.14, 8): mesajele SPV ale facturilor si validarea XML-ului.
+        (N'OPERATOR_FACTURARE', N'Intg.Message.View'),
+        (N'OPERATOR_FACTURARE', N'Intg.Validator.Use')
     ) AS fixed (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

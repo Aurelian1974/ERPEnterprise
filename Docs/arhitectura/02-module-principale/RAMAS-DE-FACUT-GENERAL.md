@@ -408,6 +408,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 #### Decizii luate autonom (12.6)
 
 - Intg specificația: doar OAuth pe `api.anaf.ro` (serverul nu are tokenul certificatului); porturile Vânzărilor pun cererile în coadă și răspund prin evenimente, fiindcă azi `SubmitEInvoiceHandler` ar apela ANAF în tranzacția validării (`EInvoiceUploadResult.UploadIndex` devine opțional); P300 nu are API ANAF (verificat în broșura e-TVA 2025), deci valorile rămân încărcate de contabil, iar Integrările dau facturile SPV ale perioadei; DUKIntegrator și Java le instalează clientul; cursul BNR rămâne în Nucleu. Lista completă e în specificație, secțiunea 13.
+- Intg I1: schema `intg`, conexiunile OAuth cu secretele criptate (Data Protection), clientul HTTP cu limita comună și jurnalul apelurilor, jobul `intg-token-refresh`, ecranul `i1-01` ca tab în Configurare › Sistem. Seed-ul `intg` rulează înaintea Finanțelor și Vânzărilor, așa că drepturile Intg ale Contabilului-șef și Operatorului de facturare se dau din seed-urile acelor module (specificația, 8). Callback-ul OAuth e interogare care trimite comanda de salvare (decizia 11).
 
 ### 12.7 Nivel D · Mijloace fixe (02.15)
 

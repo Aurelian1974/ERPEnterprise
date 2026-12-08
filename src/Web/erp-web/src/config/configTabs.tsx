@@ -26,6 +26,7 @@ import { ReportSettingsTab } from '../sales/ReportSettingsTab';
 import { ReturnSettingsTab } from '../sales/ReturnSettingsTab';
 import { SalesNomenclaturesTab } from '../sales/SalesNomenclaturesTab';
 import { SalesSettingsTab } from '../sales/SalesSettingsTab';
+import { AnafConnectionsTab } from '../integrations/AnafConnectionsTab';
 import { RolesTab } from '../roles/RolesTab';
 import { TransactionsTab } from '../transactions/TransactionsTab';
 import { AddressTypesTab } from './AddressTypesTab';
@@ -151,6 +152,9 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
   { slug: 'setari', family: 'system', icon: Settings, label: 'config.tab.settings', allowed: (u) => has(u, 'Core.Settings.Manage'), render: () => <SettingsTab /> },
   { slug: 'import', family: 'system', icon: Upload, label: 'config.tab.import', allowed: (u) => has(u, 'Core.Import.Run'), render: () => <ImportTab /> },
   { slug: 'licenta', family: 'system', icon: KeyRound, label: 'config.tab.license', allowed: (u) => has(u, 'Core.License.Manage'), render: () => <LicenseTab /> },
+  // Integrari ANAF (02.14, i1-01): conexiunile OAuth, firmele deservite, setarile; doar cu modulul licentiat.
+  { slug: 'integrari-anaf', family: 'system', icon: Landmark, label: 'config.tab.anaf',
+    allowed: (u) => u.modules.includes('Integrations') && has(u, 'Intg.Connection.View', 'Intg.Connection.Manage'), render: (u) => <AnafConnectionsTab user={u} /> },
 ];
 
 /** Normalizare pentru cautare: fara diacritice si fara majuscule („setări” = „SETARI”). */

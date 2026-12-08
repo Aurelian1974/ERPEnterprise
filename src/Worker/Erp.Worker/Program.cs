@@ -2,6 +2,7 @@ using Erp.Core.Application;
 using Erp.Core.Infrastructure;
 using Erp.Finance.Infrastructure;
 using Erp.Inventory.Infrastructure;
+using Erp.Integrations.Infrastructure;
 using Erp.Purchasing.Infrastructure;
 using Erp.Sales.Infrastructure;
 using Erp.Core.Infrastructure.Messaging;
@@ -66,7 +67,7 @@ builder.Services.AddTransient<ReportSchedulesJob>();
 // extraselor din folder): licenta, validare, tranzactie, audit, outbox. Contextul e cel de sistem (AddOutboxDispatcher, mai jos).
 builder.Services.AddErpMediator(Erp.Finance.Application.FinanceApplication.Assembly, Erp.Inventory.Application.InventoryApplication.Assembly,
     Erp.Purchasing.Application.PurchasingApplication.Assembly,
-    Erp.Sales.Application.SalesApplication.Assembly);
+    Erp.Sales.Application.SalesApplication.Assembly, Erp.Integrations.Application.IntegrationsApplication.Assembly);
 builder.Services.AddCoreInfrastructure(connectionString, new Erp.Core.Infrastructure.Licensing.LicenseOptions(development));
 // Finante (02.02): inchiderea automata a zilelor de casa, avansurile depasite, importul extraselor din folder.
 builder.Services.AddFinanceInfrastructure(connectionString);
@@ -74,6 +75,8 @@ builder.Services.AddInventoryInfrastructure();
 // Achizitii (02.04): store-urile modulului, comportamentele tranzactiilor si codurile lui de eroare SQL.
 builder.Services.AddPurchasingInfrastructure();
 builder.Services.AddSalesInfrastructure();
+// Integrari ANAF (02.14): joburile conexiunilor si ale cozii, aceleasi adrese ca Erp.Host (Integrations:Anaf).
+builder.Services.AddIntegrationsInfrastructure(Erp.Integrations.Infrastructure.Anaf.AnafOptions.FromConfiguration(builder.Configuration));
 builder.Services.AddTransient<CompanyVersionJob>();
 // Cursurile BNR (02.01, 4.3): aceleasi adrese ca Erp.Host (Bnr:DailyUrl), clientul HTTP partajat.
 builder.Services.AddSingleton(new Erp.Bnr.BnrOptions(
@@ -218,6 +221,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         jobs.AddOrUpdate<Erp.Sales.Infrastructure.Pricing.RebateJob>(Erp.Sales.Infrastructure.Pricing.RebateJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Sales.Infrastructure.Pricing.RebateJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.14, 4.1 pasul 4: reimprospatarea token-urilor ANAF si alerta de expirare, zilnic la 03:20 ora Romaniei.
+        jobs.AddOrUpdate<Erp.Integrations.Infrastructure.Connections.AnafTokenRefreshJob>(Erp.Integrations.Infrastructure.Connections.AnafTokenRefreshJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Integrations.Infrastructure.Connections.AnafTokenRefreshJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.03, V7 3.3, 3.4: tintele atinse si extrasele de comision ale lunii trecute, zilnic la 00:40 ora Romaniei.
         jobs.AddOrUpdate<Erp.Sales.Infrastructure.Analysis.SalesAnalysisJob>(Erp.Sales.Infrastructure.Analysis.SalesAnalysisJob.JobId,

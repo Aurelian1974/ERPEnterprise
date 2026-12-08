@@ -29,6 +29,7 @@
     <!-- Joburile Finantelor (inchiderea automata a zilelor de casa): Worker-ul compune modulele, ca Erp.Host. -->
     <ProjectReference Include="..\..\Modules\Finance\Erp.Finance.Infrastructure\Erp.Finance.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Inventory\Erp.Inventory.Infrastructure\Erp.Inventory.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Integrations\Erp.Integrations.Infrastructure\Erp.Integrations.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Purchasing\Erp.Purchasing.Infrastructure\Erp.Purchasing.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Sales\Erp.Sales.Infrastructure\Erp.Sales.Infrastructure.csproj" />
   </ItemGroup>

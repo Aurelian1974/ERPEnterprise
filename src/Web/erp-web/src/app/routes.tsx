@@ -147,6 +147,7 @@ export const routes = [
       { path: 'admin/angajati', element: <EmployeesPage /> },
       { path: 'admin/config/serii', element: <ConfigPage /> },
       { path: 'admin/config/licenta', element: <ConfigPage /> },
+      { path: 'admin/config/integrari-anaf', element: <ConfigPage /> },
       { path: 'admin/config/tipuri-adrese', element: <ConfigPage /> },
       { path: 'admin/config/sarbatori-legale', element: <ConfigPage /> },
       { path: 'admin/config/grupe-parteneri', element: <ConfigPage /> },

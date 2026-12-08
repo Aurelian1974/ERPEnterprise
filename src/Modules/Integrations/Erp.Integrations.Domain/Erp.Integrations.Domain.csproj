@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Regulile Integrarilor ANAF (NET-01), fara acces la date si fara HTTP: starea conexiunii, pauzele dintre reincercari. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Erp.Integrations.Contracts\Erp.Integrations.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Erp.Integrations.Tests" />
+  </ItemGroup>
+
+</Project>

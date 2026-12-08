@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Erp.Testing.Sql" />
+  </ItemGroup>
+
+  <!-- Pipeline-ul comun si infrastructura Nucleului (conexiune, tranzactie, audit, notificari) compuse ca in Erp.Host. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Erp.Integrations.Infrastructure\Erp.Integrations.Infrastructure.csproj" />
+    <ProjectReference Include="..\Erp.Integrations.Api\Erp.Integrations.Api.csproj" />
+    <ProjectReference Include="..\..\Core\Erp.Core.Infrastructure\Erp.Core.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Tests\Erp.Testing.Sql\Erp.Testing.Sql.csproj" />
+  </ItemGroup>
+
+</Project>

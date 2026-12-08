@@ -37,6 +37,7 @@ export const CONFIG_PERMISSIONS = [
   'Core.Company.Manage', 'Core.Property.Manage', 'Core.Role.Manage', 'Core.Audit.View', 'Core.Settings.Manage', 'Core.Import.Run',
   'Core.License.Manage', 'Core.Partner.Manage', 'Core.Item.Manage', 'Fin.Treasury.Configure', 'Fin.CashLimit.Manage', 'Fin.BankFormat.Manage',
   'Fin.OpeningBalance.Import', 'Fin.Fx.Settings', 'Inv.Settings.Manage', 'Purch.Settings.Manage', 'Sales.Settings.Manage', 'Sales.Nomenclature.Manage',
+  'Intg.Connection.View', 'Intg.Connection.Manage',
 ] as const;
 
 export const homeItem: MenuItem = { id: 'home', label: 'menu.home', path: '/', icon: House };

@@ -1,0 +1,53 @@
+using Erp.Core.Contracts;
+using Erp.Integrations.Application.Companies;
+using Erp.Integrations.Application.Connections;
+using Erp.Integrations.Application.Settings;
+using Erp.Integrations.Infrastructure.Anaf;
+using Erp.Integrations.Infrastructure.Connections;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Erp.Integrations.Infrastructure;
+
+public static class IntegrationsInfrastructureRegistration
+{
+    /// <summary>
+    /// Accesul la date al Integrarilor, clientii HTTP ANAF (OAuth si API, cu limita comuna instalarii) si codurile de eroare SQL ale modulului (55000–55999).
+    /// Adresele ANAF vin din <paramref name="options"/> (sectiunea Integrations:Anaf, validata la pornire); conexiunea, tranzactia si Data Protection sunt ale Nucleului.
+    /// </summary>
+    public static IServiceCollection AddIntegrationsInfrastructure(this IServiceCollection services, AnafOptions? options = null)
+    {
+        services.AddSingleton<ISqlErrorMap, IntegrationsSqlErrors>();
+        services.AddSingleton(options ?? AnafOptions.Default);
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton(new AnafHttpHandler(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }));
+        services.AddSingleton<AnafHttp>();
+        services.AddSingleton<AnafRateLimiter>();
+        services.AddSingleton<AnafSecretProtector>();
+
+        services.AddScoped<IAnafConnectionStore, AnafConnectionStore>();
+        services.AddScoped<IAnafCompanyStore, AnafCompanyStore>();
+        services.AddScoped<IIntegrationSettingsStore, IntegrationSettingsStore>();
+        services.AddScoped<IAnafCallLog, AnafCallLog>();
+        services.AddScoped<IAnafOAuthClient, AnafOAuthClient>();
+        services.AddScoped<IAnafTokenRefresher, AnafTokenRefresher>();
+        services.AddScoped<AnafApiClient>();
+
+        services.AddTransient<AnafTokenRefreshJob>();
+        return services;
+    }
+}
+
+/// <summary>Erorile THROW din procedurile intg (02.14; plaja 55000–55999, I1 55000–55099).</summary>
+public sealed class IntegrationsSqlErrors : ISqlErrorMap
+{
+    public IReadOnlyDictionary<int, (ErpErrorKind Kind, string Code)> Errors { get; } = new Dictionary<int, (ErpErrorKind, string)>
+    {
+        [55001] = (ErpErrorKind.NotFound, "INTG_CONNECTION_NOT_FOUND"),
+        [55004] = (ErpErrorKind.Conflict, "INTG_CONNECTION_EXPIRED"),
+        [55005] = (ErpErrorKind.Conflict, "INTG_CONNECTION_NAME_DUPLICATE"),
+        [55006] = (ErpErrorKind.Conflict, "INTG_CONCURRENCY"),
+        [55007] = (ErpErrorKind.NotFound, "INTG_COMPANY_NOT_FOUND"),
+        [55008] = (ErpErrorKind.Validation, "INTG_INVALID"),
+    };
+}

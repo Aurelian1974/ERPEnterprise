@@ -137,6 +137,8 @@ jobs:
             project: src/Modules/Purchasing/Erp.Purchasing.Tests/Erp.Purchasing.Tests.csproj
           - name: Sales
             project: src/Modules/Sales/Erp.Sales.Tests/Erp.Sales.Tests.csproj
+          - name: Integrations
+            project: src/Modules/Integrations/Erp.Integrations.Tests/Erp.Integrations.Tests.csproj
     env:
       ERP_TEST_SQL_IMAGE: ${{ matrix.server.image }}
       ERP_TEST_SQL_COLLATION: ${{ matrix.server.collation }}
