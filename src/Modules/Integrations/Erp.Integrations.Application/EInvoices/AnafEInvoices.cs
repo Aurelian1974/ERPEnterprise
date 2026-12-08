@@ -9,7 +9,7 @@ namespace Erp.Integrations.Application.EInvoices;
 
 /// <summary>O cerere noua (intg.usp_AnafRequest_Enqueue).</summary>
 public sealed record AnafRequestNew(Guid RequestId, int CompanyId, AnafRequestKind Kind, string SourceModule, string SourceDocumentType, long SourceDocumentId,
-    short SourceAttempt, string Endpoint, string? BuyerCif);
+    short SourceAttempt, string Endpoint, string? BuyerCif, string? Uit = null, DateOnly? UitValidUntil = null);
 
 /// <summary>O cerere luata de un job (intg.usp_AnafRequest_Claim), cu conexiunea si CIF-ul firmei.</summary>
 public sealed record AnafRequestDue(long Id, Guid RequestId, int CompanyId, AnafRequestKind Kind, string SourceModule, string SourceDocumentType,
@@ -130,7 +130,18 @@ internal sealed class RecordAnafUploadFailureHandler(IAnafRequestStore requests,
         var max = request.Abandon ? 0 : (await settings.GetAsync(cancellationToken).ConfigureAwait(false)).MaxAttempts;
         var next = clock.GetUtcNow().UtcDateTime + AnafEInvoiceRules.Backoff(before.Attempts + 1);
         var failure = await requests.SetFailedAsync(request.Id, request.Error, request.OutcomeUnknown, next, max, cancellationToken).ConfigureAwait(false);
-        if (failure.Publish)
+        if (ETransportRules.IsETransport(before.Kind))
+        {
+            // e-Transport (I6): cererea ramane „Ceruta” in modulul sursa pana la raspuns; doar abandonul inchide declaratia, cu eroarea.
+            if (failure.Status == AnafRequestStatus.Abandoned && failure.Publish)
+            {
+                await outbox.EnqueueAsync(new ETransportRaspuns(before.RequestId, null, null, request.Error)
+                {
+                    CompanyId = before.CompanyId, CorrelationId = context.CorrelationId,
+                }, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        else if (failure.Publish)
         {
             await outbox.EnqueueAsync(new EFacturaEroareTransmitere(before.RequestId, before.SourceModule, before.SourceDocumentId, before.SourceAttempt,
                 request.Error, failure.Attempts, failure.Status == AnafRequestStatus.Abandoned)

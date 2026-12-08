@@ -68,23 +68,29 @@ public sealed record PlanLivrarePlecat(long DeliveryPlanId, string Number, strin
 
 public sealed record ETransportPartyDto(string? TaxId, string Name, string CountryCode);
 
-public sealed record ETransportPlaceDto(string CountryCode, string? CountyCode, string? City, string? Street);
+/// <summary>
+/// Locul de incarcare sau descarcare: in Romania adresa (judetul cu indicativul Nucleului); in afara ei, punctul de trecere a frontierei (codPtf) sau biroul
+/// vamal (codBirouVamal) din nomenclatoarele ANAF e-Transport.
+/// </summary>
+public sealed record ETransportPlaceDto(string CountryCode, string? CountyCode, string? City, string? Street, string? BorderPointCode = null,
+    string? CustomsOfficeCode = null);
 
 public sealed record ETransportLineDto(string CnCode, string Name, decimal Qty, string UneceUomCode, decimal NetWeightKg, decimal GrossWeightKg, decimal ValueRon);
 
 public sealed record ETransportDeclarationDto(int CompanyId, string SourceModule, string SourceDocumentType, long SourceDocumentId, string OperationTypeCode,
     string PurposeCode, ETransportPartyDto Partner, ETransportPlaceDto? Loading, ETransportPlaceDto? Unloading, string? VehicleNo, string? TrailerNo,
-    ETransportPartyDto? Carrier, DateOnly TransportDate, IReadOnlyList<ETransportLineDto> Lines);
+    ETransportPartyDto? Carrier, DateOnly TransportDate, IReadOnlyList<ETransportLineDto> Lines, string? DocumentNumber = null, DateOnly? DocumentDate = null);
 
 public sealed record ETransportCorrectionDto(string? VehicleNo, string? TrailerNo, DateOnly? TransportDate);
 
 /// <summary>
-/// Trimiterea declaratiilor e-Transport la ANAF (Integrari 02.14). Raspunsul vine asincron prin <see cref="ETransportRaspuns"/>, cu identificatorul
-/// cererii. IsConfigured = false: integrarea nu e instalata; declaratia ramane „Necesara” si UIT-ul se cere manual.
+/// Trimiterea declaratiilor e-Transport la ANAF (Integrari 02.14, 4.7). Raspunsul vine asincron prin <see cref="ETransportRaspuns"/>, cu identificatorul
+/// cererii. IsEnabledAsync = false: integrarea nu e instalata sau firma nu are serviciul e-Transport pornit; declaratia ramane „Necesara” si UIT-ul se cere
+/// manual. Corectia, stergerea, confirmarea si schimbarea vehiculului privesc un UIT obtinut prin integrare.
 /// </summary>
 public interface IETransportGateway
 {
-    bool IsConfigured { get; }
+    Task<bool> IsEnabledAsync(int companyId, CancellationToken ct);
 
     Task<Guid> SubmitAsync(ETransportDeclarationDto declaration, CancellationToken ct);
 
@@ -93,12 +99,15 @@ public interface IETransportGateway
     Task<Guid> CancelAsync(string uit, string reason, CancellationToken ct);
 
     Task<Guid> ConfirmArrivalAsync(string uit, DateTime arrivedAt, CancellationToken ct);
+
+    /// <summary>Schimbarea vehiculului pe drum (modifVehicul), cu momentul schimbarii.</summary>
+    Task<Guid> ChangeVehicleAsync(string uit, string vehicleNo, string? trailerNo, DateTime changedAt, CancellationToken ct);
 }
 
-/// <summary>Poarta implicita, fara integrare: nu trimite nimic (IsConfigured = false).</summary>
+/// <summary>Poarta implicita, fara integrare: nu trimite nimic (IsEnabledAsync = false).</summary>
 public sealed class NotConfiguredETransportGateway : IETransportGateway
 {
-    public bool IsConfigured => false;
+    public Task<bool> IsEnabledAsync(int companyId, CancellationToken ct) => Task.FromResult(false);
 
     public Task<Guid> SubmitAsync(ETransportDeclarationDto declaration, CancellationToken ct) => throw NotConfigured();
 
@@ -107,6 +116,8 @@ public sealed class NotConfiguredETransportGateway : IETransportGateway
     public Task<Guid> CancelAsync(string uit, string reason, CancellationToken ct) => throw NotConfigured();
 
     public Task<Guid> ConfirmArrivalAsync(string uit, DateTime arrivedAt, CancellationToken ct) => throw NotConfigured();
+
+    public Task<Guid> ChangeVehicleAsync(string uit, string vehicleNo, string? trailerNo, DateTime changedAt, CancellationToken ct) => throw NotConfigured();
 
     private static ErpException NotConfigured() =>
         new(ErpErrorKind.Conflict, "SALES_ETRANSPORT_NOT_CONFIGURED", "Integrarea e-Transport nu este configurată; cereți codul UIT din SPV și introduceți-l pe aviz.");

@@ -259,14 +259,19 @@ Gestiunea mașinii agentului (`AUTO-CJ01`, `DeliveryOrderMode` = 0) livrează f�
 // Port implementat de Integrări 02.14 (Erp.Integrations); folosit și de Stocuri S2 și Achiziții A4
 public interface IETransportGateway
 {
+    Task<bool> IsEnabledAsync(int companyId, CancellationToken ct);                        // pe firmă (Integrări 02.14, decizia 19)
     Task<Guid> SubmitAsync(ETransportDeclarationDto declaration, CancellationToken ct);   // răspunsul vine prin ETransportRaspuns
     Task<Guid> CorrectAsync(string uit, ETransportCorrectionDto correction, CancellationToken ct);
     Task<Guid> CancelAsync(string uit, string reason, CancellationToken ct);
     Task<Guid> ConfirmArrivalAsync(string uit, DateTime arrivedAt, CancellationToken ct);
+    Task<Guid> ChangeVehicleAsync(string uit, string vehicleNo, string? trailerNo, DateTime changedAt, CancellationToken ct);   // modifVehicul
 }
 public sealed record ETransportDeclarationDto(int CompanyId, string SourceModule, string SourceDocumentType, long SourceDocumentId,
-    string OperationTypeCode, string PurposeCode, ETransportPartyDto Partner, ETransportPlaceDto Loading, ETransportPlaceDto Unloading,
-    string VehicleNo, string? TrailerNo, ETransportPartyDto? Carrier, DateOnly TransportDate, IReadOnlyList<ETransportLineDto> Lines);
+    string OperationTypeCode, string PurposeCode, ETransportPartyDto Partner, ETransportPlaceDto? Loading, ETransportPlaceDto? Unloading,
+    string? VehicleNo, string? TrailerNo, ETransportPartyDto? Carrier, DateOnly TransportDate, IReadOnlyList<ETransportLineDto> Lines,
+    string? DocumentNumber = null, DateOnly? DocumentDate = null);                        // avizul (documenteTransport, tip 30)
+public sealed record ETransportPlaceDto(string CountryCode, string? CountyCode, string? City, string? Street,
+    string? BorderPointCode = null, string? CustomsOfficeCode = null);                    // în afara țării: codPtf sau codBirouVamal
 public sealed record ETransportLineDto(string CnCode, string Name, decimal Qty, string UneceUomCode, decimal NetWeightKg,
     decimal GrossWeightKg, decimal ValueRon);
 

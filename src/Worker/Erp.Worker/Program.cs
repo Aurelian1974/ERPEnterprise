@@ -239,6 +239,13 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         jobs.AddOrUpdate<Erp.Integrations.Infrastructure.EInvoices.AnafEInvoiceJobs>(Erp.Integrations.Infrastructure.EInvoices.AnafEInvoiceJobs.StatusJobId,
             job => job.StatusAsync(CancellationToken.None), Erp.Integrations.Infrastructure.EInvoices.AnafEInvoiceJobs.StatusSchedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.14 I6, 4.7: e-Transport, incarcarea declaratiilor din coada (la fiecare minut) si starea celor incarcate (la 2 minute).
+        jobs.AddOrUpdate<Erp.Integrations.Infrastructure.ETransport.AnafETransportJobs>(Erp.Integrations.Infrastructure.ETransport.AnafETransportJobs.SendJobId,
+            job => job.SendAsync(CancellationToken.None), Erp.Integrations.Infrastructure.ETransport.AnafETransportJobs.SendSchedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        jobs.AddOrUpdate<Erp.Integrations.Infrastructure.ETransport.AnafETransportJobs>(Erp.Integrations.Infrastructure.ETransport.AnafETransportJobs.StatusJobId,
+            job => job.StatusAsync(CancellationToken.None), Erp.Integrations.Infrastructure.ETransport.AnafETransportJobs.StatusSchedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.14 I3, 4.4: facturile primite si mesajele cumparatorilor din SPV, la fiecare ora.
         jobs.AddOrUpdate<Erp.Integrations.Infrastructure.Inbox.AnafInboxJob>(Erp.Integrations.Infrastructure.Inbox.AnafInboxJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Integrations.Infrastructure.Inbox.AnafInboxJob.Schedule,

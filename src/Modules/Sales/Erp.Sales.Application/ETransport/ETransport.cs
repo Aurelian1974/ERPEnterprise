@@ -150,7 +150,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
         var (operation, purpose) = ETransportEvaluator.Classify(scope, h.IsConsignment);
         var status = await store.UpsertAsync(context.CompanyId, new ETransportUpsert(h.Id, Needed, rule.Id, operation, purpose, null, h.VehicleNo, h.TrailerNo,
             transportDate, goods.Sum(g => g.GrossWeightKg), goods.Sum(g => g.ValueRon)), context.UserId, ct).ConfigureAwait(false);
-        if (autoSubmit && gateway.IsConfigured && (await settings.GetAsync(ct).ConfigureAwait(false)).ETransportRequestAt == 1)
+        if (autoSubmit && await gateway.IsEnabledAsync(context.CompanyId, ct).ConfigureAwait(false) && (await settings.GetAsync(ct).ConfigureAwait(false)).ETransportRequestAt == 1)
         {
             status = await SubmitAsync(note, transportDate, operation, purpose, rule.Id, data, ct).ConfigureAwait(false);
         }
@@ -219,7 +219,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
     public async Task CorrectAsync(SalesDeliveryNoteHeaderDto note, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(note);
-        if (note.ETransportStatus == Obtained && note.Uit is { } uit && gateway.IsConfigured)
+        if (note.ETransportStatus == Obtained && note.Uit is { } uit && await gateway.IsEnabledAsync(context.CompanyId, ct).ConfigureAwait(false))
         {
             await gateway.CorrectAsync(uit, new ETransportCorrectionDto(note.VehicleNo, note.TrailerNo, null), ct).ConfigureAwait(false);
         }
@@ -235,7 +235,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
         }
 
         Guid? requestId = null;
-        if (note.Uit is { } uit && gateway.IsConfigured)
+        if (note.Uit is { } uit && await gateway.IsEnabledAsync(context.CompanyId, ct).ConfigureAwait(false))
         {
             requestId = await gateway.CancelAsync(uit, reason, ct).ConfigureAwait(false);
         }
@@ -247,7 +247,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
     private async Task<byte> SubmitAsync(SalesDeliveryNoteDetail note, DateOnly transportDate, string operation, string purpose, int? ruleId, ETransportNoteData data,
         CancellationToken ct)
     {
-        if (!gateway.IsConfigured)
+        if (!await gateway.IsEnabledAsync(context.CompanyId, ct).ConfigureAwait(false))
         {
             throw new ErpException(ErpErrorKind.Conflict, "SALES_ETRANSPORT_NOT_CONFIGURED",
                 "Integrarea e-Transport nu este configurată; cereți codul UIT din SPV și introduceți-l pe aviz.");
@@ -255,7 +255,7 @@ public sealed class ETransportService(IETransportStore store, IETransportGateway
 
         var h = note.Header;
         var requestId = await gateway.SubmitAsync(new ETransportDeclarationDto(context.CompanyId, SalesDocumentTypes.Module, SalesDocumentTypes.DeliveryNote, h.Id,
-            operation, purpose, data.Partner, data.Loading, data.Unloading, h.VehicleNo, h.TrailerNo, data.Carrier, transportDate, data.Lines), ct)
+            operation, purpose, data.Partner, data.Loading, data.Unloading, h.VehicleNo, h.TrailerNo, data.Carrier, transportDate, data.Lines, h.Number, h.DocDate), ct)
             .ConfigureAwait(false);
         return await store.UpsertAsync(context.CompanyId, new ETransportUpsert(h.Id, Requested, ruleId, operation, purpose, requestId, h.VehicleNo, h.TrailerNo,
             transportDate, data.Lines.Sum(l => l.GrossWeightKg), data.Lines.Sum(l => l.ValueRon)), context.UserId, ct).ConfigureAwait(false);

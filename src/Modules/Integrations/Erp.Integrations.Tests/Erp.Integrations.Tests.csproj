@@ -22,4 +22,9 @@
     <ProjectReference Include="..\..\..\Tests\Erp.Testing.Sql\Erp.Testing.Sql.csproj" />
   </ItemGroup>
 
+  <!-- Schema oficiala RO e-Transport v2 (ANAF, schema_ETR_v2_20230126.xsd), pentru validarea XML-ului generat (02.14-I6-A1). -->
+  <ItemGroup>
+    <None Update="ETransport\schema_ETR_v2_20230126.xsd" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

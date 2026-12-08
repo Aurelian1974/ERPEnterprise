@@ -2,12 +2,14 @@ using Erp.Core.Contracts;
 using Erp.Integrations.Application.Companies;
 using Erp.Integrations.Application.Connections;
 using Erp.Integrations.Application.EInvoices;
+using Erp.Integrations.Application.ETransport;
 using Erp.Integrations.Application.Inbox;
 using Erp.Integrations.Application.Settings;
 using Erp.Integrations.Contracts;
 using Erp.Integrations.Infrastructure.Anaf;
 using Erp.Integrations.Infrastructure.Connections;
 using Erp.Integrations.Infrastructure.EInvoices;
+using Erp.Integrations.Infrastructure.ETransport;
 using Erp.Integrations.Infrastructure.Inbox;
 using Erp.Integrations.Infrastructure.Validators;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,6 +60,12 @@ public static class IntegrationsInfrastructureRegistration
         // „indisponibil” inregistrate de Vanzari si Finante pentru instalarile fara modul.
         services.AddScoped<IEInvoiceXmlTools, AnafXmlTools>();
         services.AddScoped<IDeclarationValidator, DukIntegratorValidator>();
+
+        // e-Transport (I6): portul Vanzarilor (si al Stocurilor, Achizitiilor), clientul REST si joburile. AddScoped inlocuieste poarta fara transmitere.
+        services.AddScoped<IETransportRequestStore, ETransportRequestStore>();
+        services.AddScoped<AnafETransportClient>();
+        services.AddScoped<Erp.Sales.Contracts.IETransportGateway, AnafETransportGateway>();
+        services.AddTransient<AnafETransportJobs>();
 
         services.AddTransient<AnafTokenRefreshJob>();
         services.AddTransient<AnafEInvoiceJobs>();

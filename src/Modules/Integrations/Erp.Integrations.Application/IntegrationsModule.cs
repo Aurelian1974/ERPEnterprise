@@ -47,6 +47,15 @@ public static class IntegrationsErrors
 
     /// <summary>55303: XML-ul e-Factura are erori, deci ANAF nu creeaza PDF-ul validat.</summary>
     public const string EInvoiceInvalid = "INTG_EINVOICE_INVALID";
+
+    /// <summary>55501: data transportului e la mai mult de 3 zile calendaristice in viitor (cererea nu ajunge la ANAF).</summary>
+    public const string ETransportDateWindow = Domain.ETransportRules.DateWindowCode;
+
+    /// <summary>55502: declaratia nu are datele cerute de schema v2 (judet, vehicul, punct de frontiera, linii).</summary>
+    public const string ETransportIncomplete = Domain.ETransportRules.IncompleteCode;
+
+    /// <summary>55503: UIT-ul nu a fost obtinut prin integrare (fara declaratia lui nu se poate corecta, sterge sau confirma).</summary>
+    public const string ETransportUitUnknown = "INTG_ETRANSPORT_UIT_UNKNOWN";
 }
 
 public static class IntegrationsApplication

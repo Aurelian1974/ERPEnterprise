@@ -16,7 +16,8 @@ public sealed class AnafRequestStore(IDbSession session) : IAnafRequestStore
         return session.Connection.QuerySingleAsync<long>(Command("intg.usp_AnafRequest_Enqueue", new
         {
             request.RequestId, request.CompanyId, Kind = (byte)request.Kind, request.SourceModule, request.SourceDocumentType, request.SourceDocumentId,
-            request.SourceAttempt, request.Endpoint, request.BuyerCif, UserId = userId,
+            request.SourceAttempt, request.Endpoint, request.BuyerCif, UserId = userId, request.Uit,
+            UitValidUntil = request.UitValidUntil?.ToDateTime(TimeOnly.MinValue),
         }, ct));
     }
 

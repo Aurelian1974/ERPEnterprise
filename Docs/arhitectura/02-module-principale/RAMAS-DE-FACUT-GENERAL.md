@@ -107,7 +107,7 @@ Specificația e scrisă (08.12.2026, [INTEGRARI-ANAF-BNR.md](14-integrari-anaf-b
 | ~~e-Factura primită din SPV~~ (făcut: Intg I3) | `Ach` A5 (inbox din SPV, acum încărcare manuală) |
 | ~~Validarea XML-ului cu DUKIntegrator, PDF cu XML atașat~~ (făcut: Intg I4) | `Fin` 2.12 (51953), 2.15 (situațiile financiare); `Vz` validarea UBL 381; criteriile C4-A6, C5-A6 |
 | ~~Facturile din e-Factura care explică diferențele P300~~ (făcut: Intg I5; P300 rămâne încărcat de contabil, ANAF nu are API) | `Fin` 2.12 (C4.3) |
-| e-Transport (UIT) | `Ach` A4.3 (`53322`); `Vz` V4 §3.7 (datele sunt în Vânzări, declararea la ANAF e a Integrărilor) |
+| ~~e-Transport (UIT)~~ (făcut: Intg I6; `Ach` A4.3 `53322` rămâne la Achiziții) | `Ach` A4.3 (`53322`); `Vz` V4 §3.7 (datele sunt în Vânzări, declararea la ANAF e a Integrărilor) |
 | Nomenclatoare și verificări oficiale (XSD-uri în vigoare, praguri RO e-TVA) | `Fin` 4.3 |
 
 Ordinea în interiorul modulului: specificația (cu verificarea surselor ANAF în vigoare, conform AGENTS.md) → e-Factura emisă și primită → validatoarele → P300 → e-Transport.
@@ -403,7 +403,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - [x] Validarea XML cu DUKIntegrator, PDF cu XML atașat (`Fin` 2.12; Intg I4; C4-A6 cere și validatoarele reale ANAF pe server, C5-A6 și 2.15 rămân la situațiile financiare)
 - [x] Validarea XML-ului UBL 381 al notei de credit (`Vz` V6; Intg I4)
 - [x] Facturile din SPV care explică diferențele P300 (`Fin` 2.12; Intg I5; P300 rămâne încărcat de contabil, fiindcă ANAF nu publică API; citirea automată a CSV-urilor „P300 ETVA – detalii” așteaptă un fișier real)
-- [ ] e-Transport: declararea la ANAF și UIT (`Vz` V4; `Ach` A4.3)
+- [x] e-Transport: declararea la ANAF și UIT (`Vz` V4; Intg I6; `Ach` A4.3 rămâne la Achiziții; punctul de frontieră și biroul vamal pentru transporturile UE și export încă nu vin din Vânzări)
 - [ ] `Fin` 2.10 Conectarea la API-urile băncilor (PSD2), ulterior
 
 #### Decizii luate autonom (12.6)
@@ -414,6 +414,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - Intg I3: e-Factura primită prin jobul `intg-efactura-inbox` (la oră): lista SPV paginată pe filtrele P și R, de la `InboxSyncedUntil` minus o zi (cel mult 60 de zile), avansată doar după toate paginile (migrarea 179). Fiecare mesaj nou se descarcă o singură dată, iar ZIP-ul devine atașament. `FacturaDescarcataSPV` e consumat de Achiziții prin aceeași prelucrare ca încărcarea manuală (`InboxImporter`; dublura se ignoră), `MesajCumparatorSPV` de Vânzări (notificare). Ecranul `i2-01` e în meniul Integrări ANAF › Mesaje SPV, pe firma curentă (decizia 16).
 - Intg I4: `IEInvoiceXmlTools` (serviciile publice ANAF `validare` și `transformare` FACT1/FCN) și `IDeclarationValidator` (DUKIntegrator în modul linie de comandă `-v` și `-p`, cu sintaxa verificată în `Instructiuni.txt` din kitul ANAF). Finanțele au acțiunea „Validează cu DUKIntegrator”, care răspunde `51953` fără validator; raportul și PDF-ul devin fișierele 2 și 3 ale declarației. Vânzările au „Validează la ANAF” (FCN pentru nota de credit UBL 381). Ecranul `i4-01` e Integrări ANAF › Validare XML. Validarea nu e pas al generării, iar depunerea nu o cere (decizia 17, de confirmat față de C4 3.3).
 - Intg I5: `IEInvoiceSpvQueries` dă Finanțelor facturile e-Factura ale perioadei (mesajele `P` primite și `T` emise validate), cu valorile citite din ZIP-urile SPV păstrate. Lângă comparația P300 din Decont TVA, cardul „Facturile din SPV care explică diferențele” se încarcă la cerere și arată două liste: facturile primite în SPV și neînregistrate în registrul de TVA, potrivite pe CIF-ul furnizorului fără RO și pe numărul fără separatori, și facturile emise ale perioadei fără mesaj `T` (decizia 18).
+- Intg I6: portul `IETransportGateway` prin Integrări. Notificarea, corecția, ștergerea, confirmarea și schimbarea vehiculului intră în coadă cu XML-ul v2, validat pe schema ANAF `schema_ETR_v2_20230126.xsd`. Joburile `intg-etransport-send` și `intg-etransport-status` încarcă declarațiile și le cer starea; UIT-ul vine la încărcare și devine valid după `stareMesaj` ok. `ETransportRaspuns` aduce codul și valabilitatea (5 zile cu ziua transportului, 15 la AIC) sau erorile. Data transportului peste 3 zile (`55501`) și datele lipsă (`55502`) închid declarația pe loc, fără ANAF. Portul are acum `IsEnabledAsync` pe firmă (decizia 19).
 
 ### 12.7 Nivel D · Mijloace fixe (02.15)
 
