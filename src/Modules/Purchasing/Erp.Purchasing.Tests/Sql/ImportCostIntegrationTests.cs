@@ -172,6 +172,12 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
         var line = Assert.Single(dvi.Lines);
         Assert.Equal(("39191080", "CN", "CN"), (line.NcCode, line.OriginCountryCode, dvi.Header.DispatchCountryCode));
         Assert.Equal((44472.96m, 2890.74m, 2890.74m, 47363.70m, 9946.38m), (line.CustomsValueRon, line.ProposedDutyRon, line.DutyRon, line.VatBaseRon, line.VatRon));
+        // Legăturile din Nucleu (DVI-FF, grupul CUSTOMS): linia facturii e consumată integral de linia DVI-ului, în ciornă până la validare.
+        const string links = "SELECT State, SourceDocumentId, DestLineId, Qty FROM core.DocumentLink WHERE DestDocumentType = 'Purchasing.ImportCustomsDeclaration' "
+            + "AND DestDocumentId = @Id AND ConsumptionGroup = 'CUSTOMS' AND SourceDocumentType = 'Purchasing.SupplierInvoice'";
+        var invoiceQty = await Query<decimal>("SELECT SUM(QtyBase) FROM purch.SupplierInvoiceLine WHERE InvoiceId = @Id", new { Id = invoice.Header.Id });
+        var draftLink = Assert.Single(await QueryList<(byte State, long SourceDocumentId, long? DestLineId, decimal? Qty)>(links, new { generated.Id }));
+        Assert.Equal(((byte)1, invoice.Header.Id, (long?)line.Id, (decimal?)invoiceQty), draftLink);
         Assert.Equal(ImportErrorCodes.LineAlreadyDeclared, (await Assert.ThrowsAnyAsync<ErpException>(() =>
             Send(new GenerateCustomsDeclaration(invoice.Header.Id, "26ROCT1900I0047813", DviDate, 4.4120m, ImportVatPaymentMode.PaidAtCustoms)))).Code);
 
@@ -187,6 +193,8 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
         var validated = await Send(new ValidateCustomsDeclaration(h.Id));
         Assert.Contains(validated.Warnings, w => w.Contains("diferă de codul articolului", StringComparison.Ordinal));
         Assert.StartsWith("DVI", validated.Number, StringComparison.Ordinal);
+        var activeLink = Assert.Single(await QueryList<(byte State, long SourceDocumentId, long? DestLineId, decimal? Qty)>(links, new { generated.Id }));
+        Assert.Equal((byte)2, activeLink.State);
 
         // Contarea: 4426 = 4427 9.946,38 (certificat de amânare) și 408 = 446 2.890,74.
         var evt = await Payload<DVIValidat>("DVIValidat", "declarationId", h.Id);

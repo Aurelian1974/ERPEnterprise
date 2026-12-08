@@ -91,7 +91,6 @@ Pot rula în paralel cu Nivelul A. Fiecare grupă e un pas posibil.
 | Ecrane de editare | Formularele de creare (referat, `CO-MAN`, `OF-MAN`), editorul regulilor de aprobare, grupul „Necesar și oferte” din a1-06, ecranele DVI, ratele vamale și dosarul de import (A6), graficul istoricului de prețuri |
 | Funcții A2 | `CreatePriceListFromQuotation`, transportul ofertei pe `CF-OF`, toleranța la atribuire, instantaneul atribuirii pe fișa comenzii, `CodePurchaseNeedLine` și `ClosePurchaseRequestLine`, PDF-ul cererii de ofertă |
 | Funcții A6 și A7 | Excepțiile A3, A4, A6 în jurnal; editarea criteriilor și setările de performanță în interfață; rapoartele de control pe excepții; propunerea de termen pe variantă; `FurnizorBlocat` în A7; livrările închise fără recepție |
-| Legături | Legăturile DVI în legăturile Nucleului (drumul documentului) |
 
 ### 4.4 Stocuri
 
@@ -299,6 +298,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - Ach A2 evenimentele consumate: `VariantaArticolModificata` (dezactivarea unei singure variante) nu e publicat de Nucleu și nu l-am adăugat aici (ar schimba contractul Nucleului și consumatorii POS/Stocuri). `ArticolModificat` reverifică toate variantele articolului, iar fișa necesarului arată varianta dezactivată calculat la citire, deci achizitorul o vede imediat. Notificarea solicitantului urcă pe legăturile active și în ciornă, ca la starea liniei de referat, și e unică pe referat și document.
 - Ach A6 ecranele de editare: ratele vamale nu au machetă proprie, așa că au primit un ecran separat în Achiziții › Import, după modelul registrelor existente. Lista lor e filtrată după prefixul codului NC, ca să nu se descarce tot tariful. Liniile DVI se pot adăuga și șterge doar în ciornă. Legăturile spre factură se trimit înapoi neschimbate, iar dosarul de import nu modifică documentele legate.
 - Ach A6 refacturarea taxelor: specificația (A5 regula 3, A6 4.3) cere ca felul liniei să vină din articol, dar articolul nu are marcajul „cost de achiziție” sau „taxe refacturate”, iar costul de achiziție nu se putea marca deloc din aplicație. Varianta conservatoare a fost o alegere pe linie, doar pe factura în ciornă și doar între felurile de serviciu (2, 3, 6), cu verificările în procedură. Marcajul pe articol rămâne de decis odată cu Nucleul. Contarea folosește cheia existentă `CustomsDuty` (446) pe debit; 401 vine din componenta `Total`, ca la orice factură.
+- Ach A6 legăturile DVI: tabelul propriu `purch.ImportCustomsDeclarationSource` a rămas sursa calculului, iar legăturile Nucleului sunt o oglindă scrisă din el (cantitatea întreagă a liniei facturii). Nu s-a făcut o migrare de completare pentru DVI-urile deja validate (varianta conservatoare: datele livrate nu se rescriu); ciornele vechi primesc legăturile la validare.
 - Ach A2 lista din ofertă: se creează doar ciorna, nu se activează automat (activarea poate înlocui lista veche a furnizorului, deci rămâne o decizie explicită). Liniile acceptate dar necodificate (alternativele) nu intră. `SourceQuotationId` rămâne `int`, cum l-a creat A1.2; conversia e verificată, fără migrație.
 - Ach A2 codificarea și închiderea liniilor: referatul se închide doar când toată cantitatea e preluată într-un necesar **validat** sau închisă manual; legăturile din ciornă nu contează, pentru că ciorna se poate anula. La codificare, UM-ul de cumpărare implicit este cel de bază și cantitatea nu se convertește (UM-ul liniei necodificate nu are factor față de articolul ales). Închiderea liniei de referat cere `Purch.Need.Manage`, dreptul achizitorului care decide necesarul.
 - Ach A2 setările „Necesar și oferte”: procedura de salvare nu primea setările A2 (rămâneau la valorile implicite). Parametrii noi sunt opționali; lipsa păstrează valoarea curentă, ca apelanții vechi să nu le reseteze. Limitele superioare (365 de zile, 20 de oferte, 60 de zile lucrătoare, 720 de ore) nu sunt în specificație: au fost alese ca plafoane largi împotriva greșelilor de tastare. `NeedDefaultWarehouseScope` nu e în model și nu a fost adăugat (cere o decizie de formă: listă de gestiuni sau „toate”).
@@ -372,7 +372,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - [x] `Ach` A2 Evenimentele consumate de A2 (`ComandaFurnizorEmisa`, `ReceptieNIRValidata`, `UtilizatorDezactivat`, `ArticolModificat`)
 - [x] `Ach` A6 Ecrane de editare: linii DVI, comerț exterior pe factură, rate vamale, dosarul de import
 - [x] `Ach` A6 Refacturarea taxelor comisionarului vamal (`446 = 401`)
-- [ ] `Ach` A6 Legăturile DVI în legăturile Nucleului
+- [x] `Ach` A6 Legăturile DVI în legăturile Nucleului
 - [ ] `Ach` A6 Importul XML al celorlalte nomenclatoare INS (cere fișierele XML)
 - [ ] `Ach` A7 Excepțiile A3, A4 și A6 în jurnal
 - [ ] `Ach` A7 Editarea criteriilor de evaluare; setările de performanță în interfață

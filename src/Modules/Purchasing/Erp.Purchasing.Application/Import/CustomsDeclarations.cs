@@ -221,7 +221,7 @@ internal sealed class GenerateCustomsDeclarationValidator : AbstractValidator<Ge
 }
 
 internal sealed class GenerateCustomsDeclarationHandler(ICustomsStore store, CustomsCalculator calculator, ITransactionTypeService transactions, ICurrentContext context,
-    IPrecisionService precision, IAuditScope audit) : ICommandHandler<GenerateCustomsDeclaration, CustomsSaved>
+    IPrecisionService precision, IDocumentLinkService links, IAuditScope audit) : ICommandHandler<GenerateCustomsDeclaration, CustomsSaved>
 {
     public async Task<CustomsSaved> Handle(GenerateCustomsDeclaration request, CancellationToken cancellationToken)
     {
@@ -251,6 +251,7 @@ internal sealed class GenerateCustomsDeclarationHandler(ICustomsStore store, Cus
             request.BrokerPartnerId, invoice.DispatchCountryCode, origins.Count == 1 ? origins[0] : null, preference, request.ProofOfOriginType, request.ProofOfOriginNo,
             invoice.CurrencyCode, request.CustomsExchangeRate, "4000", request.VatPaymentMode, null, lines, null);
         var (id, rowVersion) = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
+        await CustomsLinks.SyncAsync(store, links, companyId, id, transaction.Id, LinkState.Draft, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.CustomsDeclaration", id, new { request.InvoiceId, save.Mrn, Lines = lines.Count });
         return new CustomsSaved(id, rowVersion, [.. CustomsCalculator.DutyWarnings(lines)]);
     }
@@ -272,7 +273,8 @@ internal sealed class SaveCustomsDeclarationValidator : AbstractValidator<SaveCu
     }
 }
 
-internal sealed class SaveCustomsDeclarationHandler(ICustomsStore store, CustomsCalculator calculator, ICurrentContext context, IAuditScope audit)
+internal sealed class SaveCustomsDeclarationHandler(ICustomsStore store, CustomsCalculator calculator, ICurrentContext context, IDocumentLinkService links,
+    IAuditScope audit)
     : ICommandHandler<SaveCustomsDeclaration, CustomsSaved>
 {
     public async Task<CustomsSaved> Handle(SaveCustomsDeclaration request, CancellationToken cancellationToken)
@@ -292,13 +294,14 @@ internal sealed class SaveCustomsDeclarationHandler(ICustomsStore store, Customs
             request.ProofOfOriginType, request.ProofOfOriginNo, h.CustomsCurrencyCode, request.CustomsExchangeRate, request.CustomsRegime ?? h.CustomsRegime,
             request.VatPaymentMode, request.Notes, lines, request.RowVersion);
         var (id, rowVersion) = await store.SaveAsync(context.CompanyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
+        await CustomsLinks.SyncAsync(store, links, context.CompanyId, id, h.TransactionTypeId, LinkState.Draft, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.CustomsDeclaration", id, new { save.Mrn, Lines = lines.Count, Duty = lines.Sum(l => l.DutyRon), Vat = lines.Sum(l => l.VatRon) });
         return new CustomsSaved(id, rowVersion, [.. CustomsCalculator.DutyWarnings(lines)]);
     }
 }
 
 internal sealed class ValidateCustomsDeclarationHandler(ICustomsStore store, ITradeNomenclatureQuery nomenclature, INumberSeriesService numbers, IPeriodLock periods,
-    IOutbox outbox, ICurrentContext context, IAuditScope audit) : ICommandHandler<ValidateCustomsDeclaration, CustomsValidated>
+    IOutbox outbox, ICurrentContext context, IDocumentLinkService links, IAuditScope audit) : ICommandHandler<ValidateCustomsDeclaration, CustomsValidated>
 {
     public async Task<CustomsValidated> Handle(ValidateCustomsDeclaration request, CancellationToken cancellationToken)
     {
@@ -385,6 +388,8 @@ internal sealed class ValidateCustomsDeclarationHandler(ICustomsStore store, ITr
         var number = (await numbers.NextAsync(companyId, PurchaseDocumentTypes.ImportCustomsDeclaration, h.DeclarationDate, cancellationToken).ConfigureAwait(false))
             .Formatted;
         var rowVersion = await store.SetStatusAsync(h.Id, CustomsDeclarationStatus.Validated, number, context.UserId, h.RowVersion, cancellationToken).ConfigureAwait(false);
+        // Setul complet scris activ: acopera si ciornele salvate inainte de legaturile din Nucleu.
+        await CustomsLinks.SyncAsync(store, links, companyId, h.Id, h.TransactionTypeId, LinkState.Active, cancellationToken, dvi).ConfigureAwait(false);
         await outbox.EnqueueAsync(new DVIValidat(h.Id, number, h.Mrn, h.DeclarationDate, h.VatPaymentMode, [.. dvi.Lines.Select(l => new CustomsEventLine(l.NcCode,
             l.OriginCountryCode, l.CustomsValueRon, l.DutyRon, l.AdditionalDutyRon, l.ExciseRon, l.VatBaseRon, l.VatRon))])
         {
@@ -395,7 +400,8 @@ internal sealed class ValidateCustomsDeclarationHandler(ICustomsStore store, ITr
     }
 }
 
-internal sealed class ReverseCustomsDeclarationHandler(ICustomsStore store, IPeriodLock periods, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+internal sealed class ReverseCustomsDeclarationHandler(ICustomsStore store, IPeriodLock periods, IOutbox outbox, ICurrentContext context, IDocumentLinkService links,
+    IAuditScope audit)
     : ICommandHandler<ReverseCustomsDeclaration, CustomsValidated>
 {
     public async Task<CustomsValidated> Handle(ReverseCustomsDeclaration request, CancellationToken cancellationToken)
@@ -419,6 +425,7 @@ internal sealed class ReverseCustomsDeclarationHandler(ICustomsStore store, IPer
         }
 
         var rowVersion = await store.SetStatusAsync(h.Id, CustomsDeclarationStatus.Reversed, null, context.UserId, h.RowVersion, cancellationToken).ConfigureAwait(false);
+        await links.DeactivateAsync(CustomsLinks.Dest(h.Id), cancellationToken).ConfigureAwait(false);
         await outbox.EnqueueAsync(new DVIStornat(h.Id, h.Number!, h.Mrn)
         {
             Accounting = CustomsRules.Accounting(dvi, h.Number!, -1m) with { IsReversal = true, ReversedDocumentId = h.Id },
@@ -426,6 +433,35 @@ internal sealed class ReverseCustomsDeclarationHandler(ICustomsStore store, IPer
         }, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.CustomsDeclaration", h.Id, new { Reversed = true });
         return new CustomsValidated(h.Id, h.Number!, [], rowVersion);
+    }
+}
+
+/// <summary>
+/// Legaturile DVI-ului in Nucleu (A6 3.4, tranzactia DVI-FF, grupul CUSTOMS): fiecare linie de factura declarata e consumata integral de linia DVI-ului
+/// care o cuprinde; drumul documentului arata factura → DVI, iar a doua declarare a aceleiasi linii e refuzata si de disponibilul Nucleului.
+/// </summary>
+public static class CustomsLinks
+{
+    public const string ConsumptionGroup = "CUSTOMS";
+
+    public static DocumentRef Dest(long id) => new(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.ImportCustomsDeclaration, id);
+
+    public static async Task SyncAsync(ICustomsStore store, IDocumentLinkService links, int companyId, long id, int transactionTypeId, LinkState state,
+        CancellationToken ct, CustomsDeclarationDetail? detail = null)
+    {
+        detail ??= await store.GetAsync(companyId, id, ct).ConfigureAwait(false) ?? throw CustomsErrors.NotFound();
+        var keys = detail.Sources
+            .Select(s => (s.LineId, Key: new SourceLineKey(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, s.InvoiceId, s.InvoiceLineId, ConsumptionGroup)))
+            .ToList();
+        if (keys.Count == 0)
+        {
+            await links.DeactivateAsync(Dest(id), ct).ConfigureAwait(false);
+            return;
+        }
+
+        var totals = (await links.GetAvailableAsync([.. keys.Select(k => k.Key)], ct).ConfigureAwait(false)).ToDictionary(a => a.Line, a => a.Total);
+        var requests = keys.Select(k => new LinkRequest(k.Key, k.LineId, totals.TryGetValue(k.Key, out var q) ? q : null, null, null)).ToList();
+        await links.ConsumeAsync(companyId, Dest(id), transactionTypeId, requests, state, ct).ConfigureAwait(false);
     }
 }
 
