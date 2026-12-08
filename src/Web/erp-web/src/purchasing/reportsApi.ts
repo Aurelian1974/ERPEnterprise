@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
-import type { TextKey } from '../i18n';
+import { t, type TextKey } from '../i18n';
+import type { LineChartSeries } from '../components/LineChart';
 import type { components } from '../api/schema';
 
 // Rapoarte și trasabilitate (02.04 A7): tabloul de bord, performanța și evaluarea furnizorilor, drumul documentului, analiza achizițiilor, jurnalul de excepții.
@@ -16,6 +17,8 @@ export type DocumentTrace = S['DocumentTraceDto'];
 export type TraceNode = S['TraceNodeDto'];
 export type SpendRow = S['SpendRow'];
 export type ExceptionRow = S['ExceptionLogRow'];
+export type PriceHistory = S['PriceHistoryDto'];
+export type PricePoint = S['PricePoint'];
 
 /** Clasa furnizorului: 1 A · 2 B · 3 C · 9 date insuficiente. */
 export const CLASS_LABEL: Record<number, string> = { 1: 'A', 2: 'B', 3: 'C', 9: '—' };
@@ -68,6 +71,7 @@ export const reportsKeys = {
   byApprover: (from: string, to: string) => ['purchasing', 'a7', 'exceptions-by-approver', from, to] as const,
   repeated: (from: string, to: string) => ['purchasing', 'a7', 'exceptions-repeated', from, to] as const,
   reports: ['purchasing', 'a7', 'reports'] as const,
+  priceHistory: (variantId: number) => ['purchasing', 'a7', 'price-history', variantId] as const,
 };
 
 export function useDashboard() {
@@ -161,6 +165,43 @@ export function useRepeatedExceptions(from: string, to: string) {
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/exceptions/repeated', { params: { query: { From: from, To: to } }, signal })),
   });
+}
+
+export function usePriceHistory(variantId: number | undefined) {
+  return useQuery({
+    queryKey: reportsKeys.priceHistory(variantId ?? 0),
+    enabled: variantId !== undefined,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/analysis/price-history', {
+      params: { query: { ItemVariantId: variantId ?? 0 } }, signal,
+    })),
+  });
+}
+
+/** Ziua „aaaa-ll-zz” ca Date locala (miezul noptii), pentru axa graficului. */
+const dayDate = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
+};
+
+/**
+ * Seriile graficului istoricului de prețuri (A7 3.7): pe furnizor, prețul facturat (faptul 3) și, punctat, costul complet din recepții (faptul 2, cu cheltuielile
+ * de achiziție), în ordinea datelor. Furnizorii apar în ordinea primei apariții.
+ */
+export function priceHistorySeries(points: readonly PricePoint[]): LineChartSeries[] {
+  const series = new Map<string, { key: string; name: string; points: { x: Date; y: number }[]; dashed: boolean }>();
+  const add = (key: string, name: string, dashed: boolean, date: string, y: number) => {
+    const s = series.get(key) ?? { key, name, points: [], dashed };
+    s.points.push({ x: dayDate(date), y });
+    series.set(key, s);
+  };
+  for (const p of [...points].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (p.factType === 3) add(`p-${String(p.partnerId)}`, p.partnerName, false, p.date, p.unitPriceRon);
+    if (p.factType === 2 && p.unitCostRon !== null && p.unitCostRon !== undefined) {
+      add(`c-${String(p.partnerId)}`, t('purch.analysis.fullCostOf', { supplier: p.partnerName }), true, p.date, p.unitCostRon);
+    }
+  }
+  return [...series.values()];
 }
 
 export function useReports() {

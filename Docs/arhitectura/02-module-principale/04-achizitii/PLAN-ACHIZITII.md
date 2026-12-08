@@ -162,8 +162,8 @@ Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, 
 | ~~Setările de performanță în interfață (`SavePerformanceSettings`)~~ | Rezolvat 08.12.2026: toate setările A7 3.6 se editează în același ecran, cu verificarea ponderilor și a claselor ([A7, nota A7.3](A7-RAPOARTE-TRASABILITATE.md)) |
 | Exportul PDF și trimiterea programată a rapoartelor | Așteaptă motorul comun de rapoarte din Nucleu, decizia 1 ([A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md)) |
 | ~~Rapoartele „Comparație cu anul trecut” și „Termenul mediu de plată”~~ | Rezolvat 08.12.2026: rapoarte separate în analiză și în catalog; data achitării vine din `FacturaAchitata` ([A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md)) |
-| Graficul istoricului de prețuri pe ecran | Istoricul e doar pe API |
-| Rapoartele A1–A6 din catalog | Deschid ecranele existente; nu au filtrele comune și export propriu |
+| ~~Graficul istoricului de prețuri pe ecran~~ | Rezolvat 08.12.2026: graficul și tabelul sunt în analiză ([A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md)) |
+| ~~Rapoartele A1–A6 din catalog~~ | Rezolvat 08.12.2026: export Excel, CSV și PDF, cu perioada comună din catalog ([A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md)) |
 | ~~Rapoartele de control „Excepții pe aprobator” și „Excepții repetate”~~ | Rezolvat 08.12.2026: agregările sunt pe ecranul jurnalului și în catalog ([A7, nota A7.4](A7-RAPOARTE-TRASABILITATE.md)) |
 
 ### Transversal

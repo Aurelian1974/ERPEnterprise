@@ -90,7 +90,7 @@ Pot rula în paralel cu Nivelul A. Fiecare grupă e un pas posibil.
 | --- | --- |
 | Ecrane de editare | Formularele de creare (referat, `CO-MAN`, `OF-MAN`), editorul regulilor de aprobare, grupul „Necesar și oferte” din a1-06, ecranele DVI, ratele vamale și dosarul de import (A6), graficul istoricului de prețuri |
 | Funcții A2 | `CreatePriceListFromQuotation`, transportul ofertei pe `CF-OF`, toleranța la atribuire, instantaneul atribuirii pe fișa comenzii, `CodePurchaseNeedLine` și `ClosePurchaseRequestLine`, PDF-ul cererii de ofertă |
-| Funcții A6 și A7 | Graficul istoricului de prețuri; filtrele și exportul rapoartelor A1–A6 |
+| Funcții A6 și A7 | Exportul PDF și trimiterea programată (A7, cu A4); trimiterea evaluării ca PDF |
 
 ### 4.4 Stocuri
 
@@ -304,6 +304,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - Ach A7 propunerea pe variantă și vina închiderii: API-ul ia implicit vina furnizorului (`SupplierFault` lipsă = adevărat), ca să păstreze calculul existent; ecranul are bifa „Din vina furnizorului”, bifată. Propunerea pe variantă se face doar unde `SupplierItem.LeadTimeDays` e declarat (rândul firmei înaintea celui de grup, preferatul primul), iar acceptarea schimbă rândurile active de același nivel. O livrare închisă la cererea noastră după o recepție parțială rămâne în indicatori (a început livrarea; spec. 2.1 exclude doar livrarea fără recepție).
 - Ach A7 `FurnizorBlocat`: A1 și A7 sunt în același modul, așa că afișarea citește starea curentă din `purch.SupplierTerms` (blocarea și motivul), fără consumator de outbox: o deblocare dispare imediat din tablou. Alerta „Furnizor blocat” (9) nu e în lista din 3.8, dar e cerută de tabelul evenimentelor; e pusă prima, ca să nu fie tăiată de limita de 200 de alerte, iar data ei e ultima modificare a condițiilor (nu există o dată proprie a blocării).
 - Ach A7 rapoartele de comparație, plată și control: comparația cu anul trecut acoperă doar cheltuiala (pe furnizori sau articole), nu și istoricul prețului sau dependența. Termenul real de plată ia data achitării din `FacturaAchitata` (consumator nou în Achiziții), deci facturile achitate înainte de migrarea `2026.12.137` rămân fără dată (nu citesc tabelele `fin`). Excepțiile „repetate” înseamnă cel puțin două apariții în perioadă (parametru), pe furnizor, variantă și tip. Pe drum am corectat `vw_PurchaseFact`: notele de credit lipseau din cheltuială, iar avansul era scăzut de două ori.
+- Ach A7 graficul prețurilor și rapoartele A1–A6: graficul folosește pachetul `@syncfusion/ej2-react-charts` (aceeași versiune 35.2.15, ST4 validează graficele Syncfusion), printr-o componentă comună. „Filtrele comune” ale rapoartelor A1–A6 sunt perioada; rapoartele de stare curentă nu se taie la 12 luni fără o perioadă cerută explicit (altfel o comandă deschisă veche ar dispărea din „Comenzi deschise”). Ecranele A1–A6 rămân cele existente, cu filtrele lor.
 - Ach A2 lista din ofertă: se creează doar ciorna, nu se activează automat (activarea poate înlocui lista veche a furnizorului, deci rămâne o decizie explicită). Liniile acceptate dar necodificate (alternativele) nu intră. `SourceQuotationId` rămâne `int`, cum l-a creat A1.2; conversia e verificată, fără migrație.
 - Ach A2 codificarea și închiderea liniilor: referatul se închide doar când toată cantitatea e preluată într-un necesar **validat** sau închisă manual; legăturile din ciornă nu contează, pentru că ciorna se poate anula. La codificare, UM-ul de cumpărare implicit este cel de bază și cantitatea nu se convertește (UM-ul liniei necodificate nu are factor față de articolul ales). Închiderea liniei de referat cere `Purch.Need.Manage`, dreptul achizitorului care decide necesarul.
 - Ach A2 setările „Necesar și oferte”: procedura de salvare nu primea setările A2 (rămâneau la valorile implicite). Parametrii noi sunt opționali; lipsa păstrează valoarea curentă, ca apelanții vechi să nu le reseteze. Limitele superioare (365 de zile, 20 de oferte, 60 de zile lucrătoare, 720 de ore) nu sunt în specificație: au fost alese ca plafoane largi împotriva greșelilor de tastare. `NeedDefaultWarehouseScope` nu e în model și nu a fost adăugat (cere o decizie de formă: listă de gestiuni sau „toate”).
@@ -384,7 +385,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - [x] `Ach` A7 Propunerea de termen pe variantă; livrările închise fără recepție, după vină
 - [x] `Ach` A7 `FurnizorBlocat` în tabloul de bord și pe evaluare
 - [x] `Ach` A7 Rapoartele „Comparație cu anul trecut”, „Termenul mediu de plată”, „Excepții pe aprobator”, „Excepții repetate”
-- [ ] `Ach` A7 Graficul istoricului de prețuri; filtrele și exportul rapoartelor A1–A6
+- [x] `Ach` A7 Graficul istoricului de prețuri; filtrele și exportul rapoartelor A1–A6
 - [ ] `Ach` A4.3 Verificarea UIT (`53322`), când apare marcajul e-Transport pe articol
 - [ ] `Ach` A7 Exportul PDF și trimiterea programată (cu A4); trimiterea evaluării furnizorului ca PDF
 - [ ] `Ach` A2 Costul mediu din stoc ca preț estimat pe referat

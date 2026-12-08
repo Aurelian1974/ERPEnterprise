@@ -99,8 +99,8 @@ public sealed record ListPurchaseReports : IQuery<IReadOnlyList<PurchaseReportDt
 [RequiresPermission(PurchasingPermissions.ReportView)]
 public sealed record GetPurchaseReportTable(string Code, DateOnly? From = null, DateOnly? To = null) : IQuery<ReportTable>;
 
-/// <summary>Exportul unui raport A7 din catalog (spend-suppliers, spend-items, dependency, spend-comparison, payment-terms, performance, exceptions,
-/// exceptions-by-approver, exceptions-repeated, evaluations) in Excel, CSV sau PDF (motorul comun, A4.2).</summary>
+/// <summary>Exportul unui raport din catalog (rapoartele A1–A6 prin listele documentelor; spend-suppliers, spend-items, dependency, spend-comparison, payment-terms,
+/// performance, exceptions, exceptions-by-approver, exceptions-repeated, evaluations) in Excel, CSV sau PDF (motorul comun, A4.2).</summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ReportView)]
 public sealed record ExportPurchaseReport(string Code, DateOnly? From = null, DateOnly? To = null, ReportFormat Format = ReportFormat.Excel) : IQuery<ExportedFile>;
@@ -163,14 +163,14 @@ public static class PurchaseReportCatalog
 {
     public static IReadOnlyList<PurchaseReportDto> All { get; } =
     [
-        new("price-lists-expiring", "Configurare", "Liste de prețuri care expiră", "A1", "/achizitii/furnizori/preturi", false),
-        new("requests-pending", "Necesar și oferte", "Referate în aprobare", "A2", "/achizitii/referate", false),
-        new("rfqs", "Necesar și oferte", "Cereri de ofertă", "A2", "/achizitii/cereri-oferta", false),
-        new("orders-open", "Comenzi", "Comenzi deschise", "A3", "/achizitii/comenzi", false),
-        new("receipts", "Recepție", "Recepții pe perioadă", "A4", "/achizitii/receptii", false),
-        new("invoices", "Facturi", "Facturi furnizori", "A5", "/achizitii/facturi", false),
-        new("customs", "Import", "Registrul DVI", "A6", "/achizitii/dvi", false),
-        new("import-shipments", "Import", "Importuri deschise", "A6", "/achizitii/importuri", false),
+        new("price-lists-expiring", "Configurare", "Liste de prețuri care expiră", "A1", "/achizitii/furnizori/preturi", true),
+        new("requests-pending", "Necesar și oferte", "Referate în aprobare", "A2", "/achizitii/referate", true),
+        new("rfqs", "Necesar și oferte", "Cereri de ofertă", "A2", "/achizitii/cereri-oferta", true),
+        new("orders-open", "Comenzi", "Comenzi deschise", "A3", "/achizitii/comenzi", true),
+        new("receipts", "Recepție", "Recepții pe perioadă", "A4", "/achizitii/receptii", true),
+        new("invoices", "Facturi", "Facturi furnizori", "A5", "/achizitii/facturi", true),
+        new("customs", "Import", "Registrul DVI", "A6", "/achizitii/dvi", true),
+        new("import-shipments", "Import", "Importuri deschise", "A6", "/achizitii/importuri", true),
         new("performance", "Furnizori", "Performanța furnizorilor", "A7", "/achizitii/rapoarte/performanta", true),
         new("evaluations", "Furnizori", "Evaluări furnizori", "A7", "/achizitii/rapoarte/evaluari", true),
         new("spend-suppliers", "Analiză", "Cheltuiala pe furnizori (ABC)", "A7", "/achizitii/rapoarte/analiza", true),
@@ -196,8 +196,10 @@ internal sealed class GetPurchaseReportTableHandler(ISender sender, ICurrentCont
 
     public async Task<ReportTable> Handle(GetPurchaseReportTable request, CancellationToken cancellationToken)
     {
-        var (from, to) = ReportPeriods.Resolve(request.From, request.To, OrderDays.Today(time));
+        var today = OrderDays.Today(time);
+        var (from, to) = ReportPeriods.Resolve(request.From, request.To, today);
         (string Title, string Sheet, ReportColumn[] Columns, List<IReadOnlyList<string?>> Rows) report;
+        string? periodNote = null;
         switch (request.Code)
         {
             case "spend-suppliers" or "spend-items":
@@ -299,10 +301,18 @@ internal sealed class GetPurchaseReportTableHandler(ISender sender, ICurrentCont
                 }
 
             default:
-                throw new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["code"] = ["Raportul nu are export Excel."] });
+                {
+                    var document = await DocumentReportTables.BuildAsync(sender, request.Code, from, to, request.From is not null || request.To is not null, today,
+                        cancellationToken).ConfigureAwait(false)
+                        ?? throw new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["code"] = ["Raportul nu are export Excel."] });
+                    report = (document.Title, document.Sheet, document.Columns, document.Rows);
+                    periodNote = document.PeriodNote;
+                    break;
+                }
         }
 
-        return new ReportTable(report.Title, report.Sheet, report.Columns, report.Rows, [$"Perioada: {from:dd.MM.yyyy} – {to:dd.MM.yyyy}"]);
+        return new ReportTable(report.Title, report.Sheet, report.Columns, report.Rows,
+            [periodNote ?? $"Perioada: {from.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)} – {to.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)}"]);
     }
 }
 
@@ -311,7 +321,8 @@ internal sealed class ExportPurchaseReportHandler(ISender sender, IReportExporte
     public async Task<ExportedFile> Handle(ExportPurchaseReport request, CancellationToken cancellationToken)
     {
         var (from, to) = ReportPeriods.Resolve(request.From, request.To, OrderDays.Today(time));
-        var table = await sender.Send(new GetPurchaseReportTable(request.Code, from, to), cancellationToken).ConfigureAwait(false);
+        // Perioada ceruta trece neschimbata: rapoartele de stare curenta (A1–A6 „deschise”, „care expira”) filtreaza doar pe o perioada data explicit.
+        var table = await sender.Send(new GetPurchaseReportTable(request.Code, request.From, request.To), cancellationToken).ConfigureAwait(false);
         return await exporter.ExportAsync(table, request.Format, $"{request.Code}-{from:yyyyMMdd}-{to:yyyyMMdd}", OrderDays.Today(time), cancellationToken).ConfigureAwait(false);
     }
 }

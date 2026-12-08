@@ -11,13 +11,15 @@ import { moneyText } from './ordersApi';
 import { qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import {
-  ALERT_LABEL, CLASS_LABEL, CLASS_PILL, DECISION_LABEL, EVAL_STATUS_LABEL, PENDING_LABEL, docTypeShort, documentRoute, manualScore, reportsApi, reportsKeys, useDashboard, useExceptionsByApprover, usePaymentTerms, useRepeatedExceptions, useSpendComparison,
+  ALERT_LABEL, CLASS_LABEL, CLASS_PILL, DECISION_LABEL, EVAL_STATUS_LABEL, PENDING_LABEL, docTypeShort, documentRoute, manualScore, reportsApi, reportsKeys, useDashboard, useExceptionsByApprover, usePaymentTerms, usePriceHistory, priceHistorySeries, useRepeatedExceptions, useSpendComparison,
   useDependency, useEvaluation, useEvaluations, useExceptions, useRanking, useReports, useSpend, useSupplierPerformance, useTrace,
 } from './reportsApi';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { ExportButtons } from '../reports/ExportButtons';
 import { SavedViews } from '../reports/SavedViews';
+import { LineChart } from '../components/LineChart';
+import { VariantPicker } from '../inventory/LotPickers';
 
 function useAction() {
   const queryClient = useQueryClient();
@@ -392,6 +394,9 @@ export function PurchaseAnalysisPage() {
   const comparison = useSpendComparison(groupBy);
   const terms = usePaymentTerms();
   const dependency = useDependency();
+  const [variant, setVariant] = useState<{ id: number; label: string } | undefined>();
+  const history = usePriceHistory(variant?.id);
+  const historySeries = useMemo(() => priceHistorySeries(history.data?.points ?? []), [history.data]);
   const { error, busy, run } = useAction();
   return (
     <Page title={t('menu.purchaseAnalysis')} actions={<>
@@ -420,6 +425,47 @@ export function PurchaseAnalysisPage() {
             {spend.data?.length === 0 && <tr><td colSpan={7} className="muted">{t('purch.analysis.empty')}</td></tr>}
           </tbody>
         </table>
+      </section>
+      <section className="card">
+        <h2>{t('purch.analysis.priceHistory')}</h2>
+        <p className="muted small">{t('purch.analysis.priceHistoryHint')}</p>
+        <VariantPicker value={variant} onChange={(v) => setVariant(v === undefined ? undefined : { id: v.id, label: v.label })} />
+        {history.isError && <LoadError message={problemText(history.error)} onRetry={() => void history.refetch()} />}
+        {variant !== undefined && history.data !== undefined && (historySeries.length === 0
+          ? <p className="muted">{t('purch.analysis.noPrices')}</p>
+          : <LineChart series={historySeries} yTitle={t('purch.analysis.pricePerUnit')} label={t('purch.analysis.priceHistoryChart')} />)}
+        {variant !== undefined && (history.data?.references.length ?? 0) > 0 && (
+          <>
+            <h3>{t('purch.analysis.references')}</h3>
+            <table className="grid">
+              <thead><tr><th>{t('purch.analysis.refSource')}</th><th>{t('purch.perf.supplier')}</th><th className="num">{t('purch.analysis.refPrice')}</th>
+                <th className="num">{t('purch.analysis.minQty')}</th><th>{t('purch.analysis.refSince')}</th></tr></thead>
+              <tbody>
+                {(history.data?.references ?? []).map((r) => (
+                  <tr key={`${r.source}-${String(r.partnerId)}-${r.since}`}><td>{t(r.source === 'List' ? 'purch.analysis.refList' : 'purch.analysis.refQuotation')}</td>
+                    <td>{r.partnerName}</td><td className="num">{qtyText(r.unitPrice)} {r.currencyCode}</td><td className="num">{qtyText(r.minQty)}</td>
+                    <td>{isoToRo(r.since)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+        {variant !== undefined && (history.data?.points.length ?? 0) > 0 && (
+          <table className="grid">
+            <thead><tr><th>{t('purch.trace.date')}</th><th>{t('purch.perf.supplier')}</th><th>{t('purch.trace.document')}</th><th className="num">{t('purch.analysis.qty')}</th>
+              <th className="num">{t('purch.analysis.unitPrice')}</th><th className="num">{t('purch.analysis.unitCost')}</th></tr></thead>
+            <tbody>
+              {(history.data?.points ?? []).map((p) => {
+                const route = documentRoute(p.docType, p.docId);
+                return (
+                  <tr key={`${p.docType}-${String(p.docId)}-${String(p.factType)}-${p.date}`}><td>{isoToRo(p.date)}</td><td>{p.partnerName}</td>
+                    <td>{route === null ? docTypeShort(p.docType) : <Link to={route}>{docTypeShort(p.docType)}</Link>}</td><td className="num">{qtyText(p.qtyBase)}</td>
+                    <td className="num">{qtyText(p.unitPriceRon)}</td><td className="num">{p.unitCostRon === null || p.unitCostRon === undefined ? '—' : qtyText(p.unitCostRon)}</td></tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </section>
       <section className="card">
         <h2>{t('purch.analysis.dependency')}</h2>
@@ -569,9 +615,15 @@ export function ExceptionLogPage() {
 export function PurchaseReportsPage() {
   const rows = useReports();
   const { error, busy, run } = useAction();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   return (
-    <Page title={t('menu.purchaseReports')}>
+    <Page title={t('menu.purchaseReports')} actions={<>
+      <input type="date" aria-label={t('purch.exc.from')} value={from} onChange={(e) => setFrom(e.target.value)} />
+      <input type="date" aria-label={t('purch.exc.to')} value={to} onChange={(e) => setTo(e.target.value)} />
+    </>}>
       {error !== undefined && <ErrorBanner message={error} />}
+      <p className="muted small">{t('purch.reports.periodHint')}</p>
       <section className="card">
         <table className="grid">
           <thead><tr><th>{t('purch.reports.group')}</th><th>{t('purch.reports.name')}</th><th>{t('purch.reports.part')}</th><th /></tr></thead>
@@ -579,7 +631,8 @@ export function PurchaseReportsPage() {
             {(rows.data ?? []).map((r) => (
               <tr key={r.code}><td>{r.group}</td><td>{r.route === null || r.route === undefined ? r.name : <Link to={r.route}>{r.name}</Link>}</td><td>{r.part}</td>
                 <td>{r.exportable && <ExportButtons small busy={busy}
-                  onExport={(format) => void run(() => downloadFile(`/api/purchasing/reports/${r.code}/export`, { format }), t('purch.rfq.downloaded'))} />}</td></tr>
+                  onExport={(format) => void run(() => downloadFile(`/api/purchasing/reports/${r.code}/export`, { format, ...(from === '' ? {} : { from }), ...(to === '' ? {} : { to }) }),
+                    t('purch.rfq.downloaded'))} />}</td></tr>
             ))}
           </tbody>
         </table>

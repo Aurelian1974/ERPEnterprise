@@ -736,7 +736,7 @@ Implementat ca pasul A7.4 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
 6. **Abateri**:
    - Exportul PDF și trimiterea programată a rapoartelor așteaptă motorul comun de rapoarte din Nucleu (decizia 1).
    - ~~Comparația cu anul trecut și termenul mediu de plată nu sunt încă rapoarte separate.~~ Rezolvat 08.12.2026 (punctul 8).
-   - Graficul istoricului de prețuri e doar pe API (`/api/purchasing/analysis/price-history`).
+   - ~~Graficul istoricului de prețuri e doar pe API (`/api/purchasing/analysis/price-history`).~~ Rezolvat 08.12.2026 (punctul 9).
 7. **Teste**:
    - `AbcRulesTests`, `PurchaseAnalysisIntegrationTests`: cheltuiala și ABC, istoricul prețului, dependența 90%, tabloul de bord, exportul Excel, catalogul.
 8. **Rapoartele adăugate pe 08.12.2026** (`ControlReports.cs`):
@@ -747,4 +747,8 @@ Implementat ca pasul A7.4 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
    - Toate patru sunt în catalog, cu export Excel, CSV și PDF.
    - Corectură în `vw_PurchaseFact`: notele de credit (`DocKind 3`, stocate negativ) intră ca „creditat”, cu valoare pozitivă; avansul (`DocKind 2`) intră ca „facturat”, fiindcă factura finală îl scade prin linia de regularizare. Înainte, notele de credit lipseau din cheltuială, iar avansul era scăzut de două ori.
    - Teste: `AbcRulesTests` (comparația), `PurchaseAnalysisIntegrationTests` (termenul 25 de zile ponderat 1 : 3, redeschiderea, comparația, excepțiile pe aprobator și repetate, exporturile), `CreditNoteIntegrationTests` (avansul numărat o dată, nota de credit care scade cheltuiala).
+9. **Graficul istoricului de prețuri și rapoartele A1–A6** (08.12.2026):
+   - Analiza are cardul „Istoricul prețurilor”: articolul se alege din căutarea de variante, iar graficul (componenta comună `LineChart`, Chart Syncfusion, ST4) arată prețul facturat pe furnizori și, punctat, costul complet din recepții. Sub grafic sunt prețurile de referință (lista activă, ultima ofertă) și tabelul punctelor, cu legătura spre document.
+   - Rapoartele A1–A6 din catalog au export Excel, CSV și PDF prin listele documentelor (`DocumentReportTables`), cu drepturile listei respective. Filtrul comun este perioada din catalog. Rapoartele de stare curentă (liste care expiră în 30 de zile, referate în aprobare, comenzi deschise, importuri deschise) se filtrează doar pe o perioadă dată explicit; celelalte (cereri de ofertă, recepții, facturi, DVI) folosesc perioada standard de 12 luni.
+   - Teste: `reportsApi.test.ts` (seriile graficului), `PurchaseAnalysisIntegrationTests` (exportul tuturor rapoartelor A1–A6, comanda deschisă în raport și în afara unei perioade trecute, factura în raportul pe zi).
    - `reportsApi.test.ts`.

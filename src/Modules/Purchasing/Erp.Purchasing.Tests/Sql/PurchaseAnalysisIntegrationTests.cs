@@ -89,6 +89,20 @@ public sealed class PurchaseAnalysisIntegrationTests(PurchasingDatabase database
         {
             Assert.Equal((byte)'P', (await Send(new ExportPurchaseReport(report))).Content[0]);
         }
+
+        // Rapoartele A1–A6 din catalog au export (A7 10): comanda trimisă e în „Comenzi deschise”, iar pe o perioadă trecută nu mai apare.
+        var catalog = await Send(new ListPurchaseReports());
+        Assert.All(catalog.Where(r => r.Part != "A7"), r => Assert.True(r.Exportable, r.Code));
+        string Csv(ExportedFile file) => System.Text.Encoding.UTF8.GetString(file.Content);
+        Assert.Contains(order.Header.Number!, Csv(await Send(new ExportPurchaseReport("orders-open", Format: ReportFormat.Csv))), StringComparison.Ordinal);
+        Assert.DoesNotContain(order.Header.Number!, Csv(await Send(new ExportPurchaseReport("orders-open", Today.AddYears(-2), Today.AddYears(-1), ReportFormat.Csv))),
+            StringComparison.Ordinal);
+        var invoiceNumber = (await Send(new GetSupplierInvoice(first))).Header.Number!;
+        Assert.Contains(invoiceNumber, Csv(await Send(new ExportPurchaseReport("invoices", Today, Today, ReportFormat.Csv))), StringComparison.Ordinal);
+        foreach (var report in catalog.Where(r => r.Part != "A7").Select(r => r.Code))
+        {
+            Assert.Equal((byte)'P', (await Send(new ExportPurchaseReport(report))).Content[0]);
+        }
     }
 
     [Fact]

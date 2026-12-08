@@ -13,7 +13,7 @@ const LOCALE = 'ro';
 let cultureLoaded = false;
 
 /** Datele CLDR „ro” pentru calendar (lunile, zilele), construite din Intl: Syncfusion vine numai cu en-US. */
-function loadRomanianCulture(): void {
+export function loadRomanianCulture(): void {
   if (cultureLoaded) {
     return;
   }
