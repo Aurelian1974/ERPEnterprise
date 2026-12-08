@@ -106,6 +106,7 @@ import {
 } from '../purchasing/ReportsPages';
 import { CnCodesPage, CustomsDeclarationPage, CustomsDeclarationsPage, ImportShipmentsPage, LandedCostPage, NomenclatureImportPage, TradeNomenclaturesPage } from '../purchasing/ImportPages';
 import { NewManualNotePage, NewManualReceiptPage } from '../purchasing/ManualDocPages';
+import { EditPurchaseRequestPage, NewPurchaseRequestPage, NewQuotationPage, NewRfqPage } from '../purchasing/NeedsFormPages';
 import { AgentsPage } from '../sales/AgentsPage';
 import { CustomerCatalogPage } from '../sales/CustomerCatalogPage';
 import { CustomersPage } from '../sales/CustomersPage';
@@ -261,13 +262,17 @@ export const routes = [
       { path: 'achizitii/receptii/:id/tipar', element: <ReceiptPrintPage /> },
       { path: 'achizitii/retururi', element: <ReturnsPage /> },
       { path: 'achizitii/referate', element: <PurchaseRequestsPage /> },
+      { path: 'achizitii/referate/nou', element: <NewPurchaseRequestPage /> },
       { path: 'achizitii/referate/:id', element: <PurchaseRequestPage /> },
+      { path: 'achizitii/referate/:id/modifica', element: <EditPurchaseRequestPage /> },
       { path: 'achizitii/necesar', element: <PurchaseNeedsPage /> },
       { path: 'achizitii/necesar/:id', element: <PurchaseNeedPage /> },
       { path: 'achizitii/cereri-oferta', element: <RfqsPage /> },
+      { path: 'achizitii/cereri-oferta/noua', element: <NewRfqPage /> },
       { path: 'achizitii/cereri-oferta/:id', element: <RfqPage /> },
       { path: 'achizitii/cereri-oferta/:id/comparare', element: <QuotationComparisonPage /> },
       { path: 'achizitii/oferte', element: <QuotationsPage /> },
+      { path: 'achizitii/oferte/noua', element: <NewQuotationPage /> },
       { path: 'achizitii/oferte/:id', element: <QuotationPage /> },
       { path: 'achizitii/reguli-aprobare', element: <ApprovalRulesPage /> },
       { path: 'achizitii/rapoarte', element: <PurchaseReportsPage /> },

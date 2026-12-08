@@ -73,6 +73,7 @@ export function PurchaseRequestsPage() {
       <div className="crumb">{t('module.Purchasing')} › {t('menu.purchaseRequests')}</div>
       <div className="head">
         <h1>{t('menu.purchaseRequests')}</h1>
+        {permissions.includes('Purch.Request.Create') && <Link className="btn primary" to="/achizitii/referate/nou">{t('purch.form.newRequest')}</Link>}
         {permissions.includes('Purch.Request.ViewAll') && (
           <label className="chip"><input type="checkbox" checked={!onlyMine} onChange={(e) => setOnlyMine(!e.target.checked)} /> {t('purch.req.all')}</label>
         )}
@@ -135,6 +136,7 @@ export function PurchaseRequestPage() {
         </div>
         {h.justification !== null && h.justification !== undefined && <p className="muted small">{h.justification}</p>}
         <div className="actions">
+          {h.status === RequestStatus.draft && mine && <Link className="btn" to={`/achizitii/referate/${String(h.id)}/modifica`}>{t('purch.form.edit')}</Link>}
           {h.status === RequestStatus.draft && mine && (
             <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => needsApi.submitRequest(h.id), t('purch.req.submitted'))}>
               {t('purch.req.act.submit')}</button>)}
@@ -322,10 +324,11 @@ export function PurchaseNeedPage() {
 
 export function RfqsPage() {
   const list = useRfqs();
+  const canManage = useCurrentUser().data?.permissions.includes('Purch.Rfq.Manage') ?? false;
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">{t('module.Purchasing')} › {t('menu.rfqs')}</div>
-      <div className="head"><h1>{t('menu.rfqs')}</h1></div>
+      <div className="head"><h1>{t('menu.rfqs')}</h1>{canManage && <Link className="btn primary" to="/achizitii/cereri-oferta/noua">{t('purch.form.newRfq')}</Link>}</div>
       <section className="card">
         {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
         <table className="grid">
@@ -478,10 +481,11 @@ function ImportQuotation() {
 
 export function QuotationsPage() {
   const list = useQuotations(undefined);
+  const canManage = useCurrentUser().data?.permissions.includes('Purch.Rfq.Manage') ?? false;
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">{t('module.Purchasing')} › {t('menu.quotations')}</div>
-      <div className="head"><h1>{t('menu.quotations')}</h1></div>
+      <div className="head"><h1>{t('menu.quotations')}</h1>{canManage && <Link className="btn primary" to="/achizitii/oferte/noua">{t('purch.form.newQuotation')}</Link>}</div>
       <section className="card">
         {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
         <QuotationTable rows={list.data ?? []} />

@@ -666,7 +666,7 @@ Implementat ca pasul A2.4 din [planul Achizițiilor](PLAN-ACHIZITII.md): ecranel
    - Contractul și `schema.d.ts` sunt regenerate.
 3. **Setările A2** (`NeedReviewDays`, pragurile, ponderile ș.a.) sunt păstrate neschimbate de formularul setărilor de achiziții, la fel ca setările A5–A6. Grupul lor „Necesar și oferte” din a1-06 nu e încă în formular.
 4. **Abateri**:
-   - Referatul se creează și se editează prin API; ecranul nu are încă formularul de linii.
+   - ~~Referatul se creează și se editează prin API~~: din 08.12.2026 are formularul „Referat nou” și „Modifică” pe ciorna proprie (Achiziții › Referate).
    - Editorul regulilor nu adaugă reguli noi și nu schimbă aprobatorul (rolul sau lista); le modifică doar pe cele existente.
-   - Cererea de ofertă manuală (`CO-MAN`) și oferta manuală (`OF-MAN`) se introduc prin API.
+   - ~~Cererea de ofertă manuală (`CO-MAN`) și oferta manuală (`OF-MAN`) se introduc prin API~~: din 08.12.2026 au formularele „Cerere de ofertă nouă” și „Ofertă manuală”; oferta manuală se înregistrează direct, cu numărul `OF`. Linia ofertei manuale cere un articol din catalog (oferta se compară pe variantă).
 5. **Teste**: `needsApi.test.ts` (valoarea referatului și selecția din comparare).

@@ -157,6 +157,11 @@ export function useApprovalRules(documentType: string) {
 }
 
 export const needsApi = {
+  saveRequest: async (body: S['SavePurchaseRequest']) => (body.id === null
+    ? unwrap(await api.POST('/api/purchasing/requests', { body }))
+    : unwrap(await api.PUT('/api/purchasing/requests/{id}', { params: { path: { id: body.id } }, body }))),
+  saveRfq: async (body: S['SaveRfq']) => unwrap(await api.POST('/api/purchasing/rfqs', { body })),
+  saveQuotation: async (body: S['SaveSupplierQuotation']) => unwrap(await api.POST('/api/purchasing/quotations', { body })),
   submitRequest: async (id: number) => unwrap(await api.POST('/api/purchasing/requests/{id}/submit', { params: { path: { id } } })),
   withdrawRequest: async (id: number) => unwrap(await api.POST('/api/purchasing/requests/{id}/withdraw', { params: { path: { id } } })),
   decideRequest: async (id: number, decision: number, comment: string | null, lines: S['ApprovalLineChange'][] | null) =>
