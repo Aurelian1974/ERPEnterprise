@@ -90,6 +90,9 @@ builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorBlocat,
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezactivat, Erp.Finance.Infrastructure.Events.CloseCashierAssignments>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.RegistruCasaInchis, Erp.Finance.Infrastructure.Treasury.AttachCashRegisterPdf>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezactivat, Erp.Purchasing.Infrastructure.Events.ApprovalsOnUserDeactivated>();
+builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.ArticolModificat, Erp.Purchasing.Infrastructure.Events.PostponeNeedLinesOnItemChanged>();
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ComandaFurnizorEmisa, Erp.Purchasing.Infrastructure.Events.NotifyRequestersOnOrderIssued>();
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRValidata, Erp.Purchasing.Infrastructure.Events.NotifyRequestersOnReceipt>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Inventory.Infrastructure.Events.InitializeCompanyStock>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Sales.Infrastructure.Events.InitializeCompanySales>();

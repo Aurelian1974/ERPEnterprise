@@ -123106,6 +123106,10 @@
               "null",
               "string"
             ]
+          },
+          "variantInactive": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

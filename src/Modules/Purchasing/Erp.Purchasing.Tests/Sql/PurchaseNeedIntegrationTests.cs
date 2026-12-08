@@ -3,8 +3,10 @@ using Erp.Inventory.Application.Items;
 using Erp.Inventory.Contracts;
 using Erp.Purchasing.Application.Needs;
 using Erp.Purchasing.Application.Orders;
+using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Application.Requests;
 using Erp.Purchasing.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Purchasing.Tests.Sql;
 
@@ -166,6 +168,77 @@ public sealed class PurchaseNeedIntegrationTests(PurchasingDatabase database) : 
         // Restul închis nu mai apare într-un calcul nou.
         var again = await Send(new GetPurchaseNeed(await Send(new CalculatePurchaseNeed([warehouse], IncludeMinimum: false, IncludeMrp: false))));
         Assert.DoesNotContain(again.Lines, l => l.ItemVariantId == helmet);
+    }
+
+    private Task<int> RequesterNotified(int userId, string key) =>
+        Query<int>("SELECT COUNT(*) FROM core.Notification WHERE UserId = @userId AND DedupKey = @key", new { userId, key });
+
+    [Fact]
+    public async Task The_requester_is_notified_when_the_order_is_issued_and_when_the_receipt_is_validated_and_only_once()
+    {
+        var warehouse = await NewWarehouse();
+        var supplier = await NewSupplier();
+        var (cable, uom) = await NewStockItem();
+        await Send(new SavePurchaseApprovalRules(RequestDocumentTypes.Approval, []));
+        var request = await Send(new SavePurchaseRequest(null, null, null, null, warehouse, Today.AddDays(5), 1, null, [
+            new PurchaseRequestLineInput(cable, null, null, null, 30m, 7m, null, null, null, null, null, null)], null));
+        await Send(new SubmitPurchaseRequest(request.Id));
+        var requester = await Query<int>("SELECT RequesterUserId FROM purch.PurchaseRequest WHERE Id = @Id", new { request.Id });
+
+        var needId = await Send(new CalculatePurchaseNeed([warehouse], IncludeMinimum: false, IncludeMrp: false));
+        var line = (await Send(new GetPurchaseNeed(needId))).Lines.Single(l => l.ItemVariantId == cable);
+        await Send(new SavePurchaseNeedLine(line.Id, null, 30m, supplier, 7m, "RON", null, null, NeedAction.Order, null));
+        await Send(new ValidatePurchaseNeed(needId));
+        var orderId = Assert.Single((await Send(new GenerateOrdersFromNeed(needId))).OrderIds);
+        await Send(new SubmitPurchaseOrder(orderId), Database.BuyerId);
+        await Send(new DecidePurchaseApproval("PurchaseOrder", orderId, ApprovalDecision.Approved, null), Database.ChiefBuyerId);
+        await Send(new SendPurchaseOrder(orderId), Database.BuyerId);
+        var order = await Send(new GetPurchaseOrder(orderId));
+
+        // Comanda emisă: solicitantul referatului de pe drum (referat -> necesar -> comandă) e anunțat o singură dată, și la reluarea evenimentului.
+        var issued = new ComandaFurnizorEmisa(orderId, order.Header.Number ?? "CF", supplier, "RON", 210m, 210m, warehouse, []) { CompanyId = Database.CompanyId };
+        for (var i = 0; i < 2; i++)
+        {
+            await InTransaction(sp => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.NotifyRequestersOnOrderIssued>(sp).HandleAsync(issued, Ct));
+        }
+
+        Assert.Equal(1, await RequesterNotified(requester, $"request-ordered:{request.Id}:{orderId}"));
+
+        // NIR-ul din comandă: drumul urcă și prin comandă până la referat.
+        var receipt = Assert.Single(await Send(new GenerateGoodsReceipt(await TransactionId("NIR-CF"), [OrderPick(orderId, order.Lines[0].Id, 30m)], null, null)));
+        var received = new ReceptieNIRValidata(receipt.Id, "NIR", supplier, warehouse, Today, "RON", 1m, [], []) { CompanyId = Database.CompanyId };
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.NotifyRequestersOnReceipt>(sp).HandleAsync(received, Ct));
+        Assert.Equal(1, await RequesterNotified(requester, $"request-received:{request.Id}:{receipt.Id}"));
+    }
+
+    [Fact]
+    public async Task A_deactivated_variant_postpones_its_lines_in_draft_needs_and_is_flagged_on_the_need()
+    {
+        var warehouse = await NewWarehouse();
+        var (bolt, _) = await NewStockItem();
+        await Send(new SavePurchaseApprovalRules(RequestDocumentTypes.Approval, []));
+        var request = await Send(new SavePurchaseRequest(null, null, null, null, warehouse, Today.AddDays(5), 1, null, [
+            new PurchaseRequestLineInput(bolt, null, null, null, 100m, 0.4m, null, null, null, null, null, null)], null));
+        await Send(new SubmitPurchaseRequest(request.Id));
+        var needId = await Send(new CalculatePurchaseNeed([warehouse], IncludeMinimum: false, IncludeMrp: false));
+        var line = (await Send(new GetPurchaseNeed(needId))).Lines.Single(l => l.ItemVariantId == bolt);
+        Assert.NotEqual(NeedAction.Postpone, line.Action);
+        Assert.False(line.VariantInactive);
+
+        // Un ArticolModificat cu varianta încă activă nu schimbă nimic; după dezactivare linia trece pe „Amânată”, iar reluarea evenimentului e fără efect.
+        var item = await ItemId(bolt);
+        var evt = new ArticolModificat(item, "B", "Bolț", 1, "H87", "S", null, true) { CompanyId = Database.CompanyId };
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.PostponeNeedLinesOnItemChanged>(sp).HandleAsync(evt, Ct));
+        Assert.Equal(line.Action, (await Send(new GetPurchaseNeed(needId))).Lines.Single(l => l.Id == line.Id).Action);
+
+        await Execute("UPDATE core.ItemVariant SET IsActive = 0 WHERE Id = @bolt", new { bolt });
+        for (var i = 0; i < 2; i++)
+        {
+            await InTransaction(sp => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.PostponeNeedLinesOnItemChanged>(sp).HandleAsync(evt, Ct));
+        }
+
+        var postponed = (await Send(new GetPurchaseNeed(needId))).Lines.Single(l => l.Id == line.Id);
+        Assert.Equal((NeedAction.Postpone, true), (postponed.Action, postponed.VariantInactive));
     }
 
     [Fact]

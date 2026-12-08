@@ -47,7 +47,7 @@ public sealed record NeedLineSave(short LineNumber, int? ItemVariantId, string? 
 public sealed record PurchaseNeedLineDto(long Id, short LineNumber, int? ItemVariantId, string? VariantCode, string? VariantName, string? Description, int? WarehouseId,
     DateOnly NeededBy, NeedOrigin Origin, decimal QtyBase, int? PurchaseUomId, decimal UomFactor, decimal? ProjectedMinQty, decimal? ProjectedAtHorizonQty, decimal? MinQty,
     decimal? MaxQty, decimal? ReorderQty, decimal? OnOrderQty, int? PartnerId, string? PartnerName, decimal? UnitPrice, string? CurrencyCode, decimal DiscountPct,
-    byte? PriceSource, int? BuyerUserId, NeedAction Action, long? MrpDemandId, bool IsModified, bool IsOpen, string? Notes);
+    byte? PriceSource, int? BuyerUserId, NeedAction Action, long? MrpDemandId, bool IsModified, bool IsOpen, string? Notes, bool VariantInactive = false);
 
 public sealed record PurchaseNeedHeaderDto(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, DateOnly HorizonDate, string? ParamsJson, DateTime CalculatedAt,
     int CalculatedBy, byte Status, byte[] RowVersion);

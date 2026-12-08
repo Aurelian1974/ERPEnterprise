@@ -57,7 +57,7 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new PurchaseNeedLineDto(l.Id, l.LineNumber, l.ItemVariantId, l.VariantCode,
             l.VariantName, l.Description, l.WarehouseId, DateOnly.FromDateTime(l.NeededBy), (NeedOrigin)l.Origin, l.QtyBase, l.PurchaseUomId, l.UomFactor, l.ProjectedMinQty,
             l.ProjectedAtHorizonQty, l.MinQty, l.MaxQty, l.ReorderQty, l.OnOrderQty, l.PartnerId, l.PartnerName, l.UnitPrice, l.CurrencyCode?.Trim(), l.DiscountPct,
-            l.PriceSource, l.BuyerUserId, (NeedAction)l.Action, l.MrpDemandId, l.IsModified, l.IsOpen, l.Notes)).ToList();
+            l.PriceSource, l.BuyerUserId, (NeedAction)l.Action, l.MrpDemandId, l.IsModified, l.IsOpen, l.Notes, l.VariantInactive)).ToList();
         var sources = (await grid.ReadAsync<(long NeedLineId, long RequestId, long RequestLineId, decimal QtyBase)>().ConfigureAwait(false))
             .Select(s => (s.NeedLineId, new NeedLineSource(s.RequestId, s.RequestLineId, s.QtyBase))).ToList();
         return new PurchaseNeedDetail(new PurchaseNeedHeaderDto(h.Id, h.Number, DateOnly.FromDateTime(h.DocDate), h.TransactionTypeId, DateOnly.FromDateTime(h.HorizonDate),
@@ -121,7 +121,7 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
     private sealed record LineRow(long Id, short LineNumber, int? ItemVariantId, string? VariantCode, string? VariantName, string? Description, int? WarehouseId,
         DateTime NeededBy, byte Origin, decimal QtyBase, int? PurchaseUomId, decimal UomFactor, decimal? ProjectedMinQty, decimal? ProjectedAtHorizonQty, decimal? MinQty,
         decimal? MaxQty, decimal? ReorderQty, decimal? OnOrderQty, int? PartnerId, string? PartnerName, decimal? UnitPrice, string? CurrencyCode, decimal DiscountPct,
-        byte? PriceSource, int? BuyerUserId, byte Action, long? MrpDemandId, bool IsModified, bool IsOpen, string? Notes);
+        byte? PriceSource, int? BuyerUserId, byte Action, long? MrpDemandId, bool IsModified, bool IsOpen, string? Notes, bool VariantInactive);
 
     private sealed record ListRow(long Id, string? Number, DateTime DocDate, DateTime HorizonDate, int CalculatedBy, byte Status, int LineCount, decimal EstimatedValue);
 

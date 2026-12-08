@@ -27710,6 +27710,8 @@ export interface components {
             isModified: boolean;
             isOpen: boolean;
             notes: null | string;
+            /** @default false */
+            variantInactive: boolean;
         };
         PurchaseNeedRow: {
             /** Format: int64 */

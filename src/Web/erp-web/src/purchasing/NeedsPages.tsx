@@ -287,7 +287,8 @@ export function PurchaseNeedPage() {
             {lines.map((l) => (
               <tr key={l.id} className={l.id === selected ? 'selected' : undefined} onClick={() => { setSelected(l.id); setVariant(undefined); }}>
                 <td>{l.lineNumber}</td><td>{t(NEED_ORIGIN_LABEL[l.origin] ?? 'purch.need.origin.1')}</td>
-                <td>{l.variantCode === null || l.variantCode === undefined ? <em>{l.description}</em> : `${l.variantCode} · ${l.variantName ?? ''}`}</td>
+                <td>{l.variantCode === null || l.variantCode === undefined ? <em>{l.description}</em> : `${l.variantCode} · ${l.variantName ?? ''}`}
+                  {l.variantInactive === true && <span className="pill warn" title={t('purch.need.variantInactiveHint')}> {t('purch.need.variantInactive')}</span>}</td>
                 <td className="num">
                   {draft ? <input type="number" className="num" min={0} step="any" aria-label={t('purch.need.qty')} defaultValue={l.qtyBase}
                     onBlur={(e) => { if (Number(e.target.value) !== l.qtyBase) save(l, { qtyBase: Number(e.target.value) }); }} /> : qtyText(l.qtyBase)}

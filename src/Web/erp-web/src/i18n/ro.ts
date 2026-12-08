@@ -6456,6 +6456,8 @@ export const ro = {
   'purch.need.ordersDone': 'Comenzile au fost generate în ciornă.',
   'purch.need.rfqsDone': 'Cererile de ofertă au fost generate.',
   'purch.need.lineSaved': 'Linia a fost salvată.',
+  'purch.need.variantInactive': 'Variantă dezactivată',
+  'purch.need.variantInactiveHint': 'Varianta a fost dezactivată în nomenclator; linia a trecut pe „Amânată”. Alegeți altă variantă pentru linie.',
   'purch.need.why': 'Linia {line}: de unde vine cantitatea',
   'purch.need.whyMin': 'Cel mai mic proiectat {min}, proiectat la orizont {horizon} (pe drum {onOrder}), minim {threshold}, maxim {max}.',
   'purch.need.whyMrp': 'Cantitatea vine din ultima rulare MRP.',
