@@ -35,7 +35,19 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseSettings_Save
     @WaitForCostsOnImportReceipt   bit = 0,
     @ViesCheckOnInvoice            bit = 1,
     @DefaultCustomsBrokerId        int = NULL,
-    @LandedCostAutoValidateBelowRon decimal(19,4) = 500
+    @LandedCostAutoValidateBelowRon decimal(19,4) = 500,
+    -- Setarile A2 (02.04, A2 3.6): NULL pastreaza valoarea curenta a firmei.
+    @NeedReviewDays                smallint = NULL,
+    @RfqRequiredAboveRon           decimal(19,4) = NULL,
+    @MinQuotesAboveRon             decimal(19,4) = NULL,
+    @MinQuotesCount                tinyint = NULL,
+    @RfqResponseDays               tinyint = NULL,
+    @QuoteComparisonBasis          tinyint = NULL,
+    @QuoteWeightPrice              tinyint = NULL,
+    @QuoteWeightLeadTime           tinyint = NULL,
+    @QuoteWeightPaymentTerm        tinyint = NULL,
+    @QuoteWeightRating             tinyint = NULL,
+    @ApprovalReminderHours         smallint = NULL
 AS
 BEGIN
     -- Setarile de achizitii ale firmei (02.04, A1 3.7). Valori lipsa sau in afara intervalelor: 53008; versiune diferita: 53014.
@@ -54,6 +66,12 @@ BEGIN
        OR @OrderReapprovalTolerancePct NOT BETWEEN 0 AND 100 OR @OrderSendMode NOT IN (1, 2)
        OR @InvoiceApprovalWithoutOrderAboveRon < 0 OR @DomesticEInvoiceRequired NOT IN (0, 1, 2) OR @VatRoundingToleranceRon < 0 OR @InboxAssignment NOT IN (1, 2, 3)
        OR ISNULL(@ImportCostRate, 1) NOT IN (1, 2) OR ISNULL(@IntraEuCostRate, 1) NOT IN (1, 2) OR @LandedCostAutoValidateBelowRon < 0
+       OR @NeedReviewDays NOT BETWEEN 1 AND 365 OR @RfqRequiredAboveRon < 0 OR @MinQuotesAboveRon < 0 OR @MinQuotesCount NOT BETWEEN 1 AND 20
+       OR @RfqResponseDays NOT BETWEEN 1 AND 60 OR @QuoteComparisonBasis NOT IN (1, 2) OR @ApprovalReminderHours NOT BETWEEN 1 AND 720
+       -- Ponderile scorului vin toate sau niciuna si insumeaza 100 (CK_PurchaseSettings_QuoteWeights).
+       OR (COALESCE(@QuoteWeightPrice, @QuoteWeightLeadTime, @QuoteWeightPaymentTerm, @QuoteWeightRating) IS NOT NULL
+           AND (@QuoteWeightPrice IS NULL OR @QuoteWeightLeadTime IS NULL OR @QuoteWeightPaymentTerm IS NULL OR @QuoteWeightRating IS NULL
+                OR @QuoteWeightPrice + @QuoteWeightLeadTime + @QuoteWeightPaymentTerm + @QuoteWeightRating <> 100))
         THROW 53008, N'Setările de achiziții nu sunt valide: toleranțele sunt între 0 și 100, pragurile nu sunt negative.', 1;
 
     UPDATE purch.PurchaseSettings
@@ -73,6 +91,12 @@ BEGIN
         ImportCostRate = ISNULL(@ImportCostRate, 1), IntraEuCostRate = ISNULL(@IntraEuCostRate, 1),
         WaitForCostsOnImportReceipt = ISNULL(@WaitForCostsOnImportReceipt, 0), ViesCheckOnInvoice = ISNULL(@ViesCheckOnInvoice, 1),
         DefaultCustomsBrokerId = @DefaultCustomsBrokerId, LandedCostAutoValidateBelowRon = ISNULL(@LandedCostAutoValidateBelowRon, 500),
+        NeedReviewDays = ISNULL(@NeedReviewDays, NeedReviewDays), RfqRequiredAboveRon = ISNULL(@RfqRequiredAboveRon, RfqRequiredAboveRon),
+        MinQuotesAboveRon = ISNULL(@MinQuotesAboveRon, MinQuotesAboveRon), MinQuotesCount = ISNULL(@MinQuotesCount, MinQuotesCount),
+        RfqResponseDays = ISNULL(@RfqResponseDays, RfqResponseDays), QuoteComparisonBasis = ISNULL(@QuoteComparisonBasis, QuoteComparisonBasis),
+        QuoteWeightPrice = ISNULL(@QuoteWeightPrice, QuoteWeightPrice), QuoteWeightLeadTime = ISNULL(@QuoteWeightLeadTime, QuoteWeightLeadTime),
+        QuoteWeightPaymentTerm = ISNULL(@QuoteWeightPaymentTerm, QuoteWeightPaymentTerm), QuoteWeightRating = ISNULL(@QuoteWeightRating, QuoteWeightRating),
+        ApprovalReminderHours = ISNULL(@ApprovalReminderHours, ApprovalReminderHours),
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId AND RowVersion = @RowVersion;
 

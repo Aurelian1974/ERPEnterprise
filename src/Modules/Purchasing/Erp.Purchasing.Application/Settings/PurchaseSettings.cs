@@ -32,7 +32,11 @@ public sealed record SavePurchaseSettings(bool AllowInvoiceWithReceipt, decimal 
     int? DefaultReceiptWarehouseId, int? OrderPdfTemplateId, byte[] RowVersion, bool OrderConfirmationRequired = false, byte OrderConfirmationReminderDays = 2,
     byte OverdueReminderDays = 1, decimal OrderReapprovalTolerancePct = 0m, byte OrderSendMode = 1, bool ReceiveServicesOnReceipt = false, decimal InvoiceApprovalWithoutOrderAboveRon = 5000m, bool PaymentBlockOnDifferences = true,
     byte DomesticEInvoiceRequired = 1, decimal VatRoundingToleranceRon = 1m, bool GoodsInTransitReclass = true, byte InboxAssignment = 1, byte RegistrationDeadlineDays = 5, byte ImportCostRate = 1, byte IntraEuCostRate = 1, bool WaitForCostsOnImportReceipt = false,
-    bool ViesCheckOnInvoice = true, int? DefaultCustomsBrokerId = null, decimal LandedCostAutoValidateBelowRon = 500m)
+    bool ViesCheckOnInvoice = true, int? DefaultCustomsBrokerId = null, decimal LandedCostAutoValidateBelowRon = 500m,
+    // Setarile A2 (necesar si oferte, 3.6; grupul „Necesar și oferte” din a1-06). Lipsa (null) pastreaza valoarea curenta a firmei.
+    short? NeedReviewDays = null, decimal? RfqRequiredAboveRon = null, decimal? MinQuotesAboveRon = null, byte? MinQuotesCount = null, byte? RfqResponseDays = null,
+    byte? QuoteComparisonBasis = null, byte? QuoteWeightPrice = null, byte? QuoteWeightLeadTime = null, byte? QuoteWeightPaymentTerm = null,
+    byte? QuoteWeightRating = null, short? ApprovalReminderHours = null)
     : ICommand<PurchasingSaved>;
 
 internal sealed class SavePurchaseSettingsValidator : AbstractValidator<SavePurchaseSettings>
@@ -51,6 +55,30 @@ internal sealed class SavePurchaseSettingsValidator : AbstractValidator<SavePurc
         RuleFor(x => x.OrderReapprovalTolerancePct).InclusiveBetween(0m, 100m).WithMessage("Toleranța de reaprobare a comenzii este între 0 și 100%.");
         RuleFor(x => x.OrderSendMode).InclusiveBetween((byte)1, (byte)2).WithMessage("Alegeți trimiterea comenzii: la cerere sau automat după aprobare.");
         RuleFor(x => x.RowVersion).NotNull().WithMessage("Lipsește versiunea înregistrării.");
+        RuleFor(x => x.NeedReviewDays).InclusiveBetween((short)1, (short)365).When(x => x.NeedReviewDays is not null)
+            .WithMessage("Intervalul de calcul al necesarului este între 1 și 365 de zile.");
+        RuleFor(x => x.RfqRequiredAboveRon).GreaterThanOrEqualTo(0m).When(x => x.RfqRequiredAboveRon is not null)
+            .WithMessage("Pragul cererii de ofertă nu poate fi negativ.");
+        RuleFor(x => x.MinQuotesAboveRon).GreaterThanOrEqualTo(0m).When(x => x.MinQuotesAboveRon is not null)
+            .WithMessage("Pragul numărului minim de oferte nu poate fi negativ.");
+        RuleFor(x => x.MinQuotesCount).InclusiveBetween((byte)1, (byte)20).When(x => x.MinQuotesCount is not null)
+            .WithMessage("Numărul minim de oferte este între 1 și 20.");
+        RuleFor(x => x.RfqResponseDays).InclusiveBetween((byte)1, (byte)60).When(x => x.RfqResponseDays is not null)
+            .WithMessage("Termenul de răspuns la cererea de ofertă este între 1 și 60 de zile lucrătoare.");
+        RuleFor(x => x.QuoteComparisonBasis).InclusiveBetween((byte)1, (byte)2).When(x => x.QuoteComparisonBasis is not null)
+            .WithMessage("Alegeți baza comparării ofertelor: cel mai mic preț sau scorul ponderat.");
+        RuleFor(x => x.ApprovalReminderHours).InclusiveBetween((short)1, (short)720).When(x => x.ApprovalReminderHours is not null)
+            .WithMessage("Reamintirea aprobării este între 1 și 720 de ore.");
+        RuleFor(x => x.QuoteWeightPrice).Must((x, _) => QuoteWeightsValid(x))
+            .WithMessage("Ponderile scorului ofertelor (preț, termen de livrare, termen de plată, rating) se dau toate și însumează 100.");
+    }
+
+    /// <summary>Ponderile vin împreună (toate sau niciuna) și însumează 100 (A2 3.6, 53008).</summary>
+    internal static bool QuoteWeightsValid(SavePurchaseSettings x)
+    {
+        byte?[] weights = [x.QuoteWeightPrice, x.QuoteWeightLeadTime, x.QuoteWeightPaymentTerm, x.QuoteWeightRating];
+        if (weights.All(w => w is null)) return true;
+        return weights.All(w => w is not null) && weights.Sum(w => (int)w!.Value) == 100;
     }
 }
 

@@ -15,7 +15,9 @@ import {
 
 type ToggleKey = 'allowInvoiceWithReceipt' | 'orderConfirmationRequired' | 'blindReceipt' | 'receiveServicesOnReceipt' | 'eInvoiceAutoMatch' | 'eInvoiceAutoLearn' | 'eInvoiceAutoDraft';
 type NumberKey = 'receiptTolerancePct' | 'underDeliveryAutoClosePct' | 'priceVarianceTolerancePct' | 'priceVarianceToleranceAmount'
-  | 'qtyVarianceTolerancePct' | 'requiresOrderAboveAmount' | 'orderReapprovalTolerancePct' | 'orderConfirmationReminderDays' | 'overdueReminderDays';
+  | 'qtyVarianceTolerancePct' | 'requiresOrderAboveAmount' | 'orderReapprovalTolerancePct' | 'orderConfirmationReminderDays' | 'overdueReminderDays'
+  | 'needReviewDays' | 'rfqRequiredAboveRon' | 'minQuotesAboveRon' | 'minQuotesCount' | 'rfqResponseDays' | 'approvalReminderHours'
+  | 'quoteWeightPrice' | 'quoteWeightLeadTime' | 'quoteWeightPaymentTerm' | 'quoteWeightRating';
 
 /** Configurare › Achizitii › Generale (02.04, A1 3.7; macheta a1-06): fluxul recepției, toleranțe, comenzi și facturi, e-Factura primite. */
 export function PurchaseSettingsTab({ user }: { readonly user: CurrentUser }) {
@@ -72,10 +74,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings
           onChange={(e) => set({ [key]: e.target.value })} />
         <span className="muted">{unit}</span>
       </span>
-      {errors[key] !== undefined && <span className="field-error" role="alert">{t(errors[key] === 'range' ? 'purch.cfg.percentRange' : 'purch.cfg.invalidNumber')}</span>}
+      {errors[key] !== undefined && <span className="field-error" role="alert">{t(errors[key] === 'range' ? 'purch.cfg.percentRange' : errors[key] === 'weights' ? 'purch.cfg.weightsSum' : 'purch.cfg.invalidNumber')}</span>}
     </label>
   );
-  const choice = (label: TextKey, help: TextKey, key: 'requiresOrder' | 'receiptDateRule' | 'orderSendMode', options: readonly (readonly [number, TextKey])[]) => (
+  const choice = (label: TextKey, help: TextKey, key: 'requiresOrder' | 'receiptDateRule' | 'orderSendMode' | 'quoteComparisonBasis', options: readonly (readonly [number, TextKey])[]) => (
     <label className="setting-row">
       <span><strong>{t(label)}</strong><span className="muted small block">{t(help)}</span></span>
       <select className="cell-input" value={draft[key]} disabled={!canSave} onChange={(e) => set({ [key]: Number(e.target.value) })}>
@@ -128,6 +130,27 @@ function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings
           {toggle('purch.cfg.autoDraft', 'purch.cfg.autoDraftHelp', 'eInvoiceAutoDraft')}
         </fieldset>
       </div>
+      <fieldset>
+        <legend>{t('purch.cfg.needs')}</legend>
+        <div className="cols2">
+          <div>
+            {number('purch.cfg.needReview', 'purch.cfg.needReviewHelp', 'needReviewDays', t('purch.cfg.days'))}
+            {number('purch.cfg.rfqRequired', 'purch.cfg.rfqRequiredHelp', 'rfqRequiredAboveRon', t('purch.cfg.ron'))}
+            {number('purch.cfg.minQuotesAbove', 'purch.cfg.minQuotesAboveHelp', 'minQuotesAboveRon', t('purch.cfg.ron'))}
+            {number('purch.cfg.minQuotesCount', 'purch.cfg.minQuotesCountHelp', 'minQuotesCount', t('purch.cfg.quotes'))}
+            {number('purch.cfg.rfqResponse', 'purch.cfg.rfqResponseHelp', 'rfqResponseDays', t('purch.cfg.workingDays'))}
+            {number('purch.cfg.approvalReminder', 'purch.cfg.approvalReminderHelp', 'approvalReminderHours', t('purch.cfg.hours'))}
+          </div>
+          <div>
+            {choice('purch.cfg.quoteBasis', 'purch.cfg.quoteBasisHelp', 'quoteComparisonBasis', [[1, 'purch.cfg.quoteBasis.1'], [2, 'purch.cfg.quoteBasis.2']])}
+            <h3 className="sec-h">{t('purch.cfg.quoteWeights')}</h3>
+            {number('purch.cfg.weightPrice', 'purch.cfg.weightHelp', 'quoteWeightPrice', '%')}
+            {number('purch.cfg.weightLeadTime', 'purch.cfg.weightHelp', 'quoteWeightLeadTime', '%')}
+            {number('purch.cfg.weightPaymentTerm', 'purch.cfg.weightHelp', 'quoteWeightPaymentTerm', '%')}
+            {number('purch.cfg.weightRating', 'purch.cfg.weightHelp', 'quoteWeightRating', '%')}
+          </div>
+        </div>
+      </fieldset>
       <p className="muted small">{t('purch.cfg.precedence')}</p>
       <ErrorBanner message={error} />
       {canSave && (

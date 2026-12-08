@@ -32,6 +32,16 @@ describe('setările de achiziții (a1-06)', () => {
     expect(settingsErrors(draft)).toEqual({ receiptTolerancePct: 'range', priceVarianceToleranceAmount: 'invalid', requiresOrderAboveAmount: 'invalid' });
     expect(settingsErrors({ ...draftOfSettings(settings), requiresOrderAboveAmount: '' })).toEqual({});
   });
+
+  it('grupul „Necesar și oferte”: zilele și orele sunt întregi în limitele serverului, ponderile însumează 100', () => {
+    const base = draftOfSettings(settings);
+    expect(settingsErrors({ ...base, needReviewDays: '0', rfqResponseDays: '2,5', minQuotesCount: '21', approvalReminderHours: '' }))
+      .toEqual({ needReviewDays: 'invalid', rfqResponseDays: 'invalid', minQuotesCount: 'invalid', approvalReminderHours: 'invalid' });
+    expect(settingsErrors({ ...base, quoteWeightPrice: '60' })).toEqual({ quoteWeightPrice: 'weights' });
+    expect(settingsErrors({ ...base, quoteWeightPrice: '60', quoteWeightRating: '15' })).toEqual({});
+    expect(toSaveSettings({ ...base, quoteComparisonBasis: 2, needReviewDays: '14', minQuotesAboveRon: '30000,5' }))
+      .toMatchObject({ quoteComparisonBasis: 2, needReviewDays: 14, minQuotesAboveRon: 30000.5 });
+  });
 });
 
 const detail: PriceListDetail = {

@@ -40,6 +40,8 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
             s.OrderSendMode, s.ReceiveServicesOnReceipt, s.InvoiceApprovalWithoutOrderAboveRon, s.PaymentBlockOnDifferences, s.DomesticEInvoiceRequired,
             s.VatRoundingToleranceRon, s.GoodsInTransitReclass, s.InboxAssignment, s.RegistrationDeadlineDays, s.ImportCostRate, s.IntraEuCostRate,
             s.WaitForCostsOnImportReceipt, s.ViesCheckOnInvoice, s.DefaultCustomsBrokerId, s.LandedCostAutoValidateBelowRon,
+            s.NeedReviewDays, s.RfqRequiredAboveRon, s.MinQuotesAboveRon, s.MinQuotesCount, s.RfqResponseDays, s.QuoteComparisonBasis, s.QuoteWeightPrice,
+            s.QuoteWeightLeadTime, s.QuoteWeightPaymentTerm, s.QuoteWeightRating, s.ApprovalReminderHours,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private sealed record Row(bool AllowInvoiceWithReceipt, decimal ReceiptTolerancePct, decimal UnderDeliveryAutoClosePct, byte RequiresOrder,

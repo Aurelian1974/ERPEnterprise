@@ -205,6 +205,42 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
     }
 
     [Fact]
+    public async Task The_need_and_quotation_settings_of_A2_are_saved_validated_and_kept_when_omitted()
+    {
+        var company = await NewCompany();
+        var first = await Send(new GetPurchaseSettings(), companyId: company);
+        Assert.Equal(((short)7, 20000m, (byte)3, (byte)5, (byte)1, (short)24), (first.NeedReviewDays, first.RfqRequiredAboveRon, first.MinQuotesCount,
+            first.RfqResponseDays, first.QuoteComparisonBasis, first.ApprovalReminderHours));
+
+        await Send(Edit(first, s => s with { NeedReviewDays = 14, RfqRequiredAboveRon = 15000m, MinQuotesAboveRon = 30000m, MinQuotesCount = 2, RfqResponseDays = 7,
+            QuoteComparisonBasis = 2, QuoteWeightPrice = 60, QuoteWeightLeadTime = 20, QuoteWeightPaymentTerm = 10, QuoteWeightRating = 10,
+            ApprovalReminderHours = 48 }), companyId: company);
+        var saved = await Send(new GetPurchaseSettings(), companyId: company);
+        Assert.Equal(((short)14, 15000m, 30000m, (byte)2, (byte)7, (byte)2, (byte)60, (byte)20, (byte)10, (byte)10, (short)48), (saved.NeedReviewDays,
+            saved.RfqRequiredAboveRon, saved.MinQuotesAboveRon, saved.MinQuotesCount, saved.RfqResponseDays, saved.QuoteComparisonBasis, saved.QuoteWeightPrice,
+            saved.QuoteWeightLeadTime, saved.QuoteWeightPaymentTerm, saved.QuoteWeightRating, saved.ApprovalReminderHours));
+
+        // Un apelant vechi, care nu trimite setarile A2, nu le schimba.
+        await Send(Edit(saved, s => s with { BlindReceipt = true }), companyId: company);
+        var kept = await Send(new GetPurchaseSettings(), companyId: company);
+        Assert.Equal(((short)14, (byte)60, (short)48), (kept.NeedReviewDays, kept.QuoteWeightPrice, kept.ApprovalReminderHours));
+
+        Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(Edit(kept, s => s with { QuoteWeightPrice = 50, QuoteWeightLeadTime = 20,
+            QuoteWeightPaymentTerm = 10, QuoteWeightRating = 10 }), companyId: company))).Code);
+        Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(Edit(kept, s => s with { QuoteWeightPrice = 100 }), companyId: company))).Code);
+        Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(Edit(kept, s => s with { NeedReviewDays = 0 }), companyId: company))).Code);
+
+        // Procedura refuza singura ponderile care nu insumeaza 100 (53008), fara validatorul aplicatiei.
+        var weights = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Query<int>("""
+            EXEC purch.usp_PurchaseSettings_Save @CompanyId = @company, @AllowInvoiceWithReceipt = 1, @ReceiptTolerancePct = 0, @UnderDeliveryAutoClosePct = 0,
+                @RequiresOrder = 1, @BlindReceipt = 0, @ReceiptDateRule = 1, @PriceVarianceTolerancePct = 0, @PriceVarianceToleranceAmount = 0,
+                @QtyVarianceTolerancePct = 0, @EInvoiceAutoMatch = 1, @EInvoiceAutoLearn = 1, @EInvoiceAutoDraft = 0, @RowVersion = @rowVersion, @UserId = 1,
+                @QuoteWeightPrice = 90, @QuoteWeightLeadTime = 0, @QuoteWeightPaymentTerm = 0, @QuoteWeightRating = 0, @OrderReapprovalTolerancePct = 0;
+            """, new { company, rowVersion = kept.RowVersion }));
+        Assert.Equal(53008, weights.Number);
+    }
+
+    [Fact]
     public async Task Settings_are_saved_with_optimistic_concurrency_limits_and_permission()
     {
         var company = await NewCompany();

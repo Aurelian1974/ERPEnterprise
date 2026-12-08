@@ -46,6 +46,18 @@ export interface SettingsDraft {
   readonly orderReapprovalTolerancePct: string;
   readonly orderSendMode: number;
   readonly receiveServicesOnReceipt: boolean;
+  /** Grupul „Necesar și oferte” (A2 3.6). */
+  readonly needReviewDays: string;
+  readonly rfqRequiredAboveRon: string;
+  readonly minQuotesAboveRon: string;
+  readonly minQuotesCount: string;
+  readonly rfqResponseDays: string;
+  readonly quoteComparisonBasis: number;
+  readonly quoteWeightPrice: string;
+  readonly quoteWeightLeadTime: string;
+  readonly quoteWeightPaymentTerm: string;
+  readonly quoteWeightRating: string;
+  readonly approvalReminderHours: string;
   /** Setările facturilor (A5 3.5), păstrate neschimbate de formularul A1–A4. */
   readonly invoiceSettings: InvoiceSettings;
   readonly rowVersion: string;
@@ -53,9 +65,13 @@ export interface SettingsDraft {
 
 export type InvoiceSettings = Pick<PurchaseSettings, 'invoiceApprovalWithoutOrderAboveRon' | 'paymentBlockOnDifferences' | 'domesticEInvoiceRequired'
   | 'vatRoundingToleranceRon' | 'goodsInTransitReclass' | 'inboxAssignment' | 'registrationDeadlineDays' | 'importCostRate' | 'intraEuCostRate'
-  | 'waitForCostsOnImportReceipt' | 'viesCheckOnInvoice' | 'defaultCustomsBrokerId' | 'landedCostAutoValidateBelowRon' | 'needReviewDays' | 'rfqRequiredAboveRon'
-  | 'minQuotesAboveRon' | 'minQuotesCount' | 'rfqResponseDays' | 'quoteComparisonBasis' | 'quoteWeightPrice' | 'quoteWeightLeadTime' | 'quoteWeightPaymentTerm'
-  | 'quoteWeightRating' | 'approvalReminderHours'>;
+  | 'waitForCostsOnImportReceipt' | 'viesCheckOnInvoice' | 'defaultCustomsBrokerId' | 'landedCostAutoValidateBelowRon'>;
+
+/** Câmpurile întregi ale grupului „Necesar și oferte”, cu limitele serverului (A2 3.6). */
+export const NEED_INTEGER_LIMITS = {
+  needReviewDays: [1, 365], minQuotesCount: [1, 20], rfqResponseDays: [1, 60], approvalReminderHours: [1, 720],
+} as const;
+export const QUOTE_WEIGHT_KEYS = ['quoteWeightPrice', 'quoteWeightLeadTime', 'quoteWeightPaymentTerm', 'quoteWeightRating'] as const;
 
 /** Numar din text romanesc („0,50”) sau invariant („0.50”); gol sau invalid → NaN. */
 export function parseDecimal(text: string): number {
@@ -77,22 +93,21 @@ export function draftOfSettings(s: PurchaseSettings): SettingsDraft {
     orderConfirmationRequired: s.orderConfirmationRequired, orderConfirmationReminderDays: String(s.orderConfirmationReminderDays),
     overdueReminderDays: String(s.overdueReminderDays), orderReapprovalTolerancePct: decimalText(s.orderReapprovalTolerancePct),
     orderSendMode: s.orderSendMode, receiveServicesOnReceipt: s.receiveServicesOnReceipt,
+    needReviewDays: String(s.needReviewDays), rfqRequiredAboveRon: decimalText(s.rfqRequiredAboveRon), minQuotesAboveRon: decimalText(s.minQuotesAboveRon),
+    minQuotesCount: String(s.minQuotesCount), rfqResponseDays: String(s.rfqResponseDays), quoteComparisonBasis: s.quoteComparisonBasis,
+    quoteWeightPrice: String(s.quoteWeightPrice), quoteWeightLeadTime: String(s.quoteWeightLeadTime), quoteWeightPaymentTerm: String(s.quoteWeightPaymentTerm),
+    quoteWeightRating: String(s.quoteWeightRating), approvalReminderHours: String(s.approvalReminderHours),
     invoiceSettings: {
       invoiceApprovalWithoutOrderAboveRon: s.invoiceApprovalWithoutOrderAboveRon, paymentBlockOnDifferences: s.paymentBlockOnDifferences,
       domesticEInvoiceRequired: s.domesticEInvoiceRequired, vatRoundingToleranceRon: s.vatRoundingToleranceRon, goodsInTransitReclass: s.goodsInTransitReclass,
       inboxAssignment: s.inboxAssignment, registrationDeadlineDays: s.registrationDeadlineDays, importCostRate: s.importCostRate,
       intraEuCostRate: s.intraEuCostRate, waitForCostsOnImportReceipt: s.waitForCostsOnImportReceipt, viesCheckOnInvoice: s.viesCheckOnInvoice,
       defaultCustomsBrokerId: s.defaultCustomsBrokerId ?? null, landedCostAutoValidateBelowRon: s.landedCostAutoValidateBelowRon,
-      // Setarile A2 (necesar si oferte, 3.6), pastrate neschimbate pana la grupul lor din formular.
-      needReviewDays: s.needReviewDays, rfqRequiredAboveRon: s.rfqRequiredAboveRon, minQuotesAboveRon: s.minQuotesAboveRon, minQuotesCount: s.minQuotesCount,
-      rfqResponseDays: s.rfqResponseDays, quoteComparisonBasis: s.quoteComparisonBasis, quoteWeightPrice: s.quoteWeightPrice,
-      quoteWeightLeadTime: s.quoteWeightLeadTime, quoteWeightPaymentTerm: s.quoteWeightPaymentTerm, quoteWeightRating: s.quoteWeightRating,
-      approvalReminderHours: s.approvalReminderHours,
     },
   };
 }
 
-export type SettingsErrors = Partial<Record<keyof SettingsDraft, 'invalid' | 'range'>>;
+export type SettingsErrors = Partial<Record<keyof SettingsDraft, 'invalid' | 'range' | 'weights'>>;
 
 /** Erorile de camp ale formularului, inainte de trimitere: procentele 0–100, sumele ≥ 0; cheia = numele campului. */
 export function settingsErrors(d: SettingsDraft): SettingsErrors {
@@ -111,6 +126,15 @@ export function settingsErrors(d: SettingsDraft): SettingsErrors {
   }
   if (Number.isNaN(parseDecimal(d.priceVarianceToleranceAmount))) errors.priceVarianceToleranceAmount = 'invalid';
   if (d.requiresOrderAboveAmount.trim() !== '' && Number.isNaN(parseDecimal(d.requiresOrderAboveAmount))) errors.requiresOrderAboveAmount = 'invalid';
+  for (const key of Object.keys(NEED_INTEGER_LIMITS) as (keyof typeof NEED_INTEGER_LIMITS)[]) {
+    const [min, max] = NEED_INTEGER_LIMITS[key];
+    const value = parseDecimal(d[key]);
+    if (Number.isNaN(value) || !Number.isInteger(value) || value < min || value > max) errors[key] = 'invalid';
+  }
+  for (const key of ['rfqRequiredAboveRon', 'minQuotesAboveRon'] as const) if (Number.isNaN(parseDecimal(d[key]))) errors[key] = 'invalid';
+  const weights = QUOTE_WEIGHT_KEYS.map((key) => parseDecimal(d[key]));
+  QUOTE_WEIGHT_KEYS.forEach((key, i) => { if (!Number.isInteger(weights[i]) || (weights[i] ?? 0) > 100) errors[key] = 'invalid'; });
+  if (QUOTE_WEIGHT_KEYS.every((key) => errors[key] === undefined) && weights.reduce((a, b) => a + b, 0) !== 100) errors.quoteWeightPrice = 'weights';
   return errors;
 }
 
@@ -126,6 +150,11 @@ export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
     orderConfirmationRequired: d.orderConfirmationRequired, orderConfirmationReminderDays: parseDecimal(d.orderConfirmationReminderDays),
     overdueReminderDays: parseDecimal(d.overdueReminderDays), orderReapprovalTolerancePct: parseDecimal(d.orderReapprovalTolerancePct),
     orderSendMode: d.orderSendMode, receiveServicesOnReceipt: d.receiveServicesOnReceipt, ...d.invoiceSettings,
+    needReviewDays: parseDecimal(d.needReviewDays), rfqRequiredAboveRon: parseDecimal(d.rfqRequiredAboveRon), minQuotesAboveRon: parseDecimal(d.minQuotesAboveRon),
+    minQuotesCount: parseDecimal(d.minQuotesCount), rfqResponseDays: parseDecimal(d.rfqResponseDays), quoteComparisonBasis: d.quoteComparisonBasis,
+    quoteWeightPrice: parseDecimal(d.quoteWeightPrice), quoteWeightLeadTime: parseDecimal(d.quoteWeightLeadTime),
+    quoteWeightPaymentTerm: parseDecimal(d.quoteWeightPaymentTerm), quoteWeightRating: parseDecimal(d.quoteWeightRating),
+    approvalReminderHours: parseDecimal(d.approvalReminderHours),
   };
 }
 

@@ -33747,6 +33747,28 @@ export interface components {
              * @default 500
              */
             landedCostAutoValidateBelowRon: number;
+            /** Format: int16 */
+            needReviewDays?: null | number;
+            /** Format: double */
+            rfqRequiredAboveRon?: null | number;
+            /** Format: double */
+            minQuotesAboveRon?: null | number;
+            /** Format: uint8 */
+            minQuotesCount?: null | number;
+            /** Format: uint8 */
+            rfqResponseDays?: null | number;
+            /** Format: uint8 */
+            quoteComparisonBasis?: null | number;
+            /** Format: uint8 */
+            quoteWeightPrice?: null | number;
+            /** Format: uint8 */
+            quoteWeightLeadTime?: null | number;
+            /** Format: uint8 */
+            quoteWeightPaymentTerm?: null | number;
+            /** Format: uint8 */
+            quoteWeightRating?: null | number;
+            /** Format: int16 */
+            approvalReminderHours?: null | number;
         };
         SaveQuote: {
             /** Format: int64 */
