@@ -180,8 +180,8 @@ internal sealed class SavePurchaseRequestValidator : AbstractValidator<SavePurch
     }
 }
 
-internal sealed class SavePurchaseRequestHandler(IPurchaseRequestStore store, ITransactionTypeService transactions, ICurrentContext context, TimeProvider time,
-    IAuditScope audit) : ICommandHandler<SavePurchaseRequest, PurchasingDocumentSaved>
+internal sealed class SavePurchaseRequestHandler(IPurchaseRequestStore store, ITransactionTypeService transactions, Erp.Inventory.Contracts.IStockCostReader stockCosts,
+    ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<SavePurchaseRequest, PurchasingDocumentSaved>
 {
     public async Task<PurchasingDocumentSaved> Handle(SavePurchaseRequest request, CancellationToken cancellationToken)
     {
@@ -204,6 +204,17 @@ internal sealed class SavePurchaseRequestHandler(IPurchaseRequestStore store, IT
             ?? throw new ErpException(ErpErrorKind.Conflict, "PURCH_INVALID_DATA", "Tranzacția RF-MAN nu e activă pentru utilizator.");
         var items = (await store.GetItemDataAsync(companyId, [.. request.Lines.Where(l => l.ItemVariantId is not null).Select(l => l.ItemVariantId!.Value).Distinct()],
             cancellationToken).ConfigureAwait(false)).ToDictionary(i => i.ItemVariantId);
+        // Costul mediu din stoc (sursa 3) se cere Stocurilor doar pentru liniile fara pret scris, fara lista si fara ultimul pret de achizitie.
+        var withoutPrice = request.Lines.Where(l => l.EstimatedUnitPrice is null && l.ItemVariantId is { } v && items.TryGetValue(v, out var i)
+            && i.PreferredListPrice is null && i.LastPurchasePrice is null).Select(l => l.ItemVariantId!.Value).Distinct().ToList();
+        if (withoutPrice.Count > 0)
+        {
+            foreach (var (variant, cost) in await stockCosts.GetAverageCostsAsync(companyId, withoutPrice, cancellationToken).ConfigureAwait(false))
+            {
+                items[variant] = items[variant] with { AverageCost = cost };
+            }
+        }
+
         var lines = new List<PurchaseRequestLineSave>();
         short no = 0;
         foreach (var l in request.Lines)

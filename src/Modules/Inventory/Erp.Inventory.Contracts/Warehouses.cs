@@ -109,6 +109,15 @@ public interface IRetailPriceReader
     Task<IReadOnlyDictionary<int, decimal>> GetPricesAsync(int warehouseId, IReadOnlyCollection<int> itemVariantIds, DateOnly onDate, CancellationToken ct);
 }
 
+/// <summary>
+/// Costul mediu al stocului firmei pe varianta (S3), in lei pe UM de baza: valoarea la cost impartita la cantitate, pe toate gestiunile cu stoc pozitiv.
+/// Pentru celelalte module (Achizitii A2: pretul estimat al referatului); variantele fara stoc lipsesc din rezultat.
+/// </summary>
+public interface IStockCostReader
+{
+    Task<IReadOnlyDictionary<int, decimal>> GetAverageCostsAsync(int companyId, IReadOnlyCollection<int> itemVariantIds, CancellationToken ct);
+}
+
 /// <summary>Gestiunile pentru celelalte module (S1 6): Vanzari, Achizitii, Productie, POS, WMS.</summary>
 public interface IWarehouseLookup
 {

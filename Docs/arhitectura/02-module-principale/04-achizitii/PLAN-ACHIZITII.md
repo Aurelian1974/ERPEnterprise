@@ -132,7 +132,7 @@ Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, 
 | Lipsă | Detalii |
 | --- | --- |
 | Înlocuitorii aprobatorilor și notificările de aprobare (retrimiterea după `ApprovalReminderHours`) | Așteaptă suportul din Nucleu ([A2, nota A2.1](A2-NECESAR-SI-OFERTE.md)) |
-| Costul mediu din stoc ca preț estimat pe referat | Prețul estimat vine din listă, ultimul preț de achiziție sau ce scrie solicitantul ([A2, nota A2.1](A2-NECESAR-SI-OFERTE.md)) |
+| ~~Costul mediu din stoc ca preț estimat pe referat~~ | Rezolvat 08.12.2026: sursa 3 se citește din Stocuri prin `IStockCostReader` ([A2, nota A2.1](A2-NECESAR-SI-OFERTE.md)) |
 | Evenimentul `NecesarCalculat` de la MRP | Rulările MRP se înregistrează prin `RecordMrpRun` până la modulul 02.08 ([A2, nota A2.2](A2-NECESAR-SI-OFERTE.md)) |
 | ~~Evenimentele consumate de A2 (`ComandaFurnizorEmisa`, `ReceptieNIRValidata`, `UtilizatorDezactivat`, `ArticolModificat`)~~ | Rezolvat 08.12.2026: solicitanții referatelor de pe drumul comenzii emise și al NIR-ului validat sunt anunțați (o dată pe referat și document); `UtilizatorDezactivat` mută aprobările; `ArticolModificat` amână liniile de necesar în ciornă cu varianta dezactivată, marcate pe fișă ([A2, nota A2.4](A2-NECESAR-SI-OFERTE.md)). Rămâne `VariantaArticolModificata`, nepublicat încă de Nucleu |
 | ~~`CodePurchaseNeedLine` și `ClosePurchaseRequestLine`~~ | Rezolvat 08.12.2026: codificarea liniei necodificate merge și pe necesarul validat („Codifică” în fișa necesarului). Restul liniei de referat aprobat se închide cu motiv (`DocumentLineClosure` pe `NEED`, „Închide restul” în fișa referatului) și iese din calcul. Referatul trece în „Închis” când nu mai are rest pe nicio linie |

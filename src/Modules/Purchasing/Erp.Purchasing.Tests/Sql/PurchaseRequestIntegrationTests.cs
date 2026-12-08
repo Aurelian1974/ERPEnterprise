@@ -131,4 +131,26 @@ public sealed class PurchaseRequestIntegrationTests(PurchasingDatabase database)
         await Send(new SubmitPurchaseRequest(rejected), Database.BuyerId);
         Assert.Equal(PurchaseRequestStatus.Rejected, (await Send(new DecidePurchaseRequest(rejected, ApprovalDecision.Rejected, "Nu e în buget", null), Database.AdminId)).Status);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A2-A1")]
+    public async Task Without_written_list_or_last_price_the_estimate_is_the_average_stock_cost_from_inventory()
+    {
+        // A2 3.1: fără prețul scris, lista furnizorului preferat și ultimul preț de achiziție, estimarea este costul mediu din stoc (sursa 3), din toate gestiunile.
+        var (variant, _) = await NewStockItem();
+        var (empty, _) = await NewStockItem();
+        foreach (var (qty, cost) in new[] { (10m, 100m), (30m, 500m) })
+        {
+            await Execute("INSERT INTO inv.Stock (CompanyId, WarehouseId, ItemVariantId, QtyOnHand, CostOnHand) VALUES (@CompanyId, @warehouse, @variant, @qty, @cost)",
+                new { Database.CompanyId, warehouse = await NewWarehouse(), variant, qty, cost });
+        }
+
+        var id = await Request(await CostCenter(Database.BuyerId), null,
+            new PurchaseRequestLineInput(variant, null, null, null, 2m, null, null, null, null, null, null, null),
+            new PurchaseRequestLineInput(empty, null, null, null, 1m, null, null, null, null, null, null, null),
+            Coded(variant, 1m, 20m));
+        var lines = await QueryList<(decimal Price, byte Source)>(
+            "SELECT EstimatedUnitPrice, EstimatedPriceSource FROM purch.PurchaseRequestLine WHERE RequestId = @id ORDER BY LineNumber", new { id });
+        Assert.Equal([(15m, (byte)EstimatedPriceSource.AverageStockCost), (0m, (byte)EstimatedPriceSource.Requester), (20m, (byte)EstimatedPriceSource.Requester)], lines);
+    }
 }

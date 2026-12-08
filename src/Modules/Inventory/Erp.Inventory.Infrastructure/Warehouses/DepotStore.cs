@@ -134,6 +134,29 @@ public sealed class WarehouseLookup(IDbSession session, ICurrentContext context)
     private sealed record DepotRow(int Id, int CompanyId, string Code, string Name, int LocationId, int? DefaultWarehouseId, bool IsBlocked, bool IsActive);
 }
 
+/// <summary>IStockCostReader peste inv.Stock: costul mediu al firmei pe variantă, din valoarea la cost și cantitatea rândurilor cu stoc pozitiv.</summary>
+public sealed class StockCostReader(IDbSession session) : Contracts.IStockCostReader
+{
+    public async Task<IReadOnlyDictionary<int, decimal>> GetAverageCostsAsync(int companyId, IReadOnlyCollection<int> itemVariantIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(itemVariantIds);
+        if (itemVariantIds.Count == 0)
+        {
+            return new Dictionary<int, decimal>();
+        }
+
+        var rows = await session.Connection.QueryAsync<(int ItemVariantId, decimal Cost)>(new CommandDefinition("""
+            SELECT s.ItemVariantId, SUM(s.CostOnHand) / SUM(s.QtyOnHand) AS Cost
+            FROM inv.Stock AS s
+            WHERE s.CompanyId = @CompanyId AND s.QtyOnHand > 0 AND s.ItemVariantId IN (SELECT TRY_CAST(v.[value] AS int) FROM OPENJSON(@Ids) AS v)
+            GROUP BY s.ItemVariantId
+            HAVING SUM(s.CostOnHand) > 0;
+            """, new { CompanyId = companyId, Ids = System.Text.Json.JsonSerializer.Serialize(itemVariantIds) }, session.Transaction, cancellationToken: ct))
+            .ConfigureAwait(false);
+        return rows.ToDictionary(r => r.ItemVariantId, r => r.Cost);
+    }
+}
+
 /// <summary>IRetailPriceReader peste inv.RetailPrice: același preț ca la înregistrarea mișcării (inv.usp_StockMovement_Post).</summary>
 public sealed class RetailPriceReader(IDbSession session) : Contracts.IRetailPriceReader
 {
