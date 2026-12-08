@@ -68,7 +68,7 @@ public sealed record OrderItemKey(int ItemVariantId, int? UomId);
 
 /// <summary>Datele unei perechi varianta–UM (purch.usp_PurchaseOrder_LineData): UM-ul efectiv, factorul spre baza, TVA-ul implicit si catalogul furnizorului.</summary>
 public sealed record OrderItemData(int ItemVariantId, int? RequestedUomId, string VariantCode, int ItemId, bool IsStockable, int VatRateId, decimal VatPercent, int UomId,
-    decimal? FactorToBase, string? SupplierItemCode, short? LeadTimeDays, decimal? MinOrderQty, decimal? OrderMultiple, int? CatalogUomId);
+    decimal? FactorToBase, string? SupplierItemCode, short? LeadTimeDays, decimal? MinOrderQty, decimal? OrderMultiple, int? CatalogUomId, byte? InvoiceLineKind = null);
 
 public sealed record OrderSupplierTerms(short PaymentTermDays, string CurrencyCode, short LeadTimeDays, string? Incoterm, string? IncotermPlace, string? TransportModeCode,
     string? OrderEmail, byte OrderChannel, decimal? MinOrderAmount, bool? ConfirmationRequired, bool AutoEmailSupplier, bool IsBlocked, int? BuyerUserId, int? DefaultWarehouseId);

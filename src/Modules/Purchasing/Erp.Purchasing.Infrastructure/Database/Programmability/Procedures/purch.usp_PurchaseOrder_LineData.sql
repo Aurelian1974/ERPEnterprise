@@ -19,11 +19,13 @@ BEGIN
            ISNULL(x.UomId, ISNULL(si.PurchaseUomId, ISNULL(dp.UomId, i.BaseUomId))) AS UomId,
            (SELECT TOP (1) iu.FactorToBase FROM core.v_ItemUom AS iu
             WHERE iu.ItemId = i.Id AND iu.UomId = ISNULL(x.UomId, ISNULL(si.PurchaseUomId, ISNULL(dp.UomId, i.BaseUomId)))) AS FactorToBase,
-           si.SupplierItemCode, si.LeadTimeDays, si.MinOrderQty, si.OrderMultiple, si.PurchaseUomId AS CatalogUomId
+           si.SupplierItemCode, si.LeadTimeDays, si.MinOrderQty, si.OrderMultiple, si.PurchaseUomId AS CatalogUomId,
+           ps.InvoiceLineKind
     FROM @Req AS x
     JOIN core.ItemVariant AS v ON v.Id = x.ItemVariantId
     JOIN core.Item AS i ON i.Id = v.ItemId
     JOIN core.VatRate AS r ON r.Id = i.DefaultVatRateId
+    LEFT JOIN purch.ItemPurchaseSettings AS ps ON ps.ItemId = i.Id
     OUTER APPLY (SELECT TOP (1) s.PurchaseUomId, s.SupplierCode AS SupplierItemCode, s.LeadTimeDays, s.MinOrderQty, s.OrderMultiple FROM purch.SupplierItem AS s
                  WHERE s.PartnerId = @PartnerId AND s.ItemVariantId = x.ItemVariantId AND s.IsActive = 1 AND (s.CompanyId IS NULL OR s.CompanyId = @CompanyId)
                  ORDER BY CASE WHEN s.IsPreferred = 1 THEN 0 ELSE 1 END, s.Id) AS si

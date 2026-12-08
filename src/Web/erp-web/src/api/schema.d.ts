@@ -9541,6 +9541,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/items/{itemId}/purchase-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetItemPurchaseSettings"];
+        put: operations["SaveItemPurchaseSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/buyers": {
         parameters: {
             query?: never;
@@ -23949,6 +23965,14 @@ export interface components {
             /** Format: int32 */
             activeCount: number;
         };
+        ItemPurchaseSettingsDto: {
+            /** Format: int32 */
+            itemId: number;
+            isStockable: boolean;
+            invoiceLineKind: null | components["schemas"]["InvoiceLineKind"];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         ItemReferenceItemDto: {
             /** Format: int32 */
             id: number;
@@ -33185,6 +33209,13 @@ export interface components {
             allowed: components["schemas"]["SlotValueInput"][];
             /** @default false */
             applyDefaults: boolean;
+        };
+        SaveItemPurchaseSettings: {
+            /** Format: int32 */
+            itemId: number;
+            invoiceLineKind: null | components["schemas"]["InvoiceLineKind"];
+            /** Format: byte */
+            rowVersion: null | string;
         };
         SaveItemReference: {
             /** Format: int32 */
@@ -76686,6 +76717,81 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetItemPurchaseSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPurchaseSettingsDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveItemPurchaseSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveItemPurchaseSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPurchaseSettingsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Conflict */

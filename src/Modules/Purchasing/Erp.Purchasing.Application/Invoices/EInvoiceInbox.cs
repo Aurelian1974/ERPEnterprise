@@ -255,7 +255,7 @@ public sealed class InboxRegistration(IEInvoiceInboxStore store, SupplierInvoice
 
             var vatRateId = await store.FindVatRateIdAsync(line.VatRatePct, ct).ConfigureAwait(false) ?? info.VatRateId;
             var type = line.VatCategory == "AE" ? "A-AE" : SupplierInvoiceBuilder.ProposeVatType(partner, line.VatRatePct, !info.IsStockable);
-            manual.Add(new InvoiceLineDraft(info.IsStockable ? InvoiceLineKind.Goods : InvoiceLineKind.Service, line.ItemVariantId!.Value, info.UomId, factor, qty,
+            manual.Add(new InvoiceLineDraft(Settings.ItemLineKinds.Propose(info.IsStockable, info.InvoiceLineKind, line.VatRatePct), line.ItemVariantId!.Value, info.UomId, factor, qty,
                 pricePerUom, 0m, vatRateId, line.VatRatePct, type, type == "A-NOD" ? 0m : 100m, 0m, null, null, null, null, null, line.Name.Length > 500 ? line.Name[..500] : line.Name));
         }
 

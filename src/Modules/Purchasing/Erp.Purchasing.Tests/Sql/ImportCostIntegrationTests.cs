@@ -5,6 +5,7 @@ using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Receipts;
+using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
 
 namespace Erp.Purchasing.Tests.Sql;
@@ -129,6 +130,43 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
         // Pe factura validată felul liniei nu se mai schimbă.
         Assert.Equal("PURCH_INVOICE_NOT_EDITABLE", (await Assert.ThrowsAnyAsync<ErpException>(() =>
             Send(new SetSupplierInvoiceLineKind(saved.Id, taxes.Id, InvoiceLineKind.Service)))).Code);
+    }
+
+    [Fact]
+    public async Task The_line_kind_is_proposed_from_the_item_marking_and_only_services_can_be_marked()
+    {
+        // Decizia din 08.12.2026 (A5 regula 3, A6 4.3): marcajul articolului propune felul liniei; taxele refacturate doar pe linia fără TVA, altfel serviciu.
+        Permissions.Add(PurchasingPermissions.SettingsManage);
+        var supplier = await NewSupplier();
+        var (fee, uom) = await NewStockItem();
+        var (goods, _) = await NewStockItem();
+        await Execute("UPDATE i SET IsStockable = 0, ItemType = 6 FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @fee", new { fee });
+        var feeItem = await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @fee", new { fee });
+        var goodsItem = await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @goods", new { goods });
+
+        Assert.Equal("PURCH_INVALID_DATA", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new SaveItemPurchaseSettings(goodsItem, InvoiceLineKind.LandedCost, null)))).Code);
+        Assert.Null((await Send(new GetItemPurchaseSettings(feeItem))).InvoiceLineKind);
+        var marked = await Send(new SaveItemPurchaseSettings(feeItem, InvoiceLineKind.LandedCost, null));
+        Assert.Equal(InvoiceLineKind.LandedCost, marked.InvoiceLineKind);
+        Assert.Equal("PURCH_CONCURRENCY_CONFLICT", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new SaveItemPurchaseSettings(feeItem, InvoiceLineKind.CustomsReinvoice, null)))).Code);
+
+        var zero = await Query<int>("SELECT TOP (1) Id FROM core.VatRate WHERE [Percent] = 0 AND ValidFrom <= @InvoiceDate ORDER BY ValidFrom DESC",
+            new { InvoiceDate = InvoiceDate.ToDateTime(TimeOnly.MinValue) });
+        async Task<List<InvoiceLineKind>> Kinds()
+        {
+            var saved = await Send(new SaveSupplierInvoice(null, null, supplier, "RON", new InvoiceHeaderInput(Unique("MK-"), InvoiceDate, null, null, 4, null, null, null, null, null, null), [
+                new SupplierInvoiceLineInput(null, fee, uom, 1m, 100m, null, zero, null, null, null, null, null),
+                new SupplierInvoiceLineInput(null, fee, uom, 1m, 200m, null, null, null, null, null, null, null)], null, null));
+            return [.. (await Send(new GetSupplierInvoice(saved.Id))).Lines.OrderBy(l => l.LineNumber).Select(l => l.LineKind)];
+        }
+
+        Assert.Equal([InvoiceLineKind.LandedCost, InvoiceLineKind.LandedCost], await Kinds());
+        var reinvoice = await Send(new SaveItemPurchaseSettings(feeItem, InvoiceLineKind.CustomsReinvoice, marked.RowVersion));
+        Assert.Equal([InvoiceLineKind.CustomsReinvoice, InvoiceLineKind.Service], await Kinds());
+        Assert.Null((await Send(new SaveItemPurchaseSettings(feeItem, null, reinvoice.RowVersion))).InvoiceLineKind);
+        Assert.Equal([InvoiceLineKind.Service, InvoiceLineKind.Service], await Kinds());
     }
 
     [Fact]

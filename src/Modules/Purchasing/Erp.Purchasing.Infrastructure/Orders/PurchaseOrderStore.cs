@@ -52,7 +52,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
             CompanyId = companyId, PartnerId = partnerId, Items = JsonSerializer.Serialize(items),
         }, ct)).ConfigureAwait(false);
         var rows = (await sets.ReadAsync<ItemRow>().ConfigureAwait(false)).Select(r => new OrderItemData(r.ItemVariantId, r.RequestedUomId, r.VariantCode, r.ItemId, r.IsStockable,
-            r.VatRateId, r.VatPercent, r.UomId, r.FactorToBase, r.SupplierItemCode, r.LeadTimeDays, r.MinOrderQty, r.OrderMultiple, r.CatalogUomId)).ToList();
+            r.VatRateId, r.VatPercent, r.UomId, r.FactorToBase, r.SupplierItemCode, r.LeadTimeDays, r.MinOrderQty, r.OrderMultiple, r.CatalogUomId, r.InvoiceLineKind)).ToList();
         var t = await sets.ReadSingleOrDefaultAsync<TermsRow>().ConfigureAwait(false);
         var s = await sets.ReadSingleOrDefaultAsync<SettingsRow>().ConfigureAwait(false);
         var vat = (await sets.ReadAsync<VatRow>().ConfigureAwait(false)).ToDictionary(v => v.Id, v => v.Percent);
@@ -278,7 +278,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
     private sealed record ApprovalRow(long Id, byte Level, int UserId, string UserName, byte Decision, DateTime DecidedAt, string? Comment);
 
     private sealed record ItemRow(int ItemVariantId, int? RequestedUomId, string VariantCode, int ItemId, bool IsStockable, int VatRateId, decimal VatPercent, int UomId,
-        decimal? FactorToBase, string? SupplierItemCode, short? LeadTimeDays, decimal? MinOrderQty, decimal? OrderMultiple, int? CatalogUomId);
+        decimal? FactorToBase, string? SupplierItemCode, short? LeadTimeDays, decimal? MinOrderQty, decimal? OrderMultiple, int? CatalogUomId, byte? InvoiceLineKind);
 
     private sealed record TermsRow(short PaymentTermDays, string CurrencyCode, short LeadTimeDays, string? Incoterm, string? IncotermPlace, string? TransportModeCode, string? OrderEmail,
         byte OrderChannel, decimal? MinOrderAmount, bool? ConfirmationRequired, bool AutoEmailSupplier, bool IsBlocked, int? BuyerUserId, int? DefaultWarehouseId);

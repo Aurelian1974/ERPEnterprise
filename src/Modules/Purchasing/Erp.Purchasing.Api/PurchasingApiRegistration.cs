@@ -46,6 +46,12 @@ public static class PurchasingApiRegistration
             .WithName("GetPurchaseSettings").Produces<PurchaseSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPut("/settings", (SavePurchaseSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SavePurchaseSettings").Saves();
+        // Marcajul de achizitie al articolului (A5 regula 3, A6 4.3), pe fisa articolului.
+        purchasing.MapGet("/items/{itemId:int}/purchase-settings", (int itemId, ISender sender, CancellationToken ct) => sender.Send(new GetItemPurchaseSettings(itemId), ct))
+            .WithName("GetItemPurchaseSettings").Produces<ItemPurchaseSettingsDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPut("/items/{itemId:int}/purchase-settings", (int itemId, SaveItemPurchaseSettings body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { ItemId = itemId }, ct)).WithName("SaveItemPurchaseSettings").Produces<ItemPurchaseSettingsDto>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     // Achizitorii responsabili (A1 3.8).

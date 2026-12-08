@@ -723,7 +723,7 @@ Implementat ca pasul A6.4 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
      - Felul unei linii de serviciu se alege pe factura în ciornă: serviciu, cost de achiziție sau taxe vamale refacturate (coloana „Fel” din fișa facturii, `SetSupplierInvoiceLineKind`, `POST /invoices/{id}/lines/{lineId}/kind`, `Purch.Invoice.Edit`).
      - Linia refacturată nu are TVA. Se contează `446 = 401` (componenta `CustomsReinvoiced` pe cheia `CustomsDuty`) și nu intră în costul mărfii.
      - Refuzuri cu `53667`: marcarea unei linii cu TVA, schimbarea unei linii de marfă, avans sau garanție, schimbarea unui cost deja repartizat. Validarea refuză tot cu `53667` o linie refacturată care a primit între timp TVA.
-     - Abatere de la 4.3: felul nu vine din articol (nu există încă marcajul „cost de achiziție” pe articol), ci se alege pe linie. Alegerea înlocuiește și marcarea costului de achiziție, care până acum nu se putea face din aplicație.
+     - ~~Abatere de la 4.3: felul nu vine din articol, ci se alege pe linie.~~ Rezolvat 08.12.2026 (decis de Aurelian): marcajul articolului propune felul liniei (nota A6.5); pe factura în ciornă alegerea pe linie rămâne.
    - **Legăturile DVI în Nucleu** (din 08.12.2026):
      - Generarea și salvarea DVI-ului în ciornă scriu legăturile `DVI-FF` (grupul `CUSTOMS`) în ciornă: fiecare linie de factură declarată e consumată integral (cantitatea ei) de linia DVI-ului care o cuprinde.
      - Validarea rescrie setul complet ca activ, deci acoperă și ciornele salvate înainte de această schimbare. Stornarea dezactivează legăturile.
@@ -736,3 +736,12 @@ Implementat ca pasul A6.4 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
      - Fișa dosarului de import (`/achizitii/importuri/{id}` și „Dosar nou”): etapa, livrarea, containerul, UIT-ul, datele și costurile așteptate. Documentele legate se afișează și nu se modifică aici.
      - Formularele validează forma la fel ca serverul (`importFormModel.ts`, cu teste în `importFormModel.test.ts`); valorile le recalculează serverul.
 4. **Teste**: `ImportCostIntegrationTests` (A6-A7: 106.147,35 facturat și 108.547,35 statistic, cu transportul FCA), `importApi.test.ts`.
+
+## Nota de implementare A6.5 (08.12.2026)
+
+Marcajul de achiziție al articolului (A5 regula 3, 4.3; decis de Aurelian, 08.12.2026: propunere din articol, schimbabilă pe ciornă):
+
+1. **Schema** (migrarea `2026.12.138`): `purch.ItemPurchaseSettings` (`ItemId` unic, `InvoiceLineKind` 3 cost de achiziție sau 6 taxe vamale refacturate). Marcajul e al articolului, comun grupului ca nomenclatorul, dar ținut în schema Achizițiilor, nu în `core.Item`: Nucleul nu cunoaște felurile liniei de factură de furnizor. Fără rând = serviciu obișnuit.
+2. **Reguli**: doar articolele nestocabile se marchează (`53016`); salvarea verifică `RowVersion` (`53014`). Pe factură, linia nouă a unui serviciu marcat primește felul marcajului (`ItemLineKinds.Propose`, la fel din e-Factura); taxele refacturate se propun doar pe linia cu TVA 0, altfel linia rămâne serviciu și se marchează după schimbarea cotei (`53667`). Liniile existente își păstrează felul; pe ciornă felul se schimbă ca înainte. Tipul de operațiune TVA se propune ca la servicii și pentru felurile 3 și 6.
+3. **API și UI**: `GetItemPurchaseSettings`, `SaveItemPurchaseSettings` (`/api/purchasing/items/{itemId}/purchase-settings`, salvarea cu `Purch.Settings.Manage`); tab-ul „Achiziții” pe fișa articolului nestocabil, cu modulul licențiat.
+4. **Teste**: `ImportCostIntegrationTests` (marcajul, refuzul pe articol stocabil, concurența, propunerea pe factură cu și fără TVA), `ItemPurchaseTab.test.tsx`.

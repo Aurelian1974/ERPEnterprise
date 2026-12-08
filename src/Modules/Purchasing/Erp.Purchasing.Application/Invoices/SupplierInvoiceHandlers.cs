@@ -221,13 +221,13 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
                 }
 
                 var vatRateId = input.VatRateId ?? item.VatRateId;
-                draft = new InvoiceLineDraft(item.IsStockable ? InvoiceLineKind.Goods : InvoiceLineKind.Service, input.ItemVariantId, item.UomId, factor, input.Qty, input.UnitPrice,
+                draft = new InvoiceLineDraft(Settings.ItemLineKinds.Propose(item.IsStockable, item.InvoiceLineKind, percents[vatRateId]), input.ItemVariantId, item.UomId, factor, input.Qty, input.UnitPrice,
                     input.DiscountPct ?? 0m, vatRateId, percents[vatRateId], string.Empty, input.DeductiblePct ?? 100m, 0m, input.CostCenterId ?? request.Header.CostCenterId,
                     input.ProjectId ?? request.Header.ProjectId, null, null, null, input.Notes?.Trim());
             }
 
             // Tipul de operațiune TVA: propus după furnizor și cotă; altul cere dreptul Purch.Invoice.EditVat (53418).
-            var proposed = SupplierInvoiceBuilder.ProposeVatType(partner, draft.VatPercent, draft.LineKind == InvoiceLineKind.Service);
+            var proposed = SupplierInvoiceBuilder.ProposeVatType(partner, draft.VatPercent, Settings.ItemLineKinds.IsService(draft.LineKind));
             var chosen = string.IsNullOrWhiteSpace(input.VatOperationType) ? proposed : input.VatOperationType.Trim().ToUpperInvariant();
             if (chosen != proposed && !context.HasPermission(PurchasingPermissions.InvoiceEditVat))
             {

@@ -34,6 +34,7 @@ public static class PurchasingInfrastructureRegistration
         }
 
         services.AddScoped<IPurchaseSettingsStore, PurchaseSettingsStore>();
+        services.AddScoped<IItemPurchaseSettingsStore, ItemPurchaseSettingsStore>();
         services.AddScoped<IPurchaseSettingsProvider, PurchaseSettingsProvider>();
         services.AddScoped<IBuyerAssignmentStore, BuyerAssignmentStore>();
         services.AddScoped<ISupplierTermsStore, SupplierTermsStore>();

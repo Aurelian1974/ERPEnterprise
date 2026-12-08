@@ -9,6 +9,7 @@ export type SavePurchaseSettings = components['schemas']['SavePurchaseSettings']
 
 export const purchasingKeys = {
   settings: ['purchasing', 'settings'] as const,
+  itemSettings: (itemId: number) => ['purchasing', 'item-settings', itemId] as const,
 };
 
 /** Configurare › Achizitii (02.04, A1 3.7; a1-06). */
@@ -21,6 +22,23 @@ export function usePurchaseSettings() {
 
 export async function savePurchaseSettings(body: SavePurchaseSettings) {
   return unwrap(await api.PUT('/api/purchasing/settings', { body }));
+}
+
+export type ItemPurchaseSettings = components['schemas']['ItemPurchaseSettingsDto'];
+
+/** Marcajul de achizitie al articolului (A5 regula 3, A6 4.3): felul liniei propus pe factura pentru un serviciu nestocabil. */
+export function useItemPurchaseSettings(itemId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: purchasingKeys.itemSettings(itemId),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/items/{itemId}/purchase-settings', { params: { path: { itemId } }, signal })),
+    enabled,
+  });
+}
+
+export async function saveItemPurchaseSettings(itemId: number, invoiceLineKind: number | null, rowVersion: string | null) {
+  return unwrap(await api.PUT('/api/purchasing/items/{itemId}/purchase-settings', {
+    params: { path: { itemId } }, body: { itemId, invoiceLineKind, rowVersion },
+  }));
 }
 
 /** Formularul setarilor: valorile numerice se tin ca text (format romanesc) pana la trimitere. */
