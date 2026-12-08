@@ -409,7 +409,8 @@ internal sealed class RecordDeliveryOrderPickHandler(IDeliveryOrderStore store, 
 }
 
 internal sealed class CompleteDeliveryOrderPickingHandler(IDeliveryOrderStore store, DeliveryNoteBuilder builder, PickReservations reservations,
-    DeliverySettingsReader settings, DeliveryOrderSync orders, IDocumentLinkService links, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    DeliverySettingsReader settings, DeliveryOrderSync orders, IDocumentLinkService links, ICurrentContext context, IAuditScope audit, TimeProvider time,
+    ISalesExceptionWriter? exceptions = null)
     : ICommandHandler<CompleteDeliveryOrderPicking, SalesDocumentSaved>
 {
     public async Task<SalesDocumentSaved> Handle(CompleteDeliveryOrderPicking request, CancellationToken cancellationToken)
@@ -461,6 +462,19 @@ internal sealed class CompleteDeliveryOrderPickingHandler(IDeliveryOrderStore st
             if (toClose.Count > 0)
             {
                 closed.AddRange(await store.CloseOrderRestAsync(companyId, toClose, context.UserId, cancellationToken).ConfigureAwait(false));
+            }
+
+            // Jurnalul de exceptii (V7 3.7): diferenta la pregatire, pe linia dispozitiei, cu motivul ales.
+            if (exceptions is not null)
+            {
+                foreach (var l in shorts)
+                {
+                    await exceptions.WriteAsync(new SalesExceptionDto(companyId, SalesExceptionCodes.PickDifference, SalesDocumentTypes.DeliveryOrder, request.Id,
+                        l.Id, l.PartnerId, null, null, System.Text.Json.JsonSerializer.Serialize(new
+                        {
+                            order.Header.Number, l.SalesOrderNumber, l.VariantCode, l.UomCode, l.QtyRequested, l.QtyPicked, Closed = closed.Contains(l.SalesOrderLineId),
+                        }), context.UserId, context.UserId, string.Empty, l.DifferenceReasonId), cancellationToken).ConfigureAwait(false);
+                }
             }
         }
 

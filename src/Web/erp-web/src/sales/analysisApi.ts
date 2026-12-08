@@ -39,7 +39,8 @@ export const TARGET_DIMENSIONS = [1, 2, 3, 4, 5, 6] as const;
 export const TARGET_MEASURES = [1, 2, 3, 4] as const;
 export const StatementStatus = { calculated: 1, approved: 2, exported: 3 } as const;
 export const CommissionBasis = { collectedMargin: 1, collectedNet: 2, invoicedNet: 3 } as const;
-export const EXCEPTION_CODES = ['PRICE_EXCEPTION', 'ORDER_VALUE_APPROVAL', 'CREDIT_NOTE_APPROVAL', 'CREDIT_RELEASE', 'SALES_REASSIGN'] as const;
+export const EXCEPTION_CODES = ['PRICE_EXCEPTION', 'ORDER_VALUE_APPROVAL', 'CREDIT_NOTE_APPROVAL', 'CREDIT_RELEASE', 'SALES_REASSIGN', 'PICK_DIFFERENCE',
+  'DELIVERY_REVERSED_AFTER_DISPATCH', 'RETURN_POLICY_OVERRIDE'] as const;
 export const SALES_DOC_TYPES = ['Sales.Quote', 'Sales.Order', 'Sales.Proforma', 'Sales.DeliveryOrder', 'Sales.DeliveryNote', 'Sales.Invoice', 'Sales.CreditNote',
   'Sales.CustomerReturn'] as const;
 

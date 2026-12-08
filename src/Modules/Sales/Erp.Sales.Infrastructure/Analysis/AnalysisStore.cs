@@ -126,6 +126,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         {
             exception.CompanyId, exception.ExceptionCode, exception.DocType, exception.DocId, exception.DocLineId, exception.PartnerId, exception.AgentId,
             exception.AmountRon, exception.Details, exception.RequestedBy, exception.ApprovedBy, exception.Reason,
+            exception.ReasonId,
         }, ct));
     }
 

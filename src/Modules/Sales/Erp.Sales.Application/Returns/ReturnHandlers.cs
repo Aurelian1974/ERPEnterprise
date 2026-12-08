@@ -59,7 +59,7 @@ public static class ReturnPolicyRules
 
 internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNoteStore notes, ITransactionTypeService transactions, IWarehouseLookup warehouses,
     ICustomerTermsProvider terms, Quotes.IQuoteStore quotes, INumberSeriesService numbers, IDocumentLinkService links, ICurrentContext context, IAuditScope audit, TimeProvider time,
-    IPriceEngine prices)
+    IPriceEngine prices, ISalesExceptionWriter? exceptions = null)
     : ICommandHandler<SaveReturn, SalesDocumentSaved>
 {
     private const byte DepositPackagingPurpose = (byte)WarehousePurpose.DepositPackaging;
@@ -91,6 +91,8 @@ internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNot
         var policy = (await store.GetPoliciesAsync(companyId, request.PartnerId, cancellationToken).ConfigureAwait(false)).FirstOrDefault();
         var canOverride = context.HasPermission(SalesPermissions.ReturnPolicyOverride);
         var policyOverride = false;
+        var reasonRefused = false;
+        var overDays = false;
         var warnings = new List<string>();
         if (policy is not null && request.Lines.Select(l => l.ReasonId ?? request.ReasonId).Append(request.ReasonId).Distinct()
                 .Any(r => !ReturnPolicyRules.AcceptsReason(policy, r)))
@@ -102,6 +104,7 @@ internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNot
             }
 
             policyOverride = true;
+            reasonRefused = true;
             warnings.Add($"Motivul nu este acceptat de politica „{policy.Name}”; returul e salvat ca excepție.");
         }
 
@@ -134,6 +137,7 @@ internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNot
                 }
 
                 policyOverride = true;
+                overDays = true;
                 warnings.Add($"Returul depășește termenul de {policy.MaxDays} zile al politicii „{policy.Name}”; e salvat ca excepție.");
             }
 
@@ -305,6 +309,17 @@ internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNot
                 [.. lines.Select(l => new LinkRequest(new SourceLineKey(SalesDocumentTypes.Module, SalesDocumentTypes.DeliveryNote, linked,
                     l.DeliveryNoteLineId!.Value, SalesConsumptionGroups.Return), written.LineIds[l.LineNo], l.QtyAnnounced, null, null))],
                 LinkState.Draft, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (policyOverride && existing?.Header.PolicyOverride != true && exceptions is not null)
+        {
+            // Jurnalul de exceptii (V7 3.7): returul primit peste politica clientului (termen depasit sau motiv neacceptat), o data, la prima salvare in exceptie.
+            await exceptions.WriteAsync(new SalesExceptionDto(companyId, SalesExceptionCodes.ReturnPolicyOverride, SalesDocumentTypes.CustomerReturn, written.Id, null,
+                request.PartnerId, null, null, System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    Number = number?.Formatted ?? existing?.Header.Number, Policy = policy?.Code, policy?.MaxDays, OverDays = overDays, ReasonRefused = reasonRefused,
+                }), existing?.Header.CreatedBy ?? context.UserId, context.UserId, Trim(request.ReasonNote) ?? string.Empty, request.ReasonId), cancellationToken)
+                .ConfigureAwait(false);
         }
 
         audit.Describe("Sales.CustomerReturn", written.Id, new

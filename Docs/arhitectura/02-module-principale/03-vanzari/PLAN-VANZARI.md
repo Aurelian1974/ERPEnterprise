@@ -245,7 +245,7 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V7.1 | Numărul `CMS` se alocă în procedura extrasului; ajustarea manuală a extrasului rămâne 0 | Extrasul nu e document fiscal; ajustarea nu are flux specificat |
 | V7.1 | Scopul „echipă” = agentul utilizatorului și agenții care îl au ca manager; utilizatorul fără agent și cu scop restrâns nu vede nimic | Varianta cea mai restrictivă a vizibilității |
 | V7.1 | Notele de credit apar în drumul documentului atașate facturii inițiale | Nucleul nu ține o legătură de document între factură și nota de credit |
-| V7.1 | În jurnalul de excepții se scriu: excepția de preț, aprobarea valorii comenzii, aprobarea notei de credit, deblocarea de credit și reatribuirea | Sunt aprobările care există azi în cod; celelalte tipuri din 3.7 nu au încă flux |
+| V7.1 | În jurnalul de excepții se scriu toate tipurile din 3.7: excepția de preț, aprobarea valorii comenzii, aprobarea notei de credit, deblocarea de credit, reatribuirea, diferența la pregătire, avizul stornat după plecare și returul peste politică | Ultimele trei din 08.12.2026 |
 | V7.1 | Amânate: vederile `vw_*`; trimiterea programată a rapoartelor; V7-A12; importul țintelor din Excel; exportul în alt format decât CSV | Pasul V7.1 acoperă nucleul din plan; restul cere decizii de format și un mediu de volum |
 | V7.1 | În ecrane, ținta nouă se pune doar pe agent, iar pragurile și grupele excluse ale schemei se dau doar prin API; drumul documentului se cere după tip și identificator; ecranele nu au fost comparate cu machetele `v7-01…v7-08` | Ecrane minime, funcționale; restul nu schimbă datele |
 | V7.1 | Setările Vânzărilor se creează la prima citire a tabului de rapoarte; calculul de comision folosește ziua 3 când firma nu are încă setări | Aceeași regulă ca la celelalte taburi; eroare 500 găsită de `e2e/sales-reports.spec.ts` |
@@ -285,7 +285,7 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 - [ ] Compararea ecranelor cu machetele `v7-01…v7-08`
 - [x] Stornarea parțială a avizului în testul V7-A9
 - [ ] Ajustarea manuală a extrasului de comision (`AdjustmentRon`), după specificarea fluxului
-- [ ] Celelalte tipuri de excepții din V7 3.7 în jurnal, pe măsură ce apar fluxurile lor
+- [x] Celelalte tipuri de excepții din V7 3.7 în jurnal
 
 ### Livrare
 

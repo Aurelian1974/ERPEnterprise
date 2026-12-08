@@ -12,11 +12,17 @@ public static class SalesExceptionCodes
     public const string OrderValueApproval = "ORDER_VALUE_APPROVAL";
     public const string CreditNoteApproval = "CREDIT_NOTE_APPROVAL";
     public const string SalesReassign = "SALES_REASSIGN";
+    public const string PickDifference = "PICK_DIFFERENCE";
+    public const string DeliveryReversedAfterDispatch = "DELIVERY_REVERSED_AFTER_DISPATCH";
+    public const string ReturnPolicyOverride = "RETURN_POLICY_OVERRIDE";
 }
 
-/// <summary>O exceptie aprobata (V7 3.7), scrisa in tranzactia documentului. Details e JSON scurt.</summary>
+/// <summary>
+/// O exceptie aprobata (V7 3.7), scrisa in tranzactia documentului. Details e JSON scurt. Cu Reason gol si ReasonId dat, motivul se ia din nomenclatorul
+/// motivelor (cod si denumire).
+/// </summary>
 public sealed record SalesExceptionDto(int CompanyId, string ExceptionCode, string DocType, long DocId, long? DocLineId, int? PartnerId, int? AgentId,
-    decimal? AmountRon, string? Details, int RequestedBy, int ApprovedBy, string Reason);
+    decimal? AmountRon, string? Details, int RequestedBy, int ApprovedBy, string Reason, int? ReasonId = null);
 
 /// <summary>Scris de V1–V6, in tranzactia documentului (V7 6).</summary>
 public interface ISalesExceptionWriter

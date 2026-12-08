@@ -10,7 +10,8 @@ namespace Erp.Sales.Application.DeliveryNotes;
 /// AvizStornat cu blocul de contare invers.
 /// </summary>
 public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesService numbers, IStockLedger ledger, IDocumentLinkService links,
-    IPeriodLock periods, IPrecisionService precision, DeliveryOrderSync orders, IOutbox outbox, ICurrentContext context, TimeProvider time)
+    IPeriodLock periods, IPrecisionService precision, DeliveryOrderSync orders, IOutbox outbox, ICurrentContext context, TimeProvider time,
+    ISalesExceptionWriter? exceptions = null)
 {
     private const string ReturnMovement = "RETURN_FROM_CUSTOMER";
 
@@ -148,6 +149,17 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
             .ConfigureAwait(false);
         await outbox.EnqueueAsync(DeliveryNoteEvents.Reversed(reversal, originalStatus == SalesDeliveryNoteStatus.Reversed, companyId, context.CorrelationId), ct)
             .ConfigureAwait(false);
+        if (exceptions is not null && h.Status is SalesDeliveryNoteStatus.Dispatched or SalesDeliveryNoteStatus.Delivered)
+        {
+            // Jurnalul de exceptii (V7 3.7): avizul stornat dupa plecarea marfii (expediat sau livrat), pe stornare, cu motivul ei.
+            var r = reversal.Header;
+            await exceptions.WriteAsync(new SalesExceptionDto(companyId, SalesExceptionCodes.DeliveryReversedAfterDispatch, SalesDocumentTypes.DeliveryNote,
+                reversalId, null, h.PartnerId, null, r.NetAmountRon, System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    Original = h.Number, Reversal = number, OriginalStatus = h.Status.ToString(), Lines = reversal.Lines.Count,
+                }), r.CreatedBy, context.UserId, r.ReasonNote is null ? string.Empty : r.ReasonNote, r.ReasonId), ct).ConfigureAwait(false);
+        }
+
         return new DeliveryNoteState(reversalId, number, SalesDeliveryNoteStatus.Validated, rowVersion, []);
     }
 

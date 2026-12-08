@@ -130,6 +130,13 @@ public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : 
         await Send(new CompleteDeliveryOrderPicking(draft.Id, picked.RowVersion));
         detail = await Send(new GetDeliveryOrder(draft.Id));
         Assert.Equal((DeliveryOrderStatus.Picked, 276m), (detail.Header.Status, detail.Lines.Single().QtyPicked));
+        // Diferenta la pregatire intra in jurnalul de exceptii (V7 3.7), pe linia dispozitiei, cu motivul din nomenclator.
+        var logged = await Query<(long, string, string)>("""
+            SELECT DocLineId, Reason, Details FROM sales.ExceptionLog WHERE ExceptionCode = 'PICK_DIFFERENCE' AND DocType = 'Sales.DeliveryOrder' AND DocId = @Id
+            """, new { draft.Id });
+        Assert.Equal(lineId, logged.Item1);
+        Assert.StartsWith(await Query<string>("SELECT Code FROM sales.ReasonCode WHERE Id = @Id", new { Id = await Reason(8) }) + " – ", logged.Item2);
+        Assert.Contains("\"QtyPicked\":276", logged.Item3, StringComparison.Ordinal);
         Assert.Equal(24m, (await Send(new GetSalesOrder(order.Header.Id))).Lines[0].OpenQtyBase - 276m);
 
         // Avizul AV-DL din dispozitie: loturile pregatite, ciorna blocata la editare (52351), iesirea consuma rezervarea fiecarei alegeri.
@@ -243,6 +250,16 @@ public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : 
             WHERE d.ReversalOfId = @Id AND d.IsReversal = 1 AND d.[Status] = 1
             """, new { draft.Id }));
         Assert.Single(await Send(new GetUninvoicedDeliveryNotes(partner)));
+
+        // Stornarea avizului livrat (dupa plecare) intra in jurnalul de exceptii (V7 3.7), pe stornare, cu valoarea si motivul ei.
+        var reversal = await Send(new ReverseDeliveryNote(await Transaction("AV-STO"),
+            [new GenerationPick(SalesDocumentTypes.DeliveryNote, draft.Id, noteLine, 6m, null, null)], await Reason(8), "Ambalaj deteriorat"));
+        Assert.Equal((60m, "Ambalaj deteriorat"), await Query<(decimal, string)>("""
+            SELECT AmountRon, Reason FROM sales.ExceptionLog WHERE ExceptionCode = 'DELIVERY_REVERSED_AFTER_DISPATCH' AND DocType = 'Sales.DeliveryNote'
+              AND DocId = @Id AND PartnerId = @P
+            """, new { reversal.Id, P = partner }));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM sales.ExceptionLog WHERE ExceptionCode = 'DELIVERY_REVERSED_AFTER_DISPATCH' AND PartnerId = @P AND DocId <> @Id",
+            new { reversal.Id, P = partner }));
     }
 
     [Fact]

@@ -250,6 +250,31 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
     }
 
     [Fact]
+    [Trait("Criteriu", "02.03-V6-A10")]
+    public async Task A_return_past_the_policy_days_is_saved_as_an_exception_and_written_once_in_the_exception_log()
+    {
+        await Ensure(qualityCheck: false);
+        var (note, partner, _, _) = await Delivered(10m, 10m, 6m);
+        var policy = await Send(new SaveReturnPolicy(null, Unique("P30-"), "Retur 30 de zile", 30, false, 14, 0m, 1, false, true, null, null));
+        await Query<int>("""
+            INSERT INTO sales.CustomerTerms (CompanyId, PartnerId, CustomerGroupId, CurrencyCode, ReturnPolicyId, CreatedBy)
+            SELECT @C, @P, (SELECT TOP (1) Id FROM sales.CustomerGroup ORDER BY Id), 'RON', @Policy, 1; SELECT 1;
+            """, new { C = Database.CompanyId, P = partner, Policy = policy });
+        await Query<int>("UPDATE sales.SalesDeliveryNote SET DocDate = DATEADD(DAY, -40, DocDate) WHERE Id = @Id; SELECT 1;", new { note.Header.Id });
+
+        // Peste termen, cu dreptul de exceptie: returul se salveaza ca exceptie, cu avertisment, si intra o data in jurnal.
+        var saved = await Return(note, partner, 2m, "GRESIT");
+        Assert.Contains(saved.Warnings, w => w.Contains("30 zile", StringComparison.Ordinal));
+        Assert.True((await Send(new GetReturn(saved.Id))).Header.PolicyOverride);
+        var logged = await Query<(string, string)>("""
+            SELECT Reason, Details FROM sales.ExceptionLog WHERE ExceptionCode = 'RETURN_POLICY_OVERRIDE' AND DocType = 'Sales.CustomerReturn' AND DocId = @Id
+              AND PartnerId = @P
+            """, new { saved.Id, P = partner });
+        Assert.StartsWith("GRESIT – ", logged.Item1, StringComparison.Ordinal);
+        Assert.Contains("\"OverDays\":true", logged.Item2, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.03-V6-A9")]
     public async Task A_return_on_an_uninvoiced_note_lowers_what_is_left_to_invoice_and_makes_no_credit_note()
     {
