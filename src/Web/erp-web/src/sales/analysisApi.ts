@@ -36,6 +36,20 @@ export type CatalogReport = (typeof CATALOG_REPORTS)[number];
 
 /** Gruparile raportului „Vanzari si marja” (aceleasi numere ca pe server). */
 export const MARGIN_GROUPS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+/** Codurile vizualizărilor salvate ale rapoartelor V7 care se pot programa pe e-mail (aceleași ca în SalesReportCodes). */
+export const SALES_REPORT_CODE = {
+  margin: 'sales.Margin', service: 'sales.ServiceLevel', orderBook: 'sales.OrderBook', uninvoiced: 'sales.DeliveredNotInvoiced', abc: 'sales.CustomerAbc',
+  activity: 'sales.CustomerActivity',
+} as const;
+
+/** Starea unei vizualizări fără filtre proprii (perioada rulării programate e fixă). */
+export type NoFilters = Readonly<Record<string, never>>;
+export const NO_FILTERS: NoFilters = {};
+export const isNoFilters = (value: unknown): value is NoFilters => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const ignoreFilters = (): void => undefined;
+export const isMarginState = (value: unknown): value is { readonly groupBy: number } =>
+  typeof value === 'object' && value !== null && (MARGIN_GROUPS as readonly unknown[]).includes((value as { groupBy?: unknown }).groupBy);
 /** Dimensiunile si masurile tintelor. */
 export const TARGET_DIMENSIONS = [1, 2, 3, 4, 5, 6] as const;
 export const TARGET_MEASURES = [1, 2, 3, 4] as const;

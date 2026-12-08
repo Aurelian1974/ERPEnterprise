@@ -305,6 +305,17 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal((own, 1000m, (decimal?)null, (decimal?)null), (agentRow.AgentId, agentRow.NetAmountRon, agentRow.TargetValue, agentRow.AchievementPct));
         var topRow = Assert.Single(dashboard.TopCustomers);
         Assert.Equal((mine.Header.PartnerId, "A", 0m, (decimal?)null), (topRow.PartnerId, topRow.Class, topRow.PrevYearNetRon, topRow.ChangePct));
+        // Trimiterea programata (V7-A10) ruleaza in contextul destinatarului: doar portofoliul lui, fara coloanele de marja cand nu are dreptul.
+        var scheduled = await Send(new GetSalesReportTable(SalesReportCodes.Margin, "{\"groupBy\":1}", Today), ownUser);
+        Assert.Equal(2, scheduled.Rows.Count);
+        Assert.Equal(("Agent Portofoliu", "1.000,00", "Total"), (scheduled.Rows[0][0], scheduled.Rows[0][2], scheduled.Rows[1][0]));
+        Assert.DoesNotContain(scheduled.Columns, c => c.Key is "Cost" or "Margin");
+        using (var provider = Services(null, null))
+        {
+            using var sources = provider.CreateScope();
+            Assert.Equal(SalesReportCodes.All.Order(StringComparer.Ordinal), sources.ServiceProvider.GetServices<IReportSource>().Select(s => s.ReportCode)
+                .Where(c => c.StartsWith("sales.", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        }
         Permissions.Add(SalesPermissions.ReportViewMargin);
 
         // Reatribuirea cere motiv (52802) si dreptul Sales.Fact.Reassign; cea facuta apare in jurnalul de exceptii.

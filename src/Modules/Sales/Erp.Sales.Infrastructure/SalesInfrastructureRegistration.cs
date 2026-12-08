@@ -54,6 +54,11 @@ public static class SalesInfrastructureRegistration
         services.AddTransient<RebateJob>();
         services.AddScoped<Application.Analysis.ISalesAnalysisStore, Analysis.AnalysisStore>();
         services.AddScoped<Application.Analysis.ISalesCatalogReportStore, Analysis.CatalogReportStore>();
+        // Rapoartele V7 programabile pe email (Nucleu A4.3): codul vizualizarii salvate e codul raportului.
+        foreach (var code in Application.Analysis.SalesReportCodes.All)
+        {
+            services.AddScoped<IReportSource>(sp => new Application.Analysis.SalesReportSource(sp.GetRequiredService<MediatR.ISender>(), code));
+        }
         services.AddScoped<Application.Analysis.ICommissionStore, Analysis.CommissionStore>();
         services.AddScoped<Application.Analysis.SalesAnalysisAccess>();
         services.AddScoped<Application.Analysis.CommissionRunner>();

@@ -62,3 +62,26 @@ public sealed class TargetSheetTests
         Assert.Null(TargetSheet.Number(" "));
     }
 }
+
+public sealed class SalesReportCodesTests
+{
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-A10")]
+    public void A_scheduled_run_covers_the_month_of_yesterday_and_the_customer_reports_the_last_twelve_months()
+    {
+        Assert.Equal((new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 8)), SalesReportCodes.Period(SalesReportCodes.Margin, new DateOnly(2026, 12, 8)));
+        Assert.Equal((new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 1)), SalesReportCodes.Period(SalesReportCodes.ServiceLevel, new DateOnly(2026, 12, 1)));
+        Assert.Equal((new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 8)), SalesReportCodes.Period(SalesReportCodes.CustomerAbc, new DateOnly(2026, 12, 8)));
+    }
+
+    [Theory]
+    [Trait("Criteriu", "02.03-V7-A10")]
+    [InlineData("{\"groupBy\":2}", 2)]
+    [InlineData("{\"groupBy\":9}", 1)]
+    [InlineData("{\"groupBy\":\"2\"}", 1)]
+    [InlineData("[1]", 1)]
+    [InlineData("nu e json", 1)]
+    [InlineData(null, 1)]
+    public void The_saved_grouping_of_the_margin_report_is_read_from_the_view_and_falls_back_to_agents(string? json, byte expected) =>
+        Assert.Equal(expected, SalesReportCodes.GroupBy(json));
+}

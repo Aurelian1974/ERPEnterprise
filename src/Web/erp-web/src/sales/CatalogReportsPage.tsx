@@ -6,9 +6,10 @@ import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker } from '../inventory/LotPickers';
 import {
-  AGE_BUCKETS, CATALOG_REPORTS, monthRange, useCustomerAbc, useCustomerActivity, useCustomerPriceHistory, useDeliveredNotInvoiced, useOrderBook,
+  AGE_BUCKETS, CATALOG_REPORTS, NO_FILTERS, SALES_REPORT_CODE, ignoreFilters, isNoFilters, monthRange, useCustomerAbc, useCustomerActivity, useCustomerPriceHistory, useDeliveredNotInvoiced, useOrderBook,
   usePromotionsReport, type CatalogReport,
 } from './analysisApi';
+import { SavedViews } from '../reports/SavedViews';
 import { dateText, errorText, moneyText, numberText } from './salesApi';
 
 // Vânzări › Rapoarte › Alte rapoarte (02.03, V7 10): comenzile deschise, livrat nefacturat, clienții ABC, clienții inactivi și în scădere, istoricul
@@ -202,6 +203,11 @@ function Promotions({ from, to }: { readonly from: string; readonly to: string }
 }
 
 /** Vânzări › Rapoarte › Alte rapoarte (02.03, V7 10). */
+/** Rapoartele din catalog care se pot programa pe e-mail (vizualizare salvată, fără filtre proprii). */
+const SCHEDULED: Partial<Record<CatalogReport, string>> = {
+  orderBook: SALES_REPORT_CODE.orderBook, uninvoiced: SALES_REPORT_CODE.uninvoiced, abc: SALES_REPORT_CODE.abc, activity: SALES_REPORT_CODE.activity,
+};
+
 export function SalesCatalogReportsPage() {
   const month = monthRange(todayIso());
   const [tab, setTab] = useState<CatalogReport>('orderBook');
@@ -218,6 +224,9 @@ export function SalesCatalogReportsPage() {
           </button>
         ))}
       </div>
+      {SCHEDULED[tab] !== undefined && (
+        <SavedViews key={tab} reportCode={SCHEDULED[tab]} state={NO_FILTERS} onApply={ignoreFilters} isState={isNoFilters} />
+      )}
       <section className="card">
         {dated && <div className="toolbar"><Period from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} /></div>}
         {tab === 'orderBook' && <OrderBook />}

@@ -25,7 +25,7 @@ căutarea prețului de listă (V2 §3.1–3.4) vin înaintea comenzilor, fiindc�
    (02.14), pe același punct de intrare, ca la inbox-ul din Achiziții (decizia 2 din planul Achizițiilor). La fel e-Transport (V4 §3.7): datele și
    regula „cere UIT” sunt în Vânzări, declararea la ANAF e a Integrărilor.
 3. **Soldul clientului** pentru limita de credit se citește din F3 prin `IPartnerBalanceQueries` (există), nu prin join în `fin`.
-4. **Rapoartele V7** se fac cu exportul Excel, ca la Achiziții A7; trimiterea programată rămâne amânată.
+4. **Rapoartele V7** se fac cu exportul Excel, ca la Achiziții A7; trimiterea programată folosește motorul comun al Nucleului (A4.3) din 08.12.2026.
 
 ## 3. Pașii
 
@@ -246,7 +246,7 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V7.1 | Scopul „echipă” = agentul utilizatorului și agenții care îl au ca manager; utilizatorul fără agent și cu scop restrâns nu vede nimic | Varianta cea mai restrictivă a vizibilității |
 | V7.1 | Notele de credit apar în drumul documentului atașate facturii inițiale | Nucleul nu ține o legătură de document între factură și nota de credit |
 | V7.1 | În jurnalul de excepții se scriu toate tipurile din 3.7: excepția de preț, aprobarea valorii comenzii, aprobarea notei de credit, deblocarea de credit, reatribuirea, diferența la pregătire, avizul stornat după plecare și returul peste politică | Ultimele trei din 08.12.2026 |
-| V7.1 | Amânate: vederile `vw_*`; trimiterea programată a rapoartelor; V7-A12; importul țintelor din Excel; exportul în alt format decât CSV | Pasul V7.1 acoperă nucleul din plan; restul cere decizii de format și un mediu de volum |
+| V7.1 | Amânate: vederile `vw_*`; V7-A12 (trimiterea programată, importul țintelor și exportul Excel s-au făcut pe 08.12.2026) | Pasul V7.1 acoperă nucleul din plan; restul cere decizii de format și un mediu de volum |
 | V7.1 | În ecrane, ținta nouă se pune doar pe agent, iar pragurile și grupele excluse ale schemei se dau doar prin API; drumul documentului se cere după tip și identificator | Rezolvat din 08.12.2026: ținte pe toate dimensiunile, praguri și grupe excluse în ecran, căutare după număr; ecranele comparate cu machetele `v7-01…v7-08` (diferențele rămase sunt în „Decizii luate autonom”) |
 | V7.1 | Setările Vânzărilor se creează la prima citire a tabului de rapoarte; calculul de comision folosește ziua 3 când firma nu are încă setări | Aceeași regulă ca la celelalte taburi; eroare 500 găsită de `e2e/sales-reports.spec.ts` |
 | V7.1 | ~~Stornarea parțială a avizului nu e acoperită în testul V7-A9~~ | Rezolvat: testul stornează 10 din 100 înainte de facturare și verifică avizul de stornare în drum și cantitățile liniei |
@@ -277,7 +277,7 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 - [ ] Marja definitivă automat la închiderea lunii în Stocuri (cere evenimentul de închidere din Stocuri; acum e comandă manuală)
 - [x] Rapoartele din catalog: ABC, clienți inactivi, istoricul prețurilor, promoții, order book, livrat nefacturat
 - [ ] Vederile `vw_SalesFact`, `vw_OrderBook`, `vw_OrderLineService`, `vw_CommissionStatement` pentru Raportare și CRM
-- [ ] Trimiterea programată a rapoartelor (parte din V7-A10)
+- [x] Trimiterea programată a rapoartelor (parte din V7-A10)
 - [ ] Testul de volum V7-A12 (2 milioane de rânduri)
 - [x] Importul țintelor din Excel; exportul în alt format decât CSV
 - [x] Ecrane: ținte pe alte dimensiuni decât agentul; pragurile și grupele excluse ale schemei de comision (acum doar prin API)

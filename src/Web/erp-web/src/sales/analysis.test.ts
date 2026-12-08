@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ro } from '../i18n/ro';
-import { AGE_BUCKETS, CATALOG_REPORTS, achievementPill, achievementWidth, changePct, marginExportUrl, monthRange, monthText, orderTrace, previousMonth } from './analysisApi';
+import { AGE_BUCKETS, CATALOG_REPORTS, EXCEPTION_CODES, isMarginState, isNoFilters, achievementPill, achievementWidth, changePct, marginExportUrl, monthRange, monthText, orderTrace, previousMonth } from './analysisApi';
 import { settingInvalid } from './ReportSettingsTab';
 
 // Vanzari V7.1: regulile ecranelor de rapoarte, tinte, comisioane si drumul documentului (v7-01…v7-08).
@@ -74,5 +74,21 @@ describe('alte rapoarte', () => {
       expect(texts[`sales.cr.help.${key}`]).toBeTruthy();
     }
     for (const bucket of AGE_BUCKETS) expect(texts[`sales.cr.age.${bucket}`]).toBeTruthy();
+  });
+});
+
+describe('vizualizările programate și excepțiile', () => {
+  it('starea salvată a marjei are o grupare cunoscută; rapoartele fără filtre acceptă orice obiect', () => {
+    expect(isMarginState({ groupBy: 3 })).toBe(true);
+    expect(isMarginState({ groupBy: 9 })).toBe(false);
+    expect(isMarginState({ groupBy: '3' })).toBe(false);
+    expect(isNoFilters({})).toBe(true);
+    expect(isNoFilters([])).toBe(false);
+    expect(isNoFilters(null)).toBe(false);
+  });
+
+  it('fiecare tip de excepție din jurnal are text', () => {
+    const texts = ro as Record<string, string>;
+    for (const code of EXCEPTION_CODES) expect(texts[`sales.an.exc.code.${code}`]).toBeTruthy();
   });
 });

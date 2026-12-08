@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
@@ -7,7 +7,7 @@ import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import {
-  EXCEPTION_CODES, MARGIN_GROUPS, SALES_DOC_TYPES, StatementStatus, TARGET_DIMENSIONS, TARGET_MEASURES, achievementPill, achievementWidth, analysisApi, changePct,
+  EXCEPTION_CODES, MARGIN_GROUPS, NO_FILTERS, SALES_REPORT_CODE, ignoreFilters, isMarginState, isNoFilters, SALES_DOC_TYPES, StatementStatus, TARGET_DIMENSIONS, TARGET_MEASURES, achievementPill, achievementWidth, analysisApi, changePct,
   marginExportUrl, monthRange, monthText, orderTrace, previousMonth, useCommissionStatement, useCommissionStatements, useSalesDashboard, useSalesExceptions,
   useFindSalesDocument, useSalesLotTrace, useSalesMargin, useSalesTargets, useSalesTrace, useServiceLevel, type SalesMarginRowDto, type SalesTargetRow, type TargetImportResult,
 } from './analysisApi';
@@ -16,6 +16,7 @@ import { fileToBase64 } from '../purchasing/pricesApi';
 import { useRunner } from './DocumentParts';
 import { PartnerPicker } from '../inventory/LotPickers';
 import { groupPath, useItemLookups } from '../items/itemApi';
+import { SavedViews } from '../reports/SavedViews';
 import { NomenclatureKind, dateText, errorText, moneyText, numberText, parseNumber, useSalesAgents, useSalesNomenclature, useSalesZones } from './salesApi';
 
 /** Dimensiunile pentru care serverul generează ținte din luna anterioară (echipa se ia din agenți). */
@@ -142,6 +143,8 @@ export function SalesMarginPage() {
   const month = monthRange(todayIso());
   const [range, setRange] = useState({ from: month.from, to: month.to });
   const [groupBy, setGroupBy] = useState<number>(1);
+  const viewState = useMemo(() => ({ groupBy }), [groupBy]);
+  const applyView = useCallback((state: { readonly groupBy: number }) => setGroupBy(state.groupBy), []);
   const report = useSalesMargin(range.from, range.to, groupBy);
   const user = useCurrentUser();
   const canFinalize = user.data?.permissions.includes('Sales.Fact.Reassign') ?? false;
@@ -163,6 +166,7 @@ export function SalesMarginPage() {
         )}
       </Head>
       {error !== undefined && <ErrorBanner message={error} />}
+      <SavedViews reportCode={SALES_REPORT_CODE.margin} state={viewState} onApply={applyView} isState={isMarginState} />
       <section className="card">
         <div className="toolbar">
           <Period from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
@@ -486,6 +490,7 @@ export function ServiceLevelPage() {
   return (
     <div className="page wide purchasing-page sales-panel">
       <Head title="menu.salesServiceLevel" subtitle="sales.an.svc.subtitle" />
+      <SavedViews reportCode={SALES_REPORT_CODE.service} state={NO_FILTERS} onApply={ignoreFilters} isState={isNoFilters} />
       <section className="card">
         <div className="toolbar"><Period from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} /></div>
         {r === undefined ? failed(report) : (
