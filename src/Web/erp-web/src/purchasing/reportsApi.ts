@@ -227,6 +227,7 @@ export const reportsApi = {
     })),
   submitEvaluation: async (id: number) => unwrap(await api.POST('/api/purchasing/evaluations/{id}/submit', { params: { path: { id } } })),
   approveEvaluation: async (id: number) => unwrap(await api.POST('/api/purchasing/evaluations/{id}/approve', { params: { path: { id } } })),
+  sendEvaluation: async (id: number) => unwrap(await api.POST('/api/purchasing/evaluations/{id}/send', { params: { path: { id } } })),
   returnEvaluation: async (id: number, comment: string) =>
     unwrap(await api.POST('/api/purchasing/evaluations/{id}/return', { params: { path: { id } }, body: { id, comment } })),
 };

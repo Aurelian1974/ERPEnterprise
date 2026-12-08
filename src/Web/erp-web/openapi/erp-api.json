@@ -57360,6 +57360,57 @@
         }
       }
     },
+    "/api/purchasing/evaluations/{id}/send": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SendSupplierEvaluation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEvaluationSent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/rfqs": {
       "get": {
         "tags": [
@@ -155646,6 +155697,22 @@
             "format": "uint8"
           },
           "openActions": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SupplierEvaluationSent": {
+        "required": [
+          "to",
+          "attachmentId"
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "attachmentId": {
             "type": "integer",
             "format": "int32"
           }

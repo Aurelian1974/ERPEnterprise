@@ -696,7 +696,7 @@ Implementat ca pasul A7.3 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
    - Media criteriilor 1–5 adusă la 0–100 ca (media − 1) / 4 × 100. Așa, media 3,8 dă 70,0, ca în exemplul `EVF 0012`; secțiunea 3.3 spunea doar „adusă la 0–100”.
    - Scorul final = calculat × `AutoWeightPct` + manual × restul. Cu „date insuficiente” contează doar scorul manual.
    - Decizia propusă vine din clasă; o altă decizie cere motiv (`53804`).
-4. **Abateri**: trimiterea evaluării către furnizor ca PDF rămâne pentru A7.4 sau mai târziu. ~~Editarea listei de criterii (`SaveEvaluationCriteria`)~~: făcută din 08.12.2026, vezi mai jos.
+4. **Abateri**: ~~trimiterea evaluării către furnizor ca PDF rămâne pentru A7.4 sau mai târziu.~~ Făcută din 08.12.2026: `SendSupplierEvaluation` (butonul „Trimite furnizorului” pe evaluarea validată) generează PDF-ul din motorul comun de rapoarte (indicatorii, criteriile notate, decizia, acțiunile, fără date interne), îl salvează ca atașament al evaluării și îl trimite prin outbox la adresa de comenzi a furnizorului; fără adresă, `PURCH_EVALUATION_NO_RECIPIENT`, iar evaluarea nevalidată dă `PURCH_EVALUATION_NOT_VALIDATED`. Test: `SupplierEvaluationIntegrationTests`. ~~Editarea listei de criterii (`SaveEvaluationCriteria`)~~: făcută din 08.12.2026, vezi mai jos.
 5. **Setările și criteriile în interfață** (din 08.12.2026): Configurare › „Achiziții · Performanță și evaluare” (citire cu `Purch.Performance.View`, modificare cu `Purch.Performance.Settings`).
    - `GetPerformanceSettings` și `SavePerformanceSettings` (`purch.usp_PerformanceSettings_Get/Save`): toate setările 3.6, pe rândul `PurchaseSettings`, cu versiunea comună cu setările generale și ale recepției. Ponderile care nu dau 100 sau clasa B peste A: `53803`; celelalte intervale: `53008`; versiunea veche: `53014`.
    - `GetEvaluationCriteria` și `SaveEvaluationCriteria` (`purch.usp_EvaluationCriterionDef_List/Save`, `_Ensure` creează cele cinci criterii livrate la prima deschidere, ca și la prima evaluare). Lista se salvează întreagă: criteriul lipsă se dezactivează, nu se șterge; codul unui criteriu existent nu se schimbă; codul repetat dă `53811`. Evaluările deja create își păstrează criteriile, cele noi le iau pe cele active.
@@ -734,7 +734,7 @@ Implementat ca pasul A7.4 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
    - Din 08.12.2026: analiza are și comparația cu anul trecut și termenul mediu de plată; jurnalul de excepții are și grupările pe aprobator și pe excepții repetate (vezi punctul 8).
    - Catalogul rapoartelor.
 6. **Abateri**:
-   - Exportul PDF și trimiterea programată a rapoartelor așteaptă motorul comun de rapoarte din Nucleu (decizia 1).
+   - ~~Exportul PDF și trimiterea programată a rapoartelor așteaptă motorul comun de rapoarte din Nucleu (decizia 1).~~ Rezolvat de motorul comun (A4.2, A4.3): exportul Excel, CSV și PDF al tuturor rapoartelor din catalog, iar analiza, dependența, performanța și jurnalul de excepții se programează pe email din vizualizările salvate (`PurchaseReportSource`).
    - ~~Comparația cu anul trecut și termenul mediu de plată nu sunt încă rapoarte separate.~~ Rezolvat 08.12.2026 (punctul 8).
    - ~~Graficul istoricului de prețuri e doar pe API (`/api/purchasing/analysis/price-history`).~~ Rezolvat 08.12.2026 (punctul 9).
 7. **Teste**:

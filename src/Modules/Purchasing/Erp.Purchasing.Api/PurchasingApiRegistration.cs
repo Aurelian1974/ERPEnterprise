@@ -429,6 +429,9 @@ public static class PurchasingApiRegistration
             .WithName("ApproveSupplierEvaluation").Produces<DateOnly>().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/evaluations/{id:long}/return", (long id, ReturnSupplierEvaluation body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("ReturnSupplierEvaluation").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/evaluations/{id:long}/send", (long id, ISender sender, CancellationToken ct) => sender.Send(new SendSupplierEvaluation(id), ct))
+            .WithName("SendSupplierEvaluation").Produces<SupplierEvaluationSent>().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         // Cererile de oferta, ofertele, compararea si atribuirea (A2 3.4–3.5.1, 4.4–4.6).
         purchasing.MapGet("/rfqs", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new ListRfqs(status), ct))

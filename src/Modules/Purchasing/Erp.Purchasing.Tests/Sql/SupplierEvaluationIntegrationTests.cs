@@ -51,12 +51,27 @@ public sealed class SupplierEvaluationIntegrationTests(PurchasingDatabase databa
         Assert.Equal(Today.AddMonths(6), await Send(new ApproveSupplierEvaluation(id)));
         Assert.False(await Query<bool>("SELECT IsBlocked FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @supplier", new { Database.CompanyId, supplier }));
 
+        // Evaluarea validată se trimite furnizorului ca PDF (A7 3.3), la adresa lui de comenzi; fără adresă, trimiterea e refuzată.
+        await Execute("UPDATE purch.SupplierTerms SET OrderEmail = NULL WHERE CompanyId = @CompanyId AND PartnerId = @supplier", new { Database.CompanyId, supplier });
+        Assert.Equal("PURCH_EVALUATION_NO_RECIPIENT", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SendSupplierEvaluation(id)))).Code);
+        await Execute("UPDATE purch.SupplierTerms SET OrderEmail = N'calitate@furnizor.example' WHERE CompanyId = @CompanyId AND PartnerId = @supplier",
+            new { Database.CompanyId, supplier });
+        var sent = await Send(new SendSupplierEvaluation(id));
+        Assert.Equal("calitate@furnizor.example", sent.To);
+        var mail = await Query<(string ToAddress, int Attachments)>("""
+            SELECT m.ToAddress, (SELECT COUNT(*) FROM core.EmailMessageAttachment AS a WHERE a.EmailMessageId = m.Id) AS Attachments
+            FROM core.EmailMessage AS m WHERE m.EntityType = 'Purchasing.SupplierEvaluation' AND m.EntityId = @id
+            """, new { id });
+        Assert.Equal(("calitate@furnizor.example", 1), mail);
+        Assert.Equal("application/pdf", await Query<string>("SELECT ContentType FROM core.Attachment WHERE Id = @AttachmentId", new { sent.AttachmentId }));
+
         // „Neaprobat” validat: furnizorul se blochează, iar o comandă nouă e refuzată (53010).
         var weak = await NewSupplier();
         await Ambalaje(weak, from.AddMonths(2), otif: 5);
         var weakId = await Send(new CreateSupplierEvaluation(weak));
         var weakDraft = await Send(new GetSupplierEvaluation(weakId));
         var weakSaved = await Send(new SaveSupplierEvaluation(weakId, Rated(weakDraft, 2, 2, 2, 2, 2), null, null, []));
+        Assert.Equal("PURCH_EVALUATION_NOT_VALIDATED", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SendSupplierEvaluation(weakId)))).Code);
         Assert.Equal((byte)EvaluationDecision.NotApproved, weakSaved.Decision);
         await Send(new SubmitSupplierEvaluation(weakId));
         await Send(new ApproveSupplierEvaluation(weakId));

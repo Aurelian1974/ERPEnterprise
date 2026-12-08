@@ -268,6 +268,9 @@ export function SupplierEvaluationPage() {
           const comment = window.prompt(t('purch.eval.returnComment'));
           if (comment !== null && comment.trim() !== '') void run(() => reportsApi.returnEvaluation(h.id, comment), t('purch.eval.returned'));
         }}>{t('purch.eval.act.return')}</button></>}
+      {h.status === 3 && permissions.includes('Purch.SupplierEvaluation.Edit') && (
+        <button type="button" className="btn" disabled={busy} title={t('purch.eval.sendHint')}
+          onClick={() => void run(() => reportsApi.sendEvaluation(h.id), t('purch.eval.sent'))}>{t('purch.eval.act.send')}</button>)}
     </>}>
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
