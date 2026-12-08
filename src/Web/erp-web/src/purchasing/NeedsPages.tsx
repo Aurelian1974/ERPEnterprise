@@ -9,7 +9,7 @@ import { t, type TextKey } from '../i18n';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from '../inventory/LotPickers';
 import { isoToRo } from '../partners/partnerModel';
 import { moneyText, orderKeys } from './ordersApi';
-import { qtyText } from './pricesApi';
+import { priceKeys, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import {
   NEED_ACTION_LABEL, NEED_ORIGIN_LABEL, NEED_STATUS_LABEL, QUOTE_STATUS_LABEL, REQUEST_STATUS_LABEL, RFQ_STATUS_LABEL, RFQ_SUPPLIER_LABEL, RequestStatus, RfqStatus,
@@ -519,9 +519,19 @@ export function QuotationPage() {
   const quotationId = validId(useParams().id);
   const detail = useQuotation(quotationId);
   const { error, busy, run } = useAction();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const canPriceList = useCurrentUser().data?.permissions.includes('Purch.PriceList.Manage') ?? false;
   if (detail.data === undefined) return <Loading error={detail.error} />;
   const { header: h, lines } = detail.data;
   const expired = h.validUntil < todayIso();
+  const createPriceList = () => {
+    const code = window.prompt(t('purch.quote.priceListCode'));
+    if (code === null || code.trim() === '') return;
+    const name = t('purch.quote.priceListName', { number: h.number ?? String(h.id), supplier: h.partnerName });
+    void run(() => needsApi.priceListFromQuotation(h.id, code.trim(), name.slice(0, 200)), t('purch.quote.priceListCreated'),
+      (saved) => { void queryClient.invalidateQueries({ queryKey: priceKeys.all }); void navigate(`/achizitii/furnizori/preturi?lista=${String(saved.id)}`); });
+  };
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">{t('module.Purchasing')} › <Link to="/achizitii/oferte">{t('menu.quotations')}</Link> › {h.number ?? t('purch.quote.draft')}</div>
@@ -541,6 +551,8 @@ export function QuotationPage() {
               const reason = until === null ? null : window.prompt(t('purch.quote.extendReason'));
               if (until !== null && reason !== null && reason.trim() !== '') void run(() => needsApi.extendQuotation(h.id, until, reason), t('purch.quote.extended'));
             }}>{t('purch.quote.act.extend')}</button>)}
+          {canPriceList && (h.status === 4 || h.status === 5) && (
+            <button type="button" className="btn" disabled={busy} onClick={createPriceList}>{t('purch.quote.act.priceList')}</button>)}
         </div>
       </div>
       {error !== undefined && <ErrorBanner message={error} />}

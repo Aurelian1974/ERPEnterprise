@@ -11317,6 +11317,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/quotations/{id}/price-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreatePriceListFromQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/requests": {
         parameters: {
             query?: never;
@@ -18988,6 +19004,16 @@ export interface components {
             lines: components["schemas"]["PriceDifferenceInput"][];
             /** Format: date */
             docDate?: null | string;
+        };
+        CreatePriceListFromQuotation: {
+            /** Format: int64 */
+            quotationId: number;
+            code: string;
+            name: string;
+            /** Format: date */
+            validFrom?: null | string;
+            /** Format: date */
+            validTo?: null | string;
         };
         CreateRebateCredit: {
             /** Format: int64 */
@@ -82210,6 +82236,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreatePriceListFromQuotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePriceListFromQuotation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasingSaved"];
                 };
             };
             /** @description Bad Request */

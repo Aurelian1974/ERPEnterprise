@@ -1,5 +1,6 @@
 import { useMemo, useState, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
 import { Plus, Trash2 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -38,9 +39,11 @@ const FILTER_STATUS: Record<Filter, number | undefined> = { active: PriceListSta
  * inlocuirea listei precedente, simularea pretului propus si importul din Excel. Pretul din lista nu schimba costul din stoc.
  */
 export function PricesPage() {
-  const [filter, setFilter] = useState<Filter>('active');
+  // ?lista=<id>: lista abia creată din oferta acceptată (ciornă), deschisă direct.
+  const opened = Number(useSearchParams()[0].get('lista'));
+  const [filter, setFilter] = useState<Filter>(opened > 0 ? 'draft' : 'active');
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
+  const [selected, setSelected] = useState<number | 'new' | undefined>(opened > 0 ? opened : undefined);
   const [draftSource, setDraftSource] = useState<ListDraft | undefined>();
   const lists = usePriceLists(FILTER_STATUS[filter]);
   const rows = useMemo(() => {

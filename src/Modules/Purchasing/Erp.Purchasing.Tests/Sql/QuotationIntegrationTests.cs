@@ -2,6 +2,7 @@ using ClosedXML.Excel;
 using Erp.Core.Contracts;
 using Erp.Purchasing.Application.Needs;
 using Erp.Purchasing.Application.Orders;
+using Erp.Purchasing.Application.Prices;
 using Erp.Purchasing.Application.Quotations;
 using Erp.Purchasing.Application.Requests;
 using Erp.Purchasing.Contracts;
@@ -172,6 +173,15 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
         Assert.Equal(new[] { true, true, false }, await QueryList<bool>("SELECT IsBest FROM purch.RfqAward WHERE RfqId = @rfqId ORDER BY RfqLineId", new { rfqId }));
         Assert.Equal(RfqStatus.Awarded, (await Send(new GetRfq(rfqId))).Header.Status);
         Assert.Equal(QuotationStatus.Rejected, (await Send(new GetSupplierQuotation(imported.Header.Id))).Header.Status);
+
+        // Lista de prețuri din oferta acceptată (4.5 pasul 4): ciornă în moneda ofertei, cu liniile acceptate; oferta respinsă nu dă listă.
+        Assert.Equal(QuotationErrorCodes.NotAccepted, (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new CreatePriceListFromQuotation(imported.Header.Id, Unique("LV"), "Vest")))).Code);
+        var packQuote = await Query<long>("SELECT Id FROM purch.SupplierQuotation WHERE PartnerId = @packPro AND [Status] = 5", new { packPro });
+        var list = await Send(new GetSupplierPriceList((await Send(new CreatePriceListFromQuotation(packQuote, Unique("LP"), "PackPro din ofertă"))).Id));
+        Assert.Equal((packPro, "RON", (int?)packQuote, (byte)1, Today), (list.Header.PartnerId, list.Header.CurrencyCode, list.Header.SourceQuotationId, list.Header.Status,
+            list.Header.ValidFrom));
+        Assert.Equal(new[] { (folie, 36.90m), (ett, 17.40m) }, list.Lines.OrderBy(l => l.UnitPrice == 36.90m ? 0 : 1).Select(l => (l.ItemVariantId, l.UnitPrice)));
 
         // Emailul de multumire: doar furnizorul a carui oferta a fost respinsa (Vest, in engleza); cei atribuiti si cel care a refuzat nu primesc nimic.
         Assert.Equal(["oferte@vest.test"], await QueryList<string>(

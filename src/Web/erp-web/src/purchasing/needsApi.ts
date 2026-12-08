@@ -192,6 +192,9 @@ export const needsApi = {
     unwrap(await api.POST('/api/purchasing/needs/lines/{lineId}/code', { params: { path: { lineId } }, body: { lineId, itemVariantId, purchaseUomId: null, uomFactor: null } })),
   closeRequestLine: async (requestId: number, lineId: number, reason: string) =>
     unwrap(await api.POST('/api/purchasing/requests/{id}/lines/{lineId}/close', { params: { path: { id: requestId, lineId } }, body: { reason } })),
+  priceListFromQuotation: async (quotationId: number, code: string, name: string) =>
+    unwrap(await api.POST('/api/purchasing/quotations/{id}/price-list', { params: { path: { id: quotationId } },
+      body: { quotationId, code, name, validFrom: null, validTo: null } })),
   validateNeed: async (id: number) => unwrap(await api.POST('/api/purchasing/needs/{id}/validate', { params: { path: { id } } })),
   ordersFromNeed: async (id: number) => unwrap(await api.POST('/api/purchasing/needs/{id}/orders', { params: { path: { id } } })),
   rfqsFromNeed: async (id: number) => unwrap(await api.POST('/api/purchasing/needs/{id}/rfqs', { params: { path: { id } } })),

@@ -27,4 +27,7 @@ public static class QuotationErrorCodes
     public const string DueDateInvalid = "PURCH_RFQ_DUE_DATE_INVALID";
     public const string AwardLocked = "PURCH_AWARD_LOCKED";
     public const string ResponseFileInvalid = "PURCH_RFQ_RESPONSE_INVALID";
+
+    /// <summary>Oferta nu e acceptată sau nu are linii acceptate și codificate (lista de prețuri din ofertă).</summary>
+    public const string NotAccepted = "PURCH_QUOTATION_NOT_ACCEPTED";
 }

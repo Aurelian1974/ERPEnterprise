@@ -455,6 +455,9 @@ public static class PurchasingApiRegistration
             .WithName("ImportSupplierQuotation").Produces<QuotationSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/quotations/{id:long}/extend", (long id, ExtendSupplierQuotation body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("ExtendSupplierQuotation").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/quotations/{id:long}/price-list", (long id, CreatePriceListFromQuotation body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { QuotationId = id }, ct))
+            .WithName("CreatePriceListFromQuotation").Produces<PurchasingSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
 
         // Referatele de necesitate (A2 3.1, 3.2).
         purchasing.MapGet("/requests", ([AsParameters] ListPurchaseRequests query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
