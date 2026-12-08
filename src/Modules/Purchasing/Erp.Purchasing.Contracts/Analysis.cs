@@ -16,6 +16,8 @@ public interface IPurchaseExceptionWriter
 public static class PurchaseExceptionCodes
 {
     public const string OrderPriceOverride = "ORDER_PRICE_OVERRIDE";
+    public const string OrderRevisedAfterConfirmation = "ORDER_REVISED_AFTER_CONFIRMATION";
+    public const string CustomsDutyDifferent = "CUSTOMS_DUTY_DIFFERENT";
     public const string ReceiptOverTolerance = "RECEIPT_OVER_TOLERANCE";
     public const string ReceiptDiscrepancyDecided = "RECEIPT_DISCREPANCY_DECIDED";
     public const string InvoiceDifferenceAccepted = "INVOICE_DIFFERENCE_ACCEPTED";

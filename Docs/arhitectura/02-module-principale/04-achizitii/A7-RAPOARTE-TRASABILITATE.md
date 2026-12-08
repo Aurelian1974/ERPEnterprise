@@ -613,7 +613,10 @@ Implementat ca pasul A7.1 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
      - A5: diferența de potrivire acceptată, cu valoarea ei; factura fără comandă aprobată;
      - A6: taxarea inversă păstrată cu motiv;
      - A4: deciziile pe diferențele de recepție;
-     - A1: deblocarea furnizorului (motivul e observația dată la deblocare).
+     - A1: deblocarea furnizorului (motivul e observația dată la deblocare);
+     - din 08.12.2026, A3: prețul manual sau peste prețul propus (`ORDER_PRICE_OVERRIDE`, pe linie, la aprobarea comenzii: aprobatorul ultimului nivel sau, fără aprobare cerută, cel care trimite; valoarea în lei e toată linia la prețul manual fără propunere, altfel partea de peste prețul propus) și revizia unei comenzi confirmate de furnizor (`ORDER_REVISED_AFTER_CONFIRMATION`, la trimiterea reviziei: direct, aprobată de cel care revizuiește, sau după reaprobare; valoarea e diferența în lei a reviziei). Fără confirmare cerută, trimiterea confirmă singură comanda, deci revizia ei nu e o excepție;
+     - din 08.12.2026, A4: recepția peste sursă (`RECEIPT_OVER_TOLERANCE`, la validarea NIR-ului, pe linie, în toleranța tranzacției sau peste ea cu motivul liniei; plusul e ce depășește cantitatea sursei după activarea legăturilor `RECEIVE`);
+     - din 08.12.2026, A6: taxa din DVI diferită de propunere cu peste 1 leu (`CUSTOMS_DUTY_DIFFERENT`, la validarea DVI-ului, pe linie, cu diferența în lei).
    - `ListExceptionLog` listează excepțiile pe perioadă, tip, aprobator și furnizor, cu numărul documentului, paginat.
 3. **Drumul documentului** (`GetDocumentTrace`):
    - Pornește din legăturile Nucleului (`IDocumentLinkService.GetTrailAsync`, în ambele sensuri, inclusiv legăturile inactive).
@@ -627,7 +630,7 @@ Implementat ca pasul A7.1 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
    - Achizitorul primește rapoartele, performanța, editarea evaluărilor, tabloul de bord și propunerile de termen. Contabilul de furnizori primește rapoartele și jurnalul.
    - Auditorul primește automat consultările și, explicit, valorile. Responsabilul de calitate primește performanța și editarea evaluării.
 6. **Abateri**:
-   - Excepțiile A3 (prețul peste listă, revizia după confirmare), recepția peste toleranță (A4) și taxa din DVI diferită de propunere (A6) nu sunt încă scrise.
+   - ~~Excepțiile A3 (prețul peste listă, revizia după confirmare), recepția peste toleranță (A4) și taxa din DVI diferită de propunere (A6) nu sunt încă scrise.~~ Scrise din 08.12.2026 (punctul 2).
    - Nodurile din Stocuri (mișcări, loturi) și din Finanțe (documentul de plată) nu sunt încă descompuse pe document; plata apare ca sumă pe nodul facturii.
    - Adâncimea e cea a Nucleului (10), nu 12.
 7. **Teste**: `InvoiceMatchingIntegrationTests` (A7-A6, pe drumul NIR-ului FA 9921 și pe linia de comandă; A7-A7, excepția în tranzacția deciziei și refuzul `UPDATE` / `DELETE`).

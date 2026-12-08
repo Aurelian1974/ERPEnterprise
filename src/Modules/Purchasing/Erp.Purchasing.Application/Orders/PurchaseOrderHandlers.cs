@@ -96,8 +96,8 @@ internal sealed class SavePurchaseApprovalRulesHandler(IPurchaseOrderStore store
     }
 }
 
-internal sealed class SubmitPurchaseOrderHandler(IPurchaseOrderStore store, INumberSeriesService numbers, IPurchaseOrderSender sender, ApprovalNotifier approvals, ICurrentContext context, IAuditScope audit)
-    : ICommandHandler<SubmitPurchaseOrder, PurchaseOrderSubmitted>
+internal sealed class SubmitPurchaseOrderHandler(IPurchaseOrderStore store, INumberSeriesService numbers, IPurchaseOrderSender sender, ApprovalNotifier approvals,
+    PurchaseOrderExceptions exceptions, ICurrentContext context, IAuditScope audit) : ICommandHandler<SubmitPurchaseOrder, PurchaseOrderSubmitted>
 {
     public async Task<PurchaseOrderSubmitted> Handle(SubmitPurchaseOrder request, CancellationToken cancellationToken)
     {
@@ -114,6 +114,8 @@ internal sealed class SubmitPurchaseOrderHandler(IPurchaseOrderStore store, INum
         audit.Describe("Purch.PurchaseOrder", request.Id, new { result.Number, Status = result.Status.ToString(), result.RequiredLevel });
         if (result.Status == PurchaseOrderStatus.Approved)
         {
+            // Fara aprobare ceruta, cel care trimite aproba si abaterile de pret (A7 3.5).
+            await exceptions.RecordPriceOverridesAsync(result.Id, cancellationToken).ConfigureAwait(false);
             await sender.SendIfAutomaticAsync(result.Id, cancellationToken).ConfigureAwait(false);
         }
         else if (result.Status == PurchaseOrderStatus.PendingApproval)
@@ -145,7 +147,8 @@ internal sealed class DeletePurchaseOrderHandler(IPurchaseOrderStore store, ICur
     }
 }
 
-internal sealed class DecidePurchaseApprovalHandler(IPurchaseOrderStore store, IPurchaseOrderSender sender, ApprovalNotifier approvals, ICurrentContext context, IAuditScope audit)
+internal sealed class DecidePurchaseApprovalHandler(IPurchaseOrderStore store, IPurchaseOrderSender sender, ApprovalNotifier approvals, PurchaseOrderExceptions exceptions,
+    ICurrentContext context, IAuditScope audit)
     : ICommandHandler<DecidePurchaseApproval, ApprovalDecided>
 {
     public async Task<ApprovalDecided> Handle(DecidePurchaseApproval request, CancellationToken cancellationToken)
@@ -153,13 +156,15 @@ internal sealed class DecidePurchaseApprovalHandler(IPurchaseOrderStore store, I
         var result = await store.DecideAsync(context.CompanyId, request.DocumentType, request.DocumentId, context.UserId, request.Decision, request.Comment, cancellationToken)
             .ConfigureAwait(false);
         audit.Describe("Purch.PurchaseOrder", request.DocumentId, new { Decision = request.Decision.ToString(), Status = result.Status.ToString(), result.CurrentLevel });
-        if (result.Status == PurchaseOrderStatus.Approved)
+        if (result.Status == PurchaseOrderStatus.Approved && !result.RevisionApproved)
         {
+            await exceptions.RecordPriceOverridesAsync(result.DocumentId, cancellationToken).ConfigureAwait(false);
             await sender.SendIfAutomaticAsync(result.DocumentId, cancellationToken).ConfigureAwait(false);
         }
         else if (result.RevisionApproved)
         {
-            // Revizia aprobata dupa reaprobare pleaca acum la furnizor (A3 4.6).
+            // Revizia aprobata dupa reaprobare pleaca acum la furnizor (A3 4.6); dupa confirmarea furnizorului e o exceptie aprobata (A7 3.5).
+            await exceptions.RecordRevisionAfterConfirmationAsync(result.DocumentId, cancellationToken).ConfigureAwait(false);
             await sender.SendRevisionAsync(result.DocumentId, cancellationToken).ConfigureAwait(false);
             await store.MarkRevisionSentAsync(context.CompanyId, result.DocumentId, cancellationToken).ConfigureAwait(false);
         }

@@ -251,6 +251,33 @@ public sealed class PurchaseOrderLifecycleIntegrationTests(PurchasingDatabase da
     }
 
     [Fact]
+    [Trait("Criteriu", "02.04-A7-A6")]
+    public async Task The_manual_price_approved_and_a_revision_after_the_supplier_confirmation_are_written_in_the_exception_log()
+    {
+        const string log = "SELECT ExceptionCode, DocLineId, RequestedBy, ApprovedBy, AmountRon, Reason FROM purch.ExceptionLog WHERE DocType = 'Purchasing.PurchaseOrder' AND DocId = @id ORDER BY Id";
+        var (variant, uom) = await NewVariant();
+
+        // Fără confirmare cerută: prețul manual (fără listă) e aprobat de șeful achizițiilor; revizia după trimitere nu e o excepție.
+        var plain = await SentOrder(await NewSupplier(), Line(variant, uom, 100m, 2m));
+        var plainOrder = await Get(plain);
+        var price = Assert.Single(await QueryList<(string Code, long? LineId, int RequestedBy, int ApprovedBy, decimal? AmountRon, string Reason)>(log, new { id = plain }));
+        Assert.Equal((PurchaseExceptionCodes.OrderPriceOverride, (long?)plainOrder.Lines[0].Id, Database.BuyerId, Database.ChiefBuyerId, (decimal?)200m, "Preț introdus manual"),
+            price);
+        await Send(Revision(plainOrder, "Data mutată", (l, i) => i with { Schedules = [new OrderScheduleInput(1, Today.AddDays(3), 100m)] }), Database.BuyerId);
+        Assert.Single(await QueryList<(string Code, long? LineId, int RequestedBy, int ApprovedBy, decimal? AmountRon, string Reason)>(log, new { id = plain }));
+
+        // Cu confirmarea furnizorului înregistrată, revizia trimisă direct e o excepție aprobată de cel care revizuiește, cu motivul ei.
+        var id = await SentOrder(await NewSupplier(confirmationRequired: true), Line(variant, uom, 100m, 2m));
+        var line = (await Get(id)).Lines[0];
+        await Send(new RecordOrderConfirmation(id, "CONF-9", 1, [new ConfirmLineInput(line.Id, null, null,
+            [new ConfirmScheduleInput(line.Schedules[0].Id, 100m, Today, null, null, null)])]), Database.BuyerId);
+        await Send(Revision(await Get(id), "Furnizorul cere altă dată", (l, i) => i with { Schedules = [new OrderScheduleInput(1, Today.AddDays(4), 100m)] }), Database.BuyerId);
+        var rows = await QueryList<(string Code, long? LineId, int RequestedBy, int ApprovedBy, decimal? AmountRon, string Reason)>(log, new { id });
+        Assert.Equal(2, rows.Count);
+        Assert.Equal((PurchaseExceptionCodes.OrderRevisedAfterConfirmation, (long?)null, Database.BuyerId, Database.BuyerId, (decimal?)0m, "Furnizorul cere altă dată"), rows[1]);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A3-A6")]
     public async Task A_rejected_revision_restores_the_previous_version_and_a_tolerance_lets_small_increases_through()
     {

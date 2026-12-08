@@ -301,7 +301,8 @@ internal sealed class SaveCustomsDeclarationHandler(ICustomsStore store, Customs
 }
 
 internal sealed class ValidateCustomsDeclarationHandler(ICustomsStore store, ITradeNomenclatureQuery nomenclature, INumberSeriesService numbers, IPeriodLock periods,
-    IOutbox outbox, ICurrentContext context, IDocumentLinkService links, IAuditScope audit) : ICommandHandler<ValidateCustomsDeclaration, CustomsValidated>
+    IOutbox outbox, ICurrentContext context, IDocumentLinkService links, IPurchaseExceptionWriter exceptions, IAuditScope audit)
+    : ICommandHandler<ValidateCustomsDeclaration, CustomsValidated>
 {
     public async Task<CustomsValidated> Handle(ValidateCustomsDeclaration request, CancellationToken cancellationToken)
     {
@@ -374,8 +375,8 @@ internal sealed class ValidateCustomsDeclarationHandler(ICustomsStore store, ITr
             warnings.Add($"Valoarea în vamă diferă de factură × cursul vamal cu {gap:N2}%.");
         }
 
-        warnings.AddRange(dvi.Lines.Where(l => l.ProposedDutyRon is { } p && Math.Abs(p + (l.ProposedAdditionalRon ?? 0m) - l.DutyRon - l.AdditionalDutyRon) > 1m)
-            .Select(l => $"Linia {l.ItemNo}: taxa din DVI diferă de cea propusă."));
+        var dutyDifferent = dvi.Lines.Where(l => l.ProposedDutyRon is { } p && Math.Abs(p + (l.ProposedAdditionalRon ?? 0m) - l.DutyRon - l.AdditionalDutyRon) > 1m).ToList();
+        warnings.AddRange(dutyDifferent.Select(l => $"Linia {l.ItemNo}: taxa din DVI diferă de cea propusă."));
 
         // Rata codului fara rata se salveaza din primul DVI (3.1.1 „Datele initiale”): erga omnes, sau pe tara de origine daca linia are preferinta.
         foreach (var line in dvi.Lines.Where(l => l.ProposedDutyRatePct is null))
@@ -390,6 +391,16 @@ internal sealed class ValidateCustomsDeclarationHandler(ICustomsStore store, ITr
         var rowVersion = await store.SetStatusAsync(h.Id, CustomsDeclarationStatus.Validated, number, context.UserId, h.RowVersion, cancellationToken).ConfigureAwait(false);
         // Setul complet scris activ: acopera si ciornele salvate inainte de legaturile din Nucleu.
         await CustomsLinks.SyncAsync(store, links, companyId, h.Id, h.TransactionTypeId, LinkState.Active, cancellationToken, dvi).ConfigureAwait(false);
+        // Taxa din DVI diferită de propunere (A7 3.5): o acceptă cine validează; valoarea e diferența în lei (taxa vamală plus cea suplimentară).
+        foreach (var l in dutyDifferent)
+        {
+            var proposed = (l.ProposedDutyRon ?? 0m) + (l.ProposedAdditionalRon ?? 0m);
+            var actual = l.DutyRon + l.AdditionalDutyRon;
+            await exceptions.WriteAsync(new PurchaseExceptionDto(companyId, PurchaseExceptionCodes.CustomsDutyDifferent, PurchaseDocumentTypes.ImportCustomsDeclaration, h.Id,
+                l.Id, h.PartnerId, actual - proposed, System.Text.Json.JsonSerializer.Serialize(new { l.ItemNo, l.NcCode, l.ProposedDutyRatePct, l.DutyRatePct, Proposed = proposed,
+                    Actual = actual }), context.UserId, context.UserId, $"Taxa din DVI {h.Mrn}, linia {l.ItemNo}, diferă de propunere"), cancellationToken).ConfigureAwait(false);
+        }
+
         await outbox.EnqueueAsync(new DVIValidat(h.Id, number, h.Mrn, h.DeclarationDate, h.VatPaymentMode, [.. dvi.Lines.Select(l => new CustomsEventLine(l.NcCode,
             l.OriginCountryCode, l.CustomsValueRon, l.DutyRon, l.AdditionalDutyRon, l.ExciseRon, l.VatBaseRon, l.VatRon))])
         {

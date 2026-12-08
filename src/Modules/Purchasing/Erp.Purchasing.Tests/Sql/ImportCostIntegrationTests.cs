@@ -149,6 +149,33 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
     }
 
     [Fact]
+    [Trait("Criteriu", "02.04-A7-A6")]
+    public async Task A_customs_duty_different_from_the_proposal_is_written_in_the_exception_log_at_validation()
+    {
+        await NoApproval();
+        await Rate("USD", InvoiceDate, 4.4085m);
+        var supplier = await Supplier("CN", "USD");
+        var (band, uom) = await TradeItem("39191080", 0.05m);
+        await Send(new SaveCustomsDutyRate(null, "39191080", null, null, "100", 1, 6.5m, null, new DateOnly(2026, 1, 1), null));
+        var invoice = await ValidatedInvoice(supplier, "USD", InvoiceDate, new SupplierInvoiceLineInput(null, band, uom, 24000m, 0.42m, null, null, null, null, null, null, null));
+        var generated = await Send(new GenerateCustomsDeclaration(invoice.Header.Id, "26ROCT1900I0047899", DviDate, 4.4120m, ImportVatPaymentMode.DeferralCertificate));
+        var dvi = await Send(new GetCustomsDeclaration(generated.Id));
+        var (h, line) = (dvi.Header, Assert.Single(dvi.Lines));
+
+        // Vama a stabilit 100 lei în plus față de propunerea de 6,5%: validarea avertizează și scrie excepția, cu diferența în lei.
+        await Send(new SaveCustomsDeclaration(h.Id, h.Mrn, h.DeclarationDate, "ROCT1900", null, h.DispatchCountryCode, h.OriginCountryCode, null, null, null,
+            h.CustomsExchangeRate, null, h.VatPaymentMode, null, [new CustomsLineInput(line.Id, line.NcCode, line.OriginCountryCode, null, null, null, line.NetMassKg,
+                line.SupplementaryQty, line.InvoiceValueCurrency, line.CustomsValueRon, line.DutyRatePct, line.DutyRon + 100m, null, null, 0m, 0m, line.VatRatePct, null,
+                [.. dvi.Sources.Select(s => s.InvoiceLineId)])], h.RowVersion));
+        var validated = await Send(new ValidateCustomsDeclaration(h.Id));
+        Assert.Contains(validated.Warnings, w => w.Contains("diferă de cea propusă", StringComparison.Ordinal));
+        var logged = Assert.Single(await QueryList<(string Code, long? DocLineId, decimal? AmountRon)>(
+            "SELECT ExceptionCode, DocLineId, AmountRon FROM purch.ExceptionLog WHERE DocType = 'Purchasing.ImportCustomsDeclaration' AND DocId = @Id", new { h.Id }));
+        var saved = Assert.Single((await Send(new GetCustomsDeclaration(h.Id))).Lines);   // salvarea rescrie liniile
+        Assert.Equal((PurchaseExceptionCodes.CustomsDutyDifferent, (long?)saved.Id, (decimal?)100m), logged);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A6-A1")]
     [Trait("Criteriu", "02.04-A6-A2")]
     [Trait("Criteriu", "02.04-A6-A10")]

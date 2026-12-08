@@ -354,7 +354,8 @@ internal sealed class GenerateGoodsReceiptHandler(IGoodsReceiptStore store, Good
 internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, SourceStateRefresher refresher, IDocumentLinkService links, IStockLedger ledger,
     INumberSeriesService numbers, IPurchaseSettingsProvider settingsProvider, IWarehouseLookup warehouses, IOutbox outbox, ReceiptDiscrepancyService discrepancies,
     IReceiptCommitteeStore committees, IEnumerable<IStockPolicyProvider> policies, IPeriodLock periods, ReceiptRetailService retail,
-    Import.ImportReceiptCosts importCosts, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<ValidateGoodsReceipt, GoodsReceiptValidated>
+    Import.ImportReceiptCosts importCosts, IPurchaseExceptionWriter exceptions, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    : ICommandHandler<ValidateGoodsReceipt, GoodsReceiptValidated>
 {
     private const string MovementType = "RECEIPT_PURCHASE";
 
@@ -420,6 +421,7 @@ internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, Sour
         var dest = new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.GoodsReceipt, h.Id);
         await links.ActivateAsync(dest, cancellationToken).ConfigureAwait(false);
         var sources = await store.GetSourcesAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
+        await RecordOverReceiptsAsync(detail, sources, cancellationToken).ConfigureAwait(false);
         var closedByOrder = await CloseRemaindersAsync(detail, sources, cancellationToken).ConfigureAwait(false);
         await refresher.RefreshAsync(sources.Select(s => (s.SourceDocumentType, s.SourceDocumentId)), closedByOrder, cancellationToken).ConfigureAwait(false);
 
@@ -521,6 +523,46 @@ internal sealed class ValidateGoodsReceiptHandler(IGoodsReceiptStore store, Sour
     /// Inchiderea restului liniilor sursa dupa activarea legaturilor (A4 4.6 pasul 4): explicit, pe liniile marcate (cere Purch.Order.Manage), sau automat sub
     /// UnderDeliveryAutoClosePct pe liniile de comanda. Intoarce cantitatile inchise pe comanda, pentru evenimentul de inchidere.
     /// </summary>
+    /// <summary>
+    /// Recepția peste sursă (A7 3.5, `RECEIVE`): după activarea legăturilor, ce depășește cantitatea sursei (comandă sau aviz) e o excepție aprobată de cine validează,
+    /// în toleranța tranzacției sau peste ea, cu motivul liniei. Plusul se atribuie liniilor NIR-ului în ordine, cel mult cantitatea fiecăreia.
+    /// </summary>
+    private async Task RecordOverReceiptsAsync(GoodsReceiptDetail detail, IReadOnlyList<ReceiptSourceRow> sources, CancellationToken ct)
+    {
+        if (sources.Count == 0)
+        {
+            return;
+        }
+
+        var h = detail.Header;
+        SourceLineKey Key(ReceiptSourceRow s) => new(PurchaseDocumentTypes.Module, s.SourceDocumentType, s.SourceDocumentId, s.SourceLineId, PurchaseConsumptionGroups.Receive);
+        var over = (await links.GetAvailableAsync([.. sources.Select(Key).Distinct()], ct).ConfigureAwait(false))
+            .Where(a => a.Consumed > a.Total).ToDictionary(a => a.Line, a => (a.Total, a.Consumed, Left: a.Consumed - a.Total));
+        var lines = detail.Lines.ToDictionary(l => l.Id);
+        foreach (var source in sources)
+        {
+            var key = Key(source);
+            if (!over.TryGetValue(key, out var o) || o.Left <= 0m || !lines.TryGetValue(source.DestLineId, out var line))
+            {
+                continue;
+            }
+
+            var qty = Math.Min(o.Left, line.AcceptedQtyBase);
+            if (qty <= 0m)
+            {
+                continue;
+            }
+
+            over[key] = o with { Left = o.Left - qty };
+            var details = System.Text.Json.JsonSerializer.Serialize(new { source.SourceDocumentType, source.SourceDocumentId, source.SourceLineId, SourceQty = o.Total,
+                ReceivedQty = o.Consumed, OverQty = qty, line.VariantCode });
+            await exceptions.WriteAsync(new PurchaseExceptionDto(context.CompanyId, PurchaseExceptionCodes.ReceiptOverTolerance, PurchaseDocumentTypes.GoodsReceipt, h.Id,
+                line.Id, h.PartnerId, null, details, h.CreatedBy, context.UserId,
+                string.IsNullOrWhiteSpace(line.OverToleranceReason) ? "Recepție peste comandă, în toleranța tranzacției" : line.OverToleranceReason.Trim()), ct)
+                .ConfigureAwait(false);
+        }
+    }
+
     private async Task<IReadOnlyDictionary<long, List<OrderClosedLine>>> CloseRemaindersAsync(GoodsReceiptDetail detail, IReadOnlyList<ReceiptSourceRow> sources, CancellationToken ct)
     {
         var closed = new Dictionary<long, List<OrderClosedLine>>();

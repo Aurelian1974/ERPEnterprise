@@ -150,7 +150,7 @@ Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, 
 
 | Lipsă | Detalii |
 | --- | --- |
-| Excepțiile A3 (preț peste listă, revizia după confirmare), recepția peste toleranță (A4) și taxa DVI diferită de propunere (A6) | Nu se scriu încă în jurnalul de excepții ([A7, nota A7.1](A7-RAPOARTE-TRASABILITATE.md)) |
+| ~~Excepțiile A3 (preț peste listă, revizia după confirmare), recepția peste toleranță (A4) și taxa DVI diferită de propunere (A6)~~ | Rezolvat 08.12.2026: se scriu în jurnalul de excepții, la aprobarea comenzii, la trimiterea reviziei, la validarea NIR-ului și a DVI-ului ([A7, nota A7.1](A7-RAPOARTE-TRASABILITATE.md)) |
 | Nodurile din Stocuri și Finanțe pe drumul documentului | Mișcările de stoc, loturile, retragerea și documentul de plată nu apar ca noduri; plata apare doar ca sumă pe factură |
 | Adâncimea drumului | Este 10 (limita Nucleului), nu 12; `53809` nu e folosit |
 | Loturile respinse din carantină și retragerile în nota de calitate | Evenimentele S4 (`RetragereValidata`, `LotStareSchimbata`) nu sunt consumate; `RejectedLots` și `Recalls` rămân 0 ([A7, nota A7.2](A7-RAPOARTE-TRASABILITATE.md)) |

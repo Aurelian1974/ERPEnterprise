@@ -97,6 +97,11 @@ public sealed class GoodsReceiptIntegrationTests(PurchasingDatabase database) : 
         // Legăturile sunt active, iar comanda, primită integral (plusul din linia 1 închide linia), e închisă.
         Assert.Equal(2, await Query<int>("SELECT COUNT(*) FROM core.DocumentLink WHERE DestDocumentType = 'Purchasing.GoodsReceipt' AND DestDocumentId = @Id AND State = 2", new { Id = h.Id }));
         Assert.Equal(PurchaseOrderStatus.Closed, (await Send(new GetPurchaseOrder(order.Header.Id))).Header.Status);
+        // Plusul de 12 buc peste comandă, în toleranța de 2%, e o excepție aprobată de cine validează, pe linia NIR-ului (A7 3.5).
+        var over = Assert.Single(await QueryList<(long? DocLineId, string Details, string Reason)>(
+            "SELECT DocLineId, Details, Reason FROM purch.ExceptionLog WHERE DocType = 'Purchasing.GoodsReceipt' AND DocId = @Id AND ExceptionCode = 'RECEIPT_OVER_TOLERANCE'", new { Id = h.Id }));
+        Assert.Equal(((long?)after.Lines[0].Id, "Recepție peste comandă, în toleranța tranzacției"), (over.DocLineId, over.Reason));
+        Assert.Contains("\"OverQty\":12", over.Details, StringComparison.Ordinal);
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%.ReceptieNIRValidata' AND Payload LIKE @P", new { P = $"%\"receiptId\":{h.Id},%" }));
 
         // 408: recepționat și nefacturat = valoarea mărfii plus TVA-ul, pe furnizor; fără contare concordanța arată diferența, iar după contare iese egală (A4-A6, A4-A10).

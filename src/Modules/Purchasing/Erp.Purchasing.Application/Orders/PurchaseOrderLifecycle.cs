@@ -162,7 +162,8 @@ internal sealed class CancelPurchaseOrderValidator : AbstractValidator<CancelPur
 // ---------- Serviciul de revizie ----------
 
 /// <summary>Revizia unei comenzi, comuna comenzii „Revizuieste” si pretului acceptat din confirmare (A3 4.4 si 4.6).</summary>
-public sealed class PurchaseOrderReviser(IPurchaseOrderStore store, PurchaseOrderBuilder builder, IPurchaseOrderSender sender, ICurrentContext context)
+public sealed class PurchaseOrderReviser(IPurchaseOrderStore store, PurchaseOrderBuilder builder, IPurchaseOrderSender sender, PurchaseOrderExceptions exceptions,
+    ICurrentContext context)
 {
     public async Task<PurchaseOrderRevised> ReviseAsync(RevisePurchaseOrder request, CancellationToken ct)
     {
@@ -178,6 +179,7 @@ public sealed class PurchaseOrderReviser(IPurchaseOrderStore store, PurchaseOrde
         var revised = await store.ReviseAsync(context.CompanyId, request.Id, request.Reason, build.Order, context.UserId, ct).ConfigureAwait(false);
         if (!revised.NeedsApproval)
         {
+            await exceptions.RecordRevisionAfterConfirmationAsync(request.Id, ct).ConfigureAwait(false);
             await sender.SendRevisionAsync(request.Id, ct).ConfigureAwait(false);
         }
 

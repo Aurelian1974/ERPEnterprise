@@ -62,4 +62,19 @@ public sealed class PurchaseOrderRulesTests
     [InlineData((byte)2, "  ", false)]
     public void Automatic_sending_needs_the_firm_setting_and_an_email_address(byte mode, string? recipient, bool expected) =>
         Assert.Equal(expected, PurchaseOrderRules.ShouldAutoSend(mode, recipient));
+
+    [Theory]
+    [Trait("Criteriu", "02.04-A7-A6")]
+    [InlineData(OrderPriceSource.Manual, 11, null, true, 550)]      // manual fără propunere: toată linia
+    [InlineData(OrderPriceSource.Manual, 11, 10, true, 50)]         // manual peste propunere: doar partea de peste
+    [InlineData(OrderPriceSource.PriceList, 10, 10, false, 0)]      // prețul listei nu e excepție
+    [InlineData(OrderPriceSource.Manual, 9, 10, false, 0)]          // manual sub propunere: nu e abatere
+    public void A_manual_price_or_one_over_the_proposal_is_an_exception_valued_by_the_part_over_the_proposal(OrderPriceSource source, int price, int? proposed,
+        bool expected, int share)
+    {
+        var unit = (decimal)price;
+        var proposal = proposed is { } p ? (decimal)p : (decimal?)null;
+        Assert.Equal(expected, PurchaseOrderExceptionRules.IsPriceOverride(source, unit, proposal));
+        Assert.Equal((decimal)share, PurchaseOrderExceptionRules.OverrideShare(unit * 50m, unit, proposal, source));
+    }
 }

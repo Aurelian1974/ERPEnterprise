@@ -54,6 +54,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IPurchaseCommitments, PurchaseCommitments>();
         services.AddScoped<PurchaseOrderBuilder>();
         services.AddScoped<PurchaseOrderReviser>();
+        services.AddScoped<PurchaseOrderExceptions>();
         services.AddScoped<ILinkableDocumentSource, PurchaseOrderLinkSource>();
         services.AddScoped<ITransactionUsageProbe, PurchaseOrderUsageProbe>();
         services.AddTransient<PurchaseOrderFollowUpJob>();
