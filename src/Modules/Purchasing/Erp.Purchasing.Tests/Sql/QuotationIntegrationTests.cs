@@ -115,6 +115,17 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
         var sent = await Send(new SendRfq(rfqId));
         Assert.StartsWith("CO", sent.Number, StringComparison.Ordinal);
         Assert.Equal((4, 4), (sent.SentSuppliers, sent.Emailed));
+
+        // Fiecare furnizor primește PDF-ul cererii și Excelul de răspuns (A2 3.4 „Trimiterea”); PDF-ul se poate descărca și din fișă.
+        Assert.Equal(4, await Query<int>("""
+            SELECT COUNT(*) FROM core.Attachment WHERE EntityType = 'Purchasing.RequestForQuotation' AND EntityId = @rfqId AND ContentType = 'application/pdf'
+            """, new { rfqId }));
+        Assert.Equal(4, await Query<int>("""
+            SELECT COUNT(*) FROM core.Attachment WHERE EntityType = 'Purchasing.RequestForQuotation' AND EntityId = @rfqId AND FileName LIKE N'%.xlsx'
+            """, new { rfqId }));
+        var pdf = await Send(new GetRfqPdf(rfqId, vest));
+        Assert.EndsWith(".pdf", pdf.FileName, StringComparison.Ordinal);
+        Assert.Equal("%PDF"u8.ToArray(), pdf.Content[..4]);
         var rfq = await Send(new GetRfq(rfqId));
         Assert.All(rfq.Lines, l => Assert.NotNull(l.NeedLineId));
 

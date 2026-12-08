@@ -426,6 +426,9 @@ export function RfqPage() {
                   <button type="button" className="btn small" disabled={busy}
                     onClick={() => void run(() => downloadFile(`/api/purchasing/rfqs/${String(h.id)}/response-file/${String(s.partnerId)}`), t('purch.rfq.downloaded'))}>
                     {t('purch.rfq.act.excel')}</button>
+                  <button type="button" className="btn small" disabled={busy}
+                    onClick={() => void run(() => downloadFile(`/api/purchasing/rfqs/${String(h.id)}/pdf/${String(s.partnerId)}`), t('purch.rfq.downloaded'))}>
+                    {t('purch.rfq.act.pdf')}</button>
                   {h.status === RfqStatus.sent && (s.status === 2 || s.status === 5) && (
                     <button type="button" className="btn small" disabled={busy} onClick={() => {
                       const reason = window.prompt(t('purch.rfq.declineReason'));

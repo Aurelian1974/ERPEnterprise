@@ -361,7 +361,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - [x] `Ach` A2 Editorul regulilor de aprobare (reguli noi, aprobator)
 - [x] `Ach` A2 Grupul „Necesar și oferte” în setările a1-06
 - [x] `Ach` A2 `CodePurchaseNeedLine` și `ClosePurchaseRequestLine`
-- [ ] `Ach` A2 PDF-ul cererii de ofertă pe furnizor
+- [x] `Ach` A2 PDF-ul cererii de ofertă pe furnizor
 - [ ] `Ach` A2 `CreatePriceListFromQuotation`
 - [ ] `Ach` A2 Transportul ofertei pe comanda `CF-OF`; toleranța la atribuire; instantaneul atribuirii pe fișa comenzii
 - [ ] `Ach` A2 Evenimentele consumate de A2 (`ComandaFurnizorEmisa`, `ReceptieNIRValidata`, `UtilizatorDezactivat`, `ArticolModificat`)

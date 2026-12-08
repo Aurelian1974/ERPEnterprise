@@ -57340,6 +57340,49 @@
         }
       }
     },
+    "/api/purchasing/rfqs/{id}/pdf/{partnerId}": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetRfqPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "partnerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/rfqs/{id}/comparison": {
       "post": {
         "tags": [

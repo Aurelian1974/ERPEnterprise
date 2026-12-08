@@ -136,7 +136,7 @@ Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, 
 | Evenimentul `NecesarCalculat` de la MRP | Rulările MRP se înregistrează prin `RecordMrpRun` până la modulul 02.08 ([A2, nota A2.2](A2-NECESAR-SI-OFERTE.md)) |
 | Evenimentele consumate de A2 (`ComandaFurnizorEmisa`, `ReceptieNIRValidata`, `UtilizatorDezactivat`, `ArticolModificat`) | Nu notifică solicitanții, nu mută aprobările și nu marchează variantele dezactivate ([A2 5.2](A2-NECESAR-SI-OFERTE.md)) |
 | ~~`CodePurchaseNeedLine` și `ClosePurchaseRequestLine`~~ | Rezolvat 08.12.2026: codificarea liniei necodificate merge și pe necesarul validat („Codifică” în fișa necesarului). Restul liniei de referat aprobat se închide cu motiv (`DocumentLineClosure` pe `NEED`, „Închide restul” în fișa referatului) și iese din calcul. Referatul trece în „Închis” când nu mai are rest pe nicio linie |
-| PDF-ul cererii de ofertă pe furnizor | Documentul trimis e doar Excelul de răspuns ([A2, nota A2.3](A2-NECESAR-SI-OFERTE.md)) |
+| ~~PDF-ul cererii de ofertă pe furnizor~~ | Rezolvat 08.12.2026: la trimitere fiecare furnizor primește PDF-ul (`RfqPrinter`, cu codurile lui din catalog, fără prețuri) și Excelul de răspuns, ambele ca atașamente ale cererii. PDF-ul se descarcă și din fișă (`GET /rfqs/{id}/pdf/{partnerId}`) |
 | Lista de prețuri din oferta acceptată (`CreatePriceListFromQuotation`) | Nefăcută |
 | Emailurile de mulțumire și de anulare către furnizori; notificarea achizitorului la termenul de răspuns | Nefăcute |
 | Transportul ofertei pe comanda `CF-OF` | Nu devine linie pe comandă |

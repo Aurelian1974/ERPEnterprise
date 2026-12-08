@@ -431,6 +431,12 @@ public static class PurchasingApiRegistration
                 return Results.File(file.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.FileName);
             })
             .WithName("GetRfqResponseFile").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapGet("/rfqs/{id:long}/pdf/{partnerId:int}", async (long id, int partnerId, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new GetRfqPdf(id, partnerId), ct);
+                return Results.File(file.Content, "application/pdf", file.FileName);
+            })
+            .WithName("GetRfqPdf").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapPost("/rfqs/{id:long}/comparison", (long id, GetQuotationComparison body, ISender sender, CancellationToken ct) => sender.Send(body with { RfqId = id }, ct))
             .WithName("GetQuotationComparison").Produces<QuotationComparison>().ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapPost("/rfqs/{id:long}/award", (long id, SaveRfqAward body, ISender sender, CancellationToken ct) => sender.Send(body with { RfqId = id }, ct))

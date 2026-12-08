@@ -220,6 +220,11 @@ public sealed record ExpiredRfq(long RfqId, string Number, int BuyerUserId, int 
 [RequiresPermission(PurchasingPermissions.RfqManage)]
 public sealed record GetRfqResponseFile(long RfqId, int PartnerId) : IQuery<RfqResponseFileDto>;
 
+/// <summary>PDF-ul cererii de oferta pentru un furnizor invitat (cu codurile lui din catalog), pentru previzualizare sau descarcare.</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.RfqManage)]
+public sealed record GetRfqPdf(long RfqId, int PartnerId) : IQuery<RfqResponseFileDto>;
+
 public sealed record RfqResponseFileDto(string FileName, byte[] Content);
 
 internal sealed class ListRfqsHandler(IRfqStore store, ICurrentContext context) : IQueryHandler<ListRfqs, IReadOnlyList<RfqRow>>
@@ -375,7 +380,7 @@ internal sealed class InviteRfqSupplierHandler(IRfqStore store, ICurrentContext 
     }
 }
 
-internal sealed class SendRfqHandler(IRfqStore store, ISupplierTermsStore supplierTerms, IRfqResponseFile files, IPayloadSigner signer, IAttachmentStore attachments,
+internal sealed class SendRfqHandler(IRfqStore store, ISupplierTermsStore supplierTerms, RfqSupplierDocuments documents, IAttachmentStore attachments,
     IEmailOutbox email, INumberSeriesService numbers, ICompanyDirectory companies, ICurrentContext context, TimeProvider time) : ICommandHandler<SendRfq, RfqSent>
 {
     private static readonly CultureInfo Romanian = CultureInfo.GetCultureInfo("ro-RO");
@@ -397,14 +402,18 @@ internal sealed class SendRfqHandler(IRfqStore store, ISupplierTermsStore suppli
         var emailed = 0;
         foreach (var supplier in sent)
         {
-            var lines = await store.GetResponseLinesAsync(companyId, rfq.Header.Id, supplier.PartnerId, cancellationToken).ConfigureAwait(false);
-            var token = signer.Protect(RfqRules.ResponsePurpose, RfqRules.Payload(companyId, rfq.Header.Id, supplier.PartnerId));
-            var content = files.Write(new RfqResponseSheet(number!, company.Name, supplier.PartnerName, rfq.Header.ResponseDueAt, rfq.Header.CurrencyCode, supplier.Language,
-                token, lines));
-            int attachmentId;
-            using (var stream = new MemoryStream(content, writable: false))
+            // PDF-ul cererii si Excelul de raspuns, amandoua cu codurile furnizorului din catalog (A2 3.4 „Trimiterea”).
+            var (excel, pdf) = await documents.BuildAsync(rfq, (supplier.PartnerId, supplier.PartnerName, supplier.Language), number!, cancellationToken).ConfigureAwait(false);
+            int pdfId, attachmentId;
+            using (var stream = new MemoryStream(pdf.Content, writable: false))
             {
-                attachmentId = await attachments.SaveAsync(PurchaseDocumentTypes.RequestForQuotation, rfq.Header.Id, ResponseFileName(number!, supplier.PartnerName),
+                pdfId = await attachments.SaveAsync(PurchaseDocumentTypes.RequestForQuotation, rfq.Header.Id, pdf.FileName, "application/pdf", stream, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            using (var stream = new MemoryStream(excel.Content, writable: false))
+            {
+                attachmentId = await attachments.SaveAsync(PurchaseDocumentTypes.RequestForQuotation, rfq.Header.Id, excel.FileName,
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", stream, cancellationToken).ConfigureAwait(false);
             }
 
@@ -438,18 +447,12 @@ internal sealed class SendRfqHandler(IRfqStore store, ISupplierTermsStore suppli
                     {rfq.Header.BuyerName}
                     {company.Name}
                     """;
-            await email.EnqueueAsync(new EmailRequest(recipient.Trim(), null, $"Cerere de ofertă {number} · {company.Name}", body, false, [attachmentId],
+            await email.EnqueueAsync(new EmailRequest(recipient.Trim(), null, $"Cerere de ofertă {number} · {company.Name}", body, false, [pdfId, attachmentId],
                 PurchaseDocumentTypes.RequestForQuotation, rfq.Header.Id), cancellationToken).ConfigureAwait(false);
             emailed++;
         }
 
         return new RfqSent(rfq.Header.Id, number!, sent.Count, emailed);
-    }
-
-    internal static string ResponseFileName(string number, string partner)
-    {
-        var safe = new string([.. partner.Where(c => char.IsLetterOrDigit(c) || c == ' ')]).Trim();
-        return $"{number.Replace('/', '-')} {(safe.Length > 40 ? safe[..40] : safe)}.xlsx";
     }
 }
 
@@ -507,21 +510,22 @@ internal sealed class ExpireRfqResponsesHandler(IRfqStore store, INotificationSe
     }
 }
 
-internal sealed class GetRfqResponseFileHandler(IRfqStore store, IRfqResponseFile files, IPayloadSigner signer, ICompanyDirectory companies, ICurrentContext context,
-    TimeProvider time) : IQueryHandler<GetRfqResponseFile, RfqResponseFileDto>
+internal sealed class GetRfqResponseFileHandler(IRfqStore store, RfqSupplierDocuments documents, ICurrentContext context)
+    : IQueryHandler<GetRfqResponseFile, RfqResponseFileDto>, IQueryHandler<GetRfqPdf, RfqResponseFileDto>
 {
-    public async Task<RfqResponseFileDto> Handle(GetRfqResponseFile request, CancellationToken cancellationToken)
+    public async Task<RfqResponseFileDto> Handle(GetRfqResponseFile request, CancellationToken cancellationToken) =>
+        Dto((await BuildAsync(request.RfqId, request.PartnerId, cancellationToken).ConfigureAwait(false)).Excel);
+
+    public async Task<RfqResponseFileDto> Handle(GetRfqPdf request, CancellationToken cancellationToken) =>
+        Dto((await BuildAsync(request.RfqId, request.PartnerId, cancellationToken).ConfigureAwait(false)).Pdf);
+
+    private static RfqResponseFileDto Dto(RfqSupplierFile file) => new(file.FileName, file.Content);
+
+    private async Task<(RfqSupplierFile Excel, RfqSupplierFile Pdf)> BuildAsync(long rfqId, int partnerId, CancellationToken ct)
     {
-        var companyId = context.CompanyId;
-        var rfq = await store.GetAsync(companyId, request.RfqId, cancellationToken).ConfigureAwait(false) ?? throw RfqErrors.NotFound();
-        var supplier = rfq.Suppliers.FirstOrDefault(s => s.PartnerId == request.PartnerId)
+        var rfq = await store.GetAsync(context.CompanyId, rfqId, ct).ConfigureAwait(false) ?? throw RfqErrors.NotFound();
+        var supplier = rfq.Suppliers.FirstOrDefault(s => s.PartnerId == partnerId)
             ?? throw new ErpException(ErpErrorKind.Conflict, QuotationErrorCodes.SupplierNotInvited, "Furnizorul nu e invitat la cerere.");
-        var number = rfq.Header.Number ?? $"CO-ciorna-{rfq.Header.Id}";
-        var company = await companies.GetAtAsync(companyId, OrderDays.Today(time), cancellationToken).ConfigureAwait(false);
-        var lines = await store.GetResponseLinesAsync(companyId, rfq.Header.Id, supplier.PartnerId, cancellationToken).ConfigureAwait(false);
-        var token = signer.Protect(RfqRules.ResponsePurpose, RfqRules.Payload(companyId, rfq.Header.Id, supplier.PartnerId));
-        var content = files.Write(new RfqResponseSheet(number, company.Name, supplier.PartnerName, rfq.Header.ResponseDueAt, rfq.Header.CurrencyCode, supplier.Language, token,
-            lines));
-        return new RfqResponseFileDto(SendRfqHandler.ResponseFileName(number, supplier.PartnerName), content);
+        return await documents.BuildAsync(rfq, (supplier.PartnerId, supplier.PartnerName, supplier.Language), rfq.Header.Number ?? $"CO-ciorna-{rfq.Header.Id}", ct).ConfigureAwait(false);
     }
 }

@@ -636,7 +636,7 @@ Implementat ca pasul A2.3 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
    - Necesarul se închide când toate liniile sunt consumate. Oferta și cererea se închid când toate liniile acceptate sunt comandate.
    - Linia acceptată fără variantă primește `53116`.
 7. **Abateri**:
-   - Nu se generează un PDF separat pe furnizor: documentul trimis e Excelul de răspuns.
+   - ~~Nu se generează un PDF separat pe furnizor~~: din 08.12.2026 PDF-ul cererii (limba furnizorului, codul și denumirea lui din catalog, livrarea, Incoterm-ul, mesajul) pleacă alături de Excelul de răspuns și se poate descărca din fișă (`GetRfqPdf`). Ambele se construiesc din aceleași linii (`RfqSupplierDocuments`).
    - Ratingul din scor e cel manual al furnizorului (1–5) sau 60, până la scorul de performanță A7.
    - Toleranța atribuirii e 0, fiindcă `CF-OF` interzice toleranța.
    - Transportul ofertei nu devine linie pe comandă.

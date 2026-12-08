@@ -6474,6 +6474,7 @@ export const ro = {
   'purch.rfq.act.compare': 'Compară ofertele',
   'purch.rfq.act.cancel': 'Anulează',
   'purch.rfq.act.excel': 'Excel de răspuns',
+  'purch.rfq.act.pdf': 'PDF',
   'purch.rfq.act.decline': 'A refuzat',
   'purch.rfq.act.invite': 'Invită',
   'purch.rfq.sent': 'Cererea a fost trimisă furnizorilor.',
