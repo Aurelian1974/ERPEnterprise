@@ -166,6 +166,23 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
     }
 
     [Fact]
+    [Trait("Criteriu", "02.14-I2-A1")]
+    public async Task A_company_without_a_settings_row_reads_the_default_invoicing_settings()
+    {
+        // Validarea facturii cu portul e-Factura pornit citeste setarile facturarii (PDF-ul in XML) inainte ca firma sa le fi salvat (gasit de E2E-ul I7).
+        var company = await NewCompany();
+        SalesInvoicingSettingsDto? settings = null;
+        await InTransaction(async services => settings = await services.GetRequiredService<ISalesInvoicingSettingsStore>().GetAsync(company, Ct), company);
+
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM sales.SalesSettings WHERE CompanyId = @company", new { company }));
+        Assert.NotNull(settings);
+        Assert.Equal(((byte)0, "20:00", true, true, (byte)1, false, false, (byte)5, (short)30, 5000m),
+            (settings.MassInvoicingMode, settings.MassInvoicingTime, settings.MassInvoicingAutoValidate, settings.EmailOnValidation, settings.EInvoiceSendMode,
+                settings.EInvoiceForeignPartners, settings.EInvoiceAttachPdf, settings.EInvoiceSendDeadlineDays, settings.PublicAuthorityMaxTermDays,
+                settings.CashPaymentLimitAmount));
+    }
+
+    [Fact]
     public async Task Settings_are_saved_validated_and_protected_against_concurrent_edits()
     {
         var company = await NewCompany();

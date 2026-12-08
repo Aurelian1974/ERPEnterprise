@@ -1,0 +1,44 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "POST", "urlPathPattern": "/(test|prod)/FCTEL/rest/upload(b2c)?" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/xml" },
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><header xmlns=\"mfp:anaf:dgti:spv:respUploadFisier:v1\" dateResponse=\"202612081200\" ExecutionStatus=\"0\" index_incarcare=\"5001\"/>"
+      }
+    },
+    {
+      "request": { "method": "GET", "urlPath": "/test/FCTEL/rest/stareMesaj" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/xml" },
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><header xmlns=\"mfp:anaf:dgti:efactura:stareMesajFactura:v1\" stare=\"ok\" id_descarcare=\"6001\"/>"
+      }
+    },
+    {
+      "request": { "method": "GET", "urlPath": "/test/FCTEL/rest/descarcare" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/zip" },
+        "base64Body": "UEsDBBQAAAAIAHVsiF2iVxHAjQAAAKIAAAAIAAAANTAwMS54bWwsyzsOwjAMANCrmOzh0wlZabohMQMHCKkLlhoHxUnVnatxMJa+/blhTTMsVJSz9Oa0PxogiXlkefXmcb/Ysxm8u8qSORKsaRbtTSuCOSgrSkikqB+KPHEMlbNge86o8U0p4Kojbtd2xrudtXDj1OZQcwHqCGEKsbYSoJYgmlh/X7DWu8PW/B8AAP//AwBQSwMEFAAAAAgAdWyIXY4wsiOBAAAAjgAAABIAAABzZW1uYXR1cmFfNTAwMS54bWxkzMEKwiAYAOBXEe+r1ilEHUEOgiJo2wP86K8ZU0Pd2ONH567f4ePdFmayYi4+RUHb3YESjDoZH52g09g3J9pJfsEK+oVm8C5CXTKSLcyxCBrsh0EEy4yrnqEFXZcMLGCBt8op+/4nFdjaUjlc79PtPD6ejToqvv9L5RcAAP//AwBQSwECFAAUAAAACAB1bIhdolcRwI0AAACiAAAACAAAAAAAAAAAAAAAAAAAAAAANTAwMS54bWxQSwECFAAUAAAACAB1bIhdjjCyI4EAAACOAAAAEgAAAAAAAAAAAAAAAACzAAAAc2VtbmF0dXJhXzUwMDEueG1sUEsFBgAAAAACAAIAdgAAAGQBAAAAAA=="
+      }
+    },
+    {
+      "request": { "method": "GET", "urlPath": "/test/FCTEL/rest/listaMesajePaginatieFactura" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "eroare": "Nu exista mesaje in intervalul selectat", "titlu": "Lista Mesaje" }
+      }
+    },
+    {
+      "request": { "method": "POST", "urlPathPattern": "/prod/FCTEL/rest/validare/(FACT1|FCN)" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "stare": "ok", "trace_id": "e2e" }
+      }
+    }
+  ]
+}

@@ -284,7 +284,7 @@ Rolurile livrate: Administrator (toate), Auditor (`*.View`), Contabil-șef (`Con
 
 ### 9.3 Simulatorul
 
-`build/e2e-sim/anaf` (WireMock, folosit de `build/test-e2e.ps1`) primește maparea serviciilor de mai sus pe datele de test; testele de integrare SQL folosesc un `HttpMessageHandler` de test care răspunde ca ANAF. Mediul de test ANAF (`/test/`) se folosește doar cu o aplicație OAuth reală a clientului, manual.
+`build/e2e-sim/anaf` (WireMock, folosit de `build/test-e2e.ps1`) primește maparea serviciilor de mai sus pe datele de test: `authorize` (redirect la callback cu un cod) și `token`, `upload`/`uploadb2c` (`index_incarcare`), `stareMesaj` (`ok` cu `id_descarcare`), `descarcare` (ZIP cu factura și semnătura), lista de mesaje (goală), `validare` FACT1/FCN, upload-ul și `stareMesaj` e-Transport (cu UIT). Host-ul și Worker-ul primesc adresele simulatorului prin `Integrations:Anaf` (`OAuthBaseUrl`, `ApiBaseUrl`, `PublicServicesBaseUrl`), iar E2E-ul `integrations-efactura.spec.ts` parcurge conexiunea, autorizarea, serviciul firmei și factura validată până la „Validată”; testele de integrare SQL folosesc un `HttpMessageHandler` de test care răspunde ca ANAF. Mediul de test ANAF (`/test/`) se folosește doar cu o aplicație OAuth reală a clientului, manual.
 
 ## 10. Rapoarte
 

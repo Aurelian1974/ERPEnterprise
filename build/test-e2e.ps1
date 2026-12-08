@@ -7,7 +7,8 @@
 .DESCRIPTION
     1. Porneste containerele erp-e2e-sql (SQL Server 2025 CU11, SQL_Latin1_General_CP1_CS_AS, portul 14330), erp-e2e-mail (Mailpit: SMTP 1025,
        interfata si API http://localhost:8025) si erp-e2e-anaf (simulatorul ANAF, WireMock pe http://localhost:8090, cu raspunsurile din
-       build/e2e-sim/anaf/mappings: serviciul v9 de verificare a contribuabililor raspunde pentru orice CUI cu o firma simulata).
+       build/e2e-sim/anaf/mappings: serviciul v9 de verificare a contribuabililor raspunde pentru orice CUI cu o firma simulata; OAuth-ul, e-Factura,
+       validarea publica si e-Transport raspund ca ANAF, iar Erp.Host si Erp.Worker primesc adresele lui prin Integrations:Anaf).
     2. Creeaza baza ERP_DEV_E2E (numele ERP_DEV* e cerut de datele demonstrative) cu src/Tools/Erp.DevDatabase (aceeasi sincronizare ca Erp.Host in Development), incarca datele demonstrative si
        indreapta SMTP-ul instalarii spre Mailpit si serviciul ANAF spre simulator.
     3. Construieste interfata (npm run build, in wwwroot) si solutia, apoi porneste Erp.Host (https://localhost:7190) si Erp.Worker cu baza ERP_E2E.
@@ -114,6 +115,10 @@ try {
     $env:Database__Name = $database
     $env:DevDatabase__AutoSync = 'false'
     $env:ASPNETCORE_URLS = $hostUrl
+    # Integrari ANAF (02.14, 9.3): OAuth-ul, API-ul (/test/, /prod/) si serviciile publice pe simulator.
+    $env:Integrations__Anaf__OAuthBaseUrl = "http://localhost:$anafPort/anaf-oauth2/v1/"
+    $env:Integrations__Anaf__ApiBaseUrl = "http://localhost:$anafPort/"
+    $env:Integrations__Anaf__PublicServicesBaseUrl = "http://localhost:$anafPort/"
     foreach ($target in 'Host', 'Worker') {
         $project = Join-Path $root "src/$target/Erp.$target/Erp.$target.csproj"
         $processes += Start-Process dotnet -ArgumentList "run --project `"$project`" --no-build --no-launch-profile" -WorkingDirectory (Split-Path $project) `
@@ -151,6 +156,7 @@ finally {
         Remove-Environment
     }
     foreach ($name in 'ERP_DEV_SQL_PASSWORD', 'ERP_DEV_SQL_USER', 'Database__Server', 'Database__Name', 'DevDatabase__AutoSync', 'ASPNETCORE_URLS',
+        'Integrations__Anaf__OAuthBaseUrl', 'Integrations__Anaf__ApiBaseUrl', 'Integrations__Anaf__PublicServicesBaseUrl',
         'ERP_E2E_BASE_URL', 'ERP_E2E_SQL_SERVER', 'ERP_E2E_DATABASE', 'ERP_E2E_MAILPIT_URL', 'ERP_E2E_ANAF_SIMULATOR') {
         Remove-Item "env:$name" -ErrorAction SilentlyContinue
     }

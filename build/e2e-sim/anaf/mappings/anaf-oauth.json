@@ -1,0 +1,20 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "GET", "urlPath": "/anaf-oauth2/v1/authorize" },
+      "response": {
+        "status": 302,
+        "headers": { "Location": "{{request.query.redirect_uri}}?code=E2E-CODE&state={{urlEncode request.query.state}}" },
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "request": { "method": "POST", "urlPath": "/anaf-oauth2/v1/token" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "access_token": "E2E-ACCESS", "refresh_token": "E2E-REFRESH", "expires_in": 7776000, "token_type": "Bearer" }
+      }
+    }
+  ]
+}

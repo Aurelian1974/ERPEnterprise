@@ -1,0 +1,20 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "POST", "urlPathPattern": "/test/ETRANSPORT/ws/v1/upload/ETRANSP/[0-9]+/2" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "dateResponse": "202612081200", "ExecutionStatus": 0, "index_incarcare": 7001, "UIT": "8K3L2M4N5P6Q7R12", "trace_id": "e2e" }
+      }
+    },
+    {
+      "request": { "method": "GET", "urlPathPattern": "/test/ETRANSPORT/ws/v1/stareMesaj/[0-9]+" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "stare": "ok", "dateResponse": "202612081201", "ExecutionStatus": 0, "trace_id": "e2e" }
+      }
+    }
+  ]
+}
