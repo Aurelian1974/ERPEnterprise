@@ -143,7 +143,7 @@ Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, 
 | Toleranța la atribuire | E 0 (`CF-OF` interzice toleranța) |
 | Instantaneul atribuirii pe fișa comenzii (pentru aprobator) | Se vede doar prin `GetQuotationComparison` ([A2, nota A2.3](A2-NECESAR-SI-OFERTE.md)) |
 | ~~Formularele de creare și editare în aplicația web~~ | Rezolvat 08.12.2026: referatul nou și ciorna proprie, cererea de ofertă manuală (`CO-MAN`) și oferta manuală (`OF-MAN`) au formulare (`purchasing/NeedsFormPages.tsx`); cererea și oferta se creează din formular, se modifică din fișă |
-| Editorul regulilor de aprobare | Nu adaugă reguli noi și nu schimbă aprobatorul (rol sau listă) |
+| ~~Editorul regulilor de aprobare~~ | Rezolvat 08.12.2026: adaugă reguli, schimbă nivelul, felul aprobatorului, rolul sau lista de utilizatori (din `GET /api/purchasing/approval-rules/approvers`) și blochează salvarea pe regulile pe care serverul le-ar refuza |
 | Grupul „Necesar și oferte” în setările de achiziții (a1-06) | Setările A2 sunt păstrate de formular, dar nu se editează din el |
 
 ### A7 Rapoarte și trasabilitate

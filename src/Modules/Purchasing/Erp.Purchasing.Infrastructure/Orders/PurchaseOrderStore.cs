@@ -214,6 +214,14 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
             r.MinApprovers, [.. users[r.Id]]))];
     }
 
+    public async Task<PurchaseApproverOptionsDto> ApproverOptionsAsync(int companyId, CancellationToken ct)
+    {
+        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseApprover_Options", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
+        var roles = (await sets.ReadAsync<PurchaseApproverRoleDto>().ConfigureAwait(false)).ToList();
+        var users = (await sets.ReadAsync<PurchaseApprovalRuleUserDto>().ConfigureAwait(false)).ToList();
+        return new PurchaseApproverOptionsDto(roles, users);
+    }
+
     public Task<int> SaveRulesAsync(int companyId, string documentType, IReadOnlyList<PurchaseApprovalRuleInput> rules, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(Command("purch.usp_PurchaseApprovalRule_Save", new
         {

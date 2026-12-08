@@ -5,7 +5,7 @@ import { downloadFile, fileToBase64 } from '../api/download';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
-import { t } from '../i18n';
+import { t, type TextKey } from '../i18n';
 import { PartnerPicker, WarehouseSelect } from '../inventory/LotPickers';
 import { isoToRo } from '../partners/partnerModel';
 import { moneyText, orderKeys } from './ordersApi';
@@ -13,10 +13,11 @@ import { qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import {
   NEED_ACTION_LABEL, NEED_ORIGIN_LABEL, NEED_STATUS_LABEL, QUOTE_STATUS_LABEL, REQUEST_STATUS_LABEL, RFQ_STATUS_LABEL, RFQ_SUPPLIER_LABEL, RequestStatus, RfqStatus,
-  STATUS_PILL, currentSelection, needsApi, needsKeys, pick, requestValue, useApprovalRules, useComparison, useNeed, useNeeds, useQuotation, useQuotations, useRequest,
+  STATUS_PILL, currentSelection, needsApi, needsKeys, pick, requestValue, useApprovalRules, useApproverOptions, useComparison, useNeed, useNeeds, useQuotation, useQuotations, useRequest,
   useRequests, useRfq, useRfqs,
   type AwardInput, type ApprovalRuleInput, type NeedLine,
 } from './needsApi';
+import { APPROVER_KINDS, newRule, ruleProblems } from './needsForms';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 
@@ -648,13 +649,17 @@ const DOCUMENT_TYPES = [{ code: 'PurchaseRequest', label: 'purch.rules.requests'
 export function ApprovalRulesPage() {
   const [documentType, setDocumentType] = useState<string>('PurchaseRequest');
   const rules = useApprovalRules(documentType);
+  const options = useApproverOptions();
   const { error, busy, run } = useAction();
   const [draft, setDraft] = useState<ApprovalRuleInput[] | undefined>();
   const rows: ApprovalRuleInput[] = draft ?? (rules.data ?? []).map((r) => ({
     level: r.level, thresholdRon: r.thresholdRon, basis: r.basis, costCenterId: r.costCenterId ?? null, approverKind: r.approverKind,
     approverRoleId: r.approverRoleId ?? null, minApprovers: r.minApprovers, userIds: r.users.map((u) => u.userId),
   }));
+  const problems = ruleProblems(rows);
   const update = (i: number, change: Partial<ApprovalRuleInput>) => setDraft(rows.map((r, k) => (k === i ? { ...r, ...change } : r)));
+  const userName = (id: number) => options.data?.users.find((u) => u.userId === id)?.userName
+    ?? rules.data?.flatMap((r) => r.users).find((u) => u.userId === id)?.userName ?? `#${String(id)}`;
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">{t('module.Purchasing')} › {t('menu.approvalRules')}</div>
@@ -668,22 +673,52 @@ export function ApprovalRulesPage() {
         </div>
       </div>
       {error !== undefined && <ErrorBanner message={error} />}
+      {options.isError && <LoadError message={problemText(options.error)} onRetry={() => void options.refetch()} />}
       <section className="card">
         <table className="grid">
           <thead><tr><th>{t('purch.rules.level')}</th><th className="num">{t('purch.rules.threshold')}</th><th>{t('purch.rules.kind')}</th>
             <th>{t('purch.rules.approver')}</th><th className="num">{t('purch.rules.min')}</th><th /></tr></thead>
           <tbody>
             {rows.map((r, i) => {
-              const source = rules.data?.find((x) => x.level === r.level && (x.costCenterId ?? null) === r.costCenterId);
+              const p = problems.get(i);
+              const users = r.userIds ?? [];
               return (
-                <tr key={`${String(r.level)}-${String(r.costCenterId ?? 0)}-${String(i)}`}>
-                  <td>{r.level}{r.costCenterId !== null && r.costCenterId !== undefined && <span className="muted small"> · {t('purch.rules.costCenter')}</span>}</td>
-                  <td className="num"><input type="number" className="num" min={0} step="any" aria-label={t('purch.rules.threshold')} value={r.thresholdRon}
-                    onChange={(e) => update(i, { thresholdRon: Number(e.target.value) })} /></td>
-                  <td>{t(`purch.rules.kind.${String(r.approverKind)}` as Parameters<typeof t>[0])}</td>
-                  <td>{source?.approverRoleName ?? source?.users.map((u) => u.userName).join(', ') ?? '—'}</td>
-                  <td className="num"><input type="number" className="num" min={1} aria-label={t('purch.rules.min')} value={r.minApprovers}
-                    onChange={(e) => update(i, { minApprovers: Number(e.target.value) })} /></td>
+                <tr key={`${String(i)}-${String(r.costCenterId ?? 0)}`} className={p === undefined ? '' : 'invalid'}>
+                  <td><input type="number" className="num" min={1} max={3} aria-label={t('purch.rules.level')} aria-invalid={p?.has('level') === true} value={r.level}
+                    onChange={(e) => update(i, { level: Number(e.target.value) })} />
+                    {r.costCenterId !== null && r.costCenterId !== undefined && <span className="muted small"> · {t('purch.rules.costCenter')}</span>}</td>
+                  <td className="num"><input type="number" className="num" min={0} step="any" aria-label={t('purch.rules.threshold')} aria-invalid={p?.has('threshold') === true}
+                    value={r.thresholdRon} onChange={(e) => update(i, { thresholdRon: Number(e.target.value) })} /></td>
+                  <td><select className="cell-input" aria-label={t('purch.rules.kind')} value={r.approverKind}
+                    onChange={(e) => update(i, { approverKind: Number(e.target.value), approverRoleId: null, userIds: [] })}>
+                    {APPROVER_KINDS.map((k) => <option key={k} value={k}>{t(`purch.rules.kind.${String(k)}` as TextKey)}</option>)}
+                  </select></td>
+                  <td>
+                    {r.approverKind === 1 && (
+                      <select className="cell-input" aria-label={t('purch.rules.role')} aria-invalid={p?.has('role') === true} value={r.approverRoleId ?? ''}
+                        onChange={(e) => update(i, { approverRoleId: e.target.value === '' ? null : Number(e.target.value) })}>
+                        <option value="">—</option>
+                        {(options.data?.roles ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                      </select>
+                    )}
+                    {r.approverKind === 2 && (
+                      <div className="chips">
+                        {users.map((id) => (
+                          <span key={id} className="chip">{userName(id)}{' '}
+                            <button type="button" className="icon-btn" aria-label={t('purch.rules.removeUser', { name: userName(id) })}
+                              onClick={() => update(i, { userIds: users.filter((x) => x !== id) })}>×</button></span>
+                        ))}
+                        <select className="cell-input" aria-label={t('purch.rules.addUser')} aria-invalid={p?.has('users') === true} value=""
+                          onChange={(e) => { if (e.target.value !== '') update(i, { userIds: [...users, Number(e.target.value)] }); }}>
+                          <option value="">{t('purch.rules.addUser')}</option>
+                          {(options.data?.users ?? []).filter((u) => !users.includes(u.userId)).map((u) => <option key={u.userId} value={u.userId}>{u.userName}</option>)}
+                        </select>
+                      </div>
+                    )}
+                    {r.approverKind === 3 && <span className="muted small">{t('purch.rules.costCenterHint')}</span>}
+                  </td>
+                  <td className="num"><input type="number" className="num" min={1} aria-label={t('purch.rules.min')} aria-invalid={p?.has('min') === true || p?.has('users') === true}
+                    value={r.minApprovers} onChange={(e) => update(i, { minApprovers: Number(e.target.value) })} /></td>
                   <td><button type="button" className="btn small" onClick={() => setDraft(rows.filter((_, k) => k !== i))}>{t('purch.rules.remove')}</button></td>
                 </tr>
               );
@@ -691,8 +726,10 @@ export function ApprovalRulesPage() {
             {rows.length === 0 && <tr><td colSpan={6} className="muted">{t('purch.rules.empty')}</td></tr>}
           </tbody>
         </table>
+        {problems.size > 0 && <p className="field-error" role="alert">{t('purch.rules.invalid')}</p>}
         <div className="actions">
-          <button type="button" className="btn primary" disabled={busy || draft === undefined}
+          <button type="button" className="btn" onClick={() => setDraft([...rows, newRule(rows)])}>{t('purch.rules.add')}</button>
+          <button type="button" className="btn primary" disabled={busy || draft === undefined || problems.size > 0}
             onClick={() => void run(() => needsApi.saveRules(documentType, rows), t('purch.rules.saved'), () => setDraft(undefined))}>{t('purch.rules.save')}</button>
         </div>
         <p className="muted small">{t('purch.rules.hint')}</p>

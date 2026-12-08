@@ -149,6 +149,14 @@ export function useComparison(rfqId: number | undefined, selection: readonly Awa
   });
 }
 
+/** Rolurile și utilizatorii activi ai firmei, pentru alegerea aprobatorului unei reguli (a2-06). */
+export function useApproverOptions() {
+  return useQuery({
+    queryKey: [...needsKeys.all, 'approvers'] as const,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/approval-rules/approvers', { signal })),
+  });
+}
+
 export function useApprovalRules(documentType: string) {
   return useQuery({
     queryKey: needsKeys.rules(documentType),

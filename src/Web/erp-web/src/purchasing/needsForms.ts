@@ -1,4 +1,5 @@
 import type { components } from '../api/schema';
+import type { ApprovalRuleInput } from './needsApi';
 import { parseDecimal } from './purchasingApi';
 
 type S = components['schemas'];
@@ -198,4 +199,43 @@ export function toSaveQuotation(h: QuotationHeader, lines: readonly FormLine[]):
       discountPct: optionalNumber(l.discountPct) ?? 0, leadTimeDays: int(l.leadTimeDays), isAlternative: false, notes: optional(l.notes),
     })),
   };
+}
+
+// ── Regulile de aprobare (a2-06) ─────────────────────────────────────────────
+
+export const APPROVER_KINDS = [1, 2, 3] as const;
+
+/** Regula nouă: nivelul general următor (cel mult 3), pragul ultimei reguli generale, aprobator rol, un aprobator. */
+export function newRule(rows: readonly ApprovalRuleInput[]): ApprovalRuleInput {
+  const general = rows.filter((r) => r.costCenterId === null);
+  const last = general.reduce<ApprovalRuleInput | undefined>((best, r) => (best === undefined || r.level > best.level ? r : best), undefined);
+  return {
+    level: Math.min((last?.level ?? 0) + 1, 3), thresholdRon: last?.thresholdRon ?? 0, basis: 1, costCenterId: null, approverKind: 1, approverRoleId: null,
+    minApprovers: 1, userIds: [],
+  };
+}
+
+export type RuleProblem = 'role' | 'users' | 'level' | 'threshold' | 'min';
+
+/**
+ * Ce ar refuza serverul (53106), pe rânduri: rolul lipsă, mai puțini utilizatori decât minimul, nivel în afara 1–3, prag negativ, minim sub 1; plus
+ * regulile generale cu niveluri neconsecutive de la 1 sau praguri care nu cresc (raportate pe rândul care strică ordinea).
+ */
+export function ruleProblems(rows: readonly ApprovalRuleInput[]): ReadonlyMap<number, ReadonlySet<RuleProblem>> {
+  const map = new Map<number, Set<RuleProblem>>();
+  const add = (i: number, p: RuleProblem) => map.set(i, (map.get(i) ?? new Set<RuleProblem>()).add(p));
+  rows.forEach((r, i) => {
+    if (r.approverKind === 1 && r.approverRoleId === null) add(i, 'role');
+    if (r.approverKind === 2 && (r.userIds?.length ?? 0) < r.minApprovers) add(i, 'users');
+    if (!Number.isInteger(r.level) || r.level < 1 || r.level > 3) add(i, 'level');
+    if (!Number.isFinite(r.thresholdRon) || r.thresholdRon < 0) add(i, 'threshold');
+    if (!Number.isInteger(r.minApprovers) || r.minApprovers < 1) add(i, 'min');
+  });
+  const general = rows.map((r, i) => ({ r, i })).filter((x) => x.r.costCenterId === null).sort((a, b) => a.r.level - b.r.level);
+  general.forEach((x, k) => {
+    if (x.r.level !== k + 1) add(x.i, 'level');
+    const previous = general[k - 1];
+    if (previous !== undefined && x.r.thresholdRon <= previous.r.thresholdRon) add(x.i, 'threshold');
+  });
+  return map;
 }

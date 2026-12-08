@@ -337,6 +337,14 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
             SELECT 1;
             """, new { Database.CompanyId, Principal = withSubstitute, Substitute = substitute, From = today.AddDays(-1).ToDateTime(TimeOnly.MinValue), To = today.AddDays(5).ToDateTime(TimeOnly.MinValue) });
 
+        // Editorul regulilor (a2-06) alege aprobatorii din rolurile si utilizatorii activi ai firmei; contul dezactivat nu mai apare.
+        var options = await Send(new GetPurchaseApproverOptions());
+        Assert.Contains(options.Users, u => u.UserId == withSubstitute);
+        Assert.Contains(options.Roles, r => r.Name.Length > 0);
+        await QueryList<int>("UPDATE core.[User] SET IsActive = 0 WHERE Id = @Id; SELECT 1;", new { Id = substitute });
+        Assert.DoesNotContain((await Send(new GetPurchaseApproverOptions())).Users, u => u.UserId == substitute);
+        await QueryList<int>("UPDATE core.[User] SET IsActive = 1 WHERE Id = @Id; SELECT 1;", new { Id = substitute });
+
         await Send(new SavePurchaseApprovalRules(ApprovalDocumentTypes.PurchaseOrder, [new PurchaseApprovalRuleInput(1, 0, 1, null, ApproverKind.Users, null, 1, [withSubstitute, alone])]));
         async Task<long> Pending()
         {

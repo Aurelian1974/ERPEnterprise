@@ -10133,6 +10133,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/approval-rules/approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPurchaseApproverOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/delivery-notes": {
         parameters: {
             query?: never;
@@ -27483,6 +27499,15 @@ export interface components {
             /** Format: int32 */
             userId: number;
             userName: string;
+        };
+        PurchaseApproverOptionsDto: {
+            roles: components["schemas"]["PurchaseApproverRoleDto"][];
+            users: components["schemas"]["PurchaseApprovalRuleUserDto"][];
+        };
+        PurchaseApproverRoleDto: {
+            /** Format: int32 */
+            id: number;
+            name: string;
         };
         PurchaseNeedDetail: {
             header: components["schemas"]["PurchaseNeedHeaderDto"];
@@ -78608,6 +78633,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPurchaseApproverOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseApproverOptionsDto"];
                 };
             };
             /** @description Forbidden */

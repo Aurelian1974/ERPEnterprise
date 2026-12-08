@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ro } from '../i18n/ro';
 import {
-  ITEM_KINDS, PRIORITIES, addSupplier, emptyFormLine, hasErrors, toSaveQuotation, toSaveRequest, toSaveRfq, validateQuotation, validateRequest, validateRfq,
+  APPROVER_KINDS, ITEM_KINDS, PRIORITIES, newRule, ruleProblems, addSupplier, emptyFormLine, hasErrors, toSaveQuotation, toSaveRequest, toSaveRfq, validateQuotation, validateRequest, validateRfq,
   type FormLine, type QuotationHeader,
 } from './needsForms';
+import type { ApprovalRuleInput } from './needsApi';
 
 // Achizitii A2: formularele referatului, cererii de oferta manuale (CO-MAN) si ofertei manuale (OF-MAN).
 const line = (patch: Partial<FormLine>): FormLine => ({ ...emptyFormLine(), ...patch });
@@ -74,4 +75,32 @@ it('fiecare prioritate și fel de bun are text', () => {
   const texts = ro as Record<string, string>;
   for (const p of PRIORITIES) expect(texts[`purch.form.priority.${p}`]).toBeTruthy();
   for (const k of ITEM_KINDS) expect(texts[`purch.form.itemKind.${k}`]).toBeTruthy();
+});
+
+describe('regulile de aprobare', () => {
+  const rule = (patch: Partial<ApprovalRuleInput>): ApprovalRuleInput => ({
+    level: 1, thresholdRon: 0, basis: 1, costCenterId: null, approverKind: 1, approverRoleId: 2, minApprovers: 1, userIds: [], ...patch,
+  });
+
+  it('regula nouă continuă nivelul și pragul ultimei reguli generale, fără să treacă de nivelul 3', () => {
+    expect(newRule([])).toMatchObject({ level: 1, thresholdRon: 0, approverKind: 1, approverRoleId: null, minApprovers: 1 });
+    expect(newRule([rule({}), rule({ level: 2, thresholdRon: 5000 }), rule({ level: 1, costCenterId: 4, thresholdRon: 90000 })]))
+      .toMatchObject({ level: 3, thresholdRon: 5000 });
+    expect(newRule([rule({}), rule({ level: 2 }), rule({ level: 3 })]).level).toBe(3);
+  });
+
+  it('marchează ce refuză serverul: rol lipsă, utilizatori sub minim, niveluri neconsecutive și praguri care nu cresc', () => {
+    const rows = [rule({ approverRoleId: null }), rule({ level: 3, thresholdRon: 0, approverKind: 2, approverRoleId: null, minApprovers: 2, userIds: [7] }),
+      rule({ level: 1, costCenterId: 4, approverKind: 3, approverRoleId: null })];
+    const p = ruleProblems(rows);
+    expect([...(p.get(0) ?? [])]).toEqual(['role']);
+    expect(p.get(1)).toEqual(new Set(['users', 'level', 'threshold']));
+    expect(p.has(2)).toBe(false);
+    expect(ruleProblems([rule({}), rule({ level: 2, thresholdRon: 1000, approverKind: 2, approverRoleId: null, userIds: [7] })]).size).toBe(0);
+  });
+
+  it('fiecare fel de aprobator are text', () => {
+    const texts = ro as Record<string, string>;
+    for (const k of APPROVER_KINDS) expect(texts[`purch.rules.kind.${k}`]).toBeTruthy();
+  });
 });

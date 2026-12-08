@@ -53096,6 +53096,36 @@
         }
       }
     },
+    "/api/purchasing/approval-rules/approvers": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPurchaseApproverOptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseApproverOptionsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/delivery-notes": {
       "get": {
         "tags": [
@@ -122328,6 +122358,43 @@
             "format": "int32"
           },
           "userName": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchaseApproverOptionsDto": {
+        "required": [
+          "roles",
+          "users"
+        ],
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseApproverRoleDto"
+            }
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseApprovalRuleUserDto"
+            }
+          }
+        }
+      },
+      "PurchaseApproverRoleDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
             "type": "string"
           }
         }
