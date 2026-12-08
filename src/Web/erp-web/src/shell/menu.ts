@@ -251,6 +251,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'customs', label: 'menu.customs', path: '/achizitii/dvi', section: 'purch.menu.import', module: 'Purchasing', permission: 'Purch.Customs.View' },
       { id: 'purchase-landed-costs', label: 'menu.landedCosts.purch', path: '/achizitii/repartizari', section: 'purch.menu.import', module: 'Purchasing', permission: 'Purch.LandedCost.Edit' },
       { id: 'import-shipments', label: 'menu.importShipments', path: '/achizitii/importuri', section: 'purch.menu.import', module: 'Purchasing', permission: 'Purch.ImportShipment.Manage' },
+      { id: 'customs-tariff', label: 'menu.customsTariff', path: '/achizitii/rate-vamale', section: 'purch.menu.import', module: 'Purchasing', permission: 'Purch.Customs.View' },
       { id: 'supplier-catalog', label: 'menu.supplierCatalog', path: '/achizitii/furnizori/catalog', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.SupplierTerms.View' },
       { id: 'supplier-prices', label: 'menu.supplierPrices', path: '/achizitii/furnizori/preturi', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.PriceList.View' },
     ],

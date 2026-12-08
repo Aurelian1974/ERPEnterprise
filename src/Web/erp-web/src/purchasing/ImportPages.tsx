@@ -12,6 +12,7 @@ import { moneyText } from './ordersApi';
 import { fileToBase64, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import { invoiceKeys } from './invoicesApi';
+import { CustomsEditForm, InvoiceTradeForm } from './ImportForms';
 import {
   BASIS_LABEL, CHANGE_LABEL, COMPONENT_LABEL, CUSTOMS_STATUS_LABEL, CUSTOMS_STATUS_PILL, CustomsStatus, DECISION_LABEL, REVIEW_REASON_LABEL, SHIPMENT_STATUS_LABEL,
   VAT_MODE_LABEL, batchSummary, cnText, dutyGap, importApi, importKeys, useCnCodes, useCnReview, useCustomsDeclaration, useCustomsDeclarations, useImportShipments,
@@ -86,6 +87,7 @@ export function CustomsDeclarationPage() {
   const permissions = useCurrentUser().data?.permissions ?? [];
   const { error, busy, run } = useAction();
   const [warnings, setWarnings] = useState<readonly string[]>([]);
+  const [editing, setEditing] = useState(false);
   if (detail.data === undefined) return <div className="page">{detail.isError ? <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</div>;
   const { header: h, lines } = detail.data;
   return (
@@ -113,7 +115,10 @@ export function CustomsDeclarationPage() {
           {' · '}{t(VAT_MODE_LABEL[h.vatPaymentMode] ?? 'purch.customs.vatMode.1')}
         </p>
         <div className="actions">
-          {h.status === CustomsStatus.draft && permissions.includes('Purch.Customs.Validate') && (
+          {h.status === CustomsStatus.draft && permissions.includes('Purch.Customs.Edit') && !editing && (
+            <button type="button" className="btn" onClick={() => setEditing(true)}>{t('purch.imp.customsEdit')}</button>
+          )}
+          {h.status === CustomsStatus.draft && permissions.includes('Purch.Customs.Validate') && !editing && (
             <button type="button" className="btn primary" disabled={busy}
               onClick={() => void run(() => importApi.validateCustoms(h.id), t('purch.customs.validated'), (r) => setWarnings(r.warnings))}>
               {t('purch.customs.act.validate')}</button>
@@ -124,7 +129,8 @@ export function CustomsDeclarationPage() {
           )}
         </div>
       </section>
-      <section className="card">
+      {editing && <CustomsEditForm key={h.rowVersion} detail={detail.data} onClose={() => setEditing(false)} />}
+      {!editing && <section className="card">
         <h2>{t('purch.customs.lines')}</h2>
         <table className="grid">
           <thead><tr><th>#</th><th>{t('purch.customs.cn')}</th><th>{t('purch.customs.origin')}</th><th>{t('purch.customs.preference')}</th>
@@ -145,7 +151,7 @@ export function CustomsDeclarationPage() {
             })}
           </tbody>
         </table>
-      </section>
+      </section>}
       <section className="card">
         <DocumentTrailPanel document={{ module: 'purch', documentType: 'Purchasing.ImportCustomsDeclaration', documentId: h.id }} />
       </section>
@@ -164,6 +170,7 @@ export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoi
   const [date, setDate] = useState('');
   const [rate, setRate] = useState('');
   const [mode, setMode] = useState(2);
+  const [editing, setEditing] = useState(false);
   const data = trade.data;
   if (data === undefined || data === null) return null;
   const vies = data.viesCheck;
@@ -171,7 +178,8 @@ export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoi
     <section className="card" aria-label={t('purch.trade.title')}>
       <h2>{t('purch.trade.title')}</h2>
       {error !== undefined && <ErrorBanner message={error} />}
-      <p className="small">
+      {editing && <InvoiceTradeForm invoiceId={invoiceId} trade={data} onClose={() => setEditing(false)} />}
+      {!editing && <><p className="small">
         {t('purch.trade.meta', { incoterm: data.incoterm ?? '—', place: data.incotermPlace ?? '', transport: data.transportModeCode ?? '—',
           nature: data.transactionNatureCode ?? '—', dispatch: data.dispatchCountryCode ?? '—' })}
         {data.containerOrVehicleNo !== null && data.containerOrVehicleNo !== undefined && <> · {t('purch.trade.container', { value: data.containerOrVehicleNo })}</>}
@@ -193,8 +201,11 @@ export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoi
               <td className="num">{l.netMassKg === null || l.netMassKg === undefined ? '—' : qtyText(l.netMassKg)}</td></tr>
           ))}
         </tbody>
-      </table>
+      </table></>}
       <div className="actions">
+        {draft && !editing && permissions.includes('Purch.Invoice.Edit') && (
+          <button type="button" className="btn" onClick={() => setEditing(true)}>{t('purch.imp.edit')}</button>
+        )}
         {draft && data.partnerIsEu && (
           <button type="button" className="btn" disabled={busy} onClick={() => void run(() => importApi.checkVies(invoiceId), t('purch.trade.vies.checked'))}>
             {t('purch.trade.vies.check')}</button>
@@ -330,7 +341,8 @@ export function ImportShipmentsPage() {
     <div className="page wide purchasing-page">
       <div className="crumb">{t('module.Purchasing')} › {t('menu.importShipments')}</div>
       <div className="head"><h1>{t('menu.importShipments')}</h1>
-        <label className="check"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> {t('purch.shipment.openOnly')}</label></div>
+        <label className="check"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> {t('purch.shipment.openOnly')}</label>
+        <Link className="btn primary" to="/achizitii/importuri/nou">{t('purch.imp.shipmentNewAct')}</Link></div>
       <section className="card">
         {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
         <table className="grid">
@@ -339,7 +351,7 @@ export function ImportShipmentsPage() {
           <tbody>
             {(list.data ?? []).map((s) => (
               <tr key={s.id}>
-                <td>{s.number}</td><td>{s.partnerName}</td><td>{s.incoterm ?? '—'} {s.incotermPlace ?? ''}</td><td className="mono">{s.containerOrVehicleNo ?? '—'}</td>
+                <td><Link to={`/achizitii/importuri/${String(s.id)}`}>{s.number}</Link></td><td>{s.partnerName}</td><td>{s.incoterm ?? '—'} {s.incotermPlace ?? ''}</td><td className="mono">{s.containerOrVehicleNo ?? '—'}</td>
                 <td>{s.eta === null || s.eta === undefined ? '—' : isoToRo(s.eta)}</td>
                 <td><span className="pill info">{t(SHIPMENT_STATUS_LABEL[s.status] ?? 'purch.shipment.status.1')}</span></td>
                 <td>{s.documents.map((d) => d.number ?? `#${d.documentId}`).join(', ')}</td>

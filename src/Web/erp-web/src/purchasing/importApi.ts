@@ -80,6 +80,9 @@ export const importKeys = {
   trade: (invoiceId: number) => ['purchasing', 'import', 'trade', invoiceId] as const,
   costs: (receiptId: number) => ['purchasing', 'import', 'costs', receiptId] as const,
   shipments: ['purchasing', 'import', 'shipments'] as const,
+  shipment: (id: number) => ['purchasing', 'import', 'shipments', 'detail', id] as const,
+  rates: (cn: string) => ['purchasing', 'import', 'rates', cn] as const,
+  groups: ['purchasing', 'import', 'country-groups'] as const,
   cn: (query: string, parent: string) => ['core', 'cn', query, parent] as const,
   review: ['core', 'cn', 'review'] as const,
   nomenclatures: ['core', 'trade-nomenclatures'] as const,
@@ -124,6 +127,26 @@ export function useImportShipments(openOnly: boolean) {
   });
 }
 
+export function useImportShipment(id: number | undefined) {
+  return useQuery({
+    queryKey: importKeys.shipment(id ?? 0),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/import-shipments/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+    enabled: id !== undefined,
+  });
+}
+
+export function useDutyRates(cnCode: string) {
+  return useQuery({
+    queryKey: importKeys.rates(cnCode),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/customs-duty-rates', { params: { query: cnCode === '' ? {} : { cnCode } }, signal })),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useCountryGroups() {
+  return useQuery({ queryKey: importKeys.groups, queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/customs-country-groups', { signal })) });
+}
+
 export function useCnCodes(query: string, parentKey: string) {
   return useQuery({
     queryKey: importKeys.cn(query, parentKey),
@@ -150,6 +173,21 @@ export function useNomenclatureBatch(id: number | undefined) {
 }
 
 export const importApi = {
+  async saveCustoms(body: components['schemas']['SaveCustomsDeclaration']) {
+    return unwrap(await api.PUT('/api/purchasing/customs-declarations/{id}', { params: { path: { id: body.id } }, body }));
+  },
+  async saveTrade(invoiceId: number, body: components['schemas']['InvoiceTradeSave']) {
+    return unwrap(await api.PUT('/api/purchasing/invoices/{id}/trade', { params: { path: { id: invoiceId } }, body }));
+  },
+  async saveDutyRate(body: components['schemas']['SaveCustomsDutyRate']) {
+    return unwrap(await api.POST('/api/purchasing/customs-duty-rates', { body }));
+  },
+  async saveCountryGroup(body: components['schemas']['SaveCustomsCountryGroup']) {
+    return unwrap(await api.POST('/api/purchasing/customs-country-groups', { body }));
+  },
+  async saveShipment(body: components['schemas']['SaveImportShipment']) {
+    return unwrap(await api.POST('/api/purchasing/import-shipments', { body }));
+  },
   async generateCustoms(invoiceId: number, mrn: string, declarationDate: string, customsExchangeRate: number, vatPaymentMode: number) {
     return unwrap(await api.POST('/api/purchasing/customs-declarations/generate', {
       body: { invoiceId, mrn: mrn.trim(), declarationDate, customsExchangeRate, vatPaymentMode },

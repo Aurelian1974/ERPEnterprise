@@ -105,6 +105,7 @@ import {
   SupplierPerformancePage, SupplierRankingPage,
 } from '../purchasing/ReportsPages';
 import { CnCodesPage, CustomsDeclarationPage, CustomsDeclarationsPage, ImportShipmentsPage, LandedCostPage, NomenclatureImportPage, TradeNomenclaturesPage } from '../purchasing/ImportPages';
+import { CustomsTariffPage, ImportShipmentPage } from '../purchasing/ImportForms';
 import { NewManualNotePage, NewManualReceiptPage } from '../purchasing/ManualDocPages';
 import { EditPurchaseRequestPage, NewPurchaseRequestPage, NewQuotationPage, NewRfqPage } from '../purchasing/NeedsFormPages';
 import { AgentsPage } from '../sales/AgentsPage';
@@ -288,6 +289,8 @@ export const routes = [
       { path: 'achizitii/dvi/:id', element: <CustomsDeclarationPage /> },
       { path: 'achizitii/repartizari', element: <LandedCostPage /> },
       { path: 'achizitii/importuri', element: <ImportShipmentsPage /> },
+      { path: 'achizitii/importuri/:id', element: <ImportShipmentPage /> },
+      { path: 'achizitii/rate-vamale', element: <CustomsTariffPage /> },
       { path: 'configurare/nomenclatoare/nc8', element: <CnCodesPage /> },
       { path: 'configurare/nomenclatoare/import-ins', element: <NomenclatureImportPage /> },
       { path: 'configurare/nomenclatoare/comert-exterior', element: <TradeNomenclaturesPage /> },

@@ -124,7 +124,7 @@ Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, 
 | Importul XML al nomenclatoarelor INS, altele decât NC8 | Pachetul INS nu conține fișierele XML ale celorlalte nomenclatoare; acestea se importă din XLS ([A6, nota A6.1](A6-IMPORT-COSTURI.md)) |
 | Datele de comerț exterior pe articol (`ItemTradeInfo`) | Țara de origine e propusă din fișa furnizorului ([A6, nota A6.2](A6-IMPORT-COSTURI.md)) |
 | Refacturarea taxelor comisionarului vamal (`446 = 401`, decizia 6) | Nefăcută ([A6, nota A6.3](A6-IMPORT-COSTURI.md)) |
-| Ecrane de editare | Editarea liniilor DVI, a datelor de comerț exterior pe factură, a ratelor vamale și fișa dosarului de import se fac doar prin API ([A6, nota A6.4](A6-IMPORT-COSTURI.md)) |
+| ~~Ecrane de editare~~ | Rezolvat 08.12.2026: editarea DVI-ului în ciornă (antet și linii), a datelor de comerț exterior pe factură, ecranul „Rate vamale” cu grupurile de țări și fișa dosarului de import ([A6, nota A6.4](A6-IMPORT-COSTURI.md)). Rămâne alegerea liniilor de cost din liste |
 | Legăturile DVI | Sunt ținute în `purch.ImportCustomsDeclarationSource`, nu în legăturile Nucleului; drumul documentului nu arată DVI-ul ca nod legat de factură ([A6, nota A6.3](A6-IMPORT-COSTURI.md)) |
 
 ### A2 Necesar și oferte

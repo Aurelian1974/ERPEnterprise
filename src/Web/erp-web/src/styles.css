@@ -613,6 +613,11 @@ svg.lucide {
   align-items: center;
 }
 
+/* Împinge butoanele următoare la dreapta rândului de acțiuni (formularele importului). */
+.actions .spacer {
+  flex: 1;
+}
+
 .actions.end {
   justify-content: flex-end;
   margin-top: 10px;
