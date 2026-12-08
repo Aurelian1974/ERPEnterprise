@@ -41,6 +41,13 @@ public sealed record AccountingComponent(string Component, decimal Amount, decim
     public int? ProjectId { get; init; }
     public int? SiteId { get; init; }
     public string? GlAccountOverride { get; init; }
+
+    /// <summary>Grupa de mijloace fixe a bunului (02.15 M1 3.9): conturile cheilor de imobilizare se iau din ea, inaintea rolului.</summary>
+    public int? AssetGroupId { get; init; }
+
+    /// <summary>Fisa mijlocului fix si numarul de inventar, pentru urmarirea liniei (02.15 M1 3.9); nu schimba contul.</summary>
+    public long? AssetId { get; init; }
+    public string? InventoryNumber { get; init; }
     public string? SourceLineRef { get; init; }
 }
 
@@ -109,4 +116,66 @@ public sealed record NotaContabilaRecontata(long EntryId, int OldVersion, decima
 public interface IEventAccountingPort
 {
     Task PostAsync(Guid eventId, string eventType, int companyId, AccountingPayload payload, CancellationToken ct);
+}
+
+/// <summary>
+/// Conturile grupelor de mijloace fixe ale firmei pe cheile de contare (02.15 M1 3.9), puse la dispozitie de modulul Mijloace fixe; Finantele le
+/// folosesc in lantul cheii (override → grupa → rol → implicit). Fara modulul instalat nu exista nicio implementare.
+/// </summary>
+public interface IAssetGroupAccountSource
+{
+    /// <summary>Contul fiecarei chei pe grupa: (AssetGroupId, cheie) → cod de cont; cheile fara cont pe grupa lipsesc.</summary>
+    Task<IReadOnlyDictionary<(int AssetGroupId, string Key), string>> GetAccountsAsync(int companyId, IReadOnlyCollection<int> assetGroupIds,
+        CancellationToken ct);
+}
+
+/// <summary>Cheile de cont ale mijloacelor fixe (02.15 M1 3.9), adaugate in C2.</summary>
+public static class AssetAccountKeys
+{
+    public const string FixedAsset = "FixedAsset";
+    public const string AccumulatedDepreciation = "AccumulatedDepreciation";
+    public const string DepreciationExpense = "DepreciationExpense";
+    public const string ImpairmentAllowance = "ImpairmentAllowance";
+    public const string ImpairmentExpense = "ImpairmentExpense";
+    public const string ImpairmentReversalIncome = "ImpairmentReversalIncome";
+    public const string RevaluationReserve = "RevaluationReserve";
+    public const string RealizedRevaluationSurplus = "RealizedRevaluationSurplus";
+    public const string RevaluationLoss = "RevaluationLoss";
+    public const string RevaluationGain = "RevaluationGain";
+    public const string AssetDisposalExpense = "AssetDisposalExpense";
+    public const string AssetSaleIncome = "AssetSaleIncome";
+    public const string ConstructionInProgress = "ConstructionInProgress";
+    public const string OwnProductionAssetIncome = "OwnProductionAssetIncome";
+    public const string AssetSupplierPayable = "AssetSupplierPayable";
+    public const string AssetPendingIntake = "AssetPendingIntake";
+    public const string LeaseLiability = "LeaseLiability";
+    public const string InventoryObjectInUse = "InventoryObjectInUse";
+    public const string ContributionInKind = "ContributionInKind";
+    public const string DonationReceived = "DonationReceived";
+
+    /// <summary>Cheile care se pot lua din grupa (contul ei), apoi din rol.</summary>
+    public static IReadOnlyList<string> FromGroup { get; } =
+        [FixedAsset, AccumulatedDepreciation, DepreciationExpense, ImpairmentAllowance, RevaluationReserve, ConstructionInProgress];
+
+    /// <summary>Rolul de cont al fiecarei chei (C1 3.2); FixedAsset, AccumulatedDepreciation si ImpairmentAllowance vin doar din grupa.</summary>
+    public static IReadOnlyDictionary<string, string> Roles { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [DepreciationExpense] = "DepreciationExpense",
+        [ImpairmentExpense] = "ImpairmentExpense",
+        [ImpairmentReversalIncome] = "ImpairmentReversal",
+        [RevaluationReserve] = "RevaluationReserve",
+        [RealizedRevaluationSurplus] = "RealizedRevaluationSurplus",
+        [RevaluationLoss] = "RevaluationLoss",
+        [RevaluationGain] = "RevaluationGain",
+        [AssetDisposalExpense] = "AssetDisposalExpense",
+        [AssetSaleIncome] = "AssetSaleIncome",
+        [ConstructionInProgress] = "ConstructionInProgress",
+        [OwnProductionAssetIncome] = "OwnProductionAssetIncome",
+        [AssetSupplierPayable] = "AssetSupplierPayable",
+        [AssetPendingIntake] = "AssetPendingIntake",
+        [LeaseLiability] = "LeaseLiability",
+        [InventoryObjectInUse] = "InventoryObjectInUse",
+        [ContributionInKind] = "ContributionInKind",
+        [DonationReceived] = "DonationReceived",
+    };
 }

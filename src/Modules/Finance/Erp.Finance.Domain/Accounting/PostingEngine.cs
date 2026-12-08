@@ -15,6 +15,7 @@ public enum ResolvedFrom : byte
     Role = 8,
     Default = 9,
     Warehouse = 10,
+    AssetGroup = 11,
 }
 
 /// <summary>Motivul pentru care un eveniment intra in coada „De contat” (C2 3.7).</summary>
@@ -66,6 +67,9 @@ public sealed record ResolutionContext(Func<string, byte?, string?, string?> Rol
 
     /// <summary>Contul de stoc al gestiunii (dimensiunea WAREHOUSE) si daca e prioritar (357, 354, 8033) fata de grupa articolului.</summary>
     public Func<int, WarehouseAccountDef?> WarehouseAccount { get; init; } = _ => null;
+
+    /// <summary>Contul unei chei de imobilizare pe grupa de mijloace fixe a componentei (02.15 M1 3.9).</summary>
+    public Func<AccountingComponent, string, string?> AssetGroupAccount { get; init; } = (_, _) => null;
 }
 
 /// <summary>Contul de stoc al unei gestiuni (C2 3.3): IsOverride = castiga inaintea grupei articolului, altfel vine dupa ea.</summary>
@@ -208,6 +212,12 @@ public static class PostingEngine
             return (w is not null && w.IsOverride == overrideOnly ? w.Code : null, ResolvedFrom.Warehouse);
         }
 
+        (string?, ResolvedFrom) AssetGroup(string key)
+        {
+            tried.Add("grupa de mijloace fixe");
+            return (c.AssetGroupId is null ? null : ctx.AssetGroupAccount(c, key), ResolvedFrom.AssetGroup);
+        }
+
         (string?, ResolvedFrom) Found = line.AccountKey switch
         {
             "Treasury" => (Lookup(ctx.TreasuryAccounts, c.TreasuryAccountId, tried, "contul de trezorerie"), ResolvedFrom.Treasury),
@@ -227,6 +237,10 @@ public static class PostingEngine
             "VatCollected" or "VatDeductible" or "VatPending" or "FxGain" or "FxLoss" or "IndexGain" or "IndexLoss" or "CashInTransit"
                 => First(Override(), (Role(line.AccountKey), ResolvedFrom.Role)),
             "EventAccount" => Override(),
+            // Cheile mijloacelor fixe (02.15 M1 3.9): override → grupa (cand cheia are cont pe grupa) → rol → implicit.
+            _ when AssetAccountKeys.Roles.ContainsKey(line.AccountKey) || AssetAccountKeys.FromGroup.Contains(line.AccountKey) => First(Override(),
+                AssetAccountKeys.FromGroup.Contains(line.AccountKey) ? AssetGroup(line.AccountKey) : (null, ResolvedFrom.AssetGroup),
+                AssetAccountKeys.Roles.TryGetValue(line.AccountKey, out var role) ? (Role(role), ResolvedFrom.Role) : (null, ResolvedFrom.Role)),
             _ => (null, ResolvedFrom.Default),
         };
         if (Found.Item1 is { Length: > 0 } code)

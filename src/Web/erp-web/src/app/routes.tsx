@@ -3,6 +3,9 @@ import { DefinedReportsPage, FinancialStatementsPage, GroupBalancePage } from '.
 import { ProfitTaxPage, SaftPage, TaxCalendarPage, VatJournalPage, VatReturnPage } from '../finance/DeclarationsPages';
 import { InboxPage, InvoicePage, InvoicesPage } from '../purchasing/InvoicePages';
 import { HomePage } from '../home/HomePage';
+import { AssetGroupsPage } from '../fixedAssets/AssetGroupsPage';
+import { ClassificationCatalogPage } from '../fixedAssets/ClassificationCatalogPage';
+import { DepreciationProfilesPage } from '../fixedAssets/DepreciationProfilesPage';
 import { AppShell } from '../shell/AppShell';
 import { ConfigPage } from '../config/ConfigPage';
 import { CONFIG_TABS } from '../config/configTabs';
@@ -158,6 +161,9 @@ export const routes = [
       { path: 'admin/angajati', element: <EmployeesPage /> },
       { path: 'integrari/mesaje-spv', element: <SpvMessagesPage /> },
       { path: 'integrari/validare-xml', element: <XmlValidationPage /> },
+      { path: 'mijloace-fixe/catalog', element: <ClassificationCatalogPage /> },
+      { path: 'mijloace-fixe/grupe', element: <AssetGroupsPage /> },
+      { path: 'mijloace-fixe/profiluri', element: <DepreciationProfilesPage /> },
       { path: 'nomenclatoare/parteneri', element: <PartnersPage /> },
       { path: 'finante/trezorerie/conturi', element: <TreasuryAccountsPage /> },
       { path: 'stocuri/gestiuni', element: <WarehousesPage /> },

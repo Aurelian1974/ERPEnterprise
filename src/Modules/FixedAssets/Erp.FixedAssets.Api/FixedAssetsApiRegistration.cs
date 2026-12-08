@@ -1,0 +1,69 @@
+using Erp.FixedAssets.Application.Configuration;
+using MediatR;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace Erp.FixedAssets.Api;
+
+public static class FixedAssetsApiRegistration
+{
+    /// <summary>Endpoint-urile Mijloacelor fixe (02.15, 11), subtiri (NET-03): cererea merge direct in MediatR; firma e cea curenta.</summary>
+    public static IEndpointRouteBuilder MapFixedAssetsApi(this IEndpointRouteBuilder endpoints)
+    {
+        var fa = endpoints.MapGroup("/api/fixed-assets").WithTags("FixedAssets");
+        MapConfiguration(fa);
+        return endpoints;
+    }
+
+    // Configurarea (M1 3.4–3.11; ecranele m1-02..m1-06).
+    private static void MapConfiguration(RouteGroupBuilder fa)
+    {
+        fa.MapGet("/settings", (ISender sender, CancellationToken ct) => sender.Send(new GetFixedAssetSettings(), ct))
+            .WithName("GetFixedAssetSettings").Produces<FixedAssetSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPut("/settings", (FixedAssetSettingsDto body, ISender sender, CancellationToken ct) => sender.Send(new SaveFixedAssetSettings(body), ct))
+            .WithName("SaveFixedAssetSettings").Saves<byte[]>();
+
+        fa.MapGet("/thresholds", (ISender sender, CancellationToken ct) => sender.Send(new GetAssetThresholds(), ct))
+            .WithName("GetAssetThresholds").Produces<IReadOnlyList<AssetThresholdDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/thresholds", (AddAssetThreshold body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("AddAssetThreshold").Saves<int>();
+
+        fa.MapGet("/depreciation-profiles", (ISender sender, CancellationToken ct) => sender.Send(new GetDepreciationProfiles(), ct))
+            .WithName("GetDepreciationProfiles").Produces<IReadOnlyList<DepreciationProfileDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/depreciation-profiles", (DepreciationProfileDto body, ISender sender, CancellationToken ct) =>
+            sender.Send(new SaveDepreciationProfile(body with { Id = null, RowVersion = null }), ct)).WithName("CreateDepreciationProfile").Saves<SavedItem>();
+        fa.MapPut("/depreciation-profiles/{id:int}", (int id, DepreciationProfileDto body, ISender sender, CancellationToken ct) =>
+            sender.Send(new SaveDepreciationProfile(body with { Id = id }), ct)).WithName("UpdateDepreciationProfile").Saves<SavedItem>();
+        fa.MapGet("/depreciation-profiles/{id:int}/preview", (int id, decimal value, short lifeMonths, ISender sender, CancellationToken ct) =>
+            sender.Send(new PreviewDepreciationPlan(id, value, lifeMonths), ct)).WithName("PreviewDepreciationPlan").Produces<DepreciationPreviewDto>()
+            .ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
+
+        fa.MapGet("/groups", (ISender sender, CancellationToken ct) => sender.Send(new GetAssetGroups(), ct))
+            .WithName("GetAssetGroups").Produces<IReadOnlyList<AssetGroupListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/groups/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetGroup(id), ct))
+            .WithName("GetAssetGroup").Produces<AssetGroupEditDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/groups", (AssetGroupEditDto body, ISender sender, CancellationToken ct) =>
+            sender.Send(new SaveAssetGroup(body with { Id = null, RowVersion = null }), ct)).WithName("CreateAssetGroup").Saves<SavedItem>();
+        fa.MapPut("/groups/{id:int}", (int id, AssetGroupEditDto body, ISender sender, CancellationToken ct) =>
+            sender.Send(new SaveAssetGroup(body with { Id = id }), ct)).WithName("UpdateAssetGroup").Saves<SavedItem>();
+
+        fa.MapGet("/classifications", (ISender sender, CancellationToken ct) => sender.Send(new GetAssetClassifications(), ct))
+            .WithName("GetAssetClassifications").Produces<IReadOnlyList<ClassificationNodeDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+
+        fa.MapGet("/nomenclatures", (ISender sender, CancellationToken ct) => sender.Send(new GetFixedAssetNomenclatures(), ct))
+            .WithName("GetFixedAssetNomenclatures").Produces<FixedAssetNomenclaturesDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/nomenclatures", (NomenclatureItemDto body, ISender sender, CancellationToken ct) =>
+            sender.Send(new SaveFixedAssetNomenclature(body with { Id = null, RowVersion = null }), ct)).WithName("CreateFixedAssetNomenclature")
+            .Saves<SavedItem>();
+        fa.MapPut("/nomenclatures/{id:int}", (int id, NomenclatureItemDto body, ISender sender, CancellationToken ct) =>
+            sender.Send(new SaveFixedAssetNomenclature(body with { Id = id }), ct)).WithName("UpdateFixedAssetNomenclature").Saves<SavedItem>();
+    }
+
+    private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder
+        .Produces<TResult>()
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status403Forbidden)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+}

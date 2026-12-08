@@ -21,7 +21,8 @@ preferințele de notificare, nu `INotificationService`). Nu am rulat teste și n
 | 02.04 Achiziții | A0–A7 livrate | Import și costuri (A6), editoarele din A2, restul rapoartelor A7, notificările |
 | 02.05 Stocuri | S1–S7.5 livrate | S7.6 (D406 stocuri) și S7.7 (Intrastat), amânate |
 | 02.06 WMS · 02.07 TMS · 02.08 Producție/MRP · 02.09 HR · 02.10 POS · 02.11 Construcții | Doar schiță în `MODULE_PRINCIPALE.md`; folderul are un README „de făcut” | Specificație detaliată, apoi implementare |
-| 02.12 CRM · 02.13 Raportare și BI · 02.15 Mijloace fixe | Specificație completă (27.11.2026), cod inexistent | Implementare |
+| 02.12 CRM · 02.13 Raportare și BI | Specificație completă (27.11.2026), cod inexistent | Implementare |
+| 02.15 Mijloace fixe | Specificație completă (27.11.2026); implementare în curs după [plan](15-mijloace-fixe/PLAN-MIJLOACE-FIXE.md) (M1 livrat 08.12.2026) | M2–M7 |
 | 02.14 Integrări | Specificație completă (08.12.2026, [INTEGRARI-ANAF-BNR.md](14-integrari-anaf-bnr/INTEGRARI-ANAF-BNR.md)), implementată în pașii I1–I7 din [plan](14-integrari-anaf-bnr/PLAN-INTEGRARI.md) | Confirmarea pe documentația oficială ANAF a punctelor din 9.2 și a formatului e-Transport (decizia 19); punctul de frontieră și biroul vamal din Vânzări |
 
 ## 2. Graful dependențelor dintre punctele rămase
@@ -426,7 +427,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 
 ### 12.7 Nivel D · Mijloace fixe (02.15)
 
-- [ ] M1 Configurare
+- [x] M1 Configurare ([plan](15-mijloace-fixe/PLAN-MIJLOACE-FIXE.md); M1.1–M1.5 făcute 08.12.2026: proiectele, schema `fa`, datele livrate, catalogul HG 2139/2004 din textul oficial, activarea pe firmă, calculatorul planului, pragul, API-ul de configurare, cheile de cont C2 pe grupă, ecranele m1-02…m1-06 și meniul)
 - [ ] M2 Registru și intrări
 - [ ] M3 Amortizare (contarea de către Finanțe)
 - [ ] M4 Operații pe durata vieții

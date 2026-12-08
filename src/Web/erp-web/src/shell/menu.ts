@@ -1,4 +1,4 @@
-import { Boxes, BookOpen, Calculator, CircleHelp, House, Landmark, Settings, ShoppingCart, Store, Wallet, type LucideIcon } from 'lucide-react';
+import { Boxes, BookOpen, Building2, Calculator, CircleHelp, House, Landmark, Settings, ShoppingCart, Store, Wallet, type LucideIcon } from 'lucide-react';
 import type { TextKey } from '../i18n';
 
 /** O intrare de meniu: apare numai daca modulul e activ in licenta si utilizatorul are permisiunea (UI-07). */
@@ -37,7 +37,7 @@ export const CONFIG_PERMISSIONS = [
   'Core.Company.Manage', 'Core.Property.Manage', 'Core.Role.Manage', 'Core.Audit.View', 'Core.Settings.Manage', 'Core.Import.Run',
   'Core.License.Manage', 'Core.Partner.Manage', 'Core.Item.Manage', 'Fin.Treasury.Configure', 'Fin.CashLimit.Manage', 'Fin.BankFormat.Manage',
   'Fin.OpeningBalance.Import', 'Fin.Fx.Settings', 'Inv.Settings.Manage', 'Purch.Settings.Manage', 'Sales.Settings.Manage', 'Sales.Nomenclature.Manage',
-  'Intg.Connection.View', 'Intg.Connection.Manage',
+  'Intg.Connection.View', 'Intg.Connection.Manage', 'FixedAssets.Configuration.View', 'FixedAssets.Nomenclature.Manage',
 ] as const;
 
 export const homeItem: MenuItem = { id: 'home', label: 'menu.home', path: '/', icon: House };
@@ -260,6 +260,16 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'supplier-prices', label: 'menu.supplierPrices', path: '/achizitii/furnizori/preturi', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.PriceList.View' },
     ],
   },
+  // Mijloace fixe (02.15): M1 clasificarea (catalogul HG 2139/2004, grupele, profilurile); setarile si nomenclatoarele sunt in Administrare › Configurare.
+  {
+    module: 'FixedAssets',
+    icon: Building2,
+    items: [
+      { id: 'fa-catalog', label: 'menu.faCatalog', path: '/mijloace-fixe/catalog', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },
+      { id: 'fa-groups', label: 'menu.faGroups', path: '/mijloace-fixe/grupe', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },
+      { id: 'fa-profiles', label: 'menu.faProfiles', path: '/mijloace-fixe/profiluri', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },
+    ],
+  },
   // Integrari ANAF (02.14): ecranele de urmarire (i2-01) si validarea XML (i4-01); conexiunile si setarile sunt in Administrare › Configurare.
   {
     module: 'Integrations',
@@ -301,6 +311,7 @@ const moduleAccents: Readonly<Record<string, string>> = {
   Construction: '--accent-production',
   Hr: '--accent-hr',
   Integrations: '--accent-integrations',
+  FixedAssets: '--accent-finance',
 };
 
 /** Tokenul de accent al modulului; un modul necunoscut primeste accentul Nucleului. */

@@ -4,11 +4,11 @@ Set-StrictMode -Version Latest
 # Functiile folosite de package-kit.ps1 (INSTALARE_ACTUALIZARE.md, 4 si 8.5), testate cu Pester in build/tests.
 
 # Ordinea de dependenta a modulelor (8.5); aceeasi lista va fi in Erp.Setup.Sql/ModuleOrder.cs (T7).
-$script:ModuleOrder = @('core', 'ids', 'hangfire', 'intg', 'fin', 'inv', 'sales', 'purch', 'wms', 'tms', 'mfg', 'hr', 'pos', 'cons', 'crm', 'rpt')
+$script:ModuleOrder = @('core', 'ids', 'hangfire', 'intg', 'fin', 'inv', 'sales', 'purch', 'fa', 'wms', 'tms', 'mfg', 'hr', 'pos', 'cons', 'crm', 'rpt')
 
 # src/Modules/<Modul> -> folderul din kit (= schema).
 $script:ModuleSchemas = [ordered]@{
-    Core = 'core'; Finance = 'fin'; Sales = 'sales'; Purchasing = 'purch'; Inventory = 'inv'; Integrations = 'intg'
+    Core = 'core'; Finance = 'fin'; Sales = 'sales'; Purchasing = 'purch'; Inventory = 'inv'; Integrations = 'intg'; FixedAssets = 'fa'
     Wms = 'wms'; Tms = 'tms'; Manufacturing = 'mfg'; Hr = 'hr'; Pos = 'pos'; Construction = 'cons'; Crm = 'crm'; Reporting = 'rpt'
 }
 

@@ -100,7 +100,7 @@ public static class LicenseModules
 
     public static readonly IReadOnlySet<string> Known = new HashSet<string>(StringComparer.Ordinal)
     {
-        Core, "Finance", "Sales", "Purchasing", "Inventory", "Integrations", "Wms", "Tms",
+        Core, "Finance", "Sales", "Purchasing", "Inventory", "Integrations", "FixedAssets", "Wms", "Tms",
         "Manufacturing", "Hr", "Pos", "Construction", "Crm", "Reporting",
     };
 }

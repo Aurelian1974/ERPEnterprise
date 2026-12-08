@@ -145,6 +145,7 @@ public abstract class SalesTestBase
     {
         Database = database;
         FakeStockLedger.Reset();
+        FakePartnerBalances.Reset();
     }
 
     protected SalesDatabase Database { get; }

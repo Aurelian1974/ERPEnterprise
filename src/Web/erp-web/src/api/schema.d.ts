@@ -16213,6 +16213,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFixedAssetSettings"];
+        put: operations["SaveFixedAssetSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetThresholds"];
+        put?: never;
+        post: operations["AddAssetThreshold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/depreciation-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDepreciationProfiles"];
+        put?: never;
+        post: operations["CreateDepreciationProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/depreciation-profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateDepreciationProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/depreciation-profiles/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PreviewDepreciationPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetGroups"];
+        put?: never;
+        post: operations["CreateAssetGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetGroup"];
+        put: operations["UpdateAssetGroup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/classifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetClassifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/nomenclatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFixedAssetNomenclatures"];
+        put?: never;
+        post: operations["CreateFixedAssetNomenclature"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/nomenclatures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateFixedAssetNomenclature"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -16379,6 +16539,13 @@ export interface components {
             partnerName: null | string;
             totalRon: string;
             documents: components["schemas"]["ActualDocumentDto"][];
+        };
+        AddAssetThreshold: {
+            /** Format: date */
+            validFrom: string;
+            /** Format: double */
+            amount: number;
+            legalReference: string;
         };
         AddressTypeDto: {
             /** Format: int32 */
@@ -16955,6 +17122,76 @@ export interface components {
             note: null | string;
             /** Format: byte */
             rowVersion: string;
+        };
+        AssetGroupBookDto: {
+            bookCode: string;
+            /** Format: int32 */
+            depreciationProfileId: number;
+            /** Format: int16 */
+            defaultLifeMonths: null | number;
+            /** Format: uint8 */
+            startConvention: null | number;
+            allowedProfileIds: number[];
+        };
+        AssetGroupEditDto: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            nature: number;
+            /** Format: int32 */
+            defaultClassificationId: null | number;
+            assetAccountCode: string;
+            depreciationAccountCode: null | string;
+            depreciationExpenseAccountCode: null | string;
+            impairmentAccountCode: null | string;
+            revaluationReserveAccountCode: null | string;
+            revaluationAffectsTax: boolean;
+            /** Format: double */
+            nonDeductibleShare: null | number;
+            /** Format: double */
+            fiscalDepreciationCap: null | number;
+            /** Format: double */
+            minCapitalizationAmount: null | number;
+            allowBelowThreshold: boolean;
+            /** Format: uint8 */
+            componentPolicy: number;
+            trackSerialNumber: boolean;
+            requireResponsible: boolean;
+            requireLocation: boolean;
+            /** Format: int32 */
+            labelFormatId: null | number;
+            /** Format: int32 */
+            inventoryNumberSeriesId: null | number;
+            isActive: boolean;
+            books: components["schemas"]["AssetGroupBookDto"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        AssetGroupListItemDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            nature: number;
+            assetAccountCode: string;
+            depreciationAccountCode: null | string;
+            classificationCode: null | string;
+            taxProfileCode: null | string;
+            /** Format: int16 */
+            taxLifeMonths: null | number;
+            isActive: boolean;
+        };
+        AssetThresholdDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: double */
+            amount: number;
+            legalReference: string;
         };
         AssignPriceList: {
             /** Format: int32 */
@@ -18411,6 +18648,25 @@ export interface components {
             /** Format: uint8 */
             parentKind: null | number;
             postalCode: null | string;
+        };
+        ClassificationNodeDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            /** Format: int32 */
+            parentId: null | number;
+            /** Format: uint8 */
+            level: number;
+            name: string;
+            /** Format: double */
+            minLifeYears: null | number;
+            /** Format: double */
+            maxLifeYears: null | number;
+            /** Format: uint8 */
+            fiscalCategory: number;
+            isSelectable: boolean;
+            /** Format: date */
+            validTo: null | string;
         };
         CloseBillingPlan: {
             /** Format: int64 */
@@ -21159,6 +21415,53 @@ export interface components {
             warehouseId: number;
             warehouseCode: string;
         };
+        DepreciationPreviewDto: {
+            yearTotals: number[];
+            months: components["schemas"]["DepreciationPreviewMonthDto"][];
+            /** Format: int32 */
+            switchMonth: null | number;
+        };
+        DepreciationPreviewMonthDto: {
+            /** Format: int32 */
+            monthNo: number;
+            /** Format: int32 */
+            operatingYear: number;
+            /** Format: double */
+            openingNet: number;
+            /** Format: double */
+            amount: number;
+            /** Format: double */
+            closingNet: number;
+            /** Format: uint8 */
+            phase: number;
+        };
+        DepreciationProfileDto: {
+            /** Format: int32 */
+            id: null | number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            method: number;
+            degressiveCoefficients: null | string;
+            /** Format: double */
+            acceleratedFirstYearPct: null | number;
+            switchToLinear: boolean;
+            /** Format: uint8 */
+            startConvention: number;
+            /** Format: uint8 */
+            stopConvention: number;
+            /** Format: uint8 */
+            roundingMode: number;
+            unitsBasis: null | string;
+            /** Format: uint8 */
+            allowedBooks: number;
+            /** Format: int16 */
+            defaultLifeMonths: null | number;
+            isSystem: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         DepreciationProposalDto: {
             /** Format: int32 */
             id: number;
@@ -22381,6 +22684,42 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             periods: components["schemas"]["AccountingPeriodDto"][];
+        };
+        FixedAssetNomenclaturesDto: {
+            items: components["schemas"]["NomenclatureItemDto"][];
+            labelFormats: components["schemas"]["LabelFormatDto"][];
+            inventoryNumberSeries: components["schemas"]["InventoryNumberSeriesDto"][];
+        };
+        FixedAssetSettingsDto: {
+            ifrsBookEnabled: boolean;
+            /** Format: uint8 */
+            intakeFromInvoiceMode: number;
+            autoCommissionOnIntake: boolean;
+            /** Format: uint8 */
+            depreciationRunDay: number;
+            depreciationByCostCenter: boolean;
+            /** Format: uint8 */
+            depreciationPostingDetail: number;
+            conservationSuspendsBook: boolean;
+            conservationSuspendsTax: boolean;
+            /** Format: uint8 */
+            revaluationMethod: number;
+            /** Format: uint8 */
+            revaluationSurplusTransfer: number;
+            /** Format: uint8 */
+            belowThresholdPolicy: number;
+            /** Format: uint8 */
+            inUseTracking: number;
+            autoInUseFromStockIssue: boolean;
+            inUseIndividualNumbers: boolean;
+            requireApprovalKinds: string;
+            /** Format: uint8 */
+            componentDefault: number;
+            countRequiresScan: boolean;
+            /** Format: date */
+            ifrsEnabledAt: null | string;
+            /** Format: byte */
+            rowVersion: string;
         };
         ForecastSettingsDto: {
             /** Format: uint8 */
@@ -23787,6 +24126,19 @@ export interface components {
             foreignWarehouseCode: null | string;
             unitCost: null | string;
         };
+        InventoryNumberSeriesDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: uint8 */
+            kind: number;
+            prefix: string;
+            /** Format: int64 */
+            nextNumber: number;
+            /** Format: uint8 */
+            padding: number;
+            isDefault: boolean;
+            isActive: boolean;
+        };
         InventoryRegisterDto: {
             /** Format: int32 */
             id: number;
@@ -24693,6 +25045,22 @@ export interface components {
             /** Format: int64 */
             invoiceId: number;
             reason: string;
+        };
+        LabelFormatDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            symbology: string;
+            /** Format: double */
+            widthMm: number;
+            /** Format: double */
+            heightMm: number;
+            fields: string;
+            /** Format: uint8 */
+            material: number;
+            isSystem: boolean;
+            isActive: boolean;
         };
         LandedCostAllocationDto: {
             /** Format: int64 */
@@ -25711,6 +26079,21 @@ export interface components {
             decisionReason: null | string;
             /** Format: int32 */
             usageCount: number;
+        };
+        NomenclatureItemDto: {
+            /** Format: int32 */
+            id: null | number;
+            kind: string;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            reasonKind: null | number;
+            intakeBehavior: null | string;
+            flag: boolean;
+            isSystem: boolean;
+            isActive: boolean;
+            /** Format: byte */
+            rowVersion: null | string;
         };
         NotificationItemDto: {
             /** Format: int64 */
@@ -33271,6 +33654,12 @@ export interface components {
             roleIds: null | number[];
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SavedItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         SaveEInvoiceScopeRule: {
             /** Format: int32 */
@@ -101038,6 +101427,740 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFixedAssetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAssetSettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveFixedAssetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixedAssetSettingsDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetThresholds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetThresholdDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddAssetThreshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddAssetThreshold"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDepreciationProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationProfileDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateDepreciationProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepreciationProfileDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateDepreciationProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepreciationProfileDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewDepreciationPlan: {
+        parameters: {
+            query: {
+                value: number;
+                lifeMonths: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationPreviewDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetGroupListItemDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateAssetGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetGroupEditDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetGroupEditDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateAssetGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetGroupEditDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetClassifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassificationNodeDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFixedAssetNomenclatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAssetNomenclaturesDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateFixedAssetNomenclature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NomenclatureItemDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateFixedAssetNomenclature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NomenclatureItemDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

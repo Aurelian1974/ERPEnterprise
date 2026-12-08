@@ -30,6 +30,9 @@ public sealed record ResolutionData(IReadOnlyList<RoleRow> Roles, IReadOnlyDicti
     /// <summary>Conturile de stoc ale firmei pe gestiuni.</summary>
     public IReadOnlyDictionary<int, WarehouseAccountDef> WarehouseAccounts { get; init; } = new Dictionary<int, WarehouseAccountDef>();
 
+    /// <summary>Conturile grupelor de mijloace fixe ale notei, dupa (grupa, cheie) (02.15 M1 3.9), de la modulul Mijloace fixe.</summary>
+    public IReadOnlyDictionary<(int AssetGroupId, string Key), string> AssetGroupAccounts { get; init; } = new Dictionary<(int, string), string>();
+
     /// <summary>Contul cheii pe grupa componentei (data de document, altfel aflata din articol sau varianta), urcand pe arborele grupelor.</summary>
     public string? GroupAccount(AccountingComponent component, string key)
     {
@@ -65,6 +68,7 @@ public sealed record ResolutionData(IReadOnlyList<RoleRow> Roles, IReadOnlyDicti
     {
         ItemGroupAccount = GroupAccount,
         WarehouseAccount = id => WarehouseAccounts.TryGetValue(id, out var w) ? w : null,
+        AssetGroupAccount = (component, key) => component.AssetGroupId is { } g && AssetGroupAccounts.TryGetValue((g, key), out var a) ? a : null,
     };
 }
 
@@ -148,7 +152,7 @@ public interface IPostingStore
 /// apoi nota validata (cu NotaContabilaValidata) sau coada „De contat” cu motivul. Evenimentul nu se pierde si nu blocheaza inbox-ul: doar
 /// erorile neasteptate (baza de date cazuta) arunca, iar procesatorul outbox-ului reincearca.
 /// </summary>
-public sealed class PostingService(IPostingStore store, IOutbox outbox)
+public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumerable<IAssetGroupAccountSource>? assetGroupSources = null)
 {
     public const string ReversalStyleSetting = "Fin.Posting.ReversalStyle";
     public const string MaxRoundingSetting = "Fin.Posting.MaxRoundingDiff";
@@ -315,6 +319,12 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox)
         var items = payload.Components.Where(c => c.ItemGroupId is null).Select(c => c.ItemId).OfType<int>().Distinct().ToList();
         var variants = payload.Components.Where(c => c.ItemGroupId is null && c.ItemId is null).Select(c => c.ItemVariantId).OfType<int>().Distinct().ToList();
         var data = await store.LoadContextAsync(companyId, payload.AccountingDate, partners, items, variants, ct).ConfigureAwait(false);
+        var assetGroups = payload.Components.Select(c => c.AssetGroupId).OfType<int>().Distinct().ToList();
+        if (assetGroups.Count > 0 && assetGroupSources?.FirstOrDefault() is { } source)
+        {
+            data = data with { AssetGroupAccounts = await source.GetAccountsAsync(companyId, assetGroups, ct).ConfigureAwait(false) };
+        }
+
         var maxDiff = Money.ParseOptional(await store.SettingAsync(companyId, MaxRoundingSetting, ct).ConfigureAwait(false)) ?? 0.05m;
         var result = PostingEngine.Build(model, payload, data.ToContext(maxDiff));
         if (result.Succeeded && int.TryParse(await store.SettingAsync(companyId, DefaultCostCenterSetting, ct).ConfigureAwait(false), out var costCenter) && costCenter > 0)

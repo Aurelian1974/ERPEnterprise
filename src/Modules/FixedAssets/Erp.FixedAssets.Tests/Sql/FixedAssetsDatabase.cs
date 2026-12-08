@@ -1,0 +1,144 @@
+using Dapper;
+using Erp.Core.Application;
+using Erp.Core.Contracts;
+using Erp.Core.Infrastructure;
+using Erp.Core.Infrastructure.Licensing;
+using Erp.FixedAssets.Application;
+using Erp.FixedAssets.Infrastructure;
+using MediatR;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.FixedAssets.Tests.Sql;
+
+/// <summary>Containerul SQL comun (Erp.Testing.Sql), ca fixture de colectie al acestui assembly.</summary>
+public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
+{
+    public ValueTask InitializeAsync() => new(StartAsync());
+
+    public ValueTask DisposeAsync() => StopAsync();
+}
+
+[CollectionDefinition(Name)]
+public sealed class SqlServerCollection : ICollectionFixture<SqlServerFixture>
+{
+    public const string Name = "FixedAssetsSqlServer";
+}
+
+/// <summary>
+/// Baza ERP_IT_FA_*, creata ca la client (bootstrap, migratiile, programabilitatea si seed-ul tuturor modulelor), cu doua firme si administratorul
+/// Sorina Munteanu (rolul ADMIN in prima firma). Firmele se creeaza dupa seed, deci modulul se activeaza pe ele ca la FirmaModificata.
+/// </summary>
+public sealed class FixedAssetsDatabase(SqlServerFixture sql) : IAsyncLifetime
+{
+    public string ConnectionString { get; private set; } = string.Empty;
+
+    public int AdminId { get; private set; }
+
+    public int CompanyId { get; private set; }
+
+    public int OtherCompanyId { get; private set; }
+
+    private string databaseName = string.Empty;
+
+    public async ValueTask InitializeAsync()
+    {
+        databaseName = "ERP_IT_FA_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        ConnectionString = await sql.CreateErpDatabaseAsync(databaseName, CancellationToken.None);
+        await using var connection = new SqlConnection(ConnectionString);
+        CompanyId = await NewCompany(connection, "EXDIST", "Exemplu Distribuție SRL", "18547290");
+        OtherCompanyId = await NewCompany(connection, "EXPROD", "Exemplu Producție SRL", "14399840");
+        AdminId = await connection.ExecuteScalarAsync<int>("""
+            INSERT INTO core.Employee (CompanyId, EmployeeNo, FirstName, LastName, IsActive, CreatedBy)
+            VALUES (@CompanyId, N'sorina.munteanu', N'Sorina', N'Munteanu', 1, 1);
+            DECLARE @EmployeeId int = SCOPE_IDENTITY();
+            INSERT INTO core.[User] (SubjectId, UserName, DisplayName, IsActive, IsSystem, IsEmployee, EmployeeId, CreatedBy)
+            VALUES (NEWID(), N'sorina.munteanu', N'Sorina Munteanu', 1, 0, 1, @EmployeeId, 1);
+            DECLARE @UserId int = CAST(SCOPE_IDENTITY() AS int);
+            INSERT INTO core.UserRoleAssignment (UserId, RoleId, CompanyId, CreatedBy)
+            SELECT @UserId, Id, @CompanyId, 1 FROM core.Role WHERE Code = N'ADMIN';
+            SELECT @UserId;
+            """, new { CompanyId });
+        foreach (var company in new[] { CompanyId, OtherCompanyId })
+        {
+            await connection.ExecuteAsync("fa.usp_FixedAssetCompany_Ensure", new { CompanyId = company, UserId = 1 },
+                commandType: System.Data.CommandType.StoredProcedure);
+        }
+    }
+
+    public ValueTask DisposeAsync() => databaseName.Length == 0 ? ValueTask.CompletedTask : new(sql.DropTestDatabaseAsync(databaseName));
+
+    private static Task<int> NewCompany(SqlConnection connection, string code, string name, string fiscalCode) =>
+        connection.ExecuteScalarAsync<int>("""
+            INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
+                DefaultPrecisionPolicyId, IncludeInConsolidation, IsActive, CreatedBy)
+            SELECT @Code, @Name, @FiscalCode, 1, 0, N'J40/1234/2015', N'Str. Exemplu 1', N'București', N'B', 'RO', Id, 1, 1, 1
+            FROM core.PrecisionPolicy WHERE Code = N'STANDARD';
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = code, Name = name, FiscalCode = fiscalCode });
+}
+
+/// <summary>Trimiterea cererilor prin pipeline-ul comun (licenta, permisiuni, validare, tranzactie, audit), ca in Erp.Host.</summary>
+public abstract class FixedAssetsTestBase(FixedAssetsDatabase database)
+{
+    protected FixedAssetsDatabase Database { get; } = database;
+
+    protected static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    protected HashSet<string> Permissions { get; } = new(StringComparer.Ordinal)
+    {
+        FixedAssetsPermissions.ConfigurationView, FixedAssetsPermissions.ConfigurationManage, FixedAssetsPermissions.ClassificationManage,
+        FixedAssetsPermissions.NomenclatureManage, FixedAssetsPermissions.UsefulLifeOutOfRange, FixedAssetsPermissions.BookIfrs,
+    };
+
+    protected async Task<T> Send<T>(IRequest<T> request, int? userId = null, int? companyId = null)
+    {
+        await using var provider = Services(userId, companyId);
+        using var scope = provider.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ISender>().Send(request, Ct);
+    }
+
+    protected async Task InTransaction(Func<IServiceProvider, Task> work, int? companyId = null)
+    {
+        await using var provider = Services(null, companyId);
+        await using var scope = provider.CreateAsyncScope();
+        var unit = scope.ServiceProvider.GetRequiredService<Erp.Core.Application.Abstractions.IUnitOfWork>();
+        await unit.BeginAsync(Ct);
+        await work(scope.ServiceProvider);
+        await unit.CommitAsync(Ct);
+    }
+
+    protected async Task<T> Query<T>(string sql, object? parameters = null)
+    {
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        return await connection.QuerySingleAsync<T>(sql, parameters);
+    }
+
+    protected async Task<IReadOnlyList<T>> QueryList<T>(string sql, object? parameters = null)
+    {
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        return [.. await connection.QueryAsync<T>(sql, parameters)];
+    }
+
+    protected async Task Execute(string sql, object? parameters = null)
+    {
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        await connection.ExecuteAsync(sql, parameters);
+    }
+
+    protected virtual ServiceProvider Services(int? userId, int? companyId)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddErpMediator(FixedAssetsApplication.Assembly);
+        services.AddCoreInfrastructure(Database.ConnectionString, new LicenseOptions(Development: true));
+        services.AddFixedAssetsInfrastructure();
+        Erp.Finance.Infrastructure.FinanceInfrastructureRegistration.AddFinanceInfrastructure(services, Database.ConnectionString);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ILicenseInfo>(new FakeLicense());
+        var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };
+        context.Permissions.UnionWith(Permissions);
+        services.AddSingleton<ICurrentContext>(context);
+        return services.BuildServiceProvider();
+    }
+}

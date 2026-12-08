@@ -31,8 +31,8 @@ param(
     [ValidateSet('dev', 'ci', 'valeria')]
     [string] $Server = 'dev',
 
-    [ValidateSet('Setup', 'Core', 'Auth', 'Finance', 'Inventory', 'Purchasing', 'Sales', 'Integrations')]
-    [string[]] $Project = @('Setup', 'Core', 'Auth', 'Finance', 'Inventory', 'Purchasing', 'Sales', 'Integrations'),
+    [ValidateSet('Setup', 'Core', 'Auth', 'Finance', 'Inventory', 'Purchasing', 'Sales', 'Integrations', 'FixedAssets')]
+    [string[]] $Project = @('Setup', 'Core', 'Auth', 'Finance', 'Inventory', 'Purchasing', 'Sales', 'Integrations', 'FixedAssets'),
 
     [ValidateRange(1, 16)]
     [int] $Parallel = 8,
@@ -58,6 +58,7 @@ $projects = [ordered]@{
     Purchasing = 'src/Modules/Purchasing/Erp.Purchasing.Tests/Erp.Purchasing.Tests.csproj'
     Sales      = 'src/Modules/Sales/Erp.Sales.Tests/Erp.Sales.Tests.csproj'
     Integrations = 'src/Modules/Integrations/Erp.Integrations.Tests/Erp.Integrations.Tests.csproj'
+    FixedAssets = 'src/Modules/FixedAssets/Erp.FixedAssets.Tests/Erp.FixedAssets.Tests.csproj'
 }
 
 # Impartirea Setup ca in .github/workflows/ci.yml.

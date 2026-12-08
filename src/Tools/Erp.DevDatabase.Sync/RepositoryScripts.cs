@@ -13,7 +13,7 @@ public static class RepositoryScripts
 {
     public static readonly (string Module, string Schema)[] Modules =
     [
-        ("Core", "core"), ("Finance", "fin"), ("Sales", "sales"), ("Purchasing", "purch"), ("Inventory", "inv"), ("Integrations", "intg"),
+        ("Core", "core"), ("Finance", "fin"), ("Sales", "sales"), ("Purchasing", "purch"), ("Inventory", "inv"), ("Integrations", "intg"), ("FixedAssets", "fa"),
         ("Wms", "wms"), ("Tms", "tms"), ("Manufacturing", "mfg"), ("Hr", "hr"), ("Pos", "pos"), ("Construction", "cons"), ("Crm", "crm"), ("Reporting", "rpt"),
     ];
 

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Cazurile de utilizare ale Mijloacelor fixe, prin pipeline-ul comun al Nucleului. Fara SQL si Dapper (NET-06): porturile sunt in Infrastructure. -->
+  <ItemGroup>
+    <PackageReference Include="MediatR" />
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Erp.FixedAssets.Domain\Erp.FixedAssets.Domain.csproj" />
+    <!-- Validarea conturilor grupelor (C1) si perioadele inchise (C3) prin contractele Finantelor. -->
+    <ProjectReference Include="..\..\Finance\Erp.Finance.Contracts\Erp.Finance.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Erp.FixedAssets.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,146 @@
+namespace Erp.FixedAssets.Domain;
+
+/// <summary>Rezultatul unei verificari a duratei pe un regim (02.15 M1 3.6, exemplul 2.12).</summary>
+public enum LifeCheck : byte
+{
+    InRange = 0,
+    /// <summary>Pe TAX in afara intervalului clasei, fara motivul de bun second-hand sau preluat cu amortizare (65001).</summary>
+    TaxOutOfRange = 1,
+    /// <summary>Pe BOOK/IFRS in afara intervalului: se cere motiv din AssetReason Kind 5 si dreptul FixedAssets.UsefulLife.OutOfRange (65012).</summary>
+    ReasonRequired = 2,
+}
+
+/// <summary>Restrictiile legale pe regimul fiscal (Codul fiscal art. 28; 02.15 M1 3.6), aplicate peste orice configurare.</summary>
+public static class FiscalRules
+{
+    /// <summary>
+    /// True daca metoda e permisa pe TAX: categoria 1 doar liniar; 2 liniar, degresiv, accelerat; 3 liniar sau degresiv; 4 fara amortizare.
+    /// Necorporalele (fara clasa din catalog) doar liniar; brevetele si programele informatice si accelerat.
+    /// </summary>
+    public static bool IsTaxMethodAllowed(DepreciationMethod method, AssetNature nature, FiscalCategory? category, bool patentOrSoftware = false)
+    {
+        if (nature == AssetNature.Intangible)
+        {
+            return method == DepreciationMethod.Linear || (patentOrSoftware && method == DepreciationMethod.Accelerated);
+        }
+
+        if (nature == AssetNature.Land)
+        {
+            return method == DepreciationMethod.None;
+        }
+
+        return category switch
+        {
+            FiscalCategory.Buildings => method == DepreciationMethod.Linear,
+            FiscalCategory.TechnologicalEquipment => method is DepreciationMethod.Linear or DepreciationMethod.Degressive or DepreciationMethod.Accelerated,
+            FiscalCategory.OtherDepreciable => method is DepreciationMethod.Linear or DepreciationMethod.Degressive,
+            FiscalCategory.NonDepreciable => method == DepreciationMethod.None,
+            // Fara clasa (de exemplu investitie in curs): nu se amortizeaza fiscal.
+            null => method == DepreciationMethod.None,
+            _ => false,
+        };
+    }
+
+    /// <summary>
+    /// Verifica durata pe un regim fata de intervalul clasei (ani, din catalog). Pe TAX in afara intervalului numai pentru second-hand sau preluat
+    /// cu amortizare anterioara (65001); pe celelalte regimuri cere motiv si drept (65012). Fara interval (clasa fara durate) nu se verifica.
+    /// </summary>
+    public static LifeCheck CheckLife(bool isTaxBook, int lifeMonths, decimal? minLifeYears, decimal? maxLifeYears, bool secondHand = false)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(lifeMonths);
+        if (minLifeYears is null || maxLifeYears is null)
+        {
+            return LifeCheck.InRange;
+        }
+
+        var inRange = lifeMonths >= minLifeYears.Value * 12m && lifeMonths <= maxLifeYears.Value * 12m;
+        if (inRange)
+        {
+            return LifeCheck.InRange;
+        }
+
+        return isTaxBook ? (secondHand ? LifeCheck.InRange : LifeCheck.TaxOutOfRange) : LifeCheck.ReasonRequired;
+    }
+
+    /// <summary>Durata propusa (3.5 AssetGroupBook): pe TAX maximul clasei, pe celelalte regimuri media intervalului, in luni intregi.</summary>
+    public static int? ProposedLifeMonths(bool isTaxBook, decimal? minLifeYears, decimal? maxLifeYears)
+    {
+        if (minLifeYears is null || maxLifeYears is null)
+        {
+            return null;
+        }
+
+        var years = isTaxBook ? maxLifeYears.Value : (minLifeYears.Value + maxLifeYears.Value) / 2m;
+        return (int)Math.Round(years * 12m, MidpointRounding.AwayFromZero);
+    }
+}
+
+/// <summary>Politica pentru bunurile sub prag (02.15 M1 3.11 BelowThresholdPolicy).</summary>
+public enum BelowThresholdPolicy : byte
+{
+    InventoryObject = 1,
+    FixedAssetIfGroupAllows = 2,
+    Ask = 3,
+}
+
+/// <summary>Incadrarea propusa a unui bun (02.15 M1 3.10).</summary>
+public enum ThresholdOutcome : byte
+{
+    FixedAsset = 1,
+    InventoryObject = 3,
+}
+
+/// <summary>Propunerea si motivul ei (cod tehnic stabil, tradus in UI); BelowThreshold marcheaza mijlocul fix intrat sub prag (fisa, M7).</summary>
+public sealed record ThresholdDecision(ThresholdOutcome Outcome, bool BelowThreshold, string Reason);
+
+/// <summary>Regulile pragului de incadrare (02.15 M1 3.10), pure: valoarea unui bun fara TVA fata de pragul in vigoare la data documentului.</summary>
+public static class ThresholdRules
+{
+    public const string AboveThreshold = "ABOVE_THRESHOLD";
+    public const string BelowThresholdReason = "BELOW_THRESHOLD";
+    public const string BelowThresholdGroupPolicy = "BELOW_THRESHOLD_GROUP_POLICY";
+    public const string BelowThresholdAsk = "BELOW_THRESHOLD_ASK";
+    public const string ShortLife = "SHORT_LIFE";
+    public const string IntangibleLongLife = "INTANGIBLE_LONG_LIFE";
+    public const string NoThreshold = "NO_THRESHOLD";
+
+    /// <summary>
+    /// Peste sau egal cu pragul: mijloc fix. Sub prag: obiect de inventar, cu exceptia politicii 2 pe o grupa care permite (mijloc fix marcat
+    /// BelowThreshold). La politica 3 se propune obiect de inventar si intrarea intreaba. Durata de utilizare sub un an: obiect de inventar.
+    /// Necorporalele nu au prag: imobilizare daca durata e peste un an.
+    /// </summary>
+    public static ThresholdDecision Propose(decimal unitValue, decimal? threshold, int? usefulLifeMonths, BelowThresholdPolicy policy,
+        bool groupAllowsBelowThreshold, bool intangible = false)
+    {
+        if (usefulLifeMonths is < 12)
+        {
+            return new(ThresholdOutcome.InventoryObject, false, ShortLife);
+        }
+
+        if (intangible)
+        {
+            return new(ThresholdOutcome.FixedAsset, false, IntangibleLongLife);
+        }
+
+        if (threshold is null)
+        {
+            return new(ThresholdOutcome.FixedAsset, false, NoThreshold);
+        }
+
+        if (unitValue >= threshold.Value)
+        {
+            return new(ThresholdOutcome.FixedAsset, false, AboveThreshold);
+        }
+
+        return policy switch
+        {
+            BelowThresholdPolicy.FixedAssetIfGroupAllows when groupAllowsBelowThreshold => new(ThresholdOutcome.FixedAsset, true, BelowThresholdGroupPolicy),
+            BelowThresholdPolicy.Ask => new(ThresholdOutcome.InventoryObject, false, BelowThresholdAsk),
+            _ => new(ThresholdOutcome.InventoryObject, false, BelowThresholdReason),
+        };
+    }
+
+    /// <summary>True daca intrarea ca mijloc fix a unui bun sub prag e permisa (altfel 65007): politica 2 pe grupa care permite, sau politica 3.</summary>
+    public static bool MayEnterBelowThreshold(BelowThresholdPolicy policy, bool groupAllowsBelowThreshold) =>
+        policy == BelowThresholdPolicy.Ask || (policy == BelowThresholdPolicy.FixedAssetIfGroupAllows && groupAllowsBelowThreshold);
+}

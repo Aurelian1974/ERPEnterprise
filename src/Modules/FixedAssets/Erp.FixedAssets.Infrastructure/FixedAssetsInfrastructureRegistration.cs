@@ -1,0 +1,56 @@
+using Erp.Core.Contracts;
+using Erp.FixedAssets.Application.Behaviors;
+using Erp.FixedAssets.Application.Setup;
+using Erp.FixedAssets.Contracts;
+using Erp.FixedAssets.Infrastructure.Configuration;
+using Erp.FixedAssets.Infrastructure.Setup;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.FixedAssets.Infrastructure;
+
+public static class FixedAssetsInfrastructureRegistration
+{
+    /// <summary>Accesul la date al Mijloacelor fixe, comportamentele tranzactiilor si codurile de eroare SQL ale modulului (65000–65999).</summary>
+    public static IServiceCollection AddFixedAssetsInfrastructure(this IServiceCollection services)
+    {
+        services.AddSingleton<ISqlErrorMap, FixedAssetsSqlErrors>();
+        // Comportamentele se declara in cod si se inregistreaza ca singleton; Nucleul le aduna in catalog (3.6, regula 2).
+        foreach (var behavior in FixedAssetBehaviors.All)
+        {
+            services.AddSingleton<ITransactionBehavior>(behavior);
+        }
+
+        services.AddScoped<IFixedAssetCompanySetup, FixedAssetCompanySetup>();
+        services.AddScoped<IAssetThresholdPolicy, AssetThresholdPolicy>();
+        services.AddScoped<IAssetCatalogQueries, AssetCatalogQueries>();
+        services.AddScoped<Application.Configuration.IFixedAssetConfigurationStore, FixedAssetConfigurationStore>();
+        // Conturile grupelor in lantul cheilor C2 (02.15 M1 3.9), citite de contarea Finantelor.
+        services.AddScoped<Erp.Finance.Contracts.Accounting.IAssetGroupAccountSource, AssetGroupAccountSource>();
+        return services;
+    }
+}
+
+/// <summary>Erorile THROW din procedurile fa (02.15 M1 7; plaja 65000–65999, M1 65000–65099).</summary>
+public sealed class FixedAssetsSqlErrors : ISqlErrorMap
+{
+    public IReadOnlyDictionary<int, (ErpErrorKind Kind, string Code)> Errors { get; } = new Dictionary<int, (ErpErrorKind, string)>
+    {
+        [65001] = (ErpErrorKind.Validation, "FA_TAX_LIFE_OUT_OF_RANGE"),
+        [65002] = (ErpErrorKind.Validation, "FA_CLASSIFICATION_NOT_SELECTABLE"),
+        [65003] = (ErpErrorKind.Validation, "FA_GROUP_ACCOUNT_INVALID"),
+        [65004] = (ErpErrorKind.Validation, "FA_TAX_METHOD_NOT_ALLOWED"),
+        [65005] = (ErpErrorKind.Conflict, "FA_TAX_METHOD_LOCKED"),
+        [65006] = (ErpErrorKind.Conflict, "FA_THRESHOLD_DATE_CONFLICT"),
+        [65007] = (ErpErrorKind.Validation, "FA_BELOW_THRESHOLD"),
+        [65008] = (ErpErrorKind.Conflict, "FA_SYSTEM_PROFILE_READONLY"),
+        [65009] = (ErpErrorKind.Conflict, "FA_BOOK_IN_USE"),
+        [65010] = (ErpErrorKind.Conflict, "FA_LATER_DOCUMENT_EXISTS"),
+        [65011] = (ErpErrorKind.Conflict, "FA_GROUP_IN_USE"),
+        [65012] = (ErpErrorKind.Validation, "FA_USEFUL_LIFE_REASON_REQUIRED"),
+        [65013] = (ErpErrorKind.Validation, "FA_CATALOG_INVALID"),
+        [65014] = (ErpErrorKind.NotFound, "FA_COMPANY_NOT_FOUND"),
+        [65015] = (ErpErrorKind.NotFound, "FA_NOT_FOUND"),
+        [65016] = (ErpErrorKind.Conflict, CoreErrorCodes.ConcurrencyConflict),
+        [65017] = (ErpErrorKind.Conflict, "FA_CODE_DUPLICATE"),
+    };
+}

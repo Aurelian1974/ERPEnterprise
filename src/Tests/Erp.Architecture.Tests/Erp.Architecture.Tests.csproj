@@ -24,6 +24,8 @@
     <ProjectReference Include="..\..\Modules\Finance\Erp.Finance.Infrastructure\Erp.Finance.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Inventory\Erp.Inventory.Api\Erp.Inventory.Api.csproj" />
     <ProjectReference Include="..\..\Modules\Inventory\Erp.Inventory.Infrastructure\Erp.Inventory.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\FixedAssets\Erp.FixedAssets.Api\Erp.FixedAssets.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\FixedAssets\Erp.FixedAssets.Infrastructure\Erp.FixedAssets.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Integrations\Erp.Integrations.Api\Erp.Integrations.Api.csproj" />
     <ProjectReference Include="..\..\Modules\Integrations\Erp.Integrations.Infrastructure\Erp.Integrations.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Purchasing\Erp.Purchasing.Api\Erp.Purchasing.Api.csproj" />

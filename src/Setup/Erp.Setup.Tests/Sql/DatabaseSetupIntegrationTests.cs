@@ -143,12 +143,12 @@ public sealed class DatabaseSetupIntegrationTests(SqlServerFixture sql)
 
         await new BootstrapRunner(Operator()).RunAsync(database, BootstrapFolder, Ct);
 
-        Assert.Equal(16, await Scalar<int>($"""
+        Assert.Equal(17, await Scalar<int>($"""
             SELECT COUNT(*) FROM sys.schemas AS s
             WHERE s.name IN ({string.Join(", ", ModuleOrder.Schemas.Select(s => $"N'{s}'"))});
             """, database));
-        Assert.Equal(16, await Scalar<int>("SELECT COUNT(*) FROM sys.database_principals WHERE type = 'R' AND name LIKE N'role[_]%';", database));
-        Assert.Equal(16 * 5, await Scalar<int>("""
+        Assert.Equal(17, await Scalar<int>("SELECT COUNT(*) FROM sys.database_principals WHERE type = 'R' AND name LIKE N'role[_]%';", database));
+        Assert.Equal(17 * 5, await Scalar<int>("""
             SELECT COUNT(*)
             FROM sys.database_permissions AS p
             JOIN sys.schemas AS s ON s.schema_id = p.major_id

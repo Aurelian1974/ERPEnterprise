@@ -122,6 +122,9 @@ public sealed class FakePartnerBalances : Erp.Finance.Contracts.Settlement.IPart
     public static void Set(int companyId, int partnerId, decimal balanceRon, decimal overdueRon = 0m, int maxOverdueDays = 0) =>
         Balances[(companyId, partnerId)] = (balanceRon, overdueRon, maxOverdueDays);
 
+    /// <summary>Golit la fiecare test: Id-urile partenerilor se repeta intre bazele claselor, iar un sold restant ramas ar bloca livrarea altui test.</summary>
+    public static void Reset() => Balances.Clear();
+
     public Task<IReadOnlyList<Erp.Finance.Contracts.Settlement.PartnerBalanceDto>> GetBalanceAsync(int companyId, int partnerId,
         Erp.Finance.Contracts.Settlement.PartnerRole? role, DateOnly asOf, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Erp.Finance.Contracts.Settlement.PartnerBalanceDto>>(Balances.TryGetValue((companyId, partnerId), out var b)

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Accesul la date al Mijloacelor fixe (Dapper + proceduri stocate). Database\ = scripturile schemei fa din kit. -->
+  <ItemGroup>
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Erp.FixedAssets.Application\Erp.FixedAssets.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Erp.FixedAssets.Tests" />
+  </ItemGroup>
+
+</Project>

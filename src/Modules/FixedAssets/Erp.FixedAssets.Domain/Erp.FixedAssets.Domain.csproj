@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Regulile Mijloacelor fixe (NET-01), fara acces la date: metodele si restrictiile fiscale, calculatorul planului de amortizare, pragul. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Erp.FixedAssets.Contracts\Erp.FixedAssets.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Erp.FixedAssets.Tests" />
+  </ItemGroup>
+
+</Project>

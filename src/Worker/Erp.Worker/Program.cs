@@ -2,6 +2,7 @@ using Erp.Core.Application;
 using Erp.Core.Infrastructure;
 using Erp.Finance.Infrastructure;
 using Erp.Inventory.Infrastructure;
+using Erp.FixedAssets.Infrastructure;
 using Erp.Integrations.Infrastructure;
 using Erp.Purchasing.Infrastructure;
 using Erp.Sales.Infrastructure;
@@ -67,7 +68,8 @@ builder.Services.AddTransient<ReportSchedulesJob>();
 // extraselor din folder): licenta, validare, tranzactie, audit, outbox. Contextul e cel de sistem (AddOutboxDispatcher, mai jos).
 builder.Services.AddErpMediator(Erp.Finance.Application.FinanceApplication.Assembly, Erp.Inventory.Application.InventoryApplication.Assembly,
     Erp.Purchasing.Application.PurchasingApplication.Assembly,
-    Erp.Sales.Application.SalesApplication.Assembly, Erp.Integrations.Application.IntegrationsApplication.Assembly);
+    Erp.Sales.Application.SalesApplication.Assembly, Erp.Integrations.Application.IntegrationsApplication.Assembly,
+    Erp.FixedAssets.Application.FixedAssetsApplication.Assembly);
 builder.Services.AddCoreInfrastructure(connectionString, new Erp.Core.Infrastructure.Licensing.LicenseOptions(development));
 // Finante (02.02): inchiderea automata a zilelor de casa, avansurile depasite, importul extraselor din folder.
 builder.Services.AddFinanceInfrastructure(connectionString);
@@ -77,6 +79,8 @@ builder.Services.AddPurchasingInfrastructure();
 builder.Services.AddSalesInfrastructure();
 // Integrari ANAF (02.14): joburile conexiunilor si ale cozii, aceleasi adrese ca Erp.Host (Integrations:Anaf).
 builder.Services.AddIntegrationsInfrastructure(Erp.Integrations.Infrastructure.Anaf.AnafOptions.FromConfiguration(builder.Configuration));
+// Mijloace fixe (02.15): initializarea firmelor noi, comportamentele tranzactiilor.
+builder.Services.AddFixedAssetsInfrastructure();
 builder.Services.AddTransient<CompanyVersionJob>();
 // Cursurile BNR (02.01, 4.3): aceleasi adrese ca Erp.Host (Bnr:DailyUrl), clientul HTTP partajat.
 builder.Services.AddSingleton(new Erp.Bnr.BnrOptions(
@@ -99,6 +103,7 @@ builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIR
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Inventory.Infrastructure.Events.InitializeCompanyStock>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Sales.Infrastructure.Events.InitializeCompanySales>();
+builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.FixedAssets.Infrastructure.Setup.InitializeCompanyFixedAssets>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaAchitata, Erp.Sales.Infrastructure.Orders.RecheckCreditOnPayment>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaAchitata, Erp.Purchasing.Infrastructure.Events.RecordSupplierInvoicePayment>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.PenalitatiCalculate, Erp.Sales.Infrastructure.Invoices.CreatePenaltyInvoices>();

@@ -1,0 +1,41 @@
+-- Rolurile de sistem ale Mijloacelor fixe si permisiunile M1 (02.15 M1 8). Rolurile se creeaza daca lipsesc; legaturile se adauga doar daca lipsesc (MIG-06).
+-- Rolurile altor module (CONTABIL_SEF, DIRECTOR_ECONOMIC ale Finantelor si Vanzarilor; MEMBRU_COMISIE al Stocurilor) sunt definite de modulele lor, al
+-- caror seed ruleaza inaintea acestuia (ModuleOrder); aici primesc doar drepturile de vedere. ADMIN primeste toate permisiunile modulului, AUDITOR vederea.
+-- Permisiunile documentelor (M2–M7) se leaga de roluri odata cu partea care le adauga.
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+MERGE core.Role AS target
+USING (VALUES
+    (N'CONTABIL_MF',       N'Contabil mijloace fixe',  N'Configurarea mijloacelor fixe și documentele de intrare, amortizare, operații și ieșire, fără aprobări.'),
+    (N'ADMIN_PATRIMONIU',  N'Administrator patrimoniu', N'Fișele, transferurile, obiectele în folosință, inventarierea și etichetele, fără valori contabile și fără configurare.'),
+    (N'SEF_ADMINISTRATIV', N'Șef administrativ',       N'Aprobările de ieșire și casare a mijloacelor fixe și vederea tuturor bunurilor.'),
+    (N'RESP_LOC',          N'Responsabil de loc',      N'Bunurile și obiectele în folosință atribuite lui; confirmă primirea.')
+) AS source (Code, Name, Description)
+ON target.Code = source.Code
+WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR ISNULL(target.Description, N'') <> source.Description) THEN
+    UPDATE SET Name = source.Name, Description = source.Description, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = 1
+WHEN NOT MATCHED BY TARGET THEN
+    INSERT (Code, Name, Description, IsSystem, CreatedBy)
+    VALUES (source.Code, source.Name, source.Description, 1, 1);
+
+WITH RoleMap (RoleCode, PermissionCode) AS (
+    SELECT N'ADMIN', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets'
+    UNION ALL
+    SELECT N'CONTABIL_MF', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets'
+    UNION ALL
+    SELECT N'AUDITOR', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets' AND p.Code LIKE N'%.View'
+    UNION ALL
+    SELECT RoleCode, PermissionCode FROM (VALUES
+        (N'CONTABIL_SEF',      N'FixedAssets.Configuration.View'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.Configuration.View'),
+        (N'SEF_ADMINISTRATIV', N'FixedAssets.Configuration.View'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Nomenclature.Manage')
+    ) AS v (RoleCode, PermissionCode)
+)
+INSERT INTO core.RolePermission (RoleId, PermissionId)
+SELECT r.Id, p.Id
+FROM RoleMap AS m
+JOIN core.Role AS r ON r.Code = m.RoleCode AND r.IsSystem = 1
+JOIN core.Permission AS p ON p.Code = m.PermissionCode
+WHERE NOT EXISTS (SELECT 1 FROM core.RolePermission AS rp WHERE rp.RoleId = r.Id AND rp.PermissionId = p.Id);

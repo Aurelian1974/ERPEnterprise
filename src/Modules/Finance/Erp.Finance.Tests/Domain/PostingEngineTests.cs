@@ -158,4 +158,38 @@ public sealed class PostingEngineTests
 
         static (string?, ResolvedFrom) Pick((string? Code, ResolvedFrom From, IReadOnlyList<string> Tried) r) => (r.Code, r.From);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M1-A11")]
+    public void Fixed_asset_keys_take_the_asset_group_accounts_before_the_role()
+    {
+        // Grupa IT (Id 6): 214 / 2814, cheltuiala 6811 pe grupa; rolul DepreciationExpense ramane pentru bunurile fara grupa.
+        var data = new Erp.Finance.Application.Accounting.ResolutionData([new("DepreciationExpense", null, null, null, "6811"), new("AssetDisposalExpense", null, null, null, "6583")],
+            new Dictionary<int, string>(), new Dictionary<string, string>(), new Dictionary<string, string>(), new Dictionary<int, byte>(), new Dictionary<string, byte>())
+        {
+            AssetGroupAccounts = new Dictionary<(int, string), string>
+            {
+                [(6, AssetAccountKeys.FixedAsset)] = "214", [(6, AssetAccountKeys.AccumulatedDepreciation)] = "2814", [(6, AssetAccountKeys.DepreciationExpense)] = "6811",
+            },
+        };
+        var ctx = data.ToContext(0.05m);
+        var payload = Invoice();
+        var laptop = new AccountingComponent("Depreciation", 125m, 125m) { AssetGroupId = 6, AssetId = 412, InventoryNumber = "MF 000412" };
+        var expense = new ModelLineDef(1, "Depreciation", 1, AssetAccountKeys.DepreciationExpense, "6811");
+        var accumulated = new ModelLineDef(2, "Depreciation", 2, AssetAccountKeys.AccumulatedDepreciation);
+
+        Assert.Equal(("6811", ResolvedFrom.AssetGroup), Pick(PostingEngine.Resolve(expense, laptop, payload, null, ctx)));
+        Assert.Equal(("2814", ResolvedFrom.AssetGroup), Pick(PostingEngine.Resolve(accumulated, laptop, payload, null, ctx)));
+        Assert.Equal(("6811", ResolvedFrom.Role), Pick(PostingEngine.Resolve(expense, laptop with { AssetGroupId = null }, payload, null, ctx)));
+        Assert.Equal(("2813", ResolvedFrom.Override),
+            Pick(PostingEngine.Resolve(accumulated, laptop with { GlAccountOverride = "2813" }, payload, null, ctx)));
+        // Fara cont pe grupa si fara rol: nicio rezolvare, deci coada „De contat”.
+        var missing = PostingEngine.Resolve(accumulated, laptop with { AssetGroupId = 99 }, payload, null, ctx);
+        Assert.Null(missing.Code);
+        Assert.Contains("grupa de mijloace fixe", missing.Tried);
+        Assert.Equal(("6583", ResolvedFrom.Role),
+            Pick(PostingEngine.Resolve(new ModelLineDef(3, "Remaining", 1, AssetAccountKeys.AssetDisposalExpense), laptop, payload, null, ctx)));
+
+        static (string?, ResolvedFrom) Pick((string? Code, ResolvedFrom From, IReadOnlyList<string> Tried) r) => (r.Code, r.From);
+    }
 }

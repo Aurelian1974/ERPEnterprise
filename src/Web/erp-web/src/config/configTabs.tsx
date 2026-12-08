@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  ArrowLeftRight, ArrowRightLeft, Award, BarChart3, BookOpen, Boxes, CalendarDays, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
+  ArrowLeftRight, ArrowRightLeft, Award, Building2, BarChart3, BookOpen, Boxes, CalendarDays, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
   ListTree, Receipt, Scale, ScanBarcode, ShoppingCart, Settings, Shapes, ShieldCheck, SlidersHorizontal, Store, Truck, Undo2, Upload, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 import type { CurrentUser } from '../api/session';
@@ -27,6 +27,8 @@ import { ReturnSettingsTab } from '../sales/ReturnSettingsTab';
 import { SalesNomenclaturesTab } from '../sales/SalesNomenclaturesTab';
 import { SalesSettingsTab } from '../sales/SalesSettingsTab';
 import { AnafConnectionsTab } from '../integrations/AnafConnectionsTab';
+import { FixedAssetNomenclaturesTab } from '../fixedAssets/FixedAssetNomenclaturesTab';
+import { FixedAssetSettingsTab } from '../fixedAssets/FixedAssetSettingsTab';
 import { RolesTab } from '../roles/RolesTab';
 import { TransactionsTab } from '../transactions/TransactionsTab';
 import { AddressTypesTab } from './AddressTypesTab';
@@ -63,7 +65,7 @@ function PlanningSettings({ user }: { readonly user: CurrentUser }) {
   );
 }
 
-export const CONFIG_FAMILIES = ['documents', 'nomenclature', 'security', 'finance', 'sales', 'inventory', 'purchasing', 'system'] as const;
+export const CONFIG_FAMILIES = ['documents', 'nomenclature', 'security', 'finance', 'sales', 'inventory', 'purchasing', 'fixedAssets', 'system'] as const;
 export type ConfigFamily = (typeof CONFIG_FAMILIES)[number];
 
 /**
@@ -148,6 +150,13 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
   // Performanța și evaluarea furnizorilor (A7 3.3, 3.6): citire cu Purch.Performance.View, modificare cu Purch.Performance.Settings.
   { slug: 'achizitii-performanta', family: 'purchasing', icon: Award, label: 'config.tab.purchasePerformance',
     allowed: (u) => u.modules.includes('Purchasing') && has(u, 'Purch.Performance.Settings', 'Purch.Performance.View'), render: (u) => <PerformanceSettingsTab user={u} /> },
+
+  // Mijloace fixe (02.15, M1 3.11, 3.10; m1-05, m1-06): grupul apare doar cu modulul licentiat.
+  { slug: 'mijloace-fixe', family: 'fixedAssets', icon: Building2, label: 'config.tab.fixedAssets',
+    allowed: (u) => u.modules.includes('FixedAssets') && has(u, 'FixedAssets.Configuration.View'), render: (u) => <FixedAssetSettingsTab user={u} /> },
+  { slug: 'mijloace-fixe-nomenclatoare', family: 'fixedAssets', icon: ListTree, label: 'config.tab.fixedAssetNomenclatures',
+    allowed: (u) => u.modules.includes('FixedAssets') && has(u, 'FixedAssets.Configuration.View', 'FixedAssets.Nomenclature.Manage'),
+    render: (u) => <FixedAssetNomenclaturesTab user={u} /> },
 
   { slug: 'setari', family: 'system', icon: Settings, label: 'config.tab.settings', allowed: (u) => has(u, 'Core.Settings.Manage'), render: () => <SettingsTab /> },
   { slug: 'import', family: 'system', icon: Upload, label: 'config.tab.import', allowed: (u) => has(u, 'Core.Import.Run'), render: () => <ImportTab /> },

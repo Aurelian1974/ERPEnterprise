@@ -1,0 +1,20 @@
+-- Catalogul permisiunilor Mijloacelor fixe (02.15 M1 8): coduri tehnice fixe „FixedAssets.*”, comparate exact (SQL-21). MERGE pe Code (MIG-06).
+-- Permisiunile documentelor M2–M7 se adauga odata cu partea care le foloseste.
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+MERGE core.Permission AS target
+USING (VALUES
+    (N'FixedAssets.Configuration.View',    N'Configurarea mijloacelor fixe: grupele, regimurile, profilurile, pragul, seriile numerelor de inventar, etichetele, setările firmei'),
+    (N'FixedAssets.Configuration.Manage',  N'Modificarea configurării mijloacelor fixe'),
+    (N'FixedAssets.Classification.Manage', N'Catalogul HG 2139/2004: rândurile proprii și denumirile'),
+    (N'FixedAssets.Nomenclature.Manage',   N'Modurile de obținere, motivele, stările fizice și formatele de etichetă'),
+    (N'FixedAssets.UsefulLife.OutOfRange', N'Durată contabilă în afara intervalului clasei din catalog'),
+    (N'FixedAssets.Book.Ifrs',             N'Documente și vederi pe regimul IFRS')
+) AS source (Code, Description)
+ON target.Code = source.Code
+WHEN MATCHED AND target.Description <> source.Description THEN
+    UPDATE SET Description = source.Description, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = 1
+WHEN NOT MATCHED BY TARGET THEN
+    INSERT (Code, ModuleCode, Description, CreatedBy)
+    VALUES (source.Code, N'FixedAssets', source.Description, 1);

@@ -61,7 +61,7 @@ public sealed partial class GeneratorViewModel : ObservableObject
         ("Purchasing", "Achiziții", true), ("Inventory", "Stocuri", true), ("Wms", "WMS", false), ("Tms", "Transport (TMS)", false),
         ("Manufacturing", "Producție", false), ("Hr", "HR și salarizare", false), ("Pos", "POS", false),
         ("Construction", "Construcții", false), ("Crm", "CRM", false), ("Reporting", "Raportare", true),
-        ("Integrations", "Integrări ANAF și BNR", true),
+        ("Integrations", "Integrări ANAF și BNR", true), ("FixedAssets", "Active (mijloace fixe și obiecte de inventar)", true),
     ];
 
     private readonly KeyStore keys;

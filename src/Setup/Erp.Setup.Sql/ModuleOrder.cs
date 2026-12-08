@@ -5,6 +5,6 @@ public static class ModuleOrder
 {
     public static readonly IReadOnlyList<string> Schemas =
     [
-        "core", "ids", "hangfire", "intg", "fin", "inv", "sales", "purch", "wms", "tms", "mfg", "hr", "pos", "cons", "crm", "rpt",
+        "core", "ids", "hangfire", "intg", "fin", "inv", "sales", "purch", "fa", "wms", "tms", "mfg", "hr", "pos", "cons", "crm", "rpt",
     ];
 }

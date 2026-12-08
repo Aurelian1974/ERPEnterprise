@@ -32,6 +32,14 @@
     <Project Path="src/Modules/Inventory/Erp.Inventory.Infrastructure/Erp.Inventory.Infrastructure.csproj" />
     <Project Path="src/Modules/Inventory/Erp.Inventory.Tests/Erp.Inventory.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/FixedAssets/">
+    <Project Path="src/Modules/FixedAssets/Erp.FixedAssets.Api/Erp.FixedAssets.Api.csproj" />
+    <Project Path="src/Modules/FixedAssets/Erp.FixedAssets.Application/Erp.FixedAssets.Application.csproj" />
+    <Project Path="src/Modules/FixedAssets/Erp.FixedAssets.Contracts/Erp.FixedAssets.Contracts.csproj" />
+    <Project Path="src/Modules/FixedAssets/Erp.FixedAssets.Domain/Erp.FixedAssets.Domain.csproj" />
+    <Project Path="src/Modules/FixedAssets/Erp.FixedAssets.Infrastructure/Erp.FixedAssets.Infrastructure.csproj" />
+    <Project Path="src/Modules/FixedAssets/Erp.FixedAssets.Tests/Erp.FixedAssets.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Integrations/">
     <Project Path="src/Modules/Integrations/Erp.Integrations.Api/Erp.Integrations.Api.csproj" />
     <Project Path="src/Modules/Integrations/Erp.Integrations.Application/Erp.Integrations.Application.csproj" />

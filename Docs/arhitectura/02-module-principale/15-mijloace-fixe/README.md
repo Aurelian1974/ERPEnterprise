@@ -16,6 +16,8 @@ Schema SQL `fa`, prefix de cod `Erp.FixedAssets`, plaja de erori SQL `65000–65
 
 **Precizări aplicate în celelalte documente (27.11.2026)**, fiecare într-o secțiune „Precizări din 02.15” spre finalul documentului: [Nucleu](../01-nucleu/NUCLEU.md) (serii, proprietăți, articole, locații, parteneri din grup, roluri, asistent), [C2](../02-finante-contabilitate/C2-MODELE-DE-CONTARE-SI-NOTE.md) (chei de cont, componente, modele), [C3](../02-finante-contabilitate/C3-INCHIDERI.md) (`DEPRECIATION`, concordanțele `FIXED_ASSETS`, `ASSET_PENDING`, `OPENING_ASSETS`, `ASSET_SALES`, `IN_USE`), [C4](../02-finante-contabilitate/C4-DECLARATII.md) (D101, D406 active, TVA), [C5](../02-finante-contabilitate/C5-RAPOARTE.md) (F40, registrul-inventar), [F5](../02-finante-contabilitate/F5-PLANIFICARE-TREZORERIE.md), [A5](../04-achizitii/A5-FACTURI.md) (`NonStockAssetKind`, `231.PRL`), [S2](../05-stocuri/S2-MISCARI-SI-DOCUMENTE.md) (bonul de consum cu persoana, `NIR-REC`), [S6](../05-stocuri/S6-INVENTARIERE.md) (scanarea comună), [V1](../03-vanzari/V1-CONFIGURARE.md), [V5](../03-vanzari/V5-FACTURARE.md), [V6](../03-vanzari/V6-RETURURI-STORNO.md) (factura `FV-MF`).
 
+Implementarea: [PLAN-MIJLOACE-FIXE.md](PLAN-MIJLOACE-FIXE.md) (pașii M1.1–M1.5, apoi M2–M7; deciziile de pornire din 08.12.2026).
+
 Vezi documentul principal: [MODULE_PRINCIPALE.md](../MODULE_PRINCIPALE.md).
 
 ## Machete de ecran (`ecrane/`)
