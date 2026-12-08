@@ -279,8 +279,7 @@ internal sealed class GetInboxItemHandler(IEInvoiceInboxStore store, ICurrentCon
         await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw InboxProcessor.NotFound();
 }
 
-internal sealed class ImportEInvoicesHandler(IEInvoiceInboxStore store, InboxProcessor processor, InboxRegistration registration, IPurchaseSettingsProvider settings,
-    ICurrentContext context, IAuditScope audit) : ICommandHandler<ImportEInvoices, InboxImportResult>
+internal sealed class ImportEInvoicesHandler(InboxImporter importer, IAuditScope audit) : ICommandHandler<ImportEInvoices, InboxImportResult>
 {
     public async Task<InboxImportResult> Handle(ImportEInvoices request, CancellationToken cancellationToken)
     {
@@ -294,13 +293,34 @@ internal sealed class ImportEInvoicesHandler(IEInvoiceInboxStore store, InboxPro
             throw new ErpException(ErpErrorKind.Validation, "PURCH_INBOX_INVALID_XML", "Conținutul fișierului nu este valid.");
         }
 
-        var autoDraft = (await settings.GetAsync(context.CompanyId, cancellationToken).ConfigureAwait(false)).EInvoiceAutoDraft;
+        var result = await importer.ImportAsync(request.FileName, content, cancellationToken).ConfigureAwait(false);
+        if (result.Created.Count == 0 && result.Duplicates > 0)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, InboxErrorCodes.Duplicate, "Factura din fișier este deja în inbox.");
+        }
+
+        audit.Describe("Purch.Inbox", result.Created.FirstOrDefault(), new { request.FileName, Created = result.Created.Count, result.Duplicates });
+        return result;
+    }
+}
+
+/// <summary>
+/// Prelucrarea unui fisier e-Factura (XML sau arhiva SPV) in inbox (A5 4.1 pasii 1–6): fiecare factura noua devine element potrivit imediat, inregistrat ca
+/// ciorna cand EInvoiceAutoDraft e pornit; facturile deja in inbox (acelasi index SPV) se numara ca dubluri. Aceeasi pentru incarcarea manuala si pentru
+/// facturile descarcate de Integrari (FacturaDescarcataSPV, 02.14 decizia 5).
+/// </summary>
+public sealed class InboxImporter(IEInvoiceInboxStore store, InboxProcessor processor, InboxRegistration registration, IPurchaseSettingsProvider settings,
+    ICurrentContext context)
+{
+    public async Task<InboxImportResult> ImportAsync(string fileName, byte[] content, CancellationToken ct)
+    {
+        var autoDraft = (await settings.GetAsync(context.CompanyId, ct).ConfigureAwait(false)).EInvoiceAutoDraft;
         var created = new List<long>();
         var duplicates = 0;
-        foreach (var file in UblInvoiceReader.Unpack(request.FileName, content))
+        foreach (var file in UblInvoiceReader.Unpack(fileName, content))
         {
             var invoice = UblInvoiceReader.Parse(file.Xml);
-            var (id, duplicate) = await store.InsertAsync(context.CompanyId, file, invoice, context.UserId, cancellationToken).ConfigureAwait(false);
+            var (id, duplicate) = await store.InsertAsync(context.CompanyId, file, invoice, context.UserId, ct).ConfigureAwait(false);
             if (duplicate)
             {
                 duplicates++;
@@ -308,19 +328,13 @@ internal sealed class ImportEInvoicesHandler(IEInvoiceInboxStore store, InboxPro
             }
 
             created.Add(id);
-            var item = await processor.ProcessAsync(id, cancellationToken).ConfigureAwait(false);
+            var item = await processor.ProcessAsync(id, ct).ConfigureAwait(false);
             if (autoDraft && item.Header.Status == InboxStatus.Ready)
             {
-                await registration.RegisterAsync(item, cancellationToken).ConfigureAwait(false);
+                await registration.RegisterAsync(item, ct).ConfigureAwait(false);
             }
         }
 
-        if (created.Count == 0 && duplicates > 0)
-        {
-            throw new ErpException(ErpErrorKind.Conflict, InboxErrorCodes.Duplicate, "Factura din fișier este deja în inbox.");
-        }
-
-        audit.Describe("Purch.Inbox", created.FirstOrDefault(), new { request.FileName, Created = created.Count, Duplicates = duplicates });
         return new InboxImportResult(created, duplicates);
     }
 }

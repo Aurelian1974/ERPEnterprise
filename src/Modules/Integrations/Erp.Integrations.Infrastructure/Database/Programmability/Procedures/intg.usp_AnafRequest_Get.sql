@@ -6,7 +6,7 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT r.Id, r.RequestId, r.CompanyId, r.Kind, r.SourceModule, r.SourceDocumentType, r.SourceDocumentId, r.SourceAttempt, r.Status, r.UploadIndex,
-           r.DownloadId, r.Attempts, r.LastError
+           r.DownloadId, r.Attempts, r.LastError, r.CreatedBy
     FROM intg.AnafRequest AS r
     WHERE r.Id = @Id;
 END;

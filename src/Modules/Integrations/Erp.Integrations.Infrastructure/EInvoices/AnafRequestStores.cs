@@ -62,7 +62,7 @@ public sealed class AnafRequestStore(IDbSession session) : IAnafRequestStore
     {
         var r = await session.Connection.QuerySingleOrDefaultAsync<Row>(Command("intg.usp_AnafRequest_Get", new { Id = id }, ct)).ConfigureAwait(false);
         return r is null ? null : new AnafRequestDto(r.Id, r.RequestId, r.CompanyId, (AnafRequestKind)r.Kind, r.SourceModule, r.SourceDocumentType,
-            r.SourceDocumentId, r.SourceAttempt, (AnafRequestStatus)r.Status, r.UploadIndex, r.DownloadId, r.Attempts, r.LastError);
+            r.SourceDocumentId, r.SourceAttempt, (AnafRequestStatus)r.Status, r.UploadIndex, r.DownloadId, r.Attempts, r.LastError, r.CreatedBy);
     }
 
     public async Task<IReadOnlySet<long>> LinkedIndexesAsync(IReadOnlyCollection<long> indexes, CancellationToken ct)
@@ -86,7 +86,7 @@ public sealed class AnafRequestStore(IDbSession session) : IAnafRequestStore
         int Attempts, int ConnectionId, string Cif);
 
     private sealed record Row(long Id, Guid RequestId, int CompanyId, byte Kind, string SourceModule, string SourceDocumentType, long SourceDocumentId,
-        short SourceAttempt, byte Status, long? UploadIndex, long? DownloadId, int Attempts, string? LastError);
+        short SourceAttempt, byte Status, long? UploadIndex, long? DownloadId, int Attempts, string? LastError, int CreatedBy);
 
     private sealed record FailureRow(byte Status, int Attempts, bool Publish);
 }

@@ -16021,6 +16021,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/anaf/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListAnafMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/messages/{id}/zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAnafMessageZip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListAnafRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/requests/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RetryAnafRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/anaf/inbox/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SyncAnafInboxNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -16452,6 +16532,74 @@ export interface components {
         };
         AnafConnectionStatus: number;
         AnafEnvironment: number;
+        AnafInboxSyncResult: {
+            /** Format: int32 */
+            listed: number;
+            /** Format: int32 */
+            handedOver: number;
+            /** Format: int32 */
+            downloadErrors: number;
+            error: null | string;
+        };
+        AnafMessageDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            anafId: number;
+            kind: string;
+            /** Format: int64 */
+            uploadIndex: null | number;
+            issuerCif: null | string;
+            buyerCif: null | string;
+            /** Format: date-time */
+            createdAtAnaf: string;
+            details: null | string;
+            /** Format: date-time */
+            downloadedAt: null | string;
+            /** Format: int32 */
+            zipAttachmentId: null | number;
+            /** Format: date-time */
+            handedOverAt: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: uuid */
+            requestId: null | string;
+            sourceModule: null | string;
+            sourceDocumentType: null | string;
+            /** Format: int64 */
+            sourceDocumentId: null | number;
+        };
+        AnafRequestKind: number;
+        AnafRequestRowDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            requestId: string;
+            kind: components["schemas"]["AnafRequestKind"];
+            sourceModule: string;
+            sourceDocumentType: string;
+            /** Format: int64 */
+            sourceDocumentId: number;
+            /** Format: int16 */
+            sourceAttempt: number;
+            status: components["schemas"]["AnafRequestStatus"];
+            /** Format: int64 */
+            uploadIndex: null | number;
+            /** Format: int64 */
+            downloadId: null | number;
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            nextAttemptAt: null | string;
+            lastError: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            responseMessageId: null | number;
+            /** Format: int32 */
+            responseZipAttachmentId: null | number;
+        };
+        AnafRequestStatus: number;
         AnafServedCompanyDto: {
             /** Format: int32 */
             companyId: number;
@@ -100222,6 +100370,171 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAnafMessages: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                kind?: string;
+                status?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnafMessageDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAnafMessageZip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAnafRequests: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                status?: components["schemas"]["AnafRequestStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnafRequestRowDto"][];
+                };
+            };
+        };
+    };
+    RetryAnafRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SyncAnafInboxNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnafInboxSyncResult"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

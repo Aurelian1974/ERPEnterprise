@@ -1,6 +1,8 @@
 using Erp.Core.Contracts;
 using Erp.Integrations.Application.Companies;
 using Erp.Integrations.Application.Connections;
+using Erp.Integrations.Application.Inbox;
+using Erp.Integrations.Domain;
 using Erp.Integrations.Application.Settings;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -57,6 +59,25 @@ public static class IntegrationsApiRegistration
             .WithName("GetIntegrationSettings").Produces<IntegrationSettingsDto>();
         anaf.MapPut("/settings", (SaveIntegrationSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveIntegrationSettings").Produces<IntegrationSettingsDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Mesajele SPV si cererile firmei curente (ecranul i2-01, I3).
+        anaf.MapGet("/messages", (DateTime? from, DateTime? to, string? kind, byte? status, ISender sender, CancellationToken ct) =>
+                sender.Send(new ListAnafMessages(from, to, kind, status), ct))
+            .WithName("ListAnafMessages").Produces<IReadOnlyList<AnafMessageDto>>().ProducesValidationProblem();
+        anaf.MapGet("/messages/{id:long}/zip", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new GetAnafMessageZip(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("GetAnafMessageZip").Produces(StatusCodes.Status200OK, contentType: "application/zip").ProducesProblem(StatusCodes.Status404NotFound);
+        anaf.MapGet("/requests", (DateTime? from, DateTime? to, AnafRequestStatus? status, ISender sender, CancellationToken ct) =>
+                sender.Send(new ListAnafRequests(from, to, status), ct))
+            .WithName("ListAnafRequests").Produces<IReadOnlyList<AnafRequestRowDto>>();
+        anaf.MapPost("/requests/{id:long}/retry", (long id, ISender sender, CancellationToken ct) => sender.Send(new RetryAnafRequest(id), ct))
+            .WithName("RetryAnafRequest").Produces<bool>().ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        anaf.MapPost("/inbox/sync", (ISender sender, CancellationToken ct) => sender.Send(new SyncAnafInboxNow(), ct))
+            .WithName("SyncAnafInboxNow").Produces<AnafInboxSyncResult>().ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         return endpoints;
     }
 }

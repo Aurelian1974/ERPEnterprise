@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using Erp.Core.Contracts;
 using Erp.Purchasing.Application;
@@ -7,6 +8,8 @@ using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Contracts;
+using Erp.Purchasing.Infrastructure.Events;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Purchasing.Tests.Sql;
 
@@ -120,6 +123,48 @@ public sealed class EInvoiceInboxIntegrationTests : ReceiptTestBase, IClassFixtu
         var validated = await Send(new ValidateSupplierInvoice(saved.Id));
         Assert.Null(validated.PaymentBlockReason);
         Assert.Equal((byte)InvoiceMatchStatus.Matched, (await Send(new GetSupplierInvoice(saved.Id))).Header.MatchStatus);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.14-I3-A2")]
+    public async Task An_invoice_downloaded_from_spv_enters_the_inbox_like_a_manual_upload_and_only_once()
+    {
+        var supplier = await NewSupplier();
+        var fiscal = await FiscalCode(supplier);
+        var anafId = Random.Shared.NextInt64(3_000_000_000, 3_999_999_999);
+        var zip = Zip(($"{anafId - 1000}.xml", Xml(Unique("SPV "), fiscal, 21m, ("S-1", "Servicii", 1m, 100m))), ($"semnatura_{anafId - 1000}.xml", "<Signature/>"));
+        var attachment = 0;
+        await InTransaction(async sp =>
+        {
+            using var content = new MemoryStream(zip);
+            attachment = await sp.GetRequiredService<IAttachmentStore>().SaveAsync("Intg.AnafMessage", anafId, $"{anafId}.zip", "application/zip", content, Ct);
+        });
+        var evt = new Erp.Integrations.Contracts.FacturaDescarcataSPV(anafId, anafId - 1000, fiscal, attachment, DateTime.UtcNow) { CompanyId = Database.CompanyId };
+
+        // Predarea si o redelivrare a evenimentului: un singur element, cu indexul SPV = id-ul mesajului, potrivit ca la incarcarea manuala.
+        await InTransaction(sp => new ImportSpvInvoice(sp.GetRequiredService<Erp.Purchasing.Application.Invoices.InboxImporter>(), sp.GetRequiredService<IAttachmentStore>()).HandleAsync(evt, Ct));
+        await InTransaction(sp => new ImportSpvInvoice(sp.GetRequiredService<Erp.Purchasing.Application.Invoices.InboxImporter>(), sp.GetRequiredService<IAttachmentStore>()).HandleAsync(evt, Ct));
+        var items = (await Send(new ListInboxItems())).Where(i => i.SpvIndexNo == anafId.ToString(CultureInfo.InvariantCulture)).ToList();
+        var item = Assert.Single(items);
+        Assert.Equal((InboxStatus.PartiallyMatched, supplier), (item.Status, item.PartnerId!.Value));
+
+        // Aceeasi arhiva incarcata manual din SPV (numele ei e id-ul mesajului) e dublura.
+        Assert.Equal(InboxErrorCodes.Duplicate, (await Refused(() => Send(new ImportEInvoices($"{anafId}.zip", Convert.ToBase64String(zip))))).Code);
+    }
+
+    private static byte[] Zip(params (string Name, string Content)[] files)
+    {
+        using var buffer = new MemoryStream();
+        using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, content) in files)
+            {
+                using var writer = new StreamWriter(archive.CreateEntry(name).Open(), new UTF8Encoding(false));
+                writer.Write(content);
+            }
+        }
+
+        return buffer.ToArray();
     }
 
     [Fact]

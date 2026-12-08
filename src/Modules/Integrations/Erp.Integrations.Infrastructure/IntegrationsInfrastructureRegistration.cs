@@ -2,10 +2,12 @@ using Erp.Core.Contracts;
 using Erp.Integrations.Application.Companies;
 using Erp.Integrations.Application.Connections;
 using Erp.Integrations.Application.EInvoices;
+using Erp.Integrations.Application.Inbox;
 using Erp.Integrations.Application.Settings;
 using Erp.Integrations.Infrastructure.Anaf;
 using Erp.Integrations.Infrastructure.Connections;
 using Erp.Integrations.Infrastructure.EInvoices;
+using Erp.Integrations.Infrastructure.Inbox;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -43,13 +45,18 @@ public static class IntegrationsInfrastructureRegistration
         services.AddScoped<AnafEInvoiceClient>();
         services.AddScoped<Erp.Sales.Contracts.IEInvoiceGateway, AnafEInvoiceGateway>();
 
+        // e-Factura primita (I3): inboxul SPV, sincronizarea si ecranul mesajelor.
+        services.AddScoped<IAnafInboxStore, AnafInboxStore>();
+        services.AddScoped<IAnafInboxSync, AnafInboxSync>();
+
         services.AddTransient<AnafTokenRefreshJob>();
         services.AddTransient<AnafEInvoiceJobs>();
+        services.AddTransient<AnafInboxJob>();
         return services;
     }
 }
 
-/// <summary>Erorile THROW din procedurile intg (02.14; plaja 55000–55999: I1 55000–55099, I2 55100–55199).</summary>
+/// <summary>Erorile THROW din procedurile intg (02.14; plaja 55000–55999: I1 55000–55099, I2 55100–55199, I3 55200–55299).</summary>
 public sealed class IntegrationsSqlErrors : ISqlErrorMap
 {
     public IReadOnlyDictionary<int, (ErpErrorKind Kind, string Code)> Errors { get; } = new Dictionary<int, (ErpErrorKind, string)>
@@ -64,5 +71,7 @@ public sealed class IntegrationsSqlErrors : ISqlErrorMap
         [55102] = (ErpErrorKind.NotFound, "INTG_REQUEST_NOT_FOUND"),
         [55103] = (ErpErrorKind.Conflict, "INTG_REQUEST_STATE"),
         [55108] = (ErpErrorKind.Validation, "INTG_REQUEST_INVALID"),
+        [55201] = (ErpErrorKind.NotFound, "INTG_MESSAGE_NOT_FOUND"),
+        [55208] = (ErpErrorKind.Validation, "INTG_MESSAGE_INVALID"),
     };
 }

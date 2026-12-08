@@ -1,4 +1,4 @@
-import { Boxes, BookOpen, Calculator, House, Settings, ShoppingCart, Store, Wallet, type LucideIcon } from 'lucide-react';
+import { Boxes, BookOpen, Calculator, House, Landmark, Settings, ShoppingCart, Store, Wallet, type LucideIcon } from 'lucide-react';
 import type { TextKey } from '../i18n';
 
 /** O intrare de meniu: apare numai daca modulul e activ in licenta si utilizatorul are permisiunea (UI-07). */
@@ -255,6 +255,14 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'customs-tariff', label: 'menu.customsTariff', path: '/achizitii/rate-vamale', section: 'purch.menu.import', module: 'Purchasing', permission: 'Purch.Customs.View' },
       { id: 'supplier-catalog', label: 'menu.supplierCatalog', path: '/achizitii/furnizori/catalog', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.SupplierTerms.View' },
       { id: 'supplier-prices', label: 'menu.supplierPrices', path: '/achizitii/furnizori/preturi', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.PriceList.View' },
+    ],
+  },
+  // Integrari ANAF (02.14): ecranele de urmarire (i2-01); conexiunile si setarile sunt in Administrare › Configurare.
+  {
+    module: 'Integrations',
+    icon: Landmark,
+    items: [
+      { id: 'spv-messages', label: 'menu.spvMessages', path: '/integrari/mesaje-spv', module: 'Integrations', permission: 'Intg.Message.View' },
     ],
   },
   {

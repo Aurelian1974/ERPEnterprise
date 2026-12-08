@@ -119,6 +119,8 @@ builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.EFacturaTrimisa,
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.EFacturaValidata, Erp.Sales.Infrastructure.EInvoices.SaveEInvoiceValidated>();
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.EFacturaRespinsa, Erp.Sales.Infrastructure.EInvoices.SaveEInvoiceRejected>();
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.EFacturaEroareTransmitere, Erp.Sales.Infrastructure.EInvoices.SaveEInvoiceTransmissionError>();
+builder.Services.AddIntegrationEventHandler<Erp.Integrations.Contracts.MesajCumparatorSPV, Erp.Sales.Infrastructure.EInvoices.NotifyBuyerMessage>();
+builder.Services.AddIntegrationEventHandler<Erp.Integrations.Contracts.FacturaDescarcataSPV, Erp.Purchasing.Infrastructure.Events.ImportSpvInvoice>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareNeacoperita, Erp.Sales.Infrastructure.DeliveryOrders.ReworkDeliveryOrderOnReservation>();
 // Vanzari V7 (5.2): corectia de cost si incasarea trec pe randurile de vanzare.
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.CostStocAjustat, Erp.Sales.Infrastructure.Analysis.SalesFactEvents>();
@@ -236,6 +238,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         jobs.AddOrUpdate<Erp.Integrations.Infrastructure.EInvoices.AnafEInvoiceJobs>(Erp.Integrations.Infrastructure.EInvoices.AnafEInvoiceJobs.StatusJobId,
             job => job.StatusAsync(CancellationToken.None), Erp.Integrations.Infrastructure.EInvoices.AnafEInvoiceJobs.StatusSchedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.14 I3, 4.4: facturile primite si mesajele cumparatorilor din SPV, la fiecare ora.
+        jobs.AddOrUpdate<Erp.Integrations.Infrastructure.Inbox.AnafInboxJob>(Erp.Integrations.Infrastructure.Inbox.AnafInboxJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.Integrations.Infrastructure.Inbox.AnafInboxJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.03, V7 3.3, 3.4: tintele atinse si extrasele de comision ale lunii trecute, zilnic la 00:40 ora Romaniei.
         jobs.AddOrUpdate<Erp.Sales.Infrastructure.Analysis.SalesAnalysisJob>(Erp.Sales.Infrastructure.Analysis.SalesAnalysisJob.JobId,

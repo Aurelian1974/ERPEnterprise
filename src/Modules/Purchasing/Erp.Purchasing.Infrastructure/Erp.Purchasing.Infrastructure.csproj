@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Erp.Purchasing.Application\Erp.Purchasing.Application.csproj" />
     <ProjectReference Include="..\..\..\Shared\Erp.Pdf\Erp.Pdf.csproj" />
+    <!-- Evenimentele Integrarilor ANAF consumate aici (02.14, 5). -->
+    <ProjectReference Include="..\..\Integrations\Erp.Integrations.Contracts\Erp.Integrations.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

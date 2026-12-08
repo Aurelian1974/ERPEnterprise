@@ -133,6 +133,7 @@ import { OrderImportPage, OrderImportsPage } from '../sales/OrderImportPages';
 import { ConfirmSalesOrderPage, EditSalesOrderPage, NewSalesOrderPage, ReviseSalesOrderPage, SalesOrderPage, SalesOrdersPage } from '../sales/OrdersPages';
 import { EditProformaPage, NewProformaPage, ProformaPage, ProformasPage } from '../sales/ProformasPages';
 import { EditQuotePage, NewQuotePage, QuotePage, QuotesPage, ReviseQuotePage } from '../sales/QuotesPages';
+import { SpvMessagesPage } from '../integrations/SpvMessagesPage';
 import { NotFoundPage } from './NotFoundPage';
 
 // Rutele ecranelor; modulele isi adauga rutele aici odata cu intrarile din meniu (shell/menu.ts).
@@ -148,6 +149,7 @@ export const routes = [
       { path: 'admin/config/serii', element: <ConfigPage /> },
       { path: 'admin/config/licenta', element: <ConfigPage /> },
       { path: 'admin/config/integrari-anaf', element: <ConfigPage /> },
+      { path: 'integrari/mesaje-spv', element: <SpvMessagesPage /> },
       { path: 'admin/config/tipuri-adrese', element: <ConfigPage /> },
       { path: 'admin/config/sarbatori-legale', element: <ConfigPage /> },
       { path: 'admin/config/grupe-parteneri', element: <ConfigPage /> },

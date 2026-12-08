@@ -104,7 +104,7 @@ Specificația e scrisă (08.12.2026, [INTEGRARI-ANAF-BNR.md](14-integrari-anaf-b
 | Cerință | Puncte care o așteaptă |
 | --- | --- |
 | ~~Transmiterea e-Factura în SPV și starea ei~~ (făcut: Intg I2) | `Vz` V5.3 |
-| e-Factura primită din SPV | `Ach` A5 (inbox din SPV, acum încărcare manuală) |
+| ~~e-Factura primită din SPV~~ (făcut: Intg I3) | `Ach` A5 (inbox din SPV, acum încărcare manuală) |
 | Validarea XML-ului cu DUKIntegrator, PDF cu XML atașat | `Fin` 2.12 (51953), 2.15 (situațiile financiare); `Vz` validarea UBL 381; criteriile C4-A6, C5-A6 |
 | Descărcarea P300 și facturile din e-Factura care explică diferențele | `Fin` 2.12 (C4.3) |
 | e-Transport (UIT) | `Ach` A4.3 (`53322`); `Vz` V4 §3.7 (datele sunt în Vânzări, declararea la ANAF e a Integrărilor) |
@@ -399,7 +399,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 
 - [x] Specificația modulului 02.14, cu verificarea surselor ANAF în vigoare ([INTEGRARI-ANAF-BNR.md](14-integrari-anaf-bnr/INTEGRARI-ANAF-BNR.md), planul I1–I7)
 - [x] e-Factura: transmiterea în SPV și starea ei (`IEInvoiceGateway`; `Vz` V5.3; Intg I2)
-- [ ] e-Factura primită din SPV (`Ach` A5, acum încărcare manuală)
+- [x] e-Factura primită din SPV (`Ach` A5; Intg I3)
 - [ ] Validarea XML cu DUKIntegrator, PDF cu XML atașat (`Fin` 2.12, 2.15; C4-A6, C5-A6)
 - [ ] Validarea XML-ului UBL 381 al notei de credit (`Vz` V6)
 - [ ] Descărcarea P300 și facturile care explică diferențele (`Fin` 2.12)
@@ -411,6 +411,7 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - Intg specificația: doar OAuth pe `api.anaf.ro` (serverul nu are tokenul certificatului); porturile Vânzărilor pun cererile în coadă și răspund prin evenimente, fiindcă azi `SubmitEInvoiceHandler` ar apela ANAF în tranzacția validării (`EInvoiceUploadResult.UploadIndex` devine opțional); P300 nu are API ANAF (verificat în broșura e-TVA 2025), deci valorile rămân încărcate de contabil, iar Integrările dau facturile SPV ale perioadei; DUKIntegrator și Java le instalează clientul; cursul BNR rămâne în Nucleu. Lista completă e în specificație, secțiunea 13.
 - Intg I1: schema `intg`, conexiunile OAuth cu secretele criptate (Data Protection), clientul HTTP cu limita comună și jurnalul apelurilor, jobul `intg-token-refresh`, ecranul `i1-01` ca tab în Configurare › Sistem. Seed-ul `intg` rulează înaintea Finanțelor și Vânzărilor, așa că drepturile Intg ale Contabilului-șef și Operatorului de facturare se dau din seed-urile acelor module (specificația, 8). Callback-ul OAuth e interogare care trimite comanda de salvare (decizia 11).
 - Intg I2: e-Factura emisă prin coada `intg.AnafRequest` (migrarea 178, procedurile `usp_AnafRequest_*`, `usp_AnafMessage_Upsert`), portul `AnafEInvoiceGateway` pe firmă, joburile `intg-efactura-send` (la minut) și `intg-efactura-status` (la 2 minute), evenimentele `EFacturaTrimisa/Validata/Respinsa/EroareTransmitere` consumate de Vânzări pe încercare. Validarea facturii și a notei de credit pune automat cererea în coadă când portul e pornit (deciziile 14–15). Atașamentele Nucleului acceptă `.zip` (răspunsurile SPV).
+- Intg I3: e-Factura primită prin jobul `intg-efactura-inbox` (la oră): lista SPV paginată pe filtrele P și R, de la `InboxSyncedUntil` minus o zi (cel mult 60 de zile), avansată doar după toate paginile (migrarea 179). Fiecare mesaj nou se descarcă o singură dată, iar ZIP-ul devine atașament. `FacturaDescarcataSPV` e consumat de Achiziții prin aceeași prelucrare ca încărcarea manuală (`InboxImporter`; dublura se ignoră), `MesajCumparatorSPV` de Vânzări (notificare). Ecranul `i2-01` e în meniul Integrări ANAF › Mesaje SPV, pe firma curentă (decizia 16).
 
 ### 12.7 Nivel D · Mijloace fixe (02.15)
 

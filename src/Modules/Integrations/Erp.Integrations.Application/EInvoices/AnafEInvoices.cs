@@ -18,7 +18,7 @@ public sealed record AnafRequestDue(long Id, Guid RequestId, int CompanyId, Anaf
 
 /// <summary>Starea unei cereri (intg.usp_AnafRequest_Get).</summary>
 public sealed record AnafRequestDto(long Id, Guid RequestId, int CompanyId, AnafRequestKind Kind, string SourceModule, string SourceDocumentType,
-    long SourceDocumentId, short SourceAttempt, AnafRequestStatus Status, long? UploadIndex, long? DownloadId, int Attempts, string? LastError);
+    long SourceDocumentId, short SourceAttempt, AnafRequestStatus Status, long? UploadIndex, long? DownloadId, int Attempts, string? LastError, int CreatedBy);
 
 /// <summary>Rezultatul unei incarcari esuate: starea (5 sau 6), incercarile si daca se publica EFacturaEroareTransmitere.</summary>
 public sealed record AnafRequestFailure(AnafRequestStatus Status, int Attempts, bool Publish);
@@ -122,7 +122,7 @@ internal sealed class RecordAnafUploadHandler(IAnafRequestStore requests, IOutbo
 }
 
 internal sealed class RecordAnafUploadFailureHandler(IAnafRequestStore requests, Settings.IIntegrationSettingsStore settings, IOutbox outbox,
-    ICurrentContext context, TimeProvider clock) : ICommandHandler<RecordAnafUploadFailure, AnafRequestStatus>
+    INotificationService notifications, ICurrentContext context, TimeProvider clock) : ICommandHandler<RecordAnafUploadFailure, AnafRequestStatus>
 {
     public async Task<AnafRequestStatus> Handle(RecordAnafUploadFailure request, CancellationToken cancellationToken)
     {
@@ -137,6 +137,20 @@ internal sealed class RecordAnafUploadFailureHandler(IAnafRequestStore requests,
             {
                 CompanyId = before.CompanyId, CorrelationId = context.CorrelationId,
             }, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (failure.Status == AnafRequestStatus.Abandoned)
+        {
+            // Alerta „Trimitere abandonata” (4.8): emitentul documentului si administratorii firmei, o data pe cerere.
+            var notification = new NotificationDto(Inbox.IntegrationsNotifications.RequestAbandoned, "Trimitere ANAF abandonată",
+                $"Documentul {before.SourceDocumentType} {before.SourceDocumentId} (încercarea {before.SourceAttempt}) nu a putut fi trimis: {request.Error}",
+                Inbox.IntegrationsNotifications.MessagesLink, "Intg.AnafRequest", before.Id, $"intg-request-abandoned-{before.Id}");
+            if (before.CreatedBy > 1)
+            {
+                await notifications.NotifyUsersInCompanyAsync(before.CompanyId, [before.CreatedBy], notification, cancellationToken).ConfigureAwait(false);
+            }
+
+            await notifications.NotifyRoleAsync(before.CompanyId, "ADMIN", notification, cancellationToken).ConfigureAwait(false);
         }
 
         return failure.Status;

@@ -51,6 +51,10 @@ public static class NotificationTypes
     public const string RfqResponseOverdue = "Purch.RfqResponseOverdue";
     public const string ApprovalPending = "Purch.ApprovalPending";
     public const string AnafConnectionExpiring = "Intg.ConnectionExpiring";
+    public const string AnafRequestAbandoned = "Intg.RequestAbandoned";
+    public const string AnafInboxSyncFailing = "Intg.InboxSyncFailing";
+    public const string AnafMessagesUndownloaded = "Intg.MessagesUndownloaded";
+    public const string EInvoiceBuyerMessage = "Sales.EInvoiceBuyerMessage";
 
     public static readonly IReadOnlyList<NotificationTypeDto> All =
     [
@@ -73,6 +77,10 @@ public static class NotificationTypes
         Normal(RfqResponseOverdue, "Purchasing"),
         Normal(ApprovalPending, "Purchasing"),
         Normal(AnafConnectionExpiring, "Integrations"),
+        Normal(AnafRequestAbandoned, "Integrations"),
+        Normal(AnafInboxSyncFailing, "Integrations"),
+        Normal(AnafMessagesUndownloaded, "Integrations"),
+        Normal(EInvoiceBuyerMessage, "Sales"),
     ];
 
     public static NotificationTypeDto? Find(string code) => All.FirstOrDefault(t => string.Equals(t.Code, code, StringComparison.Ordinal));
