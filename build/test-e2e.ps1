@@ -61,8 +61,8 @@ function Stop-Processes([Diagnostics.Process[]] $Processes) {
     }
 }
 
-docker info --format '{{.ServerVersion}}' *> $null
-if ($LASTEXITCODE -ne 0) { throw 'Docker nu ruleaza (porniti Docker Desktop, cu containere Linux).' }
+Import-Module (Join-Path $PSScriptRoot 'DockerDesktop.psm1') -Force
+Start-ErpDocker
 if (Get-NetTCPConnection -LocalPort 7190 -State Listen -ErrorAction SilentlyContinue) { throw 'Portul 7190 e ocupat (un mediu e2e ramas? ./build/test-e2e.ps1 il curata la pornire doar pentru containere).' }
 
 Remove-Environment

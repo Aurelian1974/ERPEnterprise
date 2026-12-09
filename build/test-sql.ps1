@@ -108,8 +108,9 @@ if ($Server -eq 'valeria') {
     $throttle = 1
 }
 else {
+    Import-Module (Join-Path $PSScriptRoot 'DockerDesktop.psm1') -Force
+    Start-ErpDocker
     $memory = docker info --format '{{.MemTotal}}' 2>$null
-    if ($LASTEXITCODE -ne 0) { throw 'Docker nu ruleaza (porniti Docker Desktop, cu containere Linux).' }
     $fit = [math]::Max(1, [math]::Floor([double]$memory / 2.5GB))
     $throttle = [math]::Min($Parallel, $fit)
     if ($fit -lt $Parallel) {

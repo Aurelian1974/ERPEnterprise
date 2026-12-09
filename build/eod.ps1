@@ -10,7 +10,8 @@
     2. commit (daca exista modificari) si push pe branch-ul curent;
     3. calculeaza versiunea urmatoare AAAA.LL.Major.Release.ServicePack din ultimul tag;
     4. construieste kitul (de test daca lipsesc cheile de semnare) din commitul trimis si il verifica (PackagedKitTests);
-    5. pune tagul pe commit si il publica; reporneste serviciile dev.
+    5. pune tagul pe commit si il publica; opreste Docker Desktop daca nu mai ruleaza niciun container (memoria revine la Windows);
+       reporneste serviciile dev.
     -SkipTests sare toate testele; -SkipDockerSql sare doar integrarea SQL din Docker (de exemplu pentru o schimbare numai de documentatie).
     Major si Release se schimba manual cu -Major / -Release; ServicePack creste automat.
 .EXAMPLE
@@ -127,6 +128,10 @@ if (-not $SkipTests) {
 Invoke-Git tag $version $commit
 Invoke-Git push origin $version
 Write-Host "Gata: commit $($commit.Substring(0, 7)), tag $version, kit in artifacts."
+
+# Docker Desktop tine rezervata memoria cat ruleaza (Hyper-V): se opreste daca nu mai ruleaza niciun container; testele il pornesc singure.
+Import-Module (Join-Path $PSScriptRoot 'DockerDesktop.psm1') -Force
+Stop-ErpDocker
 
 if (-not $NoRestart) {
     foreach ($s in 'dev-start-backend.ps1', 'dev-start-frontend.ps1') {
