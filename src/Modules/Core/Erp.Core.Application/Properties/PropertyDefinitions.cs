@@ -29,6 +29,11 @@ public static class PropertyEntityTypes
 {
     public const string Partner = "Partner";
     public const string Item = "Item";
+
+    /// <summary>Datele tehnice ale fisei de mijloc fix (02.15 M2.7e); valorile le citeste si salveaza modulul prin IEntityPropertyService.</summary>
+    public const string Asset = PropertyEntities.Asset;
+
+    public static bool IsKnown(string entityType) => entityType is Partner or Item or Asset;
 }
 
 [Module("Core")]
@@ -46,7 +51,7 @@ public sealed record SavePropertyDefinition(int? Id, string EntityType, string C
 internal sealed class ListPropertyDefinitionsHandler(IPropertyDefinitionStore store) : IQueryHandler<ListPropertyDefinitions, IReadOnlyList<PropertyDefinitionAdminDto>>
 {
     public Task<IReadOnlyList<PropertyDefinitionAdminDto>> Handle(ListPropertyDefinitions request, CancellationToken cancellationToken) =>
-        request.EntityType is PropertyEntityTypes.Partner or PropertyEntityTypes.Item
+        PropertyEntityTypes.IsKnown(request.EntityType)
             ? store.ListAsync(request.EntityType, cancellationToken)
             : throw new ErpValidationException(new Dictionary<string, string[]> { ["entityType"] = ["Entitatea nu are proprietăți."] });
 }
@@ -55,7 +60,7 @@ internal sealed class SavePropertyDefinitionValidator : AbstractValidator<SavePr
 {
     public SavePropertyDefinitionValidator()
     {
-        RuleFor(x => x.EntityType).Must(e => e is PropertyEntityTypes.Partner or PropertyEntityTypes.Item).WithMessage("Entitatea nu are proprietăți.");
+        RuleFor(x => x.EntityType).Must(PropertyEntityTypes.IsKnown).WithMessage("Entitatea nu are proprietăți.");
         RuleFor(x => x.Code).NotEmpty().WithMessage("Codul este obligatoriu.").Matches("^[A-Za-z][A-Za-z0-9_]{0,29}$")
             .WithMessage("Codul are 1–30 caractere: litere, cifre sau „_”, începând cu literă.");
         RuleFor(x => x.Name).NotEmpty().WithMessage("Eticheta este obligatorie.").MaximumLength(100).WithMessage("Eticheta are cel mult 100 de caractere.");
@@ -64,6 +69,10 @@ internal sealed class SavePropertyDefinitionValidator : AbstractValidator<SavePr
         RuleFor(x => x.AppliesTo).InclusiveBetween((byte)1, (byte)3).WithMessage("Alegeți cui se aplică.");
         RuleFor(x => x.AppliesTo).Equal((byte)3).When(x => x.EntityType == PropertyEntityTypes.Item)
             .WithMessage("Proprietățile articolelor se aplică tuturor articolelor.");
+        RuleFor(x => x.AppliesTo).Equal((byte)3).When(x => x.EntityType == PropertyEntityTypes.Asset)
+            .WithMessage("Datele tehnice se aplică tuturor fișelor de mijloace fixe.");
+        RuleFor(x => x.IsFilterable).Equal(false).When(x => x.EntityType == PropertyEntityTypes.Asset)
+            .WithMessage("Lista fișelor nu se filtrează după datele tehnice.");
         RuleFor(x => x.SortOrder).InclusiveBetween(0, 9999).WithMessage("Ordinea este între 0 și 9999.");
         // Lista partenerilor filtreaza dupa o optiune sau dupa da/nu (core.usp_Partner_Search).
         RuleFor(x => x.IsFilterable).Equal(false).When(x => x.DataType is not (4 or 5 or 6))

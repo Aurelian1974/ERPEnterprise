@@ -62,6 +62,10 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
         return new AssetRecord(header, books, components, history);
     }
 
+    public async Task<byte[]> TouchAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct) =>
+        await session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_Asset_Touch", new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion },
+            ct)).ConfigureAwait(false);
+
     public async Task<byte[]> SaveDescriptiveAsync(int companyId, int userId, long id, string name, string? serialNumber, short? manufactureYear,
         DateOnly? warrantyUntil, string? notes, byte[] rowVersion, CancellationToken ct) =>
         await session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_Asset_SaveDescriptive", new

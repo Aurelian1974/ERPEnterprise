@@ -167,6 +167,9 @@ public static class FixedAssetsApiRegistration
             .WithName("GetFixedAssetDocumentLookups").Produces<FixedAssetDocumentLookupsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPut("/assets/{id:long}/descriptive", (long id, SaveAssetDescriptive body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("SaveAssetDescriptive").Saves<byte[]>();
+        // Datele tehnice ale fisei (M2.7e): proprietatile Nucleului cu EntityType = Asset, inlocuite toate, cu versiunea fisei.
+        fa.MapPut("/assets/{id:long}/technical-data", (long id, SaveAssetTechnicalData body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveAssetTechnicalData").Saves<byte[]>();
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder

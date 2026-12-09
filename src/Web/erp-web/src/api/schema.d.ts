@@ -16853,6 +16853,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/assets/{id}/technical-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveAssetTechnicalData"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -17807,6 +17823,7 @@ export interface components {
             valuesVisible: boolean;
             /** Format: byte */
             rowVersion: string;
+            technicalData?: null | components["schemas"]["EntityPropertiesDto"];
         };
         AssetGroupBookDto: {
             bookCode: string;
@@ -23263,6 +23280,51 @@ export interface components {
             value2: null | number;
             /** Format: int32 */
             value3: null | number;
+        };
+        EntityPropertiesDto: {
+            definitions: components["schemas"]["EntityPropertyDefinitionDto"][];
+            options: components["schemas"]["EntityPropertyOptionDto"][];
+            users: components["schemas"]["EntityPropertyUserDto"][];
+            values: components["schemas"]["EntityPropertyValue"][];
+        };
+        EntityPropertyDefinitionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: uint8 */
+            dataType: number;
+            section: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isRequired: boolean;
+        };
+        EntityPropertyOptionDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            propertyDefinitionId: number;
+            code: string;
+            label: string;
+            isActive: boolean;
+        };
+        EntityPropertyUserDto: {
+            /** Format: int32 */
+            id: number;
+            displayName: string;
+        };
+        EntityPropertyValue: {
+            /** Format: int32 */
+            propertyDefinitionId: number;
+            valueText?: null | string;
+            valueNumber?: null | string;
+            /** Format: date */
+            valueDate?: null | string;
+            valueBool?: null | boolean;
+            /** Format: int32 */
+            valueOptionId?: null | number;
+            /** Format: int32 */
+            valueUserId?: null | number;
         };
         EntryAltMappingDto: {
             chartCode: string;
@@ -34378,6 +34440,13 @@ export interface components {
             commissionImmediately: boolean;
             notes: null | string;
             lines: components["schemas"]["AssetIntakeLineDetailInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SaveAssetTechnicalData: {
+            /** Format: int64 */
+            id: number;
+            values: components["schemas"]["EntityPropertyValue"][];
             /** Format: byte */
             rowVersion: string;
         };
@@ -105541,6 +105610,68 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaveAssetDescriptive"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveAssetTechnicalData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetTechnicalData"];
             };
         };
         responses: {

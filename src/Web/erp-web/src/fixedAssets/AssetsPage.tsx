@@ -13,6 +13,7 @@ import { formatAmount } from '../finance/cashApi';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { useAssetGroups } from './fixedAssetsApi';
+import { TechnicalDataTab } from './TechnicalDataTab';
 import { useDocumentLookups } from './documentsApi';
 import {
   ASSET_PAGE_SIZE, assetKeys, descriptiveErrors, descriptiveOf, registerApi, useAsset, useAssets,
@@ -184,9 +185,9 @@ function Pager({ page, total, onPage }: { readonly page: number; readonly total:
   );
 }
 
-type AssetTab = 'general' | 'books' | 'components' | 'placement' | 'history';
+type AssetTab = 'general' | 'books' | 'components' | 'technical' | 'placement' | 'history';
 const TABS: readonly [AssetTab, TextKey][] = [
-  ['general', 'fa.asset.tab.general'], ['books', 'fa.asset.tab.books'], ['components', 'fa.asset.tab.components'],
+  ['general', 'fa.asset.tab.general'], ['books', 'fa.asset.tab.books'], ['components', 'fa.asset.tab.components'], ['technical', 'fa.asset.tab.technical'],
   ['placement', 'fa.asset.tab.placement'], ['history', 'fa.asset.tab.history'],
 ];
 
@@ -244,6 +245,7 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
       {panel('general', <GeneralTab asset={data} />)}
       {panel('books', <BooksTab asset={data} />)}
       {panel('components', <ComponentsTab asset={data} />)}
+      {panel('technical', <TechnicalDataTab key={data.rowVersion} asset={data} />)}
       {panel('placement', <PlacementTab asset={data} />)}
       {panel('history', <HistoryTab asset={data} />)}
     </div>

@@ -146,9 +146,11 @@ Copii: `PartnerAddress` (sediu, livrare, facturare; coloana `Gln varchar(13) NUL
 
 | Entitate | Câmpuri principale | Reguli |
 | --- | --- | --- |
-| `PropertyDefinition` | `EntityType` (Partner / Item), `Code`, `Name`, `DataType` (text, număr, dată, da/nu, listă, listă multiplă, utilizator), `AppliesTo` (client, furnizor, ambele), `Section`, `SortOrder`, `IsRequired`, `IsFilterable`, `CompanyId` (gol = tot grupul), `IsActive` | Tipul unei proprietăți folosite nu se mai schimbă; se dezactivează și se creează alta |
+| `PropertyDefinition` | `EntityType` (Partner / Item / Asset), `Code`, `Name`, `DataType` (text, număr, dată, da/nu, listă, listă multiplă, utilizator), `AppliesTo` (client, furnizor, ambele), `Section`, `SortOrder`, `IsRequired`, `IsFilterable`, `CompanyId` (gol = tot grupul), `IsActive` | Tipul unei proprietăți folosite nu se mai schimbă; se dezactivează și se creează alta |
 | `PropertyOption` | `PropertyDefinitionId`, `Code`, `Label`, `SortOrder`, `IsActive` | Valorile pentru listele de selecție |
-| `PropertyValue` | `PropertyDefinitionId`, `EntityId`, `ValueText`, `ValueNumber` `decimal(19,6)`, `ValueDate`, `ValueBool`, `ValueOptionId` | O singură coloană completată, după tip; listele multiple au câte un rând pe opțiune |
+| `PropertyValue` | `PropertyDefinitionId`, `EntityId` (`bigint` din 09.12.2026), `ValueText`, `ValueNumber` `decimal(19,6)`, `ValueDate`, `ValueBool`, `ValueOptionId` | O singură coloană completată, după tip; listele multiple au câte un rând pe opțiune |
+
+Precizare 09.12.2026 (02.15 M2.7e): entitatea `Asset` ține datele tehnice ale fișei de mijloc fix. Definițiile se administrează tot în Configurare › Proprietăți (tab-ul „Mijloace fixe”, vizibil cu modulul licențiat), se aplică tuturor fișelor și nu sunt filtre. Modulul Mijloace fixe citește și salvează valorile prin portul `IEntityPropertyService` din `Erp.Core.Contracts` (`core.usp_EntityProperty_Get`/`_Save`), cu aceleași reguli de tip și obligatorii ca la parteneri, în tranzacția comenzii lui. Cum `fa.Asset.Id` este `bigint`, `PropertyValue.EntityId` a devenit `bigint` (migrarea `2026.12.195`).
 
 Reguli: valorile se validează după tip la salvare; o proprietate obligatorie se cere doar dacă se aplică rolului partenerului; proprietățile marcate `IsFilterable` apar ca filtre în lista de parteneri și în rapoarte; modificările se auditează ca orice câmp. Exemple livrate ca model: segment, agent de vânzări, zonă de livrare, rating furnizor, certificat ISO și data expirării, acord de marketing (GDPR).
 

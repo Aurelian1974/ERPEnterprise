@@ -49,7 +49,7 @@ public sealed record AssetDetailDto(long Id, string? InventoryNumber, string? Pr
     string? SerialNumber, short? ManufactureYear, int? SupplierPartnerId, string? SupplierName, DateOnly? WarrantyUntil, bool BelowThreshold, bool IsLeased,
     string? Notes, AssetSourceDto? Source, AssetPlacementDto? Placement, IReadOnlyList<AssetPlacementDto> Placements, IReadOnlyList<AssetBookDetailDto> Books,
     IReadOnlyList<AssetComponentDto> Components, IReadOnlyList<AssetHistoryDto> History, IReadOnlyList<AssetCommissioningRefDto> Commissionings,
-    bool ValuesVisible, byte[] RowVersion);
+    bool ValuesVisible, byte[] RowVersion, EntityPropertiesDto? TechnicalData = null);
 
 /// <summary>Filtrul listei (fa.usp_Asset_List). Scope: 1 active, 2 inchise, 0 toate.</summary>
 public sealed record AssetListFilter(string? Search, byte Scope, int? AssetGroupId, int? LocationId, int? ResponsibleEmployeeId, bool WithoutCommissioning,
@@ -86,6 +86,9 @@ public interface IAssetRegisterStore
 
     Task<byte[]> SaveDescriptiveAsync(int companyId, int userId, long id, string name, string? serialNumber, short? manufactureYear, DateOnly? warrantyUntil,
         string? notes, byte[] rowVersion, CancellationToken ct);
+
+    /// <summary>Blocheaza fisa si ii verifica starea si versiunea inaintea datelor tehnice (fa.usp_Asset_Touch); intoarce versiunea noua.</summary>
+    Task<byte[]> TouchAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
 }
 
 /// <summary>Lista fiselor (m2-01), paginata pe server. WarrantyExpiring: garantia furnizorului expira in urmatoarele 60 de zile (M2 10).</summary>
@@ -116,6 +119,24 @@ internal sealed class GetAssetsValidator : AbstractValidator<GetAssets>
     }
 }
 
+/// <summary>
+/// Datele tehnice ale fisei (tab-ul „Date tehnice”, M2 3.1; pasul M2.7e): proprietatile configurabile ale Nucleului cu EntityType = Asset, inlocuite toate,
+/// cu versiunea fisei si audit inainte/dupa. Regulile de tip si proprietatile obligatorii sunt ale Nucleului (02.01 3.2).
+/// </summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.AssetEditDescriptive)]
+[Audited("FixedAssets.Asset.SaveTechnicalData")]
+public sealed record SaveAssetTechnicalData(long Id, IReadOnlyList<EntityPropertyValue> Values, byte[] RowVersion) : ICommand<byte[]>;
+
+internal sealed class SaveAssetTechnicalDataValidator : AbstractValidator<SaveAssetTechnicalData>
+{
+    public SaveAssetTechnicalDataValidator()
+    {
+        RuleFor(x => x.Values).NotNull().Must(v => v.Count <= 500).WithName("properties").WithMessage("Prea multe valori.");
+        RuleFor(x => x.RowVersion).NotEmpty().WithName("rowVersion").WithMessage("Lipsește versiunea înregistrării.");
+    }
+}
+
 internal sealed class SaveAssetDescriptiveValidator : AbstractValidator<SaveAssetDescriptive>
 {
     public SaveAssetDescriptiveValidator()
@@ -136,8 +157,9 @@ internal static class RegisterMoney
         visible && value is { } v ? decimal.Round(v, 2, MidpointRounding.AwayFromZero).ToString("0.00", CultureInfo.InvariantCulture) : null;
 }
 
-internal sealed class AssetRegisterHandlers(IAssetRegisterStore store, ICurrentContext context, TimeProvider time, IAuditScope audit)
-    : IQueryHandler<GetAssets, AssetPageDto>, IQueryHandler<GetAsset, AssetDetailDto>, ICommandHandler<SaveAssetDescriptive, byte[]>
+internal sealed class AssetRegisterHandlers(IAssetRegisterStore store, IEntityPropertyService properties, ICurrentContext context, TimeProvider time,
+    IAuditScope audit) : IQueryHandler<GetAssets, AssetPageDto>, IQueryHandler<GetAsset, AssetDetailDto>, ICommandHandler<SaveAssetDescriptive, byte[]>,
+    ICommandHandler<SaveAssetTechnicalData, byte[]>
 {
     public async Task<AssetPageDto> Handle(GetAssets request, CancellationToken cancellationToken)
     {
@@ -170,7 +192,17 @@ internal sealed class AssetRegisterHandlers(IAssetRegisterStore store, ICurrentC
             History = [.. record.History.Select(h => new AssetHistoryDto(h.DocumentType, h.DocumentId, h.Number, h.TransactionCode, h.DocumentDate, h.MovementType,
                 h.PeriodDate, M(h.BookGrossDelta), M(h.BookDepreciationDelta), M(h.TaxGrossDelta), M(h.TaxDepreciationDelta)))],
             ValuesVisible = visible,
+            TechnicalData = await properties.GetAsync(PropertyEntities.Asset, request.Id, cancellationToken).ConfigureAwait(false),
         };
+    }
+
+    public async Task<byte[]> Handle(SaveAssetTechnicalData request, CancellationToken cancellationToken)
+    {
+        var rowVersion = await store.TouchAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        var before = await properties.GetAsync(PropertyEntities.Asset, request.Id, cancellationToken).ConfigureAwait(false);
+        await properties.SaveAsync(PropertyEntities.Asset, request.Id, request.Values, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.Asset", request.Id, new { Before = before.Values, After = request.Values });
+        return rowVersion;
     }
 
     public async Task<byte[]> Handle(SaveAssetDescriptive request, CancellationToken cancellationToken)

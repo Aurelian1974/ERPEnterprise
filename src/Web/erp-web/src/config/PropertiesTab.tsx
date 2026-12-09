@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Check } from 'lucide-react';
 import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { useCurrentUser } from '../api/session';
 import { LoadError } from '../components/LoadError';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
@@ -17,7 +18,11 @@ import { partnerKeys, usePartnerLookups } from '../partners/partnerApi';
 
 type Definition = components['schemas']['PropertyDefinitionAdminDto'];
 
-type Entity = 'Partner' | 'Item';
+type Entity = 'Partner' | 'Item' | 'Asset';
+
+/** Entitatile cu proprietati: partenerii si articolele; fisele de mijloace fixe (datele tehnice, M2.7e) doar cu modulul licentiat. */
+export const propertyEntities = (modules: readonly string[]): Entity[] =>
+  modules.includes('FixedAssets') ? ['Partner', 'Item', 'Asset'] : ['Partner', 'Item'];
 const definitionsKey = (entity: Entity) => ['core', 'property-definitions', entity] as const;
 
 /** Tipurile care pot fi filtru in lista de parteneri (o optiune sau da/nu, ca pe server). */
@@ -61,15 +66,18 @@ const appliesKey = (applies: number) => `property.applies.${applies}` as TextKey
  */
 export function PropertiesTab() {
   const [entity, setEntity] = useState<Entity>('Partner');
+  const entities = propertyEntities(useCurrentUser().data?.modules ?? []);
+  const all = useQueries({
+    queries: entities.map((key) => ({
+      queryKey: definitionsKey(key),
+      queryFn: async ({ signal }: { signal: AbortSignal }) =>
+        unwrap(await api.GET('/api/core/property-definitions', { params: { query: { entityType: key } }, signal })),
+    })),
+  });
   const definitions = useQuery({
     queryKey: definitionsKey(entity),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/property-definitions', { params: { query: { entityType: entity } }, signal })),
   });
-  const otherCount = useQuery({
-    queryKey: definitionsKey(entity === 'Partner' ? 'Item' : 'Partner'),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/property-definitions', {
-      params: { query: { entityType: entity === 'Partner' ? 'Item' : 'Partner' } }, signal })),
-  }).data?.length ?? 0;
   const lookups = usePartnerLookups();
   const [selected, setSelected] = useState<Definition | 'new' | undefined>();
   const [search, setSearch] = useState('');
@@ -84,14 +92,14 @@ export function PropertiesTab() {
     <div className="split series">
       <section className="card" aria-labelledby="properties-title">
         <div className="card-head">
-          <div className="segmented two" role="tablist" aria-label={t('property.title')}>
-            {(['Partner', 'Item'] as const).map((key) => (
+          <div className={entities.length === 3 ? 'segmented three' : 'segmented two'} role="tablist" aria-label={t('property.title')}>
+            {entities.map((key, index) => (
               <button key={key} type="button" role="tab" aria-selected={entity === key} className={entity === key ? 'on' : ''}
                 onClick={() => {
                   setEntity(key);
                   setSelected(undefined);
                 }}>
-                {t(key === 'Partner' ? 'property.entity.Partner' : 'property.entity.Item', { count: (entity === key ? definitions.data?.length : otherCount) ?? 0 })}
+                {t(`property.entity.${key}`, { count: all[index]?.data?.length ?? 0 })}
               </button>
             ))}
           </div>
@@ -212,7 +220,8 @@ function DefinitionForm({ entity, definition, sections, companies, onDone }: {
       ...values,
       id: definition?.id ?? null,
       entityType: entity,
-      appliesTo: entity === 'Item' ? 3 : values.appliesTo,
+      appliesTo: entity === 'Partner' ? values.appliesTo : 3,
+      isFilterable: entity === 'Asset' ? false : values.isFilterable,
       rowVersion: definition?.rowVersion ?? null,
       options: isList ? values.options.map((o, index) => ({ ...o, sortOrder: (index + 1) * 10 })) : [],
     };
@@ -264,7 +273,7 @@ function DefinitionForm({ entity, definition, sections, companies, onDone }: {
           <SelectField control={form.control} name="companyId" label={t('property.field.scope')} options={companies} allowEmpty={t('property.scope.group')} numeric />
         </div>
         <SwitchField control={form.control} name="isRequired" label={t('property.field.required')} />
-        <SwitchField control={form.control} name="isFilterable" label={t('property.field.filterable')} disabled={!canFilter} />
+        {entity !== 'Asset' && <SwitchField control={form.control} name="isFilterable" label={t('property.field.filterable')} disabled={!canFilter} />}
         <SwitchField control={form.control} name="isActive" label={t('field.isActive')} onText={t('common.activeF')} />
         {isList && (
           <section aria-labelledby="options-title">

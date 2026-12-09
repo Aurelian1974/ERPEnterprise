@@ -1794,6 +1794,10 @@ a.btn {
   grid-template-columns: repeat(2, auto);
 }
 
+.segmented.three {
+  grid-template-columns: repeat(3, auto);
+}
+
 /* ---------- Configurare › Nomenclatoare (macheta 07) ---------- */
 
 .nom-layout {

@@ -47,6 +47,7 @@ public static class CoreInfrastructureRegistration
         services.AddSingleton<Application.Partners.IPartnerSpreadsheet, Partners.PartnerSpreadsheet>();
         services.AddScoped<Application.Settings.ISettingsStore, SettingsStore>();
         services.AddScoped<Application.Properties.IPropertyDefinitionStore, PropertyDefinitionStore>();
+        services.AddScoped<Application.Properties.IEntityPropertyStore, EntityPropertyStore>();
         services.AddScoped<Application.Partners.IImportJobStore, ImportJobStore>();
         services.AddScoped<IImportJobs, ImportJobs>();
         services.AddSingleton<ISpreadsheetFiles, SpreadsheetFiles>();

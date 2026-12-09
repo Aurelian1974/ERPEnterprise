@@ -370,6 +370,8 @@ Precizări M2.7c (09.12.2026): ecranul „Preluare inițială” (`/mijloace-fix
 
 Precizări M2.7d (09.12.2026): pe ciorna unei intrări (manuală sau generată), regimurile salvate ale fiecărei fișe se modifică în ecran: profilul (cele active permise pe regim; serverul verifică și profilurile permise de grupă), durata în luni și motivul duratei în afara intervalului clasei (motivele de tipul 5, cu dreptul `FixedAssets.UsefulLife.OutOfRange`). Amortizarea anterioară și valoarea reziduală ale regimului rămân cele salvate. O linie nouă sau cu grupa schimbată primește la salvare regimurile propuse de grupă, apoi se poate modifica. În intrarea manuală, o linie poate fi componenta unei linii principale anterioare, de o singură bucată (regula serverului); componenta are o bucată.
 
+Precizări M2.7e (09.12.2026): tab-ul „Date tehnice” al fișei (m2-02, structura din m1-07) arată proprietățile configurabile ale Nucleului cu `EntityType = Asset`, grupate pe secțiuni; fișa le primește în `GET /assets/{id}` (`technicalData`: definițiile active ale firmei, opțiunile, utilizatorii și valorile). Salvarea (`PUT /assets/{id}/technical-data`, dreptul `FixedAssets.Asset.EditDescriptive`, auditul `FixedAssets.Asset.SaveTechnicalData` cu valorile înainte și după) înlocuiește toate valorile, după ce `fa.usp_Asset_Touch` blochează fișa și verifică firma, starea (`65122` pentru ciornă și fișa anulată) și versiunea (`65016`); regulile de tip și proprietățile obligatorii sunt ale Nucleului, cu erorile pe cheia `properties.{id}`.
+
 ## 12. Criterii de acceptare și teste cheie
 
 | # | Criteriu | Test |

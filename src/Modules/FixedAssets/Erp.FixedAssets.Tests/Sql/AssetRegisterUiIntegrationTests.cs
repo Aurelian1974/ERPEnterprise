@@ -93,4 +93,56 @@ public sealed class AssetRegisterUiIntegrationTests(FixedAssetsDatabase database
         Assert.Equal(CoreErrorCodes.ConcurrencyConflict, stale.Code);
         Assert.Equal("FA_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new GetAsset(long.MaxValue)))).Code);
     }
+
+    [Fact]
+    public async Task The_technical_data_are_core_properties_of_the_asset_checked_and_saved_with_the_card_version()
+    {
+        Allow();
+        var line = await NewAsset("Compresor cu șurub", 15_000.00m);
+        // Definitiile din Configurare › Proprietati, entitatea Asset (M2.7e): un numar obligatoriu, un text si o lista.
+        var ids = (await QueryList<int>("""
+            IF NOT EXISTS (SELECT 1 FROM core.PropertyDefinition WHERE EntityType = 'Asset' AND CodeKey = N'PUTERE_KW')
+            BEGIN
+                INSERT INTO core.PropertyDefinition (EntityType, Code, Name, DataType, Section, SortOrder, IsRequired, CreatedBy)
+                VALUES ('Asset', N'PUTERE_KW', N'Putere (kW)', 2, N'Date tehnice', 10, 1, 1),
+                       ('Asset', N'PRODUCATOR', N'Producător', 1, N'Date tehnice', 20, 0, 1),
+                       ('Asset', N'CLASA_PROT', N'Clasă de protecție', 5, N'Siguranță', 30, 0, 1);
+                INSERT INTO core.PropertyOption (PropertyDefinitionId, Code, Label, SortOrder, CreatedBy)
+                SELECT Id, N'IP54', N'IP54', 10, 1 FROM core.PropertyDefinition WHERE EntityType = 'Asset' AND CodeKey = N'CLASA_PROT';
+            END;
+            SELECT Id FROM core.PropertyDefinition WHERE EntityType = 'Asset' AND CodeKey IN (N'PUTERE_KW', N'PRODUCATOR', N'CLASA_PROT') ORDER BY SortOrder;
+            """)).ToList();
+        var (power, maker, protection) = (ids[0], ids[1], ids[2]);
+        var option = await Query<int>("SELECT Id FROM core.PropertyOption WHERE PropertyDefinitionId = @Id", new { Id = protection });
+
+        var card = await Send(new GetAsset(line.AssetId));
+        Assert.NotNull(card.TechnicalData);
+        Assert.Contains(card.TechnicalData.Definitions, d => d.Id == power && d.IsRequired && d.DataType == 2);
+        Assert.Contains(card.TechnicalData.Options, o => o.Id == option);
+        Assert.Empty(card.TechnicalData.Values);
+
+        // Regulile Nucleului: proprietatea obligatorie lipsa si numarul invalid se resping pe cheia proprietatii; nimic nu se salveaza.
+        var missing = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SaveAssetTechnicalData(line.AssetId,
+            [new EntityPropertyValue(maker, ValueText: "Atlas")], card.RowVersion)));
+        Assert.True(missing.Errors.ContainsKey($"properties.{power}"));
+        var invalid = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SaveAssetTechnicalData(line.AssetId,
+            [new EntityPropertyValue(power, ValueText: "mult")], card.RowVersion)));
+        Assert.True(invalid.Errors.ContainsKey($"properties.{power}"));
+
+        var version = await Send(new SaveAssetTechnicalData(line.AssetId,
+            [new EntityPropertyValue(power, ValueNumber: "37.5"), new EntityPropertyValue(maker, ValueText: " Atlas Copco "), new EntityPropertyValue(protection, ValueOptionId: option)],
+            card.RowVersion));
+        var saved = await Send(new GetAsset(line.AssetId));
+        Assert.Equal(version, saved.RowVersion);
+        Assert.Equal(("37.5", "Atlas Copco", (int?)option), (saved.TechnicalData!.Values.Single(v => v.PropertyDefinitionId == power).ValueNumber,
+            saved.TechnicalData.Values.Single(v => v.PropertyDefinitionId == maker).ValueText,
+            saved.TechnicalData.Values.Single(v => v.PropertyDefinitionId == protection).ValueOptionId));
+
+        // Inlocuirea: valorile netrimise dispar; versiunea veche a fisei e refuzata.
+        await Send(new SaveAssetTechnicalData(line.AssetId, [new EntityPropertyValue(power, ValueNumber: "40")], version));
+        Assert.Single((await Send(new GetAsset(line.AssetId))).TechnicalData!.Values);
+        var stale = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveAssetTechnicalData(line.AssetId,
+            [new EntityPropertyValue(power, ValueNumber: "41")], version)));
+        Assert.Equal(CoreErrorCodes.ConcurrencyConflict, stale.Code);
+    }
 }
