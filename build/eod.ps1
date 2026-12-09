@@ -1,30 +1,34 @@
 <#
 .SYNOPSIS
-    End of day (GIT-06): commit, push, kit nou si tag pe commit.
+    Livrarea unui task: commit si push; cu -Kit si kitul de testare cu tag (GIT-06, kit la cerere din 09.12.2026).
 .DESCRIPTION
     Inlocuieste CI-ul de backend din GitHub (ci.yml ruleaza doar manual, GIT-04, 09.12.2026); pe GitHub ruleaza automat doar ci-web.yml.
+    Livrarea obisnuita (fara -Kit), la fiecare task:
     1. opreste serviciile dev (blocheaza build-ul); compilare Release (avertismente = erori), testele unitare .NET si testele Pester ale
        build-ului de kit; orice esec opreste inainte de commit;
-    2. commit (daca exista modificari) si push pe branch-ul curent;
-    3. calculeaza versiunea urmatoare AAAA.LL.Major.Release.ServicePack din ultimul tag;
-    4. construieste kitul (de test daca lipsesc cheile de semnare) din commitul trimis si il verifica (PackagedKitTests);
-    5. pune tagul pe commit si il publica; reporneste serviciile dev;
-    6. porneste in fundal integrarea SQL in Docker pentru commitul livrat (build/eod-sql.ps1 -> build/test-sql.ps1 -Server ci, SQL Server
-       2022, versiunea minima suportata, SQL_Latin1_General_CP1_CS_AS), ca livrarea sa dureze ~5 minute, nu ~20. Starea e in
-       artifacts/test-sql/integrare.json (running/passed/failed), jurnalul in integrare.log; la esec apare un mesaj, iar livrarea
-       urmatoare ruleaza integrarea inainte de commit pana trece (un main rosu se repara intai, GIT-04). O integrare inca in curs la
-       livrarea urmatoare e oprita si inlocuita de cea noua. Kitul de test ruleaza numai proiectele de teste atinse de ce s-a schimbat
-       de la ultima integrare trecuta (build/SqlTestSelection.psm1: dupa referintele dintre proiecte; un script .sql adauga Setup;
-       fisierele comune de build cer tot), deci nimic daca s-au schimbat numai Docs, *.md, interfata React, configurari sau build.
-       Toate proiectele: -AllSql (in fundal), -FullSql sau kitul pentru client; numai atunci ruleaza si testele de volum
-       (Category=Volume: luna de 2 milioane de linii, importul a 10.000 de parteneri, importul a 50.000 de facturi).
+    2. commit (daca exista modificari) si push pe branch-ul curent; fara kit si fara tag; reporneste serviciile dev;
+    3. porneste in fundal integrarea SQL in Docker pentru commitul livrat (build/eod-sql.ps1 -> build/test-sql.ps1 -Server ci, SQL Server
+       2022, versiunea minima suportata, SQL_Latin1_General_CP1_CS_AS). Starea e in artifacts/test-sql/integrare.json
+       (running/passed/failed), jurnalul in integrare.log; la esec apare un mesaj, iar livrarea urmatoare ruleaza integrarea inainte de
+       commit pana trece (un main rosu se repara intai, GIT-04). O integrare inca in curs la livrarea urmatoare e oprita si inlocuita
+       de cea noua. Ruleaza numai proiectele de teste atinse de ce s-a schimbat de la ultima integrare trecuta
+       (build/SqlTestSelection.psm1: dupa referintele dintre proiecte; un script .sql adauga Setup; fisierele comune de build cer tot),
+       deci nimic daca s-au schimbat numai Docs, *.md, interfata React, configurari sau build.
+    Livrarea cu kit (-Kit), numai la cererea responsabilului proiectului, cand lucrul e gata de testare:
+    1. aceleasi verificari, apoi integrarea SQL cu toate proiectele, inainte de commit (esecul opreste livrarea);
+    2. commit si push; versiunea urmatoare AAAA.LL.Major.Release.ServicePack din ultimul tag;
+    3. kitul (de test daca lipsesc cheile de semnare) din commitul trimis, verificat (PackagedKitTests); tagul pe commit, publicat.
+       Kitul ramane in artifacts; instalarea de test se actualizeaza manual din el, cu ErpSetup.
+    Toate proiectele ruleaza si cu -AllSql (in fundal) sau -FullSql; testele de volum (Category=Volume: luna de 2 milioane de linii,
+    importul a 10.000 de parteneri, importul a 50.000 de facturi) ruleaza numai cu -AllSql, -FullSql sau la kitul pentru client.
     -WaitSql ruleaza integrarea inainte de commit (esecul opreste livrarea). -FullSql la fel, pe ambele servere: SQL Server 2022 si
     SQL Server 2025 CU11, copia serverului de dezvoltare (-Server dev). Un kit pentru client (cu cheile de semnare) activeaza singur
-    -FullSql si refuza -SkipTests / -SkipDockerSql. -SqlTests: si pe serverul masinii (-Server valeria), inainte de commit.
+    -Kit si -FullSql si refuza -SkipTests / -SkipDockerSql. -SqlTests: si pe serverul masinii (-Server valeria), inainte de commit.
     -SkipTests sare toate testele; -SkipDockerSql sare integrarea SQL din Docker si cand s-a schimbat cod (de exemplu numai scripturi de build).
-    Major si Release se schimba manual cu -Major / -Release; ServicePack creste automat.
+    Major si Release se schimba manual cu -Major / -Release (numai cu -Kit); ServicePack creste automat.
 .EXAMPLE
     ./build/eod.ps1 -Message "Corectie licente"
+    ./build/eod.ps1 -Message "Kit de testare" -Kit
     ./build/eod.ps1 -Message "Sfarsitul zilei" -SqlTests
     ./build/eod.ps1 -Message "Kit pentru client" -SigningKeyPath <cheie> -PublicKeyPath <cheie publica> -CodeSigningCertThumbprint <amprenta>
     ./build/eod.ps1 -Message "Scripturi de build" -SkipDockerSql
@@ -39,6 +43,7 @@ param(
     [string]$PublicKeyPath,
     [string]$CodeSigningCertThumbprint,
     [string]$HostingBundlePath,
+    [switch]$Kit,
     [switch]$SkipTests,
     [switch]$SqlTests,
     [switch]$SkipDockerSql,
@@ -76,7 +81,9 @@ $clientKit = $SigningKeyPath -and $PublicKeyPath -and $CodeSigningCertThumbprint
 if ($clientKit) {
     if ($SkipTests -or $SkipDockerSql) { throw 'Kitul pentru client (semnat) cere toate testele: fara -SkipTests / -SkipDockerSql.' }
     $FullSql = [switch]$true
+    $Kit = [switch]$true
 }
+if (-not $Kit -and ($Major -ge 0 -or $Release -ge 0)) { throw '-Major / -Release schimba versiunea kitului: se folosesc numai cu -Kit.' }
 
 $branch = (& git rev-parse --abbrev-ref HEAD).Trim()
 if ($branch -eq 'HEAD') { throw 'HEAD detasat; treceti pe un branch.' }
@@ -113,14 +120,14 @@ if (-not $SkipTests) {
             & taskkill /PID $previous.Pid /T /F *> $null
         }
     }
-    # Kitul de test ruleaza numai proiectele atinse de ce s-a schimbat de la ultima integrare trecuta (build/SqlTestSelection.psm1);
-    # toate proiectele: -AllSql, -FullSql, kitul pentru client sau cand nu exista o integrare trecuta cu care sa compar.
+    # Livrarea obisnuita ruleaza numai proiectele atinse de ce s-a schimbat de la ultima integrare trecuta (build/SqlTestSelection.psm1);
+    # toate proiectele: -Kit, -AllSql, -FullSql sau cand nu exista o integrare trecuta cu care sa compar.
     $verified = if ($previous) { $previous.VerifiedCommit ?? $(if ($previous.State -eq 'passed') { $previous.Commit }) }
     $changedFiles = if ($verified) { Get-ChangedSince $verified }
     $everything = Get-ErpSqlTestProjects
-    if ($FullSql -or $AllSql -or $null -eq $changedFiles) {
+    if ($Kit -or $FullSql -or $AllSql -or $null -eq $changedFiles) {
         $sqlProjects = @($everything.Keys)
-        $why = if ($FullSql -or $AllSql) { 'la cerere' } else { 'nu exista o integrare trecuta cu care sa compar' }
+        $why = if ($Kit) { 'livrare cu kit' } elseif ($FullSql -or $AllSql) { 'la cerere' } else { 'nu exista o integrare trecuta cu care sa compar' }
     }
     else {
         $selection = Select-ErpSqlTestProjects -Root $root -Files $changedFiles
@@ -140,8 +147,8 @@ if (-not $SkipTests) {
         $sqlVolume = $FullSql -or $AllSql
         $what = if ($sqlProjects.Count -eq $everything.Count) { 'toate proiectele' } else { $sqlProjects -join ', ' }
         Write-Host "Integrarea SQL: $what$(if (-not $sqlVolume) { ', fara testele de volum' }). Motiv: $why" -ForegroundColor Cyan
-        if ($FullSql -or $WaitSql -or ($previous -and $previous.State -eq 'failed')) {
-            if (-not $FullSql -and -not $WaitSql) {
+        if ($Kit -or $FullSql -or $WaitSql -or ($previous -and $previous.State -eq 'failed')) {
+            if (-not $Kit -and -not $FullSql -and -not $WaitSql) {
                 Write-Warning "Integrarea SQL a livrarii $($previous.Version) a picat ($($previous.Detail)): ruleaza acum, inainte de commit."
             }
             $servers = if ($FullSql) { @('ci', 'dev') } else { @('ci') }
@@ -169,7 +176,10 @@ if (& git status --porcelain) {
 }
 Invoke-Git push origin $branch
 $commit = (& git rev-parse HEAD).Trim()
+# Eticheta livrarii in starea integrarii SQL: versiunea kitului sau, fara kit, commitul.
+$version = $commit.Substring(0, 7)
 
+if ($Kit) {
 # Versiunea urmatoare: AAAA.LL din data, Major.Release din ultimul tag (sau argumente), ServicePack + 1
 Invoke-Git fetch --tags
 $last = Get-KitVersionTags -RepoRoot $root | Sort-Object { Get-VersionSortKey $_.Version } | Select-Object -Last 1
@@ -209,6 +219,10 @@ if (-not $SkipTests) {
 Invoke-Git tag $version $commit
 Invoke-Git push origin $version
 Write-Host "Gata: commit $($commit.Substring(0, 7)), tag $version, kit in artifacts."
+}
+else {
+    Write-Host "Gata: commit $($commit.Substring(0, 7)), fara kit si fara tag (kitul de testare: -Kit)."
+}
 
 if ($sqlPassed) {
     New-Item -ItemType Directory -Force (Split-Path $sqlStatusFile) | Out-Null

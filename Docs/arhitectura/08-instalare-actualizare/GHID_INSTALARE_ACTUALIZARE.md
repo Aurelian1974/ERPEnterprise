@@ -112,18 +112,19 @@ Procedura e aceeași pentru prima versiune și pentru orice versiune ulterioară
 
 **Rotirea cheilor:** specificația 3.5. Dacă se pierde calculatorul de emitere, se importă cheia 1 din copia offline; dacă cheia 1 e compromisă, se trece pe cheia 2 și se reemit licențele din registru.
 
-### 3.5 Kit și tag la fiecare commit trimis pe GitHub (`GIT-06`)
+### 3.5 Kit și tag la cerere (`GIT-06`)
 
-Decizia lui Aurelian (20.11.2026): după fiecare commit trimis pe GitHub se construiește un kit nou și commitul primește tag.
+Decizia lui Aurelian (09.12.2026; înlocuiește „kit la fiecare commit” din 20.11.2026): taskurile se livrează fără kit (commit, push, integrarea SQL a proiectelor atinse, în fundal). Kitul se construiește numai la cerere, când lucrul e gata de testare, și commitul lui primește tag.
 
 1. După `git push`, alegeți versiunea următoare după ultimul tag (`git describe --tags --abbrev=0`): creșteți `ServicePack` (`2026.11.8.2.3` → `2026.11.8.2.4`); `AAAA.LL` urmează data, iar `Major` și `Release` se schimbă manual, la decizia utilizatorului (`GIT-05`). Regula e validată de Aurelian. În .NET, `Version` primește primele 4 componente, iar versiunea completă merge în `ErpVersion` (`-p:ErpProductVersion`).
 2. Construiți kitul din commitul trimis, cu procedura 3.2 (pașii 3–4). Pe o mașină fără cheile kitului și certificatul de semnare, singura variantă e kitul de test (3.3); el **nu se livrează**, iar tagul atașat lui nu înseamnă versiune livrată.
 3. Puneți tagul pe același commit și publicați-l: `git tag <versiune>` și `git push origin <versiune>`. Ordinea contează: fără tagul versiunii anterioare, `MIG-02` și `minUpgradeFrom` se calculează greșit.
-4. Un commit fără kit și fără tag nu respectă `GIT-06`; un kit construit dintr-un commit netrimis pe GitHub nu primește tag.
+4. Un kit fără tag nu respectă `GIT-06`; un kit construit dintr-un commit netrimis pe GitHub nu primește tag. Commiturile dintre două kituri nu au tag.
+5. Kitul rămâne în `artifacts\ERP-<versiune>-kit` și conține toate commiturile de la kitul anterior; instalarea de test se actualizează manual din el, cu `ErpSetup`.
 
-Pașii 1–3 se execută automat cu `pwsh build/eod.ps1 -Message "<mesaj commit>"` (opțional `-Major`, `-Release`; fără chei de semnare face kit de test): oprește serviciile dev, rulează testele unitare, face commit și push, calculează versiunea, construiește kitul, pune și publică tagul, repornește serviciile.
+Pașii 1–3 se execută automat cu `pwsh build/eod.ps1 -Message "<mesaj commit>" -Kit` (opțional `-Major`, `-Release`; fără chei de semnare face kit de test): oprește serviciile dev, rulează testele unitare și integrarea SQL cu toate proiectele (înainte de commit; un eșec oprește livrarea), face commit și push, calculează versiunea, construiește și verifică kitul, pune și publică tagul, repornește serviciile. Fără `-Kit`, scriptul se oprește după push și pornește în fundal integrarea SQL a proiectelor atinse.
 
-Livrarea la client rămâne separată (secțiunea 4): tagul și kitul din fiecare commit nu înseamnă că versiunea a fost verificată pe mașina virtuală de test (3.2, pasul 5) sau trimisă clientului.
+Livrarea la client rămâne separată (secțiunea 4): tagul și kitul nu înseamnă că versiunea a fost verificată pe mașina virtuală de test (3.2, pasul 5) sau trimisă clientului.
 
 ---
 
