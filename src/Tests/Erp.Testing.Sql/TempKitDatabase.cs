@@ -29,6 +29,25 @@ public sealed class TempKitDatabase : IDisposable
         return kit;
     }
 
+    /// <summary>
+    /// Numai scripturile schemelor date (de exemplu core si ids), pentru testele care verifica mecanismul installer-ului (pasii, reluarea,
+    /// actualizarea si revenirea), nu scripturile modulelor: o instalare ruleaza cateva sute de scripturi in loc de toate. Scripturile
+    /// tuturor modulelor raman verificate de testele care construiesc baza completa (MigrationRunner, baza-sablon, kitul anterior).
+    /// </summary>
+    public static TempKitDatabase FromRepository(params string[] schemas)
+    {
+        var kit = new TempKitDatabase();
+        foreach (var script in RepositoryScripts.Enumerate(TestPaths.RepositoryRoot())
+                     .Where(s => schemas.Contains(s.KitPath.Split('/')[1], StringComparer.Ordinal)))
+        {
+            var target = Path.Combine(kit.Root, script.KitPath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(script.SourcePath, target);
+        }
+
+        return kit;
+    }
+
     public void Dispose() => Directory.Delete(Root, recursive: true);
 
     // Aceeasi mapare ca $script:ModuleSchemas din build/KitBuilder.psm1 (verificata de Module_map_matches_the_kit_builder).

@@ -386,17 +386,18 @@ public class SqlServerTestServer
     /// </summary>
     private static string TemplateKey()
     {
-        using var kit = TempKitDatabase.FromRepository();
+        // Scripturile se citesc direct din depozit, cu numele lor din kit: fara o copie temporara a celor ~1.700 de fisiere in fiecare proces.
         using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
         hash.AppendData(typeof(MigrationRunner).Assembly.ManifestModule.ModuleVersionId.ToByteArray());
         hash.AppendData(typeof(SqlServerTestServer).Assembly.ManifestModule.ModuleVersionId.ToByteArray());
-        foreach (var root in new[] { TestPaths.BootstrapDirectory(), kit.Root })
+        var bootstrap = TestPaths.BootstrapDirectory();
+        var files = Directory.EnumerateFiles(bootstrap, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+            .Select(file => (Name: "bootstrap/" + Path.GetRelativePath(bootstrap, file).Replace('\\', '/'), Path: file))
+            .Concat(Erp.DevDatabase.Sync.RepositoryScripts.Enumerate(TestPaths.RepositoryRoot()).Select(s => (Name: s.KitPath, Path: s.SourcePath)));
+        foreach (var (name, path) in files)
         {
-            foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
-            {
-                hash.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetRelativePath(root, file).Replace('\\', '/')));
-                hash.AppendData(File.ReadAllBytes(file));
-            }
+            hash.AppendData(System.Text.Encoding.UTF8.GetBytes(name));
+            hash.AppendData(File.ReadAllBytes(path));
         }
 
         return Convert.ToHexString(hash.GetHashAndReset())[..32];

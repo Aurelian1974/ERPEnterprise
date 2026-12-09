@@ -71,9 +71,9 @@ $projects = Get-ErpSqlTestProjects
 # Impartirea Setup pe clase, echilibrata dupa duratele masurate pe fiecare test (09.12.2026); ultima parte ia tot ce nu e in celelalte.
 # Primele trei parti sunt testele in care instalarea insasi e subiectul; restul claselor isi restaureaza baza din sablon.
 $setupGroups = @(
-    , @('Sql.UpgradeIntegrationTests')
+    , @('Sql.UpgradeIntegrationTests', 'Sql.InstallResumeIntegrationTests', 'Sql.MigrationRunnerIntegrationTests')
     , @('DevDatabase.DevDatabaseSyncIntegrationTests')
-    , @('Sql.InstallResumeIntegrationTests', 'Sql.ReleasedKitUpgradeIntegrationTests', 'Sql.MigrationRunnerIntegrationTests')
+    , @('Sql.ReleasedKitUpgradeIntegrationTests')
 ) | ForEach-Object { , @($_ | ForEach-Object { "Erp.Setup.Tests.$_" }) }
 
 # Achizitiile in doua jumatati egale ca durata (cea mai lunga parte dupa Setup); clasele noi merg in a doua.

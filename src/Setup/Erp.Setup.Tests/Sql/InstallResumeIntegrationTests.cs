@@ -43,7 +43,8 @@ public sealed class InstallResumeIntegrationTests(SqlServerFixture sql) : IDispo
 
     private static TempKitDatabase KitWithBootstrap()
     {
-        var kit = TempKitDatabase.FromRepository();
+        // Kitul are numai Nucleul si autentificarea: testul verifica reluarea pasilor, nu scripturile modulelor.
+        var kit = TempKitDatabase.FromRepository("core", "ids");
         var bootstrap = Path.Combine(TestPaths.RepositoryRoot(), "src", "Setup", "Erp.Setup.Sql", "Database", "Bootstrap");
         foreach (var file in Directory.EnumerateFiles(bootstrap, "*.sql"))
         {

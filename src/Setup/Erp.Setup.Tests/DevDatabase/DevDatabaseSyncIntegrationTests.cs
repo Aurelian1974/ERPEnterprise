@@ -10,7 +10,8 @@ namespace Erp.Setup.Tests.DevDatabase;
 
 /// <summary>
 /// Baza de dezvoltare care se tine singura la zi (07, „Mediul de dezvoltare”), pe SQL Server real: un depozit temporar,
-/// copiat din cel real, pe care se face pe rand fiecare fel de schimbare.
+/// copiat din cel real, pe care se face pe rand fiecare fel de schimbare. Numai testul care incarca datele demonstrative copiaza
+/// toate modulele; celelalte verifica mecanismul sincronizarii pe un depozit cu Nucleul si autentificarea (cateva sute de scripturi).
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
@@ -19,7 +20,7 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
     private const string AdminPassword = "Dezvoltare#2026-Parola";
     private const string ProbeMigration = "2099.01.001_Create_DevProbe.sql";
 
-    private readonly string repo = CopyRepository();
+    private string repo = CopyRepository(allModules: false);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -28,14 +29,16 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
     public void Dispose() => Directory.Delete(repo, recursive: true);
 
     /// <summary>
-    /// Depozitul de scripturi: toate modulele existente, ids si hangfire, bootstrap-ul si datele demonstrative. Datele demonstrative
-    /// folosesc tipuri de documente din seed-urile modulelor (de exemplu Sales.Invoice), deci o copie doar cu Nucleul nu le poate incarca.
+    /// Depozitul de scripturi cu bootstrap-ul. Cu toate modulele (ids si hangfire incluse) vin si datele demonstrative: ele folosesc
+    /// tipuri de documente din seed-urile modulelor (de exemplu Sales.Invoice), deci o copie doar cu Nucleul nu le poate incarca.
+    /// Fara ele, depozitul are numai Nucleul si autentificarea si niciun fisier de date demonstrative.
     /// </summary>
-    private static string CopyRepository()
+    private static string CopyRepository(bool allModules)
     {
         var source = TestPaths.RepositoryRoot();
         var target = Path.Combine(Path.GetTempPath(), "erp-devsync-repo-" + Guid.NewGuid().ToString("N"));
-        foreach (var folder in RepositoryScripts.DatabaseFolders(source).Select(f => Path.GetRelativePath(source, f.Folder))
+        foreach (var folder in RepositoryScripts.DatabaseFolders(source).Where(f => allModules || f.Schema is "core" or "ids")
+                     .Select(f => Path.GetRelativePath(source, f.Folder))
                      .Append(Path.Combine("src", "Setup", "Erp.Setup.Sql", "Database", "Bootstrap")))
         {
             foreach (var file in Directory.EnumerateFiles(Path.Combine(source, folder), "*.sql", SearchOption.AllDirectories))
@@ -44,6 +47,11 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 File.Copy(file, destination);
             }
+        }
+
+        if (!allModules)
+        {
+            return target;
         }
 
         // Scriptul datelor demonstrative refuza orice baza care nu e ERP_DEV*, iar bazele de test sunt ERP_IT_* (singurele pe care
@@ -83,6 +91,9 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
     {
         const string database = "ERP_IT_DEVSYNC";
         await sql.DropTestDatabaseAsync(database);
+        // Singurul test cu datele demonstrative reale: are nevoie de toate modulele.
+        Directory.Delete(repo, recursive: true);
+        repo = CopyRepository(allModules: true);
         Write(Path.Combine(Core, "Migrations", ProbeMigration), "CREATE TABLE core.DevProbe (Id int NOT NULL CONSTRAINT PK_DevProbe PRIMARY KEY);\n");
         var sync = Sync(database);
 
