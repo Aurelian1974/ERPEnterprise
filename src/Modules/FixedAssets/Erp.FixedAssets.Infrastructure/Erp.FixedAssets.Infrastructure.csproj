@@ -4,10 +4,12 @@
   <ItemGroup>
     <PackageReference Include="Dapper" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="QRCoder" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Erp.FixedAssets.Application\Erp.FixedAssets.Application.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Erp.Pdf\Erp.Pdf.csproj" />
   </ItemGroup>
 
   <ItemGroup>

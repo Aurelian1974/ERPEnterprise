@@ -26,6 +26,7 @@ public static class FixedAssetsPermissions
     public const string CommissioningManage = "FixedAssets.Commissioning.Manage";
     public const string ConstructionManage = "FixedAssets.Construction.Manage";
     public const string OpeningImport = "FixedAssets.Opening.Import";
+    public const string LabelPrint = "FixedAssets.Label.Print";
 }
 
 public static class FixedAssetsApplication

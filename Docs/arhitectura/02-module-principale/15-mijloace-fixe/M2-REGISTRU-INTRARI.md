@@ -188,6 +188,8 @@ Precizări M2.6 (09.12.2026): importul e al modulului (`GET /api/fixed-assets/op
 
 Din fișă sau din lista de fișe se tipăresc etichete în formatul grupei (M1 §3.10): cod de bare sau QR cu numărul de inventar (QR-ul poate conține și un link spre fișa din aplicație, deschis doar cu drept). Tipărirea folosește QuestPDF (pagini de etichete A4) sau imprimanta de etichete prin șablon ZPL (fără componente plătite). Retipărirea se jurnalizează (de cine, câte).
 
+Precizări M2.7g (09.12.2026): etichetele se tipăresc din tab-ul „Etichete” al fișei sau pentru fișele active din pagina listei, cu dreptul `FixedAssets.Label.Print`, în formatul grupei (altfel `ET-50x25`), ca PDF (pagini A4 cu etichetele la dimensiunea formatului) sau ca fișier ZPL pentru imprimanta de etichete; Code 128 (setul B) e desenat de aplicație, QR-ul conține numărul de inventar (linkul spre fișă rămâne opțional, pentru M7), iar formatele DataMatrix sunt refuzate până la implementarea lor. Fiecare tipărire se jurnalizează pe fișă (`fa.AssetLabelPrint`: cine, când, formatul, ieșirea, exemplarele, prima tipărire sau retipărire) și se vede în tab.
+
 ## 4. Fluxuri principale
 
 ### 4.1 Laptopuri din factură (exemplu complet)

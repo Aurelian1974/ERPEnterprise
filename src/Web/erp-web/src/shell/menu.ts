@@ -271,7 +271,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'fa-opening', label: 'menu.faOpening', path: '/mijloace-fixe/preluare-initiala', section: 'fa.menu.documents', module: 'FixedAssets', permission: 'FixedAssets.Opening.Import' },
       { id: 'fa-commissionings', label: 'menu.faCommissionings', path: '/mijloace-fixe/pif', section: 'fa.menu.documents', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-constructions', label: 'menu.faConstructions', path: '/mijloace-fixe/investitii', section: 'fa.menu.documents', module: 'FixedAssets', permission: 'FixedAssets.Asset.ViewValues' },
-      { id: 'fa-reports', label: 'menu.faReports', path: '/mijloace-fixe/rapoarte', section: 'fa.menu.reports', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
+      { id: 'fa-reports', label: 'menu.faReports', path: '/mijloace-fixe/rapoarte', section: 'fa.menu.register', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-catalog', label: 'menu.faCatalog', path: '/mijloace-fixe/catalog', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },
       { id: 'fa-groups', label: 'menu.faGroups', path: '/mijloace-fixe/grupe', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },
       { id: 'fa-profiles', label: 'menu.faProfiles', path: '/mijloace-fixe/profiluri', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },

@@ -145,4 +145,34 @@ public sealed class AssetRegisterUiIntegrationTests(FixedAssetsDatabase database
             [new EntityPropertyValue(power, ValueNumber: "41")], version)));
         Assert.Equal(CoreErrorCodes.ConcurrencyConflict, stale.Code);
     }
+
+    [Fact]
+    public async Task Labels_print_as_pdf_or_zpl_in_the_group_format_and_every_print_is_logged()
+    {
+        Allow();
+        Permissions.Add(FixedAssetsPermissions.LabelPrint);
+        Erp.Pdf.PdfSetup.Configure(null);
+        var line = await NewAsset("Osciloscop digital", 9_000.00m);
+
+        // Prima tiparire: PDF in formatul grupei (ET-50x25, Code 128), jurnalizata ca tiparire.
+        var pdf = await Send(new PrintAssetLabels([line.AssetId]));
+        Assert.Equal(("application/pdf", $"eticheta-{line.InventoryNumber!.Replace(' ', '-')}.pdf"), (pdf.ContentType, pdf.FileName));
+        Assert.Equal("%PDF"u8.ToArray(), pdf.Content[..4]);
+
+        // A doua: ZPL cu 3 exemplare, retiparire; jurnalul are cel mai nou rand primul.
+        var zpl = await Send(new PrintAssetLabels([line.AssetId], LabelOutput.Zpl, 3));
+        var text = System.Text.Encoding.UTF8.GetString(zpl.Content);
+        Assert.Contains($"^FD{line.InventoryNumber}^FS", text, StringComparison.Ordinal);
+        Assert.Contains("^PQ3^XZ", text, StringComparison.Ordinal);
+        var history = await Send(new GetAssetLabelHistory(line.AssetId));
+        Assert.Equal([((byte)2, (short)3, true), ((byte)1, (short)1, false)], history.Select(h => (h.Output, h.Copies, h.IsReprint)));
+        Assert.All(history, h => Assert.Equal("ET-50x25", h.LabelFormatCode));
+
+        // Fisa inexistenta e refuzata fara jurnal; fara dreptul de etichete, tiparirea e interzisa.
+        Assert.Equal("FA_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new PrintAssetLabels([line.AssetId, long.MaxValue])))).Code);
+        Assert.Equal(2, (await Send(new GetAssetLabelHistory(line.AssetId))).Count);
+        Assert.Equal("copies", Assert.Single((await Assert.ThrowsAsync<ErpValidationException>(() => Send(new PrintAssetLabels([line.AssetId], Copies: 0)))).Errors.Keys));
+        Permissions.Remove(FixedAssetsPermissions.LabelPrint);
+        Assert.Equal(ErpErrorKind.Forbidden, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new PrintAssetLabels([line.AssetId])))).Kind);
+    }
 }

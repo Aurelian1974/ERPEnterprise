@@ -14,6 +14,8 @@ import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { useAssetGroups } from './fixedAssetsApi';
 import { TechnicalDataTab } from './TechnicalDataTab';
+import { AssetLabelsTab } from './AssetLabelsTab';
+import { canLabel, printLabels } from './labelsApi';
 import { useDocumentLookups } from './documentsApi';
 import {
   ASSET_PAGE_SIZE, assetKeys, descriptiveErrors, descriptiveOf, registerApi, useAsset, useAssets,
@@ -159,6 +161,7 @@ export function AssetsPage() {
             </table>
           )}
           {data !== undefined && data.total > 0 && <Pager page={page} total={data.total} onPage={(next) => setPaging({ key: filterKey, page: next })} />}
+          {data !== undefined && <PageLabels items={data.items} />}
         </section>
 
         <section className="card detail-card">
@@ -167,6 +170,36 @@ export function AssetsPage() {
             : <AssetPanel key={selected} assetId={selected} />}
         </section>
       </div>
+    </div>
+  );
+}
+
+/** Etichetele fiselor active din pagina curenta (PDF, cate un exemplar), cu dreptul FixedAssets.Label.Print. */
+function PageLabels({ items }: { readonly items: readonly { readonly id: number; readonly inventoryNumber: string; readonly status: number }[] }) {
+  const user = useCurrentUser();
+  const { notify } = useNotifier();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const printable = items.filter((i) => canLabel(i.status));
+  if (!(user.data?.permissions.includes('FixedAssets.Label.Print') ?? false) || printable.length === 0) {
+    return null;
+  }
+  const print = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await printLabels(printable.map((i) => i.id), printable.map((i) => i.inventoryNumber), 1, 1);
+      notify(t('fa.label.printedPage', { count: printable.length }));
+    } catch (e) {
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="toolbar">
+      <button type="button" className="btn ghost" disabled={busy} onClick={() => void print()}>{t('fa.label.pageLabels', { count: printable.length })}</button>
+      {error !== undefined && <ErrorBanner message={error} />}
     </div>
   );
 }
@@ -185,14 +218,16 @@ function Pager({ page, total, onPage }: { readonly page: number; readonly total:
   );
 }
 
-type AssetTab = 'general' | 'books' | 'components' | 'technical' | 'placement' | 'history';
+type AssetTab = 'general' | 'books' | 'components' | 'technical' | 'placement' | 'history' | 'labels';
 const TABS: readonly [AssetTab, TextKey][] = [
   ['general', 'fa.asset.tab.general'], ['books', 'fa.asset.tab.books'], ['components', 'fa.asset.tab.components'], ['technical', 'fa.asset.tab.technical'],
-  ['placement', 'fa.asset.tab.placement'], ['history', 'fa.asset.tab.history'],
+  ['placement', 'fa.asset.tab.placement'], ['history', 'fa.asset.tab.history'], ['labels', 'fa.asset.tab.labels'],
 ];
 
 function AssetPanel({ assetId }: { readonly assetId: number }) {
   const asset = useAsset(assetId);
+  const user = useCurrentUser();
+  const canPrint = user.data?.permissions.includes('FixedAssets.Label.Print') ?? false;
   const [tab, setTab] = useState<AssetTab>('general');
   const buttons = useRef(new Map<AssetTab, HTMLButtonElement>());
   if (asset.data === undefined) {
@@ -248,6 +283,7 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
       {panel('technical', <TechnicalDataTab key={data.rowVersion} asset={data} />)}
       {panel('placement', <PlacementTab asset={data} />)}
       {panel('history', <HistoryTab asset={data} />)}
+      {panel('labels', <AssetLabelsTab asset={data} canPrint={canPrint} />)}
     </div>
   );
 }

@@ -191,18 +191,19 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
         Assert.Equal(["FixedAssets.Asset.EditDescriptive", "FixedAssets.Asset.View", "FixedAssets.Asset.ViewValues", "FixedAssets.Book.Ifrs",
             "FixedAssets.Classification.Manage", "FixedAssets.Commissioning.Manage", "FixedAssets.Configuration.Manage",
             "FixedAssets.Configuration.View", "FixedAssets.Construction.Manage", "FixedAssets.Intake.Create",
-            "FixedAssets.Intake.Reverse", "FixedAssets.Intake.Validate", "FixedAssets.Nomenclature.Manage", "FixedAssets.Opening.Import",
-            "FixedAssets.UsefulLife.OutOfRange"], permissions);
+            "FixedAssets.Intake.Reverse", "FixedAssets.Intake.Validate", "FixedAssets.Label.Print", "FixedAssets.Nomenclature.Manage",
+            "FixedAssets.Opening.Import", "FixedAssets.UsefulLife.OutOfRange"], permissions);
         var roles = await QueryList<string>("""
             SELECT Code FROM core.Role WHERE Code IN (N'CONTABIL_MF', N'ADMIN_PATRIMONIU', N'SEF_ADMINISTRATIV', N'RESP_LOC') AND IsSystem = 1 ORDER BY Code
             """);
         Assert.Equal(["ADMIN_PATRIMONIU", "CONTABIL_MF", "RESP_LOC", "SEF_ADMINISTRATIV"], roles);
-        Assert.Equal(15, await Query<int>("""
+        Assert.Equal(16, await Query<int>("""
             SELECT COUNT(*) FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
             WHERE r.Code = N'CONTABIL_MF' AND p.ModuleCode = N'FixedAssets'
             """));
-        // Administratorul de patrimoniu vede fisele fara valori (M2 8).
-        Assert.Equal(["FixedAssets.Asset.EditDescriptive", "FixedAssets.Asset.View", "FixedAssets.Commissioning.Manage", "FixedAssets.Nomenclature.Manage"],
+        // Administratorul de patrimoniu vede fisele fara valori si tipareste etichetele (M2 8).
+        Assert.Equal(["FixedAssets.Asset.EditDescriptive", "FixedAssets.Asset.View", "FixedAssets.Commissioning.Manage", "FixedAssets.Label.Print",
+            "FixedAssets.Nomenclature.Manage"],
             await QueryList<string>("""
             SELECT p.Code FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
             WHERE r.Code = N'ADMIN_PATRIMONIU' AND p.ModuleCode = N'FixedAssets' ORDER BY p.Code

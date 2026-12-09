@@ -669,6 +669,13 @@ svg.lucide {
 
 select.chip { background: var(--surface-field); }
 
+/* Un rand de filtre fara nicio eticheta nu lasa o banda goala (fisa mijlocului fix, M2.7g). */
+.chips-row:empty { display: none; }
+
+/* Fapt „eticheta deasupra valorii” (fisa mijlocului fix, tab-ul General). */
+.company-panel div.stacked { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.company-panel .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; margin-bottom: 12px; }
+
 .chip {
   border: 1px solid var(--line-strong);
   background: var(--surface-input);

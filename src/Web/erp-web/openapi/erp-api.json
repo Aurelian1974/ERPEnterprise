@@ -84484,6 +84484,113 @@
         }
       }
     },
+    "/api/fixed-assets/assets/labels": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "PrintAssetLabels",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintAssetLabels"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/assets/{id}/labels": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetLabelHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetLabelPrintDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/assets/{id}/technical-data": {
       "put": {
         "tags": [
@@ -89322,6 +89429,40 @@
           },
           "value": {
             "type": "string"
+          }
+        }
+      },
+      "AssetLabelPrintDto": {
+        "required": [
+          "printedAt",
+          "printedBy",
+          "labelFormatCode",
+          "output",
+          "copies",
+          "isReprint"
+        ],
+        "type": "object",
+        "properties": {
+          "printedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "printedBy": {
+            "type": "string"
+          },
+          "labelFormatCode": {
+            "type": "string"
+          },
+          "output": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "copies": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "isReprint": {
+            "type": "boolean"
           }
         }
       },
@@ -119830,6 +119971,10 @@
           }
         }
       },
+      "LabelOutput": {
+        "type": "integer",
+        "default": 1
+      },
       "LandedCostAllocationDto": {
         "required": [
           "id",
@@ -131489,6 +131634,36 @@
       },
       "PriceTargetKind": {
         "type": "integer"
+      },
+      "PrintAssetLabels": {
+        "required": [
+          "assetIds"
+        ],
+        "type": "object",
+        "properties": {
+          "assetIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "output": {
+            "$ref": "#/components/schemas/LabelOutput"
+          },
+          "copies": {
+            "type": "integer",
+            "format": "int16",
+            "default": 1
+          },
+          "labelFormatId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
       },
       "ProblemDetails": {
         "type": "object",

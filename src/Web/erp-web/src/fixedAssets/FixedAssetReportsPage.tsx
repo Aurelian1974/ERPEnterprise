@@ -105,7 +105,7 @@ function WithoutCommissioning({ minAgeDays, onMinAgeDays }: { readonly minAgeDay
         </label>
       </div>
       {rows.isError && <LoadError message={problemMessage(rows.error)} onRetry={() => void rows.refetch()} />}
-      <table className="grid">
+      <table className="simple">
         <thead><tr><th>{t('fa.report.asset')}</th><th>{t('fa.report.group')}</th><th>{t('fa.report.intakeDate')}</th><th className="num">{t('fa.report.age')}</th>
           <th>{t('fa.report.intake')}</th><th>{t('fa.report.location')}</th><th>{t('fa.report.responsible')}</th>
           {values && <th className="num">{t('fa.report.bookValue')}</th>}</tr></thead>
@@ -138,7 +138,7 @@ function Warranties({ days, onDays }: { readonly days: number; readonly onDays: 
         </label>
       </div>
       {rows.isError && <LoadError message={problemMessage(rows.error)} onRetry={() => void rows.refetch()} />}
-      <table className="grid">
+      <table className="simple">
         <thead><tr><th>{t('fa.report.asset')}</th><th>{t('fa.report.group')}</th><th>{t('fa.report.serial')}</th><th>{t('fa.report.warrantyUntil')}</th>
           <th className="num">{t('fa.report.daysLeft')}</th><th>{t('fa.report.supplier')}</th><th>{t('fa.report.location')}</th><th>{t('fa.report.responsible')}</th></tr></thead>
         <tbody>
@@ -167,7 +167,7 @@ function Intakes({ from, to, onFrom, onTo }: { readonly from: string; readonly t
         <span className="muted small">{t('fa.report.intakesNote')}</span>
       </div>
       {summary.isError && <LoadError message={problemMessage(summary.error)} onRetry={() => void summary.refetch()} />}
-      <table className="grid">
+      <table className="simple">
         <thead><tr><th>{t('fa.report.mode')}</th><th>{t('fa.report.group')}</th><th className="num">{t('fa.report.assets')}</th>
           <th className="num">{t('fa.report.intakeValue')}</th></tr></thead>
         <tbody>

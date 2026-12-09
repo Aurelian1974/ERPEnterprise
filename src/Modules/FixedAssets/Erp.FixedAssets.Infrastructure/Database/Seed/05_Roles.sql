@@ -39,6 +39,7 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'ADMIN_PATRIMONIU',  N'FixedAssets.Asset.View'),
         (N'ADMIN_PATRIMONIU',  N'FixedAssets.Asset.EditDescriptive'),
         (N'ADMIN_PATRIMONIU',  N'FixedAssets.Commissioning.Manage'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Label.Print'),
         (N'RESP_LOC',          N'FixedAssets.Asset.View')
     ) AS v (RoleCode, PermissionCode)
 )

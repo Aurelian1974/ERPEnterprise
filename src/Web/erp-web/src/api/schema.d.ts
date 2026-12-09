@@ -16853,6 +16853,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/assets/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrintAssetLabels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/assets/{id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetLabelHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/assets/{id}/technical-data": {
         parameters: {
             query?: never;
@@ -18225,6 +18257,17 @@ export interface components {
             /** Format: int32 */
             assets: number;
             value: string;
+        };
+        AssetLabelPrintDto: {
+            /** Format: date-time */
+            printedAt: string;
+            printedBy: string;
+            labelFormatCode: string;
+            /** Format: uint8 */
+            output: number;
+            /** Format: int16 */
+            copies: number;
+            isReprint: boolean;
         };
         AssetListItemDto: {
             /** Format: int64 */
@@ -26510,6 +26553,8 @@ export interface components {
             isSystem: boolean;
             isActive: boolean;
         };
+        /** @default 1 */
+        LabelOutput: number;
         LandedCostAllocationDto: {
             /** Format: int64 */
             id: number;
@@ -29710,6 +29755,17 @@ export interface components {
             vatPercent: null | number;
         };
         PriceTargetKind: number;
+        PrintAssetLabels: {
+            assetIds: number[];
+            output?: components["schemas"]["LabelOutput"];
+            /**
+             * Format: int16
+             * @default 1
+             */
+            copies: number;
+            /** Format: int32 */
+            labelFormatId?: null | number;
+        };
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -105767,6 +105823,95 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PrintAssetLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintAssetLabels"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetLabelHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLabelPrintDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

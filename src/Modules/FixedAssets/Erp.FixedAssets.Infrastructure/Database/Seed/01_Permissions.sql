@@ -19,7 +19,8 @@ USING (VALUES
     (N'FixedAssets.Intake.Reverse',        N'Stornarea intrărilor de mijloace fixe'),
     (N'FixedAssets.Commissioning.Manage',  N'Procesele-verbale de recepție și punere în funcțiune (PIF), comisia și stornarea lor'),
     (N'FixedAssets.Construction.Manage',   N'Investițiile în curs: fișa, costurile, stornarea lor și decontarea pe mijloace fixe'),
-    (N'FixedAssets.Opening.Import',        N'Preluarea inițială a fișelor din Excel (MFI-INI) și verificarea față de balanța de deschidere')
+    (N'FixedAssets.Opening.Import',        N'Preluarea inițială a fișelor din Excel (MFI-INI) și verificarea față de balanța de deschidere'),
+    (N'FixedAssets.Label.Print',           N'Tipărirea și retipărirea etichetelor fișelor (cod de bare sau QR)')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

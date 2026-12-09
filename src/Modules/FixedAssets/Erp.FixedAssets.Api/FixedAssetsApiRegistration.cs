@@ -170,6 +170,16 @@ public static class FixedAssetsApiRegistration
         fa.MapPut("/assets/{id:long}/descriptive", (long id, SaveAssetDescriptive body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("SaveAssetDescriptive").Saves<byte[]>();
         // Datele tehnice ale fisei (M2.7e): proprietatile Nucleului cu EntityType = Asset, inlocuite toate, cu versiunea fisei.
+        // Etichetele (M2 3.10, M2.7g): PDF sau ZPL in formatul grupei, cu jurnalul tiparirii pe fisa.
+        fa.MapPost("/assets/labels", async (PrintAssetLabels body, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(body, ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PrintAssetLabels").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        fa.MapGet("/assets/{id:long}/labels", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetLabelHistory(id), ct))
+            .WithName("GetAssetLabelHistory").Produces<IReadOnlyList<AssetLabelPrintDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPut("/assets/{id:long}/technical-data", (long id, SaveAssetTechnicalData body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("SaveAssetTechnicalData").Saves<byte[]>();
     }
