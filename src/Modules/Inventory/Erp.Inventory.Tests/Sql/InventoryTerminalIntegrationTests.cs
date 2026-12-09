@@ -55,6 +55,7 @@ public sealed class InventoryTerminalIntegrationTests : InventoryTestBase, IClas
 
     [Fact]
     [Trait("Criteriu", "02.05-S6-A12")]
+    [Trait("Category", "Performance")]
     public async Task Twenty_thousand_scans_are_recorded_through_the_api_in_under_a_minute_and_a_resent_batch_is_not_doubled()
     {
         var warehouse = await NewDepot();

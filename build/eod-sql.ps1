@@ -21,6 +21,9 @@ param(
     [ValidateSet('dev', 'ci')]
     [string[]] $Server = @('ci'),
 
+    # Proiectele atinse de livrare (eod.ps1), despartite prin virgula; implicit toate.
+    [string] $Project,
+
     # Fara fereastra de mesaj la esec (rulari automate).
     [switch] $Quiet
 )
@@ -32,12 +35,17 @@ New-Item -ItemType Directory -Force $folder | Out-Null
 $statusFile = Join-Path $folder 'integrare.json'
 $log = Join-Path $folder 'integrare.log'
 $started = Get-Date
+$projects = @("$Project" -split ',' | Where-Object { $_ })
+# Commitul ultimei integrari trecute: de la el compara livrarea urmatoare ce s-a schimbat. Ramane cel vechi pana trece rularea aceasta.
+$verified = if (Test-Path $statusFile) { $old = Get-Content $statusFile -Raw | ConvertFrom-Json; $old.VerifiedCommit ?? $(if ($old.State -eq 'passed') { $old.Commit }) }
 
 function Set-Status([string] $State, [string] $Detail) {
     [ordered]@{
         State        = $State
         Commit       = $Commit
+        VerifiedCommit = if ($State -eq 'passed') { $Commit } else { $verified }
         Version      = $Version
+        Projects     = $projects
         Servers      = $Server
         Pid          = $PID
         ProcessStart = (Get-Process -Id $PID).StartTime.ToString('o')
@@ -55,7 +63,9 @@ $state = 'passed'
 $detail = ''
 try {
     foreach ($name in $Server) {
-        & (Join-Path $PSScriptRoot 'test-sql.ps1') -Server $name -NoBuild *>> $log
+        $arguments = @{ Server = $name; NoBuild = $true }
+        if ($projects) { $arguments.Project = $projects }
+        & (Join-Path $PSScriptRoot 'test-sql.ps1') @arguments *>> $log
         if ($LASTEXITCODE -ne 0) {
             $state = 'failed'
             $detail = "Server ${name}: " + ((Select-String -Path $log -Pattern 'PICAT\s+\d+ teste' | ForEach-Object { ($_.Line.Trim() -split '\s+')[0] }) -join ', ')

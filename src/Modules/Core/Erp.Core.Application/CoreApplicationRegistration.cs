@@ -15,6 +15,31 @@ public static class CoreApplicationRegistration
     public static IServiceCollection AddErpMediator(this IServiceCollection services, params System.Reflection.Assembly[] moduleAssemblies)
     {
         var assemblies = moduleAssemblies.Prepend(typeof(CoreApplicationRegistration).Assembly).Distinct().ToArray();
+        // Scanarea assembly-urilor (handler-e, validatori) dureaza zeci de milisecunde si da mereu aceleasi inregistrari: se face o data pe
+        // proces pentru un set de assembly-uri, apoi inregistrarile se copiaza. Host-ul si Worker-ul apeleaza o singura data; testele de
+        // integrare construiesc un container la fiecare comanda trimisa (mii pe rulare). Daca MediatR e deja inregistrat in colectie,
+        // se pastreaza calea directa, cu regulile ei pentru inregistrari repetate.
+        if (services.Any(d => d.ServiceType == typeof(MediatR.IMediator)))
+        {
+            return Scan(services, assemblies);
+        }
+
+        var key = string.Join('|', assemblies.Select(a => a.FullName));
+        var scanned = Scanned.GetOrAdd(key, _ => [.. Scan(new ServiceCollection(), assemblies).Where(d => d.ServiceType != typeof(TimeProvider))]);
+        foreach (var descriptor in scanned)
+        {
+            services.Add(descriptor);
+        }
+
+        // Singura inregistrare conditionata de ce exista deja in colectia apelantului: un TimeProvider pus inainte ramane cel folosit.
+        services.TryAddSingleton(TimeProvider.System);
+        return services;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ServiceDescriptor[]> Scanned = new(StringComparer.Ordinal);
+
+    private static IServiceCollection Scan(IServiceCollection services, System.Reflection.Assembly[] assemblies)
+    {
         services.AddMediatR(config =>
         {
             config.RegisterServicesFromAssemblies(assemblies);

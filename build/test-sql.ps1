@@ -60,17 +60,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 
-$projects = [ordered]@{
-    Setup      = 'src/Setup/Erp.Setup.Tests/Erp.Setup.Tests.csproj'
-    Core       = 'src/Modules/Core/Erp.Core.Tests/Erp.Core.Tests.csproj'
-    Auth       = 'src/Auth/Erp.Auth.Tests/Erp.Auth.Tests.csproj'
-    Finance    = 'src/Modules/Finance/Erp.Finance.Tests/Erp.Finance.Tests.csproj'
-    Inventory  = 'src/Modules/Inventory/Erp.Inventory.Tests/Erp.Inventory.Tests.csproj'
-    Purchasing = 'src/Modules/Purchasing/Erp.Purchasing.Tests/Erp.Purchasing.Tests.csproj'
-    Sales      = 'src/Modules/Sales/Erp.Sales.Tests/Erp.Sales.Tests.csproj'
-    Integrations = 'src/Modules/Integrations/Erp.Integrations.Tests/Erp.Integrations.Tests.csproj'
-    FixedAssets = 'src/Modules/FixedAssets/Erp.FixedAssets.Tests/Erp.FixedAssets.Tests.csproj'
-}
+Import-Module (Join-Path $PSScriptRoot 'SqlTestSelection.psm1') -Force
+$projects = Get-ErpSqlTestProjects
 
 # Impartirea Setup pe clase, echilibrata dupa duratele masurate pe fiecare test (09.12.2026); ultima parte ia tot ce nu e in celelalte.
 # Primele trei parti sunt testele in care instalarea insasi e subiectul; restul claselor isi restaureaza baza din sablon.
