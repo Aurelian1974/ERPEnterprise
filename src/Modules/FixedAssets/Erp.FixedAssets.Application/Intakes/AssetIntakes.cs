@@ -54,7 +54,8 @@ public sealed record AssetIntakeLineRecord(short LineNumber, string Name, int? I
 public sealed record PostedIntakeAsset(long AssetId, short LineNumber, string InventoryNumber, int AssetGroupId, int? ClassificationId, long? ParentAssetId,
     int? CostCenterId, IReadOnlyList<Contracts.AssetBookAmount> Books);
 
-public sealed record PostedIntake(IReadOnlyList<PostedIntakeAsset> Assets, byte[] RowVersion);
+/// <summary>Commissionings: PIF-urile stornate sau anulate odata cu intrarea (la stornare), ale caror legaturi se dezactiveaza.</summary>
+public sealed record PostedIntake(IReadOnlyList<PostedIntakeAsset> Assets, byte[] RowVersion, IReadOnlyList<long>? Commissionings = null);
 
 /// <summary>
 /// Portul intrarilor (fa.usp_AssetIntake_*). Erorile SQL: 65015 inexistenta, 65016 versiunea, 65010 documente ulterioare, 65110 componente ulterioare,
@@ -68,8 +69,8 @@ public interface IAssetIntakeStore
 
     Task<SavedIntake> SaveAsync(AssetIntakeRecord intake, int userId, CancellationToken ct);
 
-    Task<PostedIntake> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, DateOnly? commissioningDate,
-        IReadOnlyCollection<long> belowThresholdAssetIds, CancellationToken ct);
+    Task<PostedIntake> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, IReadOnlyCollection<long> belowThresholdAssetIds,
+        CancellationToken ct);
 
     Task<PostedIntake> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, DateOnly reversalDate, string reason, CancellationToken ct);
 

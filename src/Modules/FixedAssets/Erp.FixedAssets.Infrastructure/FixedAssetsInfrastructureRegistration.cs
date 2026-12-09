@@ -27,6 +27,10 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<IAssetRegisterQueries, Register.AssetRegisterQueries>();
         services.AddScoped<Application.Register.IInventoryNumberStore, Register.InventoryNumberStore>();
         services.AddScoped<Application.Intakes.IAssetIntakeStore, Intakes.AssetIntakeStore>();
+        services.AddScoped<Application.Commissioning.IAssetCommissioningStore, Commissioning.AssetCommissioningStore>();
+        services.AddScoped<Application.Commissioning.CommissioningWorkflow>();
+        services.AddScoped<ILinkableDocumentSource, Commissioning.AssetIntakeLinkSource>();
+        services.AddScoped<ITransactionUsageProbe, Commissioning.FixedAssetUsageProbe>();
         // Conturile grupelor in lantul cheilor C2 (02.15 M1 3.9), citite de contarea Finantelor.
         services.AddScoped<Erp.Finance.Contracts.Accounting.IAssetGroupAccountSource, AssetGroupAccountSource>();
         return services;
@@ -73,5 +77,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65114] = (ErpErrorKind.Conflict, "FA_TRANSACTION_REQUIRED"),
         [65115] = (ErpErrorKind.Conflict, "FA_INTAKE_STATUS"),
         [65116] = (ErpErrorKind.Validation, "FA_INTAKE_INVALID"),
+        [65117] = (ErpErrorKind.Validation, "FA_COMMISSIONING_INVALID"),
+        [65118] = (ErpErrorKind.Conflict, "FA_COMMISSIONING_STATUS"),
     };
 }

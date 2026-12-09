@@ -23,6 +23,7 @@ public static class FixedAssetsPermissions
     public const string IntakeCreate = "FixedAssets.Intake.Create";
     public const string IntakeValidate = "FixedAssets.Intake.Validate";
     public const string IntakeReverse = "FixedAssets.Intake.Reverse";
+    public const string CommissioningManage = "FixedAssets.Commissioning.Manage";
 }
 
 public static class FixedAssetsApplication

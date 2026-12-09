@@ -1,3 +1,4 @@
+using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Intakes;
 using MediatR;
@@ -15,6 +16,7 @@ public static class FixedAssetsApiRegistration
         var fa = endpoints.MapGroup("/api/fixed-assets").WithTags("FixedAssets");
         MapConfiguration(fa);
         MapIntakes(fa);
+        MapCommissionings(fa);
         return endpoints;
     }
 
@@ -80,6 +82,26 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetIntake").Saves<SavedIntake>();
         fa.MapPost("/intakes/{id:long}/cancel", (long id, CancelAssetIntake body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetIntake").Saves<SavedIntake>();
+    }
+
+    // PIF-urile (M2 3.7; ecranul m2-06). Generarea din intrari trece prin asistentul Nucleului (tranzactia PIF-MFI si liniile alese).
+    private static void MapCommissionings(RouteGroupBuilder fa)
+    {
+        fa.MapGet("/commissionings", (byte? status, DateOnly? dateFrom, DateOnly? dateTo, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetCommissionings(status, dateFrom, dateTo), ct)).WithName("GetAssetCommissionings")
+            .Produces<IReadOnlyList<AssetCommissioningListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/commissionings/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetCommissioning(id), ct))
+            .WithName("GetAssetCommissioning").Produces<AssetCommissioningDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/commissionings", (GenerateAssetCommissioning body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateAssetCommissioning").Saves<SavedCommissioning>();
+        fa.MapPut("/commissionings/{id:long}", (long id, SaveAssetCommissioning body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveAssetCommissioning").Saves<SavedCommissioning>();
+        fa.MapPost("/commissionings/{id:long}/validate", (long id, ValidateAssetCommissioning body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ValidateAssetCommissioning").Saves<SavedCommissioning>();
+        fa.MapPost("/commissionings/{id:long}/reverse", (long id, ReverseAssetCommissioning body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetCommissioning").Saves<SavedCommissioning>();
+        fa.MapPost("/commissionings/{id:long}/cancel", (long id, CancelAssetCommissioning body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelAssetCommissioning").Saves<SavedCommissioning>();
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder

@@ -91,8 +91,8 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore
         }, ct)).ConfigureAwait(false);
     }
 
-    public Task<PostedIntake> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, DateOnly? commissioningDate,
-        IReadOnlyCollection<long> belowThresholdAssetIds, CancellationToken ct)
+    public Task<PostedIntake> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, IReadOnlyCollection<long> belowThresholdAssetIds,
+        CancellationToken ct)
     {
         var below = new DataTable();
         below.Columns.Add("Id", typeof(long));
@@ -103,7 +103,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore
 
         return PostedAsync("fa.usp_AssetIntake_Validate", new
         {
-            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number, CommissioningDate = Date(commissioningDate),
+            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number,
             BelowThreshold = below.AsTableValuedParameter("core.BigIdList"),
         }, ct);
     }
@@ -112,22 +112,23 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore
         PostedAsync("fa.usp_AssetIntake_Reverse", new
         {
             CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = Date(reversalDate), Reason = reason,
-        }, ct);
+        }, ct, withCommissionings: true);
 
     public Task<SavedIntake> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<SavedIntake>(Command("fa.usp_AssetIntake_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct));
 
-    private async Task<PostedIntake> PostedAsync(string procedure, object parameters, CancellationToken ct)
+    private async Task<PostedIntake> PostedAsync(string procedure, object parameters, CancellationToken ct, bool withCommissionings = false)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
         var assets = (await grid.ReadAsync<PostedRow>().ConfigureAwait(false)).ToList();
         var books = (await grid.ReadAsync<PostedBookRow>().ConfigureAwait(false)).ToLookup(b => b.AssetId);
         var rowVersion = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
+        var commissionings = withCommissionings ? (await grid.ReadAsync<long>().ConfigureAwait(false)).ToList() : null;
         return new PostedIntake(
             [.. assets.Select(a => new PostedIntakeAsset(a.AssetId, a.LineNumber, a.InventoryNumber, a.AssetGroupId, a.ClassificationId, a.ParentAssetId,
                 a.CostCenterId, [.. books[a.AssetId].Select(b => new AssetBookAmount(b.BookCode, b.GrossValue, b.PriorDepreciation))]))],
-            rowVersion);
+            rowVersion, commissionings);
     }
 
     private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>

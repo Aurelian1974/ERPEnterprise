@@ -149,9 +149,9 @@ Pentru grupele cu `ComponentPolicy` 1 sau 2 (M1 §3.5). O componentă e tot o fi
 
 ### 3.7 PIF: recepția și punerea în funcțiune (`fa.AssetCommissioning`)
 
-Proces-verbal cu comisia de recepție (`CommitteeMembers`: angajați, cu președinte), data PIF, fișele (din intrare, `PIF-MFI`, grupul `COMMISSION`) și, pe fiecare, constatările (conform, cu observații). La validare: `CommissioningDate` pe fișă, `DepreciationStart` = prima zi a lunii următoare pe toate regimurile (sau după convenția profilului `IFRS`), starea 2 „În funcțiune”, evenimentul `MijlocFixPusInFunctiune` v1 (fără notă contabilă). Stornarea PIF-ului e permisă doar înainte de prima amortizare (`65010`).
+Proces-verbal cu comisia de recepție (`CommitteeMembers`: angajați, cu președinte), data PIF, fișele (din intrare, `PIF-MFI`, grupul `COMMISSION`) și, pe fiecare, constatările (conform, cu observații). La validare: `CommissioningDate` pe fișă, `DepreciationStart` = prima zi a lunii următoare pe toate regimurile (sau după convenția profilului `IFRS`), starea 2 „În funcțiune”, evenimentul `MijlocFixPusInFunctiune` v1 (fără notă contabilă). Stornarea PIF-ului e permisă doar înainte de prima amortizare (`65108`; precizare M2.3: codul din 7, nu `65010`); fișele revin „în curs de punere în funcțiune”, fără lună de început, și pot intra într-un PIF nou. Precizări M2.3: PIF-ul se generează din liniile intrărilor validate (asistentul de generare, câte o bucată pe fișă, deci o fișă e într-un singur PIF activ), are ciornă (comisia și constatările se completează înainte de validare; validarea cere comisia cu un președinte, în afară de PIF-ul automat) și se anulează ca ciornă; luna de început urmează convenția profilului regimului (1 luna următoare, 2 luna PIF-ului, 3 jumătate de lună doar `IFRS`). Stornarea intrării stornează și PIF-urile care cuprind numai fișe ale ei; un PIF cu fișe din mai multe intrări se stornează întâi separat (`65010`).
 
-PIF automat: setarea `AutoCommissionOnIntake` sau bifa pe intrare generează PIF-ul cu data intrării, fără comisie (pentru bunuri simple: laptopuri, mobilier).
+PIF automat: setarea `AutoCommissionOnIntake` sau bifa pe intrare generează PIF-ul cu data intrării, fără comisie (pentru bunuri simple: laptopuri, mobilier). Precizare M2.3: PIF-ul automat e un document `PIF-MFI` validat (`IsAutomatic`), cu număr din seria `PIF`, în tranzacția validării intrării.
 
 ### 3.8 Preluarea inițială (`MFI-INI`)
 
@@ -219,6 +219,7 @@ Exemplu Producție SRL (a doua firmă a grupului, care trece pe ERP mai târziu)
 | `MijlocFixIntrat` v1 | Validarea unei intrări | `AssetIntakeId`, fișele (`AssetId`, număr, grupă, clasă, valori pe regim), modul de obținere, sursa; blocul `Accounting` | C2 (notă), C4 (D406), 02.13 |
 | `InvestitieCostAdaugat` v1 | Adăugarea unui cost la o investiție | `ConstructionId`, sursa, suma; `Accounting` (doar pentru manopera proprie, celelalte sunt contate la sursă) | C2 |
 | `MijlocFixPusInFunctiune` v1 | Validarea PIF-ului | `AssetId`, data PIF, luna de început pe regim | M3 (planul), 02.13 |
+| `PunereInFunctiuneStornata` v1 | Stornarea unui PIF (precizare M2.3) | `AssetCommissioningId`, numărul, data stornării, motivul, fișele | M3 (planul), 02.13 |
 | `MijlocFixAnulat` v1 | Stornarea unei intrări | `AssetId`, numărul (rămas anulat în registru); `Accounting` cu `IsReversal` | C2, A5 (linia redevine „de preluat”) |
 
 ### 5.2 Consumate
@@ -291,6 +292,8 @@ Procedurile principale: `fa.usp_AssetIntake_Save`, `fa.usp_AssetIntake_Validate`
 | 65114 | `FA_TRANSACTION_REQUIRED` | 409 | Alocarea sau rezervarea numărului în afara tranzacției documentului; precizare M2.1 |
 | 65115 | `FA_INTAKE_STATUS` | 409 | Intrarea nu este în starea cerută de acțiune (salvarea, validarea și anularea numai pe ciornă, stornarea numai pe intrarea validată); precizare M2.2 |
 | 65116 | `FA_INTAKE_INVALID` | 422 | Intrare incoerentă: componentă fără linia principală, data stornării înaintea documentului, grupă care nu primește mijloace fixe; precizare M2.2 |
+| 65117 | `FA_COMMISSIONING_INVALID` | 422 | PIF incoerent: fișă care nu vine dintr-o intrare validată sau nu e în curs de punere în funcțiune, data PIF înaintea intrării, comisia fără președinte sau cu doi; precizare M2.3 |
+| 65118 | `FA_COMMISSIONING_STATUS` | 409 | PIF-ul nu este în starea cerută (modificarea, validarea și anularea numai pe ciornă, stornarea numai pe PIF-ul validat); precizare M2.3 |
 
 ## 8. Permisiuni și roluri
 

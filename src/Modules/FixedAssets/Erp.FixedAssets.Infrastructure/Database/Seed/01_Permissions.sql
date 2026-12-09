@@ -16,7 +16,8 @@ USING (VALUES
     (N'FixedAssets.Asset.EditDescriptive', N'Câmpurile descriptive ale fișei și datele tehnice'),
     (N'FixedAssets.Intake.Create',         N'Intrările de mijloace fixe: ciorna'),
     (N'FixedAssets.Intake.Validate',       N'Validarea intrărilor de mijloace fixe'),
-    (N'FixedAssets.Intake.Reverse',        N'Stornarea intrărilor de mijloace fixe')
+    (N'FixedAssets.Intake.Reverse',        N'Stornarea intrărilor de mijloace fixe'),
+    (N'FixedAssets.Commissioning.Manage',  N'Procesele-verbale de recepție și punere în funcțiune (PIF), comisia și stornarea lor')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

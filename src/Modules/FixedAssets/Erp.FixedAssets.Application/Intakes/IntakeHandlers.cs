@@ -1,6 +1,7 @@
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Periods;
+using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
@@ -174,7 +175,7 @@ internal sealed class SaveAssetIntakeHandler(IAssetIntakeStore store, IFixedAsse
 
 internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixedAssetConfigurationStore config, IAssetCatalogQueries catalog,
     IAssetThresholdPolicy thresholds, IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context,
-    TimeProvider time, IAuditScope audit) : ICommandHandler<ValidateAssetIntake, SavedIntake>, ICommandHandler<ReverseAssetIntake, SavedIntake>,
+    TimeProvider time, IAuditScope audit, CommissioningWorkflow commissioningWorkflow, IDocumentLinkService links) : ICommandHandler<ValidateAssetIntake, SavedIntake>, ICommandHandler<ReverseAssetIntake, SavedIntake>,
     ICommandHandler<CancelAssetIntake, SavedIntake>
 {
     public async Task<SavedIntake> Handle(ValidateAssetIntake request, CancellationToken cancellationToken)
@@ -191,8 +192,8 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
 
         var commissioning = intake.CommissionImmediately || settings?.AutoCommissionOnIntake == true ? intake.DocumentDate : (DateOnly?)null;
         var number = await numbers.NextAsync(context.CompanyId, FixedAssetDocumentTypes.AssetIntake, intake.DocumentDate, cancellationToken).ConfigureAwait(false);
-        var posted = await store.ValidateAsync(context.CompanyId, context.UserId, intake.Id, request.RowVersion, number.Formatted, commissioning, below,
-            cancellationToken).ConfigureAwait(false);
+        var posted = await store.ValidateAsync(context.CompanyId, context.UserId, intake.Id, request.RowVersion, number.Formatted, below, cancellationToken)
+            .ConfigureAwait(false);
 
         var validated = intake with { Number = number.Formatted };
         await outbox.EnqueueAsync(new MijlocFixIntrat(intake.Id, number.Formatted, intake.DocumentDate, intake.AccountingDate, intake.TransactionCode,
@@ -201,9 +202,14 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
             CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
             Accounting = IntakeAccounting.Build(validated, posted.Assets, intake.AccountingDate, reversal: false),
         }, cancellationToken).ConfigureAwait(false);
+        // PIF-ul la intrare (M2 3.7): document PIF-MFI validat, cu data intrarii, fara comisie, in aceeasi tranzactie.
+        var commissioningNumber = commissioning is { } pif
+            ? await commissioningWorkflow.CommissionIntakeAsync(intake.Id, pif, [.. intake.Lines.Select(l => (l.LineNumber, l.Id))], cancellationToken)
+                .ConfigureAwait(false)
+            : null;
         audit.Describe("FixedAssets.AssetIntake", intake.Id, new
         {
-            Number = number.Formatted, Validated = true, Commissioning = commissioning, InventoryNumbers = posted.Assets.Select(a => a.InventoryNumber).ToList(),
+            Number = number.Formatted, Validated = true, Commissioning = commissioning, CommissioningNumber = commissioningNumber, InventoryNumbers = posted.Assets.Select(a => a.InventoryNumber).ToList(),
         });
         return new SavedIntake(intake.Id, posted.RowVersion);
     }
@@ -216,6 +222,12 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
         var reason = request.Reason.Trim();
         var posted = await store.ReverseAsync(context.CompanyId, context.UserId, intake.Id, request.RowVersion, date, reason, cancellationToken)
             .ConfigureAwait(false);
+        foreach (var commissioningId in posted.Commissionings ?? [])
+        {
+            // Fisele stornate nu mai sunt de pus in functiune: legaturile COMMISSION ale PIF-urilor lor se dezactiveaza.
+            await links.DeactivateAsync(CommissioningWorkflow.Ref(commissioningId), cancellationToken).ConfigureAwait(false);
+        }
+
         await outbox.EnqueueAsync(new MijlocFixAnulat(intake.Id, intake.Number ?? string.Empty, date, intake.AcquisitionModeCode, reason, Events(posted))
         {
             CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,

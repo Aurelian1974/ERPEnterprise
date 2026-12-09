@@ -4,13 +4,12 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetIntake_Validate
     @Id                 bigint,
     @RowVersion         binary(8),
     @Number             nvarchar(30),
-    @CommissioningDate  date = NULL,
     @BelowThreshold     core.BigIdList READONLY
 AS
 BEGIN
     -- Validarea intrarii (02.15 M2 3.4), in tranzactia aplicatiei (SP-03); regulile cu date (prag, clasa, durate, loc, serie) le verifica handler-ul
     -- inainte. Aici: numarul documentului, numerele de inventar (fa.usp_Asset_AssignInventoryNumbers), starea fiselor (1 in curs de punere in
-    -- functiune sau 2 in functiune cu PIF-ul la intrare), luna de inceput a amortizarii (prima zi a lunii de dupa PIF, M1 3.6), locul (fa.AssetPlacement)
+    -- functiune; PIF-ul la intrare il genereaza aplicatia dupa validare, ca document PIF-MFI, M2.3), locul (fa.AssetPlacement)
     -- si jurnalul (INTAKE pe fiecare regim: valoarea de intrare + TVA nedeductibil + costul repartizat; amortizarea preluata). Intoarce fisele si
     -- valorile lor pe regim, pentru evenimentul MijlocFixIntrat.
     SET NOCOUNT ON;
@@ -29,8 +28,6 @@ BEGIN
         THROW 65016, N'Intrarea a fost modificată între timp de alt utilizator; reîncărcați documentul.', 1;
     IF NOT EXISTS (SELECT 1 FROM fa.AssetIntakeLine WHERE AssetIntakeId = @Id)
         THROW 65116, N'Intrarea nu are nicio linie.', 1;
-    IF @CommissioningDate IS NOT NULL AND @CommissioningDate < @DocumentDate
-        THROW 65116, N'Data punerii în funcțiune nu poate fi înaintea datei intrării.', 1;
 
     UPDATE fa.AssetIntake
     SET Number = @Number, Status = 2, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
@@ -43,20 +40,12 @@ BEGIN
     INSERT INTO @Numbers (AssetId, InventoryNumber)
     EXEC fa.usp_Asset_AssignInventoryNumbers @CompanyId = @CompanyId, @UserId = @UserId, @AssetIds = @Assets;
 
-    DECLARE @Start date = CASE WHEN @CommissioningDate IS NULL THEN NULL
-                               ELSE DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(@CommissioningDate), MONTH(@CommissioningDate), 1)) END;
-
     UPDATE a
-    SET Status = CASE WHEN @CommissioningDate IS NULL THEN 1 ELSE 2 END, CommissioningDate = @CommissioningDate, IntakeDate = @DocumentDate,
+    SET Status = 1, IntakeDate = @DocumentDate,
         BelowThreshold = CASE WHEN EXISTS (SELECT 1 FROM @BelowThreshold AS t WHERE t.Id = a.Id) THEN 1 ELSE 0 END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fa.Asset AS a
     JOIN @Assets AS i ON i.Id = a.Id;
-
-    UPDATE b
-    SET DepreciationStart = @Start, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
-    FROM fa.AssetBook AS b
-    JOIN @Assets AS i ON i.Id = b.AssetId;
 
     INSERT INTO fa.AssetPlacement (AssetId, ValidFrom, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId, SourceDocumentType, SourceDocumentId,
         CreatedBy)
