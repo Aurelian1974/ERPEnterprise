@@ -25,7 +25,9 @@ CROSS JOIN (VALUES
     (10, 'AssetCost', N'OWN_PRODUCTION', 2, 'OwnProductionAssetIncome', N'722',  4),
     (11, 'AssetCost', N'CONTRIBUTION',   2, 'ContributionInKind',       N'456',  0),
     (12, 'AssetCost', N'DONATION',       2, 'DonationReceived',         N'4753', 0),
-    (13, 'AssetCost', N'FINANCE_LEASE',  2, 'LeaseLiability',           N'167',  0)
+    (13, 'AssetCost', N'FINANCE_LEASE',  2, 'LeaseLiability',           N'167',  0),
+    -- Intrarea din factura de furnizor (MFI-FF, M2.4): valoarea trece de pe 231.PRL, unde a pus-o factura, pe contul grupei.
+    (14, 'AssetCost', N'SUPPLIER_INVOICE', 2, 'AssetPendingIntake',     N'231.PRL', 0)
 ) AS v (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions);
 
 INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
@@ -48,3 +50,38 @@ JOIN fin.PostingModel AS pm ON pm.EventType = l.EventType AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = l.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS x WHERE x.VariantId = pv.Id AND x.LineNumber = l.LineNumber);
+
+-- Factura de furnizor cu linii de imobilizare (A5; 02.15 M2 3.3, pasul M2.4): în locul cheltuielii (Net), „AssetPending” = valoarea liniei de mijloc fix, cu TVA-ul
+-- nedeductibil, pe 231.PRL (de preluat în registru), și „CipPending” = linia de investiție în curs pe 231.INV, cu proiectul. Se adaugă variantelor livrate ale modelului
+-- FacturaFurnizorValidata, doar dacă lipsesc, după ultima linie. Datoria rămâne pe 401 (componenta Total, cheia PartnerPayable): precizarea M2.4 față de 404.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id) + x.LineOrder, x.Component, NULL, 1, x.AccountKey, a.Id,
+       x.CopyDimensions, N'{DocumentNumber}'
+FROM (VALUES (1, 'AssetPending', 'AssetPendingIntake', N'231.PRL', 0), (2, 'CipPending', 'ConstructionInProgress', N'231.INV', 8))
+    AS x (LineOrder, Component, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'FacturaFurnizorValidata' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority IN (10, 20, 90)
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = x.Component);
+
+-- „Nu e imobilizare” (M2 3.3; ImobilizareReincadrata, Achiziții): linia de imobilizare a facturii trece pe cheltuială, „6xx = 231.PRL” (Net = cheltuiala după
+-- articol, cu centrul de cost și proiectul, ca la factură; AssetPending = 231.PRL). Jurnalul facturilor de furnizor.
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+SELECT 'ImobilizareReincadrata', N'Linie de imobilizare reîncadrată pe cheltuială', pm.JournalId, 1, 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'FacturaFurnizorValidata' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = 'ImobilizareReincadrata');
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'ImobilizareReincadrata' AND pm.IsSystem = 1
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, NULL, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber} reîncadrare'
+FROM (VALUES (1, 'Net', 1, 'Expense', N'628', 60), (2, 'AssetPending', 2, 'AssetPendingIntake', N'231.PRL', 0))
+    AS x (LineNumber, Component, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'ImobilizareReincadrata' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);

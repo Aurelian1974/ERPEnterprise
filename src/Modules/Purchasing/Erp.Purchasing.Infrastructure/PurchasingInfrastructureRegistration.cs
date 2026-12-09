@@ -92,6 +92,9 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<ITransactionUsageProbe, Returns.SupplierReturnUsageProbe>();
         // Facturile de furnizor (A5.1): store-ul, calculul, sursa pentru nota de credit si NIR-ul din factura, proba de folosire a tranzactiilor.
         services.AddScoped<Application.Invoices.ISupplierInvoiceStore, Invoices.SupplierInvoiceStore>();
+        // Liniile de imobilizare (02.15 M2.4): citite de Mijloace fixe pentru coada „Imobilizări de preluat”, „Nu e imobilizare” reîncadrează linia pe cheltuială.
+        services.AddScoped<IAssetPurchaseLineReader, Invoices.AssetPurchaseLineReader>();
+        services.AddScoped<IAssetPurchaseLineRelease, Application.Invoices.AssetPurchaseLineRelease>();
         services.AddScoped<Application.Invoices.SupplierInvoiceBuilder>();
         services.AddScoped<Application.Invoices.InvoiceMatching>();
         services.AddScoped<Application.Invoices.SupplierInvoiceGenerator>();
@@ -228,6 +231,7 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53412] = (ErpErrorKind.Conflict, "PURCH_INVOICE_ADVANCE_EXCEEDED"),
         [53416] = (ErpErrorKind.Validation, "PURCH_INVOICE_DATE_INVALID"),
         [53419] = (ErpErrorKind.Forbidden, "PURCH_INVOICE_APPROVER_INVALID"),
+        [53450] = (ErpErrorKind.Conflict, Application.Invoices.InvoiceErrorCodes.AssetLineNotPending),
         [53651] = (ErpErrorKind.Conflict, ImportErrorCodes.MrnDuplicate),
         [53653] = (ErpErrorKind.Conflict, ImportErrorCodes.LineAlreadyDeclared),
         [53655] = (ErpErrorKind.Conflict, ImportErrorCodes.LandedCostConsumed),

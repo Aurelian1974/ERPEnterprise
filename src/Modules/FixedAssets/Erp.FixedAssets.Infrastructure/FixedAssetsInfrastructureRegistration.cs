@@ -27,6 +27,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<IAssetRegisterQueries, Register.AssetRegisterQueries>();
         services.AddScoped<Application.Register.IInventoryNumberStore, Register.InventoryNumberStore>();
         services.AddScoped<Application.Intakes.IAssetIntakeStore, Intakes.AssetIntakeStore>();
+        services.AddScoped<Application.Intakes.IntakeLineBuilder>();
         services.AddScoped<Application.Commissioning.IAssetCommissioningStore, Commissioning.AssetCommissioningStore>();
         services.AddScoped<Application.Commissioning.CommissioningWorkflow>();
         services.AddScoped<ILinkableDocumentSource, Commissioning.AssetIntakeLinkSource>();

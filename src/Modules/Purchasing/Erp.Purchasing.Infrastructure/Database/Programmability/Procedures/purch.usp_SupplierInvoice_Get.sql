@@ -19,7 +19,8 @@ BEGIN
     SELECT l.Id, l.LineNumber, l.LineKind, l.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, it.Id AS ItemId, it.IsStockable, l.UomId, u.Code AS UomCode,
            l.UomFactor, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct, l.NetAmount, l.NetAmountRon, l.VatRateId, vr.Code AS VatRateCode, vr.[Percent] AS VatPercent,
            l.VatOperationType, l.DeductiblePct, l.VatAmount, l.VatAmountRon, l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType, l.SourceDocumentId,
-           l.SourceLineId, COALESCE(gr.Number, po.Number, si.Number, rt.Number) AS SourceNumber, l.Notes, l.AdvanceInvoiceId
+           l.SourceLineId, COALESCE(gr.Number, po.Number, si.Number, rt.Number) AS SourceNumber, l.Notes, l.AdvanceInvoiceId,
+           l.NonStockAssetKind, l.AssetReleaseReason
     FROM purch.SupplierInvoiceLine AS l
     JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId

@@ -25,7 +25,7 @@ internal sealed class GetSupplierInvoiceHandler(ISupplierInvoiceStore store, ICu
 /// <summary>O linie de calculat: ce vine din sursă sau din utilizator, înainte de valori și de TVA.</summary>
 public sealed record InvoiceLineDraft(InvoiceLineKind LineKind, int ItemVariantId, int UomId, decimal UomFactor, decimal Qty, decimal UnitPrice, decimal DiscountPct, int VatRateId,
     decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType,
-    long? SourceDocumentId, long? SourceLineId, string? Notes, long? AdvanceInvoiceId = null);
+    long? SourceDocumentId, long? SourceLineId, string? Notes, long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0);
 
 /// <summary>Tipul de document al facturii în legături și în serie: notele de credit sunt „Purchasing.SupplierCreditNote” (seria FS).</summary>
 public static class InvoiceDocs
@@ -123,7 +123,7 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
             var d = l.Draft;
             return new InvoiceLineSave(l.Number, d.LineKind, d.ItemVariantId, d.UomId, d.UomFactor, d.Qty, l.QtyBase, d.UnitPrice, d.DiscountPct, l.Net, l.NetRon, d.VatRateId,
                 d.VatOperationType, d.DeductiblePct, v, vatRon, d.ReceiptVatAmountRon, d.CostCenterId, d.ProjectId, d.SourceDocumentType, d.SourceDocumentId, d.SourceLineId,
-                d.Notes, d.AdvanceInvoiceId);
+                d.Notes, d.AdvanceInvoiceId, d.NonStockAssetKind);
         }).ToList();
 
         // TVA-ul din antet e cel datorat furnizorului: taxarea inversă (A-AE) se autolichidează, nu se plătește furnizorului.
@@ -210,7 +210,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
                     percents[vatRateId], line.VatOperationType, input.DeductiblePct ?? line.DeductiblePct,
                     line.QtyBase == 0m ? 0m : decimal.Round(line.ReceiptVatAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, 2, MidpointRounding.AwayFromZero),
                     input.CostCenterId ?? line.CostCenterId, input.ProjectId ?? line.ProjectId, line.SourceDocumentType, line.SourceDocumentId, line.SourceLineId,
-                    input.Notes?.Trim(), line.AdvanceInvoiceId);
+                    input.Notes?.Trim(), line.AdvanceInvoiceId, input.NonStockAssetKind ?? line.NonStockAssetKind);
             }
             else
             {
@@ -223,7 +223,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
                 var vatRateId = input.VatRateId ?? item.VatRateId;
                 draft = new InvoiceLineDraft(Settings.ItemLineKinds.Propose(item.IsStockable, item.InvoiceLineKind, percents[vatRateId]), input.ItemVariantId, item.UomId, factor, input.Qty, input.UnitPrice,
                     input.DiscountPct ?? 0m, vatRateId, percents[vatRateId], string.Empty, input.DeductiblePct ?? 100m, 0m, input.CostCenterId ?? request.Header.CostCenterId,
-                    input.ProjectId ?? request.Header.ProjectId, null, null, null, input.Notes?.Trim());
+                    input.ProjectId ?? request.Header.ProjectId, null, null, null, input.Notes?.Trim(), NonStockAssetKind: input.NonStockAssetKind ?? 0);
             }
 
             // Tipul de operațiune TVA: propus după furnizor și cotă; altul cere dreptul Purch.Invoice.EditVat (53418).
@@ -426,6 +426,23 @@ public static class SupplierInvoiceRules
     /// „VatReceived” = TVA-ul NIR-ului mutat de pe 4428 pe 4426 (nu la TVA la încasare); pentru taxarea inversă internă (A-AE) „VatReverse” = 4426 / 4427, iar
     /// „ReceiptVatCancel” anulează TVA-ul pus de NIR (408 / 4428), fiindcă furnizorul nu-l facturează.
     /// </summary>
+    /// <summary>Componenta liniei de imobilizare (NonStockAssetKind): 1 „AssetPending” (231.PRL), 2 „CipPending” (231.INV); null pentru linia obișnuită.</summary>
+    public static string? AssetComponent(byte nonStockAssetKind) => nonStockAssetKind switch { 1 => "AssetPending", 2 => "CipPending", _ => null };
+
+    /// <summary>Valoarea capitalizată a liniei (M2.4): netul plus TVA-ul nedeductibil (fără taxarea inversă), în moneda facturii și în lei, ca la contare.</summary>
+    public static (decimal Amount, decimal AmountRon) CapitalizedValue(SupplierInvoiceLineDto line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (IntraEuVatRules.ReverseChargeTypes.Contains(line.VatOperationType))
+        {
+            return (line.NetAmount, line.NetAmountRon);
+        }
+
+        var deductible = decimal.Round(line.VatAmount * line.DeductiblePct / 100m, 2, MidpointRounding.AwayFromZero);
+        var deductibleRon = decimal.Round(line.VatAmountRon * line.DeductiblePct / 100m, 2, MidpointRounding.AwayFromZero);
+        return (line.NetAmount + line.VatAmount - deductible, line.NetAmountRon + line.VatAmountRon - deductibleRon);
+    }
+
     public static AccountingPayload Accounting(SupplierInvoiceDetail invoice, string number)
     {
         var h = invoice.Header;
@@ -514,13 +531,15 @@ public static class SupplierInvoiceRules
             }
             else
             {
-                // Serviciu sau cheltuială: partea nedeductibilă a TVA-ului merge pe cheltuială (A5 4.7, DeductiblePct).
+                // Serviciu sau cheltuială: partea nedeductibilă a TVA-ului merge pe cheltuială (A5 4.7, DeductiblePct). Linia de imobilizare (02.15 M2.4) merge, cu
+                // aceeași valoare, pe 231.PRL („AssetPending”, de preluat în registru) sau pe investiția în curs („CipPending”, 231.INV), nu pe cheltuială.
+                var net = AssetComponent(line.NonStockAssetKind) ?? "Net";
                 var nonDeductible = reverse ? 0m : line.VatAmount - deductible;
                 var nonDeductibleRon = reverse ? 0m : line.VatAmountRon - deductibleRon;
                 var parts = (invoice.Splits ?? []).Where(s => s.LineId == line.Id).ToList();
                 if (parts.Count == 0 || line.NetAmountRon == 0m)
                 {
-                    components.Add(Component("Net", line.NetAmount + nonDeductible, line.NetAmountRon + nonDeductibleRon));
+                    components.Add(Component(net, line.NetAmount + nonDeductible, line.NetAmountRon + nonDeductibleRon));
                 }
                 else
                 {
@@ -532,7 +551,7 @@ public static class SupplierInvoiceRules
                         var ratio = parts[i].AmountRon / line.NetAmountRon;
                         var ron = last ? leftRon : decimal.Round((line.NetAmountRon + nonDeductibleRon) * ratio, 2, MidpointRounding.AwayFromZero);
                         var doc = last ? leftDoc : decimal.Round((line.NetAmount + nonDeductible) * ratio, 2, MidpointRounding.AwayFromZero);
-                        components.Add(Component("Net", doc, ron) with
+                        components.Add(Component(net, doc, ron) with
                         {
                             CostCenterId = parts[i].CostCenterId ?? line.CostCenterId ?? h.CostCenterId, ProjectId = parts[i].ProjectId ?? line.ProjectId ?? h.ProjectId,
                         });

@@ -134,6 +134,8 @@ public abstract class FixedAssetsTestBase(FixedAssetsDatabase database)
         services.AddCoreInfrastructure(Database.ConnectionString, new LicenseOptions(Development: true));
         services.AddFixedAssetsInfrastructure();
         Erp.Finance.Infrastructure.FinanceInfrastructureRegistration.AddFinanceInfrastructure(services, Database.ConnectionString);
+        // Achizitiile ca in Erp.Host: factura ca sursa (MFI-FF), liniile de imobilizare si reincadrarea lor (M2.4).
+        Erp.Purchasing.Infrastructure.PurchasingInfrastructureRegistration.AddPurchasingInfrastructure(services);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILicenseInfo>(new FakeLicense());
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };

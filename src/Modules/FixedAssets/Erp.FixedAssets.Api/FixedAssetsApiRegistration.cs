@@ -82,6 +82,14 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetIntake").Saves<SavedIntake>();
         fa.MapPost("/intakes/{id:long}/cancel", (long id, CancelAssetIntake body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetIntake").Saves<SavedIntake>();
+
+        // Coada „Imobilizari de preluat” (M2 3.3, ecranul m2-03): liniile facturilor cu ramas, generarea MFI-FF si „Nu e imobilizare”.
+        fa.MapGet("/pending-intakes", (byte? kind, ISender sender, CancellationToken ct) => sender.Send(new GetPendingAssetIntakes(kind), ct))
+            .WithName("GetPendingAssetIntakes").Produces<IReadOnlyList<PendingAssetIntakeDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/pending-intakes/generate", (GenerateAssetIntakesFromInvoices body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateAssetIntakesFromInvoices").Saves<GeneratedIntakes>();
+        fa.MapPost("/pending-intakes/release", (ReleasePendingAssetLine body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ReleasePendingAssetLine").Saves<bool>();
     }
 
     // PIF-urile (M2 3.7; ecranul m2-06). Generarea din intrari trece prin asistentul Nucleului (tranzactia PIF-MFI si liniile alese).

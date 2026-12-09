@@ -46,7 +46,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             [.. lines.Select(l => new SupplierInvoiceLineDto(l.Id, l.LineNumber, (InvoiceLineKind)l.LineKind, l.ItemVariantId, l.VariantCode, l.VariantName, l.ItemId,
                 l.IsStockable, l.UomId, l.UomCode, l.UomFactor, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct, l.NetAmount, l.NetAmountRon, l.VatRateId, l.VatRateCode, l.VatPercent,
                 l.VatOperationType, l.DeductiblePct, l.VatAmount, l.VatAmountRon, l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType, l.SourceDocumentId,
-                l.SourceLineId, l.SourceNumber, l.Notes, l.AdvanceInvoiceId))],
+                l.SourceLineId, l.SourceNumber, l.Notes, l.AdvanceInvoiceId, l.NonStockAssetKind, l.AssetReleaseReason))],
             [.. vat.Select(v => new InvoiceVatDto(v.VatRateId, v.VatRateCode, v.VatPercent, v.VatOperationType, v.BaseAmount, v.VatCalculated, v.VatDocument, v.VatAmount))],
             [.. schedule.Select(s => new InvoiceScheduleDto(s.Seq, DateOnly.FromDateTime(s.DueDate), s.Amount))],
             [.. splits.Select(x => new InvoiceSplitDto(x.LineId, x.CostCenterId, x.ProjectId, x.Pct, x.Amount, x.AmountRon))],
@@ -87,7 +87,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             {
                 l.LineNumber, LineKind = (byte)l.LineKind, l.ItemVariantId, l.UomId, l.UomFactor, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct, l.NetAmount, l.NetAmountRon,
                 l.VatRateId, l.VatOperationType, l.DeductiblePct, l.VatAmount, l.VatAmountRon, l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType,
-                l.SourceDocumentId, l.SourceLineId, l.Notes, l.AdvanceInvoiceId,
+                l.SourceDocumentId, l.SourceLineId, l.Notes, l.AdvanceInvoiceId, l.NonStockAssetKind,
             })),
             Vat = JsonSerializer.Serialize(s.Vat),
             Schedule = JsonSerializer.Serialize(s.Schedule.Select(x => new { x.Seq, DueDate = x.DueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), x.Amount })),
@@ -148,6 +148,10 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoiceLine_SetKind",
             new { CompanyId = companyId, InvoiceId = invoiceId, LineId = lineId, LineKind = (byte)kind, UserId = userId }, ct));
 
+    public Task ReleaseAssetLineAsync(int companyId, long invoiceId, long lineId, string reason, int userId, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoiceLine_ReleaseAsset",
+            new { CompanyId = companyId, InvoiceId = invoiceId, LineId = lineId, Reason = reason, UserId = userId }, ct));
+
     public Task<byte> ApprovalAsync(int companyId, long invoiceId, byte action, byte? decision, string? comment, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte>(Command("purch.usp_SupplierInvoice_Approval", new
         {
@@ -195,7 +199,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         string UomCode, decimal UomFactor, decimal Qty, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, decimal NetAmount, decimal NetAmountRon, int VatRateId,
         string VatRateCode, decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon, decimal ReceiptVatAmountRon,
         int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, string? Notes,
-        long? AdvanceInvoiceId);
+        long? AdvanceInvoiceId, byte NonStockAssetKind, string? AssetReleaseReason);
 
     private sealed record VatRow(int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal? VatDocument,
         decimal VatAmount);
@@ -263,4 +267,36 @@ public sealed class PostInvoiceDifferenceEvents(Erp.Finance.Contracts.Accounting
         evt.Accounting is null || evt.Accounting.Components.Count == 0
             ? Task.CompletedTask
             : accounting.PostAsync(evt.EventId, nameof(DiferentaFacturaFurnizorAcceptata), evt.CompanyId, evt.Accounting, ct);
+}
+
+/// <summary>Liniile de imobilizare ale facturilor validate (02.15 M2.4), pentru Mijloace fixe; valoarea capitalizată cu regulile contării (SupplierInvoiceRules).</summary>
+public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchaseLineReader
+{
+    public async Task<IReadOnlyList<AssetPurchaseLineDto>> ListAsync(int companyId, IReadOnlyCollection<long>? lineIds, CancellationToken ct)
+    {
+        var rows = await session.Connection.QueryAsync<Row>(new CommandDefinition("purch.usp_SupplierInvoice_AssetLines",
+            new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds) }, session.Transaction,
+            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. rows.Select(r => new AssetPurchaseLineDto(r.InvoiceId, r.Number, DateOnly.FromDateTime(r.DocumentDate), DateOnly.FromDateTime(r.AccountingDate),
+            r.PartnerId, r.PartnerName, r.LineId, r.LineNumber, r.NonStockAssetKind, r.ItemId, r.ItemVariantId, r.VariantCode, r.VariantName, r.QtyBase, r.NetAmountRon,
+            Value(r), r.CostCenterId, r.ProjectId, r.InvoiceStatus))];
+    }
+
+    // Ca SupplierInvoiceRules.CapitalizedValue, in lei: netul plus TVA-ul nedeductibil, fara taxarea inversa.
+    private static decimal Value(Row r) => IntraEuVatRules.ReverseChargeTypes.Contains(r.VatOperationType)
+        ? r.NetAmountRon
+        : r.NetAmountRon + r.VatAmountRon - decimal.Round(r.VatAmountRon * r.DeductiblePct / 100m, 2, MidpointRounding.AwayFromZero);
+
+    private sealed record Row(long InvoiceId, string Number, DateTime DocumentDate, DateTime AccountingDate, int PartnerId, string PartnerName, long LineId, short LineNumber,
+        byte NonStockAssetKind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase, decimal NetAmountRon, decimal VatAmountRon,
+        decimal DeductiblePct, string VatOperationType, int? CostCenterId, int? ProjectId, byte InvoiceStatus);
+}
+
+/// <summary>Nota „Nu e imobilizare” (ImobilizareReincadrata, M2.4): „6xx = 231.PRL”.</summary>
+public sealed class PostAssetReleaseEvents(Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<ImobilizareReincadrata>
+{
+    public Task HandleAsync(ImobilizareReincadrata evt, CancellationToken ct) =>
+        evt.Accounting is null || evt.Accounting.Components.Count == 0
+            ? Task.CompletedTask
+            : accounting.PostAsync(evt.EventId, nameof(ImobilizareReincadrata), evt.CompanyId, evt.Accounting, ct);
 }

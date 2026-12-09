@@ -173,6 +173,14 @@ internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store,
             throw InvoiceErrors.Conflict(InvoiceErrorCodes.ReversalHasPayments, "Factura are plăți alocate; desfaceți întâi alocarea în Finanțe.");
         }
 
+        // Liniile de imobilizare preluate în registru (02.15 M2.4) sau rezervate de o ciornă: întâi se stornează intrarea (50046).
+        var assetLines = invoice.Lines.Where(l => l.NonStockAssetKind > 0).Select(l => l.Id).ToList();
+        if (assetLines.Count > 0)
+        {
+            await links.EnsureSourceFreeAsync(new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(h.DocKind), h.Id), assetLines, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var accountingDate = await builder.AccountingDateAsync(h.AccountingDate, null, cancellationToken).ConfigureAwait(false);
         await settingsStore.EnsureAsync(companyId, context.UserId, cancellationToken).ConfigureAwait(false);
         var number = (await numbers.NextAsync(companyId, PurchaseDocumentTypes.SupplierCreditNote, accountingDate, cancellationToken).ConfigureAwait(false)).Formatted;

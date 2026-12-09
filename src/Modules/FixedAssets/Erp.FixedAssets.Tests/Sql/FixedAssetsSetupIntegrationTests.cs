@@ -91,7 +91,7 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
         Assert.Equal(new GroupRow("ECHIP", 1, "2131", "2813", "2.1.28", "LIN", "DEGR-RO", null), groups.Single(g => g.Code == "ECHIP"));
         Assert.Equal(new GroupRow("SOFT", 2, "208", "2808", null, "LIN", "LIN", 36), groups.Single(g => g.Code == "SOFT"));
         Assert.Equal(new GroupRow("TEREN", 3, "2111", null, null, "NONE", "NONE", null), groups.Single(g => g.Code == "TEREN"));
-        Assert.Equal(new GroupRow("INC", 4, "231", null, null, null, null, null), groups.Single(g => g.Code == "INC"));
+        Assert.Equal(new GroupRow("INC", 4, "231.INV", null, null, null, null, null), groups.Single(g => g.Code == "INC"));
 
         var threshold = await Query<(DateTime ValidFrom, decimal Amount)>(
             "SELECT ValidFrom, Amount FROM fa.AssetThreshold WHERE CompanyId = @CompanyId", new { Database.CompanyId });

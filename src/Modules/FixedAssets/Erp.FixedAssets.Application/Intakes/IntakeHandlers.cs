@@ -19,6 +19,11 @@ public static class IntakeOperations
     public const string Donation = "DONATION";
     public const string FinanceLease = "FINANCE_LEASE";
 
+    /// <summary>Intrarea din factura de furnizor (MFI-FF, M2.4): contrapartida 231.PRL, unde a pus-o factura.</summary>
+    public const string SupplierInvoice = "SUPPLIER_INVOICE";
+
+    public const string FromSupplierInvoiceBehavior = "Intake.FromSupplierInvoice";
+
     private static readonly Dictionary<string, string> Manual = new(StringComparer.Ordinal)
     {
         ["Intake.OwnProduction"] = OwnProduction,
@@ -30,7 +35,8 @@ public static class IntakeOperations
     /// <summary>Comportamentele fara sursa acceptate de M2.2.</summary>
     public static bool IsManual(string behavior) => Manual.ContainsKey(behavior);
 
-    public static string? OperationOf(string behavior) => Manual.GetValueOrDefault(behavior);
+    public static string? OperationOf(string behavior) =>
+        behavior == FromSupplierInvoiceBehavior ? SupplierInvoice : Manual.GetValueOrDefault(behavior);
 
     public const string FinanceLeaseBehavior = "Intake.FinanceLease";
 }
@@ -85,11 +91,25 @@ internal static class IntakeRules
 
     public static ErpException Invalid(string code, string message) => new(ErpErrorKind.Validation, code, message);
 
+    public static DocumentRef Ref(long id) => new(FixedAssetDocumentTypes.Module, FixedAssetDocumentTypes.AssetIntake, id);
+
+    /// <summary>Intrarea are linii preluate din documente sursă (factura, NIR-ul), cu legături ASSET_IN.</summary>
+    public static bool IsSourced(AssetIntakeDto intake) => intake.Lines.Any(l => l.SourceDocumentType is not null);
+
     public static bool IsDepreciable(AssetNature nature) => nature is AssetNature.Tangible or AssetNature.Intangible;
+
+    /// <summary>Modul de obtinere activ al comportamentului tranzactiei (nomenclatorul M1 3.11).</summary>
+    public static async Task<int> ModeAsync(IFixedAssetConfigurationStore config, int companyId, TransactionTypeDto tx, CancellationToken ct)
+    {
+        var nomenclatures = await config.ListNomenclaturesAsync(companyId, ct).ConfigureAwait(false);
+        var mode = nomenclatures.Items.FirstOrDefault(i => i.Kind == NomenclatureKinds.Mode && i.IsActive && i.IntakeBehavior == tx.Behavior)
+            ?? throw Invalid(IntakeErrorCodes.IntakeInvalid, $"Nu există un mod de obținere activ pentru tranzacția {tx.Code}.");
+        return mode.Id!.Value;
+    }
 }
 
-internal sealed class SaveAssetIntakeHandler(IAssetIntakeStore store, IFixedAssetConfigurationStore config, IAssetCatalogQueries catalog,
-    ITransactionTypeService transactions, IPrecisionService precision, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveAssetIntake, SavedIntake>
+internal sealed class SaveAssetIntakeHandler(IAssetIntakeStore store, IFixedAssetConfigurationStore config, IntakeLineBuilder lineBuilder,
+    ITransactionTypeService transactions, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveAssetIntake, SavedIntake>
 {
     public async Task<SavedIntake> Handle(SaveAssetIntake request, CancellationToken cancellationToken)
     {
@@ -105,11 +125,32 @@ internal sealed class SaveAssetIntakeHandler(IAssetIntakeStore store, IFixedAsse
                 $"Tranzacția {tx.Code} se creează din documentul sursă (coada „Imobilizări de preluat”, investiția sau preluarea inițială).");
         }
 
-        var nomenclatures = await config.ListNomenclaturesAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
-        var mode = nomenclatures.Items.FirstOrDefault(i => i.Kind == NomenclatureKinds.Mode && i.IsActive && i.IntakeBehavior == tx.Behavior)
-            ?? throw IntakeRules.Invalid(IntakeErrorCodes.IntakeInvalid, $"Nu există un mod de obținere activ pentru tranzacția {tx.Code}.");
-        var settings = await config.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
-        var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        var mode = await IntakeRules.ModeAsync(config, context.CompanyId, tx, cancellationToken).ConfigureAwait(false);
+        var lines = await lineBuilder.BuildAsync(request.Lines, null, cancellationToken).ConfigureAwait(false);
+        var record = new AssetIntakeRecord(request.Id, context.CompanyId, tx.Id, request.DocumentDate, request.AccountingDate ?? request.DocumentDate,
+            mode, request.PartnerId, string.IsNullOrWhiteSpace(request.SourceDocumentRef) ? null : request.SourceDocumentRef.Trim(),
+            request.CurrencyCode, request.ExchangeRate, request.CommissionImmediately, tx.Behavior == IntakeOperations.FinanceLeaseBehavior,
+            string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(), lines, request.RowVersion);
+        var saved = await store.SaveAsync(record, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.AssetIntake", saved.Id, new { tx.Code, record.DocumentDate, Lines = lines.Count, Total = lines.Sum(l => l.IntakeValue) });
+        return saved;
+    }
+}
+
+/// <summary>Linia documentului sursă a unei linii de intrare (factura, NIR-ul), purtată pe fișă și pe legătura ei.</summary>
+public sealed record IntakeLineSource(string DocumentType, long DocumentId, long LineId);
+
+/// <summary>
+/// Liniile ciornei de intrare (M2 3.4): desfacerea pe bucăți (valoarea, TVA-ul nedeductibil, costul și amortizarea anterioară, cu diferența pe prima), clasa implicită
+/// a grupei și regimurile propuse de grupă când linia nu le dă. Sursa (opțională, aceeași poziție ca linia cerută) trece pe toate bucățile liniei.
+/// </summary>
+public sealed class IntakeLineBuilder(IFixedAssetConfigurationStore config, IAssetCatalogQueries catalog, IPrecisionService precision, ICurrentContext context)
+{
+    public async Task<List<AssetIntakeLineRecord>> BuildAsync(IReadOnlyList<AssetIntakeLineInput> inputs, IReadOnlyList<IntakeLineSource?>? sources, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        var settings = await config.GetSettingsAsync(context.CompanyId, ct).ConfigureAwait(false);
+        var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         decimal Round(decimal v) => precision.RoundAmount(v, info);
 
         var groups = new Dictionary<int, AssetGroupEditDto>();
@@ -117,24 +158,25 @@ internal sealed class SaveAssetIntakeHandler(IAssetIntakeStore store, IFixedAsse
         // Prima linie (dupa desfacerea pe bucati) a fiecarei linii din cerere, pentru legarea componentelor de linia lor principala.
         var firstLineOf = new Dictionary<int, short>();
         var next = 1;
-        for (var index = 0; index < request.Lines.Count; index++)
+        for (var index = 0; index < inputs.Count; index++)
         {
             firstLineOf[index + 1] = (short)next;
-            next += Math.Max(request.Lines[index].Pieces, 1);
+            next += Math.Max(inputs[index].Pieces, 1);
         }
 
-        for (var index = 0; index < request.Lines.Count; index++)
+        for (var index = 0; index < inputs.Count; index++)
         {
-            var input = request.Lines[index];
+            var input = inputs[index];
+            var source = sources is not null && index < sources.Count ? sources[index] : null;
             if (!groups.TryGetValue(input.AssetGroupId, out var group))
             {
-                group = await config.GetGroupAsync(context.CompanyId, input.AssetGroupId, cancellationToken).ConfigureAwait(false)
+                group = await config.GetGroupAsync(context.CompanyId, input.AssetGroupId, ct).ConfigureAwait(false)
                     ?? throw IntakeRules.Invalid(FixedAssetErrorCodes.NotFound, "Grupa aleasă nu există în firmă.");
                 groups[group.Id!.Value] = group;
             }
 
             var classificationId = input.ClassificationId ?? group.DefaultClassificationId;
-            var classification = classificationId is { } cid ? await catalog.GetClassificationAsync(cid, cancellationToken).ConfigureAwait(false) : null;
+            var classification = classificationId is { } cid ? await catalog.GetClassificationAsync(cid, ct).ConfigureAwait(false) : null;
             var books = input.Books ?? DefaultBooks(group, classification, settings?.IfrsBookEnabled ?? false);
             var pieces = Math.Max(input.Pieces, 1);
             var values = RegisterRules.SplitValue(input.IntakeValue, pieces, Round);
@@ -148,18 +190,13 @@ internal sealed class SaveAssetIntakeHandler(IAssetIntakeStore store, IFixedAsse
                 lines.Add(new AssetIntakeLineRecord(number, input.Name.Trim(), input.ItemId, input.ItemVariantId, group.Id!.Value, classificationId, values[piece],
                     vat[piece], cost[piece], input.LocationId, input.ResponsibleEmployeeId, input.CostCenterId, input.DepartmentId,
                     string.IsNullOrWhiteSpace(input.SerialNumber) ? null : input.SerialNumber.Trim(), input.ManufactureYear, input.WarrantyUntil,
-                    parent, input.SupplierPartnerId, null, null, null, string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim(),
+                    parent, input.SupplierPartnerId, source?.DocumentType, source?.DocumentId, source?.LineId,
+                    string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim(),
                     [.. books.Select(b => b with { PriorAccumulatedDepreciation = prior[b.BookCode][piece] })]));
             }
         }
 
-        var record = new AssetIntakeRecord(request.Id, context.CompanyId, tx.Id, request.DocumentDate, request.AccountingDate ?? request.DocumentDate,
-            mode.Id!.Value, request.PartnerId, string.IsNullOrWhiteSpace(request.SourceDocumentRef) ? null : request.SourceDocumentRef.Trim(),
-            request.CurrencyCode, request.ExchangeRate, request.CommissionImmediately, tx.Behavior == IntakeOperations.FinanceLeaseBehavior,
-            string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(), lines, request.RowVersion);
-        var saved = await store.SaveAsync(record, context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("FixedAssets.AssetIntake", saved.Id, new { tx.Code, record.DocumentDate, Lines = lines.Count, Total = lines.Sum(l => l.IntakeValue) });
-        return saved;
+        return lines;
     }
 
     /// <summary>Regimurile propuse de grupa (M2 3.2): profilul si durata grupei sau, fara durata, cea propusa din clasa; IFRS numai daca e activ.</summary>
@@ -194,6 +231,11 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
         var number = await numbers.NextAsync(context.CompanyId, FixedAssetDocumentTypes.AssetIntake, intake.DocumentDate, cancellationToken).ConfigureAwait(false);
         var posted = await store.ValidateAsync(context.CompanyId, context.UserId, intake.Id, request.RowVersion, number.Formatted, below, cancellationToken)
             .ConfigureAwait(false);
+        if (IntakeRules.IsSourced(intake))
+        {
+            // Liniile preluate din factura sau NIR (M2.4): legaturile ASSET_IN ale ciornei devin active (consumul definitiv al liniei sursa).
+            await links.ActivateAsync(IntakeRules.Ref(intake.Id), cancellationToken).ConfigureAwait(false);
+        }
 
         var validated = intake with { Number = number.Formatted };
         await outbox.EnqueueAsync(new MijlocFixIntrat(intake.Id, number.Formatted, intake.DocumentDate, intake.AccountingDate, intake.TransactionCode,
@@ -228,6 +270,12 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
             await links.DeactivateAsync(CommissioningWorkflow.Ref(commissioningId), cancellationToken).ConfigureAwait(false);
         }
 
+        if (IntakeRules.IsSourced(intake))
+        {
+            // Linia facturii sau a NIR-ului redevine „de preluat” (M2 5.1, MijlocFixAnulat).
+            await links.DeactivateAsync(IntakeRules.Ref(intake.Id), cancellationToken).ConfigureAwait(false);
+        }
+
         await outbox.EnqueueAsync(new MijlocFixAnulat(intake.Id, intake.Number ?? string.Empty, date, intake.AcquisitionModeCode, reason, Events(posted))
         {
             CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
@@ -239,7 +287,14 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
 
     public async Task<SavedIntake> Handle(CancelAssetIntake request, CancellationToken cancellationToken)
     {
+        var intake = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw IntakeRules.NotFound();
         var saved = await store.CancelAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        if (IntakeRules.IsSourced(intake))
+        {
+            // Ciorna anulata elibereaza rezervarea liniilor sursa.
+            await links.DeactivateAsync(IntakeRules.Ref(intake.Id), cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("FixedAssets.AssetIntake", request.Id, new { Cancelled = true });
         return saved;
     }

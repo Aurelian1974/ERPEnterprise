@@ -18,7 +18,7 @@ USING (VALUES
     ('RevaluationGain',            N'Venitul din reevaluare',                           N'Override → rolul RevaluationGain → implicit'),
     ('AssetDisposalExpense',       N'Cheltuieli privind activele cedate (6583)',        N'Override → rolul AssetDisposalExpense → implicit'),
     ('AssetSaleIncome',            N'Venituri din vânzarea activelor (7583)',           N'Override → rolul AssetSaleIncome → implicit'),
-    ('ConstructionInProgress',     N'Imobilizări în curs (231)',                        N'Override → grupa de investiții în curs → rolul ConstructionInProgress → implicit'),
+    ('ConstructionInProgress',     N'Imobilizări în curs (231.INV)',                        N'Override → grupa de investiții în curs → rolul ConstructionInProgress → implicit'),
     ('OwnProductionAssetIncome',   N'Venituri din producția de imobilizări (722, 721)', N'Override → rolul OwnProductionAssetIncome → implicit'),
     ('AssetSupplierPayable',       N'Furnizori de imobilizări (404)',                   N'Override → rolul AssetSupplierPayable → implicit'),
     ('AssetPendingIntake',         N'Imobilizări de preluat (231.PRL)',                 N'Override → rolul AssetPendingIntake → implicit'),
@@ -33,11 +33,35 @@ WHEN NOT MATCHED BY TARGET THEN INSERT (Code, Name, Chain) VALUES (source.Code, 
 
 DECLARE @Chart int = (SELECT Id FROM fin.ChartOfAccounts WHERE Kind = 1);
 
+-- Analiticele livrate ale lui 231 (precizare M2.4): 231.INV investițiile în curs propriu-zise (cheia ConstructionInProgress, cu proiectul obligatoriu, moștenit de la 231)
+-- și 231.PRL imobilizările facturate încă nepreluate în registru (cheia AssetPendingIntake; proiectul opțional, contare doar automată). 231 devine sintetic, nepostabil.
+INSERT INTO fin.GlAccount (ChartId, Code, Name, ParentId, Level, AccountType, IsOffBalance, IsManagement, ClosingTarget, ManualPosting, SaftAccountCode, IsSystem, IsActive,
+    CreatedBy)
+SELECT @Chart, v.Code, v.Name, p.Id, p.Level + 1, p.AccountType, 0, 0, p.ClosingTarget, v.ManualPosting, p.Code, 1, 1, 1
+FROM (VALUES (N'231.INV', N'Investiții în curs de execuție', 1), (N'231.PRL', N'Imobilizări de preluat în registru', 0)) AS v (Code, Name, ManualPosting)
+JOIN fin.GlAccount AS p ON p.ChartId = @Chart AND p.Code = N'231' AND p.CompanyId IS NULL
+WHERE NOT EXISTS (SELECT 1 FROM fin.GlAccount AS x WHERE x.ChartId = @Chart AND x.CodeKey = UPPER(v.Code));
+
+EXEC fin.usp_GlAccount_RefreshPostable @ChartId = @Chart;
+
+INSERT INTO fin.GlAccountDimensionRule (AccountId, DimensionType, Mode, CreatedBy)
+SELECT a.Id, 'PROJECT', 1, 1
+FROM fin.GlAccount AS a
+WHERE a.ChartId = @Chart AND a.Code = N'231.PRL'
+  AND NOT EXISTS (SELECT 1 FROM fin.GlAccountDimensionRule AS r WHERE r.AccountId = a.Id AND r.DimensionType = 'PROJECT');
+
+-- Rolul livrat ConstructionInProgress pus pe 231 înainte de analitice trece pe 231.INV.
+UPDATE r SET AccountId = inv.Id, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = 1
+FROM fin.GlAccountRoleAssignment AS r
+JOIN fin.GlAccount AS old ON old.Id = r.AccountId AND old.ChartId = @Chart AND old.Code = N'231'
+JOIN fin.GlAccount AS inv ON inv.ChartId = @Chart AND inv.Code = N'231.INV'
+WHERE r.CompanyId IS NULL AND r.Role = 'ConstructionInProgress';
+
 INSERT INTO fin.GlAccountRoleAssignment (CompanyId, Role, AccountId, ValidFrom, CreatedBy)
 SELECT NULL, v.Role, a.Id, '20000101', 1
 FROM (VALUES ('DepreciationExpense', N'6811'), ('ImpairmentExpense', N'6813'), ('ImpairmentReversal', N'7813'), ('RevaluationReserve', N'105'),
              ('RealizedRevaluationSurplus', N'1175'), ('RevaluationLoss', N'6813'), ('RevaluationGain', N'7813'), ('AssetDisposalExpense', N'6583'),
-             ('AssetSaleIncome', N'7583'), ('ConstructionInProgress', N'231'), ('OwnProductionAssetIncome', N'722'), ('AssetSupplierPayable', N'404'),
+             ('AssetSaleIncome', N'7583'), ('ConstructionInProgress', N'231.INV'), ('OwnProductionAssetIncome', N'722'), ('AssetSupplierPayable', N'404'),
              ('AssetPendingIntake', N'231.PRL'), ('LeaseLiability', N'167'), ('InventoryObjectInUse', N'8039'), ('ContributionInKind', N'456'),
              ('DonationReceived', N'4753')) AS v (Role, Code)
 JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = v.Code

@@ -52,7 +52,7 @@ public sealed record SupplierInvoiceLineDto(long Id, short LineNumber, InvoiceLi
     bool IsStockable, int UomId, string UomCode, decimal UomFactor, decimal Qty, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, decimal NetAmount,
     decimal NetAmountRon, int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon,
     decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, string? Notes,
-    long? AdvanceInvoiceId = null);
+    long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0, string? AssetReleaseReason = null);
 
 public sealed record InvoiceVatDto(int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal? VatDocument,
     decimal VatAmount);
@@ -79,7 +79,7 @@ public sealed record SupplierInvoiceValidated(long Id, string Number, decimal To
 public sealed record InvoiceLineSave(short LineNumber, InvoiceLineKind LineKind, int ItemVariantId, int UomId, decimal UomFactor, decimal Qty, decimal QtyBase, decimal UnitPrice,
     decimal DiscountPct, decimal NetAmount, decimal NetAmountRon, int VatRateId, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon,
     decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? Notes,
-    long? AdvanceInvoiceId = null);
+    long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0);
 
 public sealed record InvoiceVatSave(int VatRateId, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal? VatDocument, decimal VatAmount);
 
@@ -145,6 +145,9 @@ public interface ISupplierInvoiceStore
     /// <summary>Felul unei linii de serviciu pe factura în ciornă (A5 regula 3, A6 4.3); procedura verifică starea, felurile permise, TVA-ul și consumul.</summary>
     Task SetLineKindAsync(int companyId, long invoiceId, long lineId, InvoiceLineKind kind, int userId, CancellationToken ct);
 
+    /// <summary>„Nu e imobilizare” (M2.4): linia de mijloc fix a facturii validate devine obișnuită, cu motivul; 53450 dacă nu mai e de preluat.</summary>
+    Task ReleaseAssetLineAsync(int companyId, long invoiceId, long lineId, string reason, int userId, CancellationToken ct);
+
     /// <summary>Avansurile validate ale comenzilor din spatele facturii, încă neregularizate (A5 4.9), cu restul fără TVA (fără această factură).</summary>
     Task<IReadOnlyList<OpenAdvance>> GetOpenAdvancesAsync(int companyId, long invoiceId, CancellationToken ct);
 
@@ -204,7 +207,8 @@ public sealed record GenerateSupplierInvoice(int TransactionTypeId, IReadOnlyLis
 /// se corectează la ce scrie pe factura furnizorului; tipul TVA diferit de cel propus cere Purch.Invoice.EditVat (53418).
 /// </summary>
 public sealed record SupplierInvoiceLineInput(long? Id, int ItemVariantId, int? UomId, decimal Qty, decimal UnitPrice, decimal? DiscountPct, int? VatRateId,
-    string? VatOperationType, decimal? DeductiblePct, int? CostCenterId, int? ProjectId, string? Notes, IReadOnlyList<InvoiceSplitInput>? Splits = null);
+    string? VatOperationType, decimal? DeductiblePct, int? CostCenterId, int? ProjectId, string? Notes, IReadOnlyList<InvoiceSplitInput>? Splits = null,
+    byte? NonStockAssetKind = null);
 
 /// <summary>O parte a repartizării unei linii (A5 4.6): centrul de cost și proiectul, în procent sau sumă (exact unul); Σ = 100% sau valoarea liniei (53408).</summary>
 public sealed record InvoiceSplitInput(int? CostCenterId, int? ProjectId, decimal? Pct, decimal? Amount);
@@ -342,6 +346,8 @@ internal sealed class SaveSupplierInvoiceValidator : AbstractValidator<SaveSuppl
             l.RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0m).WithMessage("Prețul nu poate fi negativ.");
             l.RuleFor(x => x.DiscountPct).InclusiveBetween(0m, 100m).When(x => x.DiscountPct is not null).WithMessage("Reducerea este între 0 și 100%.");
             l.RuleFor(x => x.DeductiblePct).InclusiveBetween(0m, 100m).When(x => x.DeductiblePct is not null).WithMessage("Procentul deductibil este între 0 și 100%.");
+            l.RuleFor(x => x.NonStockAssetKind).InclusiveBetween((byte)0, (byte)2).When(x => x.NonStockAssetKind is not null)
+                .WithMessage("Linia este obișnuită (0), imobilizare (1) sau investiție în curs (2).");
         });
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
     }
@@ -369,4 +375,7 @@ public static class InvoiceErrorCodes
     public const string ApproverInvalid = "PURCH_INVOICE_APPROVER_INVALID";
     public const string AdvanceExceeded = "PURCH_INVOICE_ADVANCE_EXCEEDED";
     public const string ReversalHasPayments = "PURCH_INVOICE_REVERSAL_HAS_PAYMENTS";
+
+    /// <summary>Linia nu mai este o linie de imobilizare de preluat a unei facturi validate (53450, M2.4).</summary>
+    public const string AssetLineNotPending = "PURCH_INVOICE_ASSET_LINE_NOT_PENDING";
 }

@@ -39,10 +39,11 @@ BEGIN
     ON 1 = 0
     WHEN NOT MATCHED THEN
         INSERT (InvoiceId, LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, DiscountPct, NetAmount, NetAmountRon, VatRateId, VatOperationType,
-            DeductiblePct, VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId, AdvanceInvoiceId, Notes)
+            DeductiblePct, VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId, AdvanceInvoiceId, Notes,
+            NonStockAssetKind)
         VALUES (@ReversalId, l.LineNumber, l.LineKind, l.ItemVariantId, l.UomId, l.UomFactor, -l.Qty, -l.QtyBase, l.UnitPrice, l.DiscountPct, -l.NetAmount, -l.NetAmountRon,
             l.VatRateId, l.VatOperationType, l.DeductiblePct, -l.VatAmount, -l.VatAmountRon, -l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType,
-            l.SourceDocumentId, l.SourceLineId, l.AdvanceInvoiceId, l.Notes)
+            l.SourceDocumentId, l.SourceLineId, l.AdvanceInvoiceId, l.Notes, l.NonStockAssetKind)
     OUTPUT l.Id, inserted.Id INTO @LineMap (SourceLineId, NewLineId);
 
     INSERT INTO purch.SupplierInvoiceVat (InvoiceId, VatRateId, VatOperationType, BaseAmount, VatCalculated, VatDocument, VatAmount)

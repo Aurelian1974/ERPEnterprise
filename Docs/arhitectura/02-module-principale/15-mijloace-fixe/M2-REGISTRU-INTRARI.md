@@ -108,6 +108,8 @@ Acțiuni: **Generează fișe** (pe liniile bifate: o intrare `MFI-FF` / `MFI-NIR
 
 Vechimea: o linie de imobilizare mai veche de 30 de zile apare în „De rezolvat”, iar la închiderea lunii C3 verifică `ASSET_PENDING` (avertizare): soldul `231.PRL` trebuie să fie egal cu valoarea cozii.
 
+Precizări M2.4a: coada nu e o vedere `fa` peste tabelele `purch` (schemele rămân ale modulelor), ci contractul Achizițiilor `IAssetPurchaseLineReader` (liniile cu `NonStockAssetKind` 1 sau 2 ale facturilor validate) plus rămasul din legăturile Nucleului pe `ASSET_IN` / `CIP_IN`; ciornele generate rezervă rămasul. „Generează fișe” cere pe fiecare linie bucățile (întregi) și grupa, opțional clasa, locul, responsabilul, seriile (câte una pe bucată) și regimurile; creează câte o ciornă `MFI-FF` pe factură, cu data facturii (sau cea dată), furnizorul și numărul facturii ca document sursă; valoarea bucății = partea ei din netul liniei, plus partea din TVA-ul nedeductibil. Ciorna generată nu se modifică: se anulează (eliberează linia) și se regenerează. „Nu e imobilizare” reîncadrează imediat linia de mijloc fix pe cheltuială (A5, precizările M2.4), cu motivul; linia de investiție în curs se tratează la M2.5. Datoria facturii rămâne pe `401`. `231` are analiticele livrate `231.INV` (investițiile, grupa `INC`) și `231.PRL`.
+
 ### 3.4 Intrarea de mijloc fix (`fa.AssetIntake`)
 
 **Antet**: `CompanyId`, `TransactionTypeId`, `Number` (serie `MFI`), `DocumentDate`, `AccountingDate`, `AcquisitionModeId`, `PartnerId` (furnizor, donator, asociat), `SourceDocumentRef` (factura, NIR-ul, investiția, contractul de leasing), `CurrencyCode` și `ExchangeRate` (informativ; valorile în lei), `CommissionImmediately` (generează și PIF-ul, M1 §3.11), `Status`, `Notes`.
@@ -255,6 +257,8 @@ public interface IAssetIntakeStatusQuery
     Task<decimal> GetConsumedQuantityAsync(long purchaseLineId, CancellationToken ct);
 }
 ```
+
+Precizare M2.4a: `IAssetIntakeStatusQuery` nu se introduce. A5 refuză stornarea facturii cu linii de imobilizare preluate prin regula 6 a Nucleului (`IDocumentLinkService.EnsureSourceFreeAsync`, `50046`), fără dependență de Mijloace fixe; coada citește liniile prin contractul Achizițiilor `IAssetPurchaseLineReader`.
 
 ## 7. Schema SQL `fa` (partea M2)
 

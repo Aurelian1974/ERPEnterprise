@@ -52,7 +52,7 @@ BEGIN
             ('MOB',   N'Mobilier și aparatură birotică',      1, '3.1.1',     '214',  '2814', '2914', 'LIN',     'LIN',     NULL, 0),
             ('SOFT',  N'Programe informatice și licențe',     2, NULL,        '208',  '2808', '2908', 'LIN',     'LIN',     36,   0),
             ('CONC',  N'Concesiuni, brevete, mărci',          2, NULL,        '205',  '2805', '2905', 'LIN',     'LIN',     NULL, 0),
-            ('INC',   N'Investiții în curs',                  4, NULL,        '231',  NULL,   NULL,   NULL,      NULL,      NULL, 0),
+            ('INC',   N'Investiții în curs',                  4, NULL,        '231.INV', NULL,   NULL,   NULL,      NULL,      NULL, 0),
             ('OB',    N'Obiecte de inventar în folosință',    5, NULL,        '303',  NULL,   NULL,   NULL,      NULL,      NULL, 0);
 
         DECLARE @Component tinyint = (SELECT ComponentDefault FROM fa.FixedAssetSettings WHERE CompanyId = @CompanyId);

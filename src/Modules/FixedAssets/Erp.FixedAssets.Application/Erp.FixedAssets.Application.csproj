@@ -10,6 +10,8 @@
     <ProjectReference Include="..\Erp.FixedAssets.Domain\Erp.FixedAssets.Domain.csproj" />
     <!-- Validarea conturilor grupelor (C1) si perioadele inchise (C3) prin contractele Finantelor. -->
     <ProjectReference Include="..\..\Finance\Erp.Finance.Contracts\Erp.Finance.Contracts.csproj" />
+    <!-- Liniile de imobilizare ale facturilor de furnizor (coada M2.4) prin contractele Achizitiilor. -->
+    <ProjectReference Include="..\..\Purchasing\Erp.Purchasing.Contracts\Erp.Purchasing.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

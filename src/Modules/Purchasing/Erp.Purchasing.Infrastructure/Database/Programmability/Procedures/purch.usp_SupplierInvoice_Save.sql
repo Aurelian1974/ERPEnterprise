@@ -63,15 +63,15 @@ BEGIN
         Qty decimal(19,6) NOT NULL, QtyBase decimal(19,6) NOT NULL, UnitPrice decimal(19,6) NOT NULL, DiscountPct decimal(9,4) NOT NULL, NetAmount decimal(19,4) NOT NULL,
         NetAmountRon decimal(19,4) NOT NULL, VatRateId int NOT NULL, VatOperationType varchar(10) NOT NULL, DeductiblePct decimal(5,2) NOT NULL, VatAmount decimal(19,4) NOT NULL,
         VatAmountRon decimal(19,4) NOT NULL, ReceiptVatAmountRon decimal(19,4) NOT NULL, CostCenterId int NULL, ProjectId int NULL, SourceDocumentType varchar(40) NULL,
-        SourceDocumentId bigint NULL, SourceLineId bigint NULL, Notes nvarchar(500) NULL, AdvanceInvoiceId bigint NULL);
+        SourceDocumentId bigint NULL, SourceLineId bigint NULL, Notes nvarchar(500) NULL, AdvanceInvoiceId bigint NULL, NonStockAssetKind tinyint NOT NULL);
     INSERT INTO #Lines
     SELECT LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, ISNULL(DiscountPct, 0), NetAmount, NetAmountRon, VatRateId, VatOperationType,
            ISNULL(DeductiblePct, 100), VatAmount, VatAmountRon, ISNULL(ReceiptVatAmountRon, 0), CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId,
-           NULLIF(LTRIM(RTRIM(Notes)), N''), AdvanceInvoiceId
+           NULLIF(LTRIM(RTRIM(Notes)), N''), AdvanceInvoiceId, ISNULL(NonStockAssetKind, 0)
     FROM OPENJSON(@Lines) WITH (LineNumber smallint, LineKind tinyint, ItemVariantId int, UomId int, UomFactor decimal(19,6), Qty decimal(19,6), QtyBase decimal(19,6),
         UnitPrice decimal(19,6), DiscountPct decimal(9,4), NetAmount decimal(19,4), NetAmountRon decimal(19,4), VatRateId int, VatOperationType varchar(10),
         DeductiblePct decimal(5,2), VatAmount decimal(19,4), VatAmountRon decimal(19,4), ReceiptVatAmountRon decimal(19,4), CostCenterId int, ProjectId int,
-        SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Notes nvarchar(500), AdvanceInvoiceId bigint);
+        SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Notes nvarchar(500), AdvanceInvoiceId bigint, NonStockAssetKind tinyint);
 
     IF NOT EXISTS (SELECT 1 FROM #Lines)
         THROW 53016, N'Factura are cel puțin o linie.', 1;
@@ -80,6 +80,11 @@ BEGIN
     IF EXISTS (SELECT 1 FROM #Lines WHERE LineKind NOT BETWEEN 1 AND 6 OR UomFactor <= 0 OR UnitPrice < 0 OR DiscountPct NOT BETWEEN 0 AND 100
                OR DeductiblePct NOT BETWEEN 0 AND 100 OR (Qty = 0 AND NetAmount = 0))
         THROW 53016, N'O linie a facturii are felul, prețul, reducerea sau procentul deductibil în afara limitelor.', 1;
+    -- Linia de imobilizare (M2.4): doar pe liniile de serviciu/cheltuială ale unei facturi (nu pe avans sau pe nota de credit).
+    IF EXISTS (SELECT 1 FROM #Lines WHERE NonStockAssetKind NOT IN (0, 1, 2) OR (NonStockAssetKind > 0 AND (LineKind <> 2 OR @DocKind <> 1)))
+        THROW 53016, N'Doar o linie de serviciu sau cheltuială a unei facturi poate fi imobilizare sau investiție în curs.', 1;
+    IF EXISTS (SELECT 1 FROM #Lines WHERE NonStockAssetKind = 2 AND ProjectId IS NULL) AND @ProjectId IS NULL
+        THROW 53016, N'Linia de investiție în curs cere proiectul investiției (pe linie sau pe factură).', 1;
     IF EXISTS (SELECT 1 FROM #Lines AS l WHERE NOT EXISTS (SELECT 1 FROM core.VatRate AS r WHERE r.Id = l.VatRateId))
         THROW 53015, N'O linie are o cotă de TVA inexistentă.', 1;
     IF EXISTS (SELECT 1 FROM #Lines AS l WHERE l.AdvanceInvoiceId IS NOT NULL
@@ -140,9 +145,9 @@ BEGIN
 
     INSERT INTO purch.SupplierInvoiceLine (InvoiceId, LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, DiscountPct, NetAmount, NetAmountRon,
         VatRateId, VatOperationType, DeductiblePct, VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId, Notes,
-        AdvanceInvoiceId)
+        AdvanceInvoiceId, NonStockAssetKind)
     SELECT @Id, LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, DiscountPct, NetAmount, NetAmountRon, VatRateId, VatOperationType, DeductiblePct,
-           VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId, Notes, AdvanceInvoiceId
+           VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId, Notes, AdvanceInvoiceId, NonStockAssetKind
     FROM #Lines;
 
     INSERT INTO purch.SupplierInvoiceVat (InvoiceId, VatRateId, VatOperationType, BaseAmount, VatCalculated, VatDocument, VatAmount)
