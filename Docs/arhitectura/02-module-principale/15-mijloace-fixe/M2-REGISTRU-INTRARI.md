@@ -368,6 +368,8 @@ Precizări M2.7b (09.12.2026): ecranele documentelor sunt „Intrări” (`/mijl
 
 Precizări M2.7c (09.12.2026): ecranul „Preluare inițială” (`/mijloace-fixe/preluare-initiala`, m2-07) cere data de deschidere ca prima lună gestionată în ERP (data = ultima zi a lunii dinainte). Rândurile vin din fișierul Excel sau se introduc în ecran, cu aceleași 25 de coloane ca șablonul; preluarea manuală trimite rândurile în `POST /opening-assets/import` (`rows`, valorile în ordinea coloanelor, fără fișier) și trece prin aceleași verificări. „Verifică” nu importă nimic; „Importă” creează ciornele MFI-INI și arată rândurile respinse, cu fișierul lor. Concordanța `OPENING_ASSETS` se vede pe cont și pe grupă, iar ciornele se validează din ecranul „Intrări”. Acceptarea unei diferențe cu motiv (din machetă) nu este implementată în acest pas; diferența rămâne vizibilă în verificare.
 
+Precizări M2.7d (09.12.2026): pe ciorna unei intrări (manuală sau generată), regimurile salvate ale fiecărei fișe se modifică în ecran: profilul (cele active permise pe regim; serverul verifică și profilurile permise de grupă), durata în luni și motivul duratei în afara intervalului clasei (motivele de tipul 5, cu dreptul `FixedAssets.UsefulLife.OutOfRange`). Amortizarea anterioară și valoarea reziduală ale regimului rămân cele salvate. O linie nouă sau cu grupa schimbată primește la salvare regimurile propuse de grupă, apoi se poate modifica. În intrarea manuală, o linie poate fi componenta unei linii principale anterioare, de o singură bucată (regula serverului); componenta are o bucată.
+
 ## 12. Criterii de acceptare și teste cheie
 
 | # | Criteriu | Test |

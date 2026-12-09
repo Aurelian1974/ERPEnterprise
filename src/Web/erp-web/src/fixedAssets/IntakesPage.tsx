@@ -11,6 +11,7 @@ import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
+import { bookDraftsOf, bookErrors, bookInputs, BooksEditor, type BookDraft } from './BookParts';
 import {
   AssetLineFields, emptyLine, lineDraftOf, lineErrors, lineFields, money, ReversePanel, useDocumentOptions, type AssetLineDraft, type DocumentOptions,
 } from './DocumentParts';
@@ -198,7 +199,28 @@ interface ManualLine {
   readonly line: AssetLineDraft;
   readonly value: string;
   readonly pieces: string;
+  /** Numarul (de la 1) liniei principale, pentru o componentă; gol = fisa principala. */
+  readonly parent?: string;
+  /** Regimurile salvate si grupa din care vin; lipsind sau cu grupa schimbata, serverul le propune din grupa. */
+  readonly books?: readonly BookDraft[] | null;
+  readonly booksGroupId?: number | null;
 }
+
+/** Elimina linia si renumeroteaza componentele: cele ale liniei eliminate devin fise principale, cele de dupa coboara cu una. */
+export function removeManualLine(lines: readonly ManualLine[], index: number): ManualLine[] {
+  const removed = index + 1;
+  return lines.filter((_, i) => i !== index).map((l) => {
+    const parent = Number(l.parent ?? '');
+    if (l.parent === undefined || l.parent === '' || parent < removed) {
+      return l;
+    }
+    return { ...l, parent: parent === removed ? '' : String(parent - 1) };
+  });
+}
+
+/** Regimurile liniei pentru server: cele editate daca grupa e tot cea din care vin, altfel null (propuse din grupa). */
+export const manualBooks = (l: ManualLine) =>
+  l.books != null && l.books.length > 0 && l.booksGroupId === l.line.assetGroupId ? bookInputs(l.books) : null;
 
 const valueText = (value: number) => value.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 
@@ -218,6 +240,16 @@ export function manualErrors(lines: readonly ManualLine[], options: DocumentOpti
     }
     if (!/^\d+$/.test(l.pieces.trim()) || Number(l.pieces) < 1 || Number(l.pieces) > 999) {
       errors[`lines.${i}.pieces`] = 'fa.intake.piecesInvalid';
+    }
+    if (l.parent !== undefined && l.parent !== '') {
+      const parent = Number(l.parent);
+      const main = lines[parent - 1];
+      if (!Number.isInteger(parent) || parent < 1 || parent > i || main === undefined || (main.parent ?? '') !== '' || main.pieces.trim() !== '1') {
+        errors[`lines.${i}.parent`] = 'fa.intake.parentInvalid';
+      }
+    }
+    if (l.books != null && l.booksGroupId === l.line.assetGroupId && Object.keys(bookErrors(l.books)).length > 0) {
+      errors[`lines.${i}.books`] = 'fa.intake.lifeInvalid';
     }
   });
   return errors;
@@ -242,7 +274,10 @@ function ManualIntakeForm({ options, intake, transactionId, canSave, onSaved }: 
     commission: intake?.commissionImmediately ?? false,
     lines: intake === undefined
       ? [{ line: emptyLine(), value: '', pieces: '1' }]
-      : intake.lines.map((l) => ({ line: lineDraftOf({ ...l, classificationCode: codeOf(l.classificationId) }), value: valueText(l.intakeValue), pieces: '1' })),
+      : intake.lines.map((l): ManualLine => ({
+        line: lineDraftOf({ ...l, classificationCode: codeOf(l.classificationId) }), value: valueText(l.intakeValue), pieces: '1',
+        parent: l.parentLineNumber == null ? '' : String(l.parentLineNumber), books: bookDraftsOf(l.books), booksGroupId: l.assetGroupId,
+      })),
   }), [intake]); // eslint-disable-line react-hooks/exhaustive-deps -- formularul porneste o data pe versiunea documentului
   const [draft, setDraft] = useState(baseline);
   const [error, setError] = useState<string | undefined>();
@@ -269,7 +304,8 @@ function ManualIntakeForm({ options, intake, transactionId, canSave, onSaved }: 
         notes: draft.notes.trim() === '' ? null : draft.notes.trim(), rowVersion: intake?.rowVersion ?? null,
         lines: draft.lines.map((l) => ({
           ...lineFields(l.line, options.classifications), intakeValue: parseAmount(l.value) ?? 0, pieces: Number(l.pieces), nonDeductibleVat: 0, additionalCost: 0,
-          itemId: null, itemVariantId: null, departmentId: null, parentLineNumber: null, supplierPartnerId: null, books: null,
+          itemId: null, itemVariantId: null, departmentId: null, parentLineNumber: l.parent === undefined || l.parent === '' ? null : Number(l.parent),
+          supplierPartnerId: null, books: manualBooks(l),
         })),
       });
       await queryClient.invalidateQueries({ queryKey: faDocumentKeys.intakes });
@@ -320,9 +356,23 @@ function ManualIntakeForm({ options, intake, transactionId, canSave, onSaved }: 
                   onChange={(e) => setLine(i, { pieces: e.target.value })} />
                 {fieldError(`lines.${i}.pieces`)}
               </label>
+              <label className="stacked">{t('fa.intake.parent')}
+                <select className="cell-input" value={l.parent ?? ''} aria-invalid={errors[`lines.${i}.parent`] !== undefined}
+                  onChange={(e) => setLine(i, { parent: e.target.value })}>
+                  <option value="">{t('fa.intake.mainAsset')}</option>
+                  {draft.lines.slice(0, i).map((m, j) => ((m.parent ?? '') === '' && m.pieces.trim() === '1'
+                    ? <option key={j} value={String(j + 1)}>{t('fa.intake.componentOf', { number: j + 1, name: m.line.name })}</option>
+                    : null))}
+                </select>
+                {fieldError(`lines.${i}.parent`)}
+              </label>
             </>} />
+          {l.books != null && l.books.length > 0 && l.booksGroupId === l.line.assetGroupId ? (
+            <BooksEditor drafts={l.books} profiles={options.profiles} reasons={options.reasons} disabled={!canSave}
+              label={t('fa.intake.booksOf', { number: i + 1 })} onChange={(books) => setLine(i, { books })} />
+          ) : <p className="muted small">{t('fa.intake.booksAfterSave')}</p>}
           {draft.lines.length > 1 && (
-            <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}>{t('fa.intake.removeLine')}</button>
+            <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, lines: removeManualLine(draft.lines, i) })}>{t('fa.intake.removeLine')}</button>
           )}
         </fieldset>
       ))}
@@ -354,11 +404,14 @@ function GeneratedIntakeForm({ options, intake, canSave }: { readonly options: D
     commission: intake.commissionImmediately,
     notes: intake.notes ?? '',
     lines: intake.lines.map((l) => lineDraftOf({ ...l, classificationCode: codeOf(l.classificationId) })),
+    books: intake.lines.map((l) => bookDraftsOf(l.books)),
   }), [intake]); // eslint-disable-line react-hooks/exhaustive-deps -- formularul porneste o data pe versiunea documentului
   const [draft, setDraft] = useState(baseline);
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
-  const invalid = draft.lines.some((l) => Object.keys(lineErrors(l, options.classifications)).length > 0);
+  const sameGroup = (i: number) => intake.lines[i]?.assetGroupId === draft.lines[i]?.assetGroupId;
+  const invalid = draft.lines.some((l, i) => Object.keys(lineErrors(l, options.classifications)).length > 0
+    || (sameGroup(i) && Object.keys(bookErrors(draft.books[i] ?? [])).length > 0));
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   useUnsavedChanges(dirty && canSave);
 
@@ -373,9 +426,10 @@ function GeneratedIntakeForm({ options, intake, canSave }: { readonly options: D
         lines: draft.lines.map((l, i) => {
           const before = original[i];
           const fields = lineFields(l, options.classifications);
-          // Grupa schimbata: regimurile propuse din nou de grupa noua; altfel cele existente.
+          // Grupa schimbata: regimurile propuse din nou de grupa noua; altfel cele din formular (profilul, durata, motivul).
+          const books = draft.books[i];
           return { ...fields, lineNumber: before?.lineNumber ?? i + 1, departmentId: before?.departmentId ?? null,
-            books: before !== undefined && before.assetGroupId === fields.assetGroupId ? before.books ?? null : null };
+            books: before !== undefined && before.assetGroupId === fields.assetGroupId && books !== undefined && books.length > 0 ? bookInputs(books) : null };
         }),
       });
       await queryClient.invalidateQueries({ queryKey: faDocumentKeys.intakes });
@@ -411,6 +465,11 @@ function GeneratedIntakeForm({ options, intake, canSave }: { readonly options: D
             <legend>{t('fa.intake.lineValue', { number: source?.lineNumber ?? i + 1, value: money(source?.intakeValue) })}</legend>
             <AssetLineFields draft={l} options={options} disabled={!canSave} idPrefix={`fa-gen-${i}`}
               onChange={(line) => setDraft({ ...draft, lines: draft.lines.map((x, j) => (j === i ? line : x)) })} />
+            {sameGroup(i) && (draft.books[i]?.length ?? 0) > 0 ? (
+              <BooksEditor drafts={draft.books[i] ?? []} profiles={options.profiles} reasons={options.reasons} disabled={!canSave}
+                label={t('fa.intake.booksOf', { number: source?.lineNumber ?? i + 1 })}
+                onChange={(books) => setDraft({ ...draft, books: draft.books.map((x, j) => (j === i ? books : x)) })} />
+            ) : <p className="muted small">{t('fa.intake.booksAfterSave')}</p>}
           </fieldset>
         );
       })}

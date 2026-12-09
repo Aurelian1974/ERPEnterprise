@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { bookDraftsOf, bookErrors, bookInputs, lifeReasonsOf, profilesFor } from './BookParts';
 import { commissioningErrors } from './CommissioningsPage';
 import { emptyLine, lineErrors, lineFields, type DocumentOptions } from './DocumentParts';
 import { detailsOf, wholePieces, type Intake, type PendingLine } from './documentsApi';
-import { manualErrors } from './IntakesPage';
+import { manualBooks, manualErrors, removeManualLine } from './IntakesPage';
 import { OPENING_COLUMNS, openingDateOf, typedRows } from './OpeningAssetsPage';
 import { picksByTransaction, transactionFor } from './PendingIntakesPage';
 import type { ClassificationNode } from './fixedAssetsApi';
@@ -22,6 +23,8 @@ const options: DocumentOptions = {
   },
   groups: [],
   classifications: classes,
+  profiles: [],
+  reasons: [],
 };
 
 const pending = (over: Partial<PendingLine>): PendingLine => ({
@@ -99,5 +102,54 @@ describe('Mijloace fixe › preluarea inițială (m2-07)', () => {
     expect(typed).toHaveLength(1);
     expect(typed[0]).toHaveLength(25);
     expect(typed[0]?.slice(0, 3)).toEqual(['MF 1', 'Strung', '']);
+  });
+});
+
+describe('Mijloace fixe › regimurile și componentele intrării (M2.7d)', () => {
+  const books = bookDraftsOf([
+    { bookCode: 'BOOK', depreciationProfileId: 1, usefulLifeMonths: 120, lifeReasonId: null, priorDepreciationMonths: 0, priorAccumulatedDepreciation: 0, salvageValue: 0,
+      unitsTotal: null, depreciationStart: null, openingImpairment: 0, openingRevaluationReserve: 0 },
+    { bookCode: 'TAX', depreciationProfileId: 2, usefulLifeMonths: 120, lifeReasonId: null, priorDepreciationMonths: 3, priorAccumulatedDepreciation: 250, salvageValue: 0,
+      unitsTotal: null, depreciationStart: null, openingImpairment: 0, openingRevaluationReserve: 0 },
+  ]);
+
+  it('trimite profilul, durata și motivul editate și păstrează amortizarea anterioară', () => {
+    const edited = books.map((b) => (b.bookCode === 'TAX' ? { ...b, life: '108', reasonId: 9 } : b));
+    expect(bookInputs(edited)[1]).toMatchObject({ bookCode: 'TAX', depreciationProfileId: 2, usefulLifeMonths: 108, lifeReasonId: 9, priorDepreciationMonths: 3,
+      priorAccumulatedDepreciation: 250 });
+    expect(bookErrors(edited)).toEqual({});
+    expect(bookErrors(edited.map((b, i) => ({ ...b, life: i === 0 ? '0' : '12,5' })))).toEqual({ BOOK: 'fa.intake.lifeInvalid', TAX: 'fa.intake.lifeInvalid' });
+  });
+
+  it('alege profilurile permise pe regim și motivele de durată active', () => {
+    const profile = (id: number, allowedBooks: number, isActive = true) => ({ id, code: `P${id}`, name: 'Profil', method: 1, degressiveCoefficients: null,
+      acceleratedFirstYearPct: null, switchToLinear: false, startConvention: 1, stopConvention: 1, roundingMode: 1, unitsBasis: null, allowedBooks,
+      defaultLifeMonths: null, isSystem: true, isActive, rowVersion: null });
+    expect(profilesFor('TAX', [profile(1, 1), profile(2, 3), profile(3, 2, false)], 1).map((p) => p.id)).toEqual([1, 2]);
+    const reason = (id: number, reasonKind: number, isActive = true) => ({ id, kind: 'REASON', code: `R${id}`, name: 'Motiv', reasonKind, intakeBehavior: null,
+      flag: false, isSystem: false, isActive, rowVersion: null });
+    expect(lifeReasonsOf([reason(1, 5), reason(2, 4), reason(3, 5, false)]).map((r) => r.id)).toEqual([1]);
+  });
+
+  it('componenta se leagă de o linie anterioară principală; eliminarea liniei renumerotează componentele', () => {
+    const line = { ...emptyLine(2), name: 'Strung' };
+    const lines = [{ line, value: '100', pieces: '1' }, { line, value: '100', pieces: '1', parent: '1' }, { line, value: '100', pieces: '1', parent: '2' },
+      { line, value: '100', pieces: '1', parent: '4' }];
+    const errors = manualErrors(lines, options);
+    expect(errors['lines.1.parent']).toBeUndefined();
+    expect(errors['lines.2.parent']).toBe('fa.intake.parentInvalid');
+    expect(errors['lines.3.parent']).toBe('fa.intake.parentInvalid');
+    expect(manualErrors([{ line, value: '100', pieces: '2' }, { line, value: '100', pieces: '1', parent: '1' }], options)['lines.1.parent'])
+      .toBe('fa.intake.parentInvalid');
+    const shifted = removeManualLine([{ line, value: '1', pieces: '1' }, { line, value: '1', pieces: '1' }, { line, value: '1', pieces: '1', parent: '1' },
+      { line, value: '1', pieces: '1', parent: '2' }], 0);
+    expect(shifted.map((l) => l.parent ?? '')).toEqual(['', '', '1']);
+  });
+
+  it('regimurile editate pleacă doar dacă grupa e cea din care vin', () => {
+    const line = { ...emptyLine(2), name: 'Strung' };
+    expect(manualBooks({ line, value: '1', pieces: '1', books, booksGroupId: 2 })).toHaveLength(2);
+    expect(manualBooks({ line, value: '1', pieces: '1', books, booksGroupId: 3 })).toBeNull();
+    expect(manualBooks({ line, value: '1', pieces: '1' })).toBeNull();
   });
 });

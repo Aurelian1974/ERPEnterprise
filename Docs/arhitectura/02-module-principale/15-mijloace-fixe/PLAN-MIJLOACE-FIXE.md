@@ -36,9 +36,10 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 | M2.7a | Registrul: lista fișelor (m2-01) și fișa cu tab-urile (m2-02), câmpurile descriptive editabile | M2-A9, M2-A10 | ✓ Făcut (09.12.2026) |
 | M2.7b | Ecranele m2-03…m2-06 (coada, intrarea, investiția în curs, PIF-ul), completarea pe loc a ciornei generate, filtrele după locație și responsabil în listă | M2-A10 | ✓ Făcut (09.12.2026) |
 | M2.7c | Ecranul m2-07: preluarea inițială din Excel sau introdusă manual, verificarea rândurilor, importul, concordanța `OPENING_ASSETS` | M2-A7 | ✓ Făcut (09.12.2026) |
-| M2.7d | Editarea regimurilor (profil, durată, motiv) și a componentelor pe liniile intrării manuale; fișa m1-07 | — | De făcut |
-| M2.7e | Rapoartele părții (fișe fără PIF, garanții care expiră, intrări în perioadă) | — | De făcut |
-| M2.7f | Etichetele (QR/cod de bare, PDF, jurnalul retipăririi), verificarea vizuală în browser a ecranelor M2 | — | De făcut |
+| M2.7d | Editarea regimurilor (profil, durată, motiv) pe liniile ciornei și componentele în intrarea manuală | M2-A10 | ✓ Făcut (09.12.2026) |
+| M2.7e | Fișa m1-07: tab-ul „Date tehnice” (proprietățile configurabile ale Nucleului pe fișă, `EntityType = Asset`) | — | De făcut |
+| M2.7f | Rapoartele părții (fișe fără PIF, garanții care expiră, intrări în perioadă) | — | De făcut |
+| M2.7g | Etichetele (QR/cod de bare, PDF, jurnalul retipăririi), verificarea vizuală în browser a ecranelor M2 | — | De făcut |
 | M3 | Planul pe regimuri, `AML`, citirile, contabil vs fiscal, proiecția, `IDepreciationStatusQuery` | M3-A* | De detaliat |
 | M4 | Bonul de mișcare, modificările de valoare, conservarea, compunerea și descompunerea | M4-A* | De detaliat |
 | M5 | Ieșirile, factura `FV-MF` cu `IAssetDisposalPort` | M5-A* | De detaliat |
@@ -77,12 +78,14 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 
 **M2.7c (09.12.2026).** Pasul rămas din M2.7 s-a împărțit în M2.7c (preluarea inițială), M2.7d (regimurile și componentele în intrare, fișa m1-07), M2.7e (rapoartele) și M2.7f (etichetele, verificarea vizuală). Ecranul „Preluare inițială” (`/mijloace-fixe/preluare-initiala`, m2-07, secțiunea „Documente”, dreptul `FixedAssets.Opening.Import`): prima lună gestionată în ERP dă data de deschidere, șablonul Excel, fișierul sau rândurile introduse în ecran (cele 25 de coloane ale șablonului), verificarea (`Confirm = false`) cu erorile pe rând și fișierul rândurilor respinse, importul în ciorne MFI-INI cu legăturile spre ele și concordanța `OPENING_ASSETS` pe cont și grupă; ciornele se validează din „Intrări”. Backend: `ImportOpeningAssets` primește opțional `Rows` (valorile în ordinea coloanelor) în locul fișierului, cu aceleași reguli. Precizări în M2 11. Teste: SQL în Docker Mijloace fixe 49/49 (rândurile introduse: rândul gol ignorat, numerotarea, eroarea pe rând); Vitest 536/536 (data de deschidere, rândurile manuale, meniul), lint și tipurile fără erori. Verificarea vizuală în browser nu s-a făcut.
 
-## 5. Rămase de făcut (actualizat la 09.12.2026, după M2.7c)
+**M2.7d (09.12.2026).** Fișa m1-07 s-a mutat în M2.7e: datele tehnice cer în Nucleu tipul de entitate `Asset` pentru proprietățile configurabile (constrângerea `CK_PropertyDefinition_EntityType` și ecranul de definire); rapoartele și etichetele devin M2.7f și M2.7g. Interfața: pe ciorna intrării manuale și pe ciorna generată, regimurile salvate ale fiecărei fișe (profilul permis pe regim, durata în luni, motivul duratei în afara intervalului clasei, din motivele de tipul 5) se modifică în tabelul regimurilor; linia nouă sau cu grupa schimbată primește regimurile propuse de grupă la salvare. Intrarea manuală leagă o linie de o linie principală anterioară, de o singură bucată (componenta); eliminarea unei linii renumerotează componentele. Backend neschimbat (comenzile primeau deja regimurile și `ParentLineNumber`). Precizări în M2 11. Teste: SQL în Docker Mijloace fixe 50/50 (ciorna manuală cu componentă și o linie de 2 bucăți, resalvată ca din ecran cu durata fiscală modificată: componenta și celelalte regimuri rămân); Vitest 540/540 (regimurile trimise, profilurile și motivele de ales, legarea și renumerotarea componentelor), lint și tipurile fără erori; compilarea Release fără avertismente. Verificarea vizuală în browser nu s-a făcut.
+
+## 5. Rămase de făcut (actualizat la 09.12.2026, după M2.7d)
 
 Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în care intră fiecare punct e în paranteză.
 
 - **M2.5b.** Bonul de consum în investiție `INC-BC`: sursa de legături a Stocurilor, contarea „`231.INV` = `3xx`”, propunerea din `BonConsumValidat`; dobânda capitalizabilă.
-- **M2.7d–M2.7f.** Editarea regimurilor (profil, durată, motiv) pe liniile intrării și componentele în formularul intrării manuale, fișa m1-07 (M2.7d); rapoartele părții (M2.7e); etichetele și verificarea vizuală în browser a ecranelor M2 (M2.7f). Editarea formatelor de etichetă și a seriilor numerelor de inventar rămâne pentru M7.
+- **M2.7e–M2.7g.** Fișa m1-07 cu datele tehnice (M2.7e); rapoartele părții (M2.7f); etichetele și verificarea vizuală în browser a ecranelor M2 (M2.7g). Editarea formatelor de etichetă și a seriilor numerelor de inventar rămâne pentru M7.
 - **M1, rămase.** Permisiunile documentelor și legarea lor de rolurile Contabil șef, Director economic, Membru comisie (la părțile care le folosesc); accelerat fiscal pentru brevete și programe pe grupele necorporale (lipsește un marcaj pe grupă); verificarea vizuală în browser și E2E pentru ecranele M1 (nefăcute).
 - **Preluarea inițială, rămase.** Setarea care face verificarea `OPENING_ASSETS` blocantă (`65105`, M2 7) nu există în M1; preluarea obiectelor de inventar în folosință (`OBF-INI`) vine cu M6.
 - **M4.** Dezactivarea regimului IFRS cu documente (`65009`) și cererea planului alternativ IFRS (C1) la activare.

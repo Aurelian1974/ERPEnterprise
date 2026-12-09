@@ -2,7 +2,10 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { DateInput } from '../components/DateInput';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
-import { useAssetGroups, useClassifications, type AssetGroupListItem, type ClassificationNode } from './fixedAssetsApi';
+import {
+  useAssetGroups, useClassifications, useDepreciationProfiles, useFixedAssetNomenclatures, type AssetGroupListItem, type ClassificationNode, type DepreciationProfile,
+  type NomenclatureItem,
+} from './fixedAssetsApi';
 import { useDocumentLookups, type DocumentLookups } from './documentsApi';
 
 // Partile comune ale ecranelor de documente M2 (pasul M2.7b): campurile unei fise (denumire, grupa, clasa, loc, responsabil, centru de cost, serie, an,
@@ -12,6 +15,9 @@ export interface DocumentOptions {
   readonly lookups: DocumentLookups;
   readonly groups: readonly AssetGroupListItem[];
   readonly classifications: readonly ClassificationNode[];
+  /** Profilurile de amortizare si nomenclatoarele modulului (motivele duratei), pentru regimurile liniilor (M2.7d). */
+  readonly profiles: readonly DepreciationProfile[];
+  readonly reasons: readonly NomenclatureItem[];
 }
 
 /** Nomenclatoarele unui ecran de document; undefined pana se incarca toate. */
@@ -19,16 +25,22 @@ export function useDocumentOptions(): { data: DocumentOptions | undefined; isErr
   const lookups = useDocumentLookups();
   const groups = useAssetGroups();
   const classifications = useClassifications();
-  const data = useMemo(() => (lookups.data === undefined || groups.data === undefined || classifications.data === undefined
+  const profiles = useDepreciationProfiles();
+  const nomenclatures = useFixedAssetNomenclatures();
+  const data = useMemo(() => (lookups.data === undefined || groups.data === undefined || classifications.data === undefined || profiles.data === undefined
+    || nomenclatures.data === undefined
     ? undefined
-    : { lookups: lookups.data, groups: groups.data, classifications: classifications.data }), [lookups.data, groups.data, classifications.data]);
+    : { lookups: lookups.data, groups: groups.data, classifications: classifications.data, profiles: profiles.data, reasons: nomenclatures.data.items }),
+  [lookups.data, groups.data, classifications.data, profiles.data, nomenclatures.data]);
   return {
     data,
-    isError: lookups.isError || groups.isError || classifications.isError,
+    isError: lookups.isError || groups.isError || classifications.isError || profiles.isError || nomenclatures.isError,
     refetch: () => {
       void lookups.refetch();
       void groups.refetch();
       void classifications.refetch();
+      void profiles.refetch();
+      void nomenclatures.refetch();
     },
   };
 }

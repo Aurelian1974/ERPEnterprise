@@ -231,4 +231,31 @@ public sealed class IntakeIntegrationTests(FixedAssetsDatabase database) : Fixed
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fa.Asset WHERE Id IN @Ids", new { Ids = assets.ToArray() }));
         Assert.Equal((byte)4, (await Send(new GetAssetIntake(saved.Id))).Status);
     }
+
+    [Fact]
+    public async Task A_manual_draft_is_resaved_with_edited_books_and_its_component_like_the_screen()
+    {
+        AllowIntakes();
+        // Ecranul (M2.7d): linia principala (o bucata), componenta ei si o linie de 2 bucati, desfacuta in doua fise.
+        var draft = await Draft("MFI-PRD", 9_000m);
+        var component = draft.Lines[0] with { Name = "Pompă de rezervă", IntakeValue = 1_000m, ParentLineNumber = 1 };
+        var saved = await Send(draft with { Lines = [draft.Lines[0], component, draft.Lines[0] with { Name = "Banc de lucru", Pieces = 2 }] });
+        var intake = await Send(new GetAssetIntake(saved.Id));
+        Assert.Equal(4, intake.Lines.Count);
+        Assert.Equal((short)1, intake.Lines.Single(l => l.Name == "Pompă de rezervă").ParentLineNumber);
+
+        // Resalvarea trimite fisele cate una, cu componenta pe numarul liniei salvate si regimurile editate (durata fiscala in intervalul clasei).
+        var lines = intake.Lines.Select(l => new AssetIntakeLineInput(l.Name, l.AssetGroupId, l.ClassificationId, l.IntakeValue, 1, l.NonDeductibleVat,
+            l.AdditionalCost, l.ItemId, l.ItemVariantId, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.SerialNumber, l.ManufactureYear,
+            l.WarrantyUntil, l.ParentLineNumber, l.SupplierPartnerId, l.Notes,
+            [.. l.Books.Select(b => new AssetIntakeBookInput(b.BookCode, b.DepreciationProfileId, l.LineNumber == 1 && b.BookCode == "TAX" ? (short)108 : b.UsefulLifeMonths,
+                b.LifeReasonId, b.PriorDepreciationMonths, b.PriorAccumulatedDepreciation, b.SalvageValue, b.UnitsTotal))])).ToList();
+        var resaved = await Send(draft with { Id = saved.Id, RowVersion = saved.RowVersion, Lines = lines });
+        var after = await Send(new GetAssetIntake(resaved.Id));
+        Assert.Equal(4, after.Lines.Count);
+        Assert.Equal((short)108, after.Lines.Single(l => l.LineNumber == 1).Books.Single(b => b.BookCode == "TAX").UsefulLifeMonths);
+        Assert.Equal((short)1, after.Lines.Single(l => l.Name == "Pompă de rezervă").ParentLineNumber);
+        Assert.Equal(intake.Lines.Single(l => l.LineNumber == 3).Books.Single(b => b.BookCode == "TAX").UsefulLifeMonths,
+            after.Lines.Single(l => l.LineNumber == 3).Books.Single(b => b.BookCode == "TAX").UsefulLifeMonths);
+    }
 }
