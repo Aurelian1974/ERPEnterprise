@@ -38,7 +38,8 @@ Scripturile `.ps1` se ruleaza cu instrumentul PowerShell, din radacina depozitul
 
 - Runner-ul de teste este Microsoft.Testing.Platform (`global.json`): filtrele sunt `--filter-class`, `--filter-trait`, `--filter-not-trait`, nu `--filter "FullyQualifiedName~..."`.
 - Host: `https://localhost:7180`; Vite: `http://localhost:5173`; Seq: `http://localhost:5341`. `Erp.Host` in Debug tine singur baza de dezvoltare la zi. Un Host pornit blocheaza compilarea: opreste-l cu `./build/dev-stop-backend.ps1`.
-- `./build/test-sql.ps1 -Server valeria` si `./build/eod.ps1` (commit, push, kit si tag, `GIT-06`) schimba serverul real, respectiv GitHub: numai la cerere.
+- La terminarea fiecarui task, dupa verificari: commit, push pe `main` si `./build/eod.ps1 -Message "<rezumat>"` (instrumentul PowerShell; `-Message` e obligatoriu), **fara a intreba** (permisiunea din `AGENTS.md`, Lucru si verificare). Scriptul ruleaza testele unitare, construieste kitul si pune tag-ul (`GIT-06`).
+- `./build/test-sql.ps1 -Server valeria` si `eod.ps1 -SqlTests` folosesc serverul real: numai la cerere.
 - Mesajele de commit urmeaza `GIT-02`: in romana, `Modul: ce s-a facut`.
 
 ## Ce se incarca automat
