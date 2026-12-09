@@ -69,10 +69,11 @@ Import-Module (Join-Path $PSScriptRoot 'SqlTestSelection.psm1') -Force
 $projects = Get-ErpSqlTestProjects
 
 # Impartirea Setup pe clase, echilibrata dupa duratele masurate pe fiecare test (09.12.2026); ultima parte ia tot ce nu e in celelalte.
-# Primele trei parti sunt testele in care instalarea insasi e subiectul; restul claselor isi restaureaza baza din sablon.
+# Primele patru parti sunt testele in care instalarea insasi e subiectul; restul claselor isi restaureaza baza din sablon.
 $setupGroups = @(
     , @('Sql.UpgradeIntegrationTests', 'Sql.InstallResumeIntegrationTests', 'Sql.MigrationRunnerIntegrationTests')
     , @('DevDatabase.DevDatabaseSyncIntegrationTests')
+    , @('DevDatabase.DevDatabaseRebuildIntegrationTests')
     , @('Sql.ReleasedKitUpgradeIntegrationTests')
 ) | ForEach-Object { , @($_ | ForEach-Object { "Erp.Setup.Tests.$_" }) }
 

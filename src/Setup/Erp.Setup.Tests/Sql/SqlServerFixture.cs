@@ -14,7 +14,7 @@ public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
     private static readonly string[] Databases =
     [
         "ADMIN", "ADMIN2", "ADMINBAD", "ADMINLOG", "ADOPT", "APP", "BOOT", "CHECKS", "CI", "CREATE", "CS", "DATA", "DEVSYNC", "DEVSYNC_FAIL",
-        "DEVSYNC_OTHER", "DEVSYNC_SAMPLE", "DEVSYNC_WATCH", "DPKEYS", "DPKEYS2", "EMPTY", "FAIL", "FILES", "FLOW", "GUARD", "HANGFIRE", "HASDATA",
+        "DEVSYNC_OTHER", "DEVSYNC_REBUILD", "DEVSYNC_SAMPLE", "DEVSYNC_WATCH", "DPKEYS", "DPKEYS2", "EMPTY", "FAIL", "FILES", "FLOW", "GUARD", "HANGFIRE", "HASDATA",
         "INSTRESUME", "JOBFAIL", "JOBS", "JOBS2", "LIC", "LICAPP", "LICDATES", "MAINT", "NEW", "NOROLE", "NOSA", "OWNER", "REPAIR", "REPO",
         "RERUN", "RESUME", "SV_FAIL", "SV_FORMAT", "SV_INSTALL", "SV_UPGRADE", "SYSTEM", "THROW", "UPG", "UPGBAK", "UPGOK", "UPGOK_UPG", "UPGSAME",
         "UPGSNAP", "WRONGCOLL",

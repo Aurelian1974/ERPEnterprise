@@ -33,7 +33,7 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
     /// tipuri de documente din seed-urile modulelor (de exemplu Sales.Invoice), deci o copie doar cu Nucleul nu le poate incarca.
     /// Fara ele, depozitul are numai Nucleul si autentificarea si niciun fisier de date demonstrative.
     /// </summary>
-    private static string CopyRepository(bool allModules)
+    internal static string CopyRepository(bool allModules)
     {
         var source = TestPaths.RepositoryRoot();
         var target = Path.Combine(Path.GetTempPath(), "erp-devsync-repo-" + Guid.NewGuid().ToString("N"));
@@ -87,7 +87,7 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
     }
 
     [Fact]
-    public async Task Changes_are_applied_one_file_at_a_time_and_a_changed_applied_migration_rebuilds_the_database()
+    public async Task A_missing_database_is_created_and_changes_are_applied_one_file_at_a_time()
     {
         const string database = "ERP_IT_DEVSYNC";
         await sql.DropTestDatabaseAsync(database);
@@ -135,17 +135,6 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
         var orphan = await sync.SyncAsync(Ct);
         Assert.Contains(orphan.Warnings, w => w.Contains("DROP PROCEDURE IF EXISTS core.usp_DevProbe_Get", StringComparison.Ordinal));
         Assert.NotEqual(0, await Scalar<int>(database, "SELECT COUNT(*) FROM sys.objects WHERE object_id = OBJECT_ID(N'core.usp_DevProbe_Get');"));
-
-        // Migrarea deja aplicata se modifica: baza se reface, cu schema noua, administratorul si structura Carpatica.
-        Write(Path.Combine(Core, "Migrations", ProbeMigration),
-            "CREATE TABLE core.DevProbe (Id int NOT NULL CONSTRAINT PK_DevProbe PRIMARY KEY, Code nvarchar(20) NULL);\n");
-        var rebuilt = await sync.SyncAsync(Ct);
-        Assert.Equal((SyncAction.Rebuild, true), (rebuilt.Action, rebuilt.Succeeded));
-        Assert.Contains(ProbeMigration, rebuilt.Reason, StringComparison.Ordinal);
-        Assert.Equal(0, await Scalar<int>(database, "SELECT COUNT(*) FROM core.DevProbe;"));
-        Assert.NotNull(await Scalar<int?>(database, "SELECT COLUMNPROPERTY(OBJECT_ID(N'core.DevProbe'), N'Code', 'ColumnId');"));
-        Assert.Equal(1, await Scalar<int>(database, "SELECT COUNT(*) FROM ids.UserAccount WHERE NormalizedUserName = N'ADMINISTRATOR';"));
-        Assert.True(await Scalar<int>(database, "SELECT COUNT(*) FROM core.Company;") > 0);
     }
 
     [Fact]
