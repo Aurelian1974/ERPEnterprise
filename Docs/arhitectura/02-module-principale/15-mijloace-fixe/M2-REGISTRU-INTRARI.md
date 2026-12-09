@@ -289,6 +289,8 @@ Procedurile principale: `fa.usp_AssetIntake_Save`, `fa.usp_AssetIntake_Validate`
 | 65112 | `FA_INVENTORY_SERIES_MISSING` | 409 | Firma nu are o serie activă de numere de inventar (implicită sau a grupei); precizare M2.1 |
 | 65113 | `FA_PARENT_NOT_NUMBERED` | 409 | Componenta primește numărul părintelui, care nu are încă număr; precizare M2.1 |
 | 65114 | `FA_TRANSACTION_REQUIRED` | 409 | Alocarea sau rezervarea numărului în afara tranzacției documentului; precizare M2.1 |
+| 65115 | `FA_INTAKE_STATUS` | 409 | Intrarea nu este în starea cerută de acțiune (salvarea, validarea și anularea numai pe ciornă, stornarea numai pe intrarea validată); precizare M2.2 |
+| 65116 | `FA_INTAKE_INVALID` | 422 | Intrare incoerentă: componentă fără linia principală, data stornării înaintea documentului, grupă care nu primește mijloace fixe; precizare M2.2 |
 
 ## 8. Permisiuni și roluri
 

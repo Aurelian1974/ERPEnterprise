@@ -30,7 +30,15 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'CONTABIL_SEF',      N'FixedAssets.Configuration.View'),
         (N'DIRECTOR_ECONOMIC', N'FixedAssets.Configuration.View'),
         (N'SEF_ADMINISTRATIV', N'FixedAssets.Configuration.View'),
-        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Nomenclature.Manage')
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Nomenclature.Manage'),
+        (N'CONTABIL_SEF',      N'FixedAssets.Asset.View'),
+        (N'CONTABIL_SEF',      N'FixedAssets.Asset.ViewValues'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.Asset.View'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.Asset.ViewValues'),
+        (N'SEF_ADMINISTRATIV', N'FixedAssets.Asset.View'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Asset.View'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Asset.EditDescriptive'),
+        (N'RESP_LOC',          N'FixedAssets.Asset.View')
     ) AS v (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

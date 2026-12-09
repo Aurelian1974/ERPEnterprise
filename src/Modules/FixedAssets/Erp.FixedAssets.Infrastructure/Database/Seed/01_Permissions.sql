@@ -10,7 +10,13 @@ USING (VALUES
     (N'FixedAssets.Classification.Manage', N'Catalogul HG 2139/2004: rândurile proprii și denumirile'),
     (N'FixedAssets.Nomenclature.Manage',   N'Modurile de obținere, motivele, stările fizice și formatele de etichetă'),
     (N'FixedAssets.UsefulLife.OutOfRange', N'Durată contabilă în afara intervalului clasei din catalog'),
-    (N'FixedAssets.Book.Ifrs',             N'Documente și vederi pe regimul IFRS')
+    (N'FixedAssets.Book.Ifrs',             N'Documente și vederi pe regimul IFRS'),
+    (N'FixedAssets.Asset.View',            N'Fișele mijloacelor fixe, fără valori'),
+    (N'FixedAssets.Asset.ViewValues',      N'Valorile fișelor pe regimuri (de intrare, amortizată, rămasă)'),
+    (N'FixedAssets.Asset.EditDescriptive', N'Câmpurile descriptive ale fișei și datele tehnice'),
+    (N'FixedAssets.Intake.Create',         N'Intrările de mijloace fixe: ciorna'),
+    (N'FixedAssets.Intake.Validate',       N'Validarea intrărilor de mijloace fixe'),
+    (N'FixedAssets.Intake.Reverse',        N'Stornarea intrărilor de mijloace fixe')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

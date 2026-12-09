@@ -28,6 +28,18 @@ public static class AssetMovementTypes
     public const string Compose = "COMPOSE";
 }
 
+/// <summary>Ziua de lucru a firmei (Europe/Bucharest), pentru datele implicite ale documentelor.</summary>
+public static class BusinessDay
+{
+    public static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+
+    public static DateOnly Today(TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(time);
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+    }
+}
+
 /// <summary>Regulile registrului (02.15 M2 2), pure.</summary>
 public static class RegisterRules
 {

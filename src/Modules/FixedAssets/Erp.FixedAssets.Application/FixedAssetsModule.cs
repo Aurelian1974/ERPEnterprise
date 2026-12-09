@@ -15,6 +15,14 @@ public static class FixedAssetsPermissions
     public const string NomenclatureManage = "FixedAssets.Nomenclature.Manage";
     public const string UsefulLifeOutOfRange = "FixedAssets.UsefulLife.OutOfRange";
     public const string BookIfrs = "FixedAssets.Book.Ifrs";
+
+    // M2 Registrul si intrarile (M2 8).
+    public const string AssetView = "FixedAssets.Asset.View";
+    public const string AssetViewValues = "FixedAssets.Asset.ViewValues";
+    public const string AssetEditDescriptive = "FixedAssets.Asset.EditDescriptive";
+    public const string IntakeCreate = "FixedAssets.Intake.Create";
+    public const string IntakeValidate = "FixedAssets.Intake.Validate";
+    public const string IntakeReverse = "FixedAssets.Intake.Reverse";
 }
 
 public static class FixedAssetsApplication

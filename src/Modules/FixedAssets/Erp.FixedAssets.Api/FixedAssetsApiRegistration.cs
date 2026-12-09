@@ -1,4 +1,5 @@
 using Erp.FixedAssets.Application.Configuration;
+using Erp.FixedAssets.Application.Intakes;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -13,6 +14,7 @@ public static class FixedAssetsApiRegistration
     {
         var fa = endpoints.MapGroup("/api/fixed-assets").WithTags("FixedAssets");
         MapConfiguration(fa);
+        MapIntakes(fa);
         return endpoints;
     }
 
@@ -58,6 +60,26 @@ public static class FixedAssetsApiRegistration
             .Saves<SavedItem>();
         fa.MapPut("/nomenclatures/{id:int}", (int id, NomenclatureItemDto body, ISender sender, CancellationToken ct) =>
             sender.Send(new SaveFixedAssetNomenclature(body with { Id = id }), ct)).WithName("UpdateFixedAssetNomenclature").Saves<SavedItem>();
+    }
+
+    // Intrarile (M2 3.4; ecranul m2-04).
+    private static void MapIntakes(RouteGroupBuilder fa)
+    {
+        fa.MapGet("/intakes", (byte? status, DateOnly? dateFrom, DateOnly? dateTo, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetIntakes(status, dateFrom, dateTo), ct)).WithName("GetAssetIntakes").Produces<IReadOnlyList<AssetIntakeListItemDto>>()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/intakes/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetIntake(id), ct))
+            .WithName("GetAssetIntake").Produces<AssetIntakeDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/intakes", (SaveAssetIntake body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
+            .WithName("CreateAssetIntake").Saves<SavedIntake>();
+        fa.MapPut("/intakes/{id:long}", (long id, SaveAssetIntake body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateAssetIntake").Saves<SavedIntake>();
+        fa.MapPost("/intakes/{id:long}/validate", (long id, ValidateAssetIntake body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ValidateAssetIntake").Saves<SavedIntake>();
+        fa.MapPost("/intakes/{id:long}/reverse", (long id, ReverseAssetIntake body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetIntake").Saves<SavedIntake>();
+        fa.MapPost("/intakes/{id:long}/cancel", (long id, CancelAssetIntake body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelAssetIntake").Saves<SavedIntake>();
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder
