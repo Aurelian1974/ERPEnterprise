@@ -61,6 +61,7 @@ public sealed partial class PartnerIntegrationTests
 
     [Fact]
     [Trait("Criteriu", "02.01-A18")]
+    [Trait("Category", "Volume")]
     public async Task Ten_thousand_rows_with_five_percent_errors_import_only_valid_rows_and_reimport_creates_no_duplicates()
     {
         var prefix = "I" + Guid.NewGuid().ToString("N")[..6];

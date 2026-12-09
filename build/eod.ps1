@@ -16,7 +16,8 @@
        livrarea urmatoare e oprita si inlocuita de cea noua. Kitul de test ruleaza numai proiectele de teste atinse de ce s-a schimbat
        de la ultima integrare trecuta (build/SqlTestSelection.psm1: dupa referintele dintre proiecte; un script .sql adauga Setup;
        fisierele comune de build cer tot), deci nimic daca s-au schimbat numai Docs, *.md, interfata React, configurari sau build.
-       Toate proiectele: -AllSql (in fundal), -FullSql sau kitul pentru client.
+       Toate proiectele: -AllSql (in fundal), -FullSql sau kitul pentru client; numai atunci ruleaza si testele de volum
+       (Category=Volume: luna de 2 milioane de linii, importul a 10.000 de parteneri, importul a 50.000 de facturi).
     -WaitSql ruleaza integrarea inainte de commit (esecul opreste livrarea). -FullSql la fel, pe ambele servere: SQL Server 2022 si
     SQL Server 2025 CU11, copia serverului de dezvoltare (-Server dev). Un kit pentru client (cu cheile de semnare) activeaza singur
     -FullSql si refuza -SkipTests / -SkipDockerSql. -SqlTests: si pe serverul masinii (-Server valeria), inainte de commit.
@@ -135,15 +136,17 @@ if (-not $SkipTests) {
         Write-Host "Fara integrarea SQL din Docker: de la $($verified.Substring(0, 7)) nu s-a schimbat nimic din ce ating testele SQL ($($changedFiles.Count) fisiere: documentatie, interfata, configurari, build)." -ForegroundColor Yellow
     }
     else {
+        # Testele de volum (Category=Volume) ruleaza numai la integrarea completa ceruta: kitul clientului, -FullSql, -AllSql.
+        $sqlVolume = $FullSql -or $AllSql
         $what = if ($sqlProjects.Count -eq $everything.Count) { 'toate proiectele' } else { $sqlProjects -join ', ' }
-        Write-Host "Integrarea SQL: $what. Motiv: $why" -ForegroundColor Cyan
+        Write-Host "Integrarea SQL: $what$(if (-not $sqlVolume) { ', fara testele de volum' }). Motiv: $why" -ForegroundColor Cyan
         if ($FullSql -or $WaitSql -or ($previous -and $previous.State -eq 'failed')) {
             if (-not $FullSql -and -not $WaitSql) {
                 Write-Warning "Integrarea SQL a livrarii $($previous.Version) a picat ($($previous.Detail)): ruleaza acum, inainte de commit."
             }
             $servers = if ($FullSql) { @('ci', 'dev') } else { @('ci') }
             foreach ($server in $servers) {
-                & (Join-Path $PSScriptRoot 'test-sql.ps1') -Server $server -NoBuild -Project $sqlProjects
+                & (Join-Path $PSScriptRoot 'test-sql.ps1') -Server $server -NoBuild -Project $sqlProjects -NoVolume:(-not $sqlVolume)
                 if ($LASTEXITCODE -ne 0) { throw "Testele de integrare SQL in Docker (-Server $server) au esuat; nu se face commit." }
             }
             $sqlPassed = $true
@@ -214,7 +217,9 @@ if ($sqlPassed) {
 }
 if ($sqlAfterDelivery) {
     # Integrarea SQL a commitului livrat, in fundal; ea opreste Docker la sfarsit.
-    Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', (Join-Path $PSScriptRoot 'eod-sql.ps1'), '-Commit', $commit, '-Version', $version, '-Project', ($sqlProjects -join ',')
+    $sqlArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'eod-sql.ps1'), '-Commit', $commit, '-Version', $version, '-Project', ($sqlProjects -join ','))
+    if (-not $sqlVolume) { $sqlArguments += '-NoVolume' }
+    Start-Process pwsh -WindowStyle Hidden -ArgumentList $sqlArguments
     Write-Host "Integrarea SQL (SQL Server 2022) ruleaza in fundal: starea in artifacts/test-sql/integrare.json, jurnalul in integrare.log." -ForegroundColor Cyan
 }
 else {
@@ -228,3 +233,6 @@ if (-not $NoRestart) {
         Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', (Join-Path $PSScriptRoot $s)
     }
 }
+
+# Livrarea a reusit: codul de iesire nu ramane cel al ultimei comenzi native (de exemplu «docker info» cu Docker deja oprit).
+exit 0

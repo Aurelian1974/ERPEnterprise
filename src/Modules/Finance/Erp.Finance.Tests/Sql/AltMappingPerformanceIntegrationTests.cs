@@ -12,8 +12,8 @@ namespace Erp.Finance.Tests.Sql;
 /// recalcularea unei luni cu 2 milioane de linii (prin pasii jobului de fundal) dureaza sub 5 minute; balanta alternativa citita din vederea
 /// indexata (lunile intregi) e egala cu cea citita din liniile maparii. Baza proprie a fiecarei clase, ca volumul sa nu atinga celelalte teste.
 /// Cele doua parti sunt teste separate (09.12.2026): masuratoarea de 100 ms ruleaza singura, la final (Category=Performance,
-/// build/test-sql.ps1), iar luna de 2 milioane de linii, cu limita de 5 minute, ruleaza cu restul testelor; pregatirea (planuri, reguli,
-/// nota din februarie) e aceeasi.
+/// build/test-sql.ps1), iar luna de 2 milioane de linii, cu limita de 5 minute, e test de volum (Category=Volume): ruleaza la integrarea completa,
+/// nu la fiecare kit de test; pregatirea (planuri, reguli, nota din februarie) e aceeasi.
 /// </summary>
 public abstract class AltMappingPerformanceTestBase : FinanceTestBase
 {
@@ -137,6 +137,7 @@ public sealed class AltMappingVolumeIntegrationTests(FinanceDatabase database) :
 
     [Fact]
     [Trait("Criteriu", "02.02-C1-A10")]
+    [Trait("Category", "Volume")]
     public async Task A_2_million_line_month_recalculates_within_5_minutes_and_the_indexed_view_matches_the_lines()
     {
         var (ro, centers, charts, journal) = await Arrange();

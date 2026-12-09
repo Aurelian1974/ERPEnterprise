@@ -726,6 +726,7 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
 
     [Fact]
     [Trait("Criteriu", "02.02-F3-A13")]
+    [Trait("Category", "Volume")]
     public async Task An_opening_balance_import_of_50000_invoices_has_no_duplicates_and_its_totals_per_role_match_the_file()
     {
         Permissions.Add(FinancePermissions.OpeningBalanceImport);

@@ -24,6 +24,9 @@ param(
     # Proiectele atinse de livrare (eod.ps1), despartite prin virgula; implicit toate.
     [string] $Project,
 
+    # Fara testele de volum (kitul de test).
+    [switch] $NoVolume,
+
     # Fara fereastra de mesaj la esec (rulari automate).
     [switch] $Quiet
 )
@@ -65,6 +68,7 @@ try {
     foreach ($name in $Server) {
         $arguments = @{ Server = $name; NoBuild = $true }
         if ($projects) { $arguments.Project = $projects }
+        if ($NoVolume) { $arguments.NoVolume = $true }
         & (Join-Path $PSScriptRoot 'test-sql.ps1') @arguments *>> $log
         if ($LASTEXITCODE -ne 0) {
             $state = 'failed'
