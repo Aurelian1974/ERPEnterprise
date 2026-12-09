@@ -24918,6 +24918,7 @@ export interface components {
             fileName: string;
             fileBase64: string;
             confirm: boolean;
+            rows?: null | string[][];
         };
         ImportOpeningBalances: {
             /** Format: date */

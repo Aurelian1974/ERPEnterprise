@@ -170,5 +170,11 @@ public sealed class OpeningIntegrationTests(FixedAssetsDatabase database) : Fixe
         await Send(new CancelAssetIntake(intake.Id, intake.RowVersion));
         var reloaded = await Send(new ImportOpeningAssets(OpeningDate, "mf-3.xlsx", await Excel(Row("OB-200", "Compresor", "20000.00", "5000.00", 24, life)), false));
         Assert.Equal((1, 0), (reloaded.ValidRows, reloaded.ErrorRows));
+
+        // Preluarea manuală (M2.7c): aceleași reguli pe rândurile introduse în ecran; rândul gol se ignoră.
+        var typed = await Send(new ImportOpeningAssets(OpeningDate, "Introducere manuală", string.Empty, false,
+            [Row("OB-300", "Cuptor", "15000.00", "3000.00", 12, life), new string?[] { null, " " }, Row("OB-301", "Motor", "1000.00", "0", 0, life, profile: "NUEXISTA")]));
+        Assert.Equal((2, 1, 1), (typed.TotalRows, typed.ValidRows, typed.ErrorRows));
+        Assert.Equal(3, Assert.Single(typed.Errors).Row);
     }
 }

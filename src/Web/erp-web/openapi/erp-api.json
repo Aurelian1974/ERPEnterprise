@@ -113662,6 +113662,18 @@
           },
           "confirm": {
             "type": "boolean"
+          },
+          "rows": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       },

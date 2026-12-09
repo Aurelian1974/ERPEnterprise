@@ -152,8 +152,9 @@ describe('Mijloace fixe › meniul', () => {
       visibleGroups(menuGroups, { modules, permissions }).find((g) => g.module === 'FixedAssets')?.items.map((i) => i.id);
     expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Configuration.View'])).toEqual(['fa-catalog', 'fa-groups', 'fa-profiles']);
     expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View'])).toEqual(['fa-assets', 'fa-commissionings']);
-    expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View', 'FixedAssets.Asset.ViewValues', 'FixedAssets.Intake.Create']))
-      .toEqual(['fa-assets', 'fa-intakes', 'fa-pending', 'fa-commissionings', 'fa-constructions']);
+    expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View', 'FixedAssets.Asset.ViewValues', 'FixedAssets.Intake.Create',
+      'FixedAssets.Opening.Import']))
+      .toEqual(['fa-assets', 'fa-intakes', 'fa-pending', 'fa-opening', 'fa-commissionings', 'fa-constructions']);
     expect(labels(['Core'], ['FixedAssets.Configuration.View'])).toBeUndefined();
     expect(labels(['Core', 'FixedAssets'], [])).toBeUndefined();
   });

@@ -130,11 +130,13 @@ public sealed record GetOpeningAssetTemplate : IQuery<ExportedFile>;
 /// <summary>
 /// Importa fisele din Excel (M2 3.8) in ciorne MFI-INI cu data de deschidere: fiecare rand se verifica (codurile, datele, sumele, numarul de inventar unic
 /// in fisier si in firma, 65104, regulile intrarii), randurile gresite se resping cu motivul, celelalte se importa. Confirm = false doar verifica fisierul.
+/// Rows (preluarea manuala, M2.7c): randurile introduse in ecran, cu valorile in ordinea coloanelor sablonului, in locul fisierului (FileBase64 gol).
 /// </summary>
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.OpeningImport)]
 [Audited("FixedAssets.Opening.Import")]
-public sealed record ImportOpeningAssets(DateOnly OpeningDate, string FileName, string FileBase64, bool Confirm) : ICommand<OpeningAssetImportDto>;
+public sealed record ImportOpeningAssets(DateOnly OpeningDate, string FileName, string FileBase64, bool Confirm,
+    IReadOnlyList<IReadOnlyList<string?>>? Rows = null) : ICommand<OpeningAssetImportDto>;
 
 /// <summary>Verificarea OPENING_ASSETS (M2 3.8; C3 concordante): totalurile preluarii pe cont fata de balanta la sfarsitul zilei de deschidere, pe grupe.</summary>
 [Module(FixedAssetsModule.Code)]
@@ -148,7 +150,11 @@ internal sealed class ImportOpeningAssetsValidator : AbstractValidator<ImportOpe
         RuleFor(x => x.OpeningDate).Must(d => d.AddDays(1).Day == 1).WithName("openingDate")
             .WithMessage("Data de deschidere este ultima zi a lunii dinaintea primei luni gestionate în ERP.");
         RuleFor(x => x.FileName).NotEmpty().MaximumLength(260).WithName("file").WithMessage("Alegeți fișierul.");
-        RuleFor(x => x.FileBase64).NotEmpty().WithName("file").WithMessage("Alegeți fișierul.");
+        RuleFor(x => x.FileBase64).NotEmpty().When(x => x.Rows is null).WithName("file").WithMessage("Alegeți fișierul.");
+        RuleFor(x => x.Rows).Must(r => r!.Count is > 0 and <= OpeningAssetSheet.MaxRows).When(x => x.Rows is not null).WithName("rows")
+            .WithMessage($"Introduceți între 1 și {OpeningAssetSheet.MaxRows} de rânduri.");
+        RuleFor(x => x.Rows).Must(r => r!.All(v => v.Count <= OpeningAssetSheet.Columns.Count && v.All(c => c is null || c.Length <= 200)))
+            .When(x => x.Rows is not null).WithName("rows").WithMessage("Un rând are prea multe valori sau o valoare prea lungă.");
     }
 }
 
@@ -180,7 +186,7 @@ internal sealed class OpeningAssetImport(ISpreadsheetFiles files, IAssetOpeningS
 
     public async Task<OpeningAssetImportDto> Handle(ImportOpeningAssets request, CancellationToken cancellationToken)
     {
-        var rows = Read(request.FileBase64);
+        var rows = request.Rows is { } typed ? Typed(typed) : Read(request.FileBase64);
         var groups = (await config.ListGroupsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false))
             .ToDictionary(g => g.Code.ToUpperInvariant(), StringComparer.Ordinal);
         var profiles = (await config.ListProfilesAsync(cancellationToken).ConfigureAwait(false)).Where(p => p.Id is not null && p.IsActive)
@@ -252,6 +258,12 @@ internal sealed class OpeningAssetImport(ISpreadsheetFiles files, IAssetOpeningS
         return new OpeningAssetImportDto(rows.Count, valid.Count, errors.Count, request.Confirm ? valid.Count : 0, [.. errors.OrderBy(e => e.Row)], intakeIds,
             errorFile);
     }
+
+    /// <summary>Randurile introduse in ecran, numerotate de la 1, completate cu null pana la numarul de coloane; randurile goale se ignora.</summary>
+    internal static IReadOnlyList<SpreadsheetRow> Typed(IReadOnlyList<IReadOnlyList<string?>> rows) =>
+        [.. rows.Select((r, i) => new SpreadsheetRow(i + 1, [.. Enumerable.Range(0, OpeningAssetSheet.Columns.Count)
+                .Select(c => c < r.Count && !string.IsNullOrWhiteSpace(r[c]) ? r[c]!.Trim() : null)]))
+            .Where(r => r.Values.Any(v => v is not null))];
 
     private IReadOnlyList<SpreadsheetRow> Read(string base64)
     {

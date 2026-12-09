@@ -3,6 +3,7 @@ import { commissioningErrors } from './CommissioningsPage';
 import { emptyLine, lineErrors, lineFields, type DocumentOptions } from './DocumentParts';
 import { detailsOf, wholePieces, type Intake, type PendingLine } from './documentsApi';
 import { manualErrors } from './IntakesPage';
+import { OPENING_COLUMNS, openingDateOf, typedRows } from './OpeningAssetsPage';
 import { picksByTransaction, transactionFor } from './PendingIntakesPage';
 import type { ClassificationNode } from './fixedAssetsApi';
 
@@ -80,5 +81,23 @@ describe('Mijloace fixe › documentele (M2.7b)', () => {
       }],
     } as unknown as Intake;
     expect(detailsOf(intake)).toEqual([expect.objectContaining({ lineNumber: 1, locationId: 3, books: [expect.objectContaining({ bookCode: 'BOOK', usefulLifeMonths: 36 })] })]);
+  });
+});
+
+describe('Mijloace fixe › preluarea inițială (m2-07)', () => {
+  it('data de deschidere este ultima zi a lunii dinaintea primei luni din ERP', () => {
+    expect(openingDateOf('2027-01')).toBe('2026-12-31');
+    expect(openingDateOf('2024-03')).toBe('2024-02-29');
+    expect(openingDateOf('')).toBe('');
+  });
+
+  it('rândurile manuale păstrează ordinea coloanelor, golurile rămân goale, rândurile goale se omit', () => {
+    const row = OPENING_COLUMNS.map(() => '');
+    row[0] = ' MF 1 ';
+    row[1] = 'Strung';
+    const typed = typedRows([row, OPENING_COLUMNS.map(() => ' ')]);
+    expect(typed).toHaveLength(1);
+    expect(typed[0]).toHaveLength(25);
+    expect(typed[0]?.slice(0, 3)).toEqual(['MF 1', 'Strung', '']);
   });
 });
