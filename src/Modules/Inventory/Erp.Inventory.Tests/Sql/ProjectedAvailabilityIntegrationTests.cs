@@ -87,6 +87,7 @@ public sealed class ProjectedAvailabilityIntegrationTests : InventoryTestBase, I
 
     [Fact]
     [Trait("Criteriu", "02.05-S5-A9")]
+    [Trait("Category", "Performance")]
     public async Task The_30_day_projection_with_50_requests_and_10_inbounds_is_computed_in_under_300_ms()
     {
         var warehouse = await NewDepot();

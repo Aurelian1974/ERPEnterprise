@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Core.Tests.Sql;
 
-/// <summary>Baza ERP_IT_NOTIF: o firma, doi utilizatori cu rolul AUDITOR (unul fara email, unul cu preferinte proprii), unul dezactivat si unul strain.</summary>
+/// <summary>Baza ERP_IT_NOTIF_*: o firma, doi utilizatori cu rolul AUDITOR (unul fara email, unul cu preferinte proprii), unul dezactivat si unul strain.</summary>
 public sealed class NotificationDatabase(SqlServerFixture sql) : IAsyncLifetime
 {
     public string ConnectionString { get; private set; } = string.Empty;
@@ -36,9 +36,14 @@ public sealed class NotificationDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public int External { get; private set; }
 
+    // Fiecare clasa care foloseste fixture-ul are instanta ei, in paralel: cu un nume fix, RESTORE ... REPLACE al unei clase
+    // picea pe baza folosita de alta („Exclusive access could not be obtained”).
+    private string databaseName = string.Empty;
+
     public async ValueTask InitializeAsync()
     {
-        ConnectionString = await sql.CreateErpDatabaseAsync("ERP_IT_NOTIF", CancellationToken.None);
+        databaseName = $"ERP_IT_NOTIF_{Guid.NewGuid():N}"[..21].ToUpperInvariant();
+        ConnectionString = await sql.CreateErpDatabaseAsync(databaseName, CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         CompanyId = await connection.ExecuteScalarAsync<int>("""
             INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
@@ -68,7 +73,7 @@ public sealed class NotificationDatabase(SqlServerFixture sql) : IAsyncLifetime
             """, new { Carmen });
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => databaseName.Length == 0 ? ValueTask.CompletedTask : new(sql.DropTestDatabaseAsync(databaseName));
 
     private async Task<int> AddUser(SqlConnection connection, string name, string? email, string? preferences, bool active, bool withRole)
     {

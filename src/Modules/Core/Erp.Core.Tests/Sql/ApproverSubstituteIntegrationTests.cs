@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Core.Tests.Sql;
 
-/// <summary>Inlocuitorii aprobatorilor (02.01, 3.4; A2) pe baza ERP_IT_NOTIF: gestionarea (propriile / ale altora), suprapunerea, perioada si functia core.fn_ActingUsers.</summary>
+/// <summary>Inlocuitorii aprobatorilor (02.01, 3.4; A2) pe baza ERP_IT_NOTIF_*: gestionarea (propriile / ale altora), suprapunerea, perioada si functia core.fn_ActingUsers.</summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ApproverSubstituteIntegrationTests(NotificationDatabase database) : IClassFixture<NotificationDatabase>

@@ -133,6 +133,7 @@ public sealed class LotDocumentIntegrationTests(InventoryDatabase database) : In
     [Fact]
     [Trait("Criteriu", "02.05-S4-A10")]
     [Trait("Criteriu", "02.05-S4-3.6")]
+    [Trait("Category", "Performance")]
     public async Task The_trace_follows_the_genealogy_and_answers_quickly_for_a_lot_with_fifty_thousand_movements()
     {
         var warehouse = await NewWarehouse();

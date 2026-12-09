@@ -15,12 +15,13 @@
     5. pune tagul pe commit si il publica; opreste Docker Desktop daca nu mai ruleaza niciun container (memoria revine la Windows);
        reporneste serviciile dev.
     -SkipTests sare toate testele; -SkipDockerSql sare integrarea SQL din Docker si cand s-a schimbat cod (de exemplu numai scripturi de build);
-    -FullSql ruleaza integrarea pe ambele servere (inaintea unui kit pentru client sau o data pe zi).
+    -FullSql ruleaza integrarea pe ambele servere (o data pe zi). Un kit pentru client (cu cheile de semnare) activeaza singur -FullSql,
+    fara saritul automat, si refuza -SkipTests / -SkipDockerSql.
     Major si Release se schimba manual cu -Major / -Release; ServicePack creste automat.
 .EXAMPLE
     ./build/eod.ps1 -Message "Corectie licente"
     ./build/eod.ps1 -Message "Sfarsitul zilei" -SqlTests
-    ./build/eod.ps1 -Message "Kit pentru client" -FullSql
+    ./build/eod.ps1 -Message "Kit pentru client" -SigningKeyPath <cheie> -PublicKeyPath <cheie publica> -CodeSigningCertThumbprint <amprenta>
     ./build/eod.ps1 -Message "Scripturi de build" -SkipDockerSql
 #>
 [CmdletBinding()]
@@ -59,6 +60,13 @@ function Get-ChangedSinceLastDelivery {
     if ($LASTEXITCODE -ne 0) { return [pscustomobject]@{ Known = $false; Since = $last.Tag; Files = @() } }
     $files = $diff + @(& git ls-files --others --exclude-standard)
     [pscustomobject]@{ Known = $true; Since = $last.Tag; Files = @($files | Where-Object { $_ } | Sort-Object -Unique) }
+}
+
+# Kitul pentru client (semnat) trece obligatoriu prin integrarea SQL pe ambele servere.
+$clientKit = $SigningKeyPath -and $PublicKeyPath -and $CodeSigningCertThumbprint
+if ($clientKit) {
+    if ($SkipTests -or $SkipDockerSql) { throw 'Kitul pentru client (semnat) cere toate testele: fara -SkipTests / -SkipDockerSql.' }
+    $FullSql = [switch]$true
 }
 
 $branch = (& git rev-parse --abbrev-ref HEAD).Trim()

@@ -24,6 +24,7 @@ public sealed class AltMappingPerformanceIntegrationTests : FinanceTestBase, ICl
 
     [Fact]
     [Trait("Criteriu", "02.02-C1-A10")]
+    [Trait("Category", "Performance")]
     public async Task Mapping_a_500_line_entry_on_3_charts_is_fast_and_a_2_million_line_month_recalculates_within_5_minutes()
     {
         var ro = (await Send(new GetGlAccounts())).ToDictionary(x => x.Code, x => x.Id);

@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Core.Tests.Sql;
 
-/// <summary>Vizualizarile salvate ale motorului de rapoarte (02.01, 3.5; A4.1), pe baza ERP_IT_NOTIF: Ana si Bogdan au rolul AUDITOR, Admin are ADMIN.</summary>
+/// <summary>Vizualizarile salvate ale motorului de rapoarte (02.01, 3.5; A4.1), pe baza ERP_IT_NOTIF_*: Ana si Bogdan au rolul AUDITOR, Admin are ADMIN.</summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ReportViewIntegrationTests(NotificationDatabase database) : IClassFixture<NotificationDatabase>

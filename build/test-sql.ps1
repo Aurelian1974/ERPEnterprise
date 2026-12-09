@@ -11,12 +11,15 @@
                     ERP-ul cere un server case sensitive (installer-ul le refuza, C-21, D33).
     -Server valeria serverul real al masinii (ERP_TEST_SQL_SERVER=Valeria): la sfarsitul zilei, si din eod.ps1 -SqlTests.
 
-    Proiectele sunt cele din CI, cu Erp.Setup.Tests impartit pe clase in 3 parti (ultima ia tot ce nu e in primele doua).
+    Proiectele sunt cele din CI, cu Erp.Setup.Tests impartit pe clase in parti (ultima ia tot ce nu e in celelalte) si Erp.Finance.Tests in
+    Finante (trezoreria, criteriile 02.02-F*) si Contabilitate (restul, inclusiv clasele noi).
     In Docker fiecare parte are containerul ei, deci partile ruleaza in paralel, cate incap in memoria Docker (~2,5 GB pe container,
     cel mult -Parallel). Pe Valeria ruleaza pe rand: bazele ERP_IT_* si joburile sunt pe aceeasi instanta.
     Solutia se compileaza o data, apoi testele ruleaza cu --no-build. Jurnalul fiecarei parti: artifacts/test-sql/<server>/<parte>.log.
     Partile pornesc de la cea mai lunga la ultima rulare (artifacts/test-sql/<server>/durate.json; o parte noua, prima), ca o parte lunga sa nu
     ramana la coada; imaginea Docker se descarca o data, inainte de pornirea in paralel.
+    Testele cu praguri de timp stranse (Category=Performance, de exemplu 02.02-C1-A10 < 100 ms) nu ruleaza in partile paralele: sub
+    incarcarea celorlalte containere masoara contentia, nu codul. Ruleaza la final, pe rand, in partile <Proiect>-perf.
 
     Actualizarea din kitul publicat (ReleasedKitUpgradeIntegrationTests): kitul ultimei etichete dinaintea commit-ului curent, din
     artifacts/ERP-<eticheta>-kit, cu datele demonstrative ale acelei etichete (git show). -PreviousKit da alt kit; fara kit, testul se sare.
@@ -62,20 +65,39 @@ $projects = [ordered]@{
     FixedAssets = 'src/Modules/FixedAssets/Erp.FixedAssets.Tests/Erp.FixedAssets.Tests.csproj'
 }
 
-# Impartirea Setup ca in .github/workflows/ci.yml.
-$setupFirst = @('UpgradeIntegrationTests', 'InstallResumeIntegrationTests') | ForEach-Object { "Erp.Setup.Tests.Sql.$_" }
-$setupSecond = @('DatabaseSetupIntegrationTests', 'MigrationRunnerIntegrationTests', 'ScriptVersionIntegrationTests', 'InitialAdminIntegrationTests') |
-    ForEach-Object { "Erp.Setup.Tests.Sql.$_" }
+# Impartirea Setup pe clase, echilibrata dupa durate (09.12.2026: Setup-3 de 15 min impartita in 3); ultima parte ia tot ce nu e in celelalte.
+$setupGroups = @(
+    , @('Sql.UpgradeIntegrationTests', 'Sql.InstallResumeIntegrationTests')
+    , @('Sql.DatabaseSetupIntegrationTests', 'Sql.MigrationRunnerIntegrationTests', 'Sql.ScriptVersionIntegrationTests', 'Sql.InitialAdminIntegrationTests')
+    , @('DevDatabase.DevDatabaseSyncIntegrationTests')
+    , @('Sql.AgentJobIntegrationTests', 'Sql.ReleasedKitUpgradeIntegrationTests')
+) | ForEach-Object { , @($_ | ForEach-Object { "Erp.Setup.Tests.$_" }) }
+
+# Finante (trezoreria, criteriile 02.02-F1…F5); restul claselor din Erp.Finance.Tests merg la Contabilitate.
+$financeTreasury = @('AdvanceIntegrationTests', 'BankFolderImportTests', 'BankLineIntegrationTests', 'BankMatchingIntegrationTests',
+    'BankStatementIntegrationTests', 'CashBalancePropertyTests', 'CashDocumentIntegrationTests', 'CashFlowIntegrationTests',
+    'CashRegisterIntegrationTests', 'FxTreasuryIntegrationTests', 'PaymentBatchIntegrationTests', 'PaymentOrderIntegrationTests',
+    'PaymentProposalIntegrationTests', 'SettlementIntegrationTests', 'SettlementTreasuryIntegrationTests', 'TreasuryAccountIntegrationTests',
+    'TreasurySettingsIntegrationTests') | ForEach-Object { "Erp.Finance.Tests.Sql.$_" }
 
 $parts = foreach ($name in $projects.Keys | Where-Object { $_ -in $Project }) {
     if ($name -eq 'Setup') {
-        [pscustomobject]@{ Name = 'Setup-1'; Project = $projects.Setup; Filter = @($setupFirst | ForEach-Object { '--filter-class', $_ }) }
-        [pscustomobject]@{ Name = 'Setup-2'; Project = $projects.Setup; Filter = @($setupSecond | ForEach-Object { '--filter-class', $_ }) }
-        [pscustomobject]@{ Name = 'Setup-3'; Project = $projects.Setup; Filter = @($setupFirst + $setupSecond | ForEach-Object { '--filter-not-class', $_ }) }
+        for ($i = 0; $i -lt $setupGroups.Count; $i++) {
+            [pscustomobject]@{ Name = "Setup-$($i + 1)"; Project = $projects.Setup; Filter = @($setupGroups[$i] | ForEach-Object { '--filter-class', $_ }) }
+        }
+        [pscustomobject]@{ Name = "Setup-$($setupGroups.Count + 1)"; Project = $projects.Setup; Filter = @($setupGroups | ForEach-Object { $_ } | ForEach-Object { '--filter-not-class', $_ }) }
+    }
+    elseif ($name -eq 'Finance') {
+        [pscustomobject]@{ Name = 'Finante'; Project = $projects.Finance; Filter = @($financeTreasury | ForEach-Object { '--filter-class', $_ }) }
+        [pscustomobject]@{ Name = 'Contabilitate'; Project = $projects.Finance; Filter = @($financeTreasury | ForEach-Object { '--filter-not-class', $_ }) }
     }
     else {
         [pscustomobject]@{ Name = $name; Project = $projects[$name]; Filter = @() }
     }
+}
+# Partile de performanta: la final, cate una (proiectele cu teste Category=Performance).
+$performanceParts = foreach ($name in @('Finance', 'Inventory') | Where-Object { $_ -in $Project }) {
+    [pscustomobject]@{ Name = "$name-perf"; Project = $projects[$name]; Filter = @(); Performance = $true }
 }
 
 $environment = switch ($Server) {
@@ -128,11 +150,15 @@ $logs = Join-Path $root "artifacts/test-sql/$Server"
 New-Item -ItemType Directory -Force $logs | Out-Null
 
 # Cea mai lunga parte intai (durata ultimei rulari pe acest server); ordinea din rezumat ramane cea din $projects.
-$order = @($parts.Name)
+$order = @($parts.Name) + @($performanceParts.Name)
 $durationsFile = Join-Path $logs 'durate.json'
 $durations = @{}
 if (Test-Path $durationsFile) { (Get-Content $durationsFile -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $durations[$_.Name] = [double]$_.Value } }
 $parts = @($parts | Sort-Object { $durations.ContainsKey($_.Name) ? $durations[$_.Name] : [double]::MaxValue } -Descending)
+$batches = @(
+    [pscustomobject]@{ Parts = $parts; Limit = $throttle }
+    if ($performanceParts) { [pscustomobject]@{ Parts = @($performanceParts); Limit = 1 } }
+)
 
 # Imaginea se descarca o data, nu de fiecare container pornit in paralel.
 if ($environment.ERP_TEST_SQL_IMAGE -or $Server -eq 'ci') {
@@ -144,10 +170,11 @@ if ($environment.ERP_TEST_SQL_IMAGE -or $Server -eq 'ci') {
         if ($LASTEXITCODE -ne 0) { throw "Imaginea $image nu s-a descarcat." }
     }
 }
-Write-Host "Server $Server, $($parts.Count) parti, $throttle deodata; jurnale in $logs" -ForegroundColor Cyan
+Write-Host "Server $Server, $($parts.Count) parti, $throttle deodata, apoi $(@($performanceParts).Count) de performanta pe rand; jurnale in $logs" -ForegroundColor Cyan
 $started = Get-Date
 
-$results = $parts | ForEach-Object -ThrottleLimit $throttle -Parallel {
+$results = foreach ($batch in $batches) {
+$batch.Parts | ForEach-Object -ThrottleLimit $batch.Limit -Parallel {
     $part = $_
     $variables = $using:environment
     foreach ($key in $variables.Keys) {
@@ -158,7 +185,9 @@ $results = $parts | ForEach-Object -ThrottleLimit $throttle -Parallel {
     $log = Join-Path $using:logs "$($part.Name).log"
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $arguments = @('test', '--project', (Join-Path $using:root $part.Project), '-c', $using:Configuration, '--no-build',
-        '--filter-trait', 'Category=Integration', '--timeout', '45m') + $part.Filter
+        '--timeout', '45m') + $part.Filter
+    # Doua --filter-trait s-ar combina cu SAU: partea de performanta filtreaza numai pe Performance (toate sunt si Integration).
+    $arguments += $part.Performance ? @('--filter-trait', 'Category=Performance') : @('--filter-trait', 'Category=Integration', '--filter-not-trait', 'Category=Performance')
     & dotnet @arguments *> $log
     $code = $LASTEXITCODE
     $text = Get-Content $log -Raw
@@ -174,6 +203,7 @@ $results = $parts | ForEach-Object -ThrottleLimit $throttle -Parallel {
         Log       = $log
     }
     Write-Host ("{0,-10} {1} ({2} min)" -f $part.Name, ($code -eq 0 ? 'trecut' : 'PICAT'), [math]::Round($clock.Elapsed.TotalMinutes, 1))
+}
 }
 
 Write-Host ''

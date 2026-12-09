@@ -106,6 +106,7 @@ public sealed class CashBalancePropertyTests : FinanceTestBase, IClassFixture<Fi
 
     [Fact]
     [Trait("Criteriu", "02.02-F1-A17")]
+    [Trait("Category", "Performance")]
     public async Task The_register_of_a_day_with_500_documents_is_generated_in_under_3_seconds()
     {
         var account = await NewCash();
