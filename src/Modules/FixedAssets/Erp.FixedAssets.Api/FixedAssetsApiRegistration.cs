@@ -4,6 +4,7 @@ using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Constructions;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Application.Register;
+using Erp.FixedAssets.Application.Reports;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,6 +23,7 @@ public static class FixedAssetsApiRegistration
         MapCommissionings(fa);
         MapConstructions(fa);
         MapRegister(fa);
+        MapReports(fa);
         return endpoints;
     }
 
@@ -170,6 +172,26 @@ public static class FixedAssetsApiRegistration
         // Datele tehnice ale fisei (M2.7e): proprietatile Nucleului cu EntityType = Asset, inlocuite toate, cu versiunea fisei.
         fa.MapPut("/assets/{id:long}/technical-data", (long id, SaveAssetTechnicalData body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("SaveAssetTechnicalData").Saves<byte[]>();
+    }
+
+    // Rapoartele partii M2 (M2 10, M2.7f): fisele fara PIF, garantiile care expira, intrarile in perioada si exportul lor prin motorul comun.
+    private static void MapReports(RouteGroupBuilder fa)
+    {
+        fa.MapGet("/reports/without-commissioning", (int? minAgeDays, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetsWithoutCommissioning(minAgeDays ?? 0), ct)).WithName("GetAssetsWithoutCommissioning")
+            .Produces<IReadOnlyList<AssetWithoutCommissioningDto>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/warranty-expiring", (int? days, ISender sender, CancellationToken ct) => sender.Send(new GetExpiringWarranties(days ?? 60), ct))
+            .WithName("GetExpiringWarranties").Produces<IReadOnlyList<ExpiringWarrantyDto>>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/intakes", (DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) => sender.Send(new GetAssetIntakeSummary(from, to), ct))
+            .WithName("GetAssetIntakeSummary").Produces<AssetIntakeSummaryDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/{code}/export", async (string code, int? minAgeDays, int? days, DateOnly? from, DateOnly? to, ReportFormat? format, ISender sender,
+            CancellationToken ct) =>
+            {
+                var file = await sender.Send(new ExportFixedAssetReport(code, minAgeDays, days, from, to, format ?? ReportFormat.Excel), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("ExportFixedAssetReport").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder

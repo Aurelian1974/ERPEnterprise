@@ -16869,6 +16869,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/reports/without-commissioning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetsWithoutCommissioning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/warranty-expiring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetExpiringWarranties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/intakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetIntakeSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/{code}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExportFixedAssetReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -18143,6 +18207,25 @@ export interface components {
             /** Format: double */
             totalValue: number;
         };
+        AssetIntakeSummaryDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            rows: components["schemas"]["AssetIntakeSummaryRowDto"][];
+            /** Format: int32 */
+            assets: number;
+            value: string;
+        };
+        AssetIntakeSummaryRowDto: {
+            acquisitionModeCode: string;
+            acquisitionModeName: string;
+            assetGroupCode: string;
+            assetGroupName: string;
+            /** Format: int32 */
+            assets: number;
+            value: string;
+        };
         AssetListItemDto: {
             /** Format: int64 */
             id: number;
@@ -18223,6 +18306,24 @@ export interface components {
             /** Format: double */
             amount: number;
             legalReference: string;
+        };
+        AssetWithoutCommissioningDto: {
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: string;
+            name: string;
+            assetGroupCode: string;
+            /** Format: date */
+            intakeDate: string;
+            /** Format: int32 */
+            ageDays: number;
+            /** Format: int64 */
+            intakeId: null | number;
+            intakeNumber: null | string;
+            transactionCode: null | string;
+            locationName: null | string;
+            responsibleName: null | string;
+            bookGross: null | string;
         };
         AssignPriceList: {
             /** Format: int32 */
@@ -23760,6 +23861,21 @@ export interface components {
             isPerDiem: boolean;
             dailyAmount: null | string;
             nonTaxableDailyLimit: null | string;
+        };
+        ExpiringWarrantyDto: {
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: string;
+            name: string;
+            assetGroupCode: string;
+            serialNumber: null | string;
+            /** Format: date */
+            warrantyUntil: string;
+            /** Format: int32 */
+            daysLeft: number;
+            supplierName: null | string;
+            locationName: null | string;
+            responsibleName: null | string;
         };
         ExplainLineBody: {
             parts: components["schemas"]["BankLinePartInput"][];
@@ -105713,6 +105829,171 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetsWithoutCommissioning: {
+        parameters: {
+            query?: {
+                minAgeDays?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetWithoutCommissioningDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetExpiringWarranties: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiringWarrantyDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetIntakeSummary: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIntakeSummaryDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportFixedAssetReport: {
+        parameters: {
+            query?: {
+                minAgeDays?: number;
+                days?: number;
+                from?: string;
+                to?: string;
+                format?: components["schemas"]["ReportFormat"];
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

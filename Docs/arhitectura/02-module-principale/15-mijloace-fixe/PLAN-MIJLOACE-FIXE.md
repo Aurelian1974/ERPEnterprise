@@ -38,7 +38,7 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 | M2.7c | Ecranul m2-07: preluarea inițială din Excel sau introdusă manual, verificarea rândurilor, importul, concordanța `OPENING_ASSETS` | M2-A7 | ✓ Făcut (09.12.2026) |
 | M2.7d | Editarea regimurilor (profil, durată, motiv) pe liniile ciornei și componentele în intrarea manuală | M2-A10 | ✓ Făcut (09.12.2026) |
 | M2.7e | Fișa m1-07: tab-ul „Date tehnice” (proprietățile configurabile ale Nucleului pe fișă, `EntityType = Asset`) | M2-A10 | ✓ Făcut (09.12.2026) |
-| M2.7f | Rapoartele părții (fișe fără PIF, garanții care expiră, intrări în perioadă) | — | De făcut |
+| M2.7f | Rapoartele părții (fișe fără PIF, garanții care expiră, intrări în perioadă) | M2-A10 | ✓ Făcut (09.12.2026) |
 | M2.7g | Etichetele (QR/cod de bare, PDF, jurnalul retipăririi), verificarea vizuală în browser a ecranelor M2 | — | De făcut |
 | M3 | Planul pe regimuri, `AML`, citirile, contabil vs fiscal, proiecția, `IDepreciationStatusQuery` | M3-A* | De detaliat |
 | M4 | Bonul de mișcare, modificările de valoare, conservarea, compunerea și descompunerea | M4-A* | De detaliat |
@@ -82,12 +82,15 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 
 **M2.7e (09.12.2026).** Nucleu: migrarea `2026.12.195_PropertyValue_Asset` (entitatea `Asset` în `CK_PropertyDefinition_EntityType`, `PropertyValue.EntityId` `bigint`, indecșii refăcuți), procedurile `core.usp_EntityProperty_Get`/`_Save` și portul `IEntityPropertyService` în `Erp.Core.Contracts` (validarea comună a proprietăților); definițiile `Asset` se aplică tuturor fișelor, fără filtru. Mijloace fixe: `fa.usp_Asset_Touch`, `technicalData` în fișă, comanda `SaveAssetTechnicalData` (`PUT /assets/{id}/technical-data`). Interfața: tab-ul „Mijloace fixe” în Configurare › Proprietăți (cu modulul licențiat) și tab-ul „Date tehnice” al fișei (secțiunile, tipurile, obligatoriile, erorile pe câmp). Precizări în Nucleu 3.2 și M2 11. Teste: SQL în Docker Nucleu 146/146 și Mijloace fixe 51/51 (definițiile și opțiunile în fișă, obligatoria lipsă și numărul invalid refuzate, salvarea, înlocuirea, versiunea veche refuzată); Vitest 543/543, lint și tipurile fără erori; `check-sql-scripts` fără erori; compilarea Release fără avertismente. Verificarea vizuală în browser nu s-a făcut.
 
-## 5. Rămase de făcut (actualizat la 09.12.2026, după M2.7e)
+**M2.7f (09.12.2026).** Procedurile `fa.usp_AssetReport_WithoutCommissioning` (fișele în starea 1, cu vechimea de la intrare, intrarea, locul și valoarea contabilă), `_WarrantyExpiring` (fișele active cu garanția în fereastra cerută, implicit 60 de zile) și `_Intakes` (pe mod de obținere și grupă, valoarea `INTAKE` pe regimul contabil). Aplicația: `GetAssetsWithoutCommissioning`, `GetExpiringWarranties`, `GetAssetIntakeSummary` (dreptul de valori) și `ExportFixedAssetReport` (Excel, CSV, PDF prin `IReportExporter`); API `/reports/*`. Interfața: ecranul „Rapoarte” (`/mijloace-fixe/rapoarte`, secțiunea „Rapoarte” a meniului) cu cele trei rapoarte pe tab-uri, filtrele și exportul. Precizări în M2 10 (intrarea contează la data contabilă, stornarea scade la data ei, preluarea inițială nu intră). Constatare: pipeline-ul validează numai comenzile, deci verificările parametrilor rapoartelor sunt în handler; validatorul existent `GetAssetsValidator` (M2.7a) nu rulează. Teste: SQL în Docker Mijloace fixe 54/54 (`AssetReportsIntegrationTests`: vechimea și pragul de 30 de zile, valorile ascunse, fereastra garanțiilor, intrările cu stornarea în altă perioadă, exportul CSV, dreptul de valori); Vitest 546/546, lint și tipurile fără erori. Verificarea vizuală în browser nu s-a făcut (M2.7g).
+
+## 5. Rămase de făcut (actualizat la 09.12.2026, după M2.7f)
 
 Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în care intră fiecare punct e în paranteză.
 
 - **M2.5b.** Bonul de consum în investiție `INC-BC`: sursa de legături a Stocurilor, contarea „`231.INV` = `3xx`”, propunerea din `BonConsumValidat`; dobânda capitalizabilă.
-- **M2.7f–M2.7g.** Rapoartele părții (M2.7f); etichetele și verificarea vizuală în browser a ecranelor M2 (M2.7g). Editarea formatelor de etichetă și a seriilor numerelor de inventar rămâne pentru M7.
+- **M2.7g.** Etichetele și verificarea vizuală în browser a ecranelor M2. Editarea formatelor de etichetă și a seriilor numerelor de inventar rămâne pentru M7.
+- **Validarea interogărilor.** `GetAssetsValidator` (M2.7a) nu rulează, pentru că pipeline-ul validează doar comenzile; verificările se mută în handler.
 - **M1, rămase.** Permisiunile documentelor și legarea lor de rolurile Contabil șef, Director economic, Membru comisie (la părțile care le folosesc); accelerat fiscal pentru brevete și programe pe grupele necorporale (lipsește un marcaj pe grupă); verificarea vizuală în browser și E2E pentru ecranele M1 (nefăcute).
 - **Preluarea inițială, rămase.** Setarea care face verificarea `OPENING_ASSETS` blocantă (`65105`, M2 7) nu există în M1; preluarea obiectelor de inventar în folosință (`OBF-INI`) vine cu M6.
 - **M4.** Dezactivarea regimului IFRS cu documente (`65009`) și cererea planului alternativ IFRS (C1) la activare.

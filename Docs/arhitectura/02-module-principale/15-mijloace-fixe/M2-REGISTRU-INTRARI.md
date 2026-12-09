@@ -348,6 +348,8 @@ Integrări: niciuna externă. Interne: A4, A5, A6 (coada și costurile), S2 (con
 | Intrări în perioadă | Pe mod de obținere și grupă, cu valoarea | Contabil șef |
 | Garanții care expiră | Fișele cu garanția furnizorului în următoarele 60 de zile | Administrator patrimoniu |
 
+Precizări M2.7f (09.12.2026): rapoartele „Fișe fără PIF”, „Garanții care expiră” și „Intrări în perioadă” sunt în ecranul „Rapoarte” (`/mijloace-fixe/rapoarte`), cu exportul Excel, CSV și PDF al motorului comun (`GET /api/fixed-assets/reports/{code}/export`); „Imobilizări de preluat” și „Investiții în curs” rămân ecranele m2-03 și m2-05. Fișele fără PIF se pot restrânge la cele mai vechi de 30 de zile; valoarea contabilă lipsește fără `FixedAssets.Asset.ViewValues`. Garanțiile: fișele active cu garanția între azi și azi + fereastra aleasă (30, 60, 90 sau 180 de zile; implicit 60). Intrările în perioadă cer `FixedAssets.Asset.ViewValues`: numărul de fișe și valoarea de intrare pe regimul contabil, pe mod de obținere și grupă; o intrare contează la data contabilă, stornarea ei scade la data stornării, iar preluarea inițială (`MFI-INI`) e sold de deschidere și nu intră în raport.
+
 ## 11. Ecrane principale
 
 Machetele sunt în [ecrane/m2-registru-intrari/](ecrane/m2-registru-intrari/).

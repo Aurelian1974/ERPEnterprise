@@ -1,0 +1,188 @@
+import { useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { downloadFile } from '../api/download';
+import { problemMessage } from '../api/problem';
+import { useCurrentUser } from '../api/session';
+import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
+import { useNotifier } from '../components/Notifier';
+import { tabKeyTarget } from '../components/tabs';
+import { formatAmount } from '../finance/cashApi';
+import { todayIso } from '../format/date';
+import { t } from '../i18n';
+import { ExportButtons, type ExportFormat } from '../reports/ExportButtons';
+import { dateText } from '../sales/salesApi';
+import {
+  STALE_DAYS, exportQuery, reportFrom, useAssetIntakeSummary, useAssetsWithoutCommissioning, useExpiringWarranties, visibleReports, type FaReport,
+} from './reportsApi';
+
+const money = (value: string | null | undefined) => (value == null ? '—' : formatAmount(value));
+const assetLink = (id: number, number: string, name: string) => <Link to={`/mijloace-fixe/fise?id=${id}`}><span className="mono">{number}</span> {name}</Link>;
+
+/** Mijloace fixe › Rapoarte (02.15 M2 10): fișele fără PIF, garanțiile care expiră și intrările în perioadă, cu exportul motorului comun. */
+export function FixedAssetReportsPage() {
+  const user = useCurrentUser();
+  const canViewValues = user.data?.permissions.includes('FixedAssets.Asset.ViewValues') ?? false;
+  const [params, setParams] = useSearchParams();
+  const report = reportFrom(params.get('raport'), canViewValues);
+  const reports = visibleReports(canViewValues);
+  const today = todayIso();
+  const [minAgeDays, setMinAgeDays] = useState(0);
+  const [days, setDays] = useState(60);
+  const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
+  const [to, setTo] = useState(today);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const { notify } = useNotifier();
+  const buttons = useRef(new Map<FaReport, HTMLButtonElement>());
+
+  const open = (code: FaReport, focus = false) => {
+    setParams({ raport: code }, { replace: true });
+    if (focus) {
+      buttons.current.get(code)?.focus();
+    }
+  };
+
+  const onExport = async (format: ExportFormat) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to }, format));
+      notify(t('fa.report.downloaded'));
+    } catch (e) {
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="page wide">
+      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faReports')}</div>
+      <div className="head">
+        <div>
+          <h1>{t('menu.faReports')}</h1>
+          <div className="sub2">{t('fa.report.subtitle')}</div>
+        </div>
+        <div className="actions"><ExportButtons busy={busy} onExport={(format) => void onExport(format)} /></div>
+      </div>
+      {error !== undefined && <ErrorBanner message={error} />}
+      <div className="tabs" role="tablist" aria-label={t('menu.faReports')}>
+        {reports.map((r, index) => (
+          <button key={r.code} ref={(b) => { if (b === null) { buttons.current.delete(r.code); } else { buttons.current.set(r.code, b); } }}
+            type="button" role="tab" id={`fa-report-${r.code}`} aria-selected={report === r.code} aria-controls="fa-report-panel"
+            tabIndex={report === r.code ? 0 : -1} className={report === r.code ? 'tab on' : 'tab'} onClick={() => open(r.code)}
+            onKeyDown={(event) => {
+              const target = tabKeyTarget(index, event.key, reports.length);
+              const next = target === undefined ? undefined : reports[target]?.code;
+              if (next !== undefined) {
+                event.preventDefault();
+                open(next, true);
+              }
+            }}>
+            {t(r.label)}
+          </button>
+        ))}
+      </div>
+      <section className="card" role="tabpanel" id="fa-report-panel" aria-labelledby={`fa-report-${report}`}>
+        {report === 'without-commissioning' && <WithoutCommissioning minAgeDays={minAgeDays} onMinAgeDays={setMinAgeDays} />}
+        {report === 'warranty-expiring' && <Warranties days={days} onDays={setDays} />}
+        {report === 'intakes' && <Intakes from={from} to={to} onFrom={setFrom} onTo={setTo} />}
+      </section>
+    </div>
+  );
+}
+
+function WithoutCommissioning({ minAgeDays, onMinAgeDays }: { readonly minAgeDays: number; readonly onMinAgeDays: (value: number) => void }) {
+  const rows = useAssetsWithoutCommissioning(minAgeDays, true);
+  const values = (rows.data ?? []).some((r) => r.bookGross != null);
+  return (
+    <>
+      <div className="toolbar">
+        <label className="check">
+          <input type="checkbox" checked={minAgeDays === STALE_DAYS} onChange={(e) => onMinAgeDays(e.target.checked ? STALE_DAYS : 0)} />
+          {t('fa.report.staleOnly', { days: STALE_DAYS })}
+        </label>
+      </div>
+      {rows.isError && <LoadError message={problemMessage(rows.error)} onRetry={() => void rows.refetch()} />}
+      <table className="grid">
+        <thead><tr><th>{t('fa.report.asset')}</th><th>{t('fa.report.group')}</th><th>{t('fa.report.intakeDate')}</th><th className="num">{t('fa.report.age')}</th>
+          <th>{t('fa.report.intake')}</th><th>{t('fa.report.location')}</th><th>{t('fa.report.responsible')}</th>
+          {values && <th className="num">{t('fa.report.bookValue')}</th>}</tr></thead>
+        <tbody>
+          {(rows.data ?? []).map((r) => (
+            <tr key={r.id}>
+              <td>{assetLink(r.id, r.inventoryNumber, r.name)}</td><td className="mono">{r.assetGroupCode}</td><td>{dateText(r.intakeDate)}</td>
+              <td className="num">{r.ageDays > STALE_DAYS ? <span className="pill warn">{r.ageDays}</span> : r.ageDays}</td>
+              <td>{r.intakeId == null ? '—' : <Link to={`/mijloace-fixe/intrari?id=${r.intakeId}`}>{[r.transactionCode, r.intakeNumber].filter(Boolean).join(' ')}</Link>}</td>
+              <td>{r.locationName ?? '—'}</td><td>{r.responsibleName ?? '—'}</td>
+              {values && <td className="num">{money(r.bookGross)}</td>}
+            </tr>
+          ))}
+          {rows.data?.length === 0 && <tr><td colSpan={values ? 8 : 7} className="muted">{t('fa.report.emptyWithoutCommissioning')}</td></tr>}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function Warranties({ days, onDays }: { readonly days: number; readonly onDays: (value: number) => void }) {
+  const rows = useExpiringWarranties(days, true);
+  return (
+    <>
+      <div className="toolbar">
+        <label>{t('fa.report.window')}{' '}
+          <select value={days} onChange={(e) => onDays(Number(e.target.value))}>
+            {[30, 60, 90, 180].map((d) => <option key={d} value={d}>{t('fa.report.days', { days: d })}</option>)}
+          </select>
+        </label>
+      </div>
+      {rows.isError && <LoadError message={problemMessage(rows.error)} onRetry={() => void rows.refetch()} />}
+      <table className="grid">
+        <thead><tr><th>{t('fa.report.asset')}</th><th>{t('fa.report.group')}</th><th>{t('fa.report.serial')}</th><th>{t('fa.report.warrantyUntil')}</th>
+          <th className="num">{t('fa.report.daysLeft')}</th><th>{t('fa.report.supplier')}</th><th>{t('fa.report.location')}</th><th>{t('fa.report.responsible')}</th></tr></thead>
+        <tbody>
+          {(rows.data ?? []).map((r) => (
+            <tr key={r.id}>
+              <td>{assetLink(r.id, r.inventoryNumber, r.name)}</td><td className="mono">{r.assetGroupCode}</td><td>{r.serialNumber ?? '—'}</td>
+              <td>{dateText(r.warrantyUntil)}</td><td className="num">{r.daysLeft <= 15 ? <span className="pill warn">{r.daysLeft}</span> : r.daysLeft}</td>
+              <td>{r.supplierName ?? '—'}</td><td>{r.locationName ?? '—'}</td><td>{r.responsibleName ?? '—'}</td>
+            </tr>
+          ))}
+          {rows.data?.length === 0 && <tr><td colSpan={8} className="muted">{t('fa.report.emptyWarranties')}</td></tr>}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function Intakes({ from, to, onFrom, onTo }: { readonly from: string; readonly to: string; readonly onFrom: (v: string) => void; readonly onTo: (v: string) => void }) {
+  const summary = useAssetIntakeSummary(from, to, true);
+  const data = summary.data;
+  return (
+    <>
+      <div className="toolbar">
+        <label>{t('fa.report.from')} <input type="date" value={from} onChange={(e) => onFrom(e.target.value)} /></label>
+        <label>{t('fa.report.to')} <input type="date" value={to} onChange={(e) => onTo(e.target.value)} /></label>
+        <span className="muted small">{t('fa.report.intakesNote')}</span>
+      </div>
+      {summary.isError && <LoadError message={problemMessage(summary.error)} onRetry={() => void summary.refetch()} />}
+      <table className="grid">
+        <thead><tr><th>{t('fa.report.mode')}</th><th>{t('fa.report.group')}</th><th className="num">{t('fa.report.assets')}</th>
+          <th className="num">{t('fa.report.intakeValue')}</th></tr></thead>
+        <tbody>
+          {(data?.rows ?? []).map((r) => (
+            <tr key={`${r.acquisitionModeCode}-${r.assetGroupCode}`}>
+              <td>{r.acquisitionModeName}</td><td><span className="mono">{r.assetGroupCode}</span> {r.assetGroupName}</td>
+              <td className="num">{r.assets}</td><td className="num">{money(r.value)}</td>
+            </tr>
+          ))}
+          {data?.rows.length === 0 && <tr><td colSpan={4} className="muted">{t('fa.report.emptyIntakes')}</td></tr>}
+        </tbody>
+        {data !== undefined && data.rows.length > 0 && (
+          <tfoot><tr><th colSpan={2}>{t('fa.report.total')}</th><th className="num">{data.assets}</th><th className="num">{money(data.value)}</th></tr></tfoot>
+        )}
+      </table>
+    </>
+  );
+}
