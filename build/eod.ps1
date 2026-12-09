@@ -3,26 +3,29 @@
     End of day (GIT-06): commit, push, kit nou si tag pe commit.
 .DESCRIPTION
     Inlocuieste CI-ul de backend din GitHub (ci.yml ruleaza doar manual, GIT-04, 09.12.2026); pe GitHub ruleaza automat doar ci-web.yml.
-    1. opreste serviciile dev (blocheaza build-ul); compilare Release (avertismente = erori), testele unitare .NET, testele Pester ale
-       build-ului de kit si testele de integrare SQL in Docker (build/test-sql.ps1): implicit pe SQL Server 2022, versiunea minima suportata
-       (-Server ci); cu -FullSql si pe SQL Server 2025 CU11, copia serverului de dezvoltare (-Server dev); ambele
-       SQL_Latin1_General_CP1_CS_AS. Integrarea se sare singura daca de la ultimul tag (ultima livrare) s-au schimbat numai fisiere care
-       nu ajung in baza sau in backend: Docs, *.md, interfata React (src/Web/erp-web), .github, .claude, .vscode. Cu -SqlTests si pe
-       serverul masinii (-Server valeria); orice esec opreste inainte de commit;
+    1. opreste serviciile dev (blocheaza build-ul); compilare Release (avertismente = erori), testele unitare .NET si testele Pester ale
+       build-ului de kit; orice esec opreste inainte de commit;
     2. commit (daca exista modificari) si push pe branch-ul curent;
     3. calculeaza versiunea urmatoare AAAA.LL.Major.Release.ServicePack din ultimul tag;
     4. construieste kitul (de test daca lipsesc cheile de semnare) din commitul trimis si il verifica (PackagedKitTests);
-    5. pune tagul pe commit si il publica; opreste Docker Desktop daca nu mai ruleaza niciun container (memoria revine la Windows);
-       reporneste serviciile dev.
-    -SkipTests sare toate testele; -SkipDockerSql sare integrarea SQL din Docker si cand s-a schimbat cod (de exemplu numai scripturi de build);
-    -FullSql ruleaza integrarea pe ambele servere (o data pe zi). Un kit pentru client (cu cheile de semnare) activeaza singur -FullSql,
-    fara saritul automat, si refuza -SkipTests / -SkipDockerSql.
+    5. pune tagul pe commit si il publica; reporneste serviciile dev;
+    6. porneste in fundal integrarea SQL in Docker pentru commitul livrat (build/eod-sql.ps1 -> build/test-sql.ps1 -Server ci, SQL Server
+       2022, versiunea minima suportata, SQL_Latin1_General_CP1_CS_AS), ca livrarea sa dureze ~5 minute, nu ~20. Starea e in
+       artifacts/test-sql/integrare.json (running/passed/failed), jurnalul in integrare.log; la esec apare un mesaj, iar livrarea
+       urmatoare ruleaza integrarea inainte de commit pana trece (un main rosu se repara intai, GIT-04). O integrare inca in curs la
+       livrarea urmatoare e oprita si inlocuita de cea noua. Integrarea se sare daca ultima a trecut si de atunci s-au schimbat numai
+       fisiere care nu ajung in baza sau in backend: Docs, *.md, interfata React (src/Web/erp-web), .github, .claude, .vscode.
+    -WaitSql ruleaza integrarea inainte de commit (esecul opreste livrarea). -FullSql la fel, pe ambele servere: SQL Server 2022 si
+    SQL Server 2025 CU11, copia serverului de dezvoltare (-Server dev). Un kit pentru client (cu cheile de semnare) activeaza singur
+    -FullSql si refuza -SkipTests / -SkipDockerSql. -SqlTests: si pe serverul masinii (-Server valeria), inainte de commit.
+    -SkipTests sare toate testele; -SkipDockerSql sare integrarea SQL din Docker si cand s-a schimbat cod (de exemplu numai scripturi de build).
     Major si Release se schimba manual cu -Major / -Release; ServicePack creste automat.
 .EXAMPLE
     ./build/eod.ps1 -Message "Corectie licente"
     ./build/eod.ps1 -Message "Sfarsitul zilei" -SqlTests
     ./build/eod.ps1 -Message "Kit pentru client" -SigningKeyPath <cheie> -PublicKeyPath <cheie publica> -CodeSigningCertThumbprint <amprenta>
     ./build/eod.ps1 -Message "Scripturi de build" -SkipDockerSql
+    ./build/eod.ps1 -Message "Migrare riscanta" -WaitSql
 #>
 [CmdletBinding()]
 param(
@@ -37,6 +40,7 @@ param(
     [switch]$SqlTests,
     [switch]$SkipDockerSql,
     [switch]$FullSql,
+    [switch]$WaitSql,
     [switch]$NoRestart
 )
 
@@ -50,6 +54,12 @@ function Invoke-Git { & git @args; if ($LASTEXITCODE -ne 0) { throw "git $($args
 # Fisierele care nu ajung in baza sau in backend: schimbarile numai in ele nu cer integrarea SQL (la fel ca paths-ignore din ci.yml).
 function Test-NonBackendPath([string] $Path) {
     $Path -match '^(Docs/|src/Web/erp-web/|\.github/|\.claude/|\.vscode/)' -or $Path -match '\.md$'
+}
+
+# Starea ultimei integrari SQL (build/eod-sql.ps1 sau rularea dinaintea commitului): $null daca nu a rulat niciuna.
+$sqlStatusFile = Join-Path $root 'artifacts/test-sql/integrare.json'
+function Get-SqlIntegrationStatus {
+    if (Test-Path $sqlStatusFile) { Get-Content $sqlStatusFile -Raw | ConvertFrom-Json }
 }
 
 # Fisierele schimbate de la ultimul tag de kit (ultima livrare), inclusiv cele necomise si cele noi; Known = $false daca nu exista tag.
@@ -92,22 +102,40 @@ if (-not $SkipTests) {
     $pester.Output.Verbosity = 'Normal'
     if ((Invoke-Pester -Configuration $pester).FailedCount -gt 0) { throw 'Testele Pester ale build-ului de kit au esuat; nu se face commit.' }
 
-    # Ce facea jobul „sql-integration” din ci.yml: aceleasi proiecte, in Docker; solutia e deja compilata (Debug). Implicit SQL Server 2022
-    # (versiunea minima: prinde ce exista doar in 2025, versiunea serverului de dezvoltare); -FullSql adauga SQL Server 2025.
+    # Ce facea jobul „sql-integration” din ci.yml: aceleasi proiecte, in Docker; solutia e deja compilata (Debug). Implicit dupa livrare, in
+    # fundal (build/eod-sql.ps1), pe SQL Server 2022 (versiunea minima: prinde ce exista doar in 2025, versiunea serverului de dezvoltare);
+    # inainte de commit cu -WaitSql, cu -FullSql (si SQL Server 2025) sau dupa o integrare picata.
+    $previous = Get-SqlIntegrationStatus
+    if ($previous -and $previous.State -eq 'running') {
+        $process = Get-Process -Id $previous.Pid -ErrorAction SilentlyContinue
+        # Acelasi proces, nu un PID refolosit (ConvertFrom-Json intoarce data ca DateTime).
+        if ($process -and [math]::Abs(($process.StartTime - [datetime]$previous.ProcessStart).TotalSeconds) -lt 2) {
+            Write-Warning "Integrarea SQL a livrarii $($previous.Version) inca ruleaza: o opresc, o inlocuieste cea a acestei livrari."
+            & taskkill /PID $previous.Pid /T /F *> $null
+        }
+    }
+    $green = $previous -and $previous.State -eq 'passed'
     $changed = Get-ChangedSinceLastDelivery
     $codeChanged = -not $changed.Known -or @($changed.Files | Where-Object { -not (Test-NonBackendPath $_) }).Count -gt 0
     if ($SkipDockerSql) {
         Write-Warning 'Fara integrarea SQL din Docker (-SkipDockerSql).'
     }
-    elseif (-not $codeChanged -and -not $FullSql) {
+    elseif ($green -and -not $codeChanged -and -not $FullSql -and -not $WaitSql) {
         Write-Host "Fara integrarea SQL din Docker: de la $($changed.Since) s-au schimbat numai documentatie, interfata sau configurari ($($changed.Files.Count) fisiere)." -ForegroundColor Yellow
     }
-    else {
+    elseif ($FullSql -or $WaitSql -or ($previous -and $previous.State -eq 'failed')) {
+        if (-not $FullSql -and -not $WaitSql) {
+            Write-Warning "Integrarea SQL a livrarii $($previous.Version) a picat ($($previous.Detail)): ruleaza acum, inainte de commit."
+        }
         $servers = if ($FullSql) { @('ci', 'dev') } else { @('ci') }
         foreach ($server in $servers) {
             & (Join-Path $PSScriptRoot 'test-sql.ps1') -Server $server -NoBuild
             if ($LASTEXITCODE -ne 0) { throw "Testele de integrare SQL in Docker (-Server $server) au esuat; nu se face commit." }
         }
+        $sqlPassed = $true
+    }
+    else {
+        $sqlAfterDelivery = $true
     }
 }
 
@@ -164,9 +192,21 @@ Invoke-Git tag $version $commit
 Invoke-Git push origin $version
 Write-Host "Gata: commit $($commit.Substring(0, 7)), tag $version, kit in artifacts."
 
-# Docker Desktop tine rezervata memoria cat ruleaza (Hyper-V): se opreste daca nu mai ruleaza niciun container; testele il pornesc singure.
-Import-Module (Join-Path $PSScriptRoot 'DockerDesktop.psm1') -Force
-Stop-ErpDocker
+if ($sqlPassed) {
+    New-Item -ItemType Directory -Force (Split-Path $sqlStatusFile) | Out-Null
+    [ordered]@{ State = 'passed'; Commit = $commit; Version = $version; Finished = (Get-Date).ToString('o'); Detail = 'inainte de commit' } |
+        ConvertTo-Json | Set-Content $sqlStatusFile -Encoding utf8NoBOM
+}
+if ($sqlAfterDelivery) {
+    # Integrarea SQL a commitului livrat, in fundal; ea opreste Docker la sfarsit.
+    Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', (Join-Path $PSScriptRoot 'eod-sql.ps1'), '-Commit', $commit, '-Version', $version
+    Write-Host "Integrarea SQL (SQL Server 2022) ruleaza in fundal: starea in artifacts/test-sql/integrare.json, jurnalul in integrare.log." -ForegroundColor Cyan
+}
+else {
+    # Docker Desktop tine rezervata memoria cat ruleaza (Hyper-V): se opreste daca nu mai ruleaza niciun container; testele il pornesc singure.
+    Import-Module (Join-Path $PSScriptRoot 'DockerDesktop.psm1') -Force
+    Stop-ErpDocker
+}
 
 if (-not $NoRestart) {
     foreach ($s in 'dev-start-backend.ps1', 'dev-start-frontend.ps1') {
