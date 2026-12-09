@@ -26,6 +26,8 @@ export interface AssetCriteria {
   readonly search: string;
   readonly scope: AssetScope;
   readonly assetGroupId: number | undefined;
+  readonly locationId?: number | undefined;
+  readonly responsibleEmployeeId?: number | undefined;
   readonly quick: AssetQuick;
   readonly page: number;
 }
@@ -39,6 +41,12 @@ export function assetQuery(criteria: AssetCriteria): AssetQuery {
   }
   if (criteria.assetGroupId !== undefined) {
     query.AssetGroupId = criteria.assetGroupId;
+  }
+  if (criteria.locationId !== undefined) {
+    query.LocationId = criteria.locationId;
+  }
+  if (criteria.responsibleEmployeeId !== undefined) {
+    query.ResponsibleEmployeeId = criteria.responsibleEmployeeId;
   }
   if (criteria.quick === 'withoutCommissioning') {
     query.WithoutCommissioning = true;

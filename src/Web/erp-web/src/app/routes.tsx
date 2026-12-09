@@ -5,6 +5,10 @@ import { InboxPage, InvoicePage, InvoicesPage } from '../purchasing/InvoicePages
 import { HomePage } from '../home/HomePage';
 import { AssetGroupsPage } from '../fixedAssets/AssetGroupsPage';
 import { AssetsPage } from '../fixedAssets/AssetsPage';
+import { CommissioningsPage } from '../fixedAssets/CommissioningsPage';
+import { ConstructionsPage } from '../fixedAssets/ConstructionsPage';
+import { IntakesPage } from '../fixedAssets/IntakesPage';
+import { PendingIntakesPage } from '../fixedAssets/PendingIntakesPage';
 import { ClassificationCatalogPage } from '../fixedAssets/ClassificationCatalogPage';
 import { DepreciationProfilesPage } from '../fixedAssets/DepreciationProfilesPage';
 import { AppShell } from '../shell/AppShell';
@@ -163,6 +167,10 @@ export const routes = [
       { path: 'integrari/mesaje-spv', element: <SpvMessagesPage /> },
       { path: 'integrari/validare-xml', element: <XmlValidationPage /> },
       { path: 'mijloace-fixe/fise', element: <AssetsPage /> },
+      { path: 'mijloace-fixe/intrari', element: <IntakesPage /> },
+      { path: 'mijloace-fixe/de-preluat', element: <PendingIntakesPage /> },
+      { path: 'mijloace-fixe/pif', element: <CommissioningsPage /> },
+      { path: 'mijloace-fixe/investitii', element: <ConstructionsPage /> },
       { path: 'mijloace-fixe/catalog', element: <ClassificationCatalogPage /> },
       { path: 'mijloace-fixe/grupe', element: <AssetGroupsPage /> },
       { path: 'mijloace-fixe/profiluri', element: <DepreciationProfilesPage /> },

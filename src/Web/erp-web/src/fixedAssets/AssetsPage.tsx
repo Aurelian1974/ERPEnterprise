@@ -13,6 +13,7 @@ import { formatAmount } from '../finance/cashApi';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { useAssetGroups } from './fixedAssetsApi';
+import { useDocumentLookups } from './documentsApi';
 import {
   ASSET_PAGE_SIZE, assetKeys, descriptiveErrors, descriptiveOf, registerApi, useAsset, useAssets,
   type AssetCriteria, type AssetDetail, type AssetQuick, type AssetScope, type DescriptiveDraft,
@@ -42,11 +43,14 @@ export function AssetsPage() {
   const [scope, setScope] = useState<AssetScope>(1);
   const [quick, setQuick] = useState<AssetQuick>('none');
   const [assetGroupId, setAssetGroupId] = useState<number | undefined>();
+  const [locationId, setLocationId] = useState<number | undefined>();
+  const [responsibleEmployeeId, setResponsible] = useState<number | undefined>();
+  const lookups = useDocumentLookups();
   const debounced = useDebounced(search);
-  const filterKey = JSON.stringify([debounced, scope, quick, assetGroupId]);
+  const filterKey = JSON.stringify([debounced, scope, quick, assetGroupId, locationId, responsibleEmployeeId]);
   const [paging, setPaging] = useState({ key: filterKey, page: 1 });
   const page = paging.key === filterKey ? paging.page : 1;
-  const criteria: AssetCriteria = { search: debounced, scope, assetGroupId, quick, page };
+  const criteria: AssetCriteria = { search: debounced, scope, assetGroupId, locationId, responsibleEmployeeId, quick, page };
   const list = useAssets(criteria);
   const data = list.data;
 
@@ -86,6 +90,16 @@ export function AssetsPage() {
               onChange={(e) => setAssetGroupId(e.target.value === '' ? undefined : Number(e.target.value))}>
               <option value="">{t('fa.asset.filter.anyGroup')}</option>
               {(groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{`${g.code} · ${g.name}`}</option>)}
+            </select>
+            <select className="chip" aria-label={t('fa.asset.location')} value={locationId ?? ''}
+              onChange={(e) => setLocationId(e.target.value === '' ? undefined : Number(e.target.value))}>
+              <option value="">{t('fa.asset.filter.anyLocation')}</option>
+              {(lookups.data?.locations ?? []).map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
+            </select>
+            <select className="chip" aria-label={t('fa.asset.responsible')} value={responsibleEmployeeId ?? ''}
+              onChange={(e) => setResponsible(e.target.value === '' ? undefined : Number(e.target.value))}>
+              <option value="">{t('fa.asset.filter.anyResponsible')}</option>
+              {(lookups.data?.employees ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           </div>
           <div className="chips-row">

@@ -251,4 +251,52 @@ public sealed class PendingIntakeIntegrationTests(FixedAssetsDatabase database) 
         // A doua oară linia nu mai e de mijloc fix (53450).
         Assert.Equal(InvoiceErrorCodes.AssetLineNotPending, await Error(() => Send(new ReleasePendingAssetLine(invoiceId, lineId, "Din nou"))));
     }
+
+    [Fact]
+    public async Task A_generated_draft_is_completed_in_place_and_keeps_its_values_sources_and_links()
+    {
+        Allow();
+        var (invoiceId, lineId) = await Invoice("DTS 88240", 2m, 6_100m);
+        await PostInvoice(invoiceId);
+        var generated = await Send(new GenerateAssetIntakesFromInvoices(await Transaction("MFI-FF"), [await Pick(invoiceId, lineId, 2)]));
+        var draft = await Send(new GetAssetIntake(generated.Intakes.Single().Id));
+        var (loc, emp) = await Place();
+
+        // Pasul M2.7b: denumirea, seria și locul pe fiecare fișă, PIF-ul la intrare; regimurile propuse din nou de grupă.
+        var saved = await Send(new SaveAssetIntakeDetails(draft.Id, null, true, "Laptopuri birou Cluj",
+            [.. draft.Lines.Select(l => new AssetIntakeLineDetailInput(l.LineNumber, $"Laptop {l.LineNumber}", l.AssetGroupId, l.ClassificationId, loc, emp,
+                SerialNumber: $"SN-{l.LineNumber}", ManufactureYear: 2026))], draft.RowVersion));
+        var after = await Send(new GetAssetIntake(saved.Id));
+        Assert.True(after.CommissionImmediately);
+        Assert.Equal("Laptopuri birou Cluj", after.Notes);
+        Assert.Equal(["Laptop 1", "Laptop 2"], after.Lines.Select(l => l.Name));
+        Assert.Equal(["SN-1", "SN-2"], after.Lines.Select(l => l.SerialNumber!));
+        Assert.Equal(draft.Lines.Select(l => (l.Id, l.IntakeValue, l.SourceLineId)), after.Lines.Select(l => (l.Id, l.IntakeValue, l.SourceLineId)));
+        Assert.All(after.Lines, l => Assert.Equal(["BOOK", "TAX"], l.Books.Select(b => b.BookCode)));
+
+        // Legăturile rămân: linia nu revine în coadă; versiunea veche e refuzată; ciorna se validează.
+        Assert.DoesNotContain(await Send(new GetPendingAssetIntakes()), q => q.LineId == lineId);
+        Assert.Equal(CoreErrorCodes.ConcurrencyConflict, await Error(() => Send(new SaveAssetIntakeDetails(draft.Id, null, false, null,
+            [.. draft.Lines.Select(l => new AssetIntakeLineDetailInput(l.LineNumber, l.Name, l.AssetGroupId, l.ClassificationId))], draft.RowVersion))));
+        var done = await Send(new ValidateAssetIntake(saved.Id, saved.RowVersion));
+        Assert.All((await Send(new GetAssetIntake(done.Id))).Lines, l => Assert.Equal((byte)2, l.AssetStatus));
+    }
+
+    [Fact]
+    public async Task A_manual_intake_is_not_completed_in_place_and_the_lookups_list_the_module_transactions()
+    {
+        Allow();
+        var (loc, _) = await Place();
+        var draft = await Send(new SaveAssetIntake(null, await Transaction("MFI-PRD"), Day, null, null, null, null, null, false, null,
+            [new AssetIntakeLineInput("Banc de lucru", await Group("IT"), null, 7_000m, LocationId: loc)], null));
+        var intake = await Send(new GetAssetIntake(draft.Id));
+        Assert.Equal(IntakeErrorCodes.TransactionNotSupported, await Error(() => Send(new SaveAssetIntakeDetails(draft.Id, null, false, null,
+            [new AssetIntakeLineDetailInput(1, "Banc", intake.Lines[0].AssetGroupId, null)], draft.RowVersion))));
+
+        Permissions.Add(FixedAssetsPermissions.AssetView);
+        var lookups = await Send(new Erp.FixedAssets.Application.Register.GetFixedAssetDocumentLookups());
+        Assert.Contains(lookups.Transactions, t => t.Code == "MFI-FF" && t.DocumentType == "FixedAssets.AssetIntake");
+        Assert.Contains(lookups.Transactions, t => t.Code == "PIF-MFI");
+        Assert.Contains(lookups.Locations, l => l.Id == loc);
+    }
 }

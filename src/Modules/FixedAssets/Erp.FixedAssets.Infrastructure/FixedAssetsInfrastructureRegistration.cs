@@ -26,6 +26,8 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Configuration.IFixedAssetConfigurationStore, FixedAssetConfigurationStore>();
         services.AddScoped<IAssetRegisterQueries, Register.AssetRegisterQueries>();
         services.AddScoped<Application.Register.IAssetRegisterStore, Register.AssetRegisterStore>();
+        services.AddScoped<Application.Register.IDocumentLookupsStore, Register.DocumentLookupsStore>();
+        services.AddScoped<Application.Intakes.IAssetIntakeDetailsStore, Intakes.AssetIntakeStore>();
         services.AddScoped<Application.Register.IInventoryNumberStore, Register.InventoryNumberStore>();
         services.AddScoped<Application.Intakes.IAssetIntakeStore, Intakes.AssetIntakeStore>();
         services.AddScoped<Application.Intakes.IntakeLineBuilder>();

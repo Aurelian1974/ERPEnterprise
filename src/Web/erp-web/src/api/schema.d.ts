@@ -16405,6 +16405,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/intakes/{id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveAssetIntakeDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/intakes/{id}/validate": {
         parameters: {
             query?: never;
@@ -16797,6 +16813,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/document-lookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFixedAssetDocumentLookups"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17948,6 +17980,30 @@ export interface components {
             lines: components["schemas"]["AssetIntakeLineDto"][];
             /** Format: byte */
             rowVersion: string;
+        };
+        AssetIntakeLineDetailInput: {
+            /** Format: int16 */
+            lineNumber: number;
+            name: string;
+            /** Format: int32 */
+            assetGroupId: number;
+            /** Format: int32 */
+            classificationId: null | number;
+            /** Format: int32 */
+            locationId?: null | number;
+            /** Format: int32 */
+            responsibleEmployeeId?: null | number;
+            /** Format: int32 */
+            costCenterId?: null | number;
+            /** Format: int32 */
+            departmentId?: null | number;
+            serialNumber?: null | string;
+            /** Format: int16 */
+            manufactureYear?: null | number;
+            /** Format: date */
+            warrantyUntil?: null | string;
+            notes?: null | string;
+            books?: null | components["schemas"]["AssetIntakeBookInput"][];
         };
         AssetIntakeLineDto: {
             /** Format: int64 */
@@ -23695,6 +23751,25 @@ export interface components {
             validUntil: string;
             reason: string;
         };
+        FaDimensionDto: {
+            /** Format: int32 */
+            id: number;
+            dimensionType: string;
+            code: string;
+            name: string;
+        };
+        FaEmployeeDto: {
+            /** Format: int32 */
+            id: number;
+            employeeNo: string;
+            name: string;
+        };
+        FaLocationDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
         FamilyAttributeInput: {
             /** Format: int32 */
             attributeId: number;
@@ -23712,6 +23787,14 @@ export interface components {
             source: number;
             /** Format: uint8 */
             groupDepth: null | number;
+        };
+        FaTransactionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            documentType: string;
+            behavior: string;
         };
         FinalizeInventoryCount: {
             /** Format: int64 */
@@ -23812,6 +23895,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             periods: components["schemas"]["AccountingPeriodDto"][];
+        };
+        FixedAssetDocumentLookupsDto: {
+            transactions: components["schemas"]["FaTransactionDto"][];
+            locations: components["schemas"]["FaLocationDto"][];
+            employees: components["schemas"]["FaEmployeeDto"][];
+            dimensions: components["schemas"]["FaDimensionDto"][];
         };
         FixedAssetNomenclaturesDto: {
             items: components["schemas"]["NomenclatureItemDto"][];
@@ -34279,6 +34368,17 @@ export interface components {
             lines: components["schemas"]["AssetIntakeLineInput"][];
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SaveAssetIntakeDetails: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            accountingDate: null | string;
+            commissionImmediately: boolean;
+            notes: null | string;
+            lines: components["schemas"]["AssetIntakeLineDetailInput"][];
+            /** Format: byte */
+            rowVersion: string;
         };
         SaveAutoSoftCloseDay: {
             /** Format: int32 */
@@ -103823,6 +103923,68 @@ export interface operations {
             };
         };
     };
+    SaveAssetIntakeDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetIntakeDetails"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedIntake"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ValidateAssetIntake: {
         parameters: {
             query?: never;
@@ -105328,6 +105490,35 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFixedAssetDocumentLookups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAssetDocumentLookupsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

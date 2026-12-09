@@ -81,6 +81,8 @@ public static class FixedAssetsApiRegistration
             .WithName("CreateAssetIntake").Saves<SavedIntake>();
         fa.MapPut("/intakes/{id:long}", (long id, SaveAssetIntake body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("UpdateAssetIntake").Saves<SavedIntake>();
+        fa.MapPut("/intakes/{id:long}/details", (long id, SaveAssetIntakeDetails body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("SaveAssetIntakeDetails").Saves<SavedIntake>();
         fa.MapPost("/intakes/{id:long}/validate", (long id, ValidateAssetIntake body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("ValidateAssetIntake").Saves<SavedIntake>();
         fa.MapPost("/intakes/{id:long}/reverse", (long id, ReverseAssetIntake body, ISender sender, CancellationToken ct) =>
@@ -161,6 +163,8 @@ public static class FixedAssetsApiRegistration
             .WithName("GetAssets").Produces<AssetPageDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/assets/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAsset(id), ct))
             .WithName("GetAsset").Produces<AssetDetailDto>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/document-lookups", (ISender sender, CancellationToken ct) => sender.Send(new GetFixedAssetDocumentLookups(), ct))
+            .WithName("GetFixedAssetDocumentLookups").Produces<FixedAssetDocumentLookupsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPut("/assets/{id:long}/descriptive", (long id, SaveAssetDescriptive body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("SaveAssetDescriptive").Saves<byte[]>();
     }

@@ -7,7 +7,7 @@ using Erp.FixedAssets.Contracts;
 namespace Erp.FixedAssets.Infrastructure.Intakes;
 
 /// <summary>Intrarile de mijloace fixe (fa.usp_AssetIntake_*), in tranzactia sesiunii.</summary>
-public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore
+public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IAssetIntakeDetailsStore
 {
     public async Task<IReadOnlyList<AssetIntakeListItemDto>> ListAsync(int companyId, byte? status, DateOnly? from, DateOnly? to, CancellationToken ct)
     {
@@ -45,6 +45,31 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore
     public async Task<SavedIntake> SaveAsync(AssetIntakeRecord intake, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(intake);
+        var (lines, books) = Tables(intake.Lines);
+        return await session.Connection.QuerySingleAsync<SavedIntake>(Command("fa.usp_AssetIntake_Save", new
+        {
+            intake.Id, intake.CompanyId, UserId = userId, intake.TransactionTypeId, DocumentDate = Date(intake.DocumentDate),
+            AccountingDate = Date(intake.AccountingDate), intake.AcquisitionModeId, intake.PartnerId, intake.SourceDocumentRef, intake.CurrencyCode,
+            intake.ExchangeRate, intake.CommissionImmediately, intake.IsLeased, intake.Notes, intake.RowVersion,
+            Lines = lines.AsTableValuedParameter("fa.AssetIntakeLineList"), Books = books.AsTableValuedParameter("fa.AssetIntakeBookList"),
+        }, ct)).ConfigureAwait(false);
+    }
+
+    public async Task<SavedIntake> SaveDetailsAsync(int companyId, int userId, long id, DateOnly accountingDate, bool commissionImmediately, string? notes,
+        IReadOnlyList<AssetIntakeLineRecord> lines, byte[] rowVersion, CancellationToken ct)
+    {
+        var (lineTable, bookTable) = Tables(lines);
+        return await session.Connection.QuerySingleAsync<SavedIntake>(Command("fa.usp_AssetIntake_SaveDetails", new
+        {
+            Id = id, CompanyId = companyId, UserId = userId, AccountingDate = Date(accountingDate), CommissionImmediately = commissionImmediately, Notes = notes,
+            RowVersion = rowVersion, Lines = lineTable.AsTableValuedParameter("fa.AssetIntakeLineList"),
+            Books = bookTable.AsTableValuedParameter("fa.AssetIntakeBookList"),
+        }, ct)).ConfigureAwait(false);
+    }
+
+    /// <summary>Liniile si regimurile ca TVP-uri fa.AssetIntakeLineList / fa.AssetIntakeBookList.</summary>
+    private static (DataTable Lines, DataTable Books) Tables(IReadOnlyList<AssetIntakeLineRecord> records)
+    {
         var lines = new DataTable();
         foreach (var (name, type) in new (string, Type)[]
         {
@@ -70,7 +95,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore
             books.Columns.Add(name, type);
         }
 
-        foreach (var l in intake.Lines)
+        foreach (var l in records)
         {
             lines.Rows.Add(l.LineNumber, l.Name, Db(l.ItemId), Db(l.ItemVariantId), l.AssetGroupId, Db(l.ClassificationId), l.IntakeValue, l.NonDeductibleVat,
                 l.AdditionalCost, Db(l.LocationId), Db(l.ResponsibleEmployeeId), Db(l.CostCenterId), Db(l.DepartmentId), Db(l.SerialNumber),
@@ -83,13 +108,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore
             }
         }
 
-        return await session.Connection.QuerySingleAsync<SavedIntake>(Command("fa.usp_AssetIntake_Save", new
-        {
-            intake.Id, intake.CompanyId, UserId = userId, intake.TransactionTypeId, DocumentDate = Date(intake.DocumentDate),
-            AccountingDate = Date(intake.AccountingDate), intake.AcquisitionModeId, intake.PartnerId, intake.SourceDocumentRef, intake.CurrencyCode,
-            intake.ExchangeRate, intake.CommissionImmediately, intake.IsLeased, intake.Notes, intake.RowVersion,
-            Lines = lines.AsTableValuedParameter("fa.AssetIntakeLineList"), Books = books.AsTableValuedParameter("fa.AssetIntakeBookList"),
-        }, ct)).ConfigureAwait(false);
+        return (lines, books);
     }
 
     public Task<PostedIntake> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, IReadOnlyCollection<long> belowThresholdAssetIds,

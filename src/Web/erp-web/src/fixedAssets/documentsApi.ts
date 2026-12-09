@@ -1,0 +1,208 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { api } from '../api/client';
+import { unwrap } from '../api/problem';
+import type { components } from '../api/schema';
+
+// Mijloace fixe › documentele M2 (02.15 M2 3.3–3.6, 11; machetele m2-03 coada, m2-04 intrarea, m2-05 investitia in curs, m2-06 PIF-ul; pasul M2.7b).
+// Sumele vin calculate de server; ecranele doar le afiseaza (fara calcule monetare in client).
+
+type S = components['schemas'];
+export type DocumentLookups = S['FixedAssetDocumentLookupsDto'];
+export type FaTransaction = S['FaTransactionDto'];
+export type IntakeListItem = S['AssetIntakeListItemDto'];
+export type Intake = S['AssetIntakeDto'];
+export type IntakeLine = S['AssetIntakeLineDto'];
+export type IntakeLineInput = S['AssetIntakeLineInput'];
+export type IntakeLineDetail = S['AssetIntakeLineDetailInput'];
+export type SaveIntakeBody = S['SaveAssetIntake'];
+export type PendingLine = S['PendingAssetIntakeDto'];
+export type PendingPick = S['PendingAssetLineInput'];
+export type CommissioningListItem = S['AssetCommissioningListItemDto'];
+export type Commissioning = S['AssetCommissioningDto'];
+export type GenerationPick = S['GenerationPick'];
+export type ConstructionListItem = S['ConstructionListItemDto'];
+export type Construction = S['ConstructionDto'];
+export type ConstructionCost = S['ConstructionCostDto'];
+export type SettlementLine = S['ConstructionSettlementLineInput'];
+
+export const DocumentTypes = {
+  intake: 'FixedAssets.AssetIntake',
+  commissioning: 'FixedAssets.AssetCommissioning',
+  construction: 'FixedAssets.ConstructionInProgress',
+} as const;
+
+/** Comportamentele intrarilor fara sursa (formularul complet); celelalte se genereaza din sursa si se completeaza pe loc. */
+export const MANUAL_INTAKE_BEHAVIORS: readonly string[] = ['Intake.OwnProduction', 'Intake.Contribution', 'Intake.Donation', 'Intake.FinanceLease'];
+export const GENERATED_INTAKE_BEHAVIORS: readonly string[] = ['Intake.FromSupplierInvoice', 'Intake.FromReceipt', 'Intake.FromConstruction'];
+
+/** Starea documentelor M2: 1 ciorna, 2 validat, 3 stornat, 4 anulat. */
+export const documentPill = (status: number) => (status === 2 ? 'pill ok' : status === 1 ? 'pill warn' : 'pill off');
+
+export const faDocumentKeys = {
+  lookups: ['fixed-assets', 'document-lookups'] as const,
+  intakes: ['fixed-assets', 'intakes'] as const,
+  intakeList: (status: number | undefined) => ['fixed-assets', 'intakes', 'list', status ?? 0] as const,
+  intake: (id: number) => ['fixed-assets', 'intakes', 'detail', id] as const,
+  pending: ['fixed-assets', 'pending-intakes'] as const,
+  commissionings: ['fixed-assets', 'commissionings'] as const,
+  commissioningList: (status: number | undefined) => ['fixed-assets', 'commissionings', 'list', status ?? 0] as const,
+  commissioning: (id: number) => ['fixed-assets', 'commissionings', 'detail', id] as const,
+  constructions: ['fixed-assets', 'constructions'] as const,
+  constructionList: (status: number | undefined) => ['fixed-assets', 'constructions', 'list', status ?? 0] as const,
+  construction: (id: number) => ['fixed-assets', 'constructions', 'detail', id] as const,
+};
+
+export function useDocumentLookups() {
+  return useQuery({
+    queryKey: faDocumentKeys.lookups,
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/document-lookups', { signal })),
+  });
+}
+
+export function useIntakes(status: number | undefined) {
+  return useQuery({
+    queryKey: faDocumentKeys.intakeList(status),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/intakes', { params: { query: status === undefined ? {} : { status } }, signal })),
+  });
+}
+
+export function useIntake(id: number | undefined) {
+  return useQuery({
+    queryKey: faDocumentKeys.intake(id ?? 0),
+    enabled: id !== undefined,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/intakes/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+  });
+}
+
+export function usePendingIntakes() {
+  return useQuery({ queryKey: faDocumentKeys.pending, queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/pending-intakes', { signal })) });
+}
+
+export function useCommissionings(status: number | undefined) {
+  return useQuery({
+    queryKey: faDocumentKeys.commissioningList(status),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/commissionings', { params: { query: status === undefined ? {} : { status } }, signal })),
+  });
+}
+
+export function useCommissioning(id: number | undefined) {
+  return useQuery({
+    queryKey: faDocumentKeys.commissioning(id ?? 0),
+    enabled: id !== undefined,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/commissionings/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+  });
+}
+
+export function useConstructions(status: number | undefined) {
+  return useQuery({
+    queryKey: faDocumentKeys.constructionList(status),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/constructions', { params: { query: status === undefined ? {} : { status } }, signal })),
+  });
+}
+
+export function useConstruction(id: number | undefined) {
+  return useQuery({
+    queryKey: faDocumentKeys.construction(id ?? 0),
+    enabled: id !== undefined,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/constructions/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+  });
+}
+
+const version = (rowVersion: string) => ({ rowVersion });
+
+export const faDocumentApi = {
+  async saveIntake(body: SaveIntakeBody) {
+    return body.id == null
+      ? unwrap(await api.POST('/api/fixed-assets/intakes', { body }))
+      : unwrap(await api.PUT('/api/fixed-assets/intakes/{id}', { params: { path: { id: body.id } }, body }));
+  },
+  async saveIntakeDetails(id: number, body: Omit<S['SaveAssetIntakeDetails'], 'id'>) {
+    return unwrap(await api.PUT('/api/fixed-assets/intakes/{id}/details', { params: { path: { id } }, body: { ...body, id } }));
+  },
+  async validateIntake(id: number, rowVersion: string) {
+    return unwrap(await api.POST('/api/fixed-assets/intakes/{id}/validate', { params: { path: { id } }, body: { id, ...version(rowVersion) } }));
+  },
+  async reverseIntake(id: number, rowVersion: string, reason: string, reversalDate: string | null) {
+    return unwrap(await api.POST('/api/fixed-assets/intakes/{id}/reverse', { params: { path: { id } }, body: { id, reason, reversalDate, rowVersion } }));
+  },
+  async cancelIntake(id: number, rowVersion: string) {
+    return unwrap(await api.POST('/api/fixed-assets/intakes/{id}/cancel', { params: { path: { id } }, body: { id, ...version(rowVersion) } }));
+  },
+  async generateFromQueue(body: S['GenerateAssetIntakesFromInvoices']) {
+    return unwrap(await api.POST('/api/fixed-assets/pending-intakes/generate', { body }));
+  },
+  async releasePending(invoiceId: number, invoiceLineId: number, reason: string) {
+    return unwrap(await api.POST('/api/fixed-assets/pending-intakes/release', { body: { invoiceId, invoiceLineId, reason } }));
+  },
+  async generateCommissioning(body: S['GenerateAssetCommissioning']) {
+    return unwrap(await api.POST('/api/fixed-assets/commissionings', { body }));
+  },
+  async saveCommissioning(id: number, body: Omit<S['SaveAssetCommissioning'], 'id'>) {
+    return unwrap(await api.PUT('/api/fixed-assets/commissionings/{id}', { params: { path: { id } }, body: { ...body, id } }));
+  },
+  async validateCommissioning(id: number, rowVersion: string) {
+    return unwrap(await api.POST('/api/fixed-assets/commissionings/{id}/validate', { params: { path: { id } }, body: { id, ...version(rowVersion) } }));
+  },
+  async reverseCommissioning(id: number, rowVersion: string, reason: string, reversalDate: string | null) {
+    return unwrap(await api.POST('/api/fixed-assets/commissionings/{id}/reverse', { params: { path: { id } }, body: { id, reason, reversalDate, rowVersion } }));
+  },
+  async cancelCommissioning(id: number, rowVersion: string) {
+    return unwrap(await api.POST('/api/fixed-assets/commissionings/{id}/cancel', { params: { path: { id } }, body: { id, ...version(rowVersion) } }));
+  },
+  async saveConstruction(body: S['SaveConstruction']) {
+    return body.id == null
+      ? unwrap(await api.POST('/api/fixed-assets/constructions', { body }))
+      : unwrap(await api.PUT('/api/fixed-assets/constructions/{id}', { params: { path: { id: body.id } }, body }));
+  },
+  async cancelConstruction(id: number, rowVersion: string) {
+    return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/cancel', { params: { path: { id } }, body: { id, ...version(rowVersion) } }));
+  },
+  async addLabor(body: S['AddConstructionLabor']) {
+    return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/labor', { params: { path: { id: body.constructionId } }, body }));
+  },
+  async addInvoices(body: S['AddInvoicesToConstruction']) {
+    return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/invoices', { params: { path: { id: body.constructionId } }, body }));
+  },
+  async reverseCost(costId: number, reason: string, reversalDate: string | null) {
+    return unwrap(await api.POST('/api/fixed-assets/construction-costs/{costId}/reverse', { params: { path: { costId } }, body: { costId, reason, reversalDate } }));
+  },
+  async settle(body: S['SettleConstruction']) {
+    return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/settle', { params: { path: { id: body.constructionId } }, body }));
+  },
+};
+
+/** Liniile ciornei generate ca detalii editabile (valorile si sursele raman pe server). */
+export const detailsOf = (intake: Intake): IntakeLineDetail[] => intake.lines.map((l) => ({
+  lineNumber: l.lineNumber,
+  name: l.name,
+  assetGroupId: l.assetGroupId,
+  classificationId: l.classificationId,
+  locationId: l.locationId,
+  responsibleEmployeeId: l.responsibleEmployeeId,
+  costCenterId: l.costCenterId,
+  departmentId: l.departmentId,
+  serialNumber: l.serialNumber,
+  manufactureYear: l.manufactureYear,
+  warrantyUntil: l.warrantyUntil,
+  notes: l.notes,
+  books: l.books.map((b) => ({
+    bookCode: b.bookCode, depreciationProfileId: b.depreciationProfileId, usefulLifeMonths: b.usefulLifeMonths, lifeReasonId: b.lifeReasonId,
+    priorDepreciationMonths: b.priorDepreciationMonths, priorAccumulatedDepreciation: b.priorAccumulatedDepreciation, salvageValue: b.salvageValue,
+    unitsTotal: b.unitsTotal,
+  })),
+}));
+
+/** Liniile ciornei manuale ca linii de formular (o fisa pe linie; bucatile s-au desfacut la salvare). */
+export const inputsOf = (intake: Intake): IntakeLineInput[] => intake.lines.map((l) => ({
+  name: l.name, assetGroupId: l.assetGroupId, classificationId: l.classificationId, intakeValue: l.intakeValue, pieces: 1, nonDeductibleVat: l.nonDeductibleVat,
+  additionalCost: l.additionalCost, itemId: l.itemId, itemVariantId: l.itemVariantId, locationId: l.locationId, responsibleEmployeeId: l.responsibleEmployeeId,
+  costCenterId: l.costCenterId, departmentId: l.departmentId, serialNumber: l.serialNumber, manufactureYear: l.manufactureYear, warrantyUntil: l.warrantyUntil,
+  parentLineNumber: l.parentLineNumber, supplierPartnerId: l.supplierPartnerId, notes: l.notes, books: null,
+}));
+
+/** Cate bucati se pot genera dintr-o linie a cozii: doar rest intreg (o fisa pe bucata). */
+export const wholePieces = (remaining: number) => (Number.isInteger(remaining) && remaining > 0 ? remaining : 0);
