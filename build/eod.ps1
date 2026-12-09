@@ -2,16 +2,21 @@
 .SYNOPSIS
     End of day (GIT-06): commit, push, kit nou si tag pe commit.
 .DESCRIPTION
-    1. opreste serviciile dev (blocheaza build-ul) si ruleaza testele unitare .NET; cu -SqlTests si testele de integrare SQL pe
-       serverul masinii (build/test-sql.ps1 -Server valeria), pe rand, inainte de commit;
+    Inlocuieste CI-ul de backend din GitHub (ci.yml ruleaza doar manual, GIT-04, 09.12.2026); pe GitHub ruleaza automat doar ci-web.yml.
+    1. opreste serviciile dev (blocheaza build-ul); compilare Release (avertismente = erori), testele unitare .NET, testele Pester ale
+       build-ului de kit si testele de integrare SQL in Docker pe cele doua servere din CI (build/test-sql.ps1 -Server dev: SQL Server 2025
+       CU11; -Server ci: SQL Server 2022, versiunea minima; ambele SQL_Latin1_General_CP1_CS_AS); cu -SqlTests si pe serverul masinii
+       (-Server valeria); orice esec opreste inainte de commit;
     2. commit (daca exista modificari) si push pe branch-ul curent;
     3. calculeaza versiunea urmatoare AAAA.LL.Major.Release.ServicePack din ultimul tag;
-    4. construieste kitul (de test daca lipsesc cheile de semnare) din commitul trimis;
+    4. construieste kitul (de test daca lipsesc cheile de semnare) din commitul trimis si il verifica (PackagedKitTests);
     5. pune tagul pe commit si il publica; reporneste serviciile dev.
+    -SkipTests sare toate testele; -SkipDockerSql sare doar integrarea SQL din Docker (de exemplu pentru o schimbare numai de documentatie).
     Major si Release se schimba manual cu -Major / -Release; ServicePack creste automat.
 .EXAMPLE
     ./build/eod.ps1 -Message "Corectie licente"
     ./build/eod.ps1 -Message "Sfarsitul zilei" -SqlTests
+    ./build/eod.ps1 -Message "Documentatie" -SkipDockerSql
 #>
 [CmdletBinding()]
 param(
@@ -24,6 +29,7 @@ param(
     [string]$HostingBundlePath,
     [switch]$SkipTests,
     [switch]$SqlTests,
+    [switch]$SkipDockerSql,
     [switch]$NoRestart
 )
 
@@ -41,11 +47,35 @@ if ($branch -eq 'HEAD') { throw 'HEAD detasat; treceti pe un branch.' }
 & (Join-Path $PSScriptRoot 'dev-stop-frontend.ps1')
 
 if (-not $SkipTests) {
+    # Ce facea jobul „installer” din ci.yml: compilarea Release, testele unitare si testele Pester ale build-ului de kit.
+    & dotnet build Erp.slnx -c Release -v q --nologo
+    if ($LASTEXITCODE -ne 0) { throw 'Compilarea Release a esuat; nu se face commit.' }
     & dotnet test --solution Erp.slnx --filter-not-trait 'Category=Integration'
     if ($LASTEXITCODE -ne 0) { throw 'Testele au esuat; nu se face commit.' }
+
+    if (-not (Get-Module -ListAvailable Pester | Where-Object Version -ge ([version]'5.5.0'))) {
+        Install-Module Pester -MinimumVersion 5.5.0 -Force -Scope CurrentUser -SkipPublisherCheck
+    }
+    Import-Module Pester -MinimumVersion 5.5.0
+    $pester = New-PesterConfiguration
+    $pester.Run.Path = Join-Path $PSScriptRoot 'tests'
+    $pester.Run.PassThru = $true
+    $pester.Output.Verbosity = 'Normal'
+    if ((Invoke-Pester -Configuration $pester).FailedCount -gt 0) { throw 'Testele Pester ale build-ului de kit au esuat; nu se face commit.' }
+
+    # Ce facea jobul „sql-integration” din ci.yml: aceleasi proiecte, pe aceleasi doua servere, in Docker; solutia e deja compilata (Debug).
+    if (-not $SkipDockerSql) {
+        foreach ($server in 'dev', 'ci') {
+            & (Join-Path $PSScriptRoot 'test-sql.ps1') -Server $server -NoBuild
+            if ($LASTEXITCODE -ne 0) { throw "Testele de integrare SQL in Docker (-Server $server) au esuat; nu se face commit." }
+        }
+    }
+    else {
+        Write-Warning 'Fara integrarea SQL din Docker (-SkipDockerSql).'
+    }
 }
 
-# Testele de integrare pe serverul real al masinii (ziua se testeaza in Docker cu build/test-sql.ps1); solutia e deja compilata.
+# Testele de integrare pe serverul real al masinii; solutia e deja compilata.
 if ($SqlTests) {
     & (Join-Path $PSScriptRoot 'test-sql.ps1') -Server valeria -NoBuild:(-not $SkipTests)
     if ($LASTEXITCODE -ne 0) { throw 'Testele de integrare SQL pe Valeria au esuat; nu se face commit.' }
@@ -80,6 +110,19 @@ $bundle = if ($HostingBundlePath) { $HostingBundlePath } else { Get-ChildItem (J
 if ($bundle) { $kitArgs.HostingBundlePath = $bundle }
 
 & (Join-Path $PSScriptRoot 'package-kit.ps1') @kitArgs
+
+# Verificarea kitului generat (PackagedKitTests, ca in ci.yml), inainte de tag.
+if (-not $SkipTests) {
+    $env:ERP_TEST_KIT_DIR = (Resolve-Path (Join-Path $root "artifacts/ERP-$version-kit")).Path
+    $env:ERP_TEST_KIT_PUBLIC_KEY = if ($kitArgs.TestKit) { (Resolve-Path (Join-Path $root 'artifacts/kit-signing-test/kit-test-public.pem')).Path } else { (Resolve-Path $PublicKeyPath).Path }
+    try {
+        & dotnet test --project (Join-Path $root 'src/Setup/Erp.Setup.Tests/Erp.Setup.Tests.csproj') --filter-class Erp.Setup.Tests.Kit.PackagedKitTests
+        if ($LASTEXITCODE -ne 0) { throw "Verificarea kitului $version a esuat; tagul nu se pune." }
+    }
+    finally {
+        Remove-Item env:ERP_TEST_KIT_DIR, env:ERP_TEST_KIT_PUBLIC_KEY -ErrorAction SilentlyContinue
+    }
+}
 
 Invoke-Git tag $version $commit
 Invoke-Git push origin $version
