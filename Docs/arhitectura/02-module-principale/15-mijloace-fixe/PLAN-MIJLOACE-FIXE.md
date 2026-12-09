@@ -1,7 +1,7 @@
 # Planul de implementare 02.15 Mijloace fixe și obiecte de inventar
 
 Specificațiile: [M1](M1-CONFIGURARE.md) … [M7](M7-INVENTARIERE-RAPOARTE.md), aprobate autonom pe 27.11.2026. Planul a fost întocmit pe 08.12.2026, în lucru autonom (Aurelian: „vei lucra autonom pentru următorul modul”).
-Ca la Achiziții și Integrări, fiecare pas se termină cu testele lui (criteriile din secțiunea 12 a părții), commit, push pe `main`, kit și tag (`GIT-06`) și CI verde.
+Ca la Achiziții și Integrări, fiecare pas se termină cu testele lui (criteriile din secțiunea 12 a părții), commit și push pe `main` (`build/eod.ps1`) și integrarea SQL trecută; kitul și tagul se fac numai la cererea responsabilului proiectului, când lucrul e gata de testare (`GIT-06`, 09.12.2026).
 Ce rămâne nefăcut la sfârșitul unui pas se trece în nota pasului. Pașii părților M2–M7 se detaliază la începutul fiecărei părți, după ce partea anterioară e livrată.
 
 ## 1. Ordinea
