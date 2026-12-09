@@ -4,20 +4,24 @@
 .DESCRIPTION
     Inlocuieste CI-ul de backend din GitHub (ci.yml ruleaza doar manual, GIT-04, 09.12.2026); pe GitHub ruleaza automat doar ci-web.yml.
     1. opreste serviciile dev (blocheaza build-ul); compilare Release (avertismente = erori), testele unitare .NET, testele Pester ale
-       build-ului de kit si testele de integrare SQL in Docker pe cele doua servere din CI (build/test-sql.ps1 -Server dev: SQL Server 2025
-       CU11; -Server ci: SQL Server 2022, versiunea minima; ambele SQL_Latin1_General_CP1_CS_AS); cu -SqlTests si pe serverul masinii
-       (-Server valeria); orice esec opreste inainte de commit;
+       build-ului de kit si testele de integrare SQL in Docker (build/test-sql.ps1): implicit pe SQL Server 2022, versiunea minima suportata
+       (-Server ci); cu -FullSql si pe SQL Server 2025 CU11, copia serverului de dezvoltare (-Server dev); ambele
+       SQL_Latin1_General_CP1_CS_AS. Integrarea se sare singura daca de la ultimul tag (ultima livrare) s-au schimbat numai fisiere care
+       nu ajung in baza sau in backend: Docs, *.md, interfata React (src/Web/erp-web), .github, .claude, .vscode. Cu -SqlTests si pe
+       serverul masinii (-Server valeria); orice esec opreste inainte de commit;
     2. commit (daca exista modificari) si push pe branch-ul curent;
     3. calculeaza versiunea urmatoare AAAA.LL.Major.Release.ServicePack din ultimul tag;
     4. construieste kitul (de test daca lipsesc cheile de semnare) din commitul trimis si il verifica (PackagedKitTests);
     5. pune tagul pe commit si il publica; opreste Docker Desktop daca nu mai ruleaza niciun container (memoria revine la Windows);
        reporneste serviciile dev.
-    -SkipTests sare toate testele; -SkipDockerSql sare doar integrarea SQL din Docker (de exemplu pentru o schimbare numai de documentatie).
+    -SkipTests sare toate testele; -SkipDockerSql sare integrarea SQL din Docker si cand s-a schimbat cod (de exemplu numai scripturi de build);
+    -FullSql ruleaza integrarea pe ambele servere (inaintea unui kit pentru client sau o data pe zi).
     Major si Release se schimba manual cu -Major / -Release; ServicePack creste automat.
 .EXAMPLE
     ./build/eod.ps1 -Message "Corectie licente"
     ./build/eod.ps1 -Message "Sfarsitul zilei" -SqlTests
-    ./build/eod.ps1 -Message "Documentatie" -SkipDockerSql
+    ./build/eod.ps1 -Message "Kit pentru client" -FullSql
+    ./build/eod.ps1 -Message "Scripturi de build" -SkipDockerSql
 #>
 [CmdletBinding()]
 param(
@@ -31,6 +35,7 @@ param(
     [switch]$SkipTests,
     [switch]$SqlTests,
     [switch]$SkipDockerSql,
+    [switch]$FullSql,
     [switch]$NoRestart
 )
 
@@ -40,6 +45,21 @@ Set-Location $root
 Import-Module (Join-Path $PSScriptRoot 'KitBuilder.psm1') -Force
 
 function Invoke-Git { & git @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') a esuat." } }
+
+# Fisierele care nu ajung in baza sau in backend: schimbarile numai in ele nu cer integrarea SQL (la fel ca paths-ignore din ci.yml).
+function Test-NonBackendPath([string] $Path) {
+    $Path -match '^(Docs/|src/Web/erp-web/|\.github/|\.claude/|\.vscode/)' -or $Path -match '\.md$'
+}
+
+# Fisierele schimbate de la ultimul tag de kit (ultima livrare), inclusiv cele necomise si cele noi; Known = $false daca nu exista tag.
+function Get-ChangedSinceLastDelivery {
+    $last = Get-KitVersionTags -RepoRoot $root | Sort-Object { Get-VersionSortKey $_.Version } | Select-Object -Last 1
+    if (-not $last) { return [pscustomobject]@{ Known = $false; Since = $null; Files = @() } }
+    $diff = @(& git diff --name-only $last.Tag)
+    if ($LASTEXITCODE -ne 0) { return [pscustomobject]@{ Known = $false; Since = $last.Tag; Files = @() } }
+    $files = $diff + @(& git ls-files --others --exclude-standard)
+    [pscustomobject]@{ Known = $true; Since = $last.Tag; Files = @($files | Where-Object { $_ } | Sort-Object -Unique) }
+}
 
 $branch = (& git rev-parse --abbrev-ref HEAD).Trim()
 if ($branch -eq 'HEAD') { throw 'HEAD detasat; treceti pe un branch.' }
@@ -64,15 +84,22 @@ if (-not $SkipTests) {
     $pester.Output.Verbosity = 'Normal'
     if ((Invoke-Pester -Configuration $pester).FailedCount -gt 0) { throw 'Testele Pester ale build-ului de kit au esuat; nu se face commit.' }
 
-    # Ce facea jobul „sql-integration” din ci.yml: aceleasi proiecte, pe aceleasi doua servere, in Docker; solutia e deja compilata (Debug).
-    if (-not $SkipDockerSql) {
-        foreach ($server in 'dev', 'ci') {
+    # Ce facea jobul „sql-integration” din ci.yml: aceleasi proiecte, in Docker; solutia e deja compilata (Debug). Implicit SQL Server 2022
+    # (versiunea minima: prinde ce exista doar in 2025, versiunea serverului de dezvoltare); -FullSql adauga SQL Server 2025.
+    $changed = Get-ChangedSinceLastDelivery
+    $codeChanged = -not $changed.Known -or @($changed.Files | Where-Object { -not (Test-NonBackendPath $_) }).Count -gt 0
+    if ($SkipDockerSql) {
+        Write-Warning 'Fara integrarea SQL din Docker (-SkipDockerSql).'
+    }
+    elseif (-not $codeChanged -and -not $FullSql) {
+        Write-Host "Fara integrarea SQL din Docker: de la $($changed.Since) s-au schimbat numai documentatie, interfata sau configurari ($($changed.Files.Count) fisiere)." -ForegroundColor Yellow
+    }
+    else {
+        $servers = if ($FullSql) { @('ci', 'dev') } else { @('ci') }
+        foreach ($server in $servers) {
             & (Join-Path $PSScriptRoot 'test-sql.ps1') -Server $server -NoBuild
             if ($LASTEXITCODE -ne 0) { throw "Testele de integrare SQL in Docker (-Server $server) au esuat; nu se face commit." }
         }
-    }
-    else {
-        Write-Warning 'Fara integrarea SQL din Docker (-SkipDockerSql).'
     }
 }
 

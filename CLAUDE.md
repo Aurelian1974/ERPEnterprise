@@ -38,7 +38,7 @@ Scripturile `.ps1` se ruleaza cu instrumentul PowerShell, din radacina depozitul
 
 - Runner-ul de teste este Microsoft.Testing.Platform (`global.json`): filtrele sunt `--filter-class`, `--filter-trait`, `--filter-not-trait`, nu `--filter "FullyQualifiedName~..."`.
 - Host: `https://localhost:7180`; Vite: `http://localhost:5173`; Seq: `http://localhost:5341`. `Erp.Host` in Debug tine singur baza de dezvoltare la zi. Un Host pornit blocheaza compilarea: opreste-l cu `./build/dev-stop-backend.ps1`.
-- La terminarea fiecarui task, dupa verificari: commit, push pe `main` si `./build/eod.ps1 -Message "<rezumat>"` (instrumentul PowerShell; `-Message` e obligatoriu), **fara a intreba** (permisiunea din `AGENTS.md`, Lucru si verificare). Scriptul inlocuieste CI-ul de backend: compilare Release, teste unitare, Pester, integrarea SQL in Docker pe doua servere (dureaza; `-SkipDockerSql` doar pentru schimbari fara cod), apoi kitul, verificarea lui si tag-ul (`GIT-04`, `GIT-06`).
+- La terminarea fiecarui task, dupa verificari: commit, push pe `main` si `./build/eod.ps1 -Message "<rezumat>"` (instrumentul PowerShell; `-Message` e obligatoriu), **fara a intreba** (permisiunea din `AGENTS.md`, Lucru si verificare). Scriptul inlocuieste CI-ul de backend: compilare Release, teste unitare, Pester, integrarea SQL in Docker pe SQL Server 2022 (se sare singura daca s-au schimbat numai Docs/UI/configurari; `-FullSql` adauga SQL Server 2025, inaintea unui kit pentru client), apoi kitul, verificarea lui si tag-ul (`GIT-04`, `GIT-06`). Ruleaza-l in fundal.
 - `./build/test-sql.ps1 -Server valeria` si `eod.ps1 -SqlTests` folosesc serverul real: numai la cerere.
 - Mesajele de commit urmeaza `GIT-02`: in romana, `Modul: ce s-a facut`.
 
@@ -48,7 +48,7 @@ Scripturile `.ps1` se ruleaza cu instrumentul PowerShell, din radacina depozitul
 - **Skill-uri**: `/erp-module-spec`, `/erp-vertical-slice`, `/erp-installer`; continutul lor este in `.github/skills/<nume>/SKILL.md`.
 - **Hook PostToolUse**: dupa `Edit`/`Write` pe un `.ts`/`.tsx` din `src/Web/erp-web` ruleaza ESLint pe fisier; problemele raportate se corecteaza imediat.
 - **Hook Git pre-commit** (`.githooks/pre-commit`): ESLint pe fisierele UI din commit si `check-sql-scripts.ps1` la orice `.sql`. Nu il ocoli cu `--no-verify`.
-- **CI**: pe GitHub ruleaza automat doar `ci-web.yml` (lint, tipuri, Vitest). Backend-ul, kitul si integrarea SQL pe doua servere ruleaza local in `eod.ps1` (Docker); `ci.yml` doar la cerere (`GIT-04`). E2E ruleaza numai local.
+- **CI**: pe GitHub ruleaza automat doar `ci-web.yml` (lint, tipuri, Vitest). Backend-ul, kitul si integrarea SQL ruleaza local in `eod.ps1` (Docker); `ci.yml` doar la cerere (`GIT-04`). E2E ruleaza numai local.
 
 ## Roluri
 
