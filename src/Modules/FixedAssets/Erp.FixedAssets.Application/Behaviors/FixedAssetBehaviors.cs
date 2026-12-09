@@ -23,7 +23,8 @@ public sealed record ShippedTransaction(string Code, string Name, string Behavio
 
 /// <summary>
 /// Cele 43 de comportamente si 44 de tranzactii livrate ale Mijloacelor fixe (M1 3.2; INV-ANUAL si INV-PARTIAL impart Count.Standard).
-/// Starile surselor: 3 Validat in Achizitii, Vanzari (si 4 Incasata) si in modul; 2 Validat la bonul de consum al Stocurilor.
+/// Starile surselor: 3 Validat in Achizitii, Vanzari (si 4 Incasata) si in modul; 2 Validat la bonul de consum al Stocurilor; investitia in curs 1 Activa si
+/// 2 Decontata partial.
 /// </summary>
 public static class FixedAssetBehaviors
 {
@@ -54,7 +55,8 @@ public static class FixedAssetBehaviors
         // Intrari (M2): MFI-FF si MFI-NIR consuma aceeasi linie de achizitie in ASSET_IN (nota la 3.2).
         From("Intake.FromSupplierInvoice", D.AssetIntake, G.AssetIn, Line(SupplierInvoice, [3], filters: "ASSET_LINES_ONLY"), Placement),
         From("Intake.FromReceipt", D.AssetIntake, G.AssetIn, Line(GoodsReceipt, [3], filters: "ASSET_LINES_ONLY"), Placement),
-        From("Intake.FromConstruction", D.AssetIntake, G.SettleCip, Header(D.ConstructionInProgress, [3]), Placement),
+        // Investitia in curs se deconteaza cat e activa (1) sau decontata partial (2) (precizare M2.5).
+        From("Intake.FromConstruction", D.AssetIntake, G.SettleCip, Header(D.ConstructionInProgress, [1, 2]), Placement),
         Manual("Intake.OwnProduction", D.AssetIntake, Placement),
         Manual("Intake.Contribution", D.AssetIntake, Placement),
         Manual("Intake.Donation", D.AssetIntake, Placement),
@@ -66,8 +68,9 @@ public static class FixedAssetBehaviors
         Manual("Intake.PriceAdjustment", D.AssetIntake, None),
         // Investitia in curs (M2).
         Manual("Construction.Manual", D.ConstructionInProgress, None),
-        From("Construction.AddInvoice", D.ConstructionInProgress, G.CipIn, Line(SupplierInvoice, [3], filters: "CONSTRUCTION_LINES_ONLY"), None),
-        From("Construction.AddStockIssue", D.ConstructionInProgress, G.CipIn, Line(StockIssue, [2]), None),
+        // Costul adaugat e destinatia legaturii CIP_IN (precizare M2.5): investitia, activa luni de zile, nu-si poate schimba legaturile dupa prima activare.
+        From("Construction.AddInvoice", D.ConstructionCost, G.CipIn, Line(SupplierInvoice, [3], filters: "CONSTRUCTION_LINES_ONLY"), None),
+        From("Construction.AddStockIssue", D.ConstructionCost, G.CipIn, Line(StockIssue, [2]), None),
         // PIF (M2) si amortizarea (M3).
         // Intrarea validata are starea 2 (M2.3).
         From("Commissioning.FromIntake", D.AssetCommissioning, G.Commission, Line(D.AssetIntake, [2]), None),
@@ -76,7 +79,7 @@ public static class FixedAssetBehaviors
         Manual("Transfer.Manual", D.AssetTransfer, Placement),
         From("ValueChange.ImprovementFromInvoice", D.AssetValueChange, G.AssetIn, Line(SupplierInvoice, [3], filters: "ASSET_LINES_ONLY"), Reason),
         // Modernizarea manuala poate deconta o investitie in curs (sursa optionala), deci are grupul SETTLE_CIP si linii manuale.
-        new("ValueChange.Improvement", D.AssetValueChange, TransactionMode.FromSource, G.SettleCip, [Header(D.ConstructionInProgress, [3], primary: false)],
+        new("ValueChange.Improvement", D.AssetValueChange, TransactionMode.FromSource, G.SettleCip, [Header(D.ConstructionInProgress, [1, 2], primary: false)],
             Reason),
         Manual("ValueChange.Impairment", D.AssetValueChange, Reason),
         From("ValueChange.ImpairmentReversal", D.AssetValueChange, G.Impairment, Line(D.AssetValueChange, [3]), Reason),

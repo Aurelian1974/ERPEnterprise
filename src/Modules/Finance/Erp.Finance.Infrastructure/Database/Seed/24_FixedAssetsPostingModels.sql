@@ -27,7 +27,10 @@ CROSS JOIN (VALUES
     (12, 'AssetCost', N'DONATION',       2, 'DonationReceived',         N'4753', 0),
     (13, 'AssetCost', N'FINANCE_LEASE',  2, 'LeaseLiability',           N'167',  0),
     -- Intrarea din factura de furnizor (MFI-FF, M2.4): valoarea trece de pe 231.PRL, unde a pus-o factura, pe contul grupei.
-    (14, 'AssetCost', N'SUPPLIER_INVOICE', 2, 'AssetPendingIntake',     N'231.PRL', 0)
+    (14, 'AssetCost', N'SUPPLIER_INVOICE', 2, 'AssetPendingIntake',     N'231.PRL', 0),
+    -- Decontarea investiției în curs (MFI-INC, M2.5): AssetCost are operația CONSTRUCTION (doar debitul 21x); creditul e componenta ConstructionCost, cu grupa
+    -- investiției (contul ei, 231.INV sau 235) și proiectul.
+    (15, 'ConstructionCost', NULL,       2, 'ConstructionInProgress',   N'231.INV', 8)
 ) AS v (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions);
 
 INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
@@ -79,7 +82,9 @@ WHERE pm.EventType = 'ImobilizareReincadrata' AND pm.IsSystem = 1
 
 INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
 SELECT pv.Id, x.LineNumber, x.Component, NULL, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber} reîncadrare'
-FROM (VALUES (1, 'Net', 1, 'Expense', N'628', 60), (2, 'AssetPending', 2, 'AssetPendingIntake', N'231.PRL', 0))
+FROM (VALUES (1, 'Net', 1, 'Expense', N'628', 60), (2, 'AssetPending', 2, 'AssetPendingIntake', N'231.PRL', 0),
+             -- Linia de investiție în curs refuzată (M2.5): „6xx = 231.INV”, cu proiectul liniei.
+             (3, 'CipPending', 2, 'ConstructionInProgress', N'231.INV', 8))
     AS x (LineNumber, Component, Side, AccountKey, DefaultCode, CopyDimensions)
 JOIN fin.PostingModel AS pm ON pm.EventType = 'ImobilizareReincadrata' AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
@@ -95,3 +100,33 @@ JOIN fin.PostingModel AS pm ON pm.EventType IN ('ReceptieNIRValidata', 'Receptie
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'AssetPending');
+
+-- Costurile investiției în curs (02.15 M2 3.5, pasul M2.5a; InvestitieCostAdaugat / InvestitieCostStornat): manopera și regia proprie „231.INV = 722” (componenta
+-- ConstructionCost, cu grupa investiției și proiectul pe debit, centrul de cost pe 722); stornarea are aceleași linii, cu sumele de semn opus. Factura (INC-FF) e contată
+-- de Achiziții pe 231.INV, deci adăugarea ei nu are bloc contabil. Jurnalul MF.
+DECLARE @CipModels TABLE (EventType varchar(80), Name nvarchar(200));
+INSERT INTO @CipModels VALUES
+    ('InvestitieCostAdaugat', N'Cost adăugat la investiția în curs'),
+    ('InvestitieCostStornat', N'Stornarea unui cost al investiției în curs');
+
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+SELECT m.EventType, m.Name, j.Id, 1, 1
+FROM @CipModels AS m
+JOIN fin.Journal AS j ON j.CompanyId IS NULL AND j.CodeKey = N'MF'
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = m.EventType);
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM @CipModels AS m
+JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, 'ConstructionCost', NULL, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+FROM @CipModels AS m
+CROSS JOIN (VALUES (1, 1, 'ConstructionInProgress', N'231.INV', 8), (2, 2, 'OwnProductionAssetIncome', N'722', 4))
+    AS x (LineNumber, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);

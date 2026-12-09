@@ -53,7 +53,9 @@ USING (VALUES
     ('PLS',   N'Plus la inventar',             'Intake.CountSurplus'),
     ('SCH',   N'Schimb',                       NULL),
     ('GRP',   N'Transfer în grup',             'Intake.IntraGroup'),
-    ('INI',   N'Preluare inițială',            'Intake.OpeningBalance')
+    ('INI',   N'Preluare inițială',            'Intake.OpeningBalance'),
+    -- Decontarea investiției în curs (MFI-INC, precizare M2.5): un mod are un singur comportament, deci decontarea are modul ei.
+    ('INV',   N'Investiție în curs (decontare)', 'Intake.FromConstruction')
 ) AS source (Code, Name, IntakeBehavior)
 ON target.CodeKey = UPPER(source.Code)
 WHEN NOT MATCHED BY TARGET THEN

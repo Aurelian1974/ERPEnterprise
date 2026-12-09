@@ -3,6 +3,7 @@ using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Periods;
 using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Configuration;
+using Erp.FixedAssets.Application.Constructions;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
 
@@ -42,7 +43,9 @@ public static class IntakeOperations
     public static bool IsManual(string behavior) => Manual.ContainsKey(behavior);
 
     public static string? OperationOf(string behavior) =>
-        behavior is FromSupplierInvoiceBehavior or FromReceiptBehavior or PriceAdjustmentBehavior ? SupplierInvoice : Manual.GetValueOrDefault(behavior);
+        behavior is FromSupplierInvoiceBehavior or FromReceiptBehavior or PriceAdjustmentBehavior ? SupplierInvoice
+        : behavior == ConstructionWorkflow.SettleBehavior ? ConstructionWorkflow.SettleOperation
+        : Manual.GetValueOrDefault(behavior);
 
     /// <summary>Tipul documentului sursă al intrării din achiziții: factura (MFI-FF) sau NIR-ul (MFI-NIR); null pentru celelalte comportamente.</summary>
     public static string? PurchaseSourceOf(string behavior) => behavior switch
@@ -55,10 +58,17 @@ public static class IntakeOperations
     public const string FinanceLeaseBehavior = "Intake.FinanceLease";
 }
 
-/// <summary>Blocul de contare al intrarii si al stornarii ei (C2 3.1): AssetCost pe fiecare fisa, pe regimul contabil, cu grupa ei.</summary>
+/// <summary>Grupa (contul 231.INV / 235) si proiectul investitiei decontate de o intrare MFI-INC, pentru creditul notei.</summary>
+public sealed record SettledConstruction(int AssetGroupId, int ProjectId);
+
+/// <summary>
+/// Blocul de contare al intrarii si al stornarii ei (C2 3.1): AssetCost pe fiecare fisa, pe regimul contabil, cu grupa ei. La decontarea investitiei (MFI-INC, M2.5)
+/// fiecare fisa are si componenta ConstructionCost, cu grupa si proiectul investitiei: nota „21x = 231.INV”.
+/// </summary>
 public static class IntakeAccounting
 {
-    public static AccountingPayload? Build(AssetIntakeDto intake, IReadOnlyList<PostedIntakeAsset> assets, DateOnly date, bool reversal)
+    public static AccountingPayload? Build(AssetIntakeDto intake, IReadOnlyList<PostedIntakeAsset> assets, DateOnly date, bool reversal,
+        SettledConstruction? construction = null)
     {
         ArgumentNullException.ThrowIfNull(intake);
         ArgumentNullException.ThrowIfNull(assets);
@@ -77,6 +87,15 @@ public static class IntakeAccounting
                 SourceLineRef = x.Asset.AssetId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             })
             .ToList();
+        if (construction is not null)
+        {
+            components.AddRange([.. components.Select(c => new AccountingComponent("ConstructionCost", c.Amount, c.AmountRon)
+            {
+                AssetGroupId = construction.AssetGroupId, ProjectId = construction.ProjectId, OperationTypeCode = operation, AssetId = c.AssetId,
+                InventoryNumber = c.InventoryNumber, SourceLineRef = c.SourceLineRef,
+            })]);
+        }
+
         return new AccountingPayload(FixedAssetDocumentTypes.AssetIntake, intake.Number, reversal ? date : intake.DocumentDate,
             reversal ? date : intake.AccountingDate, "RON", 1m, [], components)
         {
@@ -155,8 +174,8 @@ internal sealed class SaveAssetIntakeHandler(IAssetIntakeStore store, IFixedAsse
     }
 }
 
-/// <summary>Linia documentului sursă a unei linii de intrare (factura, NIR-ul), purtată pe fișă și pe legătura ei.</summary>
-public sealed record IntakeLineSource(string DocumentType, long DocumentId, long LineId);
+/// <summary>Linia documentului sursă a unei linii de intrare (factura, NIR-ul), purtată pe fișă și pe legătura ei; fără linie pentru sursa pe antet (investiția, MFI-INC).</summary>
+public sealed record IntakeLineSource(string DocumentType, long DocumentId, long? LineId);
 
 /// <summary>
 /// Liniile ciornei de intrare (M2 3.4): desfacerea pe bucăți (valoarea, TVA-ul nedeductibil, costul și amortizarea anterioară, cu diferența pe prima), clasa implicită
@@ -230,7 +249,8 @@ public sealed class IntakeLineBuilder(IFixedAssetConfigurationStore config, IAss
 
 internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixedAssetConfigurationStore config, IAssetCatalogQueries catalog,
     IAssetThresholdPolicy thresholds, IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context,
-    TimeProvider time, IAuditScope audit, CommissioningWorkflow commissioningWorkflow, IDocumentLinkService links) : ICommandHandler<ValidateAssetIntake, SavedIntake>, ICommandHandler<ReverseAssetIntake, SavedIntake>,
+    TimeProvider time, IAuditScope audit, CommissioningWorkflow commissioningWorkflow, IDocumentLinkService links, IConstructionStore constructions)
+    : ICommandHandler<ValidateAssetIntake, SavedIntake>, ICommandHandler<ReverseAssetIntake, SavedIntake>,
     ICommandHandler<CancelAssetIntake, SavedIntake>
 {
     public async Task<SavedIntake> Handle(ValidateAssetIntake request, CancellationToken cancellationToken)
@@ -255,12 +275,14 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
             await links.ActivateAsync(IntakeRules.Ref(intake.Id), cancellationToken).ConfigureAwait(false);
         }
 
+        // Decontarea investitiei (MFI-INC, M2.5): investitia isi recalculeaza decontatul si starea (65106 peste acumulat).
+        var construction = await SettledConstructionAsync(intake, cancellationToken).ConfigureAwait(false);
         var validated = intake with { Number = number.Formatted };
         await outbox.EnqueueAsync(new MijlocFixIntrat(intake.Id, number.Formatted, intake.DocumentDate, intake.AccountingDate, intake.TransactionCode,
             intake.AcquisitionModeCode, intake.PartnerId, intake.SourceDocumentRef, commissioning is not null, Events(posted))
         {
             CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
-            Accounting = IntakeAccounting.Build(validated, posted.Assets, intake.AccountingDate, reversal: false),
+            Accounting = IntakeAccounting.Build(validated, posted.Assets, intake.AccountingDate, reversal: false, construction),
         }, cancellationToken).ConfigureAwait(false);
         // PIF-ul la intrare (M2 3.7): document PIF-MFI validat, cu data intrarii, fara comisie, in aceeasi tranzactie.
         var commissioningNumber = commissioning is { } pif
@@ -295,10 +317,11 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
             await links.DeactivateAsync(IntakeRules.Ref(intake.Id), cancellationToken).ConfigureAwait(false);
         }
 
+        var construction = await SettledConstructionAsync(intake, cancellationToken).ConfigureAwait(false);
         await outbox.EnqueueAsync(new MijlocFixAnulat(intake.Id, intake.Number ?? string.Empty, date, intake.AcquisitionModeCode, reason, Events(posted))
         {
             CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
-            Accounting = IntakeAccounting.Build(intake, posted.Assets, date, reversal: true),
+            Accounting = IntakeAccounting.Build(intake, posted.Assets, date, reversal: true, construction),
         }, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetIntake", intake.Id, new { Reversed = true, ReversalDate = date, Reason = reason });
         return new SavedIntake(intake.Id, posted.RowVersion);
@@ -317,6 +340,20 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
 
         audit.Describe("FixedAssets.AssetIntake", request.Id, new { Cancelled = true });
         return saved;
+    }
+
+    /// <summary>Investitia decontata de intrare (MFI-INC): totalurile si starea ei se recalculeaza dupa validare sau stornare; grupa si proiectul merg in nota.</summary>
+    private async Task<SettledConstruction?> SettledConstructionAsync(AssetIntakeDto intake, CancellationToken ct)
+    {
+        SettledConstruction? result = null;
+        foreach (var id in ConstructionWorkflow.SettledBy(intake))
+        {
+            await constructions.RefreshAsync(context.CompanyId, id, ct).ConfigureAwait(false);
+            var construction = await constructions.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false) ?? throw ConstructionWorkflow.NotFound();
+            result = new SettledConstruction(construction.AssetGroupId, construction.ProjectId);
+        }
+
+        return result;
     }
 
     private static List<AssetIntakeEventLine> Events(PostedIntake posted) =>

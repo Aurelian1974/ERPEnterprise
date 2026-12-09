@@ -7,6 +7,8 @@ MERGE core.DocumentType AS target
 USING (VALUES
     (N'FixedAssets.AssetIntake',            N'Intrare de mijloc fix'),
     (N'FixedAssets.ConstructionInProgress', N'Investiție în curs'),
+    -- Costul adăugat la investiție (INC-FF, INC-BC; precizare M2.5): destinația legăturilor CIP_IN, fără serie proprie.
+    (N'FixedAssets.ConstructionCost',       N'Cost adăugat la investiția în curs'),
     (N'FixedAssets.AssetCommissioning',     N'Proces-verbal de recepție și punere în funcțiune'),
     (N'FixedAssets.DepreciationRun',        N'Fișa de amortizare lunară'),
     (N'FixedAssets.AssetTransfer',          N'Bon de mișcare a mijloacelor fixe'),

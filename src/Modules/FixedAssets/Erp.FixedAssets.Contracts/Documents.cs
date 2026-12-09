@@ -11,6 +11,10 @@ public static class FixedAssetDocumentTypes
 
     public const string AssetIntake = "FixedAssets.AssetIntake";
     public const string ConstructionInProgress = "FixedAssets.ConstructionInProgress";
+
+    /// <summary>Costul investitiei in curs, ca sursa a notei manoperei proprii (precizare M2.5): stornarea costului isi gaseste nota dupa el; nu are serie.</summary>
+    public const string ConstructionCost = "FixedAssets.ConstructionCost";
+
     public const string AssetCommissioning = "FixedAssets.AssetCommissioning";
     public const string DepreciationRun = "FixedAssets.DepreciationRun";
     public const string AssetTransfer = "FixedAssets.AssetTransfer";

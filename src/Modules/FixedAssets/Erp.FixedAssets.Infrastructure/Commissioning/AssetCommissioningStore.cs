@@ -172,11 +172,12 @@ public sealed class AssetIntakeLinkSource(IDbSession session) : ILinkableDocumen
     private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit);
 }
 
-/// <summary>Cate intrari si cate PIF-uri folosesc o tranzactie: o tranzactie folosita nu-si schimba comportamentul (Nucleu 3.6.1, 50047).</summary>
+/// <summary>Cate intrari, PIF-uri, investitii si costuri de investitie folosesc o tranzactie: o tranzactie folosita nu-si schimba comportamentul (Nucleu 3.6.1, 50047).</summary>
 public sealed class FixedAssetUsageProbe(IDbSession session) : ITransactionUsageProbe
 {
     public Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(new CommandDefinition("""
             SELECT (SELECT COUNT(*) FROM fa.AssetIntake WHERE TransactionTypeId = @Id) + (SELECT COUNT(*) FROM fa.AssetCommissioning WHERE TransactionTypeId = @Id)
+                + (SELECT COUNT(*) FROM fa.ConstructionInProgress WHERE TransactionTypeId = @Id) + (SELECT COUNT(*) FROM fa.ConstructionCost WHERE TransactionTypeId = @Id)
             """, new { Id = transactionTypeId }, session.Transaction, cancellationToken: ct));
 }

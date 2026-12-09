@@ -38,6 +38,9 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Commissioning.CommissioningWorkflow>();
         services.AddScoped<ILinkableDocumentSource, Commissioning.AssetIntakeLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Commissioning.FixedAssetUsageProbe>();
+        // Investitia in curs (M2.5a): fisa, costurile, sursa decontarii MFI-INC (SETTLE_CIP).
+        services.AddScoped<Application.Constructions.IConstructionStore, Constructions.ConstructionStore>();
+        services.AddScoped<ILinkableDocumentSource, Constructions.ConstructionLinkSource>();
         // Conturile grupelor in lantul cheilor C2 (02.15 M1 3.9), citite de contarea Finantelor.
         services.AddScoped<Erp.Finance.Contracts.Accounting.IAssetGroupAccountSource, AssetGroupAccountSource>();
         return services;
@@ -87,5 +90,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65117] = (ErpErrorKind.Validation, "FA_COMMISSIONING_INVALID"),
         [65118] = (ErpErrorKind.Conflict, "FA_COMMISSIONING_STATUS"),
         [65119] = (ErpErrorKind.Validation, "FA_ITEM_PROFILE_INVALID"),
+        [65120] = (ErpErrorKind.Conflict, "FA_CONSTRUCTION_STATUS"),
+        [65121] = (ErpErrorKind.Validation, "FA_CONSTRUCTION_INVALID"),
     };
 }

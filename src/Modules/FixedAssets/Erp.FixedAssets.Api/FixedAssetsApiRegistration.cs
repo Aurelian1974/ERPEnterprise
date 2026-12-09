@@ -1,5 +1,6 @@
 using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Configuration;
+using Erp.FixedAssets.Application.Constructions;
 using Erp.FixedAssets.Application.Intakes;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -17,6 +18,7 @@ public static class FixedAssetsApiRegistration
         MapConfiguration(fa);
         MapIntakes(fa);
         MapCommissionings(fa);
+        MapConstructions(fa);
         return endpoints;
     }
 
@@ -116,6 +118,29 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetCommissioning").Saves<SavedCommissioning>();
         fa.MapPost("/commissionings/{id:long}/cancel", (long id, CancelAssetCommissioning body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetCommissioning").Saves<SavedCommissioning>();
+    }
+
+    // Investitiile in curs (M2 3.5; ecranul m2-05): fisa, costurile (factura din coada, manopera proprie), stornarea costului si decontarea MFI-INC.
+    private static void MapConstructions(RouteGroupBuilder fa)
+    {
+        fa.MapGet("/constructions", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new GetConstructions(status), ct))
+            .WithName("GetConstructions").Produces<IReadOnlyList<ConstructionListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/constructions/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetConstruction(id), ct))
+            .WithName("GetConstruction").Produces<ConstructionDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/constructions", (SaveConstruction body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
+            .WithName("CreateConstruction").Saves<SavedConstruction>();
+        fa.MapPut("/constructions/{id:long}", (long id, SaveConstruction body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
+            .WithName("UpdateConstruction").Saves<SavedConstruction>();
+        fa.MapPost("/constructions/{id:long}/cancel", (long id, CancelConstruction body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelConstruction").Saves<SavedConstruction>();
+        fa.MapPost("/constructions/{id:long}/labor", (long id, AddConstructionLabor body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { ConstructionId = id }, ct)).WithName("AddConstructionLabor").Saves<ConstructionCostsAdded>();
+        fa.MapPost("/constructions/{id:long}/invoices", (long id, AddInvoicesToConstruction body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { ConstructionId = id }, ct)).WithName("AddInvoicesToConstruction").Saves<ConstructionCostsAdded>();
+        fa.MapPost("/construction-costs/{costId:long}/reverse", (long costId, ReverseConstructionCost body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { CostId = costId }, ct)).WithName("ReverseConstructionCost").Saves<SavedConstruction>();
+        fa.MapPost("/constructions/{id:long}/settle", (long id, SettleConstruction body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { ConstructionId = id }, ct)).WithName("SettleConstruction").Saves<SavedIntake>();
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder

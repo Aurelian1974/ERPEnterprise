@@ -1,0 +1,292 @@
+using System.Text.Json;
+using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Accounting;
+using Erp.Finance.Contracts.Settlement;
+using Erp.FixedAssets.Application;
+using Erp.FixedAssets.Application.Constructions;
+using Erp.FixedAssets.Application.Intakes;
+using Erp.FixedAssets.Contracts;
+using Erp.FixedAssets.Domain;
+using Erp.FixedAssets.Infrastructure.Events;
+using Erp.Purchasing.Application.Invoices;
+using Erp.Purchasing.Contracts;
+using Erp.Purchasing.Infrastructure.Invoices;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.FixedAssets.Tests.Sql;
+
+/// <summary>
+/// Investiția în curs (02.15 M2 3.5, pasul M2.5a): INC 000004 „Rampă de încărcare depozit Cluj” (exemplul 4.2) cu facturile de investiție (INC-FF, contate de factură pe
+/// 231.INV cu proiectul), manopera proprie „231.INV = 722”, decontarea valorică MFI-INC pe două fișe și refuzul decontării suplimentare (M2-A6). Bonul de consum din stoc
+/// (INC-BC, 8.240,00 în exemplu) vine cu M2.5b: aici materialele sunt o a treia factură de investiție, ca totalul să rămână 186.500,00. Facturile se scriu direct (validate).
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static readonly DateOnly Day = new(2026, 11, 10);
+
+    private static async Task<string> Error(Func<Task> action) => (await Assert.ThrowsAnyAsync<ErpException>(action)).Code;
+
+    private void Allow() => Permissions.UnionWith([FixedAssetsPermissions.ConstructionManage, FixedAssetsPermissions.IntakeCreate,
+        FixedAssetsPermissions.IntakeValidate, FixedAssetsPermissions.IntakeReverse, FixedAssetsPermissions.AssetView, FixedAssetsPermissions.AssetViewValues]);
+
+    private Task<int> Transaction(string code) => Query<int>("SELECT Id FROM core.TransactionType WHERE Code = @Code AND CompanyId IS NULL", new { Code = code });
+
+    private Task<int> Group(string code) => Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = @Code",
+        new { Database.CompanyId, Code = code });
+
+    private Task<int> Dimension(string type, string code, string name) => Query<int>("""
+        IF NOT EXISTS (SELECT 1 FROM core.DimensionValue WHERE CompanyId = @CompanyId AND DimensionType = @Type AND Code = @Code)
+            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, CreatedBy) VALUES (@CompanyId, @Type, @Code, @Name, 1);
+        SELECT Id FROM core.DimensionValue WHERE CompanyId = @CompanyId AND DimensionType = @Type AND Code = @Code;
+        """, new { Database.CompanyId, Type = type, Code = code, Name = name });
+
+    private async Task<(int Location, int Employee)> Place() =>
+        (await Query<int>("""
+            IF NOT EXISTS (SELECT 1 FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'CLJ-DEP')
+                INSERT INTO core.Location (CompanyId, Code, Name, LocationType, CreatedBy) VALUES (@CompanyId, N'CLJ-DEP', N'Depozit Cluj', 2, 1);
+            SELECT Id FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'CLJ-DEP';
+            """, new { Database.CompanyId }),
+        await Query<int>("SELECT EmployeeId FROM core.[User] WHERE Id = @Id", new { Id = Database.AdminId }));
+
+    /// <summary>Factura validată a constructorului cu o linie de serviciu de investiție în curs (A5, NonStockAssetKind 2) pe proiectul dat, TVA 21% deductibil.</summary>
+    private async Task<(long InvoiceId, long LineId)> Invoice(string docNo, decimal net, int projectId)
+    {
+        var costCenter = await Dimension("COST_CENTER", "LOG-CLJ", "Logistică Cluj");
+        var vat = decimal.Round(net * 0.21m, 2, MidpointRounding.AwayFromZero);
+        return await Query<(long, long)>("""
+            DECLARE @Partner int = (SELECT Id FROM core.Partner WHERE Code = N'CONSTRUCT');
+            IF @Partner IS NULL
+            BEGIN
+                INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+                VALUES (N'CONSTRUCT', N'Construct Ardeal SRL', 1, N'27182818', 0, 1, 1, N'Str. Depozitelor 3', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
+                SET @Partner = SCOPE_IDENTITY();
+            END;
+            DECLARE @Variant int = (SELECT Id FROM core.ItemVariant WHERE Code = N'SRV-CONSTR'), @Uom int, @Vat int = (SELECT TOP (1) Id FROM core.VatRate WHERE [Percent] = 21 ORDER BY Id);
+            IF @Variant IS NULL
+            BEGIN
+                DECLARE @Set int;
+                SELECT TOP (1) @Set = l.UomSetId, @Uom = l.UomId FROM core.UomSetLine AS l WHERE l.IsBase = 1 ORDER BY l.UomSetId;
+                INSERT INTO core.Item (Code, Name, ItemType, UomSetId, BaseUomId, DefaultVatRateId, IsStockable, CreatedBy)
+                VALUES (N'SRV-CONSTR', N'Lucrări de construcții', 2, @Set, @Uom, @Vat, 0, 1);
+                DECLARE @Item int = SCOPE_IDENTITY();
+                INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@Item, @Uom, 1);
+                INSERT INTO core.ItemVariant (ItemId, Code, Name, CreatedBy) VALUES (@Item, N'SRV-CONSTR', N'Lucrări de construcții', 1);
+                SET @Variant = SCOPE_IDENTITY();
+            END;
+            SELECT @Uom = i.BaseUomId FROM core.ItemVariant AS v JOIN core.Item AS i ON i.Id = v.ItemId WHERE v.Id = @Variant;
+
+            INSERT INTO purch.SupplierInvoice (CompanyId, DocKind, Number, TransactionTypeId, PartnerId, SupplierDocNo, DocumentDate, AccountingDate, CurrencyCode,
+                ExchangeRate, [Status], NetAmount, VatAmount, TotalAmount, NetAmountRon, VatAmountRon, TotalAmountRon, ValidatedAt, ValidatedBy, CreatedBy)
+            SELECT @CompanyId, 1, N'FF ' + @DocNo, t.Id, @Partner, @DocNo, @Day, @Day, 'RON', 1, 3, @Net, @VatAmount, @Net + @VatAmount, @Net, @VatAmount,
+                   @Net + @VatAmount, SYSUTCDATETIME(), 1, 1
+            FROM core.TransactionType AS t WHERE t.Id = (SELECT MIN(Id) FROM core.TransactionType WHERE DocumentType = 'Purchasing.SupplierInvoice' AND CompanyId IS NULL);
+            DECLARE @Invoice bigint = SCOPE_IDENTITY();
+            INSERT INTO purch.SupplierInvoiceLine (InvoiceId, LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, DiscountPct, NetAmount,
+                NetAmountRon, VatRateId, VatOperationType, DeductiblePct, VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, NonStockAssetKind)
+            VALUES (@Invoice, 1, 2, @Variant, @Uom, 1, 1, 1, @Net, 0, @Net, @Net, @Vat, 'A-S21', 100, @VatAmount, @VatAmount, 0, @CostCenter, @Project, 2);
+            SELECT @Invoice, CAST(SCOPE_IDENTITY() AS bigint);
+            """, new { Database.CompanyId, DocNo = docNo, Day = Day.ToDateTime(TimeOnly.MinValue), Net = net, VatAmount = vat, CostCenter = costCenter, Project = projectId });
+    }
+
+    /// <summary>Nota facturii (FacturaFurnizorValidata, cu linia CipPending pe 231.INV), ca la validarea din A5.</summary>
+    private Task PostInvoice(long invoiceId) => InTransaction(async sp =>
+    {
+        var detail = await sp.GetRequiredService<ISupplierInvoiceStore>().GetAsync(Database.CompanyId, invoiceId, Ct) ?? throw new InvalidOperationException();
+        await sp.GetRequiredService<IEventAccountingPort>().PostAsync(Guid.NewGuid(), nameof(FacturaFurnizorValidata), Database.CompanyId,
+            SupplierInvoiceRules.Accounting(detail, detail.Header.Number!), Ct);
+    });
+
+    /// <summary>Trimite la contare evenimentele modulului scrise după <paramref name="afterOutboxId"/>, ca procesatorul outbox-ului; nimic nu rămâne în coada contării.</summary>
+    private async Task PostEvents(long afterOutboxId)
+    {
+        var rows = await QueryList<(string Type, string Payload)>(
+            "SELECT EventType, Payload FROM core.Outbox WHERE Id > @After AND (EventType LIKE N'%.MijlocFix%' OR EventType LIKE N'%.InvestitieCost%') ORDER BY Id",
+            new { After = afterOutboxId });
+        foreach (var (type, payload) in rows)
+        {
+            await InTransaction(sp =>
+            {
+                var handler = ActivatorUtilities.CreateInstance<PostFixedAssetEvents>(sp);
+                return type switch
+                {
+                    _ when type.EndsWith(nameof(MijlocFixAnulat), StringComparison.Ordinal) => handler.HandleAsync(JsonSerializer.Deserialize<MijlocFixAnulat>(payload, Json)!, Ct),
+                    _ when type.EndsWith(nameof(MijlocFixIntrat), StringComparison.Ordinal) => handler.HandleAsync(JsonSerializer.Deserialize<MijlocFixIntrat>(payload, Json)!, Ct),
+                    _ when type.EndsWith(nameof(InvestitieCostStornat), StringComparison.Ordinal) =>
+                        handler.HandleAsync(JsonSerializer.Deserialize<InvestitieCostStornat>(payload, Json)!, Ct),
+                    _ => handler.HandleAsync(JsonSerializer.Deserialize<InvestitieCostAdaugat>(payload, Json)!, Ct),
+                };
+            });
+        }
+
+        Assert.Empty(await QueryList<string>("""
+            SELECT CONCAT(SourceDocumentType, N' ', Reason, N': ', Details) FROM fin.PostingQueue
+            WHERE SourceDocumentType IN (N'FixedAssets.AssetIntake', N'FixedAssets.ConstructionCost')
+            """));
+    }
+
+    private Task<long> LastOutbox() => Query<long>("SELECT ISNULL(MAX(Id), 0) FROM core.Outbox");
+
+    /// <summary>Soldul lui 231.INV pe proiect (debit − credit), din notele contate.</summary>
+    private Task<decimal> ConstructionBalance(int projectId) => Query<decimal>("""
+        SELECT ISNULL(SUM(l.DebitRon - l.CreditRon), 0)
+        FROM fin.JournalLine AS l JOIN fin.JournalEntry AS e ON e.Id = l.EntryId JOIN fin.GlAccount AS g ON g.Id = l.AccountId
+        WHERE e.CompanyId = @CompanyId AND g.Code = N'231.INV' AND l.ProjectId = @Project
+        """, new { Database.CompanyId, Project = projectId });
+
+    private Task<IReadOnlyList<(string Account, decimal Debit, decimal Credit)>> Entries(string sourceType, long sourceId) =>
+        QueryList<(string Account, decimal Debit, decimal Credit)>("""
+            SELECT g.Code, SUM(l.DebitRon), SUM(l.CreditRon)
+            FROM fin.JournalLine AS l
+            JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+            JOIN fin.GlAccount AS g ON g.Id = l.AccountId
+            WHERE e.SourceDocumentType = @Type AND e.SourceDocumentId = @Id
+            GROUP BY g.Code ORDER BY g.Code
+            """, new { Type = sourceType, Id = sourceId });
+
+    private async Task<(long Id, int Project)> Ramp(string projectCode)
+    {
+        var project = await Dimension("PROJECT", projectCode, "Rampă de încărcare depozit Cluj");
+        var saved = await Send(new SaveConstruction(null, "Rampă de încărcare depozit Cluj", new DateOnly(2026, 10, 1), await Group("INC"), project,
+            await Group("CLAD"), null, 190_000m));
+        return (saved.Id, project);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A6")]
+    public async Task The_loading_ramp_is_settled_on_two_assets_and_a_further_settlement_is_refused()
+    {
+        Allow();
+        var (rampId, project) = await Ramp("PRJ-RAMPA");
+        var ramp = await Send(new GetConstruction(rampId));
+        Assert.StartsWith("INC", ramp.Number, StringComparison.Ordinal);
+        Assert.Equal(((byte)ConstructionStatus.Active, "INC-MAN"), (ramp.Status, ramp.TransactionCode));
+
+        // Facturile de investiție: contate de factură pe 231.INV, cu proiectul; în coadă cu Kind 2.
+        var invoices = new List<(long InvoiceId, long LineId)>();
+        foreach (var (docNo, net) in new[] { ("CA 1207", 142_000m), ("HYD 553", 31_500m), ("CA 1215", 8_240m) })
+        {
+            var invoice = await Invoice(docNo, net, project);
+            await PostInvoice(invoice.InvoiceId);
+            invoices.Add(invoice);
+        }
+
+        Assert.Equal(181_740m, await ConstructionBalance(project));
+        var queue = await Send(new GetPendingAssetIntakes(2));
+        Assert.All(invoices, i => Assert.Contains(queue, q => q.LineId == i.LineId && q.Kind == 2));
+
+        var before = await LastOutbox();
+        var added = await Send(new AddInvoicesToConstruction(rampId, await Transaction("INC-FF"),
+            [.. invoices.Select(i => new ConstructionInvoicePick(i.InvoiceId, i.LineId, 1m))]));
+        Assert.Equal(3, added.CostIds.Count);
+        Assert.False(added.BudgetExceeded);
+        queue = await Send(new GetPendingAssetIntakes(2));
+        Assert.All(invoices, i => Assert.DoesNotContain(queue, q => q.LineId == i.LineId));
+
+        // Manopera proprie din noiembrie: „231.INV = 722”, cu proiectul și centrul de cost.
+        var labor = await Send(new AddConstructionLabor(rampId, new DateOnly(2026, 11, 30), 4_760m, await Dimension("COST_CENTER", "LOG-CLJ", "Logistică Cluj"),
+            "Manopera proprie noiembrie"));
+        await PostEvents(before);
+        Assert.Equal([("231.INV", 4_760m, 0m), ("722", 0m, 4_760m)], await Entries(FixedAssetDocumentTypes.ConstructionCost, labor.CostIds.Single()));
+        Assert.Equal(186_500m, await ConstructionBalance(project));
+
+        ramp = await Send(new GetConstruction(rampId));
+        Assert.Equal((186_500m, 0m, 186_500m, false), (ramp.AccumulatedAmount, ramp.SettledAmount, ramp.RemainingAmount, ramp.BudgetExceeded));
+
+        // Decontarea valorică: MF „Rampă de încărcare” (CLAD) 155.000,00 și „Nivelator hidraulic” (ECHIP) 31.500,00, cu PIF-ul pe 30.11.2026.
+        var (location, employee) = await Place();
+        var draft = await Send(new SettleConstruction(rampId, new DateOnly(2026, 11, 30), SettlementMethod.Value,
+        [
+            new ConstructionSettlementLineInput("Rampă de încărcare", 155_000m, LocationId: location, ResponsibleEmployeeId: employee),
+            new ConstructionSettlementLineInput("Nivelator hidraulic", 31_500m, await Group("ECHIP"), LocationId: location, ResponsibleEmployeeId: employee),
+        ], CommissionImmediately: true));
+
+        // Ciorna rezervă tot acumulatul: o a doua decontare și stornarea unui cost sunt refuzate.
+        Assert.Equal(ConstructionErrorCodes.Oversettled, await Error(() => Send(new SettleConstruction(rampId, new DateOnly(2026, 11, 30), SettlementMethod.Value,
+            [new ConstructionSettlementLineInput("Rest", 1m, LocationId: location, ResponsibleEmployeeId: employee)]))));
+        Assert.Equal(ConstructionErrorCodes.Oversettled, await Error(() => Send(new ReverseConstructionCost(labor.CostIds.Single(), null, "Greșeală"))));
+
+        before = await LastOutbox();
+        var intake = await Send(new GetAssetIntake(draft.Id));
+        Assert.Equal(("MFI-INC", ramp.Number), (intake.TransactionCode, intake.SourceDocumentRef));
+        await Send(new ValidateAssetIntake(intake.Id, intake.RowVersion));
+        await PostEvents(before);
+        Assert.Equal([("212", 155_000m, 0m), ("2131", 31_500m, 0m), ("231.INV", 0m, 186_500m)], await Entries(FixedAssetDocumentTypes.AssetIntake, intake.Id));
+        Assert.Equal(0m, await ConstructionBalance(project));
+
+        ramp = await Send(new GetConstruction(rampId));
+        Assert.Equal(((byte)ConstructionStatus.Settled, 186_500m, 0m), (ramp.Status, ramp.SettledAmount, ramp.RemainingAmount));
+        intake = await Send(new GetAssetIntake(intake.Id));
+        Assert.All(intake.Lines, l => Assert.Equal((byte)AssetStatus.InService, l.AssetStatus));
+
+        // O decontare suplimentară de 1,00 e refuzată (65106); investiția decontată nu mai primește costuri.
+        Assert.Equal(ConstructionErrorCodes.Oversettled, await Error(() => Send(new SettleConstruction(rampId, new DateOnly(2026, 12, 1), SettlementMethod.Value,
+            [new ConstructionSettlementLineInput("Rest", 1m, LocationId: location, ResponsibleEmployeeId: employee)]))));
+        var costCenter = await Dimension("COST_CENTER", "LOG-CLJ", "Logistică Cluj");
+        Assert.Equal(ConstructionErrorCodes.Status, await Error(() => Send(new AddConstructionLabor(rampId, new DateOnly(2026, 12, 1), 10m, costCenter))));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A6")]
+    public async Task A_partial_settlement_leaves_the_rest_in_progress_and_its_reversal_reopens_the_construction()
+    {
+        Allow();
+        var (rampId, project) = await Ramp("PRJ-HALA");
+        var (invoiceId, lineId) = await Invoice("CA 2001", 100_000m, project);
+        await Send(new AddInvoicesToConstruction(rampId, await Transaction("INC-FF"), [new ConstructionInvoicePick(invoiceId, lineId, 1m)]));
+
+        // Procentual, pe jumătate din acumulat: 60% și 40% din 50.000,00.
+        var (location, employee) = await Place();
+        var draft = await Send(new SettleConstruction(rampId, Day, SettlementMethod.Percent,
+        [
+            new ConstructionSettlementLineInput("Hală — structura", 60m, LocationId: location, ResponsibleEmployeeId: employee),
+            new ConstructionSettlementLineInput("Hală — instalații", 40m, LocationId: location, ResponsibleEmployeeId: employee),
+        ], 50_000m));
+        var intake = await Send(new GetAssetIntake(draft.Id));
+        Assert.Equal([30_000m, 20_000m], intake.Lines.Select(l => l.IntakeValue));
+        await Send(new ValidateAssetIntake(intake.Id, intake.RowVersion));
+        var hall = await Send(new GetConstruction(rampId));
+        Assert.Equal(((byte)ConstructionStatus.PartiallySettled, 50_000m, 50_000m), (hall.Status, hall.SettledAmount, hall.RemainingAmount));
+
+        // Costul decontat parțial nu se poate storna (rămân doar 50.000,00 nedecontați din 100.000,00).
+        Assert.Equal(ConstructionErrorCodes.Oversettled, await Error(() => Send(new ReverseConstructionCost(hall.Costs.Single().Id, Day, "Factura greșită"))));
+
+        // Stornarea decontării readuce investiția activă, iar costul se poate storna: linia facturii revine în coadă.
+        await Send(new ReverseAssetIntake(intake.Id, Day, "Decontare greșită", (await Send(new GetAssetIntake(intake.Id))).RowVersion));
+        hall = await Send(new GetConstruction(rampId));
+        Assert.Equal(((byte)ConstructionStatus.Active, 0m), (hall.Status, hall.SettledAmount));
+        await Send(new ReverseConstructionCost(hall.Costs.Single().Id, Day, "Factura greșită"));
+        hall = await Send(new GetConstruction(rampId));
+        Assert.Equal((0m, (byte)3), (hall.AccumulatedAmount, hall.Costs.Single().Status));
+        Assert.Contains(await Send(new GetPendingAssetIntakes(2)), q => q.LineId == lineId);
+
+        // Fără costuri, investiția se anulează.
+        await Send(new CancelConstruction(rampId, hall.RowVersion));
+        Assert.Equal((byte)ConstructionStatus.Cancelled, (await Send(new GetConstruction(rampId))).Status);
+    }
+
+    [Fact]
+    public async Task An_invoice_line_of_another_project_is_refused_and_a_refused_line_goes_to_expense()
+    {
+        Allow();
+        var (rampId, _) = await Ramp("PRJ-DEPOZIT");
+        var other = await Dimension("PROJECT", "PRJ-ALT", "Alt proiect");
+        var (invoiceId, lineId) = await Invoice("CA 3001", 2_500m, other);
+        await PostInvoice(invoiceId);
+        var tx = await Transaction("INC-FF");
+        Assert.Equal(ConstructionErrorCodes.Invalid, await Error(() => Send(new AddInvoicesToConstruction(rampId, tx,
+            [new ConstructionInvoicePick(invoiceId, lineId, 1m)]))));
+
+        // „Nu e imobilizare” pe linia de investiție: „628 = 231.INV”, cu proiectul liniei.
+        await Send(new ReleasePendingAssetLine(invoiceId, lineId, "Reparație curentă, nu investiție"));
+        var payload = await Query<string>("SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%ImobilizareReincadrata%' AND Payload LIKE @Line ORDER BY Id DESC",
+            new { Line = $"%\"lineId\":{lineId},%" });
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<PostAssetReleaseEvents>(sp)
+            .HandleAsync(JsonSerializer.Deserialize<ImobilizareReincadrata>(payload, Json)!, Ct));
+        Assert.Equal([("231.INV", 0m, 2_500m), ("628", 2_500m, 0m)], await Entries(ImobilizareReincadrata.DocumentType, lineId));
+        Assert.Equal(0m, await ConstructionBalance(other));
+    }
+}

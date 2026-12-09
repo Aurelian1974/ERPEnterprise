@@ -189,13 +189,14 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
     {
         var permissions = await QueryList<string>("SELECT Code FROM core.Permission WHERE ModuleCode = N'FixedAssets' ORDER BY Code");
         Assert.Equal(["FixedAssets.Asset.EditDescriptive", "FixedAssets.Asset.View", "FixedAssets.Asset.ViewValues", "FixedAssets.Book.Ifrs",
-            "FixedAssets.Classification.Manage", "FixedAssets.Commissioning.Manage", "FixedAssets.Configuration.Manage", "FixedAssets.Configuration.View", "FixedAssets.Intake.Create",
+            "FixedAssets.Classification.Manage", "FixedAssets.Commissioning.Manage", "FixedAssets.Configuration.Manage",
+            "FixedAssets.Configuration.View", "FixedAssets.Construction.Manage", "FixedAssets.Intake.Create",
             "FixedAssets.Intake.Reverse", "FixedAssets.Intake.Validate", "FixedAssets.Nomenclature.Manage", "FixedAssets.UsefulLife.OutOfRange"], permissions);
         var roles = await QueryList<string>("""
             SELECT Code FROM core.Role WHERE Code IN (N'CONTABIL_MF', N'ADMIN_PATRIMONIU', N'SEF_ADMINISTRATIV', N'RESP_LOC') AND IsSystem = 1 ORDER BY Code
             """);
         Assert.Equal(["ADMIN_PATRIMONIU", "CONTABIL_MF", "RESP_LOC", "SEF_ADMINISTRATIV"], roles);
-        Assert.Equal(13, await Query<int>("""
+        Assert.Equal(14, await Query<int>("""
             SELECT COUNT(*) FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
             WHERE r.Code = N'CONTABIL_MF' AND p.ModuleCode = N'FixedAssets'
             """));
@@ -205,6 +206,7 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
             SELECT p.Code FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
             WHERE r.Code = N'ADMIN_PATRIMONIU' AND p.ModuleCode = N'FixedAssets' ORDER BY p.Code
             """));
-        Assert.Equal(14, await Query<int>("SELECT COUNT(*) FROM core.DocumentType WHERE ModuleCode = N'FixedAssets'"));
+        // Cele 14 din M1 3.1 si costul investitiei (precizare M2.5), fara serie.
+        Assert.Equal(15, await Query<int>("SELECT COUNT(*) FROM core.DocumentType WHERE ModuleCode = N'FixedAssets'"));
     }
 }

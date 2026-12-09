@@ -9,7 +9,7 @@ namespace Erp.Purchasing.Application.Invoices;
 /// <summary>
 /// „Nu e imobilizare” (02.15 M2 3.3, pasul M2.4), cerut de Mijloace fixe din coada „Imobilizări de preluat”: linia de mijloc fix a facturii validate, încă nepreluată
 /// (50046 dacă are legături ASSET_IN în ciornă sau active), trece pe cheltuială, cu motivul. Nota „6xx = 231.PRL” (ImobilizareReincadrata) are valoarea pusă de factură pe
-/// 231.PRL, în luna deschisă a zilei. Linia de investiție în curs (NonStockAssetKind 2) se tratează la investiții (M2.5).
+/// 231.PRL, în luna deschisă a zilei. Linia de investiție în curs (NonStockAssetKind 2, legăturile CIP_IN) trece la fel pe cheltuială, din 231.INV, cu proiectul (M2.5).
 /// </summary>
 public sealed class AssetPurchaseLineRelease(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, IOutbox outbox,
     ICurrentContext context, TimeProvider time) : IAssetPurchaseLineRelease
@@ -19,9 +19,9 @@ public sealed class AssetPurchaseLineRelease(ISupplierInvoiceStore store, Suppli
         var invoice = await store.GetAsync(context.CompanyId, invoiceId, ct).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         var h = invoice.Header;
         var line = invoice.Lines.FirstOrDefault(l => l.Id == lineId);
-        if (h.Status != SupplierInvoiceStatus.Validated || h.DocKind != SupplierInvoiceKind.Invoice || h.IsInternalReversal || line is not { NonStockAssetKind: 1 })
+        if (h.Status != SupplierInvoiceStatus.Validated || h.DocKind != SupplierInvoiceKind.Invoice || h.IsInternalReversal || line is not { NonStockAssetKind: 1 or 2 })
         {
-            throw InvoiceErrors.Conflict(InvoiceErrorCodes.AssetLineNotPending, "Linia nu este o linie de mijloc fix de preluat a unei facturi validate.");
+            throw InvoiceErrors.Conflict(InvoiceErrorCodes.AssetLineNotPending, "Linia nu este o linie de imobilizare de preluat a unei facturi validate.");
         }
 
         await links.EnsureSourceFreeAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, h.Id), [lineId], ct).ConfigureAwait(false);
@@ -37,7 +37,8 @@ public sealed class AssetPurchaseLineRelease(ISupplierInvoiceStore store, Suppli
         };
         var payload = ron == 0m
             ? null
-            : new AccountingPayload(ImobilizareReincadrata.DocumentType, number, date, date, "RON", 1m, ["Supplier"], [Component("Net"), Component("AssetPending")])
+            : new AccountingPayload(ImobilizareReincadrata.DocumentType, number, date, date, "RON", 1m, ["Supplier"],
+                [Component("Net"), Component(line.NonStockAssetKind == 2 ? "CipPending" : "AssetPending")])
             {
                 SourceModule = "Purchasing", DocumentId = line.Id, PartnerId = h.PartnerId,
             };
