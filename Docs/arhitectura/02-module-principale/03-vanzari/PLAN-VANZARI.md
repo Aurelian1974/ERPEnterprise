@@ -289,5 +289,4 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 
 ### Livrare
 
-- [ ] Kit și tag pentru commiturile `cee82cc`, `7ba54e2`, `f441067` (GIT-06), dacă mai sunt necesare
 - [ ] Kit semnat cu cheile de livrare (kiturile de acum sunt de test)

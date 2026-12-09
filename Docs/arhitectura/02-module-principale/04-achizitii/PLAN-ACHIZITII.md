@@ -172,4 +172,3 @@ Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, 
 | --- | --- |
 | Coliziuni de nume în contractul OpenAPI (`PostingLine`, `RequestRecount`, `RoleOptionDto`) | Tipuri cu același nume în module diferite; schema le contopește, ca la regulile de aprobare corectate în A2.4 |
 | Testul `TST-09` pentru A2 și A7 (A2-A15, A7-A10) | Testele rulează pe serverul de dezvoltare (`ERP_TEST_SQL_SERVER=Valeria`), nu pe container |
-| Kitul și tagul zilei (`build/eod.ps1`) | Nerulat după pașii din 03.12.2026 |

@@ -163,7 +163,7 @@ Fiecare începe cu o specificație în folderul lui (skill-ul `erp-module-spec`)
 | Test de proprietate F3-A1; concurență F5-A2; integrare F4-A3 | `Fin` 3.1, 3.9, 3.6 |
 | Verificări externe: Legea 70/2015 (plafoane de numerar), fișiere reale MT940/CAMT.053, XSD-urile ANAF în vigoare (inclusiv situațiile financiare) și pragurile RO e-TVA | `Fin` 4.1–4.4 |
 | Validarea XML-ului UBL 381 și a celorlalte cu validatorul ANAF actual | `Vz` V6; `Fin` 4.3 |
-| Kituri semnate cu cheile de livrare (cele de acum sunt de test); kit și tag la zi pentru pașii nelivrați (`GIT-06`) | `Vz` Livrare; `Ach` Transversal |
+| Kituri semnate cu cheile de livrare (cele de acum sunt de test) | `Vz` Livrare |
 | Documentația: bifarea listei Finanțelor după C1–C5; actualizarea S7.7 | §7 |
 
 ## 11. Ordinea recomandată
@@ -480,5 +480,5 @@ Lucru autonom din 06.12.2026: punctele se fac în ordine, fiecare cu verificări
 - [ ] Verificare: fișiere reale MT940 și CAMT.053 de la bănci
 - [ ] Verificare: XSD-urile ANAF în vigoare pentru D300, D394, D390 și pragurile RO e-TVA
 - [ ] Coliziunile de nume din OpenAPI (același punct ca A6)
-- [ ] Kituri semnate cu cheile de livrare; kit și tag la zi (`GIT-06`)
+- [ ] Kituri semnate cu cheile de livrare
 - [ ] Bifarea listei Finanțelor după C1–C5
