@@ -8,6 +8,7 @@ import { nomenclatureErrors } from './FixedAssetNomenclaturesTab';
 import {
   allowedTaxMethods, filterCatalog, lifeRange, parseAmount, type AssetGroupEdit, type ClassificationNode, type DepreciationProfile, type NomenclatureItem,
 } from './fixedAssetsApi';
+import { assetQuery, descriptiveErrors, descriptiveOf, type AssetDetail } from './registerApi';
 
 const node = (id: number, code: string, parentId: number | null, name: string, over: Partial<ClassificationNode> = {}): ClassificationNode => ({
   id, code, parentId, level: code.split('.').length, name, minLifeYears: null, maxLifeYears: null, fiscalCategory: 0, isSelectable: false, validTo: null, ...over,
@@ -150,7 +151,25 @@ describe('Mijloace fixe › meniul', () => {
     const labels = (modules: string[], permissions: string[]) =>
       visibleGroups(menuGroups, { modules, permissions }).find((g) => g.module === 'FixedAssets')?.items.map((i) => i.id);
     expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Configuration.View'])).toEqual(['fa-catalog', 'fa-groups', 'fa-profiles']);
+    expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View'])).toEqual(['fa-assets']);
     expect(labels(['Core'], ['FixedAssets.Configuration.View'])).toBeUndefined();
     expect(labels(['Core', 'FixedAssets'], [])).toBeUndefined();
+  });
+});
+
+describe('Mijloace fixe › registrul (M2.7a)', () => {
+  it('trimite numai filtrele completate, cu pagina de 50', () => {
+    expect(assetQuery({ search: '  ', scope: 1, assetGroupId: undefined, quick: 'none', page: 1 })).toEqual({ Scope: 1, Page: 1, PageSize: 50 });
+    expect(assetQuery({ search: ' MF 0001 ', scope: 0, assetGroupId: 7, quick: 'warrantyExpiring', page: 3 }))
+      .toEqual({ Scope: 0, Page: 3, PageSize: 50, Search: 'MF 0001', AssetGroupId: 7, WarrantyExpiring: true });
+    expect(assetQuery({ search: '', scope: 2, assetGroupId: undefined, quick: 'withoutCommissioning', page: 1 }).WithoutCommissioning).toBe(true);
+  });
+
+  it('verifică denumirea, seria cerută de grupă și anul fabricației', () => {
+    const draft = descriptiveOf({ name: 'Strung', serialNumber: null, manufactureYear: 2020, warrantyUntil: '2028-11-30', notes: null } as AssetDetail);
+    expect(draft).toEqual({ name: 'Strung', serialNumber: '', manufactureYear: '2020', warrantyUntil: '2028-11-30', notes: '' });
+    expect(descriptiveErrors(draft, false)).toEqual({});
+    expect(descriptiveErrors(draft, true)).toEqual({ serialNumber: 'fa.asset.serialRequired' });
+    expect(descriptiveErrors({ ...draft, name: ' ', manufactureYear: '20' }, false)).toEqual({ name: 'fa.asset.nameRequired', manufactureYear: 'fa.asset.yearInvalid' });
   });
 });

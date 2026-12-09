@@ -4,6 +4,7 @@ import { ProfitTaxPage, SaftPage, TaxCalendarPage, VatJournalPage, VatReturnPage
 import { InboxPage, InvoicePage, InvoicesPage } from '../purchasing/InvoicePages';
 import { HomePage } from '../home/HomePage';
 import { AssetGroupsPage } from '../fixedAssets/AssetGroupsPage';
+import { AssetsPage } from '../fixedAssets/AssetsPage';
 import { ClassificationCatalogPage } from '../fixedAssets/ClassificationCatalogPage';
 import { DepreciationProfilesPage } from '../fixedAssets/DepreciationProfilesPage';
 import { AppShell } from '../shell/AppShell';
@@ -161,6 +162,7 @@ export const routes = [
       { path: 'admin/angajati', element: <EmployeesPage /> },
       { path: 'integrari/mesaje-spv', element: <SpvMessagesPage /> },
       { path: 'integrari/validare-xml', element: <XmlValidationPage /> },
+      { path: 'mijloace-fixe/fise', element: <AssetsPage /> },
       { path: 'mijloace-fixe/catalog', element: <ClassificationCatalogPage /> },
       { path: 'mijloace-fixe/grupe', element: <AssetGroupsPage /> },
       { path: 'mijloace-fixe/profiluri', element: <DepreciationProfilesPage /> },

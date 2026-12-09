@@ -16373,6 +16373,454 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/intakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetIntakes"];
+        put?: never;
+        post: operations["CreateAssetIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/intakes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetIntake"];
+        put: operations["UpdateAssetIntake"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/intakes/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateAssetIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/intakes/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseAssetIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/intakes/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelAssetIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/pending-intakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPendingAssetIntakes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/pending-intakes/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateAssetIntakesFromInvoices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/pending-intakes/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReleasePendingAssetLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/item-asset-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetItemAssetProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/item-asset-profiles/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveItemAssetProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/opening-assets/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOpeningAssetTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/opening-assets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ImportOpeningAssets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/opening-assets/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOpeningAssetsCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/commissionings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetCommissionings"];
+        put?: never;
+        post: operations["GenerateAssetCommissioning"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/commissionings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetCommissioning"];
+        put: operations["SaveAssetCommissioning"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/commissionings/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateAssetCommissioning"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/commissionings/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseAssetCommissioning"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/commissionings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelAssetCommissioning"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/constructions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConstructions"];
+        put?: never;
+        post: operations["CreateConstruction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/constructions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConstruction"];
+        put: operations["UpdateConstruction"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/constructions/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelConstruction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/constructions/{id}/labor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AddConstructionLabor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/constructions/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AddInvoicesToConstruction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/construction-costs/{costId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseConstructionCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/constructions/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SettleConstruction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/assets/{id}/descriptive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveAssetDescriptive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -16546,6 +16994,25 @@ export interface components {
             /** Format: double */
             amount: number;
             legalReference: string;
+        };
+        AddConstructionLabor: {
+            /** Format: int64 */
+            constructionId: number;
+            /** Format: date */
+            costDate: string;
+            /** Format: double */
+            amount: number;
+            /** Format: int32 */
+            costCenterId: number;
+            description?: null | string;
+        };
+        AddInvoicesToConstruction: {
+            /** Format: int64 */
+            constructionId: number;
+            lines: components["schemas"]["ConstructionInvoicePick"][];
+            /** Format: int32 */
+            transactionTypeId: number;
+            picks?: components["schemas"]["GenerationPick"][];
         };
         AddressTypeDto: {
             /** Format: int32 */
@@ -17123,6 +17590,192 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        AssetBookDetailDto: {
+            bookCode: string;
+            /** Format: int32 */
+            depreciationProfileId: number;
+            profileCode: string;
+            profileName: string;
+            /** Format: uint8 */
+            method: number;
+            /** Format: int16 */
+            usefulLifeMonths: number;
+            /** Format: int16 */
+            priorDepreciationMonths: number;
+            /** Format: date */
+            depreciationStart: null | string;
+            /** Format: date */
+            depreciationEnd: null | string;
+            isSuspended: boolean;
+            /** Format: int32 */
+            depreciatedMonths: number;
+            intakeValue: null | string;
+            improvementValue: null | string;
+            grossValue: null | string;
+            accumulatedDepreciation: null | string;
+            impairment: null | string;
+            revaluationReserve: null | string;
+            netValue: null | string;
+        };
+        AssetBookStart: {
+            bookCode: string;
+            /** Format: date */
+            depreciationStart: null | string;
+        };
+        AssetCommissioningDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            number: null | string;
+            /** Format: date */
+            commissioningDate: string;
+            isAutomatic: boolean;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date */
+            reversalDate: null | string;
+            reversalReason: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            lines: components["schemas"]["AssetCommissioningLineDto"][];
+            members: components["schemas"]["AssetCommissioningMemberDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AssetCommissioningLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: null | string;
+            assetName: string;
+            /** Format: uint8 */
+            assetStatus: number;
+            sourceDocumentType: string;
+            /** Format: int64 */
+            sourceDocumentId: number;
+            /** Format: int64 */
+            sourceLineId: number;
+            intakeNumber: null | string;
+            /** Format: uint8 */
+            finding: number;
+            observations: null | string;
+            books: components["schemas"]["AssetBookStart"][];
+        };
+        AssetCommissioningListItemDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            commissioningDate: string;
+            transactionCode: string;
+            /** Format: uint8 */
+            status: number;
+            isAutomatic: boolean;
+            /** Format: int32 */
+            assetCount: number;
+            chairmanName: null | string;
+        };
+        AssetCommissioningMemberDto: {
+            /** Format: int32 */
+            employeeId: number;
+            employeeName: string;
+            isChairman: boolean;
+            role: null | string;
+        };
+        AssetCommissioningRefDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            transactionCode: string;
+            /** Format: date */
+            commissioningDate: string;
+            /** Format: uint8 */
+            status: number;
+            isAutomatic: boolean;
+            /** Format: date */
+            reversalDate: null | string;
+        };
+        AssetComponentDto: {
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: null | string;
+            name: string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int16 */
+            componentNo: null | number;
+            bookGross: null | string;
+        };
+        AssetDetailDto: {
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: null | string;
+            previousInventoryNumber: null | string;
+            name: string;
+            /** Format: int32 */
+            itemId: null | number;
+            itemCode: null | string;
+            itemName: null | string;
+            /** Format: int32 */
+            assetGroupId: number;
+            assetGroupCode: string;
+            assetGroupName: string;
+            serialRequired: boolean;
+            /** Format: int32 */
+            classificationId: null | number;
+            classificationCode: null | string;
+            classificationName: null | string;
+            /** Format: double */
+            minLifeYears: null | number;
+            /** Format: double */
+            maxLifeYears: null | number;
+            acquisitionModeCode: string;
+            acquisitionModeName: string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: date */
+            intakeDate: string;
+            /** Format: date */
+            commissioningDate: null | string;
+            /** Format: date */
+            disposalDate: null | string;
+            /** Format: int64 */
+            parentAssetId: null | number;
+            parentInventoryNumber: null | string;
+            /** Format: int16 */
+            componentNo: null | number;
+            serialNumber: null | string;
+            /** Format: int16 */
+            manufactureYear: null | number;
+            /** Format: int32 */
+            supplierPartnerId: null | number;
+            supplierName: null | string;
+            /** Format: date */
+            warrantyUntil: null | string;
+            belowThreshold: boolean;
+            isLeased: boolean;
+            notes: null | string;
+            source: null | components["schemas"]["AssetSourceDto"];
+            placement: null | components["schemas"]["AssetPlacementDto"];
+            placements: components["schemas"]["AssetPlacementDto"][];
+            books: components["schemas"]["AssetBookDetailDto"][];
+            components: components["schemas"]["AssetComponentDto"][];
+            history: components["schemas"]["AssetHistoryDto"][];
+            commissionings: components["schemas"]["AssetCommissioningRefDto"][];
+            valuesVisible: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
         AssetGroupBookDto: {
             bookCode: string;
             /** Format: int32 */
@@ -17183,6 +17836,311 @@ export interface components {
             /** Format: int16 */
             taxLifeMonths: null | number;
             isActive: boolean;
+        };
+        AssetHistoryDto: {
+            documentType: string;
+            /** Format: int64 */
+            documentId: number;
+            number: null | string;
+            transactionCode: null | string;
+            /** Format: date */
+            documentDate: null | string;
+            movementType: string;
+            /** Format: date */
+            periodDate: string;
+            bookGrossDelta: null | string;
+            bookDepreciationDelta: null | string;
+            taxGrossDelta: null | string;
+            taxDepreciationDelta: null | string;
+        };
+        AssetIntakeBookDto: {
+            bookCode: string;
+            /** Format: int32 */
+            depreciationProfileId: number;
+            /** Format: int16 */
+            usefulLifeMonths: number;
+            /** Format: int32 */
+            lifeReasonId: null | number;
+            /** Format: int16 */
+            priorDepreciationMonths: number;
+            /** Format: double */
+            priorAccumulatedDepreciation: number;
+            /** Format: double */
+            salvageValue: number;
+            /** Format: double */
+            unitsTotal: null | number;
+            /** Format: date */
+            depreciationStart: null | string;
+            /** Format: double */
+            openingGrossValue?: null | number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            openingImpairment: number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            openingRevaluationReserve: number;
+        };
+        AssetIntakeBookInput: {
+            bookCode: string;
+            /** Format: int32 */
+            depreciationProfileId: number;
+            /** Format: int16 */
+            usefulLifeMonths: number;
+            /** Format: int32 */
+            lifeReasonId?: null | number;
+            /**
+             * Format: int16
+             * @default 0
+             */
+            priorDepreciationMonths: number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            priorAccumulatedDepreciation: number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            salvageValue: number;
+            /** Format: double */
+            unitsTotal?: null | number;
+        };
+        AssetIntakeDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            behavior: string;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            accountingDate: string;
+            /** Format: int32 */
+            acquisitionModeId: number;
+            acquisitionModeCode: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            sourceDocumentRef: null | string;
+            currencyCode: null | string;
+            /** Format: double */
+            exchangeRate: null | number;
+            commissionImmediately: boolean;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date */
+            reversalDate: null | string;
+            reversalReason: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            lines: components["schemas"]["AssetIntakeLineDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AssetIntakeLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: null | string;
+            name: string;
+            /** Format: int32 */
+            itemId: null | number;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: int32 */
+            assetGroupId: number;
+            assetGroupCode: string;
+            /** Format: int32 */
+            classificationId: null | number;
+            classificationCode: null | string;
+            /** Format: double */
+            intakeValue: number;
+            /** Format: double */
+            nonDeductibleVat: number;
+            /** Format: double */
+            additionalCost: number;
+            /** Format: int32 */
+            locationId: null | number;
+            /** Format: int32 */
+            responsibleEmployeeId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            departmentId: null | number;
+            serialNumber: null | string;
+            /** Format: int16 */
+            manufactureYear: null | number;
+            /** Format: date */
+            warrantyUntil: null | string;
+            /** Format: int16 */
+            parentLineNumber: null | number;
+            /** Format: int32 */
+            supplierPartnerId: null | number;
+            sourceDocumentType: null | string;
+            /** Format: int64 */
+            sourceDocumentId: null | number;
+            /** Format: int64 */
+            sourceLineId: null | number;
+            notes: null | string;
+            /** Format: uint8 */
+            assetStatus: number;
+            books: components["schemas"]["AssetIntakeBookDto"][];
+            /** Format: date */
+            openingIntakeDate?: null | string;
+            /** Format: date */
+            openingCommissioningDate?: null | string;
+        };
+        AssetIntakeLineInput: {
+            name: string;
+            /** Format: int32 */
+            assetGroupId: number;
+            /** Format: int32 */
+            classificationId: null | number;
+            /** Format: double */
+            intakeValue: number;
+            /**
+             * Format: int32
+             * @default 1
+             */
+            pieces: number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            nonDeductibleVat: number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            additionalCost: number;
+            /** Format: int32 */
+            itemId?: null | number;
+            /** Format: int32 */
+            itemVariantId?: null | number;
+            /** Format: int32 */
+            locationId?: null | number;
+            /** Format: int32 */
+            responsibleEmployeeId?: null | number;
+            /** Format: int32 */
+            costCenterId?: null | number;
+            /** Format: int32 */
+            departmentId?: null | number;
+            serialNumber?: null | string;
+            /** Format: int16 */
+            manufactureYear?: null | number;
+            /** Format: date */
+            warrantyUntil?: null | string;
+            /** Format: int16 */
+            parentLineNumber?: null | number;
+            /** Format: int32 */
+            supplierPartnerId?: null | number;
+            notes?: null | string;
+            books?: null | components["schemas"]["AssetIntakeBookInput"][];
+        };
+        AssetIntakeListItemDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            transactionCode: string;
+            acquisitionModeCode: string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: double */
+            totalValue: number;
+        };
+        AssetListItemDto: {
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: string;
+            name: string;
+            serialNumber: null | string;
+            assetGroupCode: string;
+            /** Format: uint8 */
+            status: number;
+            belowThreshold: boolean;
+            /** Format: date */
+            commissioningDate: null | string;
+            /** Format: date */
+            warrantyUntil: null | string;
+            locationName: null | string;
+            responsibleName: null | string;
+            bookGross: null | string;
+            bookDepreciation: null | string;
+            bookNet: null | string;
+            taxNet: null | string;
+        };
+        AssetPageDto: {
+            items: components["schemas"]["AssetListItemDto"][];
+            /** Format: int32 */
+            total: number;
+            bookGross: null | string;
+            bookDepreciation: null | string;
+            bookNet: null | string;
+            /** Format: int32 */
+            withoutCommissioning: number;
+            /** Format: int32 */
+            belowThreshold: number;
+            /** Format: int32 */
+            warrantyExpiring: number;
+            valuesVisible: boolean;
+        };
+        AssetPlacementDto: {
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationCode: null | string;
+            locationName: null | string;
+            /** Format: int32 */
+            responsibleEmployeeId: null | number;
+            responsibleName: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            costCenterCode: null | string;
+            costCenterName: null | string;
+            /** Format: int32 */
+            departmentId: null | number;
+            departmentName: null | string;
+            sourceDocumentType: string;
+            /** Format: int64 */
+            sourceDocumentId: number;
+            sourceNumber: null | string;
+        };
+        AssetSourceDto: {
+            /** Format: int64 */
+            intakeId: number;
+            intakeNumber: null | string;
+            transactionCode: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int16 */
+            lineNumber: number;
+            sourceDocumentRef: null | string;
+            sourceDocumentType: null | string;
         };
         AssetThresholdDto: {
             /** Format: int32 */
@@ -18012,6 +18970,24 @@ export interface components {
             periodFrom: string;
             /** Format: date */
             periodTo: string;
+        };
+        CancelAssetCommissioning: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CancelAssetIntake: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CancelConstruction: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         CancelDeliveryOrder: {
             /** Format: int64 */
@@ -18916,6 +19892,19 @@ export interface components {
             itemGroupId: number;
             itemGroupName?: null | string;
         };
+        CommissioningFindingInput: {
+            /** Format: int64 */
+            assetId: number;
+            /** Format: uint8 */
+            finding: number;
+            observations?: null | string;
+        };
+        CommissioningMemberInput: {
+            /** Format: int32 */
+            employeeId: number;
+            isChairman: boolean;
+            role?: null | string;
+        };
         CommissionMemberDto: {
             /** Format: int32 */
             employeeId: number;
@@ -19514,6 +20503,139 @@ export interface components {
             reportedQtyBase: number;
             /** Format: double */
             availableQtyBase: number;
+        };
+        ConstructionCostDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            /** Format: uint8 */
+            costKind: number;
+            /** Format: date */
+            costDate: string;
+            /** Format: double */
+            amount: number;
+            /** Format: double */
+            qty: null | number;
+            description: null | string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            sourceDocumentType: null | string;
+            /** Format: int64 */
+            sourceDocumentId: null | number;
+            /** Format: int64 */
+            sourceLineId: null | number;
+            sourceDocumentRef: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: date */
+            reversalDate: null | string;
+            reversalReason: null | string;
+        };
+        ConstructionCostsAdded: {
+            costIds: number[];
+            budgetExceeded: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ConstructionDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            number: string;
+            name: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: int32 */
+            assetGroupId: number;
+            assetGroupCode: string;
+            /** Format: int32 */
+            projectId: number;
+            projectCode: string;
+            projectName: string;
+            /** Format: int32 */
+            targetAssetGroupId: null | number;
+            targetAssetGroupCode: null | string;
+            /** Format: int32 */
+            targetClassificationId: null | number;
+            targetClassificationCode: null | string;
+            /** Format: double */
+            budget: null | number;
+            /** Format: double */
+            accumulatedAmount: number;
+            /** Format: double */
+            settledAmount: number;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            costs: components["schemas"]["ConstructionCostDto"][];
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: double */
+            remainingAmount?: number;
+            budgetExceeded?: boolean;
+        };
+        ConstructionInvoicePick: {
+            /** Format: int64 */
+            invoiceId: number;
+            /** Format: int64 */
+            invoiceLineId: number;
+            /** Format: double */
+            qty: number;
+        };
+        ConstructionListItemDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            name: string;
+            /** Format: date */
+            startDate: string;
+            assetGroupCode: string;
+            projectCode: string;
+            /** Format: double */
+            budget: null | number;
+            /** Format: double */
+            accumulatedAmount: number;
+            /** Format: double */
+            settledAmount: number;
+            /** Format: double */
+            remainingAmount: number;
+            /** Format: uint8 */
+            status: number;
+        };
+        ConstructionSettlementLineInput: {
+            name: string;
+            /** Format: double */
+            share: number;
+            /** Format: int32 */
+            assetGroupId?: null | number;
+            /** Format: int32 */
+            classificationId?: null | number;
+            /** Format: int32 */
+            locationId?: null | number;
+            /** Format: int32 */
+            responsibleEmployeeId?: null | number;
+            /** Format: int32 */
+            costCenterId?: null | number;
+            /** Format: int32 */
+            departmentId?: null | number;
+            serialNumber?: null | string;
+            /** Format: int16 */
+            manufactureYear?: null | number;
+            /** Format: date */
+            warrantyUntil?: null | string;
+            notes?: null | string;
+            books?: null | components["schemas"]["AssetIntakeBookInput"][];
         };
         ConsumerPriceIndexDto: {
             /** Format: int16 */
@@ -22552,6 +23674,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ExportedFile: {
+            fileName: string;
+            contentType: string;
+            /** Format: byte */
+            content: string;
+        };
         ExtendReservation: {
             /** Format: int64 */
             id: number;
@@ -22931,6 +24059,27 @@ export interface components {
             debit: string;
             credit: string;
         };
+        GenerateAssetCommissioning: {
+            /** Format: date */
+            commissioningDate: string;
+            notes: null | string;
+            members: components["schemas"]["CommissioningMemberInput"][];
+            findings?: null | components["schemas"]["CommissioningFindingInput"][];
+            /** Format: int32 */
+            transactionTypeId: number;
+            picks: components["schemas"]["GenerationPick"][];
+        };
+        GenerateAssetIntakesFromInvoices: {
+            lines: components["schemas"]["PendingAssetLineInput"][];
+            /** Format: date */
+            documentDate?: null | string;
+            /** @default false */
+            commissionImmediately: boolean;
+            sourceDocumentType?: null | string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            picks?: components["schemas"]["GenerationPick"][];
+        };
         GenerateBalanceConfirmations: {
             /** Format: date */
             asOf: string;
@@ -22986,6 +24135,9 @@ export interface components {
             /** Format: int32 */
             transactionTypeId: number;
             picks: components["schemas"]["GenerationPick"][];
+        };
+        GeneratedIntakes: {
+            intakes: components["schemas"]["SavedIntake"][];
         };
         GeneratedOrdersDto: {
             paymentOrderIds: number[];
@@ -23364,6 +24516,11 @@ export interface components {
             isReversed: boolean;
             /** @default true */
             isStockable: boolean;
+            /**
+             * Format: uint8
+             * @default 0
+             */
+            nonStockAssetKind: number;
         };
         GoodsReceiptLineInput: {
             /** Format: int64 */
@@ -23390,6 +24547,8 @@ export interface components {
             overToleranceReason: null | string;
             notes: null | string;
             tracking: null | components["schemas"]["ReceiptTrackingInput"][];
+            /** Format: uint8 */
+            nonStockAssetKind?: null | number;
         };
         GoodsReceiptReversed: {
             /** Format: int64 */
@@ -23664,6 +24823,13 @@ export interface components {
             confirm: boolean;
         };
         ImportMessageStatus: number;
+        ImportOpeningAssets: {
+            /** Format: date */
+            openingDate: string;
+            fileName: string;
+            fileBase64: string;
+            confirm: boolean;
+        };
         ImportOpeningBalances: {
             /** Format: date */
             startDate: string;
@@ -24441,6 +25607,20 @@ export interface components {
             groupId: null | number;
             /** Format: int32 */
             sortOrder: number;
+        };
+        ItemAssetProfileDto: {
+            /** Format: int32 */
+            itemId: number;
+            itemCode: string;
+            itemName: string;
+            /** Format: int32 */
+            assetGroupId: number;
+            assetGroupCode: string;
+            /** Format: int32 */
+            classificationId: null | number;
+            classificationCode: null | string;
+            /** Format: byte */
+            rowVersion: string;
         };
         ItemAttributeDefinitionDto: {
             /** Format: int32 */
@@ -26214,6 +27394,48 @@ export interface components {
             rules: components["schemas"]["NumberSeriesRuleDto"][];
             users: components["schemas"]["UserOptionDto"][];
         };
+        OpeningAccountCheckDto: {
+            accountCode: null | string;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: double */
+            registerAmount: number;
+            /** Format: double */
+            ledgerAmount: number;
+            /** Format: double */
+            difference: number;
+            groups: components["schemas"]["OpeningGroupAmountDto"][];
+        };
+        OpeningAssetImportDto: {
+            /** Format: int32 */
+            totalRows: number;
+            /** Format: int32 */
+            validRows: number;
+            /** Format: int32 */
+            errorRows: number;
+            /** Format: int32 */
+            importedRows: number;
+            errors: components["schemas"]["OpeningAssetIssueDto"][];
+            intakeIds: number[];
+            errorFile: null | components["schemas"]["ExportedFile"];
+        };
+        OpeningAssetIssueDto: {
+            /** Format: int32 */
+            row: number;
+            inventoryNumber: null | string;
+            code: string;
+            message: string;
+        };
+        OpeningAssetsCheckDto: {
+            /** Format: date */
+            openingDate: string;
+            /** Format: int32 */
+            assetCount: number;
+            /** Format: int32 */
+            draftCount: number;
+            balanced: boolean;
+            accounts: components["schemas"]["OpeningAccountCheckDto"][];
+        };
         OpeningBalanceImportDto: {
             /** Format: int32 */
             id: number;
@@ -26269,6 +27491,13 @@ export interface components {
             balanceRon: null | string;
             differenceRon: null | string;
             matches: boolean;
+        };
+        OpeningGroupAmountDto: {
+            assetGroupCode: string;
+            /** Format: int32 */
+            assetCount: number;
+            /** Format: double */
+            amount: number;
         };
         OpeningImportDto: {
             /** Format: int32 */
@@ -27347,6 +28576,80 @@ export interface components {
             /** Format: date-time */
             submittedAt: string;
             isSubstitute: boolean;
+        };
+        PendingAssetIntakeDto: {
+            /** Format: int64 */
+            invoiceId: number;
+            invoiceNumber: string;
+            /** Format: date */
+            invoiceDate: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: uint8 */
+            kind: number;
+            /** Format: int32 */
+            itemId: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            remainingQty: number;
+            /** Format: double */
+            netAmountRon: number;
+            /** Format: double */
+            nonDeductibleVatRon: number;
+            /** Format: double */
+            valueRon: number;
+            /** Format: double */
+            unitValueRon: number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            projectId: null | number;
+            /** Format: int32 */
+            ageDays: number;
+            /** @default Purchasing.SupplierInvoice */
+            sourceDocumentType: string;
+            /** Format: int32 */
+            proposedAssetGroupId?: null | number;
+            /** Format: int32 */
+            proposedClassificationId?: null | number;
+        };
+        PendingAssetLineInput: {
+            /** Format: int64 */
+            invoiceId: number;
+            /** Format: int64 */
+            invoiceLineId: number;
+            /** Format: int32 */
+            pieces: number;
+            /** Format: int32 */
+            assetGroupId: number;
+            /** Format: int32 */
+            classificationId?: null | number;
+            name?: null | string;
+            /** Format: int32 */
+            locationId?: null | number;
+            /** Format: int32 */
+            responsibleEmployeeId?: null | number;
+            /** Format: int32 */
+            costCenterId?: null | number;
+            /** Format: int32 */
+            departmentId?: null | number;
+            serialNumbers?: null | string[];
+            /** Format: int16 */
+            manufactureYear?: null | number;
+            /** Format: date */
+            warrantyUntil?: null | string;
+            notes?: null | string;
+            books?: null | components["schemas"]["AssetIntakeBookInput"][];
         };
         PerformanceMonthRow: {
             /** Format: int32 */
@@ -30473,6 +31776,13 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ReleasePendingAssetLine: {
+            /** Format: int64 */
+            invoiceId: number;
+            /** Format: int64 */
+            invoiceLineId: number;
+            reason: string;
+        };
         RememberMatchingRule: {
             /** Format: int64 */
             bankStatementLineId: number;
@@ -31065,6 +32375,24 @@ export interface components {
             reasonId: number;
             reasonNote: null | string;
         };
+        ReverseAssetCommissioning: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            reversalDate: null | string;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReverseAssetIntake: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            reversalDate: null | string;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ReverseBody: {
             lineIds: null | number[];
             /** Format: date */
@@ -31076,6 +32404,13 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        ReverseConstructionCost: {
+            /** Format: int64 */
+            costId: number;
+            /** Format: date */
+            reversalDate: null | string;
+            reason: string;
         };
         ReverseDeliveryNote: {
             /** Format: int32 */
@@ -32900,6 +34235,51 @@ export interface components {
             reason: null | string;
             rowVersion: null | string;
         };
+        SaveAssetCommissioning: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            commissioningDate: string;
+            notes: null | string;
+            members: components["schemas"]["CommissioningMemberInput"][];
+            findings: components["schemas"]["CommissioningFindingInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SaveAssetDescriptive: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            serialNumber: null | string;
+            /** Format: int16 */
+            manufactureYear: null | number;
+            /** Format: date */
+            warrantyUntil: null | string;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SaveAssetIntake: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            accountingDate: null | string;
+            /** Format: int32 */
+            partnerId: null | number;
+            sourceDocumentRef: null | string;
+            currencyCode: null | string;
+            /** Format: double */
+            exchangeRate: null | number;
+            commissionImmediately: boolean;
+            notes: null | string;
+            lines: components["schemas"]["AssetIntakeLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveAutoSoftCloseDay: {
             /** Format: int32 */
             day: null | number;
@@ -33281,6 +34661,26 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveConstruction: {
+            /** Format: int64 */
+            id: null | number;
+            name: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: int32 */
+            assetGroupId: number;
+            /** Format: int32 */
+            projectId: number;
+            /** Format: int32 */
+            targetAssetGroupId?: null | number;
+            /** Format: int32 */
+            targetClassificationId?: null | number;
+            /** Format: double */
+            budget?: null | number;
+            notes?: null | string;
+            /** Format: byte */
+            rowVersion?: null | string;
+        };
         SaveConsumerPriceIndex: {
             /** Format: int16 */
             year: number;
@@ -33422,6 +34822,18 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo: null | string;
+        };
+        SavedCommissioning: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SavedConstruction: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         SaveDefaultDimensions: {
             /** Format: uint8 */
@@ -33606,6 +35018,12 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: null | string;
+        };
+        SavedIntake: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         SaveDiscountRule: {
             /** Format: int32 */
@@ -33997,6 +35415,14 @@ export interface components {
             ownerLevel?: null | number;
             /** Format: int32 */
             ownerNodeId?: null | number;
+        };
+        SaveItemAssetProfile: {
+            /** Format: int32 */
+            itemId: number;
+            /** Format: int32 */
+            assetGroupId: null | number;
+            /** Format: int32 */
+            classificationId: null | number;
         };
         SaveItemAttributeDefinition: {
             /** Format: int32 */
@@ -36605,6 +38031,21 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SettleConstruction: {
+            /** Format: int64 */
+            constructionId: number;
+            /** Format: date */
+            documentDate: string;
+            method: components["schemas"]["SettlementMethod"];
+            lines: components["schemas"]["ConstructionSettlementLineInput"][];
+            /** Format: double */
+            amount?: null | number;
+            /** @default false */
+            commissionImmediately: boolean;
+            notes?: null | string;
+            /** Format: int32 */
+            transactionTypeId?: null | number;
+        };
         SettleDifference: {
             /** Format: int64 */
             inventoryCountId: number;
@@ -36629,6 +38070,7 @@ export interface components {
             needsApproval: boolean;
             isApproved: boolean;
         };
+        SettlementMethod: number;
         SettlementPairDto: {
             /** Format: int32 */
             id: number;
@@ -37690,6 +39132,17 @@ export interface components {
             notes: null | string;
             /** Format: int64 */
             advanceInvoiceId?: null | number;
+            /**
+             * Format: uint8
+             * @default 0
+             */
+            nonStockAssetKind: number;
+            assetReleaseReason?: null | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            receiptNetAmountRon: number;
         };
         SupplierInvoiceLineInput: {
             /** Format: int64 */
@@ -37715,6 +39168,8 @@ export interface components {
             projectId: null | number;
             notes: null | string;
             splits?: null | components["schemas"]["InvoiceSplitInput"][];
+            /** Format: uint8 */
+            nonStockAssetKind?: null | number;
         };
         SupplierInvoiceRow: {
             /** Format: int64 */
@@ -39084,6 +40539,18 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             temporaryPassword: null | string;
+        };
+        ValidateAssetCommissioning: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValidateAssetIntake: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         ValidateBankStatementLines: {
             lines: components["schemas"]["BankLineVersion"][];
@@ -102130,6 +103597,1768 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetIntakes: {
+        parameters: {
+            query?: {
+                status?: number;
+                dateFrom?: string;
+                dateTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIntakeListItemDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateAssetIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetIntake"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedIntake"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIntakeDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateAssetIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetIntake"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedIntake"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateAssetIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateAssetIntake"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedIntake"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseAssetIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseAssetIntake"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedIntake"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelAssetIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelAssetIntake"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedIntake"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPendingAssetIntakes: {
+        parameters: {
+            query?: {
+                kind?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingAssetIntakeDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateAssetIntakesFromInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateAssetIntakesFromInvoices"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedIntakes"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReleasePendingAssetLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleasePendingAssetLine"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetItemAssetProfiles: {
+        parameters: {
+            query?: {
+                itemId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemAssetProfileDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveItemAssetProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveItemAssetProfile"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOpeningAssetTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportedFile"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportOpeningAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportOpeningAssets"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningAssetImportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOpeningAssetsCheck: {
+        parameters: {
+            query: {
+                openingDate: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningAssetsCheckDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetCommissionings: {
+        parameters: {
+            query?: {
+                status?: number;
+                dateFrom?: string;
+                dateTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCommissioningListItemDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateAssetCommissioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateAssetCommissioning"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedCommissioning"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetCommissioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCommissioningDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveAssetCommissioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetCommissioning"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedCommissioning"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateAssetCommissioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateAssetCommissioning"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedCommissioning"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseAssetCommissioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseAssetCommissioning"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedCommissioning"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelAssetCommissioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelAssetCommissioning"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedCommissioning"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConstructions: {
+        parameters: {
+            query?: {
+                status?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionListItemDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateConstruction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveConstruction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedConstruction"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConstruction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateConstruction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveConstruction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedConstruction"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelConstruction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelConstruction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedConstruction"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddConstructionLabor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddConstructionLabor"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionCostsAdded"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddInvoicesToConstruction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddInvoicesToConstruction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionCostsAdded"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseConstructionCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                costId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseConstructionCost"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedConstruction"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SettleConstruction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleConstruction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedIntake"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssets: {
+        parameters: {
+            query?: {
+                Search?: string;
+                Scope?: number;
+                AssetGroupId?: number;
+                LocationId?: number;
+                ResponsibleEmployeeId?: number;
+                WithoutCommissioning?: boolean;
+                BelowThreshold?: boolean;
+                WarrantyExpiring?: boolean;
+                Page?: number;
+                PageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetPageDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDetailDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveAssetDescriptive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetDescriptive"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Bad Request */

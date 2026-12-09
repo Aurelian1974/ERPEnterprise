@@ -260,11 +260,12 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'supplier-prices', label: 'menu.supplierPrices', path: '/achizitii/furnizori/preturi', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.PriceList.View' },
     ],
   },
-  // Mijloace fixe (02.15): M1 clasificarea (catalogul HG 2139/2004, grupele, profilurile); setarile si nomenclatoarele sunt in Administrare › Configurare.
+  // Mijloace fixe (02.15): M2 registrul (fisele, m2-01/m2-02); M1 clasificarea (catalogul HG 2139/2004, grupele, profilurile); setarile si nomenclatoarele sunt in Administrare › Configurare.
   {
     module: 'FixedAssets',
     icon: Building2,
     items: [
+      { id: 'fa-assets', label: 'menu.faAssets', path: '/mijloace-fixe/fise', section: 'fa.menu.register', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-catalog', label: 'menu.faCatalog', path: '/mijloace-fixe/catalog', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },
       { id: 'fa-groups', label: 'menu.faGroups', path: '/mijloace-fixe/grupe', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },
       { id: 'fa-profiles', label: 'menu.faProfiles', path: '/mijloace-fixe/profiluri', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },

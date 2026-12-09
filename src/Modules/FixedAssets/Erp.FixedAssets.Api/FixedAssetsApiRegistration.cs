@@ -3,6 +3,7 @@ using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Constructions;
 using Erp.FixedAssets.Application.Intakes;
+using Erp.FixedAssets.Application.Register;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -20,6 +21,7 @@ public static class FixedAssetsApiRegistration
         MapIntakes(fa);
         MapCommissionings(fa);
         MapConstructions(fa);
+        MapRegister(fa);
         return endpoints;
     }
 
@@ -150,6 +152,17 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { CostId = costId }, ct)).WithName("ReverseConstructionCost").Saves<SavedConstruction>();
         fa.MapPost("/constructions/{id:long}/settle", (long id, SettleConstruction body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { ConstructionId = id }, ct)).WithName("SettleConstruction").Saves<SavedIntake>();
+    }
+
+    // Registrul (M2 3.1, 11; ecranele m2-01 si m2-02, M2.7a): lista paginata pe server, fisa cu tab-urile si campurile descriptive.
+    private static void MapRegister(RouteGroupBuilder fa)
+    {
+        fa.MapGet("/assets", ([AsParameters] GetAssets query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetAssets").Produces<AssetPageDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/assets/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAsset(id), ct))
+            .WithName("GetAsset").Produces<AssetDetailDto>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPut("/assets/{id:long}/descriptive", (long id, SaveAssetDescriptive body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveAssetDescriptive").Saves<byte[]>();
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder

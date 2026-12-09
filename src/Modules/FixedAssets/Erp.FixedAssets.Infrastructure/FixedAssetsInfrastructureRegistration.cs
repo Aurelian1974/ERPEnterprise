@@ -25,6 +25,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<IAssetCatalogQueries, AssetCatalogQueries>();
         services.AddScoped<Application.Configuration.IFixedAssetConfigurationStore, FixedAssetConfigurationStore>();
         services.AddScoped<IAssetRegisterQueries, Register.AssetRegisterQueries>();
+        services.AddScoped<Application.Register.IAssetRegisterStore, Register.AssetRegisterStore>();
         services.AddScoped<Application.Register.IInventoryNumberStore, Register.InventoryNumberStore>();
         services.AddScoped<Application.Intakes.IAssetIntakeStore, Intakes.AssetIntakeStore>();
         services.AddScoped<Application.Intakes.IntakeLineBuilder>();
@@ -94,5 +95,6 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65119] = (ErpErrorKind.Validation, "FA_ITEM_PROFILE_INVALID"),
         [65120] = (ErpErrorKind.Conflict, "FA_CONSTRUCTION_STATUS"),
         [65121] = (ErpErrorKind.Validation, "FA_CONSTRUCTION_INVALID"),
+        [65122] = (ErpErrorKind.Conflict, "FA_ASSET_STATUS"),
     };
 }

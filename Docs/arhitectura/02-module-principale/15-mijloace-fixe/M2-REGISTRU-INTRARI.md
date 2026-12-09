@@ -307,6 +307,7 @@ Procedurile principale: `fa.usp_AssetIntake_Save`, `fa.usp_AssetIntake_Validate`
 | 65118 | `FA_COMMISSIONING_STATUS` | 409 | PIF-ul nu este în starea cerută (modificarea, validarea și anularea numai pe ciornă, stornarea numai pe PIF-ul validat); precizare M2.3 |
 | 65120 | `FA_CONSTRUCTION_STATUS` | 409 | Investiția nu permite operația (cost pe investiția decontată sau anulată, modificarea grupei sau a proiectului după primul cost, anularea cu costuri, cost deja stornat); precizare M2.5a |
 | 65121 | `FA_CONSTRUCTION_INVALID` | 422 | Investiție sau cost incoerent: grupa nu e de investiții, proiect lipsă sau inactiv, linia facturii pe alt proiect, manopera fără centru de cost; precizare M2.5a |
+| 65122 | `FA_ASSET_STATUS` | 409 | Fișa e ciornă sau anulată: câmpurile descriptive nu se mai modifică; precizare M2.7a |
 
 ## 8. Permisiuni și roluri
 
@@ -360,6 +361,8 @@ Machetele sunt în [ecrane/m2-registru-intrari/](ecrane/m2-registru-intrari/).
 | Investiție în curs | INC 000004 Rampă de încărcare: costurile pe surse, bugetul, decontarea pe două fișe | `m2-05-investitie-in-curs` |
 | PIF | Procesul-verbal de recepție și punere în funcțiune pentru stivuitorul MF 000412, cu comisia și luna de început a amortizării | `m2-06-pif` |
 | Preluare inițială | Asistentul de import pentru Exemplu Producție: 214 fișe, verificarea față de balanța de deschidere pe conturi, diferența pe `2814` | `m2-07-preluare-initiala` |
+
+Precizări M2.7a (09.12.2026): lista fișelor (`GET /api/fixed-assets/assets`, `fa.usp_Asset_List`) e paginată pe server (50 pe pagină), fără ciorne, cu domeniul activ (stările 1–4), ieșit (7–9) sau toate; caută prefixul numărului de inventar sau al denumirii (fără diacritice și majuscule) ori seria exactă; filtrele rapide „Fără PIF”, „Sub prag” și „Garanție în 60 de zile” au numărătoarea pe fișele active, iar totalurile filtrului sunt pe regimul contabil. Fișa (`GET /assets/{id}`, `fa.usp_Asset_Get`) are tab-urile General, Regimuri, Componente, Loc și responsabili, Istoric (jurnalul grupat pe document și mișcare, cu PIF-urile validate și stornate). Valorile pleacă din `fa.vw_AssetBookBalance` ca text invariant și lipsesc fără dreptul `FixedAssets.Asset.ViewValues`. Câmpurile descriptive (denumirea, seria, anul fabricației, garanția, observațiile) se salvează direct, cu versiunea rândului și audit (`PUT /assets/{id}/descriptive`, dreptul `FixedAssets.Asset.EditDescriptive`), cât fișa nu e ciornă sau anulată (`65122` `FA_ASSET_STATUS`); seria rămâne obligatorie dacă grupa o cere. Filtrele după locație și responsabil există în API; în ecran vin cu M2.7b.
 
 ## 12. Criterii de acceptare și teste cheie
 
