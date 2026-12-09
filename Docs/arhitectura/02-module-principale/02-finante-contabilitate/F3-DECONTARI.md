@@ -646,7 +646,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | F3-A12 | Partidele deschise refăcute la o dată trecută coincid cu fișa partenerului la acea dată | Test de integrare |
 | F3-A13 | Importul de solduri inițiale de 50.000 de facturi se încheie fără duplicate, iar totalul pe rol egalează totalul din fișier | Test de integrare |
 | F3-A14 | Soldul unui partener pe 1.000.000 de partide răspunde în p95 sub 200 ms | Test de performanță |
-| F3-A15 | Toate procedurile F3 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| F3-A15 | Toate procedurile F3 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile F3-A4, F3-A5 și F3-A7 sunt critice: un sold greșit sau un TVA exigibil greșit ajung direct în declarații.
 

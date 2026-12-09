@@ -671,7 +671,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.1
 | M1-A10 | Numerele de inventar: două intrări validate simultan primesc numere diferite și consecutive; un număr al unei intrări stornate nu se mai alocă; preluarea inițială cu numărul `MF 009999` face ca seria să continue cu `MF 010000` | Test de concurență și de integrare |
 | M1-A11 | Rezolvarea contului pentru `AmortizareCalculata` pe un laptop din grupa `IT` dă `6811` = `2814`, cu `ResolvedFrom = AssetGroup` | Test unitar (cu resolver-ul C2) |
 | M1-A12 | Un profil livrat nu se poate modifica (`65008`); copia lui se poate | Test de integrare |
-| M1-A13 | Toate procedurile M1 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive; codul de grupă `it` se potrivește cu `IT` | Test de integrare (`TST-09`) |
+| M1-A13 | Toate procedurile M1 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33); codul de grupă `it` se potrivește cu `IT` | Test de integrare (`TST-09`) |
 
 Criteriile M1-A4, M1-A5 și M1-A10 sunt critice: calculatorul de plan e folosit de toată amortizarea (M3), restricțiile fiscale decid deductibilitatea, iar numerele de inventar sunt cheia registrului legal.
 

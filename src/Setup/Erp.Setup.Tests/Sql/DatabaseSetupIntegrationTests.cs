@@ -8,7 +8,7 @@ using Serilog;
 
 namespace Erp.Setup.Tests.Sql;
 
-/// <summary>T6 pe SQL Server real: baza case sensitive pe un server CI (TST-09), bootstrap, loginuri.</summary>
+/// <summary>T6 pe SQL Server real: baza case sensitive pe un server case sensitive (TST-09, D33), bootstrap, loginuri.</summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DatabaseSetupIntegrationTests(SqlServerFixture sql)

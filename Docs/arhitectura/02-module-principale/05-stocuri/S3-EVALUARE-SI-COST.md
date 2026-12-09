@@ -470,7 +470,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | S3-A9 | Luna nu se închide cu chei în coada de recalculare (`54308`), fără override | Test de integrare (cu C3) |
 | S3-A10 | Concordanța `371` din C3 iese egală când toate mișcările și ajustările sunt contate | Test de integrare (cu C2, C3) |
 | S3-A11 | Recalcularea a 100.000 de mișcări pe 5.000 de chei se termină în sub 2 minute prin job | Test de performanță |
-| S3-A12 | Toate procedurile S3 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| S3-A12 | Toate procedurile S3 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 | S3-A13 | Pe o gestiune la preț cu amănuntul cu `RetailDischargeMethod` = 2, un bon de 12,99 lei (TVA 11%, cost FIFO 8,20) dă `607` = `371` 8,20, `378` = `371` 3,50, `4428` = `371` 1,29, iar închiderea lunii nu creează `DA` | Test de integrare |
 
 Criteriile S3-A1, S3-A2 și S3-A5 sunt critice: ele țin valoarea stocului egală cu contabilitatea și fac ca recalcularea să nu „piardă” bani.

@@ -524,7 +524,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | A4-A9 | `RT 0031` din NIR 4486 iese la costul NIR-ului (1,2100) chiar dacă CMP-ul gestiunii e altul; nu se poate returna alt lot (`53318`) sau mai mult decât s-a recepționat (Nucleu `50045`) | Test de integrare (cu Stocuri S3) |
 | A4-A10 | `IReceivedNotInvoiced` la 30.11 întoarce exact soldul `408` din C2 pentru datele demo; un NIR necontat produce diferența raportată de C3 | Test de integrare (cu C3) |
 | A4-A11 | Două ciorne de NIR din același aviz: a doua vede restul redus; numărul de aviz „ic 5530” e respins ca dublură a „IC 5530” (`53316`) | Test de integrare |
-| A4-A12 | Toate procedurile A4 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive (`TST-09`) | Test de integrare |
+| A4-A12 | Toate procedurile A4 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) (`TST-09`) | Test de integrare |
 
 Criteriile A4-A2, A4-A4 și A4-A6 sunt critice: ele decid ce intră în stoc, ce datorează firma furnizorului și cum arată contul `408`.
 

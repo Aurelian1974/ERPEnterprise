@@ -85,7 +85,7 @@ public sealed class SqlServerConnector : ISqlServerConnector
         new($"Conexiunea la {target.Server} cu contul Windows curent a eșuat (eroare {ex.Number}): {ex.Message}", ex);
 }
 
-/// <summary>Interogarile verificarilor C-11…C-20, pe master, cu conexiunea operatorului.</summary>
+/// <summary>Interogarile verificarilor C-11…C-21, pe master, cu conexiunea operatorului.</summary>
 public sealed class SqlServerProbe(SqlConnection connection, bool trusted) : ISqlServerProbe
 {
     private const int Timeout = 30;

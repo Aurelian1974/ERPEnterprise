@@ -10,7 +10,7 @@ namespace Erp.Setup.Core.Checks;
 public sealed record KitCheck(bool Passed, string Message, int? ExitCode = null);
 
 /// <summary>
-/// Verificarile C-01…C-20 (08, 5.4). Toate ruleaza, ca operatorul sa vada lista completa. Singurele modificari sunt folderele
+/// Verificarile C-01…C-21 (08, 5.4). Toate ruleaza, ca operatorul sa vada lista completa. Singurele modificari sunt folderele
 /// create de contul SQL Server cu xp_create_subdir (C-16, C-20), care sunt chiar verificarea drepturilor.
 /// </summary>
 public sealed class RequirementsChecker(
@@ -227,7 +227,7 @@ public sealed class RequirementsChecker(
 
     private async Task SqlChecksAsync(Run run, ISqlServerProbe? sql, KitManifest manifest, InstanceState? existing, CancellationToken ct)
     {
-        string[] ids = ["C-11", "C-12", "C-13", "C-14", "C-15", "C-16", "C-18", "C-20"];
+        string[] ids = ["C-11", "C-12", "C-13", "C-14", "C-15", "C-16", "C-18", "C-20", "C-21"];
         if (sql is null)
         {
             foreach (var id in ids)
@@ -260,6 +260,11 @@ public sealed class RequirementsChecker(
             : info.IsExpress ? (CheckStatus.Warning, $"{info.Edition}: fără SQL Agent, deci fără backup automat; limită de dimensiune a bazei; doar pentru test și demonstrații.", null)
             : info.IsDeveloper ? (CheckStatus.Warning, $"{info.Edition}: doar pentru test.", null)
             : (CheckStatus.Passed, $"SQL Server {info.MajorVersion}, {info.Edition}.", null));
+        run.Add("C-21", Titles["C-21"], IsCaseSensitive(info.Collation)
+            ? (CheckStatus.Passed, $"Collation-ul serverului: {info.Collation} (case sensitive).", null)
+            : (CheckStatus.Failed, $"Serverul SQL are collation-ul {info.Collation}, case insensitive. ERP-ul cere un server SQL instalat cu un collation " +
+                "case sensitive (de exemplu SQL_Latin1_General_CP1_CS_AS sau Latin1_General_100_CS_AS_SC_UTF8); cereți administratorului SQL o instanță " +
+                "instalată așa.", ExitCodes.ServerCollationCaseInsensitive));
         run.Add("C-12", Titles["C-12"], info.IsSysadmin
             ? (CheckStatus.Passed, "Contul curent este sysadmin.", null)
             : (CheckStatus.Failed, "Contul Windows curent trebuie să fie sysadmin pe SQL Server pe durata operației (D17).", ExitCodes.RequirementsNotMet));
@@ -481,7 +486,16 @@ public sealed class RequirementsChecker(
         ["C-16"] = "Folderul de backup",
         ["C-18"] = "Ceasul",
         ["C-20"] = "Folderele de date și log",
+        ["C-21"] = "Collation-ul serverului SQL",
     };
+
+    /// <summary>
+    /// C-21 (D33): serverul SQL e case sensitive daca numele collation-ului are partea CS sau e binar (BIN, BIN2), de exemplu
+    /// SQL_Latin1_General_CP1_CS_AS, Latin1_General_100_CS_AS_SC_UTF8, Latin1_General_BIN2; SQL_Latin1_General_CP1_CI_AS sau Romanian_CI_AS nu sunt.
+    /// </summary>
+    public static bool IsCaseSensitive(string? collation) =>
+        collation is { Length: > 0 }
+        && collation.Split('_').Any(part => part is "CS" or "BIN" or "BIN2");
 
     private sealed class Run(CheckTarget target)
     {

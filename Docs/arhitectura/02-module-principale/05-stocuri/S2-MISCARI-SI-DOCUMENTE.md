@@ -566,7 +566,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | S2-A11 | Încărcarea `OPENING` nu produce eveniment cu bloc `Accounting`; concordanța `371` din C3 iese egală după importul soldurilor | Test de integrare (cu C3) |
 | S2-A12 | Modificarea sau ștergerea unei mișcări e refuzată de trigger (`54199`), cu excepția costului în recalcularea S3 | Test de integrare |
 | S2-A13 | Înregistrarea a 5.000 de linii POS într-un singur apel durează sub 3 secunde; validarea unei note de predare de 200 de linii, sub 1 secundă | Test de performanță |
-| S2-A14 | Toate procedurile S2 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| S2-A14 | Toate procedurile S2 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile S2-A1, S2-A2 și S2-A4 sunt critice: un sold care nu bate cu registrul sau o mișcare dublată strică direct costul, inventarul și concordanța cu `371`.
 

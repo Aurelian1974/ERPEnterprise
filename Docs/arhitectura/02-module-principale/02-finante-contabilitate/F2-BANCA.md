@@ -622,7 +622,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | F2-A19 | O plată către partener pe extras nu se poate valida fără OP (51223) | Test de integrare |
 | F2-A20 | Un OP executat în două tranșe devine Confirmat abia după a doua linie | Test de integrare |
 | F2-A21 | O încasare potrivită exact pe o factură (partener identificat, număr de factură în detalii, sumă = rest) se validează automat cu setarea implicită, iar una potrivită doar parțial rămâne Propusă | Test de integrare |
-| F2-A16 | Toate procedurile F2 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| F2-A16 | Toate procedurile F2 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile F2-A2, F2-A5 și F2-A7 sunt critice: o dublură sau o linie validată parțial strică soldurile, iar un fișier de plăți invalid e refuzat de bancă.
 

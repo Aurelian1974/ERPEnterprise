@@ -5,7 +5,7 @@ using Erp.Setup.Core.State;
 
 namespace Erp.Setup.Tests.Checks;
 
-/// <summary>Verificarile C-01…C-20 (08, 5.4) peste servicii simulate.</summary>
+/// <summary>Verificarile C-01…C-21 (08, 5.4) peste servicii simulate.</summary>
 [Trait("Criteriu", "08-IA-04")]
 public sealed class RequirementsCheckerTests : IDisposable
 {
@@ -50,7 +50,7 @@ public sealed class RequirementsCheckerTests : IDisposable
     {
         var report = await Run();
 
-        Assert.Equal(Enumerable.Range(1, 20).Select(i => $"C-{i:00}"), report.Results.Select(r => r.Id));
+        Assert.Equal(Enumerable.Range(1, 21).Select(i => $"C-{i:00}"), report.Results.Select(r => r.Id));
         Assert.All(report.Results, r => Assert.Equal(CheckStatus.Passed, r.Status));
         Assert.Equal(ExitCodes.Success, report.ExitCode);
         Assert.False(report.SqlIsRemote);
@@ -169,9 +169,37 @@ public sealed class RequirementsCheckerTests : IDisposable
         var report = await Run();
 
         Assert.Equal(CheckStatus.Failed, Result(report, "C-10").Status);
-        Assert.All(new[] { "C-11", "C-12", "C-13", "C-14", "C-15", "C-16", "C-18", "C-20" },
+        Assert.All(new[] { "C-11", "C-12", "C-13", "C-14", "C-15", "C-16", "C-18", "C-20", "C-21" },
             id => Assert.Equal(CheckStatus.NotApplicable, Result(report, id).Status));
         Assert.Equal(ExitCodes.RequirementsNotMet, report.ExitCode);
+    }
+
+    [Theory]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS")]
+    [InlineData("Romanian_CI_AS")]
+    [InlineData("Latin1_General_100_CI_AI_SC_UTF8")]
+    public async Task C21_refuses_a_case_insensitive_SQL_server_with_code_33(string collation)
+    {
+        sql.Info = sql.Info with { Collation = collation };
+
+        var report = await Run();
+
+        var check = Result(report, "C-21");
+        Assert.Equal(CheckStatus.Failed, check.Status);
+        Assert.Contains(collation, check.Message, StringComparison.Ordinal);
+        Assert.Equal(ExitCodes.ServerCollationCaseInsensitive, report.ExitCode);
+    }
+
+    [Theory]
+    [InlineData("SQL_Latin1_General_CP1_CS_AS")]
+    [InlineData("Latin1_General_100_CS_AS_SC_UTF8")]
+    [InlineData("Romanian_CS_AS")]
+    [InlineData("Latin1_General_BIN2")]
+    public async Task C21_accepts_a_case_sensitive_or_binary_SQL_server(string collation)
+    {
+        sql.Info = sql.Info with { Collation = collation };
+
+        Assert.Equal(CheckStatus.Passed, Result(await Run(), "C-21").Status);
     }
 
     [Fact]

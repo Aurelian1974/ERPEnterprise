@@ -569,7 +569,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | S1-A12 | Dezactivarea unei gestiuni cu stoc sau cu rezervări e refuzată (`54006`) | Test de integrare |
 | S1-A14 | La nivelul „depozit”, aceeași variantă are stoc și cost separate în DC-PL hala A și hala B, pentru aceeași gestiune; la nivelul „gestiune”, cheia nu are depozit | Test de integrare (cu S2) |
 | S1-A15 | Identificarea directă pe un model fără lot sau serie e refuzată (`54015`); schimbarea nivelului de evidență cu stoc e refuzată (`54016`) | Test de integrare |
-| S1-A13 | Toate procedurile S1 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| S1-A13 | Toate procedurile S1 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile S1-A5, S1-A9 și S1-A11 sunt critice: drepturile pe gestiuni protejează stocul fizic, iar stocul negativ și schimbarea metodei afectează direct costul și contabilitatea.
 

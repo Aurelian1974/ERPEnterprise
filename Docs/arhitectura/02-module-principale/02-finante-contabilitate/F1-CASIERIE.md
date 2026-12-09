@@ -669,7 +669,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | F1-A13 | Evenimentele `IncasareInregistrata` și `PlataInregistrata` se scriu în outbox în aceeași tranzacție cu validarea și au conținutul din 5.1 | Test de integrare |
 | F1-A14 | Raportul Z din POS creează exact o dispoziție de încasare, chiar dacă evenimentul e livrat de două ori | Test de integrare (idempotență) |
 | F1-A15 | Echivalentul în lei al unui document în valută folosește ultimul curs BNR dinaintea zilei lui (02.01, 4.3) și rotunjirea P7 | Test unitar |
-| F1-A16 | Toate procedurile F1 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| F1-A16 | Toate procedurile F1 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 | F1-A17 | Registrul de casă pe o zi cu 500 de documente se generează în sub 3 secunde | Test de performanță |
 
 Criteriile F1-A2, F1-A3 și F1-A4 sunt critice pentru conformitate și nu se acceptă excepții.

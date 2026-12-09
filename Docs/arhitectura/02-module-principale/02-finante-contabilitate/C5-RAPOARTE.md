@@ -353,7 +353,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | C5-A7 | Balanța de grup pe `IFRS-GRUP` elimină facturile de transport dintre Exemplu Logistic și Exemplu Distribuție și raportează diferența de 2.500,00 (factură în tranzit) | Test de integrare |
 | C5-A8 | O formulă cu referință circulară sau cu cont inexistent e refuzată la salvare (`51974`) | Test unitar |
 | C5-A9 | Balanța anuală analitică pe o firmă cu 50 de milioane de linii se calculează în sub 10 secunde | Test de performanță |
-| C5-A10 | Toate procedurile C5 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| C5-A10 | Toate procedurile C5 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile C5-A1, C5-A2 și C5-A5 sunt critice: balanța e baza tuturor celorlalte raportări și a auditului.
 

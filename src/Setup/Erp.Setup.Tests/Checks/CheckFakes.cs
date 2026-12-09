@@ -78,7 +78,7 @@ internal sealed class FakeSqlServer : ISqlServerConnector, ISqlServerProbe
 
     public bool Disposed { get; private set; }
 
-    public SqlServerInfo Info { get; set; } = new(16, "Standard Edition (64-bit)", "SQL_Latin1_General_CP1_CI_AS", true, "SRV-ERP",
+    public SqlServerInfo Info { get; set; } = new(16, "Standard Edition (64-bit)", "SQL_Latin1_General_CP1_CS_AS", true, "SRV-ERP",
         DateTime.UtcNow, @"D:\SQLData\", @"L:\SQLLog\", @"B:\SQLBackup");
 
     public string? AgentStatus { get; set; } = "Running";

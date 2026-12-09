@@ -669,7 +669,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | V1-A13 | Un agent cu scope 3 nu vede în listă clienții din afara portofoliului, nici în rapoartele programate; îi găsește doar după CUI exact, fără sold | Test de integrare |
 | V1-A14 | Seed-ul nomenclatoarelor rulat de două ori nu dublează rânduri și nu suprascrie denumirile schimbate de client (`MIG-06`) | Test de integrare |
 | V1-A15 | Fiecare comportament are un test de mapare: câmpurile copiate din sursă (variantă, UM, cantitate, preț, discount, gestiune, punct de livrare, cod client, agent) sunt cele din specificație | Test unitar per comportament |
-| V1-A16 | Toate procedurile V1 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive; codul clientului `mr-102938` se potrivește cu `MR-102938` | Test de integrare (`TST-09`) |
+| V1-A16 | Toate procedurile V1 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33); codul clientului `mr-102938` se potrivește cu `MR-102938` | Test de integrare (`TST-09`) |
 
 Criteriile V1-A4, V1-A5, V1-A6 și V1-A8 sunt critice: legăturile decid cât mai e de livrat și de facturat, deci rezervările, contul `418` și facturarea, iar verificarea de credit decide dacă marfa pleacă.
 

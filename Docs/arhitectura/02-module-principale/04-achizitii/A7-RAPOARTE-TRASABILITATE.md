@@ -570,7 +570,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | A7-A7 | Jurnalul de excepții primește o excepție la acceptarea diferenței de 47,40 lei pe `FF 0911`, în aceeași tranzacție; `UPDATE` și `DELETE` pe tabel sunt refuzate (`53808`) | Test de integrare |
 | A7-A8 | Cu `BuyerDataScope = 1`, un achizitor nu vede în rapoarte furnizorii altui achizitor (`53810` pe cerere directă) | Test de integrare |
 | A7-A9 | Termenul real 6,2 zile față de 5 declarate produce o propunere; acceptarea schimbă `SupplierTerms.LeadTimeDays` la 6, respingerea nu schimbă nimic | Test de integrare (cu A1) |
-| A7-A10 | Toate procedurile A7 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive (`TST-09`) | Test de integrare |
+| A7-A10 | Toate procedurile A7 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) (`TST-09`) | Test de integrare |
 
 Criteriile A7-A1, A7-A2 și A7-A6 sunt critice: ele decid încrederea în scor și în trasabilitate.
 

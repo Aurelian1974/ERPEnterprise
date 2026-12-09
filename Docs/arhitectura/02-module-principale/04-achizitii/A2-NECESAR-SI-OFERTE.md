@@ -554,7 +554,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | A2-A12 | Prețul comparabil din 4.5: `FOLIE23` PackPro 37,21 (transportul repartizat pe două linii), Ambalaje Vest 38,69 la 5,0910; atribuirea `BANDA48` la Furnizor Ambalaje fără motiv e refuzată (`53114`), cu motiv e salvată cu `IsBest = 0` | Test unitar + integrare |
 | A2-A13 | Excelul de răspuns importat se leagă de cererea și furnizorul corecte după foaia semnată; un fișier cu semnătura alterată e refuzat | Test de integrare |
 | A2-A14 | `CF-OF` din oferta acceptată consumă `ORDER` pe linia de ofertă și, indirect, pe linia de necesar, până la restul ei; necesarul se închide când toate liniile sunt consumate | Test de integrare (cu A3) |
-| A2-A15 | Toate procedurile A2 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive (`TST-09`) | Test de integrare |
+| A2-A15 | Toate procedurile A2 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) (`TST-09`) | Test de integrare |
 
 Criteriile A2-A6, A2-A7 și A2-A9 sunt critice: o greșeală în calculul necesarului înseamnă marfă cumpărată de două ori sau ruptură de stoc.
 

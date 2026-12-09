@@ -64,7 +64,7 @@ public sealed class SetupWizardViewModelTests : IDisposable
         return wizard;
     }
 
-    private static SqlServerInfo Server() => new(16, "Standard Edition (64-bit)", "SQL_Latin1_General_CP1_CI_AS", true, "SQL01", DateTime.UtcNow,
+    private static SqlServerInfo Server() => new(16, "Standard Edition (64-bit)", "SQL_Latin1_General_CP1_CS_AS", true, "SQL01", DateTime.UtcNow,
         @"D:\Data", @"L:\Log", @"B:\SQLBackup");
 
     [Fact]

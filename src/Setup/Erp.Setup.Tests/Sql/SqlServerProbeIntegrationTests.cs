@@ -7,7 +7,7 @@ using Erp.Setup.Tests.Checks;
 
 namespace Erp.Setup.Tests.Sql;
 
-/// <summary>Citirile C-10…C-20 (08, 5.4) pe SQL Server real, in container.</summary>
+/// <summary>Citirile C-10…C-21 (08, 5.4) pe SQL Server real, in container.</summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 [Trait("Criteriu", "08-IA-04")]
@@ -91,6 +91,7 @@ public sealed class SqlServerProbeIntegrationTests(SqlServerFixture sql)
         Assert.Equal(CheckStatus.Passed, Result(report, "C-16").Status);
         Assert.Equal(CheckStatus.Passed, Result(report, "C-18").Status);
         Assert.Equal(CheckStatus.Passed, Result(report, "C-20").Status);
+        Assert.Equal(CheckStatus.Passed, Result(report, "C-21").Status); // serverele de test sunt case sensitive (D33)
         Assert.False(report.SqlIsRemote);
         Assert.Equal(sql.DataFolder("erp-backup-check"), report.BackupFolder);
     }

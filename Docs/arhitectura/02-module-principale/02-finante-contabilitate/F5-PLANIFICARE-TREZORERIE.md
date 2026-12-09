@@ -497,7 +497,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | F5-A11 | Sumele planificate lunare se desfășoară corect pe 12 luni, inclusiv la 31 ale lunii în lunile mai scurte (ultima zi) | Test unitar |
 | F5-A12 | Alerta se trimite o singură dată pe zi și cont când soldul prognozat scade sub prag | Test de integrare |
 | F5-A13 | Prognoza zilnică pe 92 de zile pentru o firmă cu 100.000 de partide deschise răspunde sub 3 secunde | Test de performanță |
-| F5-A14 | Toate procedurile F5 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| F5-A14 | Toate procedurile F5 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile F5-A2, F5-A4 și F5-A6 sunt critice: o factură plătită de două ori sau o plată neaprobată sunt exact riscurile pe care F5 trebuie să le prevină.
 

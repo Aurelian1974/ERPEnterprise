@@ -416,7 +416,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | C4-A9 | D406 pentru o lună cu 2 milioane de linii se generează în sub 15 minute, cu cel mult 1 GB memorie | Test de performanță |
 | C4-A10 | Depunerea D300 cu TVA de plată creează obligația cu scadența 25 a lunii următoare, mutată pe ziua lucrătoare, și ea apare în prognoza F5 | Test de integrare (cu F5) |
 | C4-A11 | Redeschiderea unei luni cu D300 depus marchează declarația „De verificat”; fără schimbări, marcajul dispare la reînchidere | Test de integrare (cu C3) |
-| C4-A12 | Toate procedurile C4 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| C4-A12 | Toate procedurile C4 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile C4-A1, C4-A2 și C4-A6 sunt critice: o declarație care nu se potrivește cu contabilitatea sau pe care ANAF o respinge înseamnă amenzi pentru client.
 

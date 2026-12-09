@@ -498,7 +498,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | C2-A9 | Recontarea unei luni deschise după schimbarea contului pe o grupă rescrie notele afectate, păstrează numerele și versiunea veche în istoric; într-o lună închisă e refuzată | Test de integrare |
 | C2-A10 | Simularea (`IPostingPreview`) dă exact liniile pe care le scrie contarea reală pentru același payload | Test de proprietate |
 | C2-A11 | Contarea a 100.000 de evenimente (facturi cu 10 linii) se face în sub 10 minute, cu maparea în 2 planuri alternative | Test de performanță |
-| C2-A12 | Toate procedurile C2 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| C2-A12 | Toate procedurile C2 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile C2-A1, C2-A4, C2-A6 și C2-A7 sunt critice: orice eroare aici ajunge direct în balanță și în declarații.
 

@@ -550,7 +550,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | A1-A11 | Activarea unei liste noi închide lista înlocuită cu `ValidTo` = ziua dinainte; suprapunerea fără înlocuire e refuzată (`53004`) | Test de integrare |
 | A1-A12 | `IPurchaseOrderSupply` întoarce doar cantitatea încă de primit (comandat − primit − închis), pe gestiune și dată estimată; o linie închisă manual dispare din disponibilul proiectat S5 | Test de integrare (cu Stocuri) |
 | A1-A13 | Fiecare comportament are un test de mapare: câmpurile copiate din sursă (variantă, UM, cantitate, preț, gestiune, centru de cost) sunt cele din specificație | Test unitar per comportament |
-| A1-A14 | Toate procedurile A1 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive; codul `ic-0500-pet` se potrivește cu `IC-0500-PET` | Test de integrare (`TST-09`) |
+| A1-A14 | Toate procedurile A1 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33); codul `ic-0500-pet` se potrivește cu `IC-0500-PET` | Test de integrare (`TST-09`) |
 
 Criteriile A1-A3, A1-A4 și A1-A6 sunt critice: legăturile între documente decid cât mai e de primit și de facturat, deci stocul proiectat, contul `408` și potrivirea facturilor.
 

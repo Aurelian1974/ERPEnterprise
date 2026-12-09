@@ -639,7 +639,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | A6-A9 | Schimbarea codului NC8 al familiei BENZI-ADEZ actualizează BANDA48, BANDA72 și BANDA48-COL, dar nu și BANDAH50 (cod propriu); varianta cu cod propriu își păstrează codul; „Revino la codul familiei” readuce moștenirea | Test de integrare (Nucleu) |
 | A6-A10 | DVI cu un cod TARIC ale cărui prime 8 cifre nu sunt valabile e refuzat (`53663`); un articol fără cod NC8 blochează validarea (`53664`); un cod diferit de cel al articolului dă avertizare și poate actualiza articolul | Test de integrare |
 | A6-A11 | Importul anual: un cod înlocuit unic se schimbă automat pe articole și familii; un cod împărțit în două pune articolul în „Coduri NC8 de revizuit” | Test de integrare (Nucleu) |
-| A6-A8 | Toate procedurile A6 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive (`TST-09`) | Test de integrare |
+| A6-A8 | Toate procedurile A6 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) (`TST-09`) | Test de integrare |
 
 Criteriile A6-A2 și A6-A3 sunt critice: ele decid costul mărfii importate, deci marja și valoarea stocului.
 

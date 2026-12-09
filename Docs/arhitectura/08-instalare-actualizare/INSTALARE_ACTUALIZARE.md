@@ -29,6 +29,8 @@ Documentul e scris ca specificație de implementare: un agent de cod (Claude Cod
 
 **Modificare din 20.11.2026** (cerută de Aurelian, plan aprobat în aceeași zi): **jurnalul versiunilor scripturilor**, `core.ScriptVersion` (bootstrap `003_ScriptVersion.sql`, 5.6 și 5.9), cu versiunea fiecărui script calculată din istoricul Git la construirea kitului și scrisă în manifest (`scriptVersions`, secțiunea 7). Obiectele programabile rămân un fișier per obiect, `CREATE OR ALTER` (`MIG-04`); nu se numerotează fișiere.
 
+**Modificare din 09.12.2026** (decizia lui Aurelian, D33): **serverul SQL trebuie să fie case sensitive**. Installer-ul refuză un server cu collation case insensitive (verificarea C-21, codul 33), iar testele nu mai rulează pe un server `SQL_Latin1_General_CP1_CI_AS` (`TST-09`, IA-11).
+
 ---
 
 ## 0. Reguli pentru agentul de cod
@@ -277,6 +279,7 @@ Dacă și cum se folosește câmpul este o decizie comercială a lui Aurelian, l
 | Sistem | Windows Server 2019/2022/2025 sau Windows 11, 64 de biți. Windows 10 22H2: acceptat cu avertisment, pentru că nu mai primește actualizări de securitate din 14.10.2025 decât prin abonamentul ESU (D27) |
 | Drepturi Windows | Administrator local |
 | Drepturi SQL | Contul Windows al operatorului e **`sysadmin`** pe SQL Server pe durata instalării, actualizării, reparării, recuperării și resetării administratorului (D17). Motive: proprietarul bazei și al joburilor e `SUSER_SNAME(0x01)`, `xp_create_subdir` și restaurarea la revenire cer drepturi de server. După operație, administratorul SQL retrage dreptul; aplicația nu are nevoie de el |
+| Collation-ul serverului SQL | **Case sensitive** (de exemplu `SQL_Latin1_General_CP1_CS_AS` sau `Latin1_General_100_CS_AS_SC_UTF8`), ales de administratorul SQL la instalarea instanței; un server case insensitive e refuzat (C-21, D33) |
 | SQL Server | 2022 (versiunea 16) sau mai nou. **Standard / Enterprise**: recomandat pentru producție. **Developer**: acceptat cu avertisment „doar pentru test”. **Express**: acceptat cu avertisment „fără SQL Agent, deci fără backup automat; limită de dimensiune a bazei; doar pentru test și demonstrații” |
 | SQL pe alt calculator | Ambele calculatoare în același domeniu Active Directory. Identitatea aplicației: de preferință un cont gMSA creat de administratorul AD; altfel contul calculatorului, cu avertisment (5.8, D21). Fără domeniu, SQL Server trebuie să fie pe același calculator |
 | Resurse | Minimum 4 nuclee și 8 GB RAM (16 GB recomandat în producție), 5 GB liberi pentru program și date locale |
@@ -371,8 +374,9 @@ Toate valorile alese (fără parole) se salvează în `instance.json` (5.7) și 
 | C-18 | Ceasul | Diferența față de `SYSUTCDATETIME()` din SQL < 2 minute | ⚠ |
 | C-19 | Ieșire spre ANAF și BNR | `HEAD https://api.anaf.ro/`, `HEAD https://webservicesp.anaf.ro/` (serviciul web TVA folosit la preluarea partenerului, 02.01, 3.2), `GET https://curs.bnr.ro/nbrfxrates.xml`, timeout 10 s fiecare; orice răspuns HTTP înseamnă server accesibil, doar lipsa conexiunii dă avertismentul, cu adresele care nu răspund | ⚠ |
 | C-20 | Folderele de date și log alese în „Avansat” | `xp_create_subdir`, ca la C-16 | ✗ |
+| C-21 | Collation-ul serverului SQL (D33) | `SERVERPROPERTY('Collation')` case sensitive: numele are partea `CS` sau e binar (`BIN`, `BIN2`). Case insensitive (de exemplu `SQL_Latin1_General_CP1_CI_AS`, `Romanian_CI_AS`) → ✗ „Serverul SQL are collation-ul {collation}, case insensitive. ERP-ul cere un server SQL instalat cu un collation case sensitive …” (cod 33) | ✗ |
 
-La actualizare se rulează C-01–C-05, C-07, C-10–C-13, C-17–C-19, plus verificările din 10.2 (U-01).
+La actualizare se rulează C-01–C-05, C-07, C-10–C-13, C-17–C-19, plus verificările din 10.2 (U-01). C-21 se rulează la instalare, reparare și recuperare, nu și la actualizare (serverul unei instalări existente nu se schimbă la actualizare).
 
 ### 5.5 Ce face „Instalează” (ecranul 5)
 
@@ -1130,6 +1134,7 @@ Contractul liniei de comandă. Fereastra afișează același cod în mesajele de
 | 30 | Eroare SQL (detaliile în jurnal) |
 | 31 | Baza există și conține date, sau aparține altei instalări |
 | 32 | Baza existentă are alt collation |
+| 33 | Serverul SQL are collation case insensitive (C-21, D33) |
 | 40 | Licență invalidă sau expirată |
 | 41 | Licența nu include actualizări pentru data de lansare a kitului (4.5) |
 | 50 | Eroare IIS, serviciu, certificat, firewall sau fișiere |
@@ -1297,7 +1302,7 @@ Decizia lui Aurelian (14.11.2026, D1): baza de date a clientului este **case sen
 
 1. Creează baza cu `COLLATE Latin1_General_100_CS_AS_SC_UTF8` (5.6) și verifică după creare.
 2. Refuză orice bază existentă cu alt collation (C-14, cod 32), la instalare, actualizare, reparare și recuperare. Nu rulează niciodată `ALTER DATABASE ... COLLATE` (schimbarea collation-ului unei baze cu date nu e suportată).
-3. Raportează collation-ul serverului (ecranul 1, „Testează conexiunea”). Dacă serverul e case insensitive (cazul obișnuit, `SQL_Latin1_General_CP1_CI_AS`), `tempdb` are alt collation decât baza ERP; de aceea regula `SQL-23`.
+3. Raportează collation-ul serverului (ecranul 1, „Testează conexiunea”) și **refuză un server case insensitive** (C-21, cod 33, D33): administratorul SQL instalează instanța cu un collation case sensitive. Și pe un server case sensitive, `tempdb` are de regulă alt collation decât baza ERP (de exemplu `SQL_Latin1_General_CP1_CS_AS`); de aceea regula `SQL-23`.
 4. Scrie toate numele (scheme, tabele, loginuri, joburi, coduri de rol) exact cum sunt declarate, ca în exemplele din acest document.
 
 ### 9.3 Ce înseamnă pentru cod (rezumat; regulile complete sunt în Bune practici)
@@ -1310,7 +1315,7 @@ Decizia lui Aurelian (14.11.2026, D1): baza de date a clientului este **case sen
 | `SQL-24` | Unicitatea codurilor introduse de utilizatori (cod partener, cod articol, cod gestiune, serie) nu ține cont de majuscule: coloana calculată persistată `CodeKey AS UPPER(Code) PERSISTED` cu index unic. Numele de utilizator se salvează doar cu litere mici (`CHECK`). CUI, IBAN, coduri ISO se normalizează la salvare (majuscule, fără spații). Codurile tehnice livrate (permisiuni, roluri, chei de setări, valori de enumerare) se compară exact |
 | `SQL-25` | Căutarea după denumire în ecrane nu ține cont de majuscule și diacritice: coloana calculată persistată `NameSearch AS (Name COLLATE Latin1_General_100_CI_AI_SC_UTF8) PERSISTED`, indexată, folosită cu `LIKE @Term + N'%'` (SARGable, `SP-09`) |
 | `NET-21` | În C#, codurile tehnice se compară cu `StringComparer.Ordinal`; codurile introduse de utilizatori cu `StringComparer.OrdinalIgnoreCase` după normalizare, la fel ca în bază |
-| `TST-09` | Testele de integrare rulează pe o bază `Latin1_General_100_CS_AS_SC_UTF8` creată pe un server cu collation implicit `SQL_Latin1_General_CP1_CI_AS`, ca greșelile de majuscule și conflictele cu `tempdb` să apară în CI, nu la client |
+| `TST-09` | Testele de integrare rulează pe o bază `Latin1_General_100_CS_AS_SC_UTF8` creată pe un server case sensitive cu alt collation (`SQL_Latin1_General_CP1_CS_AS`), ca greșelile de majuscule și conflictele cu `tempdb` să apară în CI, nu la client; serverele case insensitive nu se testează (D33) |
 
 Autentificarea: ASP.NET Core Identity caută contul după `NormalizedUserName` (majuscule), deci login-ul nu depinde de cum scrie utilizatorul numele. Hangfire: compatibilitatea scripturilor lui cu o bază case sensitive se verifică în CI (`TST-09`); orice problemă se rezolvă în scriptul de migrare `hangfire/`, nu prin schimbarea collation-ului.
 
@@ -1441,7 +1446,7 @@ Versiunea, starea, rezultatul health-check-ului, ultimul backup complet și de l
 | IA-08 | La prima autentificare a administratorului se cer parola nouă și activarea 2FA, apoi se deschide asistentul | E2E Playwright |
 | IA-09 | Rularea a doua oară a instalării (reluare) nu creează al doilea administrator și nu dublează datele livrate | Integrare |
 | IA-10 | Actualizarea N-1 → N reușește și păstrează datele; o migrare defectă intenționat duce la revenire automată, **o dată din snapshot și o dată din backup** (snapshot dezactivat), cu baza identică celei dinainte și aplicația funcțională pe versiunea veche | E2E |
-| IA-11 | Toate migrațiile, procedurile și datele livrate rulează pe baza `Latin1_General_100_CS_AS_SC_UTF8` creată pe un server `SQL_Latin1_General_CP1_CI_AS` (`TST-09`) | Integrare (Testcontainers) |
+| IA-11 | Toate migrațiile, procedurile și datele livrate rulează pe baza `Latin1_General_100_CS_AS_SC_UTF8` creată pe un server `SQL_Latin1_General_CP1_CS_AS` (`TST-09`); un server case insensitive e refuzat de C-21 cu codul 33 (D33) | Integrare (Testcontainers) + unitar |
 | IA-12 | Pe SQL Express instalarea reușește cu avertisment, fără joburi de backup, iar aplicația afișează avertismentul pentru administratori | E2E |
 | IA-13 | Pentru aceleași valori, expertul și fișierul de răspunsuri produc același `InstallRequest` și același plan de pași; `answers.json` scris de expert, citit înapoi, produce același `InstallRequest`; un avertisment neacceptat oprește `--unattended` cu codul 12 | Unitar |
 | IA-14 | Recuperarea pe alt calculator cu cheia de recuperare păstrează 2FA-ul utilizatorilor și secretele din `core.Setting`; fără cheie, `dataProtection: Unhealthy` și mesajul din 5.12; „Repară” nu recreează niciodată certificatul instalării | E2E + integrare |
@@ -1449,7 +1454,7 @@ Versiunea, starea, rezultatul health-check-ului, ultimul backup complet și de l
 | IA-16 | Un kit cu un script modificat și hash-ul rescris în manifest e refuzat (semnătura manifestului, cod 20); un fișier în plus sau lipsă e refuzat (cod 21) | Unitar + kit de test |
 | IA-17 | Starea bazei (C-14): o bază goală pregătită de DBA se preia; o bază cu date, o bază ERP a altei instalări și o bază cu alt collation sunt refuzate cu codurile 31, 31 și 32, fără nicio modificare | Integrare |
 
-Testele unitare și de integrare SQL rulează în CI la fiecare pull request (Testcontainers, `mcr.microsoft.com/mssql/server:2022-latest`, pe Linux). Proiectele WPF se compilează în jobul Windows din CI. Testele E2E rulează pe mașini virtuale Windows (Server 2022 și Windows 11) înainte de fiecare versiune livrată, prin `ErpSetup.Cli.exe`. Fiecare test poartă criteriul: `[Trait("Criteriu", "08-IA-07")]` (`TST-01`).
+Testele unitare și de integrare SQL rulează în CI la fiecare pull request (Testcontainers, `mcr.microsoft.com/mssql/server:2022-latest` cu collation-ul serverului `SQL_Latin1_General_CP1_CS_AS`, pe Linux). Proiectele WPF se compilează în jobul Windows din CI. Testele E2E rulează pe mașini virtuale Windows (Server 2022 și Windows 11) înainte de fiecare versiune livrată, prin `ErpSetup.Cli.exe`. Fiecare test poartă criteriul: `[Trait("Criteriu", "08-IA-07")]` (`TST-01`).
 
 ---
 
@@ -1532,6 +1537,7 @@ Depozitul conține deja o implementare a versiunii anterioare a acestei specific
 | D30 | Protecția versiune program ↔ bază rămâne o egalitate strictă | Propus de Claude, validat de Aurelian, 19.11.2026 (păstrată din versiunea anterioară, cu motivare) |
 | D31 | `app_offline.htm` pentru oprirea curată a aplicației în mentenanță, alături de `maintenance.flag` | Propus de Claude, validat de Aurelian, 19.11.2026 |
 | D32 | Livrarea kitului: link cu acces limitat, amprenta SHA-256 pe alt canal, licența separat ([ghidul](GHID_INSTALARE_ACTUALIZARE.md), secțiunea 4) | Propus de Claude, validat de Aurelian, 19.11.2026 |
+| D33 | Serverul SQL trebuie să fie case sensitive: installer-ul refuză un server case insensitive (C-21, cod 33), iar testele nu mai rulează pe `SQL_Latin1_General_CP1_CI_AS`. Motiv: un server case insensitive nu se va folosi niciodată la client | Decis de Aurelian, 09.12.2026 |
 
 ---
 

@@ -80,7 +80,8 @@ jobs:
           retention-days: 7
 
   # Integrare SQL (14.2), pe doua servere (TST-09, TST-03):
-  #   - SQL Server 2022 (versiunea minima suportata) cu collation server SQL_Latin1_General_CP1_CI_AS, cum il are de obicei clientul;
+  #   - SQL Server 2022 (versiunea minima suportata) cu collation server SQL_Latin1_General_CP1_CS_AS: ERP-ul cere un server case sensitive
+  #     (installer-ul refuza serverele CI, C-21, D33), deci nu se mai testeaza pe un server CI_AS;
   #   - SQL Server 2025 CU11 cu SQL_Latin1_General_CP1_CS_AS si SQL Agent, ca serverul de dezvoltare (Valeria), ca greselile care apar doar acolo sa se vada in CI.
   # Un job pe proiect si server, in paralel (fiecare cu runner-ul si containerul lui): durata e a celui mai lent job, nu suma lor.
   # In fiecare proiect baza ERP se construieste o singura data si se restaureaza pentru fiecare clasa (SqlServerTestServer).
@@ -92,9 +93,9 @@ jobs:
       fail-fast: false
       matrix:
         server:
-          - name: SQL 2022 CI_AS
+          - name: SQL 2022 CS_AS
             image: mcr.microsoft.com/mssql/server:2022-latest
-            collation: ''
+            collation: SQL_Latin1_General_CP1_CS_AS
           - name: SQL 2025 CS_AS
             image: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-22.04
             collation: SQL_Latin1_General_CP1_CS_AS

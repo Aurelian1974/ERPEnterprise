@@ -19,6 +19,9 @@ public static class ExitCodes
     /// <summary>Baza exista si contine date, sau apartine altei instalari.</summary>
     public const int DatabaseExistsNotEmpty = 31;
     public const int WrongDatabaseCollation = 32;
+
+    /// <summary>Serverul SQL are collation case insensitive; ERP-ul cere un server case sensitive (08, C-21, D33).</summary>
+    public const int ServerCollationCaseInsensitive = 33;
     public const int InvalidLicense = 40;
 
     /// <summary>Licenta nu include actualizari pentru data de lansare a kitului (08, 4.5).</summary>

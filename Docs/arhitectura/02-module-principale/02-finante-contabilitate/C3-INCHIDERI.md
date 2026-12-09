@@ -449,7 +449,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | C3-A10 | Rezerva legală propusă respectă plafonul de 20% din capital | Test unitar |
 | C3-A11 | Importul unei balanțe de deschidere dezechilibrate e refuzat (`51914`); unul cu `401*` diferit de partidele preluate e refuzat (`51915`) | Test de integrare |
 | C3-A12 | Închiderea unei luni cu 2 milioane de linii de notă (o firmă de retail) se face în sub 2 minute, inclusiv concordanțele | Test de performanță |
-| C3-A13 | Toate procedurile C3 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| C3-A13 | Toate procedurile C3 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile C3-A2, C3-A3 și C3-A5 sunt critice: o lună închisă cu documente necontate sau cu `121` greșit ajunge direct în declarații și în bilanț.
 

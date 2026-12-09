@@ -16,5 +16,5 @@ Surse (citeste numai partea atinsa, inclusiv nivelul O/R): [schema](../../Docs/a
 - `THROW` din sub-plaja partii, in plaja modulului (`SQL_PROCEDURI`, sectiunea 5); nu deduce plajele din ordinea modulelor. Verifica `RowVersion` si blocarea pentru actualizari concurente. Fara apeluri externe in tranzactie.
 - Calculele fiscale sunt in C# cu `IPrecisionService`; SQL stocheaza/verifica, nu implementeaza alte rotunjiri.
 - Migrare noua in `Database/Migrations` (`AAAA.LL.NNN_Descriere.sql`), forward-only; nu edita scripturi livrate. `Programmability` separat cu `CREATE OR ALTER`; seed idempotent; modificari compatibile cu datele existente.
-- Valideaza pe SQL Server real: baza CS pe server CI, instalare curata si upgrade. Nu substitui SQLite/in-memory.
+- Valideaza pe SQL Server real: baza CS pe un server case sensitive cu alt collation (`SQL_Latin1_General_CP1_CS_AS`; serverele CI sunt refuzate, D33), instalare curata si upgrade. Nu substitui SQLite/in-memory.
 - Exceptiile installer-ului pentru DDL si obiectele bibliotecilor sunt strict cele din [sectiunea 15](../../Docs/arhitectura/08-instalare-actualizare/INSTALARE_ACTUALIZARE.md); nu le generaliza la business.

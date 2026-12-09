@@ -463,7 +463,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | F4-A12 | Desfacerea unei alocări cu diferență de curs scrie diferența inversă și reface valorile contabile ale ambelor partide | Test de integrare |
 | F4-A14 | O plată înregistrată în martie cu dată în ianuarie (lună reevaluată) produce diferența realizată față de valoarea de dinaintea reevaluării din ianuarie, iar rularea din martie conține linia de corecție; totalul diferențelor pe factură e același ca dacă plata ar fi fost înregistrată la timp | Test de integrare |
 | F4-A15 | Operatorul poate înlocui cursul BNR propus cu alt curs la plată; cursul ales e memorat pe alocare și folosit la diferența de curs | Test de integrare |
-| F4-A13 | Toate procedurile F4 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| F4-A13 | Toate procedurile F4 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile F4-A1, F4-A3 și F4-A9 sunt critice: diferențele de curs ajung direct în contul de profit și pierdere.
 

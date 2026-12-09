@@ -10,7 +10,7 @@ using Erp.Setup.Windows.Probes;
 namespace Erp.Setup.Cli;
 
 /// <summary>
-/// Comanda <c>check</c> (08, 6.1) si prima parte a comenzii <c>install</c>: fisierul de raspunsuri, apoi verificarile C-01…C-20.
+/// Comanda <c>check</c> (08, 6.1) si prima parte a comenzii <c>install</c>: fisierul de raspunsuri, apoi verificarile C-01…C-21.
 /// Nu modifica nimic.
 /// </summary>
 [SupportedOSPlatform("windows")]

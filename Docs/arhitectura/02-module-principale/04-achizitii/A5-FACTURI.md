@@ -488,7 +488,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | A5-A10 | `FF-REC` creează factura și NIR-ul în aceeași tranzacție; o eroare la stoc anulează ambele | Test de integrare (cu A4, Stocuri) |
 | A5-A11 | Pasul `GOODS_IN_TRANSIT` la 30.11 reclasifică liniile facturate și nerecepționate pe `327` = `408` și le stornează pe 01.12 | Test de integrare (cu C3) |
 | A5-A12 | Stornarea internă a unei facturi cu plată alocată e refuzată (`53413`); fără plată, NIR-urile redevin nefacturate și elementul din inbox revine în „Gata” | Test de integrare |
-| A5-A13 | Toate procedurile A5 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive (`TST-09`) | Test de integrare |
+| A5-A13 | Toate procedurile A5 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) (`TST-09`) | Test de integrare |
 
 Criteriile A5-A2, A5-A3 și A5-A9 sunt critice: ele decid cât datorează firma furnizorului, ce se plătește și cum se închide contul `408`.
 

@@ -416,7 +416,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | C1-A9 | Simulatorul dă exact contul pe care îl scrie maparea la validarea notei, pentru aceleași atribute | Test de proprietate |
 | C1-A10 | Maparea unei note de 500 de linii pe 3 planuri alternative adaugă sub 100 ms la validare; recalcularea unei luni cu 2 milioane de linii durează sub 5 minute | Test de performanță |
 | C1-A11 | O linie fără regulă nu blochează validarea notei, dar blochează închiderea lunii când planul cere mapare completă | Test de integrare (cu C3) |
-| C1-A12 | Toate procedurile C1 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive | Test de integrare (`TST-09`) |
+| C1-A12 | Toate procedurile C1 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) | Test de integrare (`TST-09`) |
 
 Criteriile C1-A5, C1-A7 și C1-A9 sunt critice: raportarea de grup se bazează pe ele.
 

@@ -27,7 +27,8 @@ public static class TestPaths
 }
 
 /// <summary>
-/// SQL Server 2022 real in container, cu collation-ul implicit al serverului SQL_Latin1_General_CP1_CI_AS (TST-09).
+/// SQL Server 2022 real in container, cu collation-ul serverului SQL_Latin1_General_CP1_CS_AS (TST-09): ERP-ul cere un server case
+/// sensitive (installer-ul refuza serverele case insensitive, 08 C-21, D33), deci testele nu ruleaza pe un server CI.
 /// Fiecare proiect de teste il foloseste printr-un fixture de colectie propriu (xUnit cere fixture-ul in assembly-ul testelor).
 /// Optional, pentru masinile fara Docker: ERP_TEST_SQL_SERVER = un SQL Server existent (Windows sau Linux, orice colatie a serverului),
 /// operatorul cu autentificare Windows si sysadmin; bazele de test (doar ERP_IT_*) se recreeaza la fiecare rulare. Erp.Setup.Tests
@@ -41,8 +42,11 @@ public class SqlServerTestServer
     /// <summary>Imaginea containerului, in locul celei implicite (de exemplu mcr.microsoft.com/mssql/server:2025-latest).</summary>
     public const string ImageVariable = "ERP_TEST_SQL_IMAGE";
 
-    /// <summary>Colatia serverului din container (MSSQL_COLLATION), in locul celei implicite SQL_Latin1_General_CP1_CI_AS.</summary>
+    /// <summary>Colatia serverului din container (MSSQL_COLLATION), in locul celei implicite (DefaultCollation).</summary>
     public const string CollationVariable = "ERP_TEST_SQL_COLLATION";
+
+    /// <summary>Colatia implicita a serverului din container: case sensitive, ca la client (D33).</summary>
+    public const string DefaultCollation = "SQL_Latin1_General_CP1_CS_AS";
 
     private readonly string? externalServer = Environment.GetEnvironmentVariable(ExternalServerVariable) is { Length: > 0 } server ? server : null;
     private MsSqlContainer? container;
@@ -66,20 +70,14 @@ public class SqlServerTestServer
         // Optional, alt server in container (de exemplu copia masinii de dezvoltare: SQL Server 2025 cu colatia CS_AS, build/test-sql.ps1 -Server dev).
         var image = Environment.GetEnvironmentVariable(ImageVariable) is { Length: > 0 } custom ? custom : Image;
         var containerBuilder = new MsSqlBuilder(image).WithEnvironment("MSSQL_AGENT_ENABLED", "true");
-        if (Environment.GetEnvironmentVariable(CollationVariable) is { Length: > 0 } collation)
-        {
-            containerBuilder = containerBuilder.WithEnvironment("MSSQL_COLLATION", collation);
-        }
-
+        var collation = Environment.GetEnvironmentVariable(CollationVariable) is { Length: > 0 } requested ? requested : DefaultCollation;
+        containerBuilder = containerBuilder.WithEnvironment("MSSQL_COLLATION", collation);
         container = containerBuilder.Build();
         await container.StartAsync();
         var builder = new SqlConnectionStringBuilder(container.GetConnectionString());
         Server = builder.DataSource;
         SaPassword = builder.Password;
-        if (Environment.GetEnvironmentVariable(CollationVariable) is { Length: > 0 } requested)
-        {
-            await WaitForCollationRestartAsync(builder, requested);
-        }
+        await WaitForCollationRestartAsync(builder, collation);
     }
 
     /// <summary>
@@ -246,7 +244,7 @@ public class SqlServerTestServer
         return string.IsNullOrEmpty(name) ? trimmed : trimmed + separator + name.Replace('/', separator);
     }
 
-    /// <summary>Colatia serverului (in container SQL_Latin1_General_CP1_CI_AS; pe un server extern, cea instalata).</summary>
+    /// <summary>Colatia serverului (in container DefaultCollation sau ERP_TEST_SQL_COLLATION; pe un server extern, cea instalata).</summary>
     public string ServerCollation()
     {
         using var connection = new SqlConnection(ConnectionString("master"));

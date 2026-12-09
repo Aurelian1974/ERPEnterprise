@@ -409,7 +409,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | A3-A9 | Jobul zilnic trimite o singură reamintire pe comandă și zi (idempotent la repornire) și nicio reamintire furnizorilor cu `AutoEmailSupplier = 0` | Test de integrare |
 | A3-A10 | Închiderea automată: ultimul NIR pe `CF 2280` (1.932 buc, cu toleranța de 2%) închide comanda; o linie primită 99,5% se închide cu `UnderDeliveryAutoClosePct = 1` | Test de integrare (cu A4) |
 | A3-A11 | `IPurchaseCommitments` întoarce comandat − facturat, cu TVA, la data livrării + termenul de plată; după factură suma dispare | Test de integrare (cu A5) |
-| A3-A12 | Toate procedurile A3 rulează corect pe baza case sensitive creată pe un server cu collation case insensitive (`TST-09`) | Test de integrare |
+| A3-A12 | Toate procedurile A3 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) (`TST-09`) | Test de integrare |
 
 Criteriile A3-A4, A3-A5 și A3-A6 sunt critice: ele decid ce vede stocul proiectat și ce angajează firma față de furnizor.
 

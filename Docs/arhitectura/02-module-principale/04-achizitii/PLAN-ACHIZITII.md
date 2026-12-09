@@ -62,7 +62,7 @@ care aduce datele.
 | A7.3 | Evaluarea furnizorilor (EVF) | A7-A5 |
 | A7.4 | Analiza achizițiilor (ABC, istoric prețuri), tabloul de bord, catalogul rapoartelor cu export Excel / PDF | — |
 
-Testul `TST-09` (bază case sensitive pe server case insensitive) se acoperă la fiecare parte prin rularea testelor de integrare pe containerul comun.
+Testul `TST-09` (bază case sensitive pe un server cu alt collation, `SQL_Latin1_General_CP1_CS_AS`) se acoperă la fiecare parte prin rularea testelor de integrare pe containerul comun.
 
 ## 4. Note de implementare
 
@@ -171,5 +171,5 @@ Lista lipsurilor rămase după pașii A6.1–A6.4, A2.1–A2.4 și A7.1–A7.4, 
 | Lipsă | Detalii |
 | --- | --- |
 | Coliziuni de nume în contractul OpenAPI (`PostingLine`, `RequestRecount`, `RoleOptionDto`) | Tipuri cu același nume în module diferite; schema le contopește, ca la regulile de aprobare corectate în A2.4 |
-| Testul `TST-09` pentru A2 și A7 (A2-A15, A7-A10) | Testele rulează pe serverul de dezvoltare (`ERP_TEST_SQL_SERVER=Valeria`), nu pe containerul cu collation case insensitive |
+| Testul `TST-09` pentru A2 și A7 (A2-A15, A7-A10) | Testele rulează pe serverul de dezvoltare (`ERP_TEST_SQL_SERVER=Valeria`), nu pe container |
 | Kitul și tagul zilei (`build/eod.ps1`) | Nerulat după pașii din 03.12.2026 |

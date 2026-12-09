@@ -7,7 +7,8 @@
     -Server dev     (implicit) copia serverului de dezvoltare in Docker: SQL Server 2025 Developer, colatia SQL_Latin1_General_CP1_CS_AS,
                     SQL Agent. Imaginea e CU11 fixata, nu RTM ca pe Valeria (17.0.1155.3 RTM-GDR): in imaginea RTM schimbarea colatiei
                     la pornire se blocheaza uneori (dump, login refuzat), iar o imagine RTM-GDR nu exista.
-    -Server ci      containerul din CI: SQL Server 2022, SQL_Latin1_General_CP1_CI_AS.
+    -Server ci      containerul din CI: SQL Server 2022 (versiunea minima), SQL_Latin1_General_CP1_CS_AS. Serverele CI nu se testeaza:
+                    ERP-ul cere un server case sensitive (installer-ul le refuza, C-21, D33).
     -Server valeria serverul real al masinii (ERP_TEST_SQL_SERVER=Valeria): la sfarsitul zilei, si din eod.ps1 -SqlTests.
 
     Proiectele sunt cele din CI, cu Erp.Setup.Tests impartit pe clase in 3 parti (ultima ia tot ce nu e in primele doua).

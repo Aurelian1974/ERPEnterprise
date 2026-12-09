@@ -77,7 +77,7 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | 3.2 | F3-A14 | Soldul unui partener pe 1.000.000 de partide în p95 sub 200 ms | Performanță |
 | 3.3 | F4-A11 | Reevaluarea a 200.000 de partide: generare sub 2 minute, validare sub 30 de secunde | Performanță |
 | 3.4 | F5-A13 | Prognoza zilnică pe 92 de zile, 100.000 de partide deschise, sub 3 secunde | Performanță |
-| 3.5 | F3-A15, F4-A13, F5-A14 | Procedurile F3, F4, F5 pe baza case sensitive creată pe un server cu collation case insensitive (`TST-09`) | Collation |
+| 3.5 | F3-A15, F4-A13, F5-A14 | Procedurile F3, F4, F5 pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) (`TST-09`) | Collation |
 | 3.6 | F4-A3 | Factura în valută plătită în trei tranșe, cu o reevaluare între ele, se închide cu `OpenAmountRon = 0`, iar diferențele realizate + reevaluarea dau diferența totală | Integrare (scenariul e acoperit parțial de testele F4, fără trăsătura criteriului) |
 | 3.7 | F2-A21 | Validarea automată a încasării potrivite exact pe factură | Integrare, cu punctul 1.7 |
 | 3.8 | F1-A14 | Raportul Z din POS, idempotent | Integrare, cu punctul 2.3 |

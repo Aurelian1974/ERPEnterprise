@@ -144,13 +144,13 @@ Verificarea amprentei e o protecție în plus pentru descărcare; installer-ul v
 
 ### 5.1 Cerințele
 
-Lista completă este verificarea C-01…C-20 (specificația 5.4); ecranul 4 (sau `ErpSetup.Cli.exe check`) o rulează fără să modifice nimic. Pe scurt, IT-ul clientului pregătește:
+Lista completă este verificarea C-01…C-21 (specificația 5.4); ecranul 4 (sau `ErpSetup.Cli.exe check`) o rulează fără să modifice nimic. Pe scurt, IT-ul clientului pregătește:
 
 | Ce | Cerință |
 | --- | --- |
 | Serverul de aplicație | Windows Server 2019, 2022 sau 2025, sau Windows 11; Windows 10 22H2 doar cu avertisment (fără actualizări de securitate din 14.10.2025, în afara ESU). 64 de biți; ≥ 4 nuclee, ≥ 8 GB RAM (16 GB recomandat); ≥ 5 GB liberi; ora sincronizată cu SQL Server (< 2 minute) |
 | IIS și Hosting Bundle | Se instalează automat dacă lipsesc. Dacă Windows cere repornire, installer-ul o cere și se redeschide singur. Instalarea Hosting Bundle repornește IIS: anunțați utilizatorii altor site-uri de pe același server |
-| SQL Server | 2022 sau mai nou, Standard sau Enterprise (Developer și Express doar pentru test); **SQL Server Agent pornit și pe Automatic** (în afară de Express); acces de pe serverul de aplicație pe portul instanței (implicit 1433) |
+| SQL Server | 2022 sau mai nou, Standard sau Enterprise (Developer și Express doar pentru test); **instanța instalată cu un collation case sensitive** (de exemplu `SQL_Latin1_General_CP1_CS_AS`, ales la instalarea SQL Server, pagina „Server Configuration › Collation”; implicitul `SQL_Latin1_General_CP1_CI_AS` sau `Romanian_CI_AS` e refuzat, cod 33); **SQL Server Agent pornit și pe Automatic** (în afară de Express); acces de pe serverul de aplicație pe portul instanței (implicit 1433) |
 | Discurile SQL | Date, log și **backup** (de preferat alt disc decât datele); spațiu pentru date ≥ 2 × dimensiunea estimată. Administratorul SQL poate crea el baza goală, cu collation-ul `Latin1_General_100_CS_AS_SC_UTF8`, pe discurile alese; installer-ul o preia (specificația 5.6) |
 | SQL pe alt calculator | Ambele calculatoare în același domeniu; contul gMSA al aplicației, creat de administratorul AD cu cel puțin o zi înainte (5.2) |
 | Certificatul HTTPS | Implicit, installer-ul generează unul intern; partea publică se distribuie apoi pe calculatoarele utilizatorilor (6.4). Alternativ, un certificat din `LocalMachine\My`, cu cheie privată, adresa în SAN, valabil cel puțin 30 de zile (de exemplu emis de AD CS-ul clientului) |
@@ -477,6 +477,7 @@ Lista completă: specificația 6.3. Fereastra afișează același cod în mesaje
 | 30 | Eroare SQL; detaliile sunt în jurnal; după corectare, „Reîncearcă” |
 | 31 | Baza există și are date sau aparține altei instalări: alt nume de bază, sau „Recuperează” dacă e baza acestei instalări |
 | 32 | Baza existentă are alt collation decât `Latin1_General_100_CS_AS_SC_UTF8`; cereți administratorului SQL o bază nouă |
+| 33 | Serverul SQL are collation case insensitive; ERP-ul cere o instanță SQL instalată cu un collation case sensitive (de exemplu `SQL_Latin1_General_CP1_CS_AS`) |
 | 40 | Licență invalidă sau expirată; cereți o licență nouă |
 | 41 | Licența nu include actualizări pentru acest kit; cereți prelungirea sau folosiți un kit mai vechi |
 | 50 | Eroare IIS, serviciu, certificat sau fișiere; detaliile sunt în jurnal |

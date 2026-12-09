@@ -6,7 +6,7 @@ using Serilog;
 
 namespace Erp.Setup.Tests.Sql;
 
-/// <summary>T7 pe SQL Server real: baza case sensitive pe un server SQL_Latin1_General_CP1_CI_AS (TST-09, IA-19).</summary>
+/// <summary>T7 pe SQL Server real: baza case sensitive pe un server SQL_Latin1_General_CP1_CS_AS (TST-09, IA-19, D33).</summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 [Trait("Criteriu", "08-IA-19")]
