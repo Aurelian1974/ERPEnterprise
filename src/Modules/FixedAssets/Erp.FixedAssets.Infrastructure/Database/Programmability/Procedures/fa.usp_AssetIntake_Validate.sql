@@ -12,6 +12,8 @@ BEGIN
     -- functiune; PIF-ul la intrare il genereaza aplicatia dupa validare, ca document PIF-MFI, M2.3), locul (fa.AssetPlacement)
     -- si jurnalul (INTAKE pe fiecare regim: valoarea de intrare + TVA nedeductibil + costul repartizat; amortizarea preluata). Intoarce fisele si
     -- valorile lor pe regim, pentru evenimentul MijlocFixIntrat.
+    -- Preluarea initiala (MFI-INI, M2.6): fisele isi pastreaza numarul rezervat la import, au data intrarii si data PIF ale clientului si intra direct in
+    -- functiune (starea 2, luna de inceput dupa conventia profilului, fara PIF-MFI); jurnalul primeste valoarea fiecarui regim, deprecierea si rezerva.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -41,11 +43,25 @@ BEGIN
     EXEC fa.usp_Asset_AssignInventoryNumbers @CompanyId = @CompanyId, @UserId = @UserId, @AssetIds = @Assets;
 
     UPDATE a
-    SET Status = 1, IntakeDate = @DocumentDate,
+    SET Status = CASE WHEN l.OpeningCommissioningDate IS NOT NULL THEN 2 ELSE 1 END, IntakeDate = COALESCE(l.OpeningIntakeDate, @DocumentDate),
+        CommissioningDate = l.OpeningCommissioningDate,
         BelowThreshold = CASE WHEN EXISTS (SELECT 1 FROM @BelowThreshold AS t WHERE t.Id = a.Id) THEN 1 ELSE 0 END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fa.Asset AS a
-    JOIN @Assets AS i ON i.Id = a.Id;
+    JOIN fa.AssetIntakeLine AS l ON l.AssetId = a.Id AND l.AssetIntakeId = @Id;
+
+    -- Luna de inceput a fiselor preluate in functiune, ca la PIF (fa.usp_AssetCommissioning_Validate): luna urmatoare PIF-ului sau luna lui, dupa conventie.
+    UPDATE b
+    SET DepreciationStart = CASE WHEN COALESCE(CASE WHEN b.BookCode = 'IFRS' THEN gb.StartConvention END, p.StartConvention) = 1
+                                 THEN DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(l.OpeningCommissioningDate), MONTH(l.OpeningCommissioningDate), 1))
+                                 ELSE DATEFROMPARTS(YEAR(l.OpeningCommissioningDate), MONTH(l.OpeningCommissioningDate), 1) END,
+        ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM fa.AssetBook AS b
+    JOIN fa.AssetIntakeLine AS l ON l.AssetId = b.AssetId AND l.AssetIntakeId = @Id
+    JOIN fa.Asset AS a ON a.Id = b.AssetId
+    JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId
+    LEFT JOIN fa.AssetGroupBook AS gb ON gb.AssetGroupId = a.AssetGroupId AND gb.BookCode = b.BookCode
+    WHERE l.OpeningCommissioningDate IS NOT NULL;
 
     INSERT INTO fa.AssetPlacement (AssetId, ValidFrom, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId, SourceDocumentType, SourceDocumentId,
         CreatedBy)
@@ -53,9 +69,11 @@ BEGIN
     FROM fa.AssetIntakeLine AS l
     WHERE l.AssetIntakeId = @Id;
 
-    INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, GrossDelta, DepreciationDelta, DocumentType, DocumentId, DocumentLineId, CreatedBy)
+    INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, GrossDelta, DepreciationDelta, ImpairmentDelta, ReserveDelta, DocumentType,
+        DocumentId, DocumentLineId, CreatedBy)
     SELECT l.AssetId, b.BookCode, DATEFROMPARTS(YEAR(@AccountingDate), MONTH(@AccountingDate), 1), 'INTAKE',
-           l.IntakeValue + l.NonDeductibleVat + l.AdditionalCost, b.PriorAccumulatedDepreciation, 'FixedAssets.AssetIntake', @Id, l.Id, @UserId
+           COALESCE(b.OpeningGrossValue, l.IntakeValue + l.NonDeductibleVat + l.AdditionalCost), b.PriorAccumulatedDepreciation, b.OpeningImpairment,
+           b.OpeningRevaluationReserve, 'FixedAssets.AssetIntake', @Id, l.Id, @UserId
     FROM fa.AssetIntakeLine AS l
     JOIN fa.AssetBook AS b ON b.AssetId = l.AssetId
     WHERE l.AssetIntakeId = @Id;

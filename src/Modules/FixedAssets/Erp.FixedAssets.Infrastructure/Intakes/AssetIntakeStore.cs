@@ -37,7 +37,8 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore
                 l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.SerialNumber, l.ManufactureYear, Date(l.WarrantyUntil), l.ParentLineNumber,
                 l.SupplierPartnerId, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Notes, l.AssetStatus,
                 [.. books[l.LineNumber].Select(b => new AssetIntakeBookDto(b.BookCode, b.DepreciationProfileId, b.UsefulLifeMonths, b.LifeReasonId,
-                    b.PriorDepreciationMonths, b.PriorAccumulatedDepreciation, b.SalvageValue, b.UnitsTotal, Date(b.DepreciationStart)))]))],
+                    b.PriorDepreciationMonths, b.PriorAccumulatedDepreciation, b.SalvageValue, b.UnitsTotal, Date(b.DepreciationStart), b.OpeningGrossValue,
+                    b.OpeningImpairment, b.OpeningRevaluationReserve))], Date(l.OpeningIntakeDate), Date(l.OpeningCommissioningDate)))],
             h.RowVersion);
     }
 
@@ -152,10 +153,11 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore
         int AssetGroupId, string AssetGroupCode, int? ClassificationId, string? ClassificationCode, decimal IntakeValue, decimal NonDeductibleVat,
         decimal AdditionalCost, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, int? DepartmentId, string? SerialNumber, short? ManufactureYear,
         DateTime? WarrantyUntil, short? ParentLineNumber, int? SupplierPartnerId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
-        string? Notes, byte AssetStatus);
+        string? Notes, byte AssetStatus, DateTime? OpeningIntakeDate, DateTime? OpeningCommissioningDate);
 
     private sealed record BookRow(short LineNumber, string BookCode, int DepreciationProfileId, short UsefulLifeMonths, int? LifeReasonId,
-        short PriorDepreciationMonths, decimal PriorAccumulatedDepreciation, decimal SalvageValue, decimal? UnitsTotal, DateTime? DepreciationStart);
+        short PriorDepreciationMonths, decimal PriorAccumulatedDepreciation, decimal SalvageValue, decimal? UnitsTotal, DateTime? DepreciationStart,
+        decimal? OpeningGrossValue, decimal OpeningImpairment, decimal OpeningRevaluationReserve);
 
     private sealed record PostedRow(long AssetId, short LineNumber, string InventoryNumber, int AssetGroupId, int? ClassificationId, long? ParentAssetId,
         int? CostCenterId);

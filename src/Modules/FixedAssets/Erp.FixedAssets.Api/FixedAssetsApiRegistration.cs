@@ -1,3 +1,4 @@
+using Erp.Core.Contracts;
 using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Constructions;
@@ -98,6 +99,14 @@ public static class FixedAssetsApiRegistration
             .WithName("GetItemAssetProfiles").Produces<IReadOnlyList<ItemAssetProfileDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPut("/item-asset-profiles/{itemId:int}", (int itemId, SaveItemAssetProfile body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { ItemId = itemId }, ct)).WithName("SaveItemAssetProfile").Saves<bool>();
+
+        // Preluarea initiala (M2 3.8, M2.6; ecranul m2-07): sablonul, importul in ciorne MFI-INI (Confirm = false doar verifica) si verificarea OPENING_ASSETS.
+        fa.MapGet("/opening-assets/template", (ISender sender, CancellationToken ct) => sender.Send(new GetOpeningAssetTemplate(), ct))
+            .WithName("GetOpeningAssetTemplate").Produces<ExportedFile>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/opening-assets/import", (ImportOpeningAssets body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ImportOpeningAssets").Saves<OpeningAssetImportDto>();
+        fa.MapGet("/opening-assets/check", (DateOnly openingDate, ISender sender, CancellationToken ct) => sender.Send(new GetOpeningAssetsCheck(openingDate), ct))
+            .WithName("GetOpeningAssetsCheck").Produces<OpeningAssetsCheckDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
     // PIF-urile (M2 3.7; ecranul m2-06). Generarea din intrari trece prin asistentul Nucleului (tranzactia PIF-MFI si liniile alese).

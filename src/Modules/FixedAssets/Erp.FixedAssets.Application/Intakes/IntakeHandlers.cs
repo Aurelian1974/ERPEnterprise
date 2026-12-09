@@ -56,6 +56,9 @@ public static class IntakeOperations
     };
 
     public const string FinanceLeaseBehavior = "Intake.FinanceLease";
+
+    /// <summary>Preluarea initiala (MFI-INI, M2.6): din import, fara nota.</summary>
+    public const string OpeningBehavior = "Intake.OpeningBalance";
 }
 
 /// <summary>Grupa (contul 231.INV / 235) si proiectul investitiei decontate de o intrare MFI-INC, pentru creditul notei.</summary>
@@ -247,8 +250,8 @@ public sealed class IntakeLineBuilder(IFixedAssetConfigurationStore config, IAss
         })];
 }
 
-internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixedAssetConfigurationStore config, IAssetCatalogQueries catalog,
-    IAssetThresholdPolicy thresholds, IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context,
+internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixedAssetConfigurationStore config, IntakeLineChecker checker,
+    IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context,
     TimeProvider time, IAuditScope audit, CommissioningWorkflow commissioningWorkflow, IDocumentLinkService links, IConstructionStore constructions)
     : ICommandHandler<ValidateAssetIntake, SavedIntake>, ICommandHandler<ReverseAssetIntake, SavedIntake>,
     ICommandHandler<CancelAssetIntake, SavedIntake>
@@ -261,11 +264,26 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
             throw ErpException.Conflict("FA_INTAKE_STATUS", "Intrarea nu mai este ciornă.");
         }
 
-        await EnsureOpenAsync(intake.AccountingDate, cancellationToken).ConfigureAwait(false);
-        var settings = await config.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
-        var below = await CheckLinesAsync(intake, settings, cancellationToken).ConfigureAwait(false);
+        // Preluarea initiala (MFI-INI, M2.6) nu face nota si e datata in ziua dinaintea primei luni din ERP, luna inchisa ca „importata” de balanta de
+        // deschidere (C3.4): perioada nu se verifica. Fisele intra direct in functiune, cu data PIF a clientului, fara document PIF-MFI.
+        var opening = intake.Behavior == IntakeOperations.OpeningBehavior;
+        if (!opening)
+        {
+            await EnsureOpenAsync(intake.AccountingDate, cancellationToken).ConfigureAwait(false);
+        }
 
-        var commissioning = intake.CommissionImmediately || settings?.AutoCommissionOnIntake == true ? intake.DocumentDate : (DateOnly?)null;
+        var settings = await config.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        var scope = await checker.BeginAsync(intake.DocumentDate, settings, opening, cancellationToken).ConfigureAwait(false);
+        var below = new List<long>();
+        foreach (var line in intake.Lines)
+        {
+            if (await checker.CheckAsync(scope, IntakeCheckLine.Of(line), cancellationToken).ConfigureAwait(false))
+            {
+                below.Add(line.AssetId);
+            }
+        }
+
+        var commissioning = !opening && (intake.CommissionImmediately || settings?.AutoCommissionOnIntake == true) ? intake.DocumentDate : (DateOnly?)null;
         var number = await numbers.NextAsync(context.CompanyId, FixedAssetDocumentTypes.AssetIntake, intake.DocumentDate, cancellationToken).ConfigureAwait(false);
         var posted = await store.ValidateAsync(context.CompanyId, context.UserId, intake.Id, request.RowVersion, number.Formatted, below, cancellationToken)
             .ConfigureAwait(false);
@@ -365,145 +383,6 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
         if (!await periods.CanWriteAsync(context.CompanyId, date, PeriodWriteKind.SourceDocument, ct).ConfigureAwait(false))
         {
             throw ErpException.Conflict(CoreErrorCodes.PeriodClosed, $"Luna lui {date:dd.MM.yyyy} este închisă; documentul nu se mai poate înregistra în ea.");
-        }
-    }
-
-    /// <summary>
-    /// Regulile cu date ale fiecarei linii (M2 3.4 pasul 1): grupa, clasa (65101), regimurile (profilul pe regim, restrictiile fiscale 65004, durata in
-    /// intervalul clasei 65001 sau motivul si dreptul 65012), amortizarea preluata (65111), pragul (65007), locul (65102) si seria (65103).
-    /// Intoarce fisele intrate sub prag cu politica grupei (marcate BelowThreshold).
-    /// </summary>
-    private async Task<List<long>> CheckLinesAsync(AssetIntakeDto intake, FixedAssetSettingsDto? settings, CancellationToken ct)
-    {
-        var profiles = (await config.ListProfilesAsync(ct).ConfigureAwait(false)).Where(p => p.Id is not null).ToDictionary(p => p.Id!.Value);
-        var threshold = await thresholds.GetThresholdAsync(context.CompanyId, intake.DocumentDate, ct).ConfigureAwait(false);
-        var policy = settings is null ? BelowThresholdPolicy.InventoryObject : (BelowThresholdPolicy)settings.BelowThresholdPolicy;
-        var groups = new Dictionary<int, AssetGroupEditDto>();
-        var below = new List<long>();
-        foreach (var line in intake.Lines)
-        {
-            var where = $"Linia {line.LineNumber} ({line.Name})";
-            if (!groups.TryGetValue(line.AssetGroupId, out var group))
-            {
-                group = await config.GetGroupAsync(context.CompanyId, line.AssetGroupId, ct).ConfigureAwait(false)
-                    ?? throw IntakeRules.Invalid(FixedAssetErrorCodes.NotFound, $"{where}: grupa nu există.");
-                groups[line.AssetGroupId] = group;
-            }
-
-            var nature = (AssetNature)group.Nature;
-            if (!group.IsActive || nature is AssetNature.Construction or AssetNature.InventoryObject)
-            {
-                throw IntakeRules.Invalid(IntakeErrorCodes.IntakeInvalid,
-                    $"{where}: grupa {group.Code} nu primește mijloace fixe (este inactivă, de investiții în curs sau de obiecte de inventar).");
-            }
-
-            ClassificationDto? classification = null;
-            if (line.ClassificationId is { } classId)
-            {
-                classification = await catalog.GetClassificationAsync(classId, ct).ConfigureAwait(false);
-                if (classification is null || !classification.IsSelectable || classification.ValidTo < intake.DocumentDate)
-                {
-                    throw IntakeRules.Invalid(FixedAssetErrorCodes.ClassificationNotSelectable,
-                        $"{where}: clasa aleasă nu are durată de amortizare sau este abrogată.");
-                }
-            }
-            else if (nature == AssetNature.Tangible)
-            {
-                throw IntakeRules.Invalid(IntakeErrorCodes.ClassificationRequired, $"{where}: alegeți clasa din catalogul HG 2139/2004.");
-            }
-
-            var gross = line.IntakeValue + line.NonDeductibleVat + line.AdditionalCost;
-            CheckBooks(line, where, group, nature, classification, profiles, gross, settings?.IfrsBookEnabled ?? false);
-
-            if (line.ParentLineNumber is not null)
-            {
-                continue;
-            }
-
-            if (nature == AssetNature.Tangible && threshold is { } t && gross < t)
-            {
-                if (!ThresholdRules.MayEnterBelowThreshold(policy, group.AllowBelowThreshold))
-                {
-                    throw IntakeRules.Invalid("FA_BELOW_THRESHOLD",
-                        $"{where}: valoarea de {gross:N2} lei este sub pragul de {t:N2} lei; bunul se înregistrează ca obiect de inventar.");
-                }
-
-                below.Add(line.AssetId);
-            }
-
-            if ((group.RequireLocation && line.LocationId is null) || (group.RequireResponsible && line.ResponsibleEmployeeId is null))
-            {
-                throw IntakeRules.Invalid(IntakeErrorCodes.PlacementRequired, $"{where}: grupa {group.Code} cere locația și responsabilul.");
-            }
-
-            if (group.TrackSerialNumber && string.IsNullOrWhiteSpace(line.SerialNumber))
-            {
-                throw IntakeRules.Invalid(IntakeErrorCodes.SerialRequired, $"{where}: grupa {group.Code} cere seria de fabricație.");
-            }
-        }
-
-        return below;
-    }
-
-    private void CheckBooks(AssetIntakeLineDto line, string where, AssetGroupEditDto group, AssetNature nature, ClassificationDto? classification,
-        Dictionary<int, DepreciationProfileDto> profiles, decimal gross, bool ifrs)
-    {
-        var codes = line.Books.Select(b => b.BookCode).ToHashSet(StringComparer.Ordinal);
-        if ((IntakeRules.IsDepreciable(nature) || nature == AssetNature.Land) && (!codes.Contains(AssetBooks.Book) || !codes.Contains(AssetBooks.Tax)))
-        {
-            throw IntakeRules.Invalid(IntakeErrorCodes.IntakeInvalid, $"{where}: fișa cere regimul contabil și regimul fiscal.");
-        }
-
-        if (codes.Contains(AssetBooks.Ifrs) && !ifrs)
-        {
-            throw IntakeRules.Invalid(IntakeErrorCodes.IntakeInvalid, $"{where}: regimul IFRS nu este activ în firmă.");
-        }
-
-        var category = classification is null ? (FiscalCategory?)null : (FiscalCategory)classification.FiscalCategory;
-        foreach (var book in line.Books)
-        {
-            var isTax = book.BookCode == AssetBooks.Tax;
-            var mask = book.BookCode switch { AssetBooks.Book => 1, AssetBooks.Tax => 2, _ => 4 };
-            if (!profiles.TryGetValue(book.DepreciationProfileId, out var profile) || !profile.IsActive)
-            {
-                throw IntakeRules.Invalid(FixedAssetErrorCodes.NotFound, $"{where}: profilul de amortizare ales nu există sau este inactiv.");
-            }
-
-            var allowed = group.Books.FirstOrDefault(b => b.BookCode == book.BookCode)?.AllowedProfileIds ?? [];
-            if ((profile.AllowedBooks & mask) == 0 || (allowed.Count > 0 && !allowed.Contains(profile.Id!.Value)
-                && group.Books.FirstOrDefault(b => b.BookCode == book.BookCode)?.DepreciationProfileId != profile.Id))
-            {
-                throw IntakeRules.Invalid(FixedAssetErrorCodes.ProfileBookNotAllowed, $"{where}: profilul {profile.Code} nu se folosește pe regimul {book.BookCode}.");
-            }
-
-            if (isTax && !FiscalRules.IsTaxMethodAllowed((DepreciationMethod)profile.Method, nature, category))
-            {
-                throw IntakeRules.Invalid(FixedAssetErrorCodes.TaxMethodNotAllowed, $"{where}: metoda profilului {profile.Code} nu este permisă fiscal.");
-            }
-
-            if (profile.Method == (byte)DepreciationMethod.Degressive
-                && DepreciationPlanCalculator.DegressiveCoefficient(profile.DegressiveCoefficients ?? string.Empty, book.UsefulLifeMonths / 12m) is null)
-            {
-                throw IntakeRules.Invalid(FixedAssetErrorCodes.DegressiveLifeUnsupported,
-                    $"{where}: profilul {profile.Code} nu are coeficient pentru o durată de {book.UsefulLifeMonths} luni.");
-            }
-
-            switch (FiscalRules.CheckLife(isTax, book.UsefulLifeMonths, classification?.MinLifeYears, classification?.MaxLifeYears,
-                secondHand: book.PriorDepreciationMonths > 0))
-            {
-                case LifeCheck.TaxOutOfRange:
-                    throw IntakeRules.Invalid(FixedAssetErrorCodes.TaxLifeOutOfRange,
-                        $"{where}: pe regimul fiscal durata este între {classification!.MinLifeYears:0.##} și {classification.MaxLifeYears:0.##} ani (clasa {classification.Code}).");
-                case LifeCheck.ReasonRequired when book.LifeReasonId is null || !context.HasPermission(FixedAssetsPermissions.UsefulLifeOutOfRange):
-                    throw IntakeRules.Invalid(FixedAssetErrorCodes.UsefulLifeReasonRequired,
-                        $"{where}: durata de {book.UsefulLifeMonths} luni pe regimul {book.BookCode} este în afara intervalului clasei; cere motivul și dreptul de durată în afara intervalului.");
-            }
-
-            if (!RegisterRules.IsPriorDepreciationValid(gross, book.PriorAccumulatedDepreciation, book.UsefulLifeMonths, book.PriorDepreciationMonths))
-            {
-                throw IntakeRules.Invalid(IntakeErrorCodes.PriorDepreciationInvalid,
-                    $"{where}: amortizarea anterioară pe regimul {book.BookCode} depășește valoarea sau lunile anterioare depășesc durata.");
-            }
         }
     }
 }

@@ -116,7 +116,7 @@ Comportamentele sunt scrise în cod (`ITransactionBehavior`, Nucleu §3.6.5) și
 | `MFI-LSG` | Intrare în leasing financiar | `AssetIntake` | `Intake.FinanceLease` | Manuală | — (contractul de leasing ca atașament; ratele sunt în F3) | — |
 | `MFI-PLS` | Plus la inventar | `AssetIntake` | `Intake.CountSurplus` | Generată | **`AssetCount`** (validat; liniile cu plus) | `COUNT_DIFF` |
 | `MFI-GRP` | Intrare prin transfer din altă firmă a grupului | `AssetIntake` | `Intake.IntraGroup` | Generată | **`AssetDisposal`** al celeilalte firme (validat, `IES-GRP`) | `GROUP_TRANSFER` |
-| `MFI-INI` | Preluare inițială (implementare), cu amortizarea deja calculată | `AssetIntake` | `Intake.OpeningBalance` | Manuală sau din import (Nucleu, Configurare › Import) | — | — |
+| `MFI-INI` | Preluare inițială (implementare), cu amortizarea deja calculată | `AssetIntake` | `Intake.OpeningBalance` | Manuală sau din import (precizare M2.6: importul Excel al modulului, M2 3.8; manual cu ecranul m2-07) | — | — |
 | `INC-MAN` | Investiție în curs | `ConstructionInProgress` | `Construction.Manual` | Manuală | — | — |
 | `INC-FF` | Adăugare factură la investiția în curs | `ConstructionCost` (precizare M2.5a) | `Construction.AddInvoice` | Generată | **`SupplierInvoice`** (linii cu `NonStockAssetKind = 2` investiție, M2) | `CIP_IN` |
 | `INC-BC` | Adăugare consum din stoc la investiția în curs | `ConstructionCost` (precizare M2.5a) | `Construction.AddStockIssue` | Generată | **`StockIssue`** (bon de consum S2 pe proiectul investiției) | `CIP_IN` |

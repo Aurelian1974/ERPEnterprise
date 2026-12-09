@@ -20,14 +20,16 @@ public sealed record AssetIntakeLineInput(string Name, int AssetGroupId, int? Cl
     DateOnly? WarrantyUntil = null, short? ParentLineNumber = null, int? SupplierPartnerId = null, string? Notes = null,
     IReadOnlyList<AssetIntakeBookInput>? Books = null);
 
+/// <summary>Un regim al liniei. Opening*: valorile preluarii initiale (MFI-INI, M2.6): valoarea de intrare a regimului (null = a liniei), deprecierea, rezerva.</summary>
 public sealed record AssetIntakeBookDto(string BookCode, int DepreciationProfileId, short UsefulLifeMonths, int? LifeReasonId, short PriorDepreciationMonths,
-    decimal PriorAccumulatedDepreciation, decimal SalvageValue, decimal? UnitsTotal, DateOnly? DepreciationStart);
+    decimal PriorAccumulatedDepreciation, decimal SalvageValue, decimal? UnitsTotal, DateOnly? DepreciationStart, decimal? OpeningGrossValue = null,
+    decimal OpeningImpairment = 0m, decimal OpeningRevaluationReserve = 0m);
 
 public sealed record AssetIntakeLineDto(long Id, short LineNumber, long AssetId, string? InventoryNumber, string Name, int? ItemId, int? ItemVariantId,
     int AssetGroupId, string AssetGroupCode, int? ClassificationId, string? ClassificationCode, decimal IntakeValue, decimal NonDeductibleVat,
     decimal AdditionalCost, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, int? DepartmentId, string? SerialNumber, short? ManufactureYear,
     DateOnly? WarrantyUntil, short? ParentLineNumber, int? SupplierPartnerId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
-    string? Notes, byte AssetStatus, IReadOnlyList<AssetIntakeBookDto> Books);
+    string? Notes, byte AssetStatus, IReadOnlyList<AssetIntakeBookDto> Books, DateOnly? OpeningIntakeDate = null, DateOnly? OpeningCommissioningDate = null);
 
 /// <summary>Intrarea (m2-04). Status: 1 Ciorna · 2 Validata · 3 Stornata · 4 Anulata.</summary>
 public sealed record AssetIntakeDto(long Id, int TransactionTypeId, string TransactionCode, string Behavior, string? Number, DateOnly DocumentDate,

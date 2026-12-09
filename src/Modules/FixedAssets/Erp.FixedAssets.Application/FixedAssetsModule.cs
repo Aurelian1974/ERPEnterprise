@@ -25,6 +25,7 @@ public static class FixedAssetsPermissions
     public const string IntakeReverse = "FixedAssets.Intake.Reverse";
     public const string CommissioningManage = "FixedAssets.Commissioning.Manage";
     public const string ConstructionManage = "FixedAssets.Construction.Manage";
+    public const string OpeningImport = "FixedAssets.Opening.Import";
 }
 
 public static class FixedAssetsApplication
