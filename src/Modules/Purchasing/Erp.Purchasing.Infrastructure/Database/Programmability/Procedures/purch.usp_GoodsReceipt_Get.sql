@@ -20,7 +20,7 @@ BEGIN
            l.UnitCostRon, l.CostCenterId, l.ProjectId, l.CloseSourceRemainder, l.OverToleranceReason, l.Notes, l.PreviousCountedQty,
            CAST(CASE WHEN EXISTS (SELECT 1 FROM purch.GoodsReceiptLine AS rv WHERE rv.ReversalOfLineId = l.Id) THEN 1 ELSE 0 END AS bit) AS IsReversed,
            ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d WHERE d.SourceDocumentType = 'Purchasing.GoodsReceipt' AND d.SourceLineId = l.Id
-                     AND d.ConsumptionGroup = 'INVOICE' AND d.State = 2), 0) AS InvoicedBase, it.IsStockable
+                     AND d.ConsumptionGroup = 'INVOICE' AND d.State = 2), 0) AS InvoicedBase, it.IsStockable, l.NonStockAssetKind
     FROM purch.GoodsReceiptLine AS l
     JOIN purch.GoodsReceipt AS r ON r.Id = l.ReceiptId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId

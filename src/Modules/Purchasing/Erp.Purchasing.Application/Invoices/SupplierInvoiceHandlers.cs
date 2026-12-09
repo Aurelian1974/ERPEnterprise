@@ -25,7 +25,7 @@ internal sealed class GetSupplierInvoiceHandler(ISupplierInvoiceStore store, ICu
 /// <summary>O linie de calculat: ce vine din sursă sau din utilizator, înainte de valori și de TVA.</summary>
 public sealed record InvoiceLineDraft(InvoiceLineKind LineKind, int ItemVariantId, int UomId, decimal UomFactor, decimal Qty, decimal UnitPrice, decimal DiscountPct, int VatRateId,
     decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType,
-    long? SourceDocumentId, long? SourceLineId, string? Notes, long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0);
+    long? SourceDocumentId, long? SourceLineId, string? Notes, long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0, decimal ReceiptNetAmountRon = 0m);
 
 /// <summary>Tipul de document al facturii în legături și în serie: notele de credit sunt „Purchasing.SupplierCreditNote” (seria FS).</summary>
 public static class InvoiceDocs
@@ -123,7 +123,7 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
             var d = l.Draft;
             return new InvoiceLineSave(l.Number, d.LineKind, d.ItemVariantId, d.UomId, d.UomFactor, d.Qty, l.QtyBase, d.UnitPrice, d.DiscountPct, l.Net, l.NetRon, d.VatRateId,
                 d.VatOperationType, d.DeductiblePct, v, vatRon, d.ReceiptVatAmountRon, d.CostCenterId, d.ProjectId, d.SourceDocumentType, d.SourceDocumentId, d.SourceLineId,
-                d.Notes, d.AdvanceInvoiceId, d.NonStockAssetKind);
+                d.Notes, d.AdvanceInvoiceId, d.NonStockAssetKind, d.ReceiptNetAmountRon);
         }).ToList();
 
         // TVA-ul din antet e cel datorat furnizorului: taxarea inversă (A-AE) se autolichidează, nu se plătește furnizorului.
@@ -167,7 +167,7 @@ internal sealed class GenerateSupplierInvoiceHandler(SupplierInvoiceGenerator ge
 }
 
 internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IPurchaseOrderStore orders, IDocumentLinkService links,
-    ITransactionTypeService transactions, InvoiceMatching matching, InvoiceTradeService trade, ICurrentContext context, IAuditScope audit)
+    ITransactionTypeService transactions, InvoiceMatching matching, InvoiceTradeService trade, AssetLineKinds kinds, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SaveSupplierInvoice, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(SaveSupplierInvoice request, CancellationToken cancellationToken)
@@ -210,7 +210,8 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
                     percents[vatRateId], line.VatOperationType, input.DeductiblePct ?? line.DeductiblePct,
                     line.QtyBase == 0m ? 0m : decimal.Round(line.ReceiptVatAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, 2, MidpointRounding.AwayFromZero),
                     input.CostCenterId ?? line.CostCenterId, input.ProjectId ?? line.ProjectId, line.SourceDocumentType, line.SourceDocumentId, line.SourceLineId,
-                    input.Notes?.Trim(), line.AdvanceInvoiceId, input.NonStockAssetKind ?? line.NonStockAssetKind);
+                    input.Notes?.Trim(), line.AdvanceInvoiceId, input.NonStockAssetKind ?? line.NonStockAssetKind,
+                    line.QtyBase == 0m ? 0m : decimal.Round(line.ReceiptNetAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, 2, MidpointRounding.AwayFromZero));
             }
             else
             {
@@ -245,6 +246,31 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
 
         var save = await builder.BuildAsync(request.Id, kind, transaction.Id, partner, currency, request.Header, drafts, request.Vat,
             request.RowVersion, cancellationToken).ConfigureAwait(false);
+
+        // Propunerea liniei de imobilizare (02.15 M2.4b): pe liniile noi de serviciu ale facturii, fără felul ales de utilizator, din profilul articolului și prag.
+        if (kind == SupplierInvoiceKind.Invoice)
+        {
+            var lines = save.Lines.ToList();
+            for (var i = 0; i < request.Lines.Count; i++)
+            {
+                var input = request.Lines[i];
+                var line = lines[i];
+                if (input.Id is not null || input.NonStockAssetKind is not null || line.LineKind != InvoiceLineKind.Service || line.QtyBase <= 0m)
+                {
+                    continue;
+                }
+
+                var itemId = data!.Items.First(x => x.ItemVariantId == input.ItemVariantId).ItemId;
+                var proposed = await kinds.ProposeAsync(request.Header.DocumentDate, itemId, line.NetAmountRon / line.QtyBase, line.ProjectId ?? request.Header.ProjectId,
+                    cancellationToken).ConfigureAwait(false);
+                if (proposed > 0)
+                {
+                    lines[i] = line with { NonStockAssetKind = proposed };
+                }
+            }
+
+            save = save with { Lines = lines };
+        }
 
         // Repartizarea pe centre de cost (A5 4.6): lista trimisă o înlocuiește; lipsa ei păstrează repartizarea liniei existente, lista goală o șterge.
         var splits = new List<InvoiceSplitSave>();
@@ -389,6 +415,10 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
 
         var validated = await store.GetAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(validated, number, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
+        if (SupplierInvoiceRules.AssetPriceDifferences(validated, number, companyId, context.CorrelationId) is { } differences)
+        {
+            await outbox.EnqueueAsync(differences, cancellationToken).ConfigureAwait(false);
+        }
 
         // Nota de credit din factură (FS-FF) închide diferențele „notă de credit cerută” ale facturilor sursă și le deblochează plata, dacă nu mai rămâne alt motiv.
         foreach (var sourceInvoice in invoice.Lines.Where(l => l.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).Select(l => l.SourceDocumentId!.Value).Distinct())
@@ -426,6 +456,33 @@ public static class SupplierInvoiceRules
     /// „VatReceived” = TVA-ul NIR-ului mutat de pe 4428 pe 4426 (nu la TVA la încasare); pentru taxarea inversă internă (A-AE) „VatReverse” = 4426 / 4427, iar
     /// „ReceiptVatCancel” anulează TVA-ul pus de NIR (408 / 4428), fiindcă furnizorul nu-l facturează.
     /// </summary>
+    /// <summary>
+    /// Diferența de preț NIR → factură a liniei de mijloc fix luate din NIR (02.15 M2.4b), în lei: netul facturii plus TVA-ul nedeductibil minus netul NIR-ului facturat;
+    /// 0 pe celelalte linii. Pe stornarea internă iese cu semn opus.
+    /// </summary>
+    public static decimal AssetPriceDifference(SupplierInvoiceLineDto line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (line.NonStockAssetKind != 1 || line.SourceDocumentType != PurchaseDocumentTypes.GoodsReceipt)
+        {
+            return 0m;
+        }
+
+        return CapitalizedValue(line).AmountRon - line.ReceiptNetAmountRon;
+    }
+
+    /// <summary>Evenimentul DiferentaPretFactura (02.15 M2.4b) al facturii validate sau al stornării ei; null fără diferențe pe liniile de mijloc fix din NIR.</summary>
+    public static DiferentaPretFactura? AssetPriceDifferences(SupplierInvoiceDetail invoice, string number, int companyId, Guid correlationId)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        var lines = invoice.Lines.Select(l => (Line: l, Difference: AssetPriceDifference(l))).Where(x => x.Difference != 0m)
+            .Select(x => new AssetPriceDifferenceLine(x.Line.Id, x.Line.SourceDocumentId!.Value, x.Line.SourceLineId!.Value, x.Difference)).ToList();
+        var h = invoice.Header;
+        return lines.Count == 0
+            ? null
+            : new DiferentaPretFactura(h.Id, number, h.AccountingDate, h.PartnerId, lines) { CompanyId = companyId, CorrelationId = correlationId };
+    }
+
     /// <summary>Componenta liniei de imobilizare (NonStockAssetKind): 1 „AssetPending” (231.PRL), 2 „CipPending” (231.INV); null pentru linia obișnuită.</summary>
     public static string? AssetComponent(byte nonStockAssetKind) => nonStockAssetKind switch { 1 => "AssetPending", 2 => "CipPending", _ => null };
 
@@ -527,6 +584,43 @@ public static class SupplierInvoiceRules
                     {
                         components.Add(Component("Vat", line.VatAmount - Doc(receiptVat), line.VatAmountRon - receiptVat));
                     }
+                }
+            }
+            else if (line.NonStockAssetKind == 1 && line.SourceDocumentType == PurchaseDocumentTypes.GoodsReceipt)
+            {
+                // Mijlocul fix recepționat înaintea facturii (02.15 M2.4b): NIR-ul a pus „231.PRL = 408” și TVA-ul pe 4428. Factura închide 408 la valoarea NIR-ului
+                // („GoodsReceived”, cu TVA-ul NIR-ului, ca la marfă), iar diferența de preț (netul facturii plus TVA-ul nedeductibil minus netul NIR-ului) merge pe 231.PRL
+                // („AssetPending”) și pe fișă prin DiferentaPretFactura.
+                var receiptNet = line.ReceiptNetAmountRon;
+                var receiptVat = line.ReceiptVatAmountRon;
+                var nonDeductible = reverse ? 0m : line.VatAmount - deductible;
+                var nonDeductibleRon = reverse ? 0m : line.VatAmountRon - deductibleRon;
+                var difference = AssetPriceDifference(line);
+                if (reverse)
+                {
+                    components.Add(Component("GoodsReceived", Doc(receiptNet), receiptNet));
+                    if (receiptVat != 0m)
+                    {
+                        components.Add(Component("ReceiptVatCancel", Doc(receiptVat), receiptVat));
+                    }
+                }
+                else
+                {
+                    components.Add(Component("GoodsReceived", Doc(receiptNet + receiptVat), receiptNet + receiptVat));
+                    if (receiptVat != 0m && !h.IsVatOnCollection)
+                    {
+                        components.Add(Component("VatReceived", Doc(receiptVat), receiptVat));
+                    }
+
+                    if (deductibleRon - receiptVat != 0m)
+                    {
+                        components.Add(Component("Vat", deductible - Doc(receiptVat), deductibleRon - receiptVat));
+                    }
+                }
+
+                if (difference != 0m)
+                {
+                    components.Add(Component("AssetPending", line.NetAmount + nonDeductible - Doc(receiptNet), difference));
                 }
             }
             else

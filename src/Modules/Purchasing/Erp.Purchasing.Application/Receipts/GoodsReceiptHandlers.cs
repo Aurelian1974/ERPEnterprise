@@ -66,7 +66,7 @@ public sealed class SourceStateRefresher(IPurchaseOrderStore orders, ISupplierDe
 }
 
 /// <summary>Încarcă datele de articol, TVA și preț pentru liniile unui NIR manual și le rezolvă în ciorne de linie (A4 3.3).</summary>
-public sealed class ReceiptLineResolver(IPurchaseOrderStore orders, ISupplierPriceProvider prices, ICurrentContext context)
+public sealed class ReceiptLineResolver(IPurchaseOrderStore orders, ISupplierPriceProvider prices, Invoices.AssetLineKinds kinds, ICurrentContext context)
 {
     public async Task<IReadOnlyList<ReceiptLineDraft>> ResolveAsync(int partnerId, string currency, DateOnly date, IReadOnlyList<GoodsReceiptLineInput> inputs, GoodsReceiptDetail? existing,
         CancellationToken ct)
@@ -107,7 +107,7 @@ public sealed class ReceiptLineResolver(IPurchaseOrderStore orders, ISupplierPri
                 var vatPercent = vatRateId == line.VatRateId ? line.VatPercent : vatPercents.TryGetValue(vatRateId, out var v) ? v : throw ReceiptErrors.Reference("Cota de TVA nu există.");
                 drafts.Add(new ReceiptLineDraft(line.Id, line.ItemVariantId, line.UomId, line.UomFactor, line.DocQty, line.ExpectedQty, input.CountedQty, refused, price, discount,
                     vatRateId, vatPercent, input.CostCenterId ?? line.CostCenterId, input.ProjectId ?? line.ProjectId, input.CloseSourceRemainder, input.OverToleranceReason, input.Notes,
-                    input.Tracking ?? []));
+                    input.Tracking ?? [], input.NonStockAssetKind ?? line.NonStockAssetKind));
                 continue;
             }
 
@@ -121,17 +121,25 @@ public sealed class ReceiptLineResolver(IPurchaseOrderStore orders, ISupplierPri
                 throw new ErpException(ErpErrorKind.Validation, "PURCH_UOM_NOT_IN_ITEM_SET", "O linie are o unitate de măsură care nu face parte din setul articolului.");
             }
 
-            if (!item.IsStockable)
-            {
-                throw new ErpException(ErpErrorKind.Validation, PurchaseReceiptErrorCodes.ReceiptServiceNotAllowed,
-                    $"Articolul {item.VariantCode} nu e stocabil; serviciile se confirmă pe factură.");
-            }
-
             var proposed = proposals.GetValueOrDefault(freshIndex++);
             var unitPrice = input.UnitPrice ?? proposed?.UnitPrice;
             if (unitPrice is null)
             {
                 throw ReceiptErrors.Invalid($"Articolul {item.VariantCode} nu are preț în lista furnizorului; introduceți prețul.");
+            }
+
+            // Bunul nestocabil recepționat ca mijloc fix (02.15 M2.4b): ales pe linie sau, pe NIR-ul în lei, propus din articol și prag; altfel e serviciu, confirmat pe factură.
+            var assetKind = input.NonStockAssetKind ?? 0;
+            if (!item.IsStockable && input.NonStockAssetKind is null && string.Equals(currency, "RON", StringComparison.Ordinal))
+            {
+                var unitValue = unitPrice.Value * (100m - (input.DiscountPct ?? proposed?.DiscountPct ?? 0m)) / 100m / factor;
+                assetKind = await kinds.ProposeAsync(date, item.ItemId, unitValue, input.ProjectId, ct).ConfigureAwait(false) == 1 ? (byte)1 : (byte)0;
+            }
+
+            if (!item.IsStockable && assetKind != 1)
+            {
+                throw new ErpException(ErpErrorKind.Validation, PurchaseReceiptErrorCodes.ReceiptServiceNotAllowed,
+                    $"Articolul {item.VariantCode} nu e stocabil; serviciile se confirmă pe factură.");
             }
 
             if (input.UnitPrice is { } typed && (proposed is null || Math.Round(typed, 6) != Math.Round(proposed.UnitPrice, 6)) && !canEditPrice)
@@ -142,7 +150,7 @@ public sealed class ReceiptLineResolver(IPurchaseOrderStore orders, ISupplierPri
             var rateId = input.VatRateId ?? item.VatRateId;
             var percent = rateId == item.VatRateId ? item.VatPercent : vatPercents.TryGetValue(rateId, out var p) ? p : throw ReceiptErrors.Reference("Cota de TVA nu există.");
             drafts.Add(new ReceiptLineDraft(null, input.ItemVariantId, item.UomId, factor, null, null, input.CountedQty, refused, unitPrice.Value, input.DiscountPct ?? proposed?.DiscountPct ?? 0m,
-                rateId, percent, input.CostCenterId, input.ProjectId, input.CloseSourceRemainder, input.OverToleranceReason, input.Notes, input.Tracking ?? []));
+                rateId, percent, input.CostCenterId, input.ProjectId, input.CloseSourceRemainder, input.OverToleranceReason, input.Notes, input.Tracking ?? [], assetKind));
         }
 
         return drafts;
@@ -660,6 +668,14 @@ internal sealed class ReverseGoodsReceiptHandler(IGoodsReceiptStore store, IDocu
         var today = OrderDays.Today(time);
         var date = request.ReversalDate ?? today;
         await ReceiptPeriods.EnsureOpenAsync(periods, companyId, date, cancellationToken).ConfigureAwait(false);
+        // Liniile de mijloc fix preluate în registru (02.15 M2.4b) sau rezervate de o ciornă: întâi se stornează sau se anulează intrarea (50046).
+        var assetLines = detail.Lines.Where(l => l.NonStockAssetKind > 0 && (request.LineIds is null || request.LineIds.Contains(l.Id))).Select(l => l.Id).ToList();
+        if (assetLines.Count > 0)
+        {
+            await links.EnsureSourceFreeAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.GoodsReceipt, h.Id), assetLines, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var number = (await numbers.NextAsync(companyId, PurchaseDocumentTypes.GoodsReceipt, date, cancellationToken).ConfigureAwait(false)).Formatted;
         var written = await store.ReverseAsync(companyId, h.Id, request.LineIds, number, date, today, request.Reason, context.UserId, cancellationToken).ConfigureAwait(false);
         var pickedLines = written.LineMap.Keys.ToHashSet();

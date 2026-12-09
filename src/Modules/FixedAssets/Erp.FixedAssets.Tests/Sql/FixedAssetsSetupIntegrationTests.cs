@@ -61,10 +61,10 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
     {
         await InTransaction(async services =>
         {
-            Assert.Equal(43, services.GetRequiredService<ITransactionBehaviorCatalog>().All.Count(b => b.Module == "fa"));
+            Assert.Equal(44, services.GetRequiredService<ITransactionBehaviorCatalog>().All.Count(b => b.Module == "fa"));
             var intakes = await services.GetRequiredService<ITransactionTypeService>().ListForUserAsync(Database.CompanyId,
                 FixedAssetDocumentTypes.AssetIntake, Ct);
-            Assert.Equal(["MFI-FF", "MFI-NIR", "MFI-INC", "MFI-PRD", "MFI-APT", "MFI-DON", "MFI-LSG", "MFI-PLS", "MFI-GRP", "MFI-INI"],
+            Assert.Equal(["MFI-FF", "MFI-NIR", "MFI-INC", "MFI-PRD", "MFI-APT", "MFI-DON", "MFI-LSG", "MFI-PLS", "MFI-GRP", "MFI-INI", "MFI-ADJ"],
                 intakes.Select(t => t.Code));
         });
     }

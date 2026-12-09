@@ -85,3 +85,13 @@ JOIN fin.PostingModel AS pm ON pm.EventType = 'ImobilizareReincadrata' AND pm.Is
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+-- Mijlocul fix receptionat inaintea facturii (A4; 02.15 M2.4b, NonStockAssetKind = 1 pe linia NIR-ului): in locul cheltuielii, „AssetPending” = netul liniei pe 231.PRL
+-- („231.PRL = 408”), de preluat in registru (MFI-NIR); stornarea NIR-ului trimite aceeasi componenta cu minus. Se adauga variantei standard, doar daca lipseste.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id) + x.Offset, 'AssetPending', NULL, x.Side, x.AccountKey, a.Id,
+       0, N'{DocumentNumber}'
+FROM (VALUES (1, 1, 'AssetPendingIntake', N'231.PRL'), (2, 2, 'GoodsReceivedNotInvoiced', N'408')) AS x (Offset, Side, AccountKey, DefaultCode)
+JOIN fin.PostingModel AS pm ON pm.EventType IN ('ReceptieNIRValidata', 'ReceptieNIRStornata')
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'AssetPending');

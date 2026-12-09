@@ -59,9 +59,11 @@ BEGIN
     SET @NewId = SCOPE_IDENTITY();
 
     INSERT INTO purch.GoodsReceiptLine (ReceiptId, LineNumber, ItemVariantId, UomId, UomFactor, DocQty, ExpectedQty, CountedQty, AcceptedQty, RefusedQty, UnitPrice, DiscountPct,
-        VatRateId, NetAmount, NetAmountRon, VatAmountRon, UnitCostRon, CostCenterId, ProjectId, CloseSourceRemainder, OverToleranceReason, Notes, ReversalOfLineId)
+        VatRateId, NetAmount, NetAmountRon, VatAmountRon, UnitCostRon, CostCenterId, ProjectId, CloseSourceRemainder, OverToleranceReason, Notes, ReversalOfLineId,
+        NonStockAssetKind)
     SELECT @NewId, CAST(ROW_NUMBER() OVER (ORDER BY l.LineNumber) AS smallint), l.ItemVariantId, l.UomId, l.UomFactor, NULL, NULL, l.AcceptedQty, l.AcceptedQty, 0, l.UnitPrice,
-           l.DiscountPct, l.VatRateId, l.NetAmount, l.NetAmountRon, l.VatAmountRon, l.UnitCostRon, l.CostCenterId, l.ProjectId, 0, NULL, l.Notes, l.Id
+           l.DiscountPct, l.VatRateId, l.NetAmount, l.NetAmountRon, l.VatAmountRon, l.UnitCostRon, l.CostCenterId, l.ProjectId, 0, NULL, l.Notes, l.Id,
+           l.NonStockAssetKind
     FROM purch.GoodsReceiptLine AS l JOIN @Pick AS p ON p.LineId = l.Id;
 
     INSERT INTO purch.GoodsReceiptLineTracking (LineId, Seq, Qty, QtyBase, LotCode, ProductionDate, ExpiryDate, SerialNo, Gs1Raw, LotId, SerialId)

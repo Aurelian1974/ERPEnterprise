@@ -17,6 +17,7 @@ BEGIN
     JOIN core.Partner AS p ON p.Id = i.PartnerId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
     WHERE i.CompanyId = @CompanyId AND l.NonStockAssetKind > 0 AND i.[Status] = 3 AND i.DocKind = 1 AND i.IsInternalReversal = 0
+      AND (l.SourceDocumentType IS NULL OR l.SourceDocumentType <> 'Purchasing.GoodsReceipt')
       AND (@LineIds IS NULL OR l.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@LineIds)))
     ORDER BY i.DocumentDate, i.Id, l.LineNumber;
 END;

@@ -107,6 +107,10 @@ builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, 
 // Contarea intrarilor de mijloace fixe (02.15 M2 5.1): blocul Accounting prin IEventAccountingPort.
 builder.Services.AddIntegrationEventHandler<Erp.FixedAssets.Contracts.MijlocFixIntrat, Erp.FixedAssets.Infrastructure.Events.PostFixedAssetEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.FixedAssets.Contracts.MijlocFixAnulat, Erp.FixedAssets.Infrastructure.Events.PostFixedAssetEvents>();
+// Mijloace fixe M2.4b: diferenta de pret NIR -> factura (MFI-ADJ) si generarea automata a fiselor din factura sau NIR (IntakeFromInvoiceMode 2 si 3).
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DiferentaPretFactura, Erp.FixedAssets.Infrastructure.Events.AdjustAssetsOnPriceDifference>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaFurnizorValidata, Erp.FixedAssets.Infrastructure.Events.GenerateIntakesOnInvoice>();
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRValidata, Erp.FixedAssets.Infrastructure.Events.GenerateIntakesOnReceipt>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaAchitata, Erp.Sales.Infrastructure.Orders.RecheckCreditOnPayment>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaAchitata, Erp.Purchasing.Infrastructure.Events.RecordSupplierInvoicePayment>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.PenalitatiCalculate, Erp.Sales.Infrastructure.Invoices.CreatePenaltyInvoices>();

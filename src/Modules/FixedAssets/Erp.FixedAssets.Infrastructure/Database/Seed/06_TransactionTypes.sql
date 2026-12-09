@@ -1,4 +1,4 @@
--- Tranzactiile livrate ale Mijloacelor fixe (02.15 M1 3.2): cele 44, ca tranzactii de sistem pentru toate firmele (CompanyId NULL, IsSystem = 1), cu sursele lor.
+-- Tranzactiile livrate ale Mijloacelor fixe (02.15 M1 3.2): cele 44 si MFI-ADJ (M2.4b), ca tranzactii de sistem pentru toate firmele (CompanyId NULL, IsSystem = 1), cu sursele lor.
 -- Comportamentul e definit in cod (Erp.FixedAssets.Application.Behaviors.FixedAssetBehaviors); un test verifica ca seed-ul si codul coincid.
 -- MERGE (MIG-06): la rulari repetate se reiau doar campurile fixate de comportament; denumirea, ordinea si activitatea raman ale clientului.
 -- Toleranta e 0 pe toate (bunurile se iau pe bucata sau pe valoare exacta). Drepturile pe roluri raman goale (tranzactia e a tuturor, Nucleu 3.6.1).
@@ -19,6 +19,7 @@ INSERT INTO @Types (Code, Name, DocumentType, Behavior, Mode, ConsumptionGroup, 
     (N'MFI-PLS', N'Plus la inventar', 'FixedAssets.AssetIntake', 'Intake.CountSurplus', 2, 'COUNT_DIFF', 0, 0, 80),
     (N'MFI-GRP', N'Intrare prin transfer din altă firmă a grupului', 'FixedAssets.AssetIntake', 'Intake.IntraGroup', 2, 'GROUP_TRANSFER', 0, 0, 90),
     (N'MFI-INI', N'Preluare inițială (implementare), cu amortizarea deja calculată', 'FixedAssets.AssetIntake', 'Intake.OpeningBalance', 1, NULL, 1, 1, 100),
+    (N'MFI-ADJ', N'Ajustarea valorii de intrare (diferență de preț NIR → factură)', 'FixedAssets.AssetIntake', 'Intake.PriceAdjustment', 1, NULL, 0, 0, 110),
     (N'INC-MAN', N'Investiție în curs', 'FixedAssets.ConstructionInProgress', 'Construction.Manual', 1, NULL, 1, 1, 10),
     (N'INC-FF', N'Adăugare factură la investiția în curs', 'FixedAssets.ConstructionInProgress', 'Construction.AddInvoice', 2, 'CIP_IN', 0, 0, 20),
     (N'INC-BC', N'Adăugare consum din stoc la investiția în curs', 'FixedAssets.ConstructionInProgress', 'Construction.AddStockIssue', 2, 'CIP_IN', 0, 0, 30),

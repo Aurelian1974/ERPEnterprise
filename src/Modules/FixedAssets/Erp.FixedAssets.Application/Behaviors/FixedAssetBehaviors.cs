@@ -62,6 +62,8 @@ public static class FixedAssetBehaviors
         From("Intake.CountSurplus", D.AssetIntake, G.CountDiff, Line(D.AssetCount, [3]), Placement),
         From("Intake.IntraGroup", D.AssetIntake, G.GroupTransfer, Line(D.AssetDisposal, [3]), Placement),
         Manual("Intake.OpeningBalance", D.AssetIntake, Placement),
+        // Ajustarea de pret NIR -> factura (M2.4b): document de sistem, creat de consumatorul DiferentaPretFactura, fara linii manuale.
+        Manual("Intake.PriceAdjustment", D.AssetIntake, None),
         // Investitia in curs (M2).
         Manual("Construction.Manual", D.ConstructionInProgress, None),
         From("Construction.AddInvoice", D.ConstructionInProgress, G.CipIn, Line(SupplierInvoice, [3], filters: "CONSTRUCTION_LINES_ONLY"), None),
@@ -119,6 +121,7 @@ public static class FixedAssetBehaviors
         new("MFI-PLS", "Plus la inventar", "Intake.CountSurplus"),
         new("MFI-GRP", "Intrare prin transfer din altă firmă a grupului", "Intake.IntraGroup"),
         new("MFI-INI", "Preluare inițială (implementare), cu amortizarea deja calculată", "Intake.OpeningBalance", AllowManualLines: true, AllowCostCenter: true),
+        new("MFI-ADJ", "Ajustarea valorii de intrare (diferență de preț NIR → factură)", "Intake.PriceAdjustment"),
         new("INC-MAN", "Investiție în curs", "Construction.Manual", AllowManualLines: true, AllowCostCenter: true),
         new("INC-FF", "Adăugare factură la investiția în curs", "Construction.AddInvoice"),
         new("INC-BC", "Adăugare consum din stoc la investiția în curs", "Construction.AddStockIssue"),

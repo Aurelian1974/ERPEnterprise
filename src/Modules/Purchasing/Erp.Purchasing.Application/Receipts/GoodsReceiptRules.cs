@@ -309,8 +309,9 @@ public static class GoodsReceiptRules
 
             if (!line.IsStockable && line.NetAmountRon != 0m)
             {
-                // Confirmarea prestării (A4 4.9): cheltuiala serviciului pe 408, în luna prestării, pe centrul de cost al liniei.
-                components.Add(Component("Expense", line.NetAmountRon));
+                // Confirmarea prestării (A4 4.9): cheltuiala serviciului pe 408, în luna prestării, pe centrul de cost al liniei. Mijlocul fix recepționat înaintea facturii
+                // (02.15 M2.4b, NonStockAssetKind = 1) merge pe 231.PRL („AssetPending”, „231.PRL = 408”), de preluat în registru (MFI-NIR).
+                components.Add(Component(line.NonStockAssetKind == 1 ? "AssetPending" : "Expense", line.NetAmountRon));
             }
             else if (!stockEnabled && line.NetAmountRon != 0m)
             {

@@ -19,7 +19,8 @@ public sealed record GoodsReceiptHeaderDto(long Id, string? Number, int Transact
 public sealed record GoodsReceiptLineDto(long Id, short LineNumber, int ItemVariantId, string VariantCode, string VariantName, int UomId, string UomCode, decimal UomFactor,
     decimal? DocQty, decimal? ExpectedQty, decimal CountedQty, decimal AcceptedQty, decimal RefusedQty, decimal AcceptedQtyBase, decimal UnitPrice, decimal DiscountPct, int VatRateId,
     decimal VatPercent, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, decimal UnitCostRon, int? CostCenterId, int? ProjectId, bool CloseSourceRemainder,
-    string? OverToleranceReason, string? Notes, decimal InvoicedBase, decimal? PreviousCountedQty = null, bool IsReversed = false, bool IsStockable = true);
+    string? OverToleranceReason, string? Notes, decimal InvoicedBase, decimal? PreviousCountedQty = null, bool IsReversed = false, bool IsStockable = true,
+    byte NonStockAssetKind = 0);
 
 public sealed record ReceiptTrackingDto(long Id, long LineId, short Seq, decimal Qty, decimal QtyBase, string? LotCode, DateOnly? ProductionDate, DateOnly? ExpiryDate,
     string? SerialNo, string? Gs1Raw, int? LotId, int? SerialId, long? StockMovementId);
@@ -56,16 +57,19 @@ public sealed record ReceiptTrackingInput(short? Seq, decimal Qty, string? LotCo
 /// <summary>
 /// O linie de salvat. Id gol = linie noua (doar la NIR manual). UomId gol = UM de baza a articolului; RefusedQty gol = 0; UnitPrice gol = pretul din lista furnizorului
 /// (NIR-MAN) sau cel al sursei (alt pret cere Purch.Receipt.EditPrice); VatRateId gol = cota din articol. Tracking gol = un singur rand fara lot, pe cantitatea acceptata.
-/// OverToleranceReason: motivul acceptarii peste toleranta, cerut celui cu dreptul AcceptOverTolerance.
+/// OverToleranceReason: motivul acceptarii peste toleranta, cerut celui cu dreptul AcceptOverTolerance. NonStockAssetKind (02.15 M2.4b): 1 = articolul nestocabil e un mijloc fix
+/// receptionat inaintea facturii (231.PRL = 408, coada „Imobilizari de preluat”); gol = propus din articol si prag pe NIR-ul in lei, 0 = linie obisnuita.
 /// </summary>
 public sealed record GoodsReceiptLineInput(long? Id, int ItemVariantId, int? UomId, decimal CountedQty, decimal? RefusedQty, decimal? UnitPrice, decimal? DiscountPct, int? VatRateId,
-    int? CostCenterId, int? ProjectId, bool CloseSourceRemainder, string? OverToleranceReason, string? Notes, IReadOnlyList<ReceiptTrackingInput>? Tracking);
+    int? CostCenterId, int? ProjectId, bool CloseSourceRemainder, string? OverToleranceReason, string? Notes, IReadOnlyList<ReceiptTrackingInput>? Tracking,
+    byte? NonStockAssetKind = null);
 
 public sealed record ReceiptTrackingSave(short Seq, decimal Qty, string? LotCode, DateOnly? ProductionDate, DateOnly? ExpiryDate, string? SerialNo, string? Gs1Raw);
 
 public sealed record ReceiptLineSave(long? Id, int LineNumber, int ItemVariantId, int UomId, decimal UomFactor, decimal? DocQty, decimal? ExpectedQty, decimal CountedQty,
     decimal AcceptedQty, decimal RefusedQty, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, decimal UnitCostRon,
-    int? CostCenterId, int? ProjectId, bool CloseSourceRemainder, string? OverToleranceReason, string? Notes, IReadOnlyList<ReceiptTrackingSave> Tracking);
+    int? CostCenterId, int? ProjectId, bool CloseSourceRemainder, string? OverToleranceReason, string? Notes, IReadOnlyList<ReceiptTrackingSave> Tracking,
+    byte NonStockAssetKind = 0);
 
 public sealed record ReceiptSave(long? Id, int? TransactionTypeId, int PartnerId, int? DepotId, int WarehouseId, DateOnly ReceiptDate, string CurrencyCode, decimal ExchangeRate,
     DateOnly? ExchangeRateDate, byte SupplierDocKind, string? SupplierDocNo, DateOnly? SupplierDocDate, string? Notes, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon,

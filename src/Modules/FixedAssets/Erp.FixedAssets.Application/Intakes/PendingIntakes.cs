@@ -15,11 +15,14 @@ namespace Erp.FixedAssets.Application.Intakes;
 
 /// <summary>
 /// O linie din coada (m2-03). Kind: 1 mijloc fix (ASSET_IN, MFI-FF), 2 investitie in curs (CIP_IN, INC-FF, M2.5). Valorile in lei: ValueRon = netul plus TVA-ul
-/// nedeductibil al liniei intregi; UnitValueRon = valoarea pe bucata; RemainingQty = bucatile neluate inca (ciornele le rezerva).
+/// nedeductibil al liniei intregi; UnitValueRon = valoarea pe bucata; RemainingQty = bucatile neluate inca (ciornele le rezerva). Pe linia de NIR (M2.4b,
+/// SourceDocumentType = Purchasing.GoodsReceipt, MFI-NIR): InvoiceId e NIR-ul, ValueRon netul NIR-ului plus diferentele de pret ale facturilor. Propunerea: grupa si clasa
+/// din profilul de imobilizare al articolului.
 /// </summary>
 public sealed record PendingAssetIntakeDto(long InvoiceId, string InvoiceNumber, DateOnly InvoiceDate, int PartnerId, string PartnerName, long LineId, short LineNumber,
     byte Kind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal Qty, decimal RemainingQty, decimal NetAmountRon,
-    decimal NonDeductibleVatRon, decimal ValueRon, decimal UnitValueRon, int? CostCenterId, int? ProjectId, int AgeDays);
+    decimal NonDeductibleVatRon, decimal ValueRon, decimal UnitValueRon, int? CostCenterId, int? ProjectId, int AgeDays,
+    string SourceDocumentType = FixedAssetBehaviors.SupplierInvoice, int? ProposedAssetGroupId = null, int? ProposedClassificationId = null);
 
 /// <summary>
 /// O linie de factura de preluat ca fise: cate bucati (de regula tot ramasul din coada), grupa si, optional, clasa, denumirea, locul, responsabilul, seriile (cate una pe bucata),
@@ -38,15 +41,16 @@ public sealed record GetPendingAssetIntakes(byte? Kind = null) : IQuery<IReadOnl
 
 /// <summary>
 /// „Genereaza fise” (M2 3.3): pe liniile alese, cate o ciorna de intrare MFI-FF pe factura, cu o fisa pe bucata si legaturile ASSET_IN in ciorna (rezerva ramasul;
-/// a doua generare pe aceeasi linie primeste 50045). Bucatile sunt intregi; valoarea liniei se imparte pe bucati, diferenta pe prima.
+/// a doua generare pe aceeasi linie primeste 50045). Bucatile sunt intregi; valoarea liniei se imparte pe bucati, diferenta pe prima. SourceDocumentType: factura
+/// (implicit, MFI-FF) sau NIR-ul (Purchasing.GoodsReceipt, MFI-NIR, M2.4b); InvoiceId / InvoiceLineId din linii sunt atunci NIR-ul si linia lui.
 /// </summary>
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.IntakeCreate)]
 [Audited("FixedAssets.AssetIntake.GenerateFromInvoices")]
 public sealed record GenerateAssetIntakesFromInvoices(int TransactionTypeId, IReadOnlyList<PendingAssetLineInput> Lines, DateOnly? DocumentDate = null,
-    bool CommissionImmediately = false)
+    bool CommissionImmediately = false, string? SourceDocumentType = null)
     : GenerateFromSourcesCommand<GeneratedIntakes>(TransactionTypeId,
-        [.. (Lines ?? []).Select(l => new GenerationPick(FixedAssetBehaviors.SupplierInvoice, l.InvoiceId, l.InvoiceLineId, l.Pieces, null, null))]);
+        [.. (Lines ?? []).Select(l => new GenerationPick(SourceDocumentType ?? FixedAssetBehaviors.SupplierInvoice, l.InvoiceId, l.InvoiceLineId, l.Pieces, null, null))]);
 
 /// <summary>„Nu e imobilizare” (M2 3.3): linia de mijloc fix nepreluata trece, cu motivul, pe cheltuiala (A5, ImobilizareReincadrata).</summary>
 [Module(FixedAssetsModule.Code)]
@@ -79,29 +83,44 @@ internal sealed class ReleasePendingAssetLineValidator : AbstractValidator<Relea
         RuleFor(x => x.Reason).NotEmpty().MaximumLength(500).WithName("reason").WithMessage("Motivul este obligatoriu (cel mult 500 de caractere).");
 }
 
-internal sealed class GetPendingAssetIntakesHandler(IAssetPurchaseLineReader purchases, IDocumentLinkService links, ICurrentContext context, TimeProvider time)
+internal sealed class GetPendingAssetIntakesHandler(IAssetPurchaseLineReader purchases, IDocumentLinkService links, IItemAssetProfileStore profiles,
+    ICurrentContext context, TimeProvider time)
     : IQueryHandler<GetPendingAssetIntakes, IReadOnlyList<PendingAssetIntakeDto>>
 {
     public async Task<IReadOnlyList<PendingAssetIntakeDto>> Handle(GetPendingAssetIntakes request, CancellationToken cancellationToken)
     {
+        // Liniile facturilor (MFI-FF) si ale NIR-urilor (MFI-NIR, doar mijloace fixe), ordonate dupa data documentului.
         var lines = (await purchases.ListAsync(context.CompanyId, null, cancellationToken).ConfigureAwait(false))
+            .Concat(await purchases.ListReceiptLinesAsync(context.CompanyId, null, cancellationToken).ConfigureAwait(false))
             .Where(l => request.Kind is null || l.NonStockAssetKind == request.Kind).ToList();
         var remaining = await PendingLines.RemainingAsync(links, lines, cancellationToken).ConfigureAwait(false);
+        var open = lines.Where(l => remaining[PendingLines.Id(l)] > 0m).OrderBy(l => l.DocumentDate).ThenBy(l => l.InvoiceId).ThenBy(l => l.LineNumber).ToList();
+        var byItem = open.Count == 0
+            ? []
+            : (await profiles.ListAsync(context.CompanyId, [.. open.Select(l => l.ItemId).Distinct()], cancellationToken).ConfigureAwait(false)).ToDictionary(p => p.ItemId);
         var today = BusinessDay.Today(time);
-        return [.. lines.Where(l => remaining[l.LineId] > 0m).Select(l => new PendingAssetIntakeDto(l.InvoiceId, l.Number, l.DocumentDate, l.PartnerId, l.PartnerName,
-            l.LineId, l.LineNumber, l.NonStockAssetKind, l.ItemId, l.ItemVariantId, l.VariantCode, l.VariantName, l.QtyBase, remaining[l.LineId], l.NetAmountRon,
-            l.ValueRon - l.NetAmountRon, l.ValueRon, l.QtyBase == 0m ? l.ValueRon : decimal.Round(l.ValueRon / l.QtyBase, 2, MidpointRounding.AwayFromZero),
-            l.CostCenterId, l.ProjectId, today.DayNumber - l.DocumentDate.DayNumber))];
+        return [.. open.Select(l =>
+        {
+            var receipt = l.DocumentType == FixedAssetBehaviors.GoodsReceipt;
+            var profile = byItem.GetValueOrDefault(l.ItemId);
+            return new PendingAssetIntakeDto(l.InvoiceId, l.Number, l.DocumentDate, l.PartnerId, l.PartnerName, l.LineId, l.LineNumber, l.NonStockAssetKind, l.ItemId,
+                l.ItemVariantId, l.VariantCode, l.VariantName, l.QtyBase, remaining[PendingLines.Id(l)], l.NetAmountRon, receipt ? 0m : l.ValueRon - l.NetAmountRon,
+                l.ValueRon, l.QtyBase == 0m ? l.ValueRon : decimal.Round(l.ValueRon / l.QtyBase, 2, MidpointRounding.AwayFromZero), l.CostCenterId, l.ProjectId,
+                today.DayNumber - l.DocumentDate.DayNumber, l.DocumentType, profile?.AssetGroupId, profile?.ClassificationId);
+        })];
     }
 }
 
-/// <summary>Ramasul liniilor de imobilizare pe grupul lor de consum (ASSET_IN sau CIP_IN), din legaturile in ciorna si active.</summary>
+/// <summary>Ramasul liniilor de imobilizare pe grupul lor de consum (ASSET_IN sau CIP_IN), din legaturile in ciorna si active; cheia = documentul sursa si linia.</summary>
 internal static class PendingLines
 {
-    public static SourceLineKey Key(AssetPurchaseLineDto line) => new(PurchaseDocumentTypes.Module, FixedAssetBehaviors.SupplierInvoice, line.InvoiceId, line.LineId,
+    public static (string DocumentType, long LineId) Id(AssetPurchaseLineDto line) => (line.DocumentType, line.LineId);
+
+    public static SourceLineKey Key(AssetPurchaseLineDto line) => new(PurchaseDocumentTypes.Module, line.DocumentType, line.InvoiceId, line.LineId,
         line.NonStockAssetKind == 2 ? FixedAssetConsumptionGroups.CipIn : FixedAssetConsumptionGroups.AssetIn);
 
-    public static async Task<Dictionary<long, decimal>> RemainingAsync(IDocumentLinkService links, IReadOnlyList<AssetPurchaseLineDto> lines, CancellationToken ct)
+    public static async Task<Dictionary<(string DocumentType, long LineId), decimal>> RemainingAsync(IDocumentLinkService links, IReadOnlyList<AssetPurchaseLineDto> lines,
+        CancellationToken ct)
     {
         if (lines.Count == 0)
         {
@@ -109,7 +128,7 @@ internal static class PendingLines
         }
 
         var available = await links.GetAvailableAsync([.. lines.Select(Key)], ct).ConfigureAwait(false);
-        return lines.ToDictionary(l => l.LineId, l => available.FirstOrDefault(a => a.Line.LineId == l.LineId)?.Available ?? 0m);
+        return lines.ToDictionary(Id, l => available.FirstOrDefault(a => a.Line.DocumentType == l.DocumentType && a.Line.LineId == l.LineId)?.Available ?? 0m);
     }
 }
 
@@ -121,12 +140,19 @@ internal sealed class GenerateAssetIntakesFromInvoicesHandler(IAssetIntakeStore 
     {
         // Tranzactia, sursele, starea facturii si disponibilul (50045) le-a verificat pipeline-ul (GenerateFromSourcesBehavior); aici: linia e de mijloc fix.
         var tx = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
-        if (tx.DocumentType != FixedAssetDocumentTypes.AssetIntake || tx.Behavior != IntakeOperations.FromSupplierInvoiceBehavior)
+        var sourceType = request.SourceDocumentType ?? FixedAssetBehaviors.SupplierInvoice;
+        if (tx.DocumentType != FixedAssetDocumentTypes.AssetIntake || IntakeOperations.PurchaseSourceOf(tx.Behavior) != sourceType)
         {
-            throw IntakeRules.Invalid(IntakeErrorCodes.TransactionNotSupported, $"Tranzacția {tx.Code} nu este o intrare din factura de furnizor.");
+            throw IntakeRules.Invalid(IntakeErrorCodes.TransactionNotSupported, sourceType == FixedAssetBehaviors.GoodsReceipt
+                ? $"Tranzacția {tx.Code} nu este o intrare din NIR."
+                : $"Tranzacția {tx.Code} nu este o intrare din factura de furnizor.");
         }
 
-        var purchaseLines = (await purchases.ListAsync(context.CompanyId, [.. request.Lines.Select(l => l.InvoiceLineId)], cancellationToken).ConfigureAwait(false))
+        var receipt = sourceType == FixedAssetBehaviors.GoodsReceipt;
+        var lineIds = request.Lines.Select(l => l.InvoiceLineId).ToList();
+        var purchaseLines = (receipt
+                ? await purchases.ListReceiptLinesAsync(context.CompanyId, lineIds, cancellationToken).ConfigureAwait(false)
+                : await purchases.ListAsync(context.CompanyId, lineIds, cancellationToken).ConfigureAwait(false))
             .ToDictionary(l => l.LineId);
         var mode = await IntakeRules.ModeAsync(config, context.CompanyId, tx, cancellationToken).ConfigureAwait(false);
         var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
@@ -142,8 +168,9 @@ internal sealed class GenerateAssetIntakesFromInvoicesHandler(IAssetIntakeStore 
             {
                 if (!purchaseLines.TryGetValue(pick.InvoiceLineId, out var line) || line.InvoiceId != pick.InvoiceId || line.NonStockAssetKind != 1)
                 {
-                    throw IntakeRules.Invalid(IntakeErrorCodes.IntakeInvalid,
-                        "Linia aleasă nu este o linie de mijloc fix a unei facturi validate (coada „Imobilizări de preluat”).");
+                    throw IntakeRules.Invalid(IntakeErrorCodes.IntakeInvalid, receipt
+                        ? "Linia aleasă nu este o linie de mijloc fix a unui NIR validat (coada „Imobilizări de preluat”)."
+                        : "Linia aleasă nu este o linie de mijloc fix a unei facturi validate (coada „Imobilizări de preluat”).");
                 }
 
                 first ??= line;
@@ -159,9 +186,10 @@ internal sealed class GenerateAssetIntakesFromInvoicesHandler(IAssetIntakeStore 
                     throw IntakeRules.Invalid(IntakeErrorCodes.IntakeInvalid, $"Linia {line.LineNumber} a facturii {line.Number}: dați câte o serie pe fiecare bucată ({pieces}).");
                 }
 
-                // Valoarea bucatilor luate acum: partea lor din linie; bucatile se desfac apoi cu diferenta de rotunjire pe prima.
-                var net = Round(line.NetAmountRon * pieces / line.QtyBase);
-                var vat = Round((line.ValueRon - line.NetAmountRon) * pieces / line.QtyBase);
+                // Valoarea bucatilor luate acum: partea lor din linie; bucatile se desfac apoi cu diferenta de rotunjire pe prima. Pe NIR (M2.4b) toata valoarea
+                // (netul plus diferentele de pret ale facturilor) e valoare de intrare: TVA-ul NIR-ului e deductibil.
+                var net = Round((receipt ? line.ValueRon : line.NetAmountRon) * pieces / line.QtyBase);
+                var vat = receipt ? 0m : Round((line.ValueRon - line.NetAmountRon) * pieces / line.QtyBase);
                 var values = RegisterRules.SplitValue(net, pieces, Round);
                 var vats = RegisterRules.SplitValue(vat, pieces, Round);
                 for (var piece = 0; piece < pieces; piece++)
@@ -170,7 +198,7 @@ internal sealed class GenerateAssetIntakesFromInvoicesHandler(IAssetIntakeStore 
                         values[piece], 1, vats[piece], 0m, line.ItemId, line.ItemVariantId, pick.LocationId, pick.ResponsibleEmployeeId,
                         pick.CostCenterId ?? line.CostCenterId, pick.DepartmentId, pick.SerialNumbers?[piece], pick.ManufactureYear, pick.WarrantyUntil, null,
                         line.PartnerId, pick.Notes, pick.Books));
-                    sources.Add(new IntakeLineSource(FixedAssetBehaviors.SupplierInvoice, line.InvoiceId, line.LineId));
+                    sources.Add(new IntakeLineSource(line.DocumentType, line.InvoiceId, line.LineId));
                 }
             }
 

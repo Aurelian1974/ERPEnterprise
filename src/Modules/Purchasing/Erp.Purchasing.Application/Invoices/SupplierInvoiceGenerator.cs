@@ -56,11 +56,14 @@ public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, Suppli
             var fromReceipt = r.SourceDocumentType == PurchaseDocumentTypes.GoodsReceipt && !r.AlreadyInvoicedAtReceipt;
             var given = overrides is not null && i < overrides.Count ? overrides[i] : null;
             var qtyBase = given?.QtyBase ?? r.PickQtyBase;
+            // Mijlocul fix recepționat înaintea facturii (02.15 M2.4b): linia facturii rămâne de imobilizare și ține minte netul NIR-ului facturat (închiderea lui 408).
+            var asset = r.SourceDocumentType == PurchaseDocumentTypes.GoodsReceipt && r.NonStockAssetKind == 1 ? (byte)1 : (byte)0;
+            var receiptNet = asset == 1 ? decimal.Round(r.ReceiptNetPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), 2, MidpointRounding.AwayFromZero) : 0m;
             return new InvoiceLineDraft(service ? InvoiceLineKind.Service : InvoiceLineKind.Goods, r.ItemVariantId, r.UomId, r.UomFactor, qtyBase / r.UomFactor,
                 given is null ? r.UnitPrice : given.NetPricePerBase * r.UomFactor, given is null ? r.DiscountPct : 0m, r.VatRateId, percent, type,
                 type == "A-NOD" ? 0m : 100m,
                 fromReceipt ? decimal.Round(r.ReceiptVatPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), 2, MidpointRounding.AwayFromZero) : 0m, r.CostCenterId,
-                r.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null);
+                r.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null, NonStockAssetKind: asset, ReceiptNetAmountRon: receiptNet);
         }).ToList();
         drafts.AddRange(manualLines ?? []);
 

@@ -268,6 +268,8 @@ Implicit (`ReceiveServicesOnReceipt = 0`) liniile de servicii ale comenzii nu ap
 
 Cu setarea 1, o copie a tranzacției `NIR-CF` cu filtrul `SERVICE_LINES_ONLY` produce o **confirmare de prestare**: un NIR cu linii de servicii, fără mișcare de stoc și fără rânduri de urmărire, contat ca cheltuială pe `408` (4.7), pe centrul de cost al liniei. E util pentru serviciile recurente facturate cu întârziere (mentenanță, pază), ca cheltuiala să intre în luna prestării.
 
+**Precizări M2.4b (02.15, 09.12.2026): mijlocul fix recepționat înaintea facturii.** Pe NIR-ul manual, linia unui articol nestocabil poate fi marcată mijloc fix (`purch.GoodsReceiptLine.NonStockAssetKind` = 1, migrarea `2026.12.191`); fără marcaj, articolul nestocabil rămâne refuzat pe NIR-ul manual. Dacă NIR-ul e în lei și marcajul nu e dat, se propune din profilul de imobilizare al articolului și pragul Mijloacelor fixe (`IAssetLineKindProposer`). Linia marcată se contează „`231.PRL` = `408`” (componenta `AssetPending`, modelele `ReceptieNIRValidata` / `ReceptieNIRStornata`) în locul cheltuielii, intră în coada „Imobilizări de preluat” (`MFI-NIR`, grupul `ASSET_IN`) prin `IAssetPurchaseLineReader.ListReceiptLinesAsync` și blochează stornarea NIR-ului după preluare (regula 6 a Nucleului, `50046`). NIR-urile generate din comandă își păstrează liniile nestocabile ca servicii (4.9).
+
 ### 4.10 Stornarea NIR-ului
 
 Folosită pentru o greșeală de operare (gestiune greșită, cantitate tastată greșit), nu pentru o relație comercială (decizia 13).

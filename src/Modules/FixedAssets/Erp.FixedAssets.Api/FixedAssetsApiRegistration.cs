@@ -90,6 +90,12 @@ public static class FixedAssetsApiRegistration
             .WithName("GenerateAssetIntakesFromInvoices").Saves<GeneratedIntakes>();
         fa.MapPost("/pending-intakes/release", (ReleasePendingAssetLine body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("ReleasePendingAssetLine").Saves<bool>();
+
+        // Profilul de imobilizare al articolului (M2.4b): grupa si clasa propuse liniilor de achizitie ale articolului (propunerea NonStockAssetKind, generarea automata).
+        fa.MapGet("/item-asset-profiles", (int? itemId, ISender sender, CancellationToken ct) => sender.Send(new GetItemAssetProfiles(itemId), ct))
+            .WithName("GetItemAssetProfiles").Produces<IReadOnlyList<ItemAssetProfileDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPut("/item-asset-profiles/{itemId:int}", (int itemId, SaveItemAssetProfile body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { ItemId = itemId }, ct)).WithName("SaveItemAssetProfile").Saves<bool>();
     }
 
     // PIF-urile (M2 3.7; ecranul m2-06). Generarea din intrari trece prin asistentul Nucleului (tranzactia PIF-MFI si liniile alese).

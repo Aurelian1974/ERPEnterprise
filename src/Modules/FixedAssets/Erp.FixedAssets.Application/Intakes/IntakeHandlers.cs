@@ -24,6 +24,12 @@ public static class IntakeOperations
 
     public const string FromSupplierInvoiceBehavior = "Intake.FromSupplierInvoice";
 
+    /// <summary>Intrarea din NIR (MFI-NIR, M2.4b): contrapartida tot 231.PRL, pusă de NIR („231.PRL = 408”).</summary>
+    public const string FromReceiptBehavior = "Intake.FromReceipt";
+
+    /// <summary>Ajustarea de preț NIR → factură (MFI-ADJ, M2.4b): diferența de pe 231.PRL trece pe fișă.</summary>
+    public const string PriceAdjustmentBehavior = "Intake.PriceAdjustment";
+
     private static readonly Dictionary<string, string> Manual = new(StringComparer.Ordinal)
     {
         ["Intake.OwnProduction"] = OwnProduction,
@@ -36,7 +42,15 @@ public static class IntakeOperations
     public static bool IsManual(string behavior) => Manual.ContainsKey(behavior);
 
     public static string? OperationOf(string behavior) =>
-        behavior == FromSupplierInvoiceBehavior ? SupplierInvoice : Manual.GetValueOrDefault(behavior);
+        behavior is FromSupplierInvoiceBehavior or FromReceiptBehavior or PriceAdjustmentBehavior ? SupplierInvoice : Manual.GetValueOrDefault(behavior);
+
+    /// <summary>Tipul documentului sursă al intrării din achiziții: factura (MFI-FF) sau NIR-ul (MFI-NIR); null pentru celelalte comportamente.</summary>
+    public static string? PurchaseSourceOf(string behavior) => behavior switch
+    {
+        FromSupplierInvoiceBehavior => Behaviors.FixedAssetBehaviors.SupplierInvoice,
+        FromReceiptBehavior => Behaviors.FixedAssetBehaviors.GoodsReceipt,
+        _ => null,
+    };
 
     public const string FinanceLeaseBehavior = "Intake.FinanceLease";
 }
@@ -98,11 +112,15 @@ internal static class IntakeRules
 
     public static bool IsDepreciable(AssetNature nature) => nature is AssetNature.Tangible or AssetNature.Intangible;
 
-    /// <summary>Modul de obtinere activ al comportamentului tranzactiei (nomenclatorul M1 3.11).</summary>
+    /// <summary>
+    /// Modul de obtinere activ al comportamentului tranzactiei (nomenclatorul M1 3.11). Intrarea din NIR (MFI-NIR) e tot o achizitie: are modul intrarii din factura
+    /// (ACHIZ), fiindca un mod are un singur comportament.
+    /// </summary>
     public static async Task<int> ModeAsync(IFixedAssetConfigurationStore config, int companyId, TransactionTypeDto tx, CancellationToken ct)
     {
+        var behavior = tx.Behavior == IntakeOperations.FromReceiptBehavior ? IntakeOperations.FromSupplierInvoiceBehavior : tx.Behavior;
         var nomenclatures = await config.ListNomenclaturesAsync(companyId, ct).ConfigureAwait(false);
-        var mode = nomenclatures.Items.FirstOrDefault(i => i.Kind == NomenclatureKinds.Mode && i.IsActive && i.IntakeBehavior == tx.Behavior)
+        var mode = nomenclatures.Items.FirstOrDefault(i => i.Kind == NomenclatureKinds.Mode && i.IsActive && i.IntakeBehavior == behavior)
             ?? throw Invalid(IntakeErrorCodes.IntakeInvalid, $"Nu există un mod de obținere activ pentru tranzacția {tx.Code}.");
         return mode.Id!.Value;
     }
@@ -259,6 +277,7 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
     public async Task<SavedIntake> Handle(ReverseAssetIntake request, CancellationToken cancellationToken)
     {
         var intake = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw IntakeRules.NotFound();
+        PriceAdjustments.EnsureNotAdjustment(intake);
         var date = request.ReversalDate ?? BusinessDay.Today(time);
         await EnsureOpenAsync(date, cancellationToken).ConfigureAwait(false);
         var reason = request.Reason.Trim();
@@ -288,6 +307,7 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
     public async Task<SavedIntake> Handle(CancelAssetIntake request, CancellationToken cancellationToken)
     {
         var intake = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw IntakeRules.NotFound();
+        PriceAdjustments.EnsureNotAdjustment(intake);
         var saved = await store.CancelAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
         if (IntakeRules.IsSourced(intake))
         {

@@ -89,7 +89,7 @@ public sealed class ReceiptDiscrepancyService(IGoodsReceiptStore store, GoodsRec
             var rows = GoodsReceiptRules.TrimTracking([.. tracking[l.Id]], l.CountedQty - refused,
                 t => minPct > 0m && GoodsReceiptRules.RemainingShelfLifePct(h.ReceiptDate, t.ProductionDate, t.ExpiryDate) is { } pct && pct < minPct);
             return new ReceiptLineDraft(l.Id, l.ItemVariantId, l.UomId, l.UomFactor, l.DocQty, l.ExpectedQty, l.CountedQty, refused, l.UnitPrice, l.DiscountPct, l.VatRateId,
-                l.VatPercent, l.CostCenterId, l.ProjectId, l.CloseSourceRemainder, l.OverToleranceReason, l.Notes, rows);
+                l.VatPercent, l.CostCenterId, l.ProjectId, l.CloseSourceRemainder, l.OverToleranceReason, l.Notes, rows, l.NonStockAssetKind);
         }).ToList();
         var header = new ReceiptHeaderDraft(h.Id, h.TransactionTypeId, h.PartnerId, h.DepotId, h.WarehouseId, h.ReceiptDate, h.CurrencyCode, h.SupplierDocKind, h.SupplierDocNo,
             h.SupplierDocDate, h.Notes, h.RowVersion);

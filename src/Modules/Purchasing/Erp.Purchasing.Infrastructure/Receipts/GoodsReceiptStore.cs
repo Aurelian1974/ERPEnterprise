@@ -39,7 +39,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
             [.. lines.Select(l => new GoodsReceiptLineDto(l.Id, l.LineNumber, l.ItemVariantId, l.VariantCode, l.VariantName, l.UomId, l.UomCode, l.UomFactor, l.DocQty, l.ExpectedQty,
                 l.CountedQty, l.AcceptedQty, l.RefusedQty, l.AcceptedQtyBase, l.UnitPrice, l.DiscountPct, l.VatRateId, l.VatPercent, l.NetAmount, l.NetAmountRon, l.VatAmountRon,
                 l.UnitCostRon, l.CostCenterId, l.ProjectId, l.CloseSourceRemainder, l.OverToleranceReason, l.Notes, l.InvoicedBase, l.PreviousCountedQty, l.IsReversed,
-                l.IsStockable))],
+                l.IsStockable, l.NonStockAssetKind))],
             [.. tracking.Select(t => new ReceiptTrackingDto(t.Id, t.LineId, t.Seq, t.Qty, t.QtyBase, t.LotCode, Date(t.ProductionDate), Date(t.ExpiryDate), t.SerialNo, t.Gs1Raw, t.LotId,
                 t.SerialId, t.StockMovementId))],
             [.. sources.Select(s => new ReceiptSourceDto(s.LineId, s.SourceDocumentType, s.SourceDocumentId, s.SourceLineId, s.SourceNumber))],
@@ -150,7 +150,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
     private sealed record LineRow(long Id, short LineNumber, int ItemVariantId, string VariantCode, string VariantName, int UomId, string UomCode, decimal UomFactor, decimal? DocQty,
         decimal? ExpectedQty, decimal CountedQty, decimal AcceptedQty, decimal RefusedQty, decimal AcceptedQtyBase, decimal UnitPrice, decimal DiscountPct, int VatRateId,
         decimal VatPercent, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, decimal UnitCostRon, int? CostCenterId, int? ProjectId, bool CloseSourceRemainder,
-        string? OverToleranceReason, string? Notes, decimal? PreviousCountedQty, bool IsReversed, decimal InvoicedBase, bool IsStockable);
+        string? OverToleranceReason, string? Notes, decimal? PreviousCountedQty, bool IsReversed, decimal InvoicedBase, bool IsStockable, byte NonStockAssetKind);
 
     private sealed record TrackingRow(long Id, long LineId, short Seq, decimal Qty, decimal QtyBase, string? LotCode, DateTime? ProductionDate, DateTime? ExpiryDate, string? SerialNo,
         string? Gs1Raw, int? LotId, int? SerialId, long? StockMovementId);

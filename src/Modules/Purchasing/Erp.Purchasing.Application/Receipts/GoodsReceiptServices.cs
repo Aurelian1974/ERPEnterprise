@@ -52,7 +52,7 @@ internal static class ReceiptWarehouses
 /// <summary>O linie rezolvată a NIR-ului, înainte de calculul valorilor: tot ce vine din sursă, din comandă sau din utilizator.</summary>
 public sealed record ReceiptLineDraft(long? Id, int ItemVariantId, int UomId, decimal UomFactor, decimal? DocQty, decimal? ExpectedQty, decimal CountedQty, decimal RefusedQty,
     decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, int? CostCenterId, int? ProjectId, bool CloseSourceRemainder, string? OverToleranceReason, string? Notes,
-    IReadOnlyList<ReceiptTrackingInput> Tracking);
+    IReadOnlyList<ReceiptTrackingInput> Tracking, byte NonStockAssetKind = 0);
 
 /// <summary>Antetul NIR-ului de calculat (fără valori): sursa lui (Id și tranzacție) și datele documentului furnizorului.</summary>
 public sealed record ReceiptHeaderDraft(long? Id, int? TransactionTypeId, int PartnerId, int? DepotId, int WarehouseId, DateOnly ReceiptDate, string CurrencyCode,
@@ -105,7 +105,7 @@ public sealed class GoodsReceiptBuilder(IPrecisionService precision, IExchangeRa
                     t.SerialNo, t.Gs1Raw)).ToList();
             saved.Add(new ReceiptLineSave(line.Id, number, line.ItemVariantId, line.UomId, line.UomFactor, line.DocQty, line.ExpectedQty, line.CountedQty, accepted, line.RefusedQty,
                 line.UnitPrice, line.DiscountPct, line.VatRateId, lineNet, lineNetRon, lineVat, unitCost, line.CostCenterId, line.ProjectId, line.CloseSourceRemainder,
-                line.OverToleranceReason, line.Notes, tracking));
+                line.OverToleranceReason, line.Notes, tracking, line.NonStockAssetKind));
             net += lineNet;
             netRon += lineNetRon;
             vatRon += lineVat;

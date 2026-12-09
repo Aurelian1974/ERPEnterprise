@@ -51,18 +51,18 @@ BEGIN
         ExpectedQty decimal(19,6) NULL, CountedQty decimal(19,6) NULL, AcceptedQty decimal(19,6) NULL, RefusedQty decimal(19,6) NULL, UnitPrice decimal(19,6) NULL,
         DiscountPct decimal(9,4) NOT NULL, VatRateId int NULL, NetAmount decimal(19,4) NULL, NetAmountRon decimal(19,4) NULL, VatAmountRon decimal(19,4) NULL,
         UnitCostRon decimal(19,6) NULL, CostCenterId int NULL, ProjectId int NULL, CloseSourceRemainder bit NOT NULL, OverToleranceReason nvarchar(500) NULL,
-        Notes nvarchar(500) NULL, Tracking nvarchar(max) NULL);
+        Notes nvarchar(500) NULL, Tracking nvarchar(max) NULL, NonStockAssetKind tinyint NOT NULL);
     INSERT INTO #Lines
     SELECT Id, LineNumber, ItemVariantId, UomId, UomFactor, DocQty, ExpectedQty, CountedQty, AcceptedQty, RefusedQty, UnitPrice, ISNULL(DiscountPct, 0), VatRateId, NetAmount,
            NetAmountRon, VatAmountRon, UnitCostRon, CostCenterId, ProjectId, ISNULL(CloseSourceRemainder, 0), NULLIF(LTRIM(RTRIM(OverToleranceReason)), N''),
-           NULLIF(LTRIM(RTRIM(Notes)), N''), Tracking
+           NULLIF(LTRIM(RTRIM(Notes)), N''), Tracking, ISNULL(NonStockAssetKind, 0)
     FROM OPENJSON(ISNULL(@Lines, N'[]')) WITH (
         Id bigint '$.Id', LineNumber smallint '$.LineNumber', ItemVariantId int '$.ItemVariantId', UomId int '$.UomId', UomFactor decimal(19,6) '$.UomFactor',
         DocQty decimal(19,6) '$.DocQty', ExpectedQty decimal(19,6) '$.ExpectedQty', CountedQty decimal(19,6) '$.CountedQty', AcceptedQty decimal(19,6) '$.AcceptedQty',
         RefusedQty decimal(19,6) '$.RefusedQty', UnitPrice decimal(19,6) '$.UnitPrice', DiscountPct decimal(9,4) '$.DiscountPct', VatRateId int '$.VatRateId',
         NetAmount decimal(19,4) '$.NetAmount', NetAmountRon decimal(19,4) '$.NetAmountRon', VatAmountRon decimal(19,4) '$.VatAmountRon', UnitCostRon decimal(19,6) '$.UnitCostRon',
         CostCenterId int '$.CostCenterId', ProjectId int '$.ProjectId', CloseSourceRemainder bit '$.CloseSourceRemainder', OverToleranceReason nvarchar(500) '$.OverToleranceReason',
-        Notes nvarchar(500) '$.Notes', Tracking nvarchar(max) '$.Tracking' AS JSON);
+        Notes nvarchar(500) '$.Notes', Tracking nvarchar(max) '$.Tracking' AS JSON, NonStockAssetKind tinyint '$.NonStockAssetKind');
 
     IF NOT EXISTS (SELECT 1 FROM #Lines)
         THROW 53016, N'NIR-ul trebuie să aibă cel puțin o linie.', 1;
@@ -73,6 +73,10 @@ BEGIN
         THROW 53016, N'O linie are cantități (numărată = acceptată + refuzată), preț, reducere, cotă de TVA sau valori nevalide.', 1;
     IF EXISTS (SELECT 1 FROM #Lines AS l WHERE NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v WHERE v.Id = l.ItemVariantId AND v.IsActive = 1))
         THROW 53015, N'O linie are o variantă de articol inexistentă sau inactivă.', 1;
+    -- Linia de imobilizare (02.15 M2.4b): doar mijloc fix (1), pe un articol nestocabil (bunul nu intra in stoc, ci pe 231.PRL).
+    IF EXISTS (SELECT 1 FROM #Lines AS l JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId JOIN core.Item AS it ON it.Id = v.ItemId
+               WHERE l.NonStockAssetKind NOT IN (0, 1) OR (l.NonStockAssetKind = 1 AND it.IsStockable = 1))
+        THROW 53016, N'Doar o linie cu un articol nestocabil poate fi mijloc fix recepționat.', 1;
     IF EXISTS (SELECT 1 FROM #Lines AS l
                WHERE NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v JOIN core.v_ItemUom AS iu ON iu.ItemId = v.ItemId WHERE v.Id = l.ItemVariantId AND iu.UomId = l.UomId))
         THROW 53005, N'O linie are o unitate de măsură care nu face parte din setul articolului.', 1;
@@ -144,15 +148,15 @@ BEGIN
         SET LineNumber = l.LineNumber, UomFactor = l.UomFactor, DocQty = l.DocQty, ExpectedQty = l.ExpectedQty, CountedQty = l.CountedQty, AcceptedQty = l.AcceptedQty,
             RefusedQty = l.RefusedQty, UnitPrice = l.UnitPrice, DiscountPct = l.DiscountPct, VatRateId = l.VatRateId, NetAmount = l.NetAmount, NetAmountRon = l.NetAmountRon,
             VatAmountRon = l.VatAmountRon, UnitCostRon = l.UnitCostRon, CostCenterId = l.CostCenterId, ProjectId = l.ProjectId, CloseSourceRemainder = l.CloseSourceRemainder,
-            OverToleranceReason = l.OverToleranceReason, Notes = l.Notes
+            OverToleranceReason = l.OverToleranceReason, Notes = l.Notes, NonStockAssetKind = l.NonStockAssetKind
         FROM purch.GoodsReceiptLine AS g JOIN #Lines AS l ON l.Id = g.Id
         WHERE g.ReceiptId = @Id;
     END;
 
     INSERT INTO purch.GoodsReceiptLine (ReceiptId, LineNumber, ItemVariantId, UomId, UomFactor, DocQty, ExpectedQty, CountedQty, AcceptedQty, RefusedQty, UnitPrice, DiscountPct,
-        VatRateId, NetAmount, NetAmountRon, VatAmountRon, UnitCostRon, CostCenterId, ProjectId, CloseSourceRemainder, OverToleranceReason, Notes)
+        VatRateId, NetAmount, NetAmountRon, VatAmountRon, UnitCostRon, CostCenterId, ProjectId, CloseSourceRemainder, OverToleranceReason, Notes, NonStockAssetKind)
     SELECT @Id, LineNumber, ItemVariantId, UomId, UomFactor, DocQty, ExpectedQty, CountedQty, AcceptedQty, RefusedQty, UnitPrice, DiscountPct, VatRateId, NetAmount, NetAmountRon,
-           VatAmountRon, UnitCostRon, CostCenterId, ProjectId, CloseSourceRemainder, OverToleranceReason, Notes
+           VatAmountRon, UnitCostRon, CostCenterId, ProjectId, CloseSourceRemainder, OverToleranceReason, Notes, NonStockAssetKind
     FROM #Lines WHERE Id IS NULL;
 
     -- Randurile de urmarire: cele din cerere, iar liniile cu cantitate acceptata si fara randuri primesc unul fara lot.

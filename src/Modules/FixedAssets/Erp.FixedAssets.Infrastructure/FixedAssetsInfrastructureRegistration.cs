@@ -28,6 +28,12 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Register.IInventoryNumberStore, Register.InventoryNumberStore>();
         services.AddScoped<Application.Intakes.IAssetIntakeStore, Intakes.AssetIntakeStore>();
         services.AddScoped<Application.Intakes.IntakeLineBuilder>();
+        // Ajustarea de pret NIR -> factura, generarea automata si profilul de imobilizare al articolului (M2.4b).
+        services.AddScoped<Application.Intakes.IAssetPriceAdjustmentStore, Intakes.PriceAdjustmentStore>();
+        services.AddScoped<Application.Intakes.AssetPriceAdjustment>();
+        services.AddScoped<Application.Intakes.AutoIntakeGeneration>();
+        services.AddScoped<Application.Configuration.IItemAssetProfileStore, ItemAssetProfileStore>();
+        services.AddScoped<Erp.Purchasing.Contracts.IAssetLineKindProposer, AssetLineKindProposer>();
         services.AddScoped<Application.Commissioning.IAssetCommissioningStore, Commissioning.AssetCommissioningStore>();
         services.AddScoped<Application.Commissioning.CommissioningWorkflow>();
         services.AddScoped<ILinkableDocumentSource, Commissioning.AssetIntakeLinkSource>();
@@ -80,5 +86,6 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65116] = (ErpErrorKind.Validation, "FA_INTAKE_INVALID"),
         [65117] = (ErpErrorKind.Validation, "FA_COMMISSIONING_INVALID"),
         [65118] = (ErpErrorKind.Conflict, "FA_COMMISSIONING_STATUS"),
+        [65119] = (ErpErrorKind.Validation, "FA_ITEM_PROFILE_INVALID"),
     };
 }

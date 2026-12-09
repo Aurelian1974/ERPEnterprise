@@ -46,7 +46,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             [.. lines.Select(l => new SupplierInvoiceLineDto(l.Id, l.LineNumber, (InvoiceLineKind)l.LineKind, l.ItemVariantId, l.VariantCode, l.VariantName, l.ItemId,
                 l.IsStockable, l.UomId, l.UomCode, l.UomFactor, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct, l.NetAmount, l.NetAmountRon, l.VatRateId, l.VatRateCode, l.VatPercent,
                 l.VatOperationType, l.DeductiblePct, l.VatAmount, l.VatAmountRon, l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType, l.SourceDocumentId,
-                l.SourceLineId, l.SourceNumber, l.Notes, l.AdvanceInvoiceId, l.NonStockAssetKind, l.AssetReleaseReason))],
+                l.SourceLineId, l.SourceNumber, l.Notes, l.AdvanceInvoiceId, l.NonStockAssetKind, l.AssetReleaseReason, l.ReceiptNetAmountRon))],
             [.. vat.Select(v => new InvoiceVatDto(v.VatRateId, v.VatRateCode, v.VatPercent, v.VatOperationType, v.BaseAmount, v.VatCalculated, v.VatDocument, v.VatAmount))],
             [.. schedule.Select(s => new InvoiceScheduleDto(s.Seq, DateOnly.FromDateTime(s.DueDate), s.Amount))],
             [.. splits.Select(x => new InvoiceSplitDto(x.LineId, x.CostCenterId, x.ProjectId, x.Pct, x.Amount, x.AmountRon))],
@@ -60,7 +60,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             CompanyId = companyId, Picks = JsonSerializer.Serialize(picks.Select(p => new { p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, Qty = p.Qty ?? 0m })),
         }, ct)).ConfigureAwait(false)).Select(r => new InvoiceSourceLine(r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.PickQtyBase, r.ItemVariantId, r.UomId,
             r.UomFactor, r.UnitPrice, r.DiscountPct, r.VatRateId, r.CostCenterId, r.ProjectId, r.PartnerId, r.CurrencyCode.Trim(), r.ExchangeRate, r.IsStockable, r.SourceNumber,
-            r.ReceiptVatPerBaseRon, r.AlreadyInvoicedAtReceipt == 1, r.VatOperationType, r.DeductiblePct, r.LineKind))];
+            r.ReceiptVatPerBaseRon, r.AlreadyInvoicedAtReceipt == 1, r.VatOperationType, r.DeductiblePct, r.LineKind, r.NonStockAssetKind, r.ReceiptNetPerBaseRon))];
 
     public async Task<InvoicePartnerData?> GetPartnerAsync(int companyId, int partnerId, CancellationToken ct) =>
         await session.Connection.QuerySingleOrDefaultAsync<PartnerRow>(Command("purch.usp_SupplierInvoice_PartnerData", new { CompanyId = companyId, PartnerId = partnerId }, ct))
@@ -87,7 +87,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             {
                 l.LineNumber, LineKind = (byte)l.LineKind, l.ItemVariantId, l.UomId, l.UomFactor, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct, l.NetAmount, l.NetAmountRon,
                 l.VatRateId, l.VatOperationType, l.DeductiblePct, l.VatAmount, l.VatAmountRon, l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType,
-                l.SourceDocumentId, l.SourceLineId, l.Notes, l.AdvanceInvoiceId, l.NonStockAssetKind,
+                l.SourceDocumentId, l.SourceLineId, l.Notes, l.AdvanceInvoiceId, l.NonStockAssetKind, l.ReceiptNetAmountRon,
             })),
             Vat = JsonSerializer.Serialize(s.Vat),
             Schedule = JsonSerializer.Serialize(s.Schedule.Select(x => new { x.Seq, DueDate = x.DueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), x.Amount })),
@@ -199,7 +199,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         string UomCode, decimal UomFactor, decimal Qty, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, decimal NetAmount, decimal NetAmountRon, int VatRateId,
         string VatRateCode, decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon, decimal ReceiptVatAmountRon,
         int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, string? Notes,
-        long? AdvanceInvoiceId, byte NonStockAssetKind, string? AssetReleaseReason);
+        long? AdvanceInvoiceId, byte NonStockAssetKind, string? AssetReleaseReason, decimal ReceiptNetAmountRon);
 
     private sealed record VatRow(int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal? VatDocument,
         decimal VatAmount);
@@ -208,7 +208,8 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
 
     private sealed record SourceRow(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
         decimal UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, decimal ExchangeRate, bool IsStockable,
-        string? SourceNumber, decimal ReceiptVatPerBaseRon, int AlreadyInvoicedAtReceipt, string? VatOperationType, decimal? DeductiblePct, byte? LineKind);
+        string? SourceNumber, decimal ReceiptVatPerBaseRon, int AlreadyInvoicedAtReceipt, string? VatOperationType, decimal? DeductiblePct, byte? LineKind,
+        byte NonStockAssetKind, decimal ReceiptNetPerBaseRon);
 
     private sealed record PartnerRow(int PartnerId, string CountryCode, bool IsEu, bool VatPayer, bool VatOnCollection, bool AnafInactive, bool IsActive, bool IsSupplier,
         bool IsBlocked, short? PaymentTermDays, string? TermsCurrencyCode);
@@ -282,6 +283,16 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
             Value(r), r.CostCenterId, r.ProjectId, r.InvoiceStatus))];
     }
 
+    public async Task<IReadOnlyList<AssetPurchaseLineDto>> ListReceiptLinesAsync(int companyId, IReadOnlyCollection<long>? lineIds, CancellationToken ct)
+    {
+        var rows = await session.Connection.QueryAsync<ReceiptRow>(new CommandDefinition("purch.usp_GoodsReceipt_AssetLines",
+            new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds) }, session.Transaction,
+            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. rows.Select(r => new AssetPurchaseLineDto(r.ReceiptId, r.Number, DateOnly.FromDateTime(r.ReceiptDate), DateOnly.FromDateTime(r.AccountingDate),
+            r.PartnerId, r.PartnerName, r.LineId, r.LineNumber, r.NonStockAssetKind, r.ItemId, r.ItemVariantId, r.VariantCode, r.VariantName, r.QtyBase, r.NetAmountRon,
+            r.ValueRon, r.CostCenterId, r.ProjectId, r.ReceiptStatus, PurchaseDocumentTypes.GoodsReceipt))];
+    }
+
     // Ca SupplierInvoiceRules.CapitalizedValue, in lei: netul plus TVA-ul nedeductibil, fara taxarea inversa.
     private static decimal Value(Row r) => IntraEuVatRules.ReverseChargeTypes.Contains(r.VatOperationType)
         ? r.NetAmountRon
@@ -290,6 +301,10 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
     private sealed record Row(long InvoiceId, string Number, DateTime DocumentDate, DateTime AccountingDate, int PartnerId, string PartnerName, long LineId, short LineNumber,
         byte NonStockAssetKind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase, decimal NetAmountRon, decimal VatAmountRon,
         decimal DeductiblePct, string VatOperationType, int? CostCenterId, int? ProjectId, byte InvoiceStatus);
+
+    private sealed record ReceiptRow(long ReceiptId, string Number, DateTime ReceiptDate, DateTime AccountingDate, int PartnerId, string PartnerName, long LineId,
+        short LineNumber, byte NonStockAssetKind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase, decimal NetAmountRon,
+        decimal ValueRon, int? CostCenterId, int? ProjectId, byte ReceiptStatus);
 }
 
 /// <summary>Nota „Nu e imobilizare” (ImobilizareReincadrata, M2.4): „6xx = 231.PRL”.</summary>

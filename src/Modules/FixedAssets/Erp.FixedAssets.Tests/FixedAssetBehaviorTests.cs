@@ -16,10 +16,10 @@ public sealed class FixedAssetBehaviorTests
     [Trait("Criteriu", "02.15-M1-A1")]
     public void The_catalog_declares_the_44_shipped_transactions_on_43_behaviors()
     {
-        Assert.Equal(43, FixedAssetBehaviors.All.Count);
-        Assert.Equal(43, FixedAssetBehaviors.All.Select(b => b.Behavior).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(44, FixedAssetBehaviors.Shipped.Count);
-        Assert.Equal(44, FixedAssetBehaviors.Shipped.Select(t => t.Code).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(44, FixedAssetBehaviors.All.Count);
+        Assert.Equal(44, FixedAssetBehaviors.All.Select(b => b.Behavior).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(45, FixedAssetBehaviors.Shipped.Count);
+        Assert.Equal(45, FixedAssetBehaviors.Shipped.Select(t => t.Code).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(FixedAssetBehaviors.All.Select(b => b.Behavior).Order(StringComparer.Ordinal),
             FixedAssetBehaviors.Shipped.Select(t => t.Behavior).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
         // Doua inventarieri livrate pe acelasi comportament (anuala si partiala).

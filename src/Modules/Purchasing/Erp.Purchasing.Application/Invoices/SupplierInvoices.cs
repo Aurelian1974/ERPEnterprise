@@ -52,7 +52,7 @@ public sealed record SupplierInvoiceLineDto(long Id, short LineNumber, InvoiceLi
     bool IsStockable, int UomId, string UomCode, decimal UomFactor, decimal Qty, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, decimal NetAmount,
     decimal NetAmountRon, int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon,
     decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, string? Notes,
-    long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0, string? AssetReleaseReason = null);
+    long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0, string? AssetReleaseReason = null, decimal ReceiptNetAmountRon = 0m);
 
 public sealed record InvoiceVatDto(int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal? VatDocument,
     decimal VatAmount);
@@ -79,7 +79,7 @@ public sealed record SupplierInvoiceValidated(long Id, string Number, decimal To
 public sealed record InvoiceLineSave(short LineNumber, InvoiceLineKind LineKind, int ItemVariantId, int UomId, decimal UomFactor, decimal Qty, decimal QtyBase, decimal UnitPrice,
     decimal DiscountPct, decimal NetAmount, decimal NetAmountRon, int VatRateId, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon,
     decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? Notes,
-    long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0);
+    long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0, decimal ReceiptNetAmountRon = 0m);
 
 public sealed record InvoiceVatSave(int VatRateId, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal? VatDocument, decimal VatAmount);
 
@@ -99,7 +99,7 @@ public sealed record InvoiceWritten(long Id, byte[] RowVersion, IReadOnlyDiction
 public sealed record InvoiceSourceLine(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
     decimal UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, decimal ExchangeRate, bool IsStockable,
     string? SourceNumber, decimal ReceiptVatPerBaseRon, bool AlreadyInvoicedAtReceipt, string? VatOperationType = null, decimal? DeductiblePct = null,
-    byte? LineKind = null);
+    byte? LineKind = null, byte NonStockAssetKind = 0, decimal ReceiptNetPerBaseRon = 0m);
 
 /// <summary>Furnizorul facturii: țara și atributele fiscale din Nucleu, blocarea și termenul de plată din condițiile lui în firmă.</summary>
 public sealed record InvoicePartnerData(int PartnerId, string CountryCode, bool IsEu, bool VatPayer, bool VatOnCollection, bool AnafInactive, bool IsActive, bool IsSupplier, bool IsBlocked,

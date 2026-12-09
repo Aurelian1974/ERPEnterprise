@@ -18,7 +18,7 @@ public sealed class AssetThresholdPolicy(IDbSession session) : IAssetThresholdPo
     public async Task<AssetClassificationProposalDto> ProposeAsync(AssetClassificationRequestDto request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var c = await ContextAsync(request.CompanyId, request.DocumentDate, request.AssetGroupId, ct).ConfigureAwait(false);
+        var c = await ContextAsync(request.CompanyId, request.DocumentDate, request.AssetGroupId, ct, request.ItemId).ConfigureAwait(false);
         var nature = c.Nature is { } n ? (AssetNature)n : (AssetNature?)null;
         if (nature == AssetNature.Construction)
         {
@@ -40,9 +40,10 @@ public sealed class AssetThresholdPolicy(IDbSession session) : IAssetThresholdPo
             decision.Reason);
     }
 
-    private Task<ContextRow> ContextAsync(int companyId, DateOnly date, int? assetGroupId, CancellationToken ct) =>
+    // Fara grupa data, grupa (si clasa) vin din profilul de imobilizare al articolului (M2.4b).
+    private Task<ContextRow> ContextAsync(int companyId, DateOnly date, int? assetGroupId, CancellationToken ct, int? itemId = null) =>
         session.Connection.QuerySingleAsync<ContextRow>(new CommandDefinition("fa.usp_AssetThreshold_Context",
-            new { CompanyId = companyId, Date = date.ToDateTime(TimeOnly.MinValue), AssetGroupId = assetGroupId }, session.Transaction,
+            new { CompanyId = companyId, Date = date.ToDateTime(TimeOnly.MinValue), AssetGroupId = assetGroupId, ItemId = itemId }, session.Transaction,
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
     private sealed record ContextRow(decimal? Threshold, byte? BelowThresholdPolicy, int? AssetGroupId, byte? Nature, bool? AllowBelowThreshold,

@@ -193,6 +193,10 @@ internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store,
 
         var reversal = await store.GetAsync(companyId, reversalId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(reversal, number, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
+        if (SupplierInvoiceRules.AssetPriceDifferences(reversal, number, companyId, context.CorrelationId) is { } differences)
+        {
+            await outbox.EnqueueAsync(differences, cancellationToken).ConfigureAwait(false);
+        }
         audit.Describe("Purch.SupplierInvoice", h.Id, new { Reversed = true, ReversalId = reversalId, Number = number, request.Reason });
         return new SupplierInvoiceValidated(reversalId, number, reversal.Header.TotalAmountRon, null, [], reversal.Header.RowVersion);
     }

@@ -14,7 +14,9 @@ BEGIN
            CASE WHEN l.AcceptedQtyBase = 0 THEN CAST(0 AS decimal(19,6)) ELSE CONVERT(decimal(19,6), l.VatAmountRon / l.AcceptedQtyBase) END AS ReceiptVatPerBaseRon,
            CASE WHEN EXISTS (SELECT 1 FROM purch.GoodsReceiptLineSource AS s WHERE s.LineId = l.Id AND s.SourceDocumentType = 'Purchasing.SupplierInvoice') THEN 1 ELSE 0 END
                AS AlreadyInvoicedAtReceipt,
-           CAST(NULL AS varchar(10)) AS VatOperationType, CAST(NULL AS decimal(5,2)) AS DeductiblePct, CAST(NULL AS tinyint) AS LineKind
+           CAST(NULL AS varchar(10)) AS VatOperationType, CAST(NULL AS decimal(5,2)) AS DeductiblePct, CAST(NULL AS tinyint) AS LineKind,
+           l.NonStockAssetKind,
+           CASE WHEN l.AcceptedQtyBase = 0 THEN CAST(0 AS decimal(19,6)) ELSE CONVERT(decimal(19,6), l.NetAmountRon / l.AcceptedQtyBase) END AS ReceiptNetPerBaseRon
     FROM OPENJSON(@Picks) WITH (SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Qty decimal(19,6)) AS p
     JOIN purch.GoodsReceiptLine AS l ON p.SourceDocumentType = 'Purchasing.GoodsReceipt' AND l.Id = p.SourceLineId AND l.ReceiptId = p.SourceDocumentId
     JOIN purch.GoodsReceipt AS r ON r.Id = l.ReceiptId AND r.CompanyId = @CompanyId
@@ -23,7 +25,7 @@ BEGIN
     UNION ALL
     SELECT p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, p.Qty, l.ItemVariantId, l.UomId, CONVERT(decimal(19,6), l.QtyBase / l.Qty),
            COALESCE(l.ConfirmedUnitPrice, l.UnitPrice), l.DiscountPct, l.VatRateId, l.CostCenterId, l.ProjectId, o.PartnerId, o.CurrencyCode, CAST(1 AS decimal(19,8)),
-           it.IsStockable, o.Number, CAST(0 AS decimal(19,6)), 0, NULL, NULL, NULL
+           it.IsStockable, o.Number, CAST(0 AS decimal(19,6)), 0, NULL, NULL, NULL, CAST(0 AS tinyint), CAST(0 AS decimal(19,6))
     FROM OPENJSON(@Picks) WITH (SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Qty decimal(19,6)) AS p
     JOIN purch.PurchaseOrderLine AS l ON p.SourceDocumentType = 'Purchasing.PurchaseOrder' AND l.Id = p.SourceLineId AND l.OrderId = p.SourceDocumentId
     JOIN purch.PurchaseOrder AS o ON o.Id = l.OrderId AND o.CompanyId = @CompanyId
@@ -32,7 +34,7 @@ BEGIN
     UNION ALL
     SELECT p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, p.Qty, l.ItemVariantId, l.UomId, l.UomFactor, l.UnitPrice, l.DiscountPct, l.VatRateId,
            l.CostCenterId, l.ProjectId, i.PartnerId, i.CurrencyCode, i.ExchangeRate, it.IsStockable, i.Number, CAST(0 AS decimal(19,6)), 0,
-           l.VatOperationType, l.DeductiblePct, l.LineKind
+           l.VatOperationType, l.DeductiblePct, l.LineKind, CAST(0 AS tinyint), CAST(0 AS decimal(19,6))
     FROM OPENJSON(@Picks) WITH (SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Qty decimal(19,6)) AS p
     JOIN purch.SupplierInvoiceLine AS l ON p.SourceDocumentType = 'Purchasing.SupplierInvoice' AND l.Id = p.SourceLineId AND l.InvoiceId = p.SourceDocumentId
     JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId AND i.CompanyId = @CompanyId AND i.[Status] = 3 AND i.DocKind IN (1, 2)
@@ -40,7 +42,8 @@ BEGIN
     JOIN core.Item AS it ON it.Id = v.ItemId
     UNION ALL
     SELECT p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, p.Qty, l.ItemVariantId, l.UomId, l.UomFactor, l.UnitPrice, l.DiscountPct, l.VatRateId,
-           l.CostCenterId, l.ProjectId, r.PartnerId, r.CurrencyCode, r.ExchangeRate, it.IsStockable, r.Number, CAST(0 AS decimal(19,6)), 0, NULL, NULL, CAST(1 AS tinyint)
+           l.CostCenterId, l.ProjectId, r.PartnerId, r.CurrencyCode, r.ExchangeRate, it.IsStockable, r.Number, CAST(0 AS decimal(19,6)), 0, NULL, NULL, CAST(1 AS tinyint),
+           CAST(0 AS tinyint), CAST(0 AS decimal(19,6))
     FROM OPENJSON(@Picks) WITH (SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Qty decimal(19,6)) AS p
     JOIN purch.SupplierReturnLine AS l ON p.SourceDocumentType = 'Purchasing.SupplierReturn' AND l.Id = p.SourceLineId AND l.ReturnId = p.SourceDocumentId
     JOIN purch.SupplierReturn AS r ON r.Id = l.ReturnId AND r.CompanyId = @CompanyId AND r.[Status] = 3
