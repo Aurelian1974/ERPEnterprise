@@ -63,7 +63,7 @@ Reguli de business:
 | `AssetGroupId` | `int` | Grupa (M1 §3.5); schimbarea după PIF doar prin reclasificare (M4) |
 | `ClassificationId` | `int NULL` | Clasa din catalogul HG 2139/2004 (frunză); obligatorie pentru corporale amortizabile (`65101`) |
 | `AcquisitionModeId` | `int` | Modul de obținere (M1 §3.10) |
-| `Status` | `tinyint` | 1 În curs de punere în funcțiune · 2 În funcțiune · 3 În conservare · 4 Amortizată complet · 7 Compusă (preluată de altă fișă prin compunere, M4) · 8 Ieșită · 9 Anulată |
+| `Status` | `tinyint` | 0 Ciornă (fișa unei intrări nevalidate, fără număr; precizare M2.1, 09.12.2026) · 1 În curs de punere în funcțiune · 2 În funcțiune · 3 În conservare · 4 Amortizată complet · 7 Compusă (preluată de altă fișă prin compunere, M4) · 8 Ieșită · 9 Anulată |
 | `IntakeDate` | `date` | Data documentului de intrare |
 | `CommissioningDate` | `date NULL` | Data PIF |
 | `DisposalDate` | `date NULL` | Data ieșirii (M5) |
@@ -235,10 +235,10 @@ Exemplu Producție SRL (a doua firmă a grupului, care trece pe ERP mai târziu)
 ```csharp
 public interface IAssetRegisterQueries
 {
-    Task<AssetSummaryDto?> GetAsync(long assetId, CancellationToken ct);
+    Task<AssetSummaryDto?> GetAsync(int companyId, long assetId, CancellationToken ct);   // precizare M2.1: pe firmă
     Task<AssetSummaryDto?> FindByInventoryNumberAsync(int companyId, string inventoryNumber, CancellationToken ct);
     /// Valorile pe regim la o dată (din jurnal), folosite de M5, C3 și D406.
-    Task<IReadOnlyList<AssetBookValueDto>> GetBookValuesAsync(long assetId, DateOnly asOf, CancellationToken ct);
+    Task<IReadOnlyList<AssetBookValueDto>> GetBookValuesAsync(int companyId, long assetId, DateOnly asOf, CancellationToken ct);
 }
 
 public sealed record AssetSummaryDto(long Id, int CompanyId, string? InventoryNumber, string Name, int AssetGroupId,
@@ -286,6 +286,9 @@ Procedurile principale: `fa.usp_AssetIntake_Save`, `fa.usp_AssetIntake_Validate`
 | 65109 | `FA_BOOK_LOCKED` | 409 | Schimbarea profilului sau a duratei după prima amortizare, direct pe fișă (se face prin M4) |
 | 65110 | `FA_COMPONENTS_OPEN` | 409 | Ieșirea sau anularea părintelui cu componente active |
 | 65111 | `FA_PRIOR_DEPRECIATION_INVALID` | 422 | Amortizare anterioară mai mare decât valoarea sau luni anterioare peste durată |
+| 65112 | `FA_INVENTORY_SERIES_MISSING` | 409 | Firma nu are o serie activă de numere de inventar (implicită sau a grupei); precizare M2.1 |
+| 65113 | `FA_PARENT_NOT_NUMBERED` | 409 | Componenta primește numărul părintelui, care nu are încă număr; precizare M2.1 |
+| 65114 | `FA_TRANSACTION_REQUIRED` | 409 | Alocarea sau rezervarea numărului în afara tranzacției documentului; precizare M2.1 |
 
 ## 8. Permisiuni și roluri
 

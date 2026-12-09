@@ -24,6 +24,8 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<IAssetThresholdPolicy, AssetThresholdPolicy>();
         services.AddScoped<IAssetCatalogQueries, AssetCatalogQueries>();
         services.AddScoped<Application.Configuration.IFixedAssetConfigurationStore, FixedAssetConfigurationStore>();
+        services.AddScoped<IAssetRegisterQueries, Register.AssetRegisterQueries>();
+        services.AddScoped<Application.Register.IInventoryNumberStore, Register.InventoryNumberStore>();
         // Conturile grupelor in lantul cheilor C2 (02.15 M1 3.9), citite de contarea Finantelor.
         services.AddScoped<Erp.Finance.Contracts.Accounting.IAssetGroupAccountSource, AssetGroupAccountSource>();
         return services;
@@ -52,5 +54,21 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65015] = (ErpErrorKind.NotFound, "FA_NOT_FOUND"),
         [65016] = (ErpErrorKind.Conflict, CoreErrorCodes.ConcurrencyConflict),
         [65017] = (ErpErrorKind.Conflict, "FA_CODE_DUPLICATE"),
+
+        // M2 Registrul si intrarile (65100–65249, M2 7).
+        [65101] = (ErpErrorKind.Validation, "FA_CLASSIFICATION_REQUIRED"),
+        [65102] = (ErpErrorKind.Validation, "FA_PLACEMENT_REQUIRED"),
+        [65103] = (ErpErrorKind.Validation, "FA_SERIAL_REQUIRED"),
+        [65104] = (ErpErrorKind.Conflict, "FA_INVENTORY_NUMBER_DUPLICATE"),
+        [65105] = (ErpErrorKind.Conflict, "FA_OPENING_BALANCE_MISMATCH"),
+        [65106] = (ErpErrorKind.Conflict, "FA_CONSTRUCTION_OVERSETTLED"),
+        [65107] = (ErpErrorKind.Conflict, "FA_NOT_COMMISSIONED"),
+        [65108] = (ErpErrorKind.Conflict, "FA_COMMISSIONING_LOCKED"),
+        [65109] = (ErpErrorKind.Conflict, "FA_BOOK_LOCKED"),
+        [65110] = (ErpErrorKind.Conflict, "FA_COMPONENTS_OPEN"),
+        [65111] = (ErpErrorKind.Validation, "FA_PRIOR_DEPRECIATION_INVALID"),
+        [65112] = (ErpErrorKind.Conflict, "FA_INVENTORY_SERIES_MISSING"),
+        [65113] = (ErpErrorKind.Conflict, "FA_PARENT_NOT_NUMBERED"),
+        [65114] = (ErpErrorKind.Conflict, "FA_TRANSACTION_REQUIRED"),
     };
 }
