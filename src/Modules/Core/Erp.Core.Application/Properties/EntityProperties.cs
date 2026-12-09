@@ -12,7 +12,7 @@ public interface IEntityPropertyStore
 }
 
 /// <summary>Valorile proprietatilor unei entitati a altui modul, cu aceleasi reguli ca la parteneri si articole (02.01 3.2).</summary>
-internal sealed class EntityPropertyService(IEntityPropertyStore store, ICurrentContext context) : IEntityPropertyService
+public sealed class EntityPropertyService(IEntityPropertyStore store, ICurrentContext context) : IEntityPropertyService
 {
     public Task<EntityPropertiesDto> GetAsync(string entityType, long entityId, CancellationToken ct) =>
         store.GetAsync(Known(entityType), entityId, context.CompanyId, ct);

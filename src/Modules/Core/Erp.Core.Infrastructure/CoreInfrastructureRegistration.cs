@@ -48,6 +48,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<Application.Settings.ISettingsStore, SettingsStore>();
         services.AddScoped<Application.Properties.IPropertyDefinitionStore, PropertyDefinitionStore>();
         services.AddScoped<Application.Properties.IEntityPropertyStore, EntityPropertyStore>();
+        services.AddScoped<IEntityPropertyService, Application.Properties.EntityPropertyService>();
         services.AddScoped<Application.Partners.IImportJobStore, ImportJobStore>();
         services.AddScoped<IImportJobs, ImportJobs>();
         services.AddSingleton<ISpreadsheetFiles, SpreadsheetFiles>();
