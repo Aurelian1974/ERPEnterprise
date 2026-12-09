@@ -23,6 +23,8 @@ public sealed class InitialAdminIntegrationTests(SqlServerFixture sql)
     private static InitialAdminRequest Request(string userName = "administrator") =>
         new(userName, "Administrator ERP", "it@grupulexemplu.ro", "2027.1.0", "SRV-ERP01");
 
+    // Testele in care baza completa e doar pregatire o restaureaza din sablonul proiectului (CreateErpDatabaseAsync); Deploy ramane
+    // unde instalarea insasi e subiectul: rerularea (IA-07) si baza fara seed.
     // Acelasi installId la fiecare rulare din test: a doua rulare reia aceeasi instalare (8.1).
     private readonly Guid installId = Guid.NewGuid();
 
@@ -67,7 +69,7 @@ public sealed class InitialAdminIntegrationTests(SqlServerFixture sql)
     [Trait("Criteriu", "08-IA-04")]
     public async Task Exactly_one_active_administrator_with_admin_role_for_the_whole_installation()
     {
-        await Deploy("ERP_IT_ADMIN", "ITADM");
+        await sql.CreateErpDatabaseAsync("ERP_IT_ADMIN", Ct);
 
         var result = await CreateAdmin("ERP_IT_ADMIN", "ITADM", Request());
 
@@ -97,7 +99,7 @@ public sealed class InitialAdminIntegrationTests(SqlServerFixture sql)
     [Trait("Criteriu", "08-IA-05")]
     public async Task Password_is_not_in_logs_audit_or_logged_sql()
     {
-        await Deploy("ERP_IT_ADMINLOG", "ITADML");
+        await sql.CreateErpDatabaseAsync("ERP_IT_ADMINLOG", Ct);
 
         var result = await CreateAdmin("ERP_IT_ADMINLOG", "ITADML", Request());
         var password = result.TemporaryPassword!;
@@ -135,7 +137,7 @@ public sealed class InitialAdminIntegrationTests(SqlServerFixture sql)
     [Fact]
     public async Task System_user_and_roles_have_exact_codes()
     {
-        await Deploy("ERP_IT_SYSTEM", "ITSYS");
+        await sql.CreateErpDatabaseAsync("ERP_IT_SYSTEM", Ct);
 
         Assert.Equal("system", await Scalar<string>("ERP_IT_SYSTEM", "SELECT UserName FROM core.[User] WHERE Id = 1 AND IsSystem = 1 AND IsActive = 0;"));
         Assert.Equal(4, await Scalar<int>("ERP_IT_SYSTEM",
@@ -159,7 +161,7 @@ public sealed class InitialAdminIntegrationTests(SqlServerFixture sql)
     [Fact]
     public async Task Procedures_throw_their_documented_errors()
     {
-        await Deploy("ERP_IT_THROW", "ITTHR");
+        await sql.CreateErpDatabaseAsync("ERP_IT_THROW", Ct);
         await CreateAdmin("ERP_IT_THROW", "ITTHR", Request());
         const string account = "EXEC ids.usp_UserAccount_CreateInitialAdmin @SubjectId = '{0}', @UserName = N'{1}', @Email = NULL, @PasswordHash = N'h', @SecurityStamp = N's', @ConcurrencyStamp = N'c';";
 
@@ -174,7 +176,7 @@ public sealed class InitialAdminIntegrationTests(SqlServerFixture sql)
     [Fact]
     public async Task Invalid_user_name_is_refused_with_code_11()
     {
-        await Deploy("ERP_IT_ADMINBAD", "ITADB");
+        await sql.CreateErpDatabaseAsync("ERP_IT_ADMINBAD", Ct);
 
         var upper = await Assert.ThrowsAsync<SqlSetupException>(() => CreateAdmin("ERP_IT_ADMINBAD", "ITADB", Request(userName: "Administrator")));
 

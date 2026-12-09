@@ -31,14 +31,8 @@ public sealed class LicenseInstallerIntegrationTests(SqlServerFixture sql) : IDi
 
     private async Task<string> DeployedDatabase(string name, string instance)
     {
-        var op = Operator();
-        await new DatabaseCreator(op).CreateAsync(new DatabaseCreateOptions(name, "IT", Guid.NewGuid(), null, null, 256, 256), Ct);
-        await new BootstrapRunner(op).RunAsync(name, Path.Combine(TestPaths.RepositoryRoot(), "src", "Setup", "Erp.Setup.Sql", "Database", "Bootstrap"), Ct);
-        using var kit = TempKitDatabase.FromRepository();
-        var scripts = KitScripts.Load(kit.Root);
-        var runner = new MigrationRunner(new LoggerConfiguration().CreateLogger());
-        runner.RunMigrations(op.ConnectionString(name), scripts);
-        runner.RunProgrammability(op.ConnectionString(name), scripts);
+        // Baza completa e doar pregatirea testului: se restaureaza din sablonul proiectului (aceiasi pasi ca installer-ul, TST-03).
+        await sql.CreateErpDatabaseAsync(name, Ct);
         return name;
     }
 

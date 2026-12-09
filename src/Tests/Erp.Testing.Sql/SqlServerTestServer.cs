@@ -48,6 +48,27 @@ public class SqlServerTestServer
     /// <summary>Colatia implicita a serverului din container: case sensitive, ca la client (D33).</summary>
     public const string DefaultCollation = "SQL_Latin1_General_CP1_CS_AS";
 
+    /// <summary>
+    /// "1" = imaginea din ERP_TEST_SQL_IMAGE are deja colatia ceruta (pregatita de build/test-sql.ps1 cu docker commit): containerul
+    /// porneste fara MSSQL_COLLATION, deci fara repornirea pentru colatie; colatia se verifica oricum la pornire.
+    /// </summary>
+    public const string BakedVariable = "ERP_TEST_SQL_BAKED";
+
+    /// <summary>Parola sa a imaginii pregatite (fixata la crearea ei; MSSQL_SA_PASSWORD nu mai are efect pe un master existent).</summary>
+    public const string SaPasswordVariable = "ERP_TEST_SQL_SA_PASSWORD";
+
+    /// <summary>
+    /// Volumul Docker cu bazele-sablon, comun containerelor unei rulari si pastrat intre rulari: un container care gaseste acolo sablonul
+    /// scripturilor curente (TemplateKey) il restaureaza in loc sa ruleze din nou cele peste 1.000 de scripturi.
+    /// </summary>
+    public const string TemplateVolumeVariable = "ERP_TEST_SQL_TEMPLATE_VOLUME";
+
+    /// <summary>"1" = procesul acesta scrie sablonul in volum (numai rularea de pregatire din build/test-sql.ps1, ca doua containere sa nu scrie acelasi fisier).</summary>
+    public const string TemplateWriteVariable = "ERP_TEST_SQL_TEMPLATE_WRITE";
+
+    private const string TemplateFolder = "/var/opt/mssql/erp-template";
+    private bool sharedTemplates;
+
     private readonly string? externalServer = Environment.GetEnvironmentVariable(ExternalServerVariable) is { Length: > 0 } server ? server : null;
     private MsSqlContainer? container;
     private readonly ConcurrentDictionary<string, byte> createdDatabases = new(StringComparer.Ordinal);
@@ -71,20 +92,37 @@ public class SqlServerTestServer
         var image = Environment.GetEnvironmentVariable(ImageVariable) is { Length: > 0 } custom ? custom : Image;
         var containerBuilder = new MsSqlBuilder(image).WithEnvironment("MSSQL_AGENT_ENABLED", "true");
         var collation = Environment.GetEnvironmentVariable(CollationVariable) is { Length: > 0 } requested ? requested : DefaultCollation;
-        containerBuilder = containerBuilder.WithEnvironment("MSSQL_COLLATION", collation);
+        var baked = Environment.GetEnvironmentVariable(BakedVariable) == "1";
+        if (!baked)
+        {
+            containerBuilder = containerBuilder.WithEnvironment("MSSQL_COLLATION", collation);
+        }
+
+        if (Environment.GetEnvironmentVariable(SaPasswordVariable) is { Length: > 0 } saPassword)
+        {
+            containerBuilder = containerBuilder.WithPassword(saPassword);
+        }
+
+        if (Environment.GetEnvironmentVariable(TemplateVolumeVariable) is { Length: > 0 } volume)
+        {
+            containerBuilder = containerBuilder.WithVolumeMount(volume, TemplateFolder);
+            sharedTemplates = true;
+        }
+
         container = containerBuilder.Build();
         await container.StartAsync();
         var builder = new SqlConnectionStringBuilder(container.GetConnectionString());
         Server = builder.DataSource;
         SaPassword = builder.Password;
-        await WaitForCollationRestartAsync(builder, collation);
+        // Imaginea pregatita nu se mai reporneste: ajunge o verificare a colatiei, fara cele 10 secunde de stabilitate.
+        await WaitForCollationRestartAsync(builder, collation, baked ? TimeSpan.Zero : TimeSpan.FromSeconds(10));
     }
 
     /// <summary>
     /// Cu MSSQL_COLLATION, serverul raspunde o data, apoi se reporneste pentru schimbarea colatiei; testele pornite in acel interval pierd sesiunea
     /// („session is in the kill state”, CI 05.12.2026). Gata = colatia ceruta, cu aceeasi ora de pornire a serverului la verificari timp de 10 secunde.
     /// </summary>
-    private static async Task WaitForCollationRestartAsync(SqlConnectionStringBuilder builder, string collation)
+    private static async Task WaitForCollationRestartAsync(SqlConnectionStringBuilder builder, string collation, TimeSpan stableFor)
     {
         var probe = new SqlConnectionStringBuilder(builder.ConnectionString) { InitialCatalog = "master", Pooling = false, ConnectTimeout = 5 };
         var deadline = DateTime.UtcNow.AddMinutes(4);
@@ -106,7 +144,7 @@ public class SqlServerTestServer
                 }
                 else if (stable is { } s && s.Started == started)
                 {
-                    if (DateTime.UtcNow - s.Since >= TimeSpan.FromSeconds(10))
+                    if (DateTime.UtcNow - s.Since >= stableFor)
                     {
                         SqlConnection.ClearAllPools();
                         return;
@@ -309,11 +347,26 @@ public class SqlServerTestServer
                 return ready;
             }
 
+            // Sablonul scripturilor curente, construit deja de alt container (volumul comun): se restaureaza direct.
+            var shared = sharedTemplates ? $"{TemplateFolder}/{TemplateKey()}.bak" : null;
+            if (shared is not null && await SharedTemplateAsync(shared) is { } cached)
+            {
+                template = cached;
+                return cached;
+            }
+
             var name = "ERP_IT_TPL_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
             await BuildErpDatabaseAsync(name, ct);
             var backupFolder = await ScalarAsync("SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(260));");
             var separator = backupFolder.Contains('/', StringComparison.Ordinal) ? '/' : '\\';
             var backup = backupFolder.TrimEnd('/', '\\') + separator + name + ".bak";
+            if (shared is not null && Environment.GetEnvironmentVariable(TemplateWriteVariable) == "1")
+            {
+                // Sabloanele scripturilor vechi nu se mai folosesc: volumul pastreaza numai sablonul curent.
+                await ExecuteAsync($"EXEC master.dbo.xp_delete_file 0, N'{TemplateFolder}/', N'bak', N'2999-01-01', 0;");
+                backup = shared;
+            }
+
             var dataFile = await ScalarAsync($"SELECT name FROM sys.master_files WHERE database_id = DB_ID(N'{name}') AND type = 0;");
             var logFile = await ScalarAsync($"SELECT name FROM sys.master_files WHERE database_id = DB_ID(N'{name}') AND type = 1;");
             await ExecuteAsync($"BACKUP DATABASE [{name}] TO DISK = N'{backup}' WITH COPY_ONLY, INIT, FORMAT;");
@@ -324,6 +377,73 @@ public class SqlServerTestServer
         finally
         {
             templateLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Cheia sablonului: scripturile bazei (bootstrap, migratii, obiecte programabile, seed) si versiunea codului care le ruleaza.
+    /// Orice schimbare a lor da alta cheie, deci alt sablon.
+    /// </summary>
+    private static string TemplateKey()
+    {
+        using var kit = TempKitDatabase.FromRepository();
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        hash.AppendData(typeof(MigrationRunner).Assembly.ManifestModule.ModuleVersionId.ToByteArray());
+        hash.AppendData(typeof(SqlServerTestServer).Assembly.ManifestModule.ModuleVersionId.ToByteArray());
+        foreach (var root in new[] { TestPaths.BootstrapDirectory(), kit.Root })
+        {
+            foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+            {
+                hash.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetRelativePath(root, file).Replace('\\', '/')));
+                hash.AppendData(File.ReadAllBytes(file));
+            }
+        }
+
+        return Convert.ToHexString(hash.GetHashAndReset())[..32];
+    }
+
+    /// <summary>Sablonul din volumul comun, daca exista si e un backup intreg (o scriere intrerupta lasa un fisier pe care nu ne bazam).</summary>
+    private async Task<(string Backup, string DataFile, string LogFile)?> SharedTemplateAsync(string backup)
+    {
+        try
+        {
+            await using var connection = new SqlConnection(ConnectionString("master"));
+            await connection.OpenAsync();
+            await using (var exists = new SqlCommand("DECLARE @e int; EXEC master.dbo.xp_fileexist @file, @e OUTPUT; SELECT @e;", connection))
+            {
+                exists.Parameters.AddWithValue("@file", backup);
+                if ((int)(await exists.ExecuteScalarAsync())! != 1)
+                {
+                    return null;
+                }
+            }
+
+            await using (var verify = new SqlCommand($"RESTORE VERIFYONLY FROM DISK = N'{backup}';", connection) { CommandTimeout = 120 })
+            {
+                await verify.ExecuteNonQueryAsync();
+            }
+
+            string? dataFile = null, logFile = null;
+            await using var list = new SqlCommand($"RESTORE FILELISTONLY FROM DISK = N'{backup}';", connection);
+            await using var reader = await list.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var (logicalName, type) = (reader.GetString(reader.GetOrdinal("LogicalName")), reader.GetString(reader.GetOrdinal("Type")));
+                if (type == "D")
+                {
+                    dataFile = logicalName;
+                }
+                else if (type == "L")
+                {
+                    logFile = logicalName;
+                }
+            }
+
+            return dataFile is not null && logFile is not null ? (backup, dataFile, logFile) : null;
+        }
+        catch (SqlException)
+        {
+            return null;
         }
     }
 

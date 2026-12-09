@@ -21,15 +21,10 @@ public sealed class HostingIntegrationTests(SqlServerFixture sql)
 
     private async Task<(string ConnectionString, string LastMigration)> Deploy(string database, string instance)
     {
-        var op = Operator();
-        await new DatabaseCreator(op).CreateAsync(new DatabaseCreateOptions(database, "IT", Guid.NewGuid(), null, null, 256, 256), Ct);
-        await new BootstrapRunner(op).RunAsync(database, Path.Combine(TestPaths.RepositoryRoot(), "src", "Setup", "Erp.Setup.Sql", "Database", "Bootstrap"), Ct);
+        // Baza completa e doar pregatirea testului: se restaureaza din sablonul proiectului (aceiasi pasi ca installer-ul, TST-03).
+        await sql.CreateErpDatabaseAsync(database, Ct);
         using var kit = TempKitDatabase.FromRepository();
         var scripts = KitScripts.Load(kit.Root);
-        var runner = new MigrationRunner(op.Log);
-        runner.RunMigrations(op.ConnectionString(database), scripts);
-        runner.RunProgrammability(op.ConnectionString(database), scripts);
-        runner.RunSeed(op.ConnectionString(database), scripts);
 
         // Aplicatia se conecteaza cu identitatea ei, fara db_owner (SP-19), ca in productie.
         return (await sql.CreateAppLoginAsync(database, $"erp_it_{instance.ToLowerInvariant()}", Ct), scripts.LastMigration!);

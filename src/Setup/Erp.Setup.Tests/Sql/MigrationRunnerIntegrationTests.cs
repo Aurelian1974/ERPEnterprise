@@ -66,9 +66,9 @@ public sealed class MigrationRunnerIntegrationTests(SqlServerFixture sql)
     [Fact]
     public async Task User_name_check_is_case_sensitive_on_the_erp_database()
     {
-        var database = await NewDatabase("ERP_IT_CS");
-        using var kit = TempKitDatabase.FromRepository();
-        await Deploy(database, KitScripts.Load(kit.Root), "ITCS");
+        // Baza completa e doar pregatirea testului: se restaureaza din sablonul proiectului (aceiasi pasi ca installer-ul, TST-03).
+        const string database = "ERP_IT_CS";
+        await sql.CreateErpDatabaseAsync(database, Ct);
 
         const string insert = """
             INSERT INTO ids.UserAccount (SubjectId, UserName, NormalizedUserName, SecurityStamp, ConcurrencyStamp, CreatedBy)

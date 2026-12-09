@@ -10,22 +10,19 @@ namespace Erp.Finance.Tests.Sql;
 /// <summary>
 /// Performanta maparii in planurile alternative (02.02, C1-A10): nota de 500 de linii pe 3 planuri alternative adauga sub 100 ms la validare;
 /// recalcularea unei luni cu 2 milioane de linii (prin pasii jobului de fundal) dureaza sub 5 minute; balanta alternativa citita din vederea
-/// indexata (lunile intregi) e egala cu cea citita din liniile maparii. Baza proprie a clasei, ca volumul sa nu atinga celelalte teste.
+/// indexata (lunile intregi) e egala cu cea citita din liniile maparii. Baza proprie a fiecarei clase, ca volumul sa nu atinga celelalte teste.
+/// Cele doua parti sunt teste separate (09.12.2026): masuratoarea de 100 ms ruleaza singura, la final (Category=Performance,
+/// build/test-sql.ps1), iar luna de 2 milioane de linii, cu limita de 5 minute, ruleaza cu restul testelor; pregatirea (planuri, reguli,
+/// nota din februarie) e aceeasi.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
-[Trait("Category", "Integration")]
-public sealed class AltMappingPerformanceIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
+public abstract class AltMappingPerformanceTestBase : FinanceTestBase
 {
-    private const int MonthLines = 2_000_000;
-
-    public AltMappingPerformanceIntegrationTests(FinanceDatabase database) : base(database) =>
+    protected AltMappingPerformanceTestBase(FinanceDatabase database) : base(database) =>
         Permissions.UnionWith([FinancePermissions.AccountView, FinancePermissions.ChartManage, FinancePermissions.MappingManage,
             FinancePermissions.JournalEntryView, FinancePermissions.ManualEntryCreate, FinancePermissions.ManualEntryValidate]);
 
-    [Fact]
-    [Trait("Criteriu", "02.02-C1-A10")]
-    [Trait("Category", "Performance")]
-    public async Task Mapping_a_500_line_entry_on_3_charts_is_fast_and_a_2_million_line_month_recalculates_within_5_minutes()
+    /// <summary>20 de centre de cost, 3 planuri alternative cu regulile lor (628 impartit 40/60, 462 integral) si jurnalul DV.</summary>
+    protected async Task<(Dictionary<string, int> Ro, List<int> Centers, List<int> Charts, int Journal)> Arrange()
     {
         var ro = (await Send(new GetGlAccounts())).ToDictionary(x => x.Code, x => x.Id);
         var centers = new List<int>();
@@ -49,10 +46,14 @@ public sealed class AltMappingPerformanceIntegrationTests : FinanceTestBase, ICl
         }
 
         var journal = (await Send(new GetJournals())).Single(j => j.Code == "DV").Id;
+        return (ro, centers, charts, journal);
+    }
 
-        // Partea 1: nota de 500 de linii (250 pe 628, pe centre de cost diferite, si 250 pe 462), validata; maparea ei pe cele 3 planuri se masoara
-        // pe server, in aceeasi procedura apelata la validare, de 5 ori (fara prima rulare), intr-o tranzactie anulata, dupa ce randurile ei de mapare
-        // s-au sters (ca la validare, cand nota nu are inca mapare).
+    /// <summary>
+    /// Nota de 500 de linii din februarie (250 pe 628, pe centre de cost diferite, si 250 pe 462), validata: 1.500 de mapari pe cele 3 planuri.
+    /// </summary>
+    protected async Task<long> FebruaryEntry(Dictionary<string, int> ro, List<int> centers, int journal)
+    {
         var lines = new List<JournalLineInput>();
         for (var i = 0; i < 250; i++)
         {
@@ -67,6 +68,45 @@ public sealed class AltMappingPerformanceIntegrationTests : FinanceTestBase, ICl
             SELECT COUNT(*) FROM (SELECT DISTINCT m.JournalLineId, m.ChartId FROM fin.JournalLineAltAccount AS m JOIN fin.JournalLine AS l ON l.Id = m.JournalLineId
                                   WHERE l.EntryId = @Id) AS x
             """, new { Id = draft.Id }));
+        return draft.Id;
+    }
+
+    protected async Task<List<(string? Code, decimal PriorDebit, decimal PriorCredit, decimal PeriodDebit, decimal PeriodCredit)>> Balance(int chartId, bool byCostCenter)
+    {
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        using var grid = await connection.QueryMultipleAsync("fin.usp_Balance_Get", new
+        {
+            CompanyId = Database.CompanyId, ChartId = chartId, From = new DateTime(2026, 3, 1), To = new DateTime(2026, 3, 31), ByCostCenter = byCostCenter,
+        }, commandType: System.Data.CommandType.StoredProcedure, commandTimeout: 600);
+        await grid.ReadAsync();
+        return (await grid.ReadAsync<(string?, int?, int?, int?, decimal, decimal, decimal, decimal, decimal, decimal)>())
+            .Select(r => (r.Item1, r.Item7, r.Item8, r.Item9, r.Item10)).ToList();
+    }
+
+    private async Task<int> CostCenter()
+    {
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        return await connection.ExecuteScalarAsync<int>("""
+            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@Company, 'COST_CENTER', @Code, N'Centru', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Company = Database.CompanyId, Code = Unique("CC") });
+    }
+}
+
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class AltMappingPerformanceIntegrationTests(FinanceDatabase database) : AltMappingPerformanceTestBase(database), IClassFixture<FinanceDatabase>
+{
+    [Fact]
+    [Trait("Criteriu", "02.02-C1-A10")]
+    [Trait("Category", "Performance")]
+    public async Task Mapping_a_500_line_entry_on_3_charts_adds_under_100_ms()
+    {
+        var (ro, centers, _, journal) = await Arrange();
+
+        // Maparea notei de 500 de linii pe cele 3 planuri se masoara pe server, in aceeasi procedura apelata la validare, intr-o tranzactie
+        // anulata, dupa ce randurile ei de mapare s-au sters (ca la validare, cand nota nu are inca mapare).
+        var entryId = await FebruaryEntry(ro, centers, journal);
         var timings = new List<int>();
         // Prima rulare incalzeste planurile; mediana superioara a 10 rulari (nu 5) tine pragul neschimbat, dar nu depinde de cateva rulari lente ale
         // masinii virtuale din CI (Fin 1.27, decizia din Progres).
@@ -81,13 +121,29 @@ public sealed class AltMappingPerformanceIntegrationTests : FinanceTestBase, ICl
                 DECLARE @Ms int = DATEDIFF(MILLISECOND, @Started, SYSUTCDATETIME());
                 ROLLBACK TRANSACTION;
                 SELECT @Ms;
-                """, new { Id = draft.Id }));
+                """, new { Id = entryId }));
         }
 
         var median = timings.Skip(1).Order().ElementAt(5);
         Assert.True(median < 100, $"Maparea notei de 500 de linii pe 3 planuri a durat {median} ms (rulări: {string.Join(", ", timings)}).");
+    }
+}
 
-        // Partea 2: o luna (martie) cu 2 milioane de linii: 30 de note validate prin pipeline (o zi fiecare), apoi liniile lor inmultite direct in
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class AltMappingVolumeIntegrationTests(FinanceDatabase database) : AltMappingPerformanceTestBase(database), IClassFixture<FinanceDatabase>
+{
+    private const int MonthLines = 2_000_000;
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C1-A10")]
+    public async Task A_2_million_line_month_recalculates_within_5_minutes_and_the_indexed_view_matches_the_lines()
+    {
+        var (ro, centers, charts, journal) = await Arrange();
+        // Nota din februarie da rulajele precedente ale balantei din martie.
+        await FebruaryEntry(ro, centers, journal);
+
+        // O luna (martie) cu 2 milioane de linii: 30 de note validate prin pipeline (o zi fiecare), apoi liniile lor inmultite direct in
         // baza, pe 20 de centre de cost, cu debit si credit egale pe fiecare nota.
         var entries = new List<long>();
         for (var day = 1; day <= 30; day++)
@@ -139,26 +195,5 @@ public sealed class AltMappingPerformanceIntegrationTests : FinanceTestBase, ICl
             .OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
         Assert.Equal(fromLines, fromView.Select(r => (r.Code, r.PriorDebit, r.PriorCredit, r.PeriodDebit, r.PeriodCredit)).OrderBy(r => r.Code, StringComparer.Ordinal).ToList());
         Assert.Contains(fromView, r => r is { Code: "6100", PeriodDebit: > 0 });
-    }
-
-    private async Task<List<(string? Code, decimal PriorDebit, decimal PriorCredit, decimal PeriodDebit, decimal PeriodCredit)>> Balance(int chartId, bool byCostCenter)
-    {
-        await using var connection = new SqlConnection(Database.ConnectionString);
-        using var grid = await connection.QueryMultipleAsync("fin.usp_Balance_Get", new
-        {
-            CompanyId = Database.CompanyId, ChartId = chartId, From = new DateTime(2026, 3, 1), To = new DateTime(2026, 3, 31), ByCostCenter = byCostCenter,
-        }, commandType: System.Data.CommandType.StoredProcedure, commandTimeout: 600);
-        await grid.ReadAsync();
-        return (await grid.ReadAsync<(string?, int?, int?, int?, decimal, decimal, decimal, decimal, decimal, decimal)>())
-            .Select(r => (r.Item1, r.Item7, r.Item8, r.Item9, r.Item10)).ToList();
-    }
-
-    private async Task<int> CostCenter()
-    {
-        await using var connection = new SqlConnection(Database.ConnectionString);
-        return await connection.ExecuteScalarAsync<int>("""
-            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@Company, 'COST_CENTER', @Code, N'Centru', 1, 1);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Company = Database.CompanyId, Code = Unique("CC") });
     }
 }

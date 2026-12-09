@@ -11,13 +11,17 @@
                     ERP-ul cere un server case sensitive (installer-ul le refuza, C-21, D33).
     -Server valeria serverul real al masinii (ERP_TEST_SQL_SERVER=Valeria): la sfarsitul zilei, si din eod.ps1 -SqlTests.
 
-    Proiectele sunt cele din CI, cu Erp.Setup.Tests impartit pe clase in parti (ultima ia tot ce nu e in celelalte) si Erp.Finance.Tests in
-    Finante (trezoreria, criteriile 02.02-F*) si Contabilitate (restul, inclusiv clasele noi).
+    Proiectele sunt cele din CI, cu Erp.Setup.Tests impartit pe clase in parti (ultima ia tot ce nu e in celelalte), Erp.Finance.Tests in
+    Finante (trezoreria, criteriile 02.02-F*) si Contabilitate (restul, inclusiv clasele noi) si Erp.Purchasing.Tests in doua jumatati.
     In Docker fiecare parte are containerul ei, deci partile ruleaza in paralel, cate incap in memoria Docker (~2,5 GB pe container,
     cel mult -Parallel). Pe Valeria ruleaza pe rand: bazele ERP_IT_* si joburile sunt pe aceeasi instanta.
     Solutia se compileaza o data, apoi testele ruleaza cu --no-build. Jurnalul fiecarei parti: artifacts/test-sql/<server>/<parte>.log.
     Partile pornesc de la cea mai lunga la ultima rulare (artifacts/test-sql/<server>/durate.json; o parte noua, prima), ca o parte lunga sa nu
     ramana la coada; imaginea Docker se descarca o data, inainte de pornirea in paralel.
+    Pregatirea nu se repeta in fiecare container: imaginea are colatia deja schimbata (erp-test-sql:<server>-<imagine>, creata o data cu
+    docker commit, Initialize-ErpTestSqlImage), iar baza-sablon a scripturilor curente se construieste o data, intr-o rulare de pregatire
+    (TemplateWarmupTests), in volumul erp-test-sql-template-<server>, de unde o restaureaza toate containerele; cat timp scripturile nu se
+    schimba, sablonul ramane si pentru rularile urmatoare. -NoBake revine la imaginea de baza (repornire pentru colatie, sablon pe container).
     Testele cu praguri de timp stranse (Category=Performance, de exemplu 02.02-C1-A10 < 100 ms) nu ruleaza in partile paralele: sub
     incarcarea celorlalte containere masoara contentia, nu codul. Ruleaza la final, pe rand, in partile <Proiect>-perf.
 
@@ -46,6 +50,9 @@ param(
 
     [switch] $NoBuild,
 
+    # Fara imaginea pregatita si fara volumul de sabloane: fiecare container schimba colatia si isi construieste sablonul.
+    [switch] $NoBake,
+
     # Folderul kitului publicat anterior (implicit: kitul ultimei etichete dinaintea HEAD, daca exista in artifacts/).
     [string] $PreviousKit
 )
@@ -65,13 +72,19 @@ $projects = [ordered]@{
     FixedAssets = 'src/Modules/FixedAssets/Erp.FixedAssets.Tests/Erp.FixedAssets.Tests.csproj'
 }
 
-# Impartirea Setup pe clase, echilibrata dupa durate (09.12.2026: Setup-3 de 15 min impartita in 3); ultima parte ia tot ce nu e in celelalte.
+# Impartirea Setup pe clase, echilibrata dupa duratele masurate pe fiecare test (09.12.2026); ultima parte ia tot ce nu e in celelalte.
+# Primele trei parti sunt testele in care instalarea insasi e subiectul; restul claselor isi restaureaza baza din sablon.
 $setupGroups = @(
-    , @('Sql.UpgradeIntegrationTests', 'Sql.InstallResumeIntegrationTests')
-    , @('Sql.DatabaseSetupIntegrationTests', 'Sql.MigrationRunnerIntegrationTests', 'Sql.ScriptVersionIntegrationTests', 'Sql.InitialAdminIntegrationTests')
+    , @('Sql.UpgradeIntegrationTests')
     , @('DevDatabase.DevDatabaseSyncIntegrationTests')
-    , @('Sql.AgentJobIntegrationTests', 'Sql.ReleasedKitUpgradeIntegrationTests')
+    , @('Sql.InstallResumeIntegrationTests', 'Sql.ReleasedKitUpgradeIntegrationTests', 'Sql.MigrationRunnerIntegrationTests')
 ) | ForEach-Object { , @($_ | ForEach-Object { "Erp.Setup.Tests.$_" }) }
+
+# Achizitiile in doua jumatati egale ca durata (cea mai lunga parte dupa Setup); clasele noi merg in a doua.
+$purchasingFirst = @('DeliveryNoteIntegrationTests', 'GoodsReceiptIntegrationTests', 'ImportCostIntegrationTests', 'InvoiceMatchingIntegrationTests',
+    'PurchaseNeedIntegrationTests', 'PurchaseRequestIntegrationTests', 'QuotationIntegrationTests', 'RetailReceiptIntegrationTests',
+    'ServiceConfirmationIntegrationTests', 'SupplierCatalogIntegrationTests', 'SupplierInvoiceIntegrationTests', 'SupplierPerformanceIntegrationTests') |
+    ForEach-Object { "Erp.Purchasing.Tests.Sql.$_" }
 
 # Finante (trezoreria, criteriile 02.02-F1…F5); restul claselor din Erp.Finance.Tests merg la Contabilitate.
 $financeTreasury = @('AdvanceIntegrationTests', 'BankFolderImportTests', 'BankLineIntegrationTests', 'BankMatchingIntegrationTests',
@@ -90,6 +103,10 @@ $parts = foreach ($name in $projects.Keys | Where-Object { $_ -in $Project }) {
     elseif ($name -eq 'Finance') {
         [pscustomobject]@{ Name = 'Finante'; Project = $projects.Finance; Filter = @($financeTreasury | ForEach-Object { '--filter-class', $_ }) }
         [pscustomobject]@{ Name = 'Contabilitate'; Project = $projects.Finance; Filter = @($financeTreasury | ForEach-Object { '--filter-not-class', $_ }) }
+    }
+    elseif ($name -eq 'Purchasing') {
+        [pscustomobject]@{ Name = 'Purchasing-1'; Project = $projects.Purchasing; Filter = @($purchasingFirst | ForEach-Object { '--filter-class', $_ }) }
+        [pscustomobject]@{ Name = 'Purchasing-2'; Project = $projects.Purchasing; Filter = @($purchasingFirst | ForEach-Object { '--filter-not-class', $_ }) }
     }
     else {
         [pscustomobject]@{ Name = $name; Project = $projects[$name]; Filter = @() }
@@ -168,6 +185,30 @@ if ($environment.ERP_TEST_SQL_IMAGE -or $Server -eq 'ci') {
         Write-Host "Descarc imaginea $image..." -ForegroundColor Cyan
         docker pull -q $image | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Imaginea $image nu s-a descarcat." }
+    }
+
+    if (-not $NoBake) {
+        # Colatia e deja in imagine, iar baza-sablon se construieste o data (rularea de pregatire), nu in fiecare container.
+        $baked = Initialize-ErpTestSqlImage -Name $Server -BaseImage $image -Collation 'SQL_Latin1_General_CP1_CS_AS'
+        $environment.ERP_TEST_SQL_IMAGE = $baked.Image
+        $environment.ERP_TEST_SQL_COLLATION = 'SQL_Latin1_General_CP1_CS_AS'
+        $environment.ERP_TEST_SQL_BAKED = '1'
+        $environment.ERP_TEST_SQL_SA_PASSWORD = $baked.Password
+        $environment.ERP_TEST_SQL_TEMPLATE_VOLUME = "erp-test-sql-template-$Server"
+        $environment.ERP_TEST_SQL_TEMPLATE_WRITE = $null
+
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        foreach ($key in $environment.Keys) { if ($null -eq $environment[$key]) { Remove-Item "env:$key" -ErrorAction SilentlyContinue } else { Set-Item "env:$key" $environment[$key] } }
+        $env:ERP_TEST_SQL_TEMPLATE_WRITE = '1'
+        try {
+            & dotnet test --project (Join-Path $root $projects.Core) -c $Configuration --no-build --filter-class Erp.Core.Tests.Sql.TemplateWarmupTests *> (Join-Path $logs 'Sablon.log')
+            $warm = $LASTEXITCODE
+        }
+        finally {
+            Remove-Item env:ERP_TEST_SQL_TEMPLATE_WRITE, env:ERP_TEST_SQL_SA_PASSWORD -ErrorAction SilentlyContinue
+        }
+        if ($warm -ne 0) { Write-Warning "Baza-sablon nu s-a pregatit (vezi $(Join-Path $logs 'Sablon.log')): fiecare container si-o construieste singur." }
+        else { Write-Host ("Baza-sablon pregatita ({0:N0} s)." -f $clock.Elapsed.TotalSeconds) -ForegroundColor Cyan }
     }
 }
 Write-Host "Server $Server, $($parts.Count) parti, $throttle deodata, apoi $(@($performanceParts).Count) de performanta pe rand; jurnale in $logs" -ForegroundColor Cyan

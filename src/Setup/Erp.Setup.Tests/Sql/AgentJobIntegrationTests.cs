@@ -29,13 +29,8 @@ public sealed class AgentJobIntegrationTests(SqlServerFixture sql)
         // Istoricul backup-urilor din msdb supravietuieste stergerii bazei: pe un server existent (ERP_TEST_SQL_SERVER) rularile anterioare
         // cu acelasi nume de baza ar intra in numaratori.
         await sql.ExecuteAsync($"EXEC msdb.dbo.sp_delete_database_backuphistory @database_name = N'{database}';");
-        await new DatabaseCreator(op).CreateAsync(new DatabaseCreateOptions(database, "IT", Guid.NewGuid(), null, null, 256, 256), Ct);
-        await new BootstrapRunner(op).RunAsync(database, Path.Combine(TestPaths.RepositoryRoot(), "src", "Setup", "Erp.Setup.Sql", "Database", "Bootstrap"), Ct);
-        using var kit = TempKitDatabase.FromRepository();
-        var scripts = KitScripts.Load(kit.Root);
-        var runner = new MigrationRunner(op.Log);
-        runner.RunMigrations(op.ConnectionString(database), scripts);
-        runner.RunProgrammability(op.ConnectionString(database), scripts);
+        // Baza completa e doar pregatirea testului: se restaureaza din sablonul proiectului (aceiasi pasi ca installer-ul, TST-03).
+        await sql.CreateErpDatabaseAsync(database, Ct);
     }
 
     private async Task<T?> Scalar<T>(string database, string query)
