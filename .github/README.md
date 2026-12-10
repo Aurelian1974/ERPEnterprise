@@ -40,6 +40,7 @@ Selecteaza un singur rol potrivit. Nu exista handoff sau echipa automata de agen
 | [/erp-module-spec](skills/erp-module-spec/SKILL.md) | Specificatie noua/completata conform celor 12 sectiuni | „Completeaza contractele si criteriile modulului Vanzari; marcheaza deciziile lipsa.” |
 | [/erp-vertical-slice](skills/erp-vertical-slice/SKILL.md) | Un caz de utilizare de business, cu teste | „Implementeaza cazul aprobat de modificare a partenerului.” |
 | [/erp-installer](skills/erp-installer/SKILL.md) | O sarcina T1-T13, cu verificarile IA aferente | „Implementeaza T1; nu instala nimic pe acest calculator.” |
+| [/erp-autonomous](skills/erp-autonomous/SKILL.md) | Lucru autonom pe mai multi pasi: plan, livrare pe pas, blocaje, raport | „Lucreaza autonom pasii 1-5 din M3; la final fa kitul de testare.” |
 
 Pentru o editare triviala nu este necesar un skill. Imbunatateste skill-ul existent pentru un caz repetat in loc de a crea unul care dubleaza acelasi flux.
 

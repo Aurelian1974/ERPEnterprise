@@ -497,3 +497,5 @@ Docs/arhitectura/Windows Client/
 
 # Claude Code: setarile personale
 .claude/settings.local.json
+# Claude Code: fisierele sesiunilor autonome (erp-autonomous)
+.claude/work/
