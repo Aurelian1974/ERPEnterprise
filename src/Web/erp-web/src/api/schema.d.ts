@@ -16981,6 +16981,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/reports/depreciation-month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDepreciationMonthReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/fully-depreciated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFullyDepreciatedAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/reports/{code}/export": {
         parameters: {
             query?: never;
@@ -23061,6 +23093,34 @@ export interface components {
             months: components["schemas"]["ForecastMonthDto"][];
             constructions: components["schemas"]["ForecastConstructionDto"][];
         };
+        DepreciationMonthGroupDto: {
+            /** Format: int32 */
+            assetGroupId: number;
+            code: string;
+            name: string;
+            current: string;
+            /** Format: int32 */
+            currentAssets: number;
+            previous: string;
+            /** Format: int32 */
+            previousAssets: number;
+            difference: string;
+        };
+        DepreciationMonthReportDto: {
+            /** Format: date */
+            periodMonth: string;
+            /** Format: date */
+            previousMonth: string;
+            bookCode: string;
+            groups: components["schemas"]["DepreciationMonthGroupDto"][];
+            current: string;
+            /** Format: int32 */
+            currentAssets: number;
+            previous: string;
+            /** Format: int32 */
+            previousAssets: number;
+            difference: string;
+        };
         DepreciationNoteLineDto: {
             creditAccount: null | string;
             amount: string;
@@ -24667,6 +24727,21 @@ export interface components {
             plan: string;
             construction: string;
             total: string;
+        };
+        FullyDepreciatedAssetDto: {
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: string;
+            name: string;
+            assetGroupCode: string;
+            /** Format: date */
+            commissioningDate: null | string;
+            /** Format: date */
+            lastDepreciatedMonth: null | string;
+            gross: null | string;
+            depreciation: null | string;
+            locationName: null | string;
+            responsibleName: null | string;
         };
         FxAccountTotalDto: {
             glAccountCode: string;
@@ -106823,6 +106898,87 @@ export interface operations {
             };
         };
     };
+    GetDepreciationMonthReport: {
+        parameters: {
+            query: {
+                periodMonth: string;
+                bookCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationMonthReportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFullyDepreciatedAssets: {
+        parameters: {
+            query?: {
+                bookCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullyDepreciatedAssetDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ExportFixedAssetReport: {
         parameters: {
             query?: {
@@ -106831,6 +106987,9 @@ export interface operations {
                 from?: string;
                 to?: string;
                 format?: components["schemas"]["ReportFormat"];
+                periodMonth?: string;
+                assetId?: number;
+                bookCode?: string;
             };
             header?: never;
             path: {

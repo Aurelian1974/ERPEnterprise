@@ -13,8 +13,10 @@ import { t } from '../i18n';
 import { ExportButtons, type ExportFormat } from '../reports/ExportButtons';
 import { dateText } from '../sales/salesApi';
 import {
-  STALE_DAYS, exportQuery, reportFrom, useAssetIntakeSummary, useAssetsWithoutCommissioning, useExpiringWarranties, visibleReports, type FaReport,
+  STALE_DAYS, exportQuery, reportFrom, useAssetIntakeSummary, useAssetsWithoutCommissioning, useDepreciationMonthReport, useExpiringWarranties,
+  useFullyDepreciatedAssets, visibleReports, type FaReport,
 } from './reportsApi';
+import { monthLabel, previousMonth } from './depreciationApi';
 
 const money = (value: string | null | undefined) => (value == null ? '—' : formatAmount(value));
 const assetLink = (id: number, number: string, name: string) => <Link to={`/mijloace-fixe/fise?id=${id}`}><span className="mono">{number}</span> {name}</Link>;
@@ -24,13 +26,15 @@ export function FixedAssetReportsPage() {
   const user = useCurrentUser();
   const canViewValues = user.data?.permissions.includes('FixedAssets.Asset.ViewValues') ?? false;
   const [params, setParams] = useSearchParams();
-  const report = reportFrom(params.get('raport'), canViewValues);
-  const reports = visibleReports(canViewValues);
+  const canViewDepreciation = user.data?.permissions.includes('FixedAssets.Depreciation.View') ?? false;
+  const report = reportFrom(params.get('raport'), canViewValues, canViewDepreciation);
+  const reports = visibleReports(canViewValues, canViewDepreciation);
   const today = todayIso();
   const [minAgeDays, setMinAgeDays] = useState(0);
   const [days, setDays] = useState(60);
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
+  const [month, setMonth] = useState(() => previousMonth(today));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const { notify } = useNotifier();
@@ -47,7 +51,7 @@ export function FixedAssetReportsPage() {
     setBusy(true);
     setError(undefined);
     try {
-      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to }, format));
+      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to, month }, format));
       notify(t('fa.report.downloaded'));
     } catch (e) {
       setError(problemMessage(e));
@@ -88,6 +92,8 @@ export function FixedAssetReportsPage() {
         {report === 'without-commissioning' && <WithoutCommissioning minAgeDays={minAgeDays} onMinAgeDays={setMinAgeDays} />}
         {report === 'warranty-expiring' && <Warranties days={days} onDays={setDays} />}
         {report === 'intakes' && <Intakes from={from} to={to} onFrom={setFrom} onTo={setTo} />}
+        {report === 'depreciation-month' && <DepreciationMonth month={month} onMonth={setMonth} />}
+        {report === 'fully-depreciated' && <FullyDepreciated />}
       </section>
     </div>
   );
@@ -182,6 +188,65 @@ function Intakes({ from, to, onFrom, onTo }: { readonly from: string; readonly t
         {data !== undefined && data.rows.length > 0 && (
           <tfoot><tr><th colSpan={2}>{t('fa.report.total')}</th><th className="num">{data.assets}</th><th className="num">{money(data.value)}</th></tr></tfoot>
         )}
+      </table>
+    </>
+  );
+}
+
+function DepreciationMonth({ month, onMonth }: { readonly month: string; readonly onMonth: (v: string) => void }) {
+  const report = useDepreciationMonthReport(month, true);
+  const data = report.data;
+  return (
+    <>
+      <div className="toolbar">
+        <label>{t('fa.report.month')} <input type="month" value={month.slice(0, 7)} onChange={(e) => { if (e.target.value !== '') { onMonth(`${e.target.value}-01`); } }} /></label>
+        <span className="muted small">{t('fa.report.depreciationMonthNote')}</span>
+      </div>
+      {report.isError && <LoadError message={problemMessage(report.error)} onRetry={() => void report.refetch()} />}
+      <table className="simple">
+        <thead><tr><th>{t('fa.report.group')}</th>
+          <th className="num">{data === undefined ? '' : monthLabel(data.previousMonth)}</th><th className="num">{t('fa.report.assets')}</th>
+          <th className="num">{data === undefined ? '' : monthLabel(data.periodMonth)}</th><th className="num">{t('fa.report.assets')}</th>
+          <th className="num">{t('fa.report.difference')}</th></tr></thead>
+        <tbody>
+          {(data?.groups ?? []).map((g) => (
+            <tr key={g.assetGroupId}>
+              <td><span className="mono">{g.code}</span> {g.name}</td><td className="num">{money(g.previous)}</td><td className="num">{g.previousAssets}</td>
+              <td className="num">{money(g.current)}</td><td className="num">{g.currentAssets}</td><td className="num">{money(g.difference)}</td>
+            </tr>
+          ))}
+          {data?.groups.length === 0 && <tr><td colSpan={6} className="muted">{t('fa.report.emptyDepreciation')}</td></tr>}
+        </tbody>
+        {data !== undefined && data.groups.length > 0 && (
+          <tfoot><tr><th>{t('fa.report.total')}</th><th className="num">{money(data.previous)}</th><th className="num">{data.previousAssets}</th>
+            <th className="num">{money(data.current)}</th><th className="num">{data.currentAssets}</th><th className="num">{money(data.difference)}</th></tr></tfoot>
+        )}
+      </table>
+    </>
+  );
+}
+
+function FullyDepreciated() {
+  const rows = useFullyDepreciatedAssets(true);
+  const values = (rows.data ?? []).some((r) => r.gross != null);
+  return (
+    <>
+      <p className="muted small">{t('fa.report.fullyDepreciatedNote')}</p>
+      {rows.isError && <LoadError message={problemMessage(rows.error)} onRetry={() => void rows.refetch()} />}
+      <table className="simple">
+        <thead><tr><th>{t('fa.report.asset')}</th><th>{t('fa.report.group')}</th><th>{t('fa.report.commissioning')}</th><th>{t('fa.report.lastMonth')}</th>
+          <th>{t('fa.report.location')}</th><th>{t('fa.report.responsible')}</th>
+          {values && <><th className="num">{t('fa.report.intakeValue')}</th><th className="num">{t('fa.report.accumulated')}</th></>}</tr></thead>
+        <tbody>
+          {(rows.data ?? []).map((r) => (
+            <tr key={r.id}>
+              <td>{assetLink(r.id, r.inventoryNumber, r.name)}</td><td className="mono">{r.assetGroupCode}</td><td>{dateText(r.commissioningDate)}</td>
+              <td>{r.lastDepreciatedMonth == null ? '—' : monthLabel(r.lastDepreciatedMonth)}</td><td>{r.locationName ?? '—'}</td><td>{r.responsibleName ?? '—'}</td>
+              {values && <><td className="num">{money(r.gross)}</td><td className="num">{money(r.depreciation)}</td></>}
+            </tr>
+          ))}
+          {rows.data?.length === 0 && <tr><td colSpan={values ? 8 : 6} className="muted">{t('fa.report.emptyFullyDepreciated')}</td></tr>}
+        </tbody>
       </table>
     </>
   );

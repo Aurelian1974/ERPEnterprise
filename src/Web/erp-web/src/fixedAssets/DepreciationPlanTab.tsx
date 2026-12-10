@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
+import { downloadFile } from '../api/download';
 import { problemMessage } from '../api/problem';
+import { ErrorBanner } from '../components/Field';
+import { useNotifier } from '../components/Notifier';
 import { LoadError } from '../components/LoadError';
 import { formatAmount } from '../finance/cashApi';
 import { t } from '../i18n';
@@ -39,6 +42,7 @@ export function DepreciationPlanTab({ assetId }: { readonly assetId: number }) {
           {t('fa.plan.yearly')}
         </button>
         <span className="muted small">{t('fa.plan.forecastNote')}</span>
+        <PrintSheet assetId={assetId} books={books} />
       </div>
 
       {view === 'month' ? (
@@ -139,5 +143,34 @@ export function DepreciationPlanTab({ assetId }: { readonly assetId: number }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Fisa de amortizare tiparibila (M3.9): PDF-ul planului curent pe un regim, din exportul comun al rapoartelor. */
+function PrintSheet({ assetId, books }: { readonly assetId: number; readonly books: readonly string[] }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const { notify } = useNotifier();
+
+  const print = async (bookCode: string) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await downloadFile('/api/fixed-assets/reports/depreciation-sheet/export', { assetId, bookCode, format: 'Pdf' });
+      notify(t('fa.report.downloaded'));
+    } catch (e) {
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {books.map((b) => (
+        <button key={b} type="button" className="btn ghost" title={t('fa.plan.printSheetTitle', { book: b })} disabled={busy} onClick={() => void print(b)}>{t('fa.plan.printSheet', { book: b })}</button>
+      ))}
+      {error !== undefined && <ErrorBanner message={error} />}
+    </>
   );
 }

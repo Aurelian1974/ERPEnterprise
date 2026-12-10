@@ -1,6 +1,8 @@
 using System.Globalization;
 using Erp.Core.Contracts;
+using Erp.FixedAssets.Application.Depreciation;
 using Erp.FixedAssets.Application.Register;
+using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
 using MediatR;
 
@@ -45,6 +47,9 @@ public static class AssetReportCodes
     public const string WithoutCommissioning = "without-commissioning";
     public const string WarrantyExpiring = "warranty-expiring";
     public const string Intakes = "intakes";
+    public const string DepreciationMonth = "depreciation-month";
+    public const string FullyDepreciated = "fully-depreciated";
+    public const string DepreciationSheet = "depreciation-sheet";
 }
 
 /// <summary>Fisele fara PIF, cele mai vechi intai; MinAgeDays = 30 da fisele care cer atentie (M2 2 regula 4).</summary>
@@ -62,11 +67,14 @@ public sealed record GetExpiringWarranties(int Days = 60) : IQuery<IReadOnlyList
 [RequiresPermission(FixedAssetsPermissions.AssetViewValues)]
 public sealed record GetAssetIntakeSummary(DateOnly? From = null, DateOnly? To = null) : IQuery<AssetIntakeSummaryDto>;
 
-/// <summary>Exportul unui raport M2 (without-commissioning, warranty-expiring, intakes); drepturile raportului se verifica la rularea lui.</summary>
+/// <summary>
+/// Exportul unui raport M2 (without-commissioning, warranty-expiring, intakes) sau M3 (depreciation-month cu PeriodMonth, fully-depreciated,
+/// depreciation-sheet = fisa de amortizare tiparibila a bunului AssetId); drepturile raportului se verifica la rularea lui. BookCode implicit BOOK.
+/// </summary>
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.AssetView)]
 public sealed record ExportFixedAssetReport(string Code, int? MinAgeDays = null, int? Days = null, DateOnly? From = null, DateOnly? To = null,
-    ReportFormat Format = ReportFormat.Excel) : IQuery<ExportedFile>;
+    ReportFormat Format = ReportFormat.Excel, DateOnly? PeriodMonth = null, long? AssetId = null, string? BookCode = null) : IQuery<ExportedFile>;
 
 /// <summary>Verificarile parametrilor (pipeline-ul valideaza doar comenzile, deci interogarile se verifica in handler).</summary>
 internal static class ReportChecks
@@ -198,6 +206,84 @@ internal sealed class ExportFixedAssetReportHandler(ISender sender, IReportExpor
                             new("mode", "Modul de obținere"), new("group", "Grupa"), new("assets", "Fișe", true), new("value", "Valoare de intrare", true),
                         ], rows, [$"Perioada: {ReportText.Day(summary.From)} – {ReportText.Day(summary.To)} (regimul contabil, fără preluarea inițială)"]);
                     fileName = $"intrari-mf-{summary.From:yyyyMMdd}-{summary.To:yyyyMMdd}";
+                    break;
+                }
+
+            case AssetReportCodes.DepreciationMonth:
+                {
+                    var month = request.PeriodMonth ?? new DateOnly(today.Year, today.Month, 1).AddMonths(-1);
+                    var report = await sender.Send(new GetDepreciationMonthReport(month, request.BookCode ?? AssetBooks.Book), cancellationToken)
+                        .ConfigureAwait(false);
+                    var rows = report.Groups.Select(g => (IReadOnlyList<string?>)[$"{g.Code} {g.Name}", ReportText.Money(g.Previous),
+                        g.PreviousAssets.ToString(CultureInfo.InvariantCulture), ReportText.Money(g.Current), g.CurrentAssets.ToString(CultureInfo.InvariantCulture),
+                        ReportText.Money(g.Difference)]).ToList();
+                    rows.Add(["Total", ReportText.Money(report.Previous), report.PreviousAssets.ToString(CultureInfo.InvariantCulture), ReportText.Money(report.Current),
+                        report.CurrentAssets.ToString(CultureInfo.InvariantCulture), ReportText.Money(report.Difference)]);
+                    table = new ReportTable("Amortizarea lunii", "Amortizarea lunii", [
+                            new("group", "Grupa"), new("previous", $"Amortizare {report.PreviousMonth:MM.yyyy}", true), new("previousAssets", "Fișe", true),
+                            new("current", $"Amortizare {report.PeriodMonth:MM.yyyy}", true), new("currentAssets", "Fișe", true), new("difference", "Diferență", true),
+                        ], rows, [$"Amortizarea înregistrată (netă de stornări), regimul {report.BookCode}, {report.PeriodMonth:MM.yyyy} față de {report.PreviousMonth:MM.yyyy}"]);
+                    fileName = $"amortizarea-lunii-{report.BookCode}-{report.PeriodMonth:yyyyMM}";
+                    break;
+                }
+
+            case AssetReportCodes.FullyDepreciated:
+                {
+                    var book = request.BookCode ?? AssetBooks.Book;
+                    var rows = await sender.Send(new GetFullyDepreciatedAssets(book), cancellationToken).ConfigureAwait(false);
+                    var values = rows.Any(r => r.Gross is not null);
+                    List<ReportColumn> columns =
+                    [
+                        new("number", "Nr. inventar"), new("name", "Denumire"), new("group", "Grupa"), new("commissioning", "Data PIF"),
+                        new("last", "Ultima lună amortizată"), new("location", "Locația"), new("responsible", "Responsabil"),
+                    ];
+                    if (values)
+                    {
+                        columns.Add(new("gross", "Valoare de intrare", true));
+                        columns.Add(new("depreciation", "Amortizare cumulată", true));
+                    }
+
+                    var lines = rows.Select(r =>
+                    {
+                        var line = new List<string?>
+                        {
+                            r.InventoryNumber, r.Name, r.AssetGroupCode, r.CommissioningDate is { } c ? ReportText.Day(c) : null,
+                            r.LastDepreciatedMonth?.ToString("MM.yyyy", CultureInfo.InvariantCulture), r.LocationName, r.ResponsibleName,
+                        };
+                        if (values)
+                        {
+                            line.Add(ReportText.Money(r.Gross));
+                            line.Add(ReportText.Money(r.Depreciation));
+                        }
+
+                        return (IReadOnlyList<string?>)line;
+                    }).ToList();
+                    table = new ReportTable("Fișe amortizate complet, încă în folosință", "Amortizate complet", columns, lines,
+                        [$"Fișele amortizate complet și neieșite, regimul {book}, la {ReportText.Day(today)}"]);
+                    fileName = $"amortizate-complet-{today:yyyyMMdd}";
+                    break;
+                }
+
+            case AssetReportCodes.DepreciationSheet:
+                {
+                    ReportChecks.Require(request.AssetId is > 0, "assetId", "Alegeți fișa.");
+                    var book = request.BookCode ?? AssetBooks.Book;
+                    var asset = await sender.Send(new GetAsset(request.AssetId!.Value), cancellationToken).ConfigureAwait(false);
+                    var plan = await sender.Send(new GetAssetDepreciationPlan(request.AssetId.Value), cancellationToken).ConfigureAwait(false);
+                    var rows = plan.Rows.Where(r => string.Equals(r.BookCode, book, StringComparison.Ordinal))
+                        .Select(r => (IReadOnlyList<string?>)[r.PeriodMonth.ToString("MM.yyyy", CultureInfo.InvariantCulture),
+                            r.MonthNo.ToString(CultureInfo.InvariantCulture), ReportText.Money(r.OpeningNet), ReportText.Money(r.Amount), ReportText.Money(r.ClosingNet),
+                            r.IsSuspended ? "suspendată" : null]).ToList();
+                    var years = plan.Years.Where(y => string.Equals(y.BookCode, book, StringComparison.Ordinal))
+                        .Select(y => $"Anul {y.OperatingYear} ({y.FromMonth:MM.yyyy}–{y.ToMonth:MM.yyyy}): {ReportText.Money(y.Amount)}");
+                    table = new ReportTable($"Fișa de amortizare {asset.InventoryNumber}", "Fisa de amortizare", [
+                            new("month", "Luna"), new("no", "Nr.", true), new("opening", "Valoare rămasă la început", true), new("amount", "Amortizarea lunii", true),
+                            new("closing", "Valoare rămasă la sfârșit", true), new("note", "Observații"),
+                        ], rows,
+                        [$"{asset.InventoryNumber} {asset.Name}, grupa {asset.AssetGroupCode} {asset.AssetGroupName}",
+                            $"Regimul {book}" + (asset.CommissioningDate is { } pif ? $", pus în funcțiune la {ReportText.Day(pif)}" : string.Empty),
+                            .. years]);
+                    fileName = $"fisa-amortizare-{asset.InventoryNumber}-{book}";
                     break;
                 }
 

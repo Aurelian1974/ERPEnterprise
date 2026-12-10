@@ -203,10 +203,18 @@ public static class FixedAssetsApiRegistration
             .ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/reports/intakes", (DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) => sender.Send(new GetAssetIntakeSummary(from, to), ct))
             .WithName("GetAssetIntakeSummary").Produces<AssetIntakeSummaryDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
-        fa.MapGet("/reports/{code}/export", async (string code, int? minAgeDays, int? days, DateOnly? from, DateOnly? to, ReportFormat? format, ISender sender,
-            CancellationToken ct) =>
+        fa.MapGet("/reports/depreciation-month", (DateOnly periodMonth, string? bookCode, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetDepreciationMonthReport(periodMonth, bookCode ?? "BOOK"), ct))
+            .WithName("GetDepreciationMonthReport").Produces<DepreciationMonthReportDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/fully-depreciated", (string? bookCode, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetFullyDepreciatedAssets(bookCode ?? "BOOK"), ct))
+            .WithName("GetFullyDepreciatedAssets").Produces<IReadOnlyList<FullyDepreciatedAssetDto>>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/{code}/export", async (string code, int? minAgeDays, int? days, DateOnly? from, DateOnly? to, ReportFormat? format, DateOnly? periodMonth,
+            long? assetId, string? bookCode, ISender sender, CancellationToken ct) =>
             {
-                var file = await sender.Send(new ExportFixedAssetReport(code, minAgeDays, days, from, to, format ?? ReportFormat.Excel), ct);
+                var file = await sender.Send(new ExportFixedAssetReport(code, minAgeDays, days, from, to, format ?? ReportFormat.Excel, periodMonth, assetId, bookCode),
+                    ct);
                 return Results.File(file.Content, file.ContentType, file.FileName);
             })
             .WithName("ExportFixedAssetReport").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);

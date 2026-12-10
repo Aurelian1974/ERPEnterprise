@@ -85041,6 +85041,116 @@
         }
       }
     },
+    "/api/fixed-assets/reports/depreciation-month": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetDepreciationMonthReport",
+        "parameters": [
+          {
+            "name": "periodMonth",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "bookCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepreciationMonthReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/fully-depreciated": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetFullyDepreciatedAssets",
+        "parameters": [
+          {
+            "name": "bookCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FullyDepreciatedAssetDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/reports/{code}/export": {
       "get": {
         "tags": [
@@ -85093,6 +85203,29 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/ReportFormat"
+            }
+          },
+          {
+            "name": "periodMonth",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "assetId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "bookCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -107172,6 +107305,98 @@
           }
         }
       },
+      "DepreciationMonthGroupDto": {
+        "required": [
+          "assetGroupId",
+          "code",
+          "name",
+          "current",
+          "currentAssets",
+          "previous",
+          "previousAssets",
+          "difference"
+        ],
+        "type": "object",
+        "properties": {
+          "assetGroupId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "current": {
+            "type": "string"
+          },
+          "currentAssets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previous": {
+            "type": "string"
+          },
+          "previousAssets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "difference": {
+            "type": "string"
+          }
+        }
+      },
+      "DepreciationMonthReportDto": {
+        "required": [
+          "periodMonth",
+          "previousMonth",
+          "bookCode",
+          "groups",
+          "current",
+          "currentAssets",
+          "previous",
+          "previousAssets",
+          "difference"
+        ],
+        "type": "object",
+        "properties": {
+          "periodMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "previousMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "bookCode": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationMonthGroupDto"
+            }
+          },
+          "current": {
+            "type": "string"
+          },
+          "currentAssets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previous": {
+            "type": "string"
+          },
+          "previousAssets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "difference": {
+            "type": "string"
+          }
+        }
+      },
       "DepreciationNoteLineDto": {
         "required": [
           "creditAccount",
@@ -113071,6 +113296,74 @@
           },
           "total": {
             "type": "string"
+          }
+        }
+      },
+      "FullyDepreciatedAssetDto": {
+        "required": [
+          "id",
+          "inventoryNumber",
+          "name",
+          "assetGroupCode",
+          "commissioningDate",
+          "lastDepreciatedMonth",
+          "gross",
+          "depreciation",
+          "locationName",
+          "responsibleName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assetGroupCode": {
+            "type": "string"
+          },
+          "commissioningDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "lastDepreciatedMonth": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "gross": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "depreciation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "responsibleName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

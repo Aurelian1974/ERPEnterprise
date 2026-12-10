@@ -3,29 +3,37 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 
-// Mijloace fixe › rapoartele partii M2 (02.15 M2 10, pasul M2.7f): fisele fara PIF, garantiile care expira si intrarile in perioada. Sumele vin ca text
+// Mijloace fixe › rapoartele partilor M2 (02.15 M2 10, pasul M2.7f: fisele fara PIF, garantiile care expira, intrarile in perioada) si M3 (pasul M3.9:
+// amortizarea lunii fata de luna anterioara, fisele amortizate complet inca in folosinta). Sumele vin ca text
 // invariant de pe server; exportul (Excel, CSV, PDF) il face motorul comun prin GET /api/fixed-assets/reports/{code}/export.
 
 export type AssetWithoutCommissioning = components['schemas']['AssetWithoutCommissioningDto'];
 export type ExpiringWarranty = components['schemas']['ExpiringWarrantyDto'];
 export type AssetIntakeSummary = components['schemas']['AssetIntakeSummaryDto'];
+export type DepreciationMonthReport = components['schemas']['DepreciationMonthReportDto'];
+export type FullyDepreciatedAsset = components['schemas']['FullyDepreciatedAssetDto'];
 
-export type FaReport = 'without-commissioning' | 'warranty-expiring' | 'intakes';
+export type FaReport = 'without-commissioning' | 'warranty-expiring' | 'intakes' | 'depreciation-month' | 'fully-depreciated';
 
-export const FA_REPORTS: readonly { readonly code: FaReport; readonly label: 'fa.report.withoutCommissioning' | 'fa.report.warrantyExpiring' | 'fa.report.intakes'; readonly values: boolean }[] = [
+type FaReportLabel = 'fa.report.withoutCommissioning' | 'fa.report.warrantyExpiring' | 'fa.report.intakes' | 'fa.report.depreciationMonth'
+  | 'fa.report.fullyDepreciated';
+
+export const FA_REPORTS: readonly { readonly code: FaReport; readonly label: FaReportLabel; readonly values: boolean; readonly depreciation?: boolean }[] = [
   { code: 'without-commissioning', label: 'fa.report.withoutCommissioning', values: false },
   { code: 'warranty-expiring', label: 'fa.report.warrantyExpiring', values: false },
   { code: 'intakes', label: 'fa.report.intakes', values: true },
+  { code: 'depreciation-month', label: 'fa.report.depreciationMonth', values: false, depreciation: true },
+  { code: 'fully-depreciated', label: 'fa.report.fullyDepreciated', values: false },
 ];
 
-/** Rapoartele vizibile: intrarile in perioada cer dreptul de valori. */
-export function visibleReports(canViewValues: boolean) {
-  return FA_REPORTS.filter((r) => !r.values || canViewValues);
+/** Rapoartele vizibile: intrarile in perioada cer dreptul de valori, amortizarea lunii dreptul de amortizare. */
+export function visibleReports(canViewValues: boolean, canViewDepreciation = false) {
+  return FA_REPORTS.filter((r) => (!r.values || canViewValues) && (r.depreciation !== true || canViewDepreciation));
 }
 
 /** Raportul din ?raport=, sau primul vizibil. */
-export function reportFrom(param: string | null, canViewValues: boolean): FaReport {
-  const visible = visibleReports(canViewValues);
+export function reportFrom(param: string | null, canViewValues: boolean, canViewDepreciation = false): FaReport {
+  const visible = visibleReports(canViewValues, canViewDepreciation);
   return visible.find((r) => r.code === param)?.code ?? visible[0]?.code ?? 'without-commissioning';
 }
 
@@ -33,8 +41,15 @@ export function reportFrom(param: string | null, canViewValues: boolean): FaRepo
 export const STALE_DAYS = 30;
 
 /** Parametrii exportului, fara cei goi. */
-export function exportQuery(code: FaReport, filters: { readonly minAgeDays: number; readonly days: number; readonly from: string; readonly to: string },
+export function exportQuery(code: FaReport,
+  filters: { readonly minAgeDays: number; readonly days: number; readonly from: string; readonly to: string; readonly month?: string },
   format: string): Record<string, string | number> {
+  if (code === 'depreciation-month') {
+    return { periodMonth: filters.month ?? '', format };
+  }
+  if (code === 'fully-depreciated') {
+    return { format };
+  }
   if (code === 'without-commissioning') {
     return { minAgeDays: filters.minAgeDays, format };
   }
@@ -49,6 +64,8 @@ export const faReportKeys = {
   withoutCommissioning: (minAgeDays: number) => ['fixed-assets', 'reports', 'without-commissioning', minAgeDays] as const,
   warranties: (days: number) => ['fixed-assets', 'reports', 'warranty-expiring', days] as const,
   intakes: (from: string, to: string) => ['fixed-assets', 'reports', 'intakes', from, to] as const,
+  depreciationMonth: (month: string) => ['fixed-assets', 'reports', 'depreciation-month', month] as const,
+  fullyDepreciated: ['fixed-assets', 'reports', 'fully-depreciated'] as const,
 };
 
 export function useAssetsWithoutCommissioning(minAgeDays: number, enabled: boolean) {
@@ -75,5 +92,23 @@ export function useAssetIntakeSummary(from: string, to: string, enabled: boolean
     enabled: enabled && from !== '' && to !== '',
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/intakes', { params: { query: { from, to } }, signal })),
+  });
+}
+
+export function useDepreciationMonthReport(periodMonth: string, enabled: boolean) {
+  return useQuery({
+    queryKey: faReportKeys.depreciationMonth(periodMonth),
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/depreciation-month', { params: { query: { periodMonth } }, signal })),
+  });
+}
+
+export function useFullyDepreciatedAssets(enabled: boolean) {
+  return useQuery({
+    queryKey: faReportKeys.fullyDepreciated,
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/fully-depreciated', { signal })),
   });
 }
