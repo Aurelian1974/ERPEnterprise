@@ -251,7 +251,8 @@ export interface RevaluationLineDraft {
 
 export type RevaluationErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.rev.fairValueRequired' | 'fa.mvm.lifeInvalid';
 
-export function revaluationErrors(date: string, lines: readonly RevaluationLineDraft[]): RevaluationErrorKey[] {
+/** allowMissing: reevaluarea în masă (MVM-REVM) păstrează în ciornă fișele fără valoare justă (vin din import); validarea le cere. */
+export function revaluationErrors(date: string, lines: readonly RevaluationLineDraft[], allowMissing = false): RevaluationErrorKey[] {
   const errors: RevaluationErrorKey[] = [];
   if (date === '') {
     errors.push('fa.mvm.dateRequired');
@@ -259,7 +260,7 @@ export function revaluationErrors(date: string, lines: readonly RevaluationLineD
   if (lines.length === 0) {
     errors.push('fa.mvm.linesRequired');
   }
-  if (lines.some((l) => { const value = parseAmount(l.fairValue); return value === undefined || value < 0; })) {
+  if (lines.some((l) => { if (allowMissing && l.fairValue.trim() === '') return false; const value = parseAmount(l.fairValue); return value === undefined || value < 0; })) {
     errors.push('fa.rev.fairValueRequired');
   }
   if (lines.some((l) => !lifeOk(l.remainingLife))) {
@@ -270,7 +271,7 @@ export function revaluationErrors(date: string, lines: readonly RevaluationLineD
 
 export const revaluationLineBody = (l: RevaluationLineDraft) => ({
   assetId: l.assetId,
-  recoverableValue: parseAmount(l.fairValue) ?? null,
+  recoverableValue: l.fairValue.trim() === '' ? null : (parseAmount(l.fairValue) ?? null),
   remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
   asComponent: false,
 });
@@ -285,3 +286,40 @@ export const revaluationApi = {
       params: { path: { id } }, body: { id, ...impairmentHeader(h), lines: lines.map(revaluationLineBody), rowVersion },
     })),
 };
+
+// ---------- Reevaluarea în masă (02.15 M4 3.2, 4.5; macheta m4-05; pasul M4.5) ----------
+
+export const MASS_REVALUATION_BEHAVIOR = 'ValueChange.MassRevaluation';
+export type RevaluationPreview = S['RevaluationPreviewDto'];
+
+export interface MassRevaluationDraft {
+  readonly transactionTypeId: number;
+  readonly date: string;
+  readonly effectiveMonth: string;
+  readonly reasonId: number | null;
+  readonly notes: string;
+  readonly assetGroupId: number | null;
+  readonly locationId: number | null;
+  readonly custodyId: number | null;
+}
+
+export const massRevaluationApi = {
+  create: async (d: MassRevaluationDraft) => unwrap(await api.POST('/api/fixed-assets/value-changes/mass-revaluation', {
+    body: {
+      transactionTypeId: d.transactionTypeId, documentDate: d.date, effectiveMonth: d.effectiveMonth === '' ? null : d.effectiveMonth, reasonId: d.reasonId,
+      notes: text(d.notes), assetGroupId: d.assetGroupId, locationId: d.locationId, custodyId: d.custodyId,
+    },
+  })),
+  importReport: async (id: number, file: File, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/revaluation-import', {
+    params: { path: { id } }, body: { id, fileName: file.name, content: await fileToBase64(file), rowVersion },
+  })),
+};
+
+export function useRevaluationPreview(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...valueChangeKeys.detail(id), 'preview'] as const,
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/value-changes/{id}/revaluation-preview', { params: { path: { id } }, signal })),
+  });
+}

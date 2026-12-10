@@ -33,12 +33,15 @@ public static class ValueChangeKinds
     /// <summary>Modernizarea manuala (MVM-MODM): din productia proprie sau, cu investitia aleasa, din investitia in curs (SETTLE_CIP).</summary>
     public const string ImprovementManual = "ValueChange.Improvement";
 
+    /// <summary>Reevaluarea in masa (MVM-REVM, M4.5): felul REVALUATION, cu ciorna din filtru si importul raportului.</summary>
+    public const string MassRevaluationBehavior = "ValueChange.MassRevaluation";
+
     public static string? Of(string behavior) => behavior switch
     {
         ImprovementFromInvoice or ImprovementManual => Improvement,
         "ValueChange.Impairment" => Impairment,
         "ValueChange.ImpairmentReversal" => ImpairmentReversal,
-        "ValueChange.Revaluation" or "ValueChange.MassRevaluation" => Revaluation,
+        "ValueChange.Revaluation" or MassRevaluationBehavior => Revaluation,
         "ValueChange.UsefulLife" => Estimate,
         "ValueChange.Reclassification" => Reclass,
         _ => null,
@@ -139,8 +142,14 @@ public interface IAssetValueChangeStore
     Task<PostedValueChange> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, CancellationToken ct,
         IReadOnlyList<RevaluationBookDelta>? deltas = null);
 
-    /// <summary>Metoda firmei si soldurile regimurilor reevaluate (M4.4), inainte de validare.</summary>
-    Task<(byte Method, IReadOnlyList<RevaluationInputRow> Rows)> RevaluationInputsAsync(int companyId, long id, CancellationToken ct);
+    /// <summary>
+    /// Metoda firmei si soldurile regimurilor reevaluate (M4.4), inainte de validare (65406 daca o linie nu are valoarea justa); preview = true le sare
+    /// (previzualizarea reevaluarii in masa, M4.5).
+    /// </summary>
+    Task<(byte Method, IReadOnlyList<RevaluationInputRow> Rows)> RevaluationInputsAsync(int companyId, long id, CancellationToken ct, bool preview = false);
+
+    /// <summary>Fisele filtrului reevaluarii in masa (M4.5): grupa, locul si gestiunea din amplasarea curenta.</summary>
+    Task<IReadOnlyList<RevaluationCandidate>> RevaluationCandidatesAsync(int companyId, int? assetGroupId, int? locationId, int? custodyId, CancellationToken ct);
 
     Task<PostedValueChange> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, DateOnly reversalDate, string reason, CancellationToken ct);
 

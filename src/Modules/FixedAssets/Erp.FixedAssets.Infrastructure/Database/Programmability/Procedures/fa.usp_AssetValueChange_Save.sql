@@ -88,7 +88,9 @@ BEGIN
     BEGIN
         IF EXISTS (SELECT 1 FROM @Lines AS l JOIN fa.Asset AS a ON a.Id = l.AssetId WHERE a.Status NOT IN (2, 3, 4))
             THROW 65401, N'Se reevaluează numai fișele în funcțiune, în conservare sau amortizate complet.', 1;
+        -- Reevaluarea in masa (MVM-REVM, M4.5) pastreaza in ciorna fisele filtrului fara valoare justa (vin din import); validarea le cere (65406).
         IF EXISTS (SELECT 1 FROM @Lines WHERE RecoverableValue IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM core.TransactionType WHERE Id = @TransactionTypeId AND Behavior = 'ValueChange.MassRevaluation')
             THROW 65406, N'Introduceți valoarea justă din raportul evaluatorului pentru fiecare fișă.', 1;
         IF EXISTS (SELECT 1 FROM @Lines WHERE Amount IS NOT NULL OR BookCode IS NOT NULL OR AsComponent = 1 OR SourceDocumentType IS NOT NULL)
             THROW 65406, N'Reevaluarea are pe linie numai valoarea justă și, opțional, durata rămasă nouă.', 1;

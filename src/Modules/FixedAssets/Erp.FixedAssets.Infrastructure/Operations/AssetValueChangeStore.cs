@@ -101,14 +101,20 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
         }, ct);
     }
 
-    public async Task<(byte Method, IReadOnlyList<RevaluationInputRow> Rows)> RevaluationInputsAsync(int companyId, long id, CancellationToken ct)
+    public async Task<(byte Method, IReadOnlyList<RevaluationInputRow> Rows)> RevaluationInputsAsync(int companyId, long id, CancellationToken ct,
+        bool preview = false)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetValueChange_RevaluationInputs",
-            new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Id = id, Preview = preview }, ct)).ConfigureAwait(false);
         var method = await grid.ReadSingleAsync<byte>().ConfigureAwait(false);
         var rows = (await grid.ReadAsync<RevaluationInputRow>().ConfigureAwait(false)).ToList();
         return (method, rows);
     }
+
+    public async Task<IReadOnlyList<RevaluationCandidate>> RevaluationCandidatesAsync(int companyId, int? assetGroupId, int? locationId, int? custodyId,
+        CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<RevaluationCandidate>(Command("fa.usp_AssetValueChange_RevaluationCandidates",
+            new { CompanyId = companyId, AssetGroupId = assetGroupId, LocationId = locationId, CustodyId = custodyId }, ct)).ConfigureAwait(false)];
 
     public Task<PostedValueChange> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, DateOnly reversalDate, string reason,
         CancellationToken ct) =>

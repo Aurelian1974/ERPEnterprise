@@ -150,6 +150,13 @@ Un singur tip de document pentru toate operațiile de valoare și estimare, cu f
 - Transferul lunar (`RevaluationSurplusTransfer = 1`): cota lunii din planul curent minus cota planului dinaintea primei reevaluări a regimului (`HistoricalDepreciation`), cel mult rezerva rămasă; pe `TAX` suma e rezerva devenită impozabilă (`RevaluationReserveTaxable`). Cu `RevaluationSurplusTransfer = 2` nu se transferă lunar; rezerva rămasă se transferă la ieșire (M5).
 - Justificarea `65430` se cere ca la depreciere.
 
+**Reevaluarea în masă**, precizări de implementare (M4.5, 10.12.2026; propuneri aprobate autonom):
+
+- Filtrul (grupa, locul, gestiunea din amplasarea curentă; fără filtru, toate) dă liniile ciornei, fără valori; documentul are cel mult 1000 de fișe.
+- Importul CSV completează liniile documentului: „în afara filtrului” înseamnă o fișă care nu e linie a documentului (`65431`). Un rând greșit oprește tot importul; mesajul listează rândurile greșite. Un import nou suprascrie valorile fișelor din fișier și le păstrează pe celelalte.
+- Liniile fără valoare justă rămân în ciornă (avertisment în previzualizare); validarea cere documentul întreg (`65406`), deci se completează sau se scot.
+- Nota pe grupă din previzualizare e orientativă (conturile grupei); nota reală e cea a reevaluării (M4.4), pe fișă.
+
 ### 3.3 Conservarea (`fa.AssetConservation`, `CNS`)
 
 `CNS-PUN` pune fișele în starea 3 și marchează regimurile suspendate după setările `ConservationSuspendsBook` (implicit 0) și `ConservationSuspendsTax` (implicit 1) din M1 §3.11, de la luna următoare documentului. `CNS-REP`, generată din punerea validată, le repune în starea 2 și reia amortizarea de la luna următoare; durata de amortizare se prelungește cu lunile suspendate pe regimurile suspendate. Fără notă contabilă. Cel mult o conservare deschisă pe fișă (`65460`).

@@ -55,7 +55,7 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 | M4.2 | Modernizarea: `fa.AssetValueChange` + linii (felul `IMPROVEMENT`), din factură (`MVM-MOD`: linia consumată o singură dată `65411`, componenta nouă numai pe `BOOK` și valoarea adăugată pe `TAX`, `LinieImobilizarePreluata`) și manuală din investiție sau producție proprie (`MVM-MODM`); `65410`, `65412` (fișa amortizată complet revine în funcțiune cu durata nouă); planul recalculat prospectiv în tranzacție; nota, `MijlocFixModificat`, stornarea; ecranul m4-02 | M4-A2, A10 | ✓ Făcut (10.12.2026) |
 | M4.3 | Deprecierea și reluarea ei (`MVM-DEP`, `MVM-DEPR`): `IMPAIRMENT` / `IMPAIRMENT_REVERSAL` în jurnal, limitele `65420`, `65421`, raportul de evaluare atașat cerut de tranzacție (`65430`), planul pe valoarea netă nouă, nota `6813` = `29xx` și `29xx` = `7813`; ecranul m4-03 | M4-A3 | ✓ |
 | M4.4 | Reevaluarea ocazională (`MVM-REV`): calculatorul în C# (metoda netă implicită, brută din setare), rezerva păstrată pe bun, creșterea în `105` și descreșterea mai întâi pe rezervă, apoi pe cheltuială; transferul surplusului în `AML` (linia `SURPLUS_TRANSFER`, `REVALUATION_TRANSFER` în jurnal, după `RevaluationSurplusTransfer`), regimul `TAX` numai pe grupele cu `RevaluationAffectsTax` și rezerva impozabilă în `IFiscalDepreciationQuery` (D101 rd. 8); ecranul m4-04 și transferul din m3-01 | M4-A4 | ✓ |
-| M4.5 | Reevaluarea în masă (`MVM-REVM`): filtrul (grupă, gestiune, loc), importul raportului evaluatorului (`FixedAssets.Revaluation.Import`, `65431`, nimic salvat dacă un rând e greșit), liniile cu creștere și scădere, nota pe grupă; ecranul m4-05 | M4-A5 | De făcut |
+| M4.5 | Reevaluarea în masă (`MVM-REVM`): filtrul (grupă, gestiune, loc), importul raportului evaluatorului (`FixedAssets.Revaluation.Import`, `65431`, nimic salvat dacă un rând e greșit), liniile cu creștere și scădere, nota pe grupă; ecranul m4-05 | M4-A5 | ✓ |
 | M4.6 | Schimbarea estimărilor (`MVM-DNU`: durata, metoda sau valoarea reziduală; durata fiscală în intervalul clasei `65440`) și reclasificarea în altă grupă (`MVM-RCL`: `RECLASS_OUT`/`RECLASS_IN`, componenta C2 `Reclassification`, `65450`), cu planul recalculat prospectiv | Cazurile 4.9 | De făcut |
 | M4.7 | Conservarea (`CNS-PUN`, `CNS-REP`): starea 3, regimurile suspendate după `ConservationSuspendsBook`/`ConservationSuspendsTax`, `65460`, repunerea care prelungește durata cu lunile suspendate (planul nou), `MijlocFixConservat`/`MijlocFixRepusInFunctiune`, legătura cu excepția `SUSPENDED` din `AML`; ecranul m4-06 | M4-A6 | De făcut |
 | M4.8 | Compunerea și descompunerea (`CDM-CMP`, `CDM-DSC`): `fa.AssetRestructure` cu sursele și țintele, `MERGE_OUT/IN` și `SPLIT_OUT/IN` pe fiecare regim, totalurile păstrate la ban (rotunjirea pe ultima țintă, `65473`/`65482` ca verificări de siguranță), `65470–65472`, `65480`, `65481`, sursele în starea 7 cu `core.DocumentLink`, procesul-verbal, `MijlocFixRestructurat`; ecranele m4-07 și m4-08 | M4-A7, A8 | De făcut |
@@ -286,6 +286,18 @@ Teste:
 - unitare 77/77: metoda netă, metoda brută, scăderea, recuperarea cheltuielii și închiderea deprecierii;
 - Vitest 579/579; lint și tipurile fără erori.
 
+**M4.5 (10.12.2026).** Fără migrare. Reevaluarea în masă (`MVM-REVM`) e tot felul `REVALUATION`:
+- `CreateMassRevaluation` creează ciorna cu fișele filtrului (`fa.usp_AssetValueChange_RevaluationCandidates`: grupa, locul și gestiunea din amplasarea curentă; stările 2/3/4; cel mult 1000), fără valori; `fa.usp_AssetValueChange_Save` acceptă linii fără valoarea justă numai pe tranzacția `ValueChange.MassRevaluation`;
+- `ImportRevaluationReport` (`FixedAssets.Revaluation.Import`) citește CSV-ul raportului (`NrInventar;ValoareJusta;DurataRamasa;Nota`, sume în format românesc) și completează liniile; o fișă din afara documentului dă `65431`, o valoare greșită `65406`, cu toate rândurile greșite în mesaj, și nu se salvează nimic;
+- `GetRevaluationPreview` dă efectul calculatorului pe `BOOK`, totalurile și nota pe grupă (conturile grupei pe operațiile `REV_*`), din `fa.usp_AssetValueChange_RevaluationInputs` cu `@Preview = 1`;
+- validarea cere documentul întreg: o linie fără valoarea justă dă `65406` (în aceeași procedură).
+Ecranul m4-05 e în „Reevaluări”: „+ Reevaluare în masă” (filtrul), importul, previzualizarea (și pe reevaluarea ocazională, ca ciornă).
+
+Teste:
+- SQL în Docker, Mijloace fixe 87/87: `MassRevaluationIntegrationTests` acoperă M4-A5 (filtrul CLAD și locul, `65431` fără nimic salvat, importul, previzualizarea, `65406` cu o fișă fără valoare, scăderea de 18.000,00 împărțită în `105` 11.000,00 și `6813` 7.000,00);
+- unitare 79/79: citirea CSV-ului cu erorile pe rând, nota pe grupă din previzualizare;
+- Vitest 579/579; lint și tipurile fără erori.
+
 Teste:
 - `PlacementAnalyticsIntegrationTests`: nota `214.TM.G02` = `214.CJ.G01`, stornarea inversă, bonul fără schimbare de analitic fără notă;
 - unitare: `OperationRulesTests` (componentele notei, stornarea) și `PostingEngineTests` (sufixul numai pe 21x/28xx/29x, nu peste contul de pe linie);
@@ -304,7 +316,7 @@ Teste:
 - unitare 63/63 și arhitectura 7/7;
 - Vitest 70/70 (meniul și bonul), lint și tipurile fără erori.
 
-## 5. Rămase de făcut (verificat la 10.12.2026, după M4.4)
+## 5. Rămase de făcut (verificat la 10.12.2026, după M4.5)
 
 Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în care intră fiecare punct e în paranteză.
 
@@ -313,7 +325,8 @@ Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în 
 - **Preluarea inițială, rămase.** Setarea care face verificarea `OPENING_ASSETS` blocantă (`65105`, M2 7) nu există în M1; preluarea obiectelor de inventar în folosință (`OBF-INI`) vine cu M6.
 - **M4.2, rămase.** Sursa „investiție în curs” a modernizării manuale nu are test de integrare: intră în E2E-ul M4.9. Butonul „Adaugă ca modernizare” din coada „Imobilizări de preluat” (acum linia se alege din ecranul Modernizări) și verificarea vizuală a ecranului m4-02 rămân tot pentru M4.9.
 - **M4.3, rămase.** Tabul „Reluări” din macheta m4-03 (reluările apar acum în aceeași listă) și verificarea vizuală a ecranului intră în M4.9. Limita IAS 36 a reluării (cel mult valoarea netă fără depreciere) nu e verificată separat: limita `65421` o acoperă cât timp amortizarea nu s-a schimbat (de confirmat cu contabilul).
-- **M4.4, rămase.** Rândul 8 al D101 (rezerva din reevaluare devenită impozabilă) nu e legat în fișa impozitului pe profit din Finanțe: FA dă suma în `RevaluationReserveTaxable`, iar legarea așteaptă confirmarea formularului D101 2026 (punct deschis din M3.7). Transferul rezervei rămase la ieșire intră în M5. Reevaluarea în masă (`MVM-REVM`) și importul raportului intră în M4.5. Verificarea vizuală a ecranului m4-04 intră în M4.9. Cota istorică a transferului (cota planului din luna de efect, la prima reevaluare) și metoda brută pe valoare netă zero (aplicată ca metoda netă) sunt de confirmat cu contabilul.
+- **M4.4, rămase.** Rândul 8 al D101 (rezerva din reevaluare devenită impozabilă) nu e legat în fișa impozitului pe profit din Finanțe: FA dă suma în `RevaluationReserveTaxable`, iar legarea așteaptă confirmarea formularului D101 2026 (punct deschis din M3.7). Transferul rezervei rămase la ieșire intră în M5. Verificarea vizuală a ecranelor m4-04 și m4-05 intră în M4.9. Cota istorică a transferului (cota planului din luna de efect, la prima reevaluare) și metoda brută pe valoare netă zero (aplicată ca metoda netă) sunt de confirmat cu contabilul.
+- **M4.5, rămase.** Importul primește numai CSV (UTF-8, separatorul „;”); un fișier Excel se salvează întâi ca CSV. Filtrul nu are clasa de catalog (M4 §3.2 o numește; planul cere grupa, gestiunea și locul) și nu se păstrează pe document. Ambele se decid la verificarea vizuală din M4.9.
 - **M4.** Dezactivarea regimului IFRS cu documente (`65009`) intră în M4.9; cererea planului alternativ IFRS (C1) la activare rămâne deschisă.
 - **M3, amânate.** Achizițiile planificate din necesarul A2 în proiecție (cer marcajul de imobilizare pe linia necesarului); citirile prin evenimentul `CitireUtilajInregistrata` (vin cu 02.08).
 - **M5–M7.** De detaliat la începutul fiecărei părți (secțiunea 3); M4 este detaliat (M4.1–M4.10).

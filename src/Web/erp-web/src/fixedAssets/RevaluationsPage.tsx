@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { problemMessage } from '../api/problem';
@@ -15,8 +15,8 @@ import { money, ReversePanel, useDocumentOptions, type DocumentOptions } from '.
 import { JustificationAttachments } from './ImpairmentsPage';
 import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } from './transfersApi';
 import {
-  nextMonth, REVALUATION, REVALUATION_BEHAVIOR, revaluationApi, revaluationErrors, VALUE_CHANGE_DOCUMENT_TYPE, valueChangeApi, valueChangeKeys,
-  useValueChange, useValueChanges, type ImpairmentHeader, type RevaluationLineDraft, type ValueChange,
+  MASS_REVALUATION_BEHAVIOR, massRevaluationApi, nextMonth, REVALUATION, REVALUATION_BEHAVIOR, revaluationApi, useRevaluationPreview, revaluationErrors, VALUE_CHANGE_DOCUMENT_TYPE, valueChangeApi, valueChangeKeys,
+  useValueChange, useValueChanges, type ImpairmentHeader, type MassRevaluationDraft, type RevaluationLineDraft, type ValueChange,
 } from './valueChangesApi';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
@@ -30,6 +30,7 @@ export function RevaluationsPage() {
   const [params, setParams] = useSearchParams();
   const selected = Number(params.get('id')) || undefined;
   const creating = params.get('nou') === '1';
+  const creatingMass = params.get('nou') === 'masa';
   const [status, setStatus] = useState<number | undefined>(undefined);
   const list = useValueChanges(status, REVALUATION);
   const rows = useMemo(() => (list.data ?? []).filter((x) => x.changeKind === REVALUATION), [list.data]);
@@ -46,7 +47,12 @@ export function RevaluationsPage() {
           <h1>{t('menu.faRevaluations')}</h1>
           <div className="sub2">{t('fa.rev.subtitle')}</div>
         </div>
-        {canCreate && <div className="actions"><button type="button" className="btn primary" onClick={() => setParams({ nou: '1' })}>{t('fa.rev.new')}</button></div>}
+        {canCreate && (
+          <div className="actions">
+            <button type="button" className="btn ghost" onClick={() => setParams({ nou: 'masa' })}>{t('fa.rev.newMass')}</button>
+            <button type="button" className="btn primary" onClick={() => setParams({ nou: '1' })}>{t('fa.rev.new')}</button>
+          </div>
+        )}
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.faRevaluations')}>
@@ -95,7 +101,9 @@ export function RevaluationsPage() {
         <section className="card detail-card">
           {options.data === undefined
             ? (options.isError ? <LoadError message={t('app.loadError')} onRetry={options.refetch} /> : <p className="muted" role="status">{t('app.loading')}</p>)
-            : creating && canCreate
+            : creatingMass && canCreate
+              ? <MassRevaluationForm options={options.data} onCreated={(id) => setParams({ id: String(id) })} />
+              : creating && canCreate
               ? <RevaluationForm key="new" options={options.data} canSave onSaved={(id) => setParams({ id: String(id) })} />
               : selected === undefined
                 ? <p className="muted empty-detail">{t('fa.mvm.select')}</p>
@@ -117,21 +125,24 @@ function RevaluationPanel({ id, options, permissions }: {
   }
   const data = doc.data;
   const canCreate = permissions.includes('FixedAssets.ValueChange.Create');
+  const mass = data.behavior === MASS_REVALUATION_BEHAVIOR;
   return (
     <div className="company-panel">
       <div className="panel-head">
         <div>
           <h2>{data.transactionCode} {data.number ?? t('fa.doc.draftNumber')} <span className={operationPill(data.status)}>{t(operationStatusKey(data.status))}</span></h2>
           <div className="muted">
-            {t('fa.rev.kind')} · {dateText(data.documentDate)} · {t('fa.mvm.effect', { month: monthText(data.effectiveMonth) })}
+            {t(mass ? 'fa.rev.kindMass' : 'fa.rev.kind')} · {dateText(data.documentDate)} · {t('fa.mvm.effect', { month: monthText(data.effectiveMonth) })}
             {data.reasonName == null ? '' : ` · ${data.reasonName}`}
           </div>
           {data.reversalReason != null && <div className="muted small">{t('fa.doc.reversedOn', { date: dateText(data.reversalDate), reason: data.reversalReason })}</div>}
         </div>
       </div>
       {data.status === 1
-        ? <RevaluationForm key={data.rowVersion} document={data} options={options} canSave={canCreate} onSaved={() => undefined} />
+        ? <RevaluationForm key={data.rowVersion} document={data} options={options} canSave={canCreate} allowMissing={mass} onSaved={() => undefined} />
         : <RevaluationLines document={data} />}
+      {data.status === 1 && mass && permissions.includes('FixedAssets.Revaluation.Import') && <RevaluationImport document={data} />}
+      {data.status === 1 && <RevaluationPreviewPanel document={data} />}
       <RevaluationBooks document={data} />
       <JustificationAttachments document={data} canAttach={canCreate && data.status === 1} />
       <RevaluationActions document={data} canCreate={canCreate} canValidate={permissions.includes('FixedAssets.ValueChange.Validate')}
@@ -220,10 +231,11 @@ const linesOf = (document: ValueChange | undefined): RevaluationLineDraft[] => (
 }));
 
 /** Ciorna reevaluarii (MVM-REV): antetul si, pe fisa, valoarea justa din raport si durata ramasa noua (optionala). */
-function RevaluationForm({ document, options, canSave, onSaved }: {
+function RevaluationForm({ document, options, canSave, allowMissing = false, onSaved }: {
   readonly document?: ValueChange;
   readonly options: DocumentOptions;
   readonly canSave: boolean;
+  readonly allowMissing?: boolean;
   readonly onSaved: (id: number) => void;
 }) {
   const queryClient = useQueryClient();
@@ -240,7 +252,7 @@ function RevaluationForm({ document, options, canSave, onSaved }: {
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const errors = revaluationErrors(draft.date, draft.lines);
+  const errors = revaluationErrors(draft.date, draft.lines, allowMissing);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   useUnsavedChanges(dirty && canSave);
   const setLine = (index: number, patch: Partial<RevaluationLineDraft>) =>
@@ -350,6 +362,7 @@ function RevaluationForm({ document, options, canSave, onSaved }: {
           </table>
         )}
         <p className="muted small">{t('fa.rev.linesHint')}</p>
+        {allowMissing && <p className="muted small">{t('fa.rev.massHint')}</p>}
       </fieldset>
       {canSave && (
         <>
@@ -362,6 +375,203 @@ function RevaluationForm({ document, options, canSave, onSaved }: {
           </div>
         </>
       )}
+    </>
+  );
+}
+
+/** Importul raportului evaluatorului (CSV): completeaza liniile documentului; o fisa din afara lui sau o valoare gresita opreste tot importul. */
+function RevaluationImport({ document }: { readonly document: ValueChange }) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const send = async (file: File) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const result = await massRevaluationApi.importReport(document.id, file, document.rowVersion);
+      await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
+      notify(t('fa.rev.imported', { rows: result.importedRows, missing: result.linesWithoutValue }));
+    } catch (e) {
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
+      if (input.current !== null) input.current.value = '';
+    }
+  };
+  return (
+    <fieldset>
+      <legend>{t('fa.rev.import')}</legend>
+      <ErrorBanner message={error} />
+      <p className="muted small">{t('fa.rev.importFormat')} <span className="mono">NrInventar;ValoareJusta;DurataRamasa;Nota</span></p>
+      <label className="btn ghost">
+        {t('fa.rev.importFile')}
+        <input ref={input} type="file" hidden disabled={busy} accept=".csv,.txt"
+          onChange={(e) => { const file = e.target.files?.[0]; if (file !== undefined) void send(file); }} />
+      </label>
+    </fieldset>
+  );
+}
+
+const OPERATION_KEYS: Record<string, TextKey> = {
+  REV_DEP_OFF: 'fa.rev.op.depOff', REV_DEP_ON: 'fa.rev.op.depOn', REV_IMP_OFF: 'fa.rev.op.impOff', REV_RESERVE_UP: 'fa.rev.op.reserveUp',
+  REV_RESERVE_DOWN: 'fa.rev.op.reserveDown', REV_GAIN: 'fa.rev.op.gain', REV_LOSS: 'fa.rev.op.loss',
+};
+
+/** Previzualizarea ciornei (de pe server, cu rotunjirea firmei): totalurile, efectul pe fise si nota pe grupa. */
+function RevaluationPreviewPanel({ document }: { readonly document: ValueChange }) {
+  const preview = useRevaluationPreview(document.id, document.lines.length > 0);
+  if (preview.data === undefined) {
+    return preview.isError ? <LoadError message={preview.error.message} onRetry={() => void preview.refetch()} /> : null;
+  }
+  const p = preview.data;
+  return (
+    <>
+      <h3>{t('fa.rev.preview')}</h3>
+      <div className="kpi-row">
+        <div className="kpi"><div className="kpi-label">{t('fa.rev.kpi.assets')}</div><div className="kpi-value">{p.assets}</div>
+          <div className="muted small">{t('fa.rev.kpi.withoutValue', { count: p.withoutValue })}</div></div>
+        <div className="kpi"><div className="kpi-label">{t('fa.mvm.net')}</div><div className="kpi-value">{money(p.netValue)}</div></div>
+        <div className="kpi"><div className="kpi-label">{t('fa.rev.fairValue')}</div><div className="kpi-value">{money(p.fairValue)}</div></div>
+        <div className="kpi"><div className="kpi-label">{t('fa.rev.kpi.increases', { count: p.increases })}</div><div className="kpi-value">{money(p.increaseAmount)}</div></div>
+        <div className={p.decreases > 0 ? 'kpi bad' : 'kpi'}><div className="kpi-label">{t('fa.rev.kpi.decreases', { count: p.decreases })}</div>
+          <div className="kpi-value">{money(p.decreaseAmount)}</div></div>
+      </div>
+      {p.lines.length > 0 && (
+        <table className="simple" aria-busy={preview.isFetching}>
+          <thead>
+            <tr>
+              <th scope="col">{t('fa.asset.col.asset')}</th>
+              <th scope="col" className="num">{t('fa.mvm.net')}</th>
+              <th scope="col" className="num">{t('fa.rev.fairValue')}</th>
+              <th scope="col" className="num">{t('fa.rev.difference')}</th>
+              <th scope="col" className="num">{t('fa.rev.reserveDelta')}</th>
+              <th scope="col" className="num">{t('fa.rev.result')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {p.lines.map((l) => (
+              <tr key={l.lineId}>
+                <td className="mono">{l.inventoryNumber}</td>
+                <td className="num">{money(l.netValue)}</td>
+                <td className="num">{money(l.fairValue)}</td>
+                <td className="num">{deltaText(l.difference)}</td>
+                <td className="num">{deltaText(l.reserveDelta)}</td>
+                <td className="num">{deltaText(l.result)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {p.note.length > 0 && (
+        <>
+          <h3>{t('fa.rev.note')}</h3>
+          <table className="simple">
+            <thead>
+              <tr>
+                <th scope="col">{t('fa.doc.group')}</th>
+                <th scope="col">{t('fa.rev.debit')}</th>
+                <th scope="col">{t('fa.rev.credit')}</th>
+                <th scope="col" className="num">{t('fa.rev.amount')}</th>
+                <th scope="col">{t('fa.rev.operation')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {p.note.map((n) => (
+                <tr key={`${n.assetGroupCode}-${n.operation}`}>
+                  <td className="mono">{n.assetGroupCode}</td>
+                  <td className="mono">{n.debitAccount ?? '—'}</td>
+                  <td className="mono">{n.creditAccount ?? '—'}</td>
+                  <td className="num">{money(n.amount)}</td>
+                  <td>{t(OPERATION_KEYS[n.operation] ?? 'fa.rev.operation')} · {t('fa.pif.assets', { count: n.assets })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted small">{t('fa.rev.noteHint')}</p>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Ciorna reevaluarii in masa (MVM-REVM): antetul si filtrul (grupa, locul, gestiunea); fisele filtrului devin liniile, fara valori. */
+function MassRevaluationForm({ options, onCreated }: { readonly options: DocumentOptions; readonly onCreated: (id: number) => void }) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const transaction = useMemo(() => options.lookups.transactions.find((x) => x.documentType === VALUE_CHANGE_DOCUMENT_TYPE && x.behavior === MASS_REVALUATION_BEHAVIOR),
+    [options]);
+  const groups = useMemo(() => options.groups.filter((g) => g.isActive && [1, 2, 3].includes(g.nature)), [options]);
+  const custodies = useMemo(() => options.reasons.filter((r) => r.kind === 'CUSTODY' && r.isActive), [options]);
+  const [draft, setDraft] = useState<MassRevaluationDraft>({
+    transactionTypeId: transaction?.id ?? 0, date: todayIso(), effectiveMonth: '', reasonId: null, notes: '', assetGroupId: null, locationId: null, custodyId: null,
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const create = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const saved = await massRevaluationApi.create({ ...draft, transactionTypeId: transaction?.id ?? 0 });
+      await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
+      notify(t('fa.doc.saved'));
+      onCreated(saved.id);
+    } catch (e) {
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <h2>{t('fa.rev.kindMass')}</h2>
+      <fieldset>
+        <legend>{t('fa.doc.header')}</legend>
+        <div className="cols3">
+          <label className="stacked">{t('fa.mvm.date')}
+            <DateInput value={draft.date} required onChange={(value) => setDraft({ ...draft, date: value })} aria-label={t('fa.mvm.date')} />
+          </label>
+          <label className="stacked">{t('fa.mvm.effectiveMonth')}
+            <input className="cell-input" type="month" value={(draft.effectiveMonth || nextMonth(draft.date)).slice(0, 7)}
+              onChange={(e) => setDraft({ ...draft, effectiveMonth: e.target.value === '' ? '' : `${e.target.value}-01` })} />
+          </label>
+        </div>
+        <label className="stacked">{t('fa.pif.notes')}
+          <textarea className="cell-input" rows={2} maxLength={1000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>{t('fa.rev.filter')}</legend>
+        <div className="cols3">
+          <label className="stacked">{t('fa.doc.group')}
+            <select className="cell-input" value={draft.assetGroupId ?? ''} onChange={(e) => setDraft({ ...draft, assetGroupId: idOf(e.target.value) })}>
+              <option value="">{t('fa.rev.all')}</option>
+              {groups.map((g) => <option key={g.id} value={g.id}>{`${g.code} · ${g.name}`}</option>)}
+            </select>
+          </label>
+          <label className="stacked">{t('fa.asset.location')}
+            <select className="cell-input" value={draft.locationId ?? ''} onChange={(e) => setDraft({ ...draft, locationId: idOf(e.target.value) })}>
+              <option value="">{t('fa.rev.all')}</option>
+              {options.lookups.locations.map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
+            </select>
+          </label>
+          <label className="stacked">{t('fa.bmf.custody')}
+            <select className="cell-input" value={draft.custodyId ?? ''} onChange={(e) => setDraft({ ...draft, custodyId: idOf(e.target.value) })}>
+              <option value="">{t('fa.rev.all')}</option>
+              {custodies.map((c) => <option key={c.id} value={c.id ?? ''}>{`${c.code} · ${c.name}`}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="muted small">{t('fa.rev.filterHint')}</p>
+      </fieldset>
+      {transaction === undefined && <p className="field-error" role="alert">{t('fa.rev.noMassTransaction')}</p>}
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button type="button" className="btn primary" disabled={busy || transaction === undefined || draft.date === ''} onClick={() => void create()}>
+          {t('fa.rev.createMass')}
+        </button>
+      </div>
     </>
   );
 }

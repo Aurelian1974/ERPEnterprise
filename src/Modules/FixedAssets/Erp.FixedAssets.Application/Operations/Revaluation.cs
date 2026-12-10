@@ -5,9 +5,13 @@ namespace Erp.FixedAssets.Application.Operations;
 
 // Reevaluarea ocazionala (02.15 M4 3.2, 4.4; pasul M4.4): calculatorul in C#, cu rotunjirea firmei (decizia 3 a detalierii M4), si nota ei.
 
-/// <summary>Soldurile unui regim reevaluat (fa.usp_AssetValueChange_RevaluationInputs) si valoarea justa din raport.</summary>
+/// <summary>
+/// Soldurile unui regim reevaluat (fa.usp_AssetValueChange_RevaluationInputs) si valoarea justa din raport; grupa si conturile ei servesc nota pe grupa
+/// din previzualizare (M4.5).
+/// </summary>
 public sealed record RevaluationInputRow(long LineId, long AssetId, string InventoryNumber, string BookCode, decimal FairValue, decimal GrossValue,
-    decimal AccumulatedDepreciation, decimal Impairment, decimal RevaluationReserve, decimal PriorResult);
+    decimal AccumulatedDepreciation, decimal Impairment, decimal RevaluationReserve, decimal PriorResult, int AssetGroupId = 0, string? AssetGroupCode = null,
+    string? AssetAccountCode = null, string? DepreciationAccountCode = null, string? ImpairmentAccountCode = null, string? ReserveAccountCode = null);
 
 /// <summary>Efectul pe un regim, scris de validare in jurnal (MovementType REVALUATION).</summary>
 public sealed record RevaluationBookDelta(long LineId, string BookCode, decimal GrossDelta, decimal DepreciationDelta, decimal ImpairmentDelta,

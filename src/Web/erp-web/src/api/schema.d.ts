@@ -17493,6 +17493,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/value-changes/mass-revaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateMassRevaluation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/value-changes/{id}/revaluation-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ImportRevaluationReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/value-changes/{id}/revaluation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRevaluationPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -22099,6 +22147,23 @@ export interface components {
             expiresAt: null | string;
             reason: string;
         };
+        CreateMassRevaluation: {
+            /** Format: int32 */
+            transactionTypeId: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            effectiveMonth: null | string;
+            /** Format: int32 */
+            reasonId: null | number;
+            notes: null | string;
+            /** Format: int32 */
+            assetGroupId: null | number;
+            /** Format: int32 */
+            locationId: null | number;
+            /** Format: int32 */
+            custodyId: null | number;
+        };
         CreatePaymentOrderFromStatementLine: {
             /** Format: int64 */
             bankStatementLineId: number;
@@ -26395,6 +26460,15 @@ export interface components {
             /** Format: int32 */
             id: number;
             rows: components["schemas"]["PrecompletedValue"][];
+        };
+        ImportRevaluationReport: {
+            /** Format: int64 */
+            id: number;
+            fileName: string;
+            /** Format: byte */
+            content: string;
+            /** Format: byte */
+            rowVersion: string;
         };
         ImportSalesOrders: {
             format: components["schemas"]["OrderImportFormat"];
@@ -33937,6 +34011,63 @@ export interface components {
             /** Format: int64 */
             id: number;
             comment: string;
+        };
+        RevaluationImportResultDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            importedRows: number;
+            /** Format: int32 */
+            linesWithoutValue: number;
+        };
+        RevaluationNoteLineDto: {
+            assetGroupCode: string;
+            operation: string;
+            debitAccount: null | string;
+            creditAccount: null | string;
+            /** Format: double */
+            amount: number;
+            /** Format: int32 */
+            assets: number;
+        };
+        RevaluationPreviewDto: {
+            /** Format: int32 */
+            assets: number;
+            /** Format: int32 */
+            withoutValue: number;
+            /** Format: double */
+            netValue: number;
+            /** Format: double */
+            fairValue: number;
+            /** Format: int32 */
+            increases: number;
+            /** Format: double */
+            increaseAmount: number;
+            /** Format: int32 */
+            decreases: number;
+            /** Format: double */
+            decreaseAmount: number;
+            lines: components["schemas"]["RevaluationPreviewLineDto"][];
+            note: components["schemas"]["RevaluationNoteLineDto"][];
+        };
+        RevaluationPreviewLineDto: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            /** Format: double */
+            netValue: number;
+            /** Format: double */
+            fairValue: number;
+            /** Format: double */
+            difference: number;
+            /** Format: double */
+            reserveDelta: number;
+            /** Format: double */
+            result: number;
         };
         ReverseAnalyticAllocation: {
             /** Format: int64 */
@@ -109688,6 +109819,159 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateMassRevaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMassRevaluation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetValueChange"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportRevaluationReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRevaluationReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevaluationImportResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRevaluationPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevaluationPreviewDto"];
+                };
             };
             /** @description Not Found */
             404: {

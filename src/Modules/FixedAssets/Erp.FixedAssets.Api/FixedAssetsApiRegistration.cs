@@ -183,6 +183,14 @@ public static class FixedAssetsApiRegistration
                 return Results.File(file.Content, file.ContentType, file.FileName);
             })
             .WithName("DownloadValueChangeAttachment").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
+        // Reevaluarea in masa (M4.5): ciorna din filtru, importul raportului si previzualizarea.
+        fa.MapPost("/value-changes/mass-revaluation", (CreateMassRevaluation body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateMassRevaluation").Saves<SavedAssetValueChange>();
+        fa.MapPost("/value-changes/{id:long}/revaluation-import", (long id, ImportRevaluationReport body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ImportRevaluationReport").Saves<RevaluationImportResultDto>();
+        fa.MapGet("/value-changes/{id:long}/revaluation-preview", (long id, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetRevaluationPreview(id), ct)).WithName("GetRevaluationPreview").Produces<RevaluationPreviewDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static void MapCommissionings(RouteGroupBuilder fa)

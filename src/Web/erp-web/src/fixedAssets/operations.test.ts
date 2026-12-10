@@ -106,6 +106,9 @@ describe('reevaluarea (m4-04)', () => {
     expect(revaluationErrors('2026-11-30', [rev('')])).toEqual(['fa.rev.fairValueRequired']);
     expect(revaluationErrors('2026-11-30', [rev('1.000,00', '0')])).toEqual(['fa.mvm.lifeInvalid']);
     expect(revaluationErrors('', [])).toEqual(['fa.mvm.dateRequired', 'fa.mvm.linesRequired']);
+    // Reevaluarea în masă păstrează în ciornă fișele fără valoare (vin din import).
+    expect(revaluationErrors('2026-11-30', [rev('')], true)).toEqual([]);
+    expect(revaluationLineBody(rev('')).recoverableValue).toBeNull();
   });
 
   it('trimite valoarea justă ca valoare recuperabilă, fără sumă', () => {

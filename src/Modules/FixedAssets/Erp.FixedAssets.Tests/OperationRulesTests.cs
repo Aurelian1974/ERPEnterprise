@@ -158,4 +158,37 @@ public sealed class OperationRulesTests
         Assert.Equal(["REV_DEP_OFF", "REV_IMP_OFF", "REV_RESERVE_UP", "REV_GAIN"],
             RevaluationCalculator.Components(delta, 6, 412, "MF 000412", 3, false).Select(p => p.OperationTypeCode));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A5")]
+    public void The_report_import_reads_romanian_amounts_and_lists_every_bad_row()
+    {
+        var csv = "NrInventar;ValoareJusta;DurataRamasa;Nota\r\nMF 000009;904.000,00;;\r\nMF 000014;498000.50;240;Raport 2026\r\n\r\nMF 000022;;;\r\n"
+            + "MF 000031;1000;0;\r\nMF 000009;1,00;;";
+        var parsed = RevaluationImport.Parse(System.Text.Encoding.UTF8.GetBytes(csv));
+
+        Assert.Equal([("MF 000009", 904_000m, (short?)null, (string?)null), ("MF 000014", 498_000.50m, (short?)240, "Raport 2026")],
+            parsed.Rows.Select(r => (r.InventoryNumber, r.FairValue, r.RemainingLifeMonths, r.Notes)));
+        Assert.Equal(3, parsed.Errors.Count);
+        Assert.StartsWith("Rândul 5 (MF 000022)", parsed.Errors[0], StringComparison.Ordinal);
+        Assert.StartsWith("Rândul 6 (MF 000031)", parsed.Errors[1], StringComparison.Ordinal);
+        Assert.StartsWith("Rândul 7: fișa MF 000009", parsed.Errors[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A5")]
+    public void The_preview_splits_a_decrease_over_the_reserve_between_105_and_6813_in_the_group_note()
+    {
+        RevaluationInputRow Row(long line, decimal fair, decimal gross, decimal depreciation, decimal reserve) =>
+            new(line, line, $"MF {line:000000}", "BOOK", fair, gross, depreciation, 0m, reserve, 0m, 1, "CLAD", "212", "2812", "2912", "105");
+        var rows = new[] { Row(9, 904_000m, 1_000_000m, 187_600m, 0m), Row(22, 70_200m, 100_000m, 11_800m, 11_000m) };
+        var deltas = rows.Select(r => RevaluationCalculator.Compute(r, RevaluationMethods.Net, Cents)).ToList();
+
+        var preview = RevaluationPreview.Build(rows, deltas, lineCount: 3);
+
+        Assert.Equal((3, 1, 1, 91_600m, 1, 18_000m), (preview.Assets, preview.WithoutValue, preview.Increases, preview.IncreaseAmount, preview.Decreases,
+            preview.DecreaseAmount));
+        Assert.Equal([("REV_DEP_OFF", "2812", "212", 199_400m), ("REV_RESERVE_UP", "212", "105", 91_600m), ("REV_RESERVE_DOWN", "105", "212", 11_000m),
+            ("REV_LOSS", "6813", "212", 7_000m)], preview.Note.Select(n => (n.Operation, n.DebitAccount, n.CreditAccount, n.Amount)));
+    }
 }
