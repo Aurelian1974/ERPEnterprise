@@ -162,6 +162,24 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetConservation").Saves<SavedAssetConservation>();
         fa.MapPost("/conservations/{id:long}/cancel", (long id, CancelAssetConservation body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetConservation").Saves<SavedAssetConservation>();
+        fa.MapGet("/transfers/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintAssetTransfer(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PrintAssetTransfer").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/conservations/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintAssetConservation(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PrintAssetConservation").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/restructures/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintAssetRestructure(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PrintAssetRestructure").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
         fa.MapGet("/restructures", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new GetAssetRestructures(status), ct))
             .WithName("GetAssetRestructures").Produces<IReadOnlyList<AssetRestructureListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/restructures/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetRestructure(id), ct))

@@ -91,6 +91,8 @@ Reguli de business:
   - predătorul și primitorul sunt locurile de folosință;
   - „în baza” primește motivul și observațiile bonului;
   - valoarea de inventar e valoarea brută BOOK și se tipărește numai cu permisiunea de valori.
+
+  Precizări M4.10 (10.12.2026): bonul se tipărește din lista bonurilor (butonul „Bon 14-2-3A (PDF)”, `GET /api/fixed-assets/transfers/{id}/pdf`), din orice stare în afară de anulat; ciorna apare ca „(ciornă)”, iar bonul stornat e marcat „STORNAT”. Datele firmei sunt cele valabile la data bonului (`ICompanyDirectory`). Sub linii se tipăresc responsabilii vechi și noi, când există.
 - **Rămase:** lista „Rămase de făcut” din planul părții (secțiunea 5).
 
 ### 3.2 Documentul de modificare a valorii (`fa.AssetValueChange`, `MVM`)
@@ -174,6 +176,7 @@ Precizări de implementare (M4.7, 10.12.2026; propuneri aprobate autonom):
 - Suspendarea începe în luna efectului (implicit luna următoare documentului; `fa.AssetBook.SuspendedFrom`): amortizarea lunii documentului se calculează încă. Planul regimului suspendat nu are rate de la luna efectului; la repunere planul nou împarte valoarea rămasă pe lunile rămase din durată, iar lunile suspendate nu se numără (durata se prelungește cu ele; linia repunerii păstrează lunile suspendate).
 - Repunerea poate lua o parte din fișele punerii; celelalte rămân în conservare. Legătura cu punerea e `SourceConservationId`, nu `core.DocumentLink`.
 - Stornarea punerii e blocată cât timp există o repunere validată pe fișele ei (`65490`, care vede și conservările ulterioare); stornarea repunerii readuce fișele în conservare.
+- Procesul-verbal (M4.10): butonul „Proces-verbal (PDF)” din lista conservărilor (`GET /api/fixed-assets/conservations/{id}/pdf`) tipărește procesul-verbal de punere în conservare sau de repunere în funcțiune: constatarea comisiei, luna efectului și regimurile suspendate, motivul, data estimată a repunerii, fișele cu valoarea brută (numai cu permisiunea de valori) și luna suspendării sau lunile suspendate, observațiile și semnăturile comisiei (președinte, membri) și aprobarea. Comisia nu se păstrează pe document; numele se scriu de mână.
 
 ### 3.4 Compunerea și descompunerea (`fa.AssetRestructure`, `CDM`)
 
@@ -200,6 +203,7 @@ Precizări de implementare (M4.8, 10.12.2026; propuneri aprobate autonom):
 - Fișele noi primesc numărul de inventar următor, grupa și clasa sursei, locul ales sau al sursei, durata rămasă (aleasă pe `BOOK`/`IFRS`; pe `TAX` cea mai lungă durată rămasă a surselor) și amortizarea din luna efectului (implicit luna următoare). Pe `TAX`, compunerea ia profilul surselor cu amortizarea începută (`65471` dacă diferă), altfel profilul grupei.
 - Legătura surse–ținte e în tabelele documentului (`fa.AssetRestructureSource`/`Target`), nu în `core.DocumentLink`. Componentele sursei nu se distribuie: sursa cu componente active e refuzată (`65472`).
 - Stornarea (numai ultima operație pe toate fișele implicate, `65490`) anulează jurnalul, trece fișele noi în starea 9 (numerele nu se refolosesc) și readuce sursele în starea dinainte.
+- Procesul-verbal (M4.10) se tipărește din lista documentelor (`GET /api/fixed-assets/restructures/{id}/pdf`), nu se atașează automat: fișele sursă cu grupa și valoarea brută dinainte, fișele rezultate cu partea, locul și valoarea brută (valorile numai cu permisiunea de valori), mențiunea că valoarea fiscală și amortizarea cumulată se păstrează, semnăturile comisiei și aprobarea.
 
 ## 4. Fluxuri principale
 

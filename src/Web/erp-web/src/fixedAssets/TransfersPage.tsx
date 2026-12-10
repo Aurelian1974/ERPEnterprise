@@ -7,6 +7,7 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { PdfButton } from './PdfButton';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
@@ -468,6 +469,9 @@ function TransferActions({ transfer, canCreate, canValidate, canReceive }: {
           <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => transferApi.validate(transfer.id, transfer.rowVersion), 'fa.doc.validated')}>
             {t('fa.doc.validate')}
           </button>
+        )}
+        {transfer.status !== 9 && (
+          <PdfButton path={`/api/fixed-assets/transfers/${String(transfer.id)}/pdf`} fileName='bon-miscare.pdf' label={t('fa.form.transfer')} />
         )}
         {transfer.status === 3 && canValidate && (
           <ReversePanel busy={busy} onReverse={(reason, date) => void run(() => transferApi.reverse(transfer.id, transfer.rowVersion, reason, date), 'fa.doc.reversed')} />

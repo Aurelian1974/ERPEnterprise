@@ -74,7 +74,12 @@ public sealed class FixedAssetsDatabase(SqlServerFixture sql) : IAsyncLifetime
                 DefaultPrecisionPolicyId, IncludeInConsolidation, IsActive, CreatedBy)
             SELECT @Code, @Name, @FiscalCode, 1, 0, N'J40/1234/2015', N'Str. Exemplu 1', N'București', N'B', 'RO', Id, 1, 1, 1
             FROM core.PrecisionPolicy WHERE Code = N'STANDARD';
-            SELECT CAST(SCOPE_IDENTITY() AS int);
+            DECLARE @Id int = SCOPE_IDENTITY();
+            -- Datele firmei pentru documente (02.01, core.CompanyVersion), ca la salvarea firmei din ecran.
+            INSERT INTO core.CompanyVersion (CompanyId, ValidFrom, Name, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
+                ModifiedAt, ModifiedBy)
+            VALUES (@Id, '2020-01-01', @Name, 1, 0, N'J40/1234/2015', N'Str. Exemplu 1', N'București', N'B', 'RO', SYSUTCDATETIME(), 1);
+            SELECT @Id;
             """, new { Code = code, Name = name, FiscalCode = fiscalCode });
 }
 

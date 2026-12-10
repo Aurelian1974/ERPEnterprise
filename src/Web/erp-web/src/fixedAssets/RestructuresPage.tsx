@@ -7,6 +7,7 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { PdfButton } from './PdfButton';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
@@ -435,6 +436,9 @@ function RestructureActions({ document, canValidate, canCancel, canReverse }: {
           <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => restructureApi.validate(document.id, document.rowVersion), 'fa.doc.validated')}>
             {t('fa.doc.validate')}
           </button>
+        )}
+        {document.status !== 9 && (
+          <PdfButton path={`/api/fixed-assets/restructures/${String(document.id)}/pdf`} fileName='pv-restructurare.pdf' label={t('fa.form.record')} />
         )}
         {document.status === 3 && canReverse && (
           <ReversePanel busy={busy} onReverse={(reason, date) => void run(() => restructureApi.reverse(document.id, document.rowVersion, reason, date), 'fa.doc.reversed')} />

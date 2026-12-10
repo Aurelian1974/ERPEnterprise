@@ -10265,6 +10265,8 @@ export const ro = {
   'fa.report.commissioning': 'Data PIF',
   'fa.report.lastMonth': 'Ultima lună amortizată',
   'fa.report.accumulated': 'Amortizare cumulată',
+  'fa.form.transfer': 'Bon 14-2-3A (PDF)',
+  'fa.form.record': 'Proces-verbal (PDF)',
   'fa.report.byResponsible': 'Bunuri pe responsabil',
   'fa.report.movements': 'Mișcări în perioadă',
   'fa.report.valueChanges': 'Modernizări și reevaluări',

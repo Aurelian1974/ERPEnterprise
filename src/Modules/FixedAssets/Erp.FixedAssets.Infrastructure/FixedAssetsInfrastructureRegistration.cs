@@ -69,6 +69,8 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Operations.IAssetConservationStore, Operations.AssetConservationStore>();
         services.AddScoped<Application.Operations.IAssetRestructureStore, Operations.AssetRestructureStore>();
         services.AddScoped<Application.Reports.IOperationReportStore, Reports.OperationReportStore>();
+        services.AddScoped<Application.Operations.IOperationFormStore, Operations.OperationFormStore>();
+        services.AddSingleton<Application.Operations.IOperationFormPrinter, Operations.OperationFormPrinter>();
         services.AddScoped<Application.Operations.IAnalyticAllocationStore, Operations.AnalyticAllocationStore>();
         services.AddScoped<Application.Operations.OperationPeriodGuard>();
         services.AddScoped<IAssetPlacementQuery, Application.Operations.AssetPlacementQuery>();

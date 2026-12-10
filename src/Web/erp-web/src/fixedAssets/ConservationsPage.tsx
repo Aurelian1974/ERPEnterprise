@@ -7,6 +7,7 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { PdfButton } from './PdfButton';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
@@ -380,6 +381,9 @@ function ConservationActions({ document, canManage, canReverse, onCreated }: {
             const saved = await conservationApi.end(document.id, todayIso(), null);
             onCreated(saved.id);
           }, 'fa.doc.saved')}>{t('fa.cns.startEnd')}</button>
+        )}
+        {document.status !== 9 && (
+          <PdfButton path={`/api/fixed-assets/conservations/${String(document.id)}/pdf`} fileName='pv-conservare.pdf' label={t('fa.form.record')} />
         )}
         {document.status === 3 && canReverse && (
           <ReversePanel busy={busy} onReverse={(reason, date) => void run(() => conservationApi.reverse(document.id, document.rowVersion, reason, date), 'fa.doc.reversed')} />

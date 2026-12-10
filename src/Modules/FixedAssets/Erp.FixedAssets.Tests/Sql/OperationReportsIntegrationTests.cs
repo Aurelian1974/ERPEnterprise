@@ -74,6 +74,13 @@ public sealed class OperationReportsIntegrationTests(FixedAssetsDatabase databas
 
         var file = await Send(new ExportFixedAssetReport(OperationReportCodes.Conservations, Format: ReportFormat.Csv));
         Assert.NotEmpty(file.Content);
+
+        // Procesul-verbal de conservare (M4.10), cu valorile (dreptul de valori).
+        Erp.Pdf.PdfSetup.Configure(null);
+        var pdf = await Send(new PrintAssetConservation(draft.Id));
+        Assert.Equal("application/pdf", pdf.ContentType);
+        Assert.Equal((byte)0x25, pdf.Content[0]);
+        Assert.StartsWith("pv-conservare-", pdf.FileName, StringComparison.Ordinal);
     }
 
     [Fact]
