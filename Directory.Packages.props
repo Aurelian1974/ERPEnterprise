@@ -15,22 +15,22 @@
     <PackageVersion Include="Dapper" Version="2.1.100" />
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="Microsoft.Web.Administration" Version="11.1.0" />
-    <PackageVersion Include="System.ServiceProcess.ServiceController" Version="10.0.15" />
+    <PackageVersion Include="System.ServiceProcess.ServiceController" Version="10.0.16" />
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageVersion Include="Serilog.Formatting.Compact" Version="3.1.0" />
-    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Securitate (Erp.Security.Passwords, Erp.Auth)">
-    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
     <!-- Codul QR pentru activarea 2FA (MIT, SVG fara System.Drawing). -->
     <PackageVersion Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
   <ItemGroup Label="Host si Worker">
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.16" />
     <!-- Versiunea Hangfire = scriptul din src/Worker/Erp.Worker/Database/Migrations (test HangfireMigrationMatchesPinnedPackage). -->
     <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
     <PackageVersion Include="Hangfire.SqlServer" Version="1.8.25" />
@@ -48,13 +48,13 @@
     <PackageVersion Include="MailKit" Version="5.0.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Teste">
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
     <!-- NetArchTest.Rules nu mai e intretinut din 2021; fork-ul intretinut, acelasi API (TST-04). -->
     <PackageVersion Include="NetArchTest.eNhancedEdition" Version="1.4.5" />
   </ItemGroup>
