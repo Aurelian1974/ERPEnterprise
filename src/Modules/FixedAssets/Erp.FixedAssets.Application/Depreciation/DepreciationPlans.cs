@@ -13,7 +13,7 @@ public sealed record DepreciationPlanBookData(long AssetBookId, long AssetId, st
     decimal? AcceleratedFirstYearPct, bool SwitchToLinear, byte RoundingMode, byte StartConvention, short UsefulLifeMonths, short PriorDepreciationMonths,
     DateOnly? DepreciationStart, decimal SalvageValue, bool IsSuspended, decimal? UnitsTotal, decimal GrossValue, decimal AccumulatedDepreciation,
     decimal Impairment, int DepreciatedMonths, decimal UnitsUsed, DateOnly? LastDepreciatedMonth, DateOnly? OpeningMonth,
-    IReadOnlyList<UsageMonth>? Readings = null);
+    IReadOnlyList<UsageMonth>? Readings = null, DateOnly? EffectiveMonth = null, decimal PlannedBeforeEffect = 0m);
 
 /// <summary>Citirea unei luni pentru unitati produse (fa.AssetUsageReading, M3 3.3).</summary>
 public sealed record UsageMonth(DateOnly PeriodMonth, decimal Units);
@@ -32,7 +32,11 @@ public sealed record DepreciationPlanVersionRecord(string BookCode, int PlanVers
 /// <summary>Portul planului (fa.usp_DepreciationPlan_Inputs, fa.usp_DepreciationSchedule_Replace, _Get). Eroarea SQL 65257: regim sau luni invalide.</summary>
 public interface IDepreciationPlanStore
 {
-    Task<IReadOnlyList<DepreciationPlanBookData>> InputsAsync(int companyId, IReadOnlyCollection<long> assetIds, bool onlyMissing, CancellationToken ct);
+    /// <summary>
+    /// Datele regimurilor; cu <paramref name="effectiveMonth"/> (operatiile M4), si suma planului curent dintre prima luna neamortizata si luna efectului.
+    /// </summary>
+    Task<IReadOnlyList<DepreciationPlanBookData>> InputsAsync(int companyId, IReadOnlyCollection<long> assetIds, bool onlyMissing, CancellationToken ct,
+        DateOnly? effectiveMonth = null);
 
     Task<int> ReplaceAsync(int companyId, int userId, IReadOnlyList<DepreciationPlanReplacement> plans, string? sourceDocumentType, long? sourceDocumentId,
         CancellationToken ct);
@@ -56,8 +60,12 @@ public sealed class DepreciationPlanService(IDepreciationPlanStore store, IPreci
     /// Recalculeaza planul regimurilor fiselor date, ca versiune noua legata de documentul sursa; cu <paramref name="unitsOnly"/>, numai regimurile pe
     /// unitati produse (dupa salvarea citirilor).
     /// </summary>
+    /// <remarks>
+    /// Cu <paramref name="effectiveMonth"/> (operatiile M4, decizia 3 a detalierii M4), versiunea noua incepe din luna efectului: lunile planului curent
+    /// dinaintea ei raman, iar valoarea si lunile lor se scad din cele ramase.
+    /// </remarks>
     public async Task<int> RebuildAsync(IReadOnlyCollection<long> assetIds, string? sourceDocumentType, long? sourceDocumentId, CancellationToken ct,
-        bool unitsOnly = false)
+        bool unitsOnly = false, DateOnly? effectiveMonth = null)
     {
         ArgumentNullException.ThrowIfNull(assetIds);
         if (assetIds.Count == 0)
@@ -65,7 +73,7 @@ public sealed class DepreciationPlanService(IDepreciationPlanStore store, IPreci
             return 0;
         }
 
-        var inputs = await store.InputsAsync(context.CompanyId, assetIds, onlyMissing: false, ct).ConfigureAwait(false);
+        var inputs = await store.InputsAsync(context.CompanyId, assetIds, onlyMissing: false, ct, effectiveMonth).ConfigureAwait(false);
         if (unitsOnly)
         {
             inputs = [.. inputs.Where(i => i.Method == (byte)DepreciationMethod.UnitsOfProduction)];
@@ -109,6 +117,15 @@ public sealed class DepreciationPlanService(IDepreciationPlanStore store, IPreci
 
         var from = FirstPlanMonth(book, start);
         var remainingValue = book.GrossValue - book.AccumulatedDepreciation - book.Impairment - book.SalvageValue;
+        var skipped = 0;
+        if (book.EffectiveMonth is { } effect && effect > from && method != DepreciationMethod.UnitsOfProduction)
+        {
+            // Lunile dintre prima luna neamortizata si luna efectului pastreaza planul curent; versiunea noua continua dupa ele.
+            skipped = ((effect.Year - from.Year) * 12) + effect.Month - from.Month;
+            remainingValue -= book.PlannedBeforeEffect;
+            from = effect;
+        }
+
         if (method == DepreciationMethod.None || book.IsSuspended || remainingValue <= 0m)
         {
             return new DepreciationPlanReplacement(book.AssetBookId, from, []);
@@ -119,7 +136,7 @@ public sealed class DepreciationPlanService(IDepreciationPlanStore store, IPreci
             return new DepreciationPlanReplacement(book.AssetBookId, from, UnitRows(book, start, from, remainingValue, round));
         }
 
-        var elapsed = book.PriorDepreciationMonths + book.DepreciatedMonths;
+        var elapsed = book.PriorDepreciationMonths + book.DepreciatedMonths + skipped;
         // Valoare ramasa dupa consumarea duratei (corectie de valoare tarzie): se amortizeaza in prima luna a versiunii.
         var remainingMonths = Math.Max(1, book.UsefulLifeMonths - elapsed);
         var input = new AssetBookPlanInput(

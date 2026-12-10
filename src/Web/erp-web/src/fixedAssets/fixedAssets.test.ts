@@ -154,7 +154,7 @@ describe('Mijloace fixe › meniul', () => {
     expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View'])).toEqual(['fa-assets', 'fa-commissionings', 'fa-transfers', 'fa-readings', 'fa-reports']);
     expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View', 'FixedAssets.Asset.ViewValues', 'FixedAssets.Intake.Create',
       'FixedAssets.Opening.Import']))
-      .toEqual(['fa-assets', 'fa-intakes', 'fa-pending', 'fa-opening', 'fa-commissionings', 'fa-constructions', 'fa-transfers', 'fa-readings', 'fa-reports']);
+      .toEqual(['fa-assets', 'fa-intakes', 'fa-pending', 'fa-opening', 'fa-commissionings', 'fa-constructions', 'fa-transfers', 'fa-value-changes', 'fa-readings', 'fa-reports']);
     expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View', 'FixedAssets.Depreciation.View']))
       .toEqual(['fa-assets', 'fa-commissionings', 'fa-transfers', 'fa-depreciation', 'fa-readings', 'fa-tax', 'fa-reports']);
     expect(labels(['Core'], ['FixedAssets.Configuration.View'])).toBeUndefined();

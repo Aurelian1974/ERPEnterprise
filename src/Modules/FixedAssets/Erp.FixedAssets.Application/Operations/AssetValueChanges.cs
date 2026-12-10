@@ -1,0 +1,539 @@
+using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Accounting;
+using Erp.FixedAssets.Application.Behaviors;
+using Erp.FixedAssets.Application.Configuration;
+using Erp.FixedAssets.Application.Constructions;
+using Erp.FixedAssets.Application.Depreciation;
+using Erp.FixedAssets.Application.Intakes;
+using Erp.FixedAssets.Contracts;
+using Erp.FixedAssets.Domain;
+using Erp.Purchasing.Contracts;
+using FluentValidation;
+
+namespace Erp.FixedAssets.Application.Operations;
+
+// Documentul de modificare a valorii (02.15 M4 3.2, MVM; ecranul m4-02; pasul M4.2 = modernizarea): ciorna cu fisele si sumele, validarea care scrie
+// jurnalul, componentele noi si estimarile in SQL, apoi planul prospectiv din luna efectului (DepreciationPlanService) si MijlocFixModificat cu nota;
+// stornarea numai a ultimei operatii (65490), anularea ciornei. Deprecierea, reevaluarea, estimarile si reclasificarea folosesc acelasi document in
+// pasii M4.3-M4.6.
+
+/// <summary>Felurile documentului (fa.AssetValueChange.ChangeKind), dupa comportamentul tranzactiei (M1 3.2).</summary>
+public static class ValueChangeKinds
+{
+    public const string Improvement = "IMPROVEMENT";
+    public const string Impairment = "IMPAIRMENT";
+    public const string ImpairmentReversal = "IMPAIRMENT_REVERSAL";
+    public const string Revaluation = "REVALUATION";
+    public const string Estimate = "ESTIMATE";
+    public const string Reclass = "RECLASS";
+
+    /// <summary>Modernizarea din factura (MVM-MOD): sursa e linia de mijloc fix a facturii, consumata in ASSET_IN.</summary>
+    public const string ImprovementFromInvoice = "ValueChange.ImprovementFromInvoice";
+
+    /// <summary>Modernizarea manuala (MVM-MODM): din productia proprie sau, cu investitia aleasa, din investitia in curs (SETTLE_CIP).</summary>
+    public const string ImprovementManual = "ValueChange.Improvement";
+
+    public static string? Of(string behavior) => behavior switch
+    {
+        ImprovementFromInvoice or ImprovementManual => Improvement,
+        "ValueChange.Impairment" => Impairment,
+        "ValueChange.ImpairmentReversal" => ImpairmentReversal,
+        "ValueChange.Revaluation" or "ValueChange.MassRevaluation" => Revaluation,
+        "ValueChange.UsefulLife" => Estimate,
+        "ValueChange.Reclassification" => Reclass,
+        _ => null,
+    };
+
+    /// <summary>Felurile pe care le poate crea aceasta versiune (pasii M4 le adauga pe rand).</summary>
+    public static bool IsAvailable(string kind) => kind == Improvement;
+}
+
+/// <summary>Codurile de eroare ale documentului (M4 7).</summary>
+public static class ValueChangeErrorCodes
+{
+    public const string SourceLineConsumed = "FA_SOURCE_LINE_CONSUMED";
+}
+
+/// <summary>Operatiile contabile ale modernizarii (OperationTypeCode pe AssetCost; C2 alege contrapartida, modelul MijlocFixModificat).</summary>
+public static class ValueChangeOperations
+{
+    public const string ImprovementInvoice = "IMPROVEMENT_INVOICE";
+    public const string ImprovementOwn = "IMPROVEMENT_OWN";
+    public const string ImprovementConstruction = "IMPROVEMENT_CIP";
+}
+
+/// <summary>
+/// O linie: fisa, suma (la modernizare: valoarea; din factura o da linia facturii), durata ramasa noua in luni de la luna efectului (obligatorie la fisa
+/// amortizata complet si la componenta), varianta componenta noua cu denumirea ei, linia de factura (MVM-MOD) si observatiile.
+/// </summary>
+public sealed record AssetValueChangeLineInput(long AssetId, decimal? Amount = null, short? RemainingLifeMonths = null, bool AsComponent = false,
+    string? ComponentName = null, long? InvoiceId = null, long? InvoiceLineId = null, string? Notes = null);
+
+public sealed record AssetValueChangeLineDto(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
+    int AssetGroupId, byte ComponentPolicy, string? BookCode, decimal? Amount, short? RemainingLifeMonths, bool AsComponent, string? ComponentName,
+    long? ComponentAssetId, string? ComponentInventoryNumber, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, int? NewAssetGroupId,
+    int? NewDepreciationProfileId, decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes);
+
+/// <summary>
+/// Un regim al unei fise din document (si al componentelor create): valorile si durata curente, lunile ramase si sumele documentului (documentul se
+/// citeste numai cu dreptul de a vedea valorile).
+/// </summary>
+public sealed record AssetValueChangeBookDto(long AssetId, string BookCode, short UsefulLifeMonths, int RemainingMonths, decimal GrossValue,
+    decimal AccumulatedDepreciation, decimal Impairment, decimal NetValue, decimal RevaluationReserve, decimal DocumentGrossDelta,
+    decimal DocumentImpairmentDelta, decimal DocumentDepreciationDelta, decimal DocumentReserveDelta);
+
+/// <summary>Documentul de modificare a valorii (m4-02 - m4-05). Status: 1 Ciorna · 3 Validat · 8 Stornat · 9 Anulat.</summary>
+public sealed record AssetValueChangeDto(long Id, int TransactionTypeId, string TransactionCode, string Behavior, string ChangeKind, string? Number,
+    DateOnly DocumentDate, DateOnly EffectiveMonth, int? ReasonId, string? ReasonName, long? ConstructionId, string? ConstructionName, byte Status,
+    string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt, int CreatedBy,
+    IReadOnlyList<AssetValueChangeLineDto> Lines, IReadOnlyList<AssetValueChangeBookDto> Books, byte[] RowVersion);
+
+public sealed record AssetValueChangeListItemDto(long Id, string? Number, DateOnly DocumentDate, DateOnly EffectiveMonth, string TransactionCode,
+    string ChangeKind, byte Status, string? ReasonName, int AssetCount, decimal? Amount);
+
+public sealed record SavedAssetValueChange(long Id, byte[] RowVersion);
+
+public sealed record ValueChangeLineRecord(short LineNumber, long AssetId, string? BookCode, decimal? Amount, short? RemainingLifeMonths, bool AsComponent,
+    string? ComponentName, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, int? NewAssetGroupId, int? NewDepreciationProfileId,
+    decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes);
+
+public sealed record AssetValueChangeRecord(long? Id, int CompanyId, int TransactionTypeId, string ChangeKind, DateOnly DocumentDate, DateOnly EffectiveMonth,
+    int? ReasonId, long? ConstructionId, string? Notes, IReadOnlyList<ValueChangeLineRecord> Lines, byte[]? RowVersion);
+
+/// <summary>O linie validata: fisa contata pe BOOK (componenta, daca s-a creat), grupa, centrul de cost curent, sursa si suma.</summary>
+public sealed record ValueChangeEffectLine(long LineId, short LineNumber, long AssetId, long? ComponentAssetId, string InventoryNumber, int AssetGroupId,
+    int? CostCenterId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, decimal? Amount);
+
+/// <summary>Sumele documentului din jurnal pe linie, fisa, regim si tip de miscare.</summary>
+public sealed record ValueChangeEffectBook(long LineId, long AssetId, string BookCode, string MovementType, decimal GrossDelta, decimal DepreciationDelta,
+    decimal ImpairmentDelta, decimal ReserveDelta);
+
+public sealed record PostedValueChange(IReadOnlyList<ValueChangeEffectLine> Lines, IReadOnlyList<ValueChangeEffectBook> Books, byte[] RowVersion);
+
+/// <summary>
+/// Portul documentului (fa.usp_AssetValueChange_*). Erorile SQL: 65015 inexistenta, 65016 versiunea, 65401 starea fisei, 65402 luna amortizata, 65405
+/// starea documentului, 65406 date invalide, 65410 suma, 65412 durata noua, 65440 durata fiscala, 65490 nu e ultima operatie.
+/// </summary>
+public interface IAssetValueChangeStore
+{
+    Task<IReadOnlyList<AssetValueChangeListItemDto>> ListAsync(int companyId, string? changeKind, byte? status, DateOnly? from, DateOnly? to,
+        CancellationToken ct);
+
+    Task<AssetValueChangeDto?> GetAsync(int companyId, long id, CancellationToken ct);
+
+    Task<SavedAssetValueChange> SaveAsync(AssetValueChangeRecord record, int userId, CancellationToken ct);
+
+    Task<PostedValueChange> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, CancellationToken ct);
+
+    Task<PostedValueChange> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, DateOnly reversalDate, string reason, CancellationToken ct);
+
+    Task<SavedAssetValueChange> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
+}
+
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.AssetViewValues)]
+public sealed record GetAssetValueChanges(string? ChangeKind = null, byte? Status = null, DateOnly? DateFrom = null, DateOnly? DateTo = null)
+    : IQuery<IReadOnlyList<AssetValueChangeListItemDto>>;
+
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.AssetViewValues)]
+public sealed record GetAssetValueChange(long Id) : IQuery<AssetValueChangeDto>;
+
+/// <summary>Ciorna noua; luna efectului lipsind = luna urmatoare datei documentului (M4 3.2).</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.ValueChangeCreate)]
+[Audited("FixedAssets.AssetValueChange.Create")]
+public sealed record CreateAssetValueChange(int TransactionTypeId, DateOnly DocumentDate, DateOnly? EffectiveMonth, int? ReasonId, long? ConstructionId,
+    string? Notes, IReadOnlyList<AssetValueChangeLineInput> Lines) : ICommand<SavedAssetValueChange>;
+
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.ValueChangeCreate)]
+[Audited("FixedAssets.AssetValueChange.Save")]
+public sealed record SaveAssetValueChange(long Id, DateOnly DocumentDate, DateOnly? EffectiveMonth, int? ReasonId, long? ConstructionId, string? Notes,
+    IReadOnlyList<AssetValueChangeLineInput> Lines, byte[] RowVersion) : ICommand<SavedAssetValueChange>;
+
+/// <summary>Valideaza documentul: jurnalul si estimarile (SQL), legaturile, planul din luna efectului, MijlocFixModificat cu nota.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.ValueChangeValidate)]
+[Audited("FixedAssets.AssetValueChange.Validate")]
+public sealed record ValidateAssetValueChange(long Id, byte[] RowVersion) : ICommand<SavedAssetValueChange>;
+
+/// <summary>Storneaza documentul validat, numai daca e ultima operatie pe fise (65490).</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.OperationReverse)]
+[Audited("FixedAssets.AssetValueChange.Reverse")]
+public sealed record ReverseAssetValueChange(long Id, DateOnly? ReversalDate, string Reason, byte[] RowVersion) : ICommand<SavedAssetValueChange>;
+
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.ValueChangeCreate)]
+[Audited("FixedAssets.AssetValueChange.Cancel")]
+public sealed record CancelAssetValueChange(long Id, byte[] RowVersion) : ICommand<SavedAssetValueChange>;
+
+internal static class ValueChangeRules
+{
+    public static void Header<T>(AbstractValidator<T> validator, System.Linq.Expressions.Expression<Func<T, string?>> notes,
+        System.Linq.Expressions.Expression<Func<T, IEnumerable<AssetValueChangeLineInput>>> lines)
+    {
+        validator.RuleFor(notes).MaximumLength(1000).WithName("notes").WithMessage("Observațiile au cel mult 1000 de caractere.");
+        validator.RuleFor(lines).NotEmpty().WithName("lines").WithMessage("Alegeți cel puțin o fișă.");
+        validator.RuleFor(lines).Must(l => l is null || l.Count() <= 1000).WithName("lines").WithMessage("Un document are cel mult 1000 de linii.");
+        validator.RuleForEach(lines).ChildRules(l =>
+        {
+            l.RuleFor(x => x.AssetId).GreaterThan(0).WithMessage("Alegeți fișa.");
+            l.RuleFor(x => x.RemainingLifeMonths).InclusiveBetween((short)1, (short)1200).When(x => x.RemainingLifeMonths is not null)
+                .WithMessage("Durata rămasă este între 1 și 1200 de luni.");
+            l.RuleFor(x => x.ComponentName).MaximumLength(200).WithMessage("Denumirea componentei are cel mult 200 de caractere.");
+            l.RuleFor(x => x.Notes).MaximumLength(400).WithMessage("Observațiile liniei au cel mult 400 de caractere.");
+        }).OverridePropertyName("lines");
+    }
+
+    public static ErpException NotFound() => ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Documentul nu există în firma curentă.");
+
+    public static ErpException Invalid(string message) => new(ErpErrorKind.Validation, OperationErrorCodes.Invalid, message);
+
+    public static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>Luna efectului implicita: luna urmatoare datei documentului (M4 3.2).</summary>
+    public static DateOnly EffectiveMonth(DateOnly documentDate, DateOnly? effective) =>
+        effective is { } e ? new DateOnly(e.Year, e.Month, 1) : new DateOnly(documentDate.Year, documentDate.Month, 1).AddMonths(1);
+
+    public static DocumentRef Ref(long id) => new(FixedAssetDocumentTypes.Module, FixedAssetDocumentTypes.AssetValueChange, id);
+}
+
+internal sealed class CreateAssetValueChangeValidator : AbstractValidator<CreateAssetValueChange>
+{
+    public CreateAssetValueChangeValidator()
+    {
+        RuleFor(x => x.TransactionTypeId).GreaterThan(0).WithName("transactionTypeId").WithMessage("Alegeți tranzacția.");
+        ValueChangeRules.Header(this, x => x.Notes, x => x.Lines);
+    }
+}
+
+internal sealed class SaveAssetValueChangeValidator : AbstractValidator<SaveAssetValueChange>
+{
+    public SaveAssetValueChangeValidator()
+    {
+        RuleFor(x => x.RowVersion).NotEmpty().WithName("rowVersion").WithMessage("Lipsește versiunea înregistrării.");
+        ValueChangeRules.Header(this, x => x.Notes, x => x.Lines);
+    }
+}
+
+internal sealed class ReverseAssetValueChangeValidator : AbstractValidator<ReverseAssetValueChange>
+{
+    public ReverseAssetValueChangeValidator()
+    {
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(500).WithName("reason").WithMessage("Motivul stornării este obligatoriu (cel mult 500 de caractere).");
+        RuleFor(x => x.RowVersion).NotEmpty().WithName("rowVersion").WithMessage("Lipsește versiunea înregistrării.");
+    }
+}
+
+/// <summary>
+/// Blocul de contare al modernizarii (C2 3.1; modelul MijlocFixModificat): AssetCost pe fiecare linie, pe fisa contata pe BOOK (componenta sau fisa),
+/// cu grupa ei („21x”) si operatia sursei: IMPROVEMENT_INVOICE („= 231.PRL”), IMPROVEMENT_OWN („= 722”) sau IMPROVEMENT_CIP, cand creditul e componenta
+/// ConstructionCost cu grupa si proiectul investitiei („= 231.INV”). La stornare sumele au semn opus.
+/// </summary>
+public static class ValueChangeAccounting
+{
+    public static AccountingPayload? Build(AssetValueChangeDto document, PostedValueChange posted, string behavior, SettledConstruction? construction,
+        DateOnly date, bool reversal)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(posted);
+        if (document.ChangeKind != ValueChangeKinds.Improvement)
+        {
+            return null;
+        }
+
+        var operation = behavior == ValueChangeKinds.ImprovementFromInvoice ? ValueChangeOperations.ImprovementInvoice
+            : construction is not null ? ValueChangeOperations.ImprovementConstruction : ValueChangeOperations.ImprovementOwn;
+        var sign = reversal ? -1m : 1m;
+        var components = new List<AccountingComponent>();
+        foreach (var line in posted.Lines)
+        {
+            var target = line.ComponentAssetId ?? line.AssetId;
+            var amount = posted.Books.Where(b => b.LineId == line.LineId && b.AssetId == target && b.BookCode == AssetBooks.Book).Sum(b => b.GrossDelta) * sign;
+            if (amount == 0m)
+            {
+                continue;
+            }
+
+            var reference = line.LineId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            components.Add(new AccountingComponent("AssetCost", amount, amount)
+            {
+                AssetGroupId = line.AssetGroupId, AssetId = target, InventoryNumber = line.InventoryNumber, OperationTypeCode = operation,
+                CostCenterId = line.CostCenterId, SourceLineRef = reference,
+            });
+            if (construction is not null)
+            {
+                components.Add(new AccountingComponent("ConstructionCost", amount, amount)
+                {
+                    AssetGroupId = construction.AssetGroupId, ProjectId = construction.ProjectId, OperationTypeCode = operation, AssetId = target,
+                    InventoryNumber = line.InventoryNumber, SourceLineRef = reference,
+                });
+            }
+        }
+
+        return components.Count == 0
+            ? null
+            : new AccountingPayload(FixedAssetDocumentTypes.AssetValueChange, document.Number, reversal ? date : document.DocumentDate,
+                reversal ? date : document.DocumentDate, "RON", 1m, [], components)
+            {
+                SourceModule = FixedAssetsModule.Code, DocumentId = document.Id, IsReversal = reversal, ReversedDocumentId = reversal ? document.Id : null,
+            };
+    }
+
+    /// <summary>Efectele pe fisa si regim pentru eveniment (cu semn opus la stornare).</summary>
+    public static List<AssetValueDelta> Deltas(PostedValueChange posted, IReadOnlyDictionary<long, string> numbers, bool reversal)
+    {
+        ArgumentNullException.ThrowIfNull(posted);
+        ArgumentNullException.ThrowIfNull(numbers);
+        var sign = reversal ? -1m : 1m;
+        return [.. posted.Books
+            .GroupBy(b => (b.AssetId, b.BookCode, b.MovementType))
+            .Select(g => new AssetValueDelta(g.Key.AssetId, numbers.GetValueOrDefault(g.Key.AssetId, string.Empty), g.Key.BookCode, g.Key.MovementType,
+                g.Sum(b => b.GrossDelta) * sign, g.Sum(b => b.DepreciationDelta) * sign, g.Sum(b => b.ImpairmentDelta) * sign, g.Sum(b => b.ReserveDelta) * sign))];
+    }
+}
+
+internal sealed class AssetValueChangeQueryHandlers(IAssetValueChangeStore store, ICurrentContext context)
+    : IQueryHandler<GetAssetValueChanges, IReadOnlyList<AssetValueChangeListItemDto>>, IQueryHandler<GetAssetValueChange, AssetValueChangeDto>
+{
+    public Task<IReadOnlyList<AssetValueChangeListItemDto>> Handle(GetAssetValueChanges request, CancellationToken cancellationToken) =>
+        store.ListAsync(context.CompanyId, request.ChangeKind, request.Status, request.DateFrom, request.DateTo, cancellationToken);
+
+    public async Task<AssetValueChangeDto> Handle(GetAssetValueChange request, CancellationToken cancellationToken) =>
+        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ValueChangeRules.NotFound();
+}
+
+internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore store, ITransactionTypeService transactions, INumberSeriesService numbers,
+    OperationPeriodGuard periods, IDocumentLinkService links, IAssetPurchaseLineReader purchases, IConstructionStore constructions,
+    DepreciationPlanService plans, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    : ICommandHandler<CreateAssetValueChange, SavedAssetValueChange>, ICommandHandler<SaveAssetValueChange, SavedAssetValueChange>,
+    ICommandHandler<ValidateAssetValueChange, SavedAssetValueChange>, ICommandHandler<ReverseAssetValueChange, SavedAssetValueChange>,
+    ICommandHandler<CancelAssetValueChange, SavedAssetValueChange>
+{
+    public async Task<SavedAssetValueChange> Handle(CreateAssetValueChange request, CancellationToken cancellationToken)
+    {
+        var tx = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        var kind = tx.DocumentType == FixedAssetDocumentTypes.AssetValueChange ? ValueChangeKinds.Of(tx.Behavior) : null;
+        if (kind is null)
+        {
+            throw ValueChangeRules.Invalid($"Tranzacția {tx.Code} nu creează un document de modificare a valorii.");
+        }
+
+        if (!ValueChangeKinds.IsAvailable(kind))
+        {
+            throw ValueChangeRules.Invalid($"Tranzacția {tx.Code} nu este încă disponibilă în această versiune.");
+        }
+
+        var saved = await WriteAsync(null, tx, kind, request.DocumentDate, request.EffectiveMonth, request.ReasonId, request.ConstructionId, request.Notes,
+            request.Lines, null, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.AssetValueChange", saved.Id, new { tx.Code, request.DocumentDate, Assets = request.Lines.Count });
+        return saved;
+    }
+
+    public async Task<SavedAssetValueChange> Handle(SaveAssetValueChange request, CancellationToken cancellationToken)
+    {
+        var document = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ValueChangeRules.NotFound();
+        var tx = await transactions.GetAsync(document.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        var saved = await WriteAsync(document.Id, tx, document.ChangeKind, request.DocumentDate, request.EffectiveMonth, request.ReasonId,
+            request.ConstructionId, request.Notes, request.Lines, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.AssetValueChange", saved.Id, new { request.DocumentDate, Assets = request.Lines.Count });
+        return saved;
+    }
+
+    /// <summary>
+    /// Scrie ciorna si legaturile ei (setul complet): din factura, linia intreaga a facturii in ASSET_IN, cu valoarea ei; manual, cu investitia aleasa,
+    /// suma liniilor in SETTLE_CIP. O linie deja preluata (de alta modernizare sau intrare) da 65411.
+    /// </summary>
+    private async Task<SavedAssetValueChange> WriteAsync(long? id, TransactionTypeDto tx, string kind, DateOnly documentDate, DateOnly? effective,
+        int? reasonId, long? constructionId, string? notes, IReadOnlyList<AssetValueChangeLineInput> inputs, byte[]? rowVersion, CancellationToken ct)
+    {
+        var fromInvoice = tx.Behavior == ValueChangeKinds.ImprovementFromInvoice;
+        if (fromInvoice && constructionId is not null)
+        {
+            throw ValueChangeRules.Invalid("Modernizarea din factură nu decontează o investiție în curs.");
+        }
+
+        var purchaseLines = new Dictionary<long, AssetPurchaseLineDto>();
+        if (fromInvoice)
+        {
+            if (inputs.Any(l => l.InvoiceId is null || l.InvoiceLineId is null))
+            {
+                throw ValueChangeRules.Invalid("Alegeți linia facturii pentru fiecare modernizare.");
+            }
+
+            purchaseLines = (await purchases.ListAsync(context.CompanyId, [.. inputs.Select(l => l.InvoiceLineId!.Value).Distinct()], ct).ConfigureAwait(false))
+                .ToDictionary(l => l.LineId);
+            if (inputs.Any(l => !purchaseLines.TryGetValue(l.InvoiceLineId!.Value, out var line) || line.InvoiceId != l.InvoiceId
+                || line.NonStockAssetKind != 1))
+            {
+                throw ValueChangeRules.Invalid("Linia aleasă nu este o linie de mijloc fix a unei facturi validate (coada „Imobilizări de preluat”).");
+            }
+        }
+        else if (inputs.Any(l => l.InvoiceLineId is not null))
+        {
+            throw ValueChangeRules.Invalid("Modernizarea manuală nu are linie de factură; folosiți modernizarea din factură.");
+        }
+
+        var lines = inputs.Select((l, i) =>
+        {
+            var source = fromInvoice ? purchaseLines[l.InvoiceLineId!.Value] : null;
+            return new ValueChangeLineRecord((short)(i + 1), l.AssetId, null, source?.ValueRon ?? l.Amount, l.RemainingLifeMonths, l.AsComponent,
+                l.AsComponent ? ValueChangeRules.Text(l.ComponentName) : null, source is null ? null : FixedAssetBehaviors.SupplierInvoice, source?.InvoiceId,
+                source?.LineId, null, null, null, null, ValueChangeRules.Text(l.Notes));
+        }).ToList();
+
+        await EnsureAvailableAsync(id, lines, purchaseLines, constructionId, ct).ConfigureAwait(false);
+        var saved = await store.SaveAsync(new AssetValueChangeRecord(id, context.CompanyId, tx.Id, kind, documentDate,
+            ValueChangeRules.EffectiveMonth(documentDate, effective), reasonId, constructionId, ValueChangeRules.Text(notes), lines, rowVersion),
+            context.UserId, ct).ConfigureAwait(false);
+        var draft = await store.GetAsync(context.CompanyId, saved.Id, ct).ConfigureAwait(false) ?? throw ValueChangeRules.NotFound();
+        var requests = new List<LinkRequest>();
+        foreach (var line in draft.Lines)
+        {
+            if (line.SourceLineId is { } sourceLineId && purchaseLines.TryGetValue(sourceLineId, out var purchase))
+            {
+                requests.Add(new LinkRequest(PendingLines.Key(purchase), line.Id, purchase.QtyBase, null, null));
+            }
+            else if (constructionId is { } cip)
+            {
+                requests.Add(new LinkRequest(ConstructionWorkflow.SettleKey(cip), line.Id, null, line.Amount, null));
+            }
+        }
+
+        try
+        {
+            await links.ConsumeAsync(context.CompanyId, ValueChangeRules.Ref(saved.Id), tx.Id, requests, LinkState.Draft, ct).ConfigureAwait(false);
+        }
+        catch (ErpException ex) when (ex.Code == DocumentLinkErrorCodes.LinkQtyExceeded)
+        {
+            if (fromInvoice)
+            {
+                throw ErpException.Conflict(ValueChangeErrorCodes.SourceLineConsumed, "Linia facturii a fost deja preluată (ca modernizare sau ca fișă nouă).");
+            }
+
+            var available = (await links.GetAvailableAsync([ConstructionWorkflow.SettleKey(constructionId!.Value)], ct).ConfigureAwait(false))
+                .Sum(a => a.Available);
+            throw ConstructionWorkflow.Oversettled(available);
+        }
+
+        return new SavedAssetValueChange(saved.Id, draft.RowVersion);
+    }
+
+    /// <summary>
+    /// Disponibilul surselor inainte de scriere (ciorna proprie rezerva deja ce a luat): linia facturii intreaga, altfel 65411; ramasul investitiei,
+    /// altfel FA_CONSTRUCTION_OVERSETTLED.
+    /// </summary>
+    private async Task EnsureAvailableAsync(long? id, IReadOnlyList<ValueChangeLineRecord> lines, IReadOnlyDictionary<long, AssetPurchaseLineDto> purchaseLines,
+        long? constructionId, CancellationToken ct)
+    {
+        var own = id is { } existing ? await store.GetAsync(context.CompanyId, existing, ct).ConfigureAwait(false) : null;
+        var ownLines = own?.Lines.Where(l => l.SourceLineId is not null).Select(l => l.SourceLineId!.Value).ToHashSet() ?? [];
+        var picked = lines.Where(l => l.SourceLineId is { } s && !ownLines.Contains(s)).Select(l => purchaseLines[l.SourceLineId!.Value]).ToList();
+        if (picked.Count > 0)
+        {
+            var available = await links.GetAvailableAsync([.. picked.Select(PendingLines.Key)], ct).ConfigureAwait(false);
+            if (picked.Any(p => (available.FirstOrDefault(a => a.Line.LineId == p.LineId)?.Available ?? 0m) < p.QtyBase))
+            {
+                throw ErpException.Conflict(ValueChangeErrorCodes.SourceLineConsumed, "Linia facturii a fost deja preluată (ca modernizare sau ca fișă nouă).");
+            }
+        }
+
+        if (constructionId is { } cip)
+        {
+            var reserved = own?.ConstructionId == cip ? own.Lines.Sum(l => l.Amount ?? 0m) : 0m;
+            var remaining = (await links.GetAvailableAsync([ConstructionWorkflow.SettleKey(cip)], ct).ConfigureAwait(false)).Sum(a => a.Available) + reserved;
+            if (lines.Sum(l => l.Amount ?? 0m) > remaining)
+            {
+                throw ConstructionWorkflow.Oversettled(remaining);
+            }
+        }
+    }
+
+    public async Task<SavedAssetValueChange> Handle(ValidateAssetValueChange request, CancellationToken cancellationToken)
+    {
+        var document = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ValueChangeRules.NotFound();
+        await periods.EnsureOpenAsync(document.DocumentDate, cancellationToken).ConfigureAwait(false);
+        var number = await numbers.NextAsync(context.CompanyId, FixedAssetDocumentTypes.AssetValueChange, document.DocumentDate, cancellationToken)
+            .ConfigureAwait(false);
+        var posted = await store.ValidateAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, number.Formatted, cancellationToken)
+            .ConfigureAwait(false);
+        await links.ActivateAsync(ValueChangeRules.Ref(document.Id), cancellationToken).ConfigureAwait(false);
+        var construction = await ConstructionAsync(document, cancellationToken).ConfigureAwait(false);
+        await PlanAsync(document, posted, cancellationToken).ConfigureAwait(false);
+        var validated = document with { Number = number.Formatted };
+        await EnqueueAsync(validated, posted, construction, document.DocumentDate, reversal: false, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.AssetValueChange", document.Id, new { Validated = true, document.ChangeKind, document.EffectiveMonth, Lines = posted.Lines.Count });
+        return new SavedAssetValueChange(document.Id, posted.RowVersion);
+    }
+
+    public async Task<SavedAssetValueChange> Handle(ReverseAssetValueChange request, CancellationToken cancellationToken)
+    {
+        var document = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ValueChangeRules.NotFound();
+        var date = request.ReversalDate ?? BusinessDay.Today(time);
+        await periods.EnsureOpenAsync(date, cancellationToken).ConfigureAwait(false);
+        var reason = request.Reason.Trim();
+        var posted = await store.ReverseAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, date, reason, cancellationToken)
+            .ConfigureAwait(false);
+        // Linia facturii redevine de preluat; investitia isi recapata ramasul.
+        await links.DeactivateAsync(ValueChangeRules.Ref(document.Id), cancellationToken).ConfigureAwait(false);
+        var construction = await ConstructionAsync(document, cancellationToken).ConfigureAwait(false);
+        await PlanAsync(document, posted, cancellationToken).ConfigureAwait(false);
+        await EnqueueAsync(document, posted, construction, date, reversal: true, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.AssetValueChange", document.Id, new { Reversed = true, ReversalDate = date, Reason = reason });
+        return new SavedAssetValueChange(document.Id, posted.RowVersion);
+    }
+
+    public async Task<SavedAssetValueChange> Handle(CancelAssetValueChange request, CancellationToken cancellationToken)
+    {
+        var saved = await store.CancelAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        await links.DeactivateAsync(ValueChangeRules.Ref(request.Id), cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.AssetValueChange", request.Id, new { Cancelled = true });
+        return saved;
+    }
+
+    /// <summary>Investitia decontata (MVM-MODM cu investitie): totalurile si starea ei se recalculeaza; grupa si proiectul merg in nota.</summary>
+    private async Task<SettledConstruction?> ConstructionAsync(AssetValueChangeDto document, CancellationToken ct)
+    {
+        if (document.ConstructionId is not { } id)
+        {
+            return null;
+        }
+
+        await constructions.RefreshAsync(context.CompanyId, id, ct).ConfigureAwait(false);
+        var construction = await constructions.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false) ?? throw ConstructionWorkflow.NotFound();
+        return new SettledConstruction(construction.AssetGroupId, construction.ProjectId);
+    }
+
+    /// <summary>Planul fiselor si al componentelor, din luna efectului (decizia 3 a detalierii M4).</summary>
+    private Task PlanAsync(AssetValueChangeDto document, PostedValueChange posted, CancellationToken ct)
+    {
+        var assets = posted.Lines.Select(l => l.AssetId).Concat(posted.Lines.Where(l => l.ComponentAssetId is not null).Select(l => l.ComponentAssetId!.Value))
+            .Distinct().ToList();
+        return plans.RebuildAsync(assets, FixedAssetDocumentTypes.AssetValueChange, document.Id, ct, effectiveMonth: document.EffectiveMonth);
+    }
+
+    private async Task EnqueueAsync(AssetValueChangeDto document, PostedValueChange posted, SettledConstruction? construction, DateOnly date, bool reversal,
+        CancellationToken ct)
+    {
+        var tx = await transactions.GetAsync(document.TransactionTypeId, ct).ConfigureAwait(false);
+        var numbersByAsset = new Dictionary<long, string>();
+        foreach (var line in document.Lines)
+        {
+            numbersByAsset[line.AssetId] = line.InventoryNumber;
+        }
+
+        foreach (var line in posted.Lines.Where(l => l.ComponentAssetId is not null))
+        {
+            numbersByAsset[line.ComponentAssetId!.Value] = line.InventoryNumber;
+        }
+
+        await outbox.EnqueueAsync(new MijlocFixModificat(document.Id, document.Number ?? string.Empty, document.ChangeKind, document.DocumentDate,
+            document.EffectiveMonth, reversal, ValueChangeAccounting.Deltas(posted, numbersByAsset, reversal))
+        {
+            CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
+            Accounting = ValueChangeAccounting.Build(document, posted, tx.Behavior, construction, date, reversal),
+        }, ct).ConfigureAwait(false);
+    }
+}

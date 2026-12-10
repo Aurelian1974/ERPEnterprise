@@ -147,6 +147,28 @@ public sealed class DepreciationScheduleTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M4-A2")]
+    public void An_operation_rebuilds_the_plan_from_its_effective_month_and_keeps_the_months_before_it()
+    {
+        // Amortizat pana in august 2026 (20 de luni din 120), luna septembrie inca in planul curent (779,00); modernizarea cu efect din octombrie
+        // ridica valoarea bruta la 112.400: raman 112.400 − 20.500 − 779 = 91.121 pe 120 − 21 = 99 de luni din octombrie.
+        var book = Book(life: 120, gross: 112_400m, accumulated: 20_500m, depreciatedMonths: 20, last: M(2026, 8)) with
+        {
+            EffectiveMonth = M(2026, 10), PlannedBeforeEffect = 779m,
+        };
+
+        var plan = DepreciationPlanService.Plan(book, Round);
+
+        Assert.Equal(M(2026, 10), plan.FromMonth);
+        Assert.Equal(99, plan.Rows.Count);
+        Assert.Equal(91_121m, plan.Rows.Sum(r => r.Amount));
+        Assert.Equal(22, plan.Rows[0].MonthNo);
+
+        // Fara luna efectului dupa prima luna neamortizata, planul porneste ca inainte.
+        Assert.Equal(M(2026, 9), DepreciationPlanService.Plan(book with { EffectiveMonth = M(2026, 9) }, Round).FromMonth);
+    }
+
+    [Fact]
     public void An_opening_asset_continues_after_its_prior_months_and_not_before_the_month_after_the_opening()
     {
         Assert.Equal(M(2026, 1), DepreciationPlanService.FirstPlanMonth(Book(prior: 12, accumulated: 12_300m), M(2025, 1)));

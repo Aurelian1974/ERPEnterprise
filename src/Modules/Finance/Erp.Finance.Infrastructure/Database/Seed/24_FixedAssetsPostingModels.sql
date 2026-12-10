@@ -172,3 +172,31 @@ JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
+-- Operatiile de valoare ale mijloacelor fixe (02.15 M4 3.2, 5; C2: MijlocFixModificat, validarea si stornarea cu sumele de semn opus). Pasul M4.2, modernizarea:
+-- AssetCost pe contul grupei (21x, debit), contrapartida dupa operatie: din factura „= 231.PRL” (IMPROVEMENT_INVOICE), din productia proprie „= 722”
+-- (IMPROVEMENT_OWN, cu centrul de cost); din investitia in curs (IMPROVEMENT_CIP) creditul e componenta ConstructionCost „= 231.INV”, cu proiectul.
+-- Pasii M4.3-M4.6 adauga liniile deprecierii, reevaluarii si reclasificarii, doar daca lipsesc. Jurnalul MF.
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+SELECT 'MijlocFixModificat', N'Modificarea valorii mijloacelor fixe', j.Id, 1, 1
+FROM fin.Journal AS j
+WHERE j.CompanyId IS NULL AND j.CodeKey = N'MF' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = 'MijlocFixModificat');
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'MijlocFixModificat' AND pm.IsSystem = 1
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, x.FilterType, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+FROM (VALUES
+        (1, 'AssetCost', NULL,                    1, 'FixedAsset',               NULL,      0),
+        (2, 'AssetCost', N'IMPROVEMENT_INVOICE',  2, 'AssetPendingIntake',       N'231.PRL', 0),
+        (3, 'AssetCost', N'IMPROVEMENT_OWN',      2, 'OwnProductionAssetIncome', N'722',     4),
+        (4, 'ConstructionCost', NULL,             2, 'ConstructionInProgress',   N'231.INV', 8))
+    AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixModificat' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);

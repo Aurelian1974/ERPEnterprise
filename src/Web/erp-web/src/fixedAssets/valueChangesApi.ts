@@ -1,0 +1,144 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { api } from '../api/client';
+import { unwrap } from '../api/problem';
+import type { components } from '../api/schema';
+import { parseAmount } from './fixedAssetsApi';
+
+// Mijloace fixe › modificarile de valoare (02.15 M4 3.2; macheta m4-02; pasul M4.2): modernizarea din factura sau manuala, ca valoare adaugata sau componenta noua.
+
+type S = components['schemas'];
+export type ValueChangeListItem = S['AssetValueChangeListItemDto'];
+export type ValueChange = S['AssetValueChangeDto'];
+export type ValueChangeLine = S['AssetValueChangeLineDto'];
+export type ValueChangeBook = S['AssetValueChangeBookDto'];
+export type PendingIntake = S['PendingAssetIntakeDto'];
+
+export const VALUE_CHANGE_DOCUMENT_TYPE = 'FixedAssets.AssetValueChange';
+export const IMPROVEMENT_FROM_INVOICE = 'ValueChange.ImprovementFromInvoice';
+/** Comportamentele disponibile acum (M4.2); celelalte feluri vin cu pasii M4.3-M4.6. */
+export const AVAILABLE_BEHAVIORS: readonly string[] = [IMPROVEMENT_FROM_INVOICE, 'ValueChange.Improvement'];
+
+export interface ValueChangeLineDraft {
+  readonly assetId: number;
+  readonly inventoryNumber: string;
+  readonly name: string;
+  /** Valoarea manuala; pe factura o da linia facturii. */
+  readonly amount: string;
+  readonly remainingLife: string;
+  readonly asComponent: boolean;
+  readonly componentName: string;
+  readonly invoiceId: number | null;
+  readonly invoiceLineId: number | null;
+  readonly source: string;
+}
+
+export interface ValueChangeDraft {
+  readonly transactionTypeId: number | null;
+  readonly date: string;
+  /** Luna de efect (aaaa-ll-01); goala = luna urmatoare datei. */
+  readonly effectiveMonth: string;
+  readonly reasonId: number | null;
+  readonly constructionId: number | null;
+  readonly notes: string;
+  readonly lines: readonly ValueChangeLineDraft[];
+}
+
+export type ValueChangeErrorKey =
+  | 'fa.mvm.transactionRequired' | 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.mvm.amountInvalid' | 'fa.mvm.lifeInvalid' | 'fa.mvm.sourceRequired';
+
+const lifeOk = (text: string) => text.trim() === '' || (/^\d+$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= 1200);
+
+/** Erorile de forma; starea fisei, componenta pe grupa si durata pe bunul amortizat complet le verifica serverul. */
+export function valueChangeErrors(draft: ValueChangeDraft, fromInvoice: boolean): ValueChangeErrorKey[] {
+  const errors: ValueChangeErrorKey[] = [];
+  if (draft.transactionTypeId === null) {
+    errors.push('fa.mvm.transactionRequired');
+  }
+  if (draft.date === '') {
+    errors.push('fa.mvm.dateRequired');
+  }
+  if (draft.lines.length === 0) {
+    errors.push('fa.mvm.linesRequired');
+  }
+  if (fromInvoice && draft.lines.some((l) => l.invoiceLineId === null)) {
+    errors.push('fa.mvm.sourceRequired');
+  }
+  if (!fromInvoice && draft.lines.some((l) => (parseAmount(l.amount) ?? 0) <= 0)) {
+    errors.push('fa.mvm.amountInvalid');
+  }
+  if (draft.lines.some((l) => !lifeOk(l.remainingLife))) {
+    errors.push('fa.mvm.lifeInvalid');
+  }
+  return errors;
+}
+
+/** Luna urmatoare datei documentului (implicitul serverului), aaaa-ll-01. */
+export function nextMonth(date: string): string {
+  const [y, m] = date.split('-').map(Number);
+  if (y === undefined || m === undefined || Number.isNaN(y) || Number.isNaN(m)) {
+    return '';
+  }
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+}
+
+/** Liniile facturilor cu imobilizari ramase de preluat (felul 1, mijloc fix), pentru modernizarea din factura. */
+export const improvementSources = (pending: readonly PendingIntake[]) => pending.filter((p) => p.kind === 1);
+
+export const valueChangeKeys = {
+  all: ['fixed-assets', 'value-changes'] as const,
+  list: (status: number | undefined) => ['fixed-assets', 'value-changes', 'list', status ?? 0] as const,
+  detail: (id: number) => ['fixed-assets', 'value-changes', 'detail', id] as const,
+};
+
+export function useValueChanges(status: number | undefined) {
+  return useQuery({
+    queryKey: valueChangeKeys.list(status),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/value-changes', {
+      params: { query: status === undefined ? {} : { status } }, signal,
+    })),
+  });
+}
+
+export function useValueChange(id: number | undefined) {
+  return useQuery({
+    queryKey: valueChangeKeys.detail(id ?? 0),
+    enabled: id !== undefined,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/value-changes/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+  });
+}
+
+const text = (value: string) => (value.trim() === '' ? null : value.trim());
+
+export const lineBody = (l: ValueChangeLineDraft, fromInvoice: boolean) => ({
+  assetId: l.assetId,
+  amount: fromInvoice ? null : (parseAmount(l.amount) ?? null),
+  remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
+  asComponent: l.asComponent,
+  componentName: l.asComponent ? text(l.componentName) : null,
+  invoiceId: fromInvoice ? l.invoiceId : null,
+  invoiceLineId: fromInvoice ? l.invoiceLineId : null,
+});
+
+const header = (draft: ValueChangeDraft) => ({
+  documentDate: draft.date, effectiveMonth: draft.effectiveMonth === '' ? null : draft.effectiveMonth, reasonId: draft.reasonId,
+  constructionId: draft.constructionId, notes: text(draft.notes),
+});
+
+export const valueChangeApi = {
+  create: async (draft: ValueChangeDraft, fromInvoice: boolean) => unwrap(await api.POST('/api/fixed-assets/value-changes', {
+    body: { transactionTypeId: draft.transactionTypeId ?? 0, ...header(draft), lines: draft.lines.map((l) => lineBody(l, fromInvoice)) },
+  })),
+  save: async (id: number, draft: ValueChangeDraft, fromInvoice: boolean, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/value-changes/{id}', {
+    params: { path: { id } }, body: { id, ...header(draft), lines: draft.lines.map((l) => lineBody(l, fromInvoice)), rowVersion },
+  })),
+  validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/validate', {
+    params: { path: { id } }, body: { id, rowVersion },
+  })),
+  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/reverse', {
+    params: { path: { id } }, body: { id, reason, reversalDate, rowVersion },
+  })),
+  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/cancel', {
+    params: { path: { id } }, body: { id, rowVersion },
+  })),
+};

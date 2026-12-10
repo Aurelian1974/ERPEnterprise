@@ -62,10 +62,9 @@ Reguli de business:
 - `RequireReceiverConfirmation` este cheia `requireReceiverConfirmation` din `DefaultsJson` al tranzacției `BMF-MAN`, fără coloană nouă în Nucleu. La validare se copiază pe bon (`RequiresReceipt`). Confirmarea se face pe linie, prin scanarea etichetei sau pentru toate liniile odată. Responsabilul de loc fără `Transfer.Validate` confirmă numai ca primitor al bonului sau ca responsabil nou al liniei.
 - Stornarea bonului cere `FixedAssets.Transfer.Validate`. `Operation.Reverse` rămâne pentru modificările de valoare, conservare și restructurare.
 - Pe un loc nou, un câmp gol înseamnă „fără”, nu „neschimbat”: ecranul pornește de la locul curent.
-- **Rămase**:
-  - formularul tipizat 14-2-3A: conținutul minim din anexa 2 a OMFP 2634/2015 nu a fost verificat în sursa oficială, deci formularul nu s-a desenat;
-  - nota cu analitice pe gestiuni: setarea `PlacementAccountAnalytics` nu există încă în M1 §3.11;
-  - câmpul `CustodyId` pe linie.
+- **Rămase** (detaliile sunt în planul părții, secțiunea 5, „M4.1, rămase”):
+  - formularul 14-2-3A: sursa e verificată în [anexele 2 și 3 la OMFP 2634/2015](anexe2_3ordin2634_2015.pdf) și intră în M4.9;
+  - nota cu analitice pe gestiuni (`PlacementAccountAnalytics`) și câmpul `CustodyId`: decise la 10.12.2026 (analitice pe loc și pe gestiune, amortizarea se mută și ea), se implementează în pasul M4.1b.
 
 ### 3.2 Documentul de modificare a valorii (`fa.AssetValueChange`, `MVM`)
 
@@ -86,6 +85,18 @@ Un singur tip de document pentru toate operațiile de valoare și estimare, cu f
 - Valoarea se adaugă la valoarea brută pe ambele regimuri. Pe `BOOK`, planul nou împarte valoarea rămasă pe durata rămasă sau pe o durată nouă (câmp opțional pe linie, „modernizarea prelungește durata”). Pe `TAX`, conform Codului fiscal: valoarea modernizării se amortizează pe durata rămasă sau pe o durată nouă în limita clasei (art. 28).
 - **Componentă nouă** (doar pe `BOOK`, abordarea pe componente din OMFP 1802): se creează fișa `MF 000412/2` cu durata ei; pe `TAX`, valoarea se adaugă la fișa părinte (legea fiscală nu are componente). Fișa componentă are regimul `TAX` cu profilul `NONE`, iar raportul contabil vs fiscal (M3) arată diferența pe părinte.
 - Sursa din factură consumă linia din coada „Imobilizări de preluat” (grupul `ASSET_IN`, M2 §3.3); o linie nu se consumă de două ori (`65411`).
+- **Precizări de implementare (M4.2, 10.12.2026; propuneri aprobate autonom, de confirmat cu contabilul):**
+  - Luna de efect (`EffectiveMonth`) e prima zi a lunii, implicit luna următoare datei documentului. Planul se reface din luna de efect. Lunile dinainte rămân cu sumele din planul curent, iar valoarea lor nu se mai împarte o dată.
+  - `RemainingLifeMonths` pe linie e durata rămasă de la luna de efect. Durata totală nouă a regimului e: lunile scurse + lunile până la efect + durata rămasă. Câmpul gol păstrează durata. La un bun amortizat complet, durata e obligatorie (`65412`); bunul revine din starea 4 în funcțiune, iar stornarea îl readuce.
+  - Pe `TAX`, durata rămasă nu poate depăși durata maximă a clasei (`MaxLifeYears × 12`, `65440`).
+  - Componenta nouă:
+    - pe `BOOK` (și `IFRS`), copiază profilul părintelui cu durata rămasă și începe în luna de efect;
+    - pe `TAX`, primește profilul `NONE` cu durata 0, iar valoarea fiscală intră pe părinte;
+    - locul îl copiază de la părinte;
+    - nu se acceptă pe o fișă care e deja componentă (`65406`).
+  - Producția proprie (`722`) ia centrul de cost din locul bunului: contul cere dimensiunea `COST_CENTER`.
+  - Sursa „investiție în curs” (`MVM-MODM` cu investiția aleasă) decontează din grupul `SETTLE_CIP` cu nota `21x` = `231.INV`. Testele de integrare nu o acoperă încă; intră în E2E-ul M4.9.
+  - Evenimentul `LinieImobilizarePreluata` nu se publică: coada M2 citește starea din legăturile documentelor (`ASSET_IN`).
 
 **Reevaluarea**, reguli:
 

@@ -1,12 +1,15 @@
 CREATE OR ALTER PROCEDURE fa.usp_DepreciationPlan_Inputs
     @CompanyId    int,
     @AssetIds     fa.AssetIdList READONLY,
-    @OnlyMissing  bit = 0
+    @OnlyMissing  bit = 0,
+    @EffectiveMonth date = NULL
 AS
 BEGIN
     -- Datele regimurilor pentru calculul planului in C# (02.15 M3 3.1; pasul M3.2): profilul, durata, luna de inceput, valorile curente din jurnal,
     -- lunile deja amortizate, ultima luna amortizata si luna preluarii initiale; apoi citirile fiselor pe unitati produse. Cu @OnlyMissing = 1: toate regimurile firmei in functiune sau in conservare, cu luna de
     -- inceput si fara plan curent (completarea planurilor fiselor puse in functiune inainte de M3); altfel regimurile fiselor date.
+    -- Cu @EffectiveMonth (operatiile M4, decizia 3 a detalierii M4): PlannedBeforeEffect = suma planului curent intre prima luna neamortizata si luna
+    -- efectului, care ramane neschimbata; versiunea noua incepe din luna efectului.
     SET NOCOUNT ON;
 
     DECLARE @Books TABLE (AssetBookId bigint NOT NULL PRIMARY KEY);
@@ -31,7 +34,8 @@ BEGIN
            p.SwitchToLinear, p.RoundingMode, COALESCE(CASE WHEN b.BookCode = 'IFRS' THEN gb.StartConvention END, p.StartConvention) AS StartConvention,
            b.UsefulLifeMonths, b.PriorDepreciationMonths, b.DepreciationStart, b.SalvageValue, b.IsSuspended, b.UnitsTotal,
            ISNULL(v.GrossValue, 0) AS GrossValue, ISNULL(v.AccumulatedDepreciation, 0) AS AccumulatedDepreciation, ISNULL(v.Impairment, 0) AS Impairment,
-           ISNULL(v.DepreciatedMonths, 0) AS DepreciatedMonths, ISNULL(v.UnitsUsed, 0) AS UnitsUsed, d.LastMonth AS LastDepreciatedMonth, o.OpeningMonth
+           ISNULL(v.DepreciatedMonths, 0) AS DepreciatedMonths, ISNULL(v.UnitsUsed, 0) AS UnitsUsed, d.LastMonth AS LastDepreciatedMonth, o.OpeningMonth,
+           ISNULL(e.Planned, 0) AS PlannedBeforeEffect
     FROM @Books AS k
     JOIN fa.AssetBook AS b ON b.Id = k.AssetBookId
     JOIN fa.Asset AS a ON a.Id = b.AssetId
@@ -53,6 +57,12 @@ BEGIN
         FROM fa.AssetLedger AS g
         WHERE g.AssetId = b.AssetId AND g.BookCode = b.BookCode AND g.MovementType = 'INTAKE' AND g.DepreciationDelta > 0
     ) AS o
+    OUTER APPLY (
+        SELECT SUM(s.Amount) AS Planned
+        FROM fa.DepreciationSchedule AS s
+        WHERE @EffectiveMonth IS NOT NULL AND s.AssetBookId = b.Id AND s.IsCurrent = 1 AND s.PeriodMonth < @EffectiveMonth
+          AND s.PeriodMonth > ISNULL(d.LastMonth, '19000101')
+    ) AS e
     ORDER BY b.AssetId, b.BookCode;
 
     -- Citirile fiselor cu regim pe unitati produse (M3.3), din care se scrie planul lor.

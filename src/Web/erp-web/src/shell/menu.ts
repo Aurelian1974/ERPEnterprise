@@ -272,6 +272,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'fa-commissionings', label: 'menu.faCommissionings', path: '/mijloace-fixe/pif', section: 'fa.menu.documents', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-constructions', label: 'menu.faConstructions', path: '/mijloace-fixe/investitii', section: 'fa.menu.documents', module: 'FixedAssets', permission: 'FixedAssets.Asset.ViewValues' },
       { id: 'fa-transfers', label: 'menu.faTransfers', path: '/mijloace-fixe/bonuri-miscare', section: 'fa.menu.operations', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
+      { id: 'fa-value-changes', label: 'menu.faValueChanges', path: '/mijloace-fixe/modernizari', section: 'fa.menu.operations', module: 'FixedAssets', permission: 'FixedAssets.Asset.ViewValues' },
       { id: 'fa-depreciation', label: 'menu.faDepreciation', path: '/mijloace-fixe/amortizare', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Depreciation.View' },
       { id: 'fa-readings', label: 'menu.faReadings', path: '/mijloace-fixe/citiri', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-tax', label: 'menu.faTaxDepreciation', path: '/mijloace-fixe/contabil-fiscal', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Depreciation.View' },

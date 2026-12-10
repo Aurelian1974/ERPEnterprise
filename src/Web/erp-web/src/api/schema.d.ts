@@ -17333,6 +17333,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/value-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetValueChanges"];
+        put?: never;
+        post: operations["CreateAssetValueChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/value-changes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetValueChange"];
+        put: operations["SaveAssetValueChange"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/value-changes/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateAssetValueChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/value-changes/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseAssetValueChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/value-changes/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelAssetValueChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -18847,6 +18927,143 @@ export interface components {
             /** Format: int32 */
             pendingReceiptCount: number;
         };
+        AssetValueChangeBookDto: {
+            /** Format: int64 */
+            assetId: number;
+            bookCode: string;
+            /** Format: int16 */
+            usefulLifeMonths: number;
+            /** Format: int32 */
+            remainingMonths: number;
+            /** Format: double */
+            grossValue: number;
+            /** Format: double */
+            accumulatedDepreciation: number;
+            /** Format: double */
+            impairment: number;
+            /** Format: double */
+            netValue: number;
+            /** Format: double */
+            revaluationReserve: number;
+            /** Format: double */
+            documentGrossDelta: number;
+            /** Format: double */
+            documentImpairmentDelta: number;
+            /** Format: double */
+            documentDepreciationDelta: number;
+            /** Format: double */
+            documentReserveDelta: number;
+        };
+        AssetValueChangeDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            behavior: string;
+            changeKind: string;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            effectiveMonth: string;
+            /** Format: int32 */
+            reasonId: null | number;
+            reasonName: null | string;
+            /** Format: int64 */
+            constructionId: null | number;
+            constructionName: null | string;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date */
+            reversalDate: null | string;
+            reversalReason: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            lines: components["schemas"]["AssetValueChangeLineDto"][];
+            books: components["schemas"]["AssetValueChangeBookDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AssetValueChangeLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            assetName: string;
+            /** Format: uint8 */
+            assetStatus: number;
+            /** Format: int32 */
+            assetGroupId: number;
+            /** Format: uint8 */
+            componentPolicy: number;
+            bookCode: null | string;
+            /** Format: double */
+            amount: null | number;
+            /** Format: int16 */
+            remainingLifeMonths: null | number;
+            asComponent: boolean;
+            componentName: null | string;
+            /** Format: int64 */
+            componentAssetId: null | number;
+            componentInventoryNumber: null | string;
+            sourceDocumentType: null | string;
+            /** Format: int64 */
+            sourceDocumentId: null | number;
+            /** Format: int64 */
+            sourceLineId: null | number;
+            /** Format: int32 */
+            newAssetGroupId: null | number;
+            /** Format: int32 */
+            newDepreciationProfileId: null | number;
+            /** Format: double */
+            newSalvageValue: null | number;
+            /** Format: double */
+            newUnitsTotal: null | number;
+            notes: null | string;
+        };
+        AssetValueChangeLineInput: {
+            /** Format: int64 */
+            assetId: number;
+            /** Format: double */
+            amount?: null | number;
+            /** Format: int16 */
+            remainingLifeMonths?: null | number;
+            /** @default false */
+            asComponent: boolean;
+            componentName?: null | string;
+            /** Format: int64 */
+            invoiceId?: null | number;
+            /** Format: int64 */
+            invoiceLineId?: null | number;
+            notes?: null | string;
+        };
+        AssetValueChangeListItemDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            effectiveMonth: string;
+            transactionCode: string;
+            changeKind: string;
+            /** Format: uint8 */
+            status: number;
+            reasonName: null | string;
+            /** Format: int32 */
+            assetCount: number;
+            /** Format: double */
+            amount: null | number;
+        };
         AssetWithoutCommissioningDto: {
             /** Format: int64 */
             id: number;
@@ -19698,6 +19915,12 @@ export interface components {
             rowVersion: string;
         };
         CancelAssetTransfer: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CancelAssetValueChange: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -21622,6 +21845,20 @@ export interface components {
             toEmployeeId: null | number;
             notes: null | string;
             lines: components["schemas"]["AssetTransferLineInput"][];
+        };
+        CreateAssetValueChange: {
+            /** Format: int32 */
+            transactionTypeId: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            effectiveMonth: null | string;
+            /** Format: int32 */
+            reasonId: null | number;
+            /** Format: int64 */
+            constructionId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["AssetValueChangeLineInput"][];
         };
         CreateCashAdvance: {
             /** Format: int32 */
@@ -33570,6 +33807,15 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ReverseAssetValueChange: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            reversalDate: null | string;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ReverseBody: {
             lineIds: null | number[];
             /** Format: date */
@@ -35504,6 +35750,22 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SaveAssetValueChange: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            effectiveMonth: null | string;
+            /** Format: int32 */
+            reasonId: null | number;
+            /** Format: int64 */
+            constructionId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["AssetValueChangeLineInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveAutoSoftCloseDay: {
             /** Format: int32 */
             day: null | number;
@@ -36048,6 +36310,12 @@ export interface components {
             validTo: null | string;
         };
         SavedAssetTransfer: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SavedAssetValueChange: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -41881,6 +42149,12 @@ export interface components {
             rowVersion: string;
         };
         ValidateAssetTransfer: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValidateAssetValueChange: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -108514,6 +108788,379 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedAssetTransfer"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetValueChanges: {
+        parameters: {
+            query?: {
+                changeKind?: string;
+                status?: number;
+                dateFrom?: string;
+                dateTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetValueChangeListItemDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateAssetValueChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAssetValueChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetValueChange"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetValueChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetValueChangeDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveAssetValueChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetValueChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetValueChange"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateAssetValueChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateAssetValueChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetValueChange"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseAssetValueChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseAssetValueChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetValueChange"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelAssetValueChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelAssetValueChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetValueChange"];
                 };
             };
             /** @description Bad Request */

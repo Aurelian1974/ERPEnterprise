@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Accounting;
 
 namespace Erp.FixedAssets.Contracts;
 
@@ -28,3 +29,18 @@ public sealed record AssetMove(long AssetId, string InventoryNumber, AssetPlace 
 /// </summary>
 public sealed record MijlocFixMutat(long AssetTransferId, string Number, DateOnly TransferDate, bool IsReversal, IReadOnlyList<AssetMove> Assets)
     : IntegrationEvent;
+
+/// <summary>Efectul unui document de modificare a valorii pe o fisa si un regim (cu semn opus la stornare).</summary>
+public sealed record AssetValueDelta(long AssetId, string InventoryNumber, string BookCode, string MovementType, decimal GrossDelta, decimal DepreciationDelta,
+    decimal ImpairmentDelta, decimal ReserveDelta);
+
+/// <summary>
+/// Validarea (sau stornarea, IsReversal) unui document de modificare a valorii (02.15 M4 5): felul (IMPROVEMENT, IMPAIRMENT...), fisele si sumele pe
+/// regim, luna efectului; componentele create apar ca fise proprii. Accounting: componentele pe regimul BOOK (AssetCost la modernizare, cu operatia
+/// IMPROVEMENT_INVOICE, IMPROVEMENT_OWN sau IMPROVEMENT_CIP, plus ConstructionCost la decontarea investitiei). Consumatori: C2 (nota), 02.13.
+/// </summary>
+public sealed record MijlocFixModificat(long AssetValueChangeId, string Number, string ChangeKind, DateOnly DocumentDate, DateOnly EffectiveMonth,
+    bool IsReversal, IReadOnlyList<AssetValueDelta> Assets) : IntegrationEvent, IAccountable
+{
+    public AccountingPayload? Accounting { get; init; }
+}

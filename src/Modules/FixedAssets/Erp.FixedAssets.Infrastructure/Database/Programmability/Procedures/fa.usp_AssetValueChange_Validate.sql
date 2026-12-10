@@ -1,0 +1,192 @@
+CREATE OR ALTER PROCEDURE fa.usp_AssetValueChange_Validate
+    @CompanyId   int,
+    @UserId      int,
+    @Id          bigint,
+    @RowVersion  binary(8),
+    @Number      nvarchar(30)
+AS
+BEGIN
+    -- Validarea documentului de modificare a valorii (02.15 M4 3.2), in tranzactia aplicatiei (SP-03); planul nou il scrie aplicatia dupa (decizia 3 a
+    -- detalierii M4), iar nota pleaca prin MijlocFixModificat. Pasul M4.2 valideaza modernizarea (IMPROVEMENT); celelalte feluri vin cu pasii lor.
+    -- Modernizarea:
+    --   * regulile comune (fa.usp_AssetOperation_Check, 65402) si starea fiselor (65401);
+    --   * fisa amortizata complet (starea 4 sau un regim fara valoare de amortizat) cere durata ramasa noua (65412) si revine in functiune (starea 2);
+    --   * durata ramasa noua (luni de la luna efectului) devine durata totala: lunile deja amortizate + lunile pana la luna efectului + durata ramasa;
+    --     pe TAX durata ramasa e cel mult maximul clasei (65440); estimarile vechi raman in fa.AssetValueChangeBook pentru stornare;
+    --   * fara componenta: IMPROVEMENT pe fiecare regim al fisei, in luna efectului;
+    --   * cu componenta (OMFP 1802, abordarea pe componente): fisa noua MF <parinte>/n in functiune de la data documentului, cu regimurile BOOK si IFRS ale
+    --     parintelui (durata = durata ramasa a liniei, inceputul = luna efectului) si TAX fara amortizare (profilul NONE), cu locul curent al parintelui;
+    --     valoarea intra pe BOOK si IFRS ale componentei si pe TAX al parintelui (legea fiscala nu are componente).
+    -- Intoarce liniile pentru nota (fisa contata pe BOOK, grupa, centrul de cost, suma, sursa), apoi RowVersion.
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Status tinyint, @Current binary(8), @Kind varchar(20), @Date date, @Month date;
+    SELECT @Status = Status, @Current = RowVersion, @Kind = ChangeKind, @Date = DocumentDate, @Month = EffectiveMonth
+    FROM fa.AssetValueChange WITH (UPDLOCK, HOLDLOCK)
+    WHERE Id = @Id AND CompanyId = @CompanyId;
+
+    IF @Status IS NULL
+        THROW 65015, N'Documentul nu există în firma curentă.', 1;
+    IF @Status <> 1
+        THROW 65405, N'Documentul nu mai este ciornă; a fost deja validat, stornat sau anulat.', 1;
+    IF @Current <> @RowVersion
+        THROW 65016, N'Documentul a fost modificat între timp de alt utilizator; reîncărcați documentul.', 1;
+    IF NOT EXISTS (SELECT 1 FROM fa.AssetValueChangeLine WHERE AssetValueChangeId = @Id)
+        THROW 65406, N'Documentul are cel puțin o fișă.', 1;
+    IF @Kind <> 'IMPROVEMENT'
+        THROW 65406, N'Acest fel de document nu se poate valida încă.', 1;
+
+    DECLARE @Assets fa.AssetIdList;
+    INSERT INTO @Assets (Id) SELECT DISTINCT AssetId FROM fa.AssetValueChangeLine WHERE AssetValueChangeId = @Id;
+    IF EXISTS (SELECT 1 FROM fa.Asset AS a WITH (UPDLOCK, HOLDLOCK) JOIN @Assets AS s ON s.Id = a.Id WHERE a.Status NOT IN (2, 3, 4))
+        THROW 65401, N'Se modernizează numai fișele în funcțiune, în conservare sau amortizate complet.', 1;
+
+    EXEC fa.usp_AssetOperation_Check @Assets = @Assets, @EffectiveDate = @Month;
+
+    -- Regimurile fiselor, cu valorile curente si luna de la care continua planul (dupa ultima luna amortizata neta).
+    DECLARE @Books TABLE (
+        LineId bigint NOT NULL, AssetBookId bigint NOT NULL PRIMARY KEY, AssetId bigint NOT NULL, BookCode varchar(4) NOT NULL,
+        Method tinyint NOT NULL, UsefulLifeMonths smallint NOT NULL, Elapsed int NOT NULL, NextMonth date NULL, Remaining decimal(19,4) NOT NULL,
+        AsComponent bit NOT NULL, RemainingLifeMonths smallint NULL);
+    INSERT INTO @Books (LineId, AssetBookId, AssetId, BookCode, Method, UsefulLifeMonths, Elapsed, NextMonth, Remaining, AsComponent, RemainingLifeMonths)
+    SELECT l.Id, b.Id, b.AssetId, b.BookCode, p.Method, b.UsefulLifeMonths, b.PriorDepreciationMonths + ISNULL(v.DepreciatedMonths, 0),
+           COALESCE(DATEADD(MONTH, 1, d.LastMonth), DATEADD(MONTH, b.PriorDepreciationMonths, b.DepreciationStart)),
+           ISNULL(v.GrossValue, 0) - ISNULL(v.AccumulatedDepreciation, 0) - ISNULL(v.Impairment, 0) - b.SalvageValue, l.AsComponent, l.RemainingLifeMonths
+    FROM fa.AssetValueChangeLine AS l
+    JOIN fa.AssetBook AS b ON b.AssetId = l.AssetId
+    JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId
+    LEFT JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = b.AssetId AND v.BookCode = b.BookCode
+    OUTER APPLY (
+        SELECT MAX(x.PeriodDate) AS LastMonth
+        FROM (SELECT g.PeriodDate FROM fa.AssetLedger AS g
+              WHERE g.AssetId = b.AssetId AND g.BookCode = b.BookCode AND g.MovementType = 'DEPRECIATION'
+              GROUP BY g.PeriodDate
+              HAVING SUM(CAST(g.MonthsDelta AS int)) > 0 OR SUM(g.DepreciationDelta) <> 0) AS x
+    ) AS d
+    WHERE l.AssetValueChangeId = @Id;
+
+    DECLARE @FullyDepreciated nvarchar(30) = (
+        SELECT TOP (1) a.InventoryNumber
+        FROM fa.AssetValueChangeLine AS l
+        JOIN fa.Asset AS a ON a.Id = l.AssetId
+        WHERE l.AssetValueChangeId = @Id AND l.AsComponent = 0 AND l.RemainingLifeMonths IS NULL
+          AND (a.Status = 4 OR EXISTS (SELECT 1 FROM @Books AS k WHERE k.LineId = l.Id AND k.Method <> 5 AND k.Remaining <= 0))
+        ORDER BY a.InventoryNumber);
+    IF @FullyDepreciated IS NOT NULL
+    BEGIN
+        DECLARE @LifeMessage nvarchar(400) = CONCAT(N'Fișa ', @FullyDepreciated, N' este amortizată complet; modernizarea cere durata rămasă nouă.');
+        THROW 65412, @LifeMessage, 1;
+    END;
+
+    DECLARE @TaxLife nvarchar(30) = (
+        SELECT TOP (1) a.InventoryNumber
+        FROM @Books AS k
+        JOIN fa.Asset AS a ON a.Id = k.AssetId
+        JOIN fa.AssetClassification AS c ON c.Id = a.ClassificationId
+        WHERE k.BookCode = 'TAX' AND k.AsComponent = 0 AND k.RemainingLifeMonths IS NOT NULL AND c.MaxLifeYears IS NOT NULL
+          AND k.RemainingLifeMonths > c.MaxLifeYears * 12
+        ORDER BY a.InventoryNumber);
+    IF @TaxLife IS NOT NULL
+    BEGIN
+        DECLARE @TaxLifeMessage nvarchar(400) = CONCAT(N'Durata fiscală nouă a fișei ', @TaxLife, N' depășește durata maximă a clasei.');
+        THROW 65440, @TaxLifeMessage, 1;
+    END;
+
+    UPDATE fa.AssetValueChange
+    SET Number = @Number, Status = 3, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    WHERE Id = @Id;
+
+    UPDATE l
+    SET PriorAssetStatus = a.Status
+    FROM fa.AssetValueChangeLine AS l
+    JOIN fa.Asset AS a ON a.Id = l.AssetId
+    WHERE l.AssetValueChangeId = @Id;
+
+    -- Durata noua pe regimurile fisei modernizate (nu pe componenta, care isi primeste durata la creare).
+    INSERT INTO fa.AssetValueChangeBook (AssetValueChangeLineId, AssetBookId, OldUsefulLifeMonths, NewUsefulLifeMonths, OldDepreciationProfileId,
+        OldSalvageValue, OldUnitsTotal)
+    SELECT k.LineId, b.Id, b.UsefulLifeMonths,
+           CAST(k.Elapsed + CASE WHEN k.NextMonth IS NOT NULL AND k.NextMonth < @Month THEN DATEDIFF(MONTH, k.NextMonth, @Month) ELSE 0 END
+                + k.RemainingLifeMonths AS smallint),
+           b.DepreciationProfileId, b.SalvageValue, b.UnitsTotal
+    FROM @Books AS k
+    JOIN fa.AssetBook AS b ON b.Id = k.AssetBookId
+    WHERE k.AsComponent = 0 AND k.RemainingLifeMonths IS NOT NULL AND k.Method <> 5;
+
+    UPDATE b
+    SET UsefulLifeMonths = x.NewUsefulLifeMonths, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM fa.AssetBook AS b
+    JOIN fa.AssetValueChangeBook AS x ON x.AssetBookId = b.Id
+    JOIN fa.AssetValueChangeLine AS l ON l.Id = x.AssetValueChangeLineId AND l.AssetValueChangeId = @Id;
+
+    -- Componentele noi.
+    DECLARE @Components TABLE (LineId bigint NOT NULL PRIMARY KEY, AssetId bigint NOT NULL);
+    MERGE INTO fa.Asset AS target
+    USING (
+        SELECT l.Id AS LineId, p.CompanyId, COALESCE(l.ComponentName, p.Name) AS Name, p.AssetGroupId, p.ClassificationId, p.AcquisitionModeId, p.Id AS ParentId,
+               ISNULL((SELECT MAX(c.ComponentNo) FROM fa.Asset AS c WHERE c.ParentAssetId = p.Id), 0)
+                   + ROW_NUMBER() OVER (PARTITION BY p.Id ORDER BY l.LineNumber) AS ComponentNo,
+               p.IsLeased
+        FROM fa.AssetValueChangeLine AS l
+        JOIN fa.Asset AS p ON p.Id = l.AssetId
+        WHERE l.AssetValueChangeId = @Id AND l.AsComponent = 1
+    ) AS s ON 1 = 0
+    WHEN NOT MATCHED THEN
+        INSERT (CompanyId, Name, AssetGroupId, ClassificationId, AcquisitionModeId, Status, IntakeDate, CommissioningDate, ParentAssetId, ComponentNo,
+            IsLeased, CreatedBy)
+        VALUES (s.CompanyId, s.Name, s.AssetGroupId, s.ClassificationId, s.AcquisitionModeId, 0, @Date, @Date, s.ParentId, s.ComponentNo, s.IsLeased,
+            @UserId)
+    OUTPUT s.LineId, inserted.Id INTO @Components (LineId, AssetId);
+
+    IF EXISTS (SELECT 1 FROM @Components)
+    BEGIN
+        UPDATE l SET ComponentAssetId = c.AssetId
+        FROM fa.AssetValueChangeLine AS l
+        JOIN @Components AS c ON c.LineId = l.Id;
+
+        DECLARE @NewAssets core.BigIdList;
+        INSERT INTO @NewAssets (Id) SELECT AssetId FROM @Components;
+        DECLARE @Numbers TABLE (AssetId bigint NOT NULL PRIMARY KEY, InventoryNumber nvarchar(30) NOT NULL);
+        INSERT INTO @Numbers (AssetId, InventoryNumber)
+        EXEC fa.usp_Asset_AssignInventoryNumbers @CompanyId = @CompanyId, @UserId = @UserId, @AssetIds = @NewAssets;
+
+        UPDATE a SET Status = 2, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        FROM fa.Asset AS a JOIN @Components AS c ON c.AssetId = a.Id;
+
+        DECLARE @NoneProfile int = (SELECT Id FROM fa.DepreciationProfile WHERE CodeKey = 'NONE');
+        INSERT INTO fa.AssetBook (AssetId, BookCode, DepreciationProfileId, UsefulLifeMonths, DepreciationStart, SalvageValue, UnitsTotal, CreatedBy)
+        SELECT c.AssetId, b.BookCode, CASE WHEN b.BookCode = 'TAX' THEN @NoneProfile ELSE b.DepreciationProfileId END,
+               CASE WHEN b.BookCode = 'TAX' THEN 0 ELSE l.RemainingLifeMonths END, CASE WHEN b.BookCode = 'TAX' THEN NULL ELSE @Month END, 0,
+               CASE WHEN b.BookCode = 'TAX' THEN NULL ELSE b.UnitsTotal END, @UserId
+        FROM @Components AS c
+        JOIN fa.AssetValueChangeLine AS l ON l.Id = c.LineId
+        JOIN fa.AssetBook AS b ON b.AssetId = l.AssetId;
+
+        INSERT INTO fa.AssetPlacement (AssetId, ValidFrom, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId, SourceDocumentType, SourceDocumentId,
+            CreatedBy)
+        SELECT c.AssetId, @Date, p.LocationId, p.ResponsibleEmployeeId, p.CostCenterId, p.DepartmentId, 'FixedAssets.AssetValueChange', @Id, @UserId
+        FROM @Components AS c
+        JOIN fa.AssetValueChangeLine AS l ON l.Id = c.LineId
+        CROSS APPLY (SELECT TOP (1) x.LocationId, x.ResponsibleEmployeeId, x.CostCenterId, x.DepartmentId
+                     FROM fa.AssetPlacement AS x WHERE x.AssetId = l.AssetId ORDER BY x.ValidFrom DESC) AS p;
+    END;
+
+    -- Jurnalul: pe fisa modernizata toate regimurile; cu componenta, BOOK si IFRS pe componenta si TAX pe parinte.
+    INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, GrossDelta, DocumentType, DocumentId, DocumentLineId, CreatedBy)
+    SELECT CASE WHEN l.AsComponent = 1 AND b.BookCode <> 'TAX' THEN l.ComponentAssetId ELSE l.AssetId END, b.BookCode, @Month, 'IMPROVEMENT', l.Amount,
+           'FixedAssets.AssetValueChange', @Id, l.Id, @UserId
+    FROM fa.AssetValueChangeLine AS l
+    JOIN fa.AssetBook AS b ON b.AssetId = l.AssetId
+    WHERE l.AssetValueChangeId = @Id;
+
+    -- Fisa amortizata complet revine in functiune.
+    UPDATE a SET Status = 2, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM fa.Asset AS a
+    JOIN @Assets AS s ON s.Id = a.Id
+    WHERE a.Status = 4;
+
+    EXEC fa.usp_AssetValueChange_Effects @CompanyId = @CompanyId, @Id = @Id;
+
+    SELECT RowVersion FROM fa.AssetValueChange WHERE Id = @Id;
+END;

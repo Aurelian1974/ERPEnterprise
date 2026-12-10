@@ -143,6 +143,23 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetTransfer").Saves<SavedAssetTransfer>();
         fa.MapPost("/transfers/{id:long}/cancel", (long id, CancelAssetTransfer body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetTransfer").Saves<SavedAssetTransfer>();
+
+        // Documentul de modificare a valorii (M4 3.2; pasul M4.2, modernizarea).
+        fa.MapGet("/value-changes", (string? changeKind, byte? status, DateOnly? dateFrom, DateOnly? dateTo, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetValueChanges(changeKind, status, dateFrom, dateTo), ct)).WithName("GetAssetValueChanges")
+            .Produces<IReadOnlyList<AssetValueChangeListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/value-changes/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetValueChange(id), ct))
+            .WithName("GetAssetValueChange").Produces<AssetValueChangeDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/value-changes", (CreateAssetValueChange body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateAssetValueChange").Saves<SavedAssetValueChange>();
+        fa.MapPut("/value-changes/{id:long}", (long id, SaveAssetValueChange body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveAssetValueChange").Saves<SavedAssetValueChange>();
+        fa.MapPost("/value-changes/{id:long}/validate", (long id, ValidateAssetValueChange body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ValidateAssetValueChange").Saves<SavedAssetValueChange>();
+        fa.MapPost("/value-changes/{id:long}/reverse", (long id, ReverseAssetValueChange body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetValueChange").Saves<SavedAssetValueChange>();
+        fa.MapPost("/value-changes/{id:long}/cancel", (long id, CancelAssetValueChange body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelAssetValueChange").Saves<SavedAssetValueChange>();
     }
 
     private static void MapCommissionings(RouteGroupBuilder fa)

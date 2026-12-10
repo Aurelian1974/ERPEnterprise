@@ -10,7 +10,7 @@ namespace Erp.FixedAssets.Infrastructure.Events;
 /// </summary>
 public sealed class PostFixedAssetEvents(IEventAccountingPort accounting) : IIntegrationEventHandler<MijlocFixIntrat>, IIntegrationEventHandler<MijlocFixAnulat>,
     IIntegrationEventHandler<InvestitieCostAdaugat>, IIntegrationEventHandler<InvestitieCostStornat>, IIntegrationEventHandler<AmortizareCalculata>,
-    IIntegrationEventHandler<AmortizareStornata>
+    IIntegrationEventHandler<AmortizareStornata>, IIntegrationEventHandler<MijlocFixModificat>
 {
     public Task HandleAsync(MijlocFixIntrat evt, CancellationToken ct) => Post(evt, nameof(MijlocFixIntrat), evt.Accounting, ct);
 
@@ -25,6 +25,9 @@ public sealed class PostFixedAssetEvents(IEventAccountingPort accounting) : IInt
     public Task HandleAsync(AmortizareCalculata evt, CancellationToken ct) => Post(evt, nameof(AmortizareCalculata), evt.Accounting, ct);
 
     public Task HandleAsync(AmortizareStornata evt, CancellationToken ct) => Post(evt, nameof(AmortizareStornata), evt.Accounting, ct);
+
+    /// <summary>Operatiile de valoare M4 (modernizarea, M4.2): validarea si stornarea au acelasi model, sumele stornarii vin cu semn opus.</summary>
+    public Task HandleAsync(MijlocFixModificat evt, CancellationToken ct) => Post(evt, nameof(MijlocFixModificat), evt.Accounting, ct);
 
     private Task Post(IntegrationEvent evt, string type, AccountingPayload? payload, CancellationToken ct) =>
         payload is null || payload.Components.Count == 0 ? Task.CompletedTask : accounting.PostAsync(evt.EventId, type, evt.CompanyId, payload, ct);

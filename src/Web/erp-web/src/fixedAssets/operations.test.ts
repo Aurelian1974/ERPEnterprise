@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { improvementSources, nextMonth, valueChangeErrors, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
 import { addCandidates, applyPlaceToAll, operationPill, scannedLine, transferErrors, type TransferDraft, type TransferLine, type TransferLineDraft } from './transfersApi';
 
 const line = (assetId: number, locationId: number | null, costCenterId: number | null): TransferLineDraft => ({
@@ -41,5 +42,38 @@ describe('Mijloace fixe › bonul de mișcare (M4.1)', () => {
 
   it('starea validată e verde, ciorna galbenă, celelalte stinse', () => {
     expect([1, 3, 8, 9].map(operationPill)).toEqual(['pill warn', 'pill ok', 'pill off', 'pill off']);
+  });
+});
+
+const mvmLine = (patch: Partial<ValueChangeLineDraft> = {}): ValueChangeLineDraft => ({
+  assetId: 5, inventoryNumber: 'MF 5', name: 'Strung', amount: '14.200,00', remainingLife: '', asComponent: false, componentName: '', invoiceId: null,
+  invoiceLineId: null, source: '', ...patch,
+});
+const mvm: ValueChangeDraft = { transactionTypeId: 2, date: '2026-11-20', effectiveMonth: '', reasonId: null, constructionId: null, notes: '', lines: [mvmLine()] };
+
+describe('Mijloace fixe › modernizarea (M4.2)', () => {
+  it('cere valoare pozitivă la modernizarea manuală și linia facturii la cea din factură', () => {
+    expect(valueChangeErrors(mvm, false)).toEqual([]);
+    expect(valueChangeErrors({ ...mvm, lines: [mvmLine({ amount: '0' })] }, false)).toEqual(['fa.mvm.amountInvalid']);
+    expect(valueChangeErrors(mvm, true)).toEqual(['fa.mvm.sourceRequired']);
+    expect(valueChangeErrors({ ...mvm, lines: [mvmLine({ amount: '', invoiceId: 7, invoiceLineId: 70 })] }, true)).toEqual([]);
+  });
+
+  it('cere tranzacția, data, cel puțin un bun și o durată întreagă între 1 și 1.200 de luni', () => {
+    expect(valueChangeErrors({ ...mvm, transactionTypeId: null, date: '', lines: [] }, false))
+      .toEqual(['fa.mvm.transactionRequired', 'fa.mvm.dateRequired', 'fa.mvm.linesRequired']);
+    expect(valueChangeErrors({ ...mvm, lines: [mvmLine({ remainingLife: '2,5' })] }, false)).toEqual(['fa.mvm.lifeInvalid']);
+    expect(valueChangeErrors({ ...mvm, lines: [mvmLine({ remainingLife: '36' })] }, false)).toEqual([]);
+  });
+
+  it('luna de efect implicită e luna următoare datei, peste an', () => {
+    expect(nextMonth('2026-11-20')).toBe('2026-12-01');
+    expect(nextMonth('2026-12-03')).toBe('2027-01-01');
+    expect(nextMonth('')).toBe('');
+  });
+
+  it('propune numai liniile de factură cu mijloace fixe', () => {
+    const pending = [{ lineId: 1, kind: 1 }, { lineId: 2, kind: 2 }] as PendingIntake[];
+    expect(improvementSources(pending).map((p) => p.lineId)).toEqual([1]);
   });
 });

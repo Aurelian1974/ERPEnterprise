@@ -67,6 +67,8 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Operations.IAssetTransferStore, Operations.AssetTransferStore>();
         services.AddScoped<Application.Operations.OperationPeriodGuard>();
         services.AddScoped<IAssetPlacementQuery, Application.Operations.AssetPlacementQuery>();
+        // Documentul de modificare a valorii (pasul M4.2, modernizarea).
+        services.AddScoped<Application.Operations.IAssetValueChangeStore, Operations.AssetValueChangeStore>();
         services.AddScoped<ILinkableDocumentSource, Commissioning.AssetIntakeLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Commissioning.FixedAssetUsageProbe>();
         // Investitia in curs (M2.5a): fisa, costurile, sursa decontarii MFI-INC (SETTLE_CIP).
